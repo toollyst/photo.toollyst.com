@@ -4,6 +4,7 @@ import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
 import type { CullReading } from '../layers/face/culling';
+import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
@@ -25,6 +26,7 @@ import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
+import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
 import { LiveBending } from './live-warp';
@@ -375,6 +377,13 @@ const lineWorker = () =>
   new Worker(new URL('../line-worker/worker.ts', import.meta.url), {
     type: 'module',
     name: 'photo-lines',
+  });
+
+/** The faces worker, one a drawing: the faces its lines close off. */
+const facesWorker = () =>
+  new Worker(new URL('../faces-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-faces',
   });
 
 /** The spots worker, one a view: a photo's dust and specks in black and white. */
@@ -844,6 +853,10 @@ export const renderEngine = {
     picture: ImageBitmap,
     want: Want,
   ): Promise<LinesFound[Want]> => findLines(lineWorker, picture, want),
+
+  /** Has the faces of a Live Paint's lines at hand, worked out in a worker of its own: `livePaintLayout` of it is then no wait. */
+  faces: (drawing: LivePaintDrawing, signal?: AbortSignal): Promise<void> =>
+    findFaces(facesWorker, drawing, signal),
 
   /** The view of a photo's dust and specks while it is on (`SpotsView`): `shown` has each as it is there. */
   spotsView: (shown: (view: ImageBitmap) => void) =>

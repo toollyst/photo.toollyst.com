@@ -529,7 +529,11 @@ function gapLines(
       }
       best = { d, to };
     });
-    if (best) lines.push([end, (best as { d: number; to: XY }).to]);
+    const to = (best as { d: number; to: XY } | null)?.to;
+    // Two ends that close one gap close it once.
+    if (to && !lines.some(([a, b]) => a === to && b === end)) {
+      lines.push([end, to]);
+    }
   });
   return lines;
 }
@@ -540,6 +544,8 @@ export type LivePaintFace = {
   path: PathData;
   /** Flat outlines of the same, for finding points. */
   polygons: XY[][];
+  /** What it lies in: nothing outside is in it. */
+  box: Box;
   /** Its area, holes taken away. */
   area: number;
   /** A point well inside it. */
@@ -559,6 +565,8 @@ export type LivePaintEdge = {
 export type LivePaintGraph = {
   faces: LivePaintFace[];
   edges: LivePaintEdge[];
+  /** The gaps closed: from a loose end to what it was near. */
+  gaps: [XY, XY][];
 };
 
 /** Pieces in turn (each maybe the other way round) as one subpath. */
@@ -796,6 +804,7 @@ function facesOf(
     return {
       path: [face, ...inner].map((cycle) => subpathOf(cycle.parts, true)),
       polygons,
+      box: boxOf(face.poly),
       area: face.area + inner.reduce((sum, hole) => sum + hole.area, 0),
       inside: insideOf(polygons),
     };
@@ -870,15 +879,16 @@ export function livePaintGraph(
   { gap = 0 }: { gap?: number } = {},
 ): LivePaintGraph {
   const points = path.flatMap((subpath) => subpath.points);
-  if (!points.length) return { faces: [], edges: [] };
+  if (!points.length) return { faces: [], edges: [], gaps: [] };
   const box = boxOf(points);
   const size = Math.max(box.x1 - box.x0, box.y1 - box.y0, 1e-9);
   const near = size * 3e-5;
   const step = size / 150;
   const segs = segmentsOf(path, step, near);
   let made = arrange(segs, near);
+  let closing: [XY, XY][] = [];
   if (gap > 0) {
-    const closing = gapLines(made, gap, near);
+    closing = gapLines(made, gap, near);
     if (closing.length) {
       made = arrange(
         [
@@ -889,13 +899,15 @@ export function livePaintGraph(
       );
     }
   }
-  return { faces: facesOf(made, near), edges: edgesOf(made) };
+  return { faces: facesOf(made, near), edges: edgesOf(made), gaps: closing };
 }
 
 /** The face `point` is in: the smallest whose outline holds it, not in its holes. -1: none. */
 export function faceAt(graph: LivePaintGraph, point: XY): number {
   let best = -1;
   graph.faces.forEach((face, i) => {
+    const { x0, y0, x1, y1 } = face.box;
+    if (point.x < x0 || point.x > x1 || point.y < y0 || point.y > y1) return;
     const [outer, ...holes] = face.polygons;
     if (!within(outer, point) || holes.some((hole) => within(hole, point))) {
       return;

@@ -588,6 +588,18 @@ describe('Live Paint', () => {
     const expanded = await bucket({ action: 'expand' });
     // Three faces, and the one edge stroked.
     expect(expanded.data.stepIds).toHaveLength(4);
+
+    // Lines that stay as they are drawn, the paint under them.
+    const line = await add({ shape: 'ellipse', fill: 'transparent' });
+    const under = await call('combine_shapes', {
+      photoId: null,
+      ids: [line],
+      op: 'live_paint',
+      keepLines: true,
+      gap: 1,
+    });
+    expect(stepOf(window, line)).toBeDefined();
+    expect(stepOf(window, under.data.stepId as string)?.values.gap).toBe(1);
   });
 
   test('releases a Live Paint’s paths', async () => {

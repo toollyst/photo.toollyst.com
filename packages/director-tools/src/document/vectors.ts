@@ -63,6 +63,7 @@ import {
 import {
   isTraceStopped,
   LINE_JOINS,
+  MAX_LIVE_PAINT_GAP,
   MAX_OUTLINE_WIDTH,
   MIN_TRACE_COLORS,
   PATH_OPS,
@@ -208,9 +209,23 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .describe('The shapes and paths to combine.'),
           op: z.enum(COMBINE_OPS).describe('How to combine them.'),
+          keepLines: z
+            .boolean()
+            .nullish()
+            .describe(
+              'live_paint: the lines stay the layers they are, drawn as they were (a brush, a pen’s weight, dashes), and the paint goes on a layer under them.',
+            ),
+          gap: z
+            .number()
+            .min(0)
+            .max(MAX_LIVE_PAINT_GAP)
+            .nullish()
+            .describe(
+              'live_paint: ends this near another line still close a face off, in % of the photo’s shorter side.',
+            ),
         })
         .describe('The shapes, and how to combine them.'),
-      run: async ({ photoId, ids, op }, context) => {
+      run: async ({ photoId, ids, op, keepLines, gap }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         if (op === 'envelope') {
           return edit(
@@ -240,7 +255,11 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           return edit(
             context,
             photo.id,
-            (now) => makeLivePaint(now, ids, photo.frame),
+            (now) =>
+              makeLivePaint(now, ids, photo.frame, {
+                keep: keepLines ?? false,
+                gap: gap ?? undefined,
+              }),
             added,
             {
               unchanged:

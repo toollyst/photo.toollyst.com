@@ -4,6 +4,7 @@ import {
   edgeAt,
   faceAt,
   imageToBox,
+  isVariableWidth,
   LIVE_PAINT_GAPS,
   type LivePaintGap,
   type LivePaintLayout,
@@ -20,15 +21,27 @@ import {
   pathHolds,
   type Size,
   strokedEdges,
+  type WidthPoint,
+  type WidthProfile,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+import { getTool, stepName } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { type Edit, replaceStep, withoutSteps } from './edit';
-import { fillShows, named, outlineOf } from './paths';
+import { chained, type Edit, replaceStep, withoutSteps } from './edit';
+import { addBoard, moveGroupTo } from './edits';
+import { hasLiveOutline, isBrushed } from './live-effects';
+import { fillShows, named, outlineOf, propsOf } from './paths';
 import { placePath } from './place';
 import { withinRange } from './prop-range';
-import { isStepLocked, isStepOn, PATH_TOOL } from './read';
+import {
+  boardOf,
+  groupChain,
+  groupSpan,
+  isStepLocked,
+  isStepOn,
+  onlyThingOn,
+  PATH_TOOL,
+} from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -42,6 +55,9 @@ import { pathFits } from './text-path';
  */
 
 export const LIVE_PAINT_TOOL = 'layer:live-paint';
+
+/** What a layer made for one is called. */
+const NAME = 'Live paint';
 
 export const isLivePaintStep = (step: Step | undefined): step is Step =>
   step?.toolId === LIVE_PAINT_TOOL;
@@ -150,20 +166,35 @@ function livePaintSource(
   };
 }
 
-/**
- * Make Live Paint: the shapes and paths among `ids` (steps, or a layer's
- * group for what is on it; shown and not locked) as one Live Paint in the
- * bottom one's place. Every face takes the fill of the topmost of them
- * filled over it, every edge the stroke of the one it comes from. A Live
- * Paint among them is merged in (Merge Live Paint): its paths join, and
- * what it painted stays where it was. One undo; the result is the Live
- * Paint's id. Null when none of them has an outline.
- */
-export function makeLivePaint(
+/** What of a line an edge of a Live Paint can't be: drawn by a brush or by a pen's weight, dashed, graded, bent, or one of several. */
+export function losesInLivePaint(photo: PhotoDocument, id: string): boolean {
+  const step = photo.steps.find((each) => each.id === id);
+  if (!step || isLivePaintStep(step)) return false;
+  const props = propsOf(step);
+  if (!props) return false;
+  const lined = props.shape === 'line' || Number(props.strokeWidth) > 0;
+  return (
+    hasLiveOutline(step) ||
+    (props.appearance as unknown[] | undefined)?.length !== 0 ||
+    (lined &&
+      (isBrushed(step) ||
+        props.strokeGradient !== 'none' ||
+        (props.dash ?? 'solid') !== 'solid' ||
+        (props.arrowStart ?? 'none') !== 'none' ||
+        (props.arrowEnd ?? 'none') !== 'none' ||
+        isVariableWidth(
+          (props.widthProfile ?? 'uniform') as WidthProfile,
+          (props.widthPoints ?? []) as WidthPoint[],
+        )))
+  );
+}
+
+/** What of the photo a Live Paint is made of: the shapes, paths and Live Paints among `ids`, shown and not locked. */
+function sourcesOf(
   photo: PhotoDocument,
   ids: readonly string[],
   frame: Size,
-): Edit<string> | null {
+): Source[] {
   const sources: Source[] = [];
   for (const step of named(photo, ids)) {
     if (isStepLocked(photo, step) || !isStepOn(photo, step)) continue;
@@ -173,7 +204,11 @@ export function makeLivePaint(
       : shapeSource(step, frame);
     if (source) sources.push(source);
   }
-  if (!sources.length) return null;
+  return sources;
+}
+
+/** Their paths as one, in a box, before anything is painted; null when there is none, or more than a layer holds. */
+function gathered(sources: readonly Source[], frame: Size) {
   const owner: number[] = [];
   const all: PathData = [];
   sources.forEach((source, index) => {
@@ -186,14 +221,53 @@ export function makeLivePaint(
   const placed = placePath(all, frame);
   const path = normalizePath(placed.path);
   if (!path) return null;
-  const values: Record<string, unknown> = {
-    path,
-    placement: placed.placement,
-    gap: Math.max(...sources.map((source) => source.gap)),
+  return {
+    owner,
+    values: {
+      path,
+      placement: placed.placement,
+      gap: Math.max(...sources.map((source) => source.gap)),
+    },
   };
+}
+
+/** The lines a Live Paint of these would have (`makeLivePaint`): what its faces are worked out from, before it is one. */
+export const livePaintLines = (
+  photo: PhotoDocument,
+  ids: readonly string[],
+  frame: Size,
+  gap?: number,
+) => {
+  const values = gathered(sourcesOf(photo, ids, frame), frame)?.values;
+  return values ? { ...values, gap: gap ?? values.gap } : null;
+};
+
+/**
+ * Make Live Paint: the shapes and paths among `ids` (steps, or a layer's
+ * group for what is on it; shown and not locked) as one Live Paint in the
+ * bottom one's place. Every face takes the fill of the topmost of them
+ * filled over it, every edge the stroke of the one it comes from. A Live
+ * Paint among them is merged in (Merge Live Paint): its paths join, and
+ * what it painted stays where it was. With `keep` the lines stay the
+ * layers they are, drawn as they were, over a Live Paint of their faces
+ * alone right under them, which takes their fills. One undo; the result is
+ * the Live Paint's id. Null when none of them has an outline.
+ */
+export function makeLivePaint(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  frame: Size,
+  { keep = false, gap }: { keep?: boolean; gap?: number } = {},
+): Edit<string> | null {
+  const sources = sourcesOf(photo, ids, frame);
+  if (!sources.length) return null;
+  const made = gathered(sources, frame);
+  if (!made) return null;
+  const { owner } = made;
+  const values = { ...made.values, gap: gap ?? made.values.gap };
   const { graph, toBox } = livePaintLayout(values, frame);
   const toPicture = (point: PathXY) => {
-    const at = boxToImage(toBox(point), placed.placement, frame);
+    const at = boxToImage(toBox(point), values.placement, frame);
     return { x: at.x * frame.width, y: at.y * frame.height };
   };
   const top = [...sources].reverse();
@@ -207,10 +281,12 @@ export function makeLivePaint(
     }
     if (color) fills.push({ ...toBox(face.inside), color });
   }
-  const strokes = graph.edges.map(
-    (edge) =>
-      sources[owner[edge.subpath]]?.strokeAt(toPicture(edge.mid)) ?? null,
-  );
+  const strokes = graph.edges.map((edge) => {
+    const source = sources[owner[edge.subpath]];
+    // A line kept is drawn by its own layer.
+    if (!source || (keep && !isLivePaintStep(source.step))) return null;
+    return source.strokeAt(toPicture(edge.mid));
+  });
   // The stroke most edges have is the layer's; the rest kept on their edges.
   const counts = new Map<string, number>();
   for (const stroke of strokes) {
@@ -229,27 +305,113 @@ export function makeLivePaint(
     });
   });
   const bottom = sources[0].step;
-  const made = replaceStep(bottom, LIVE_PAINT_TOOL, {
+  const paint = {
     ...values,
     fills,
     edges,
     edgeWidth: plain?.width ?? 0,
     edgeColor: plain?.color ?? '#000000',
-  });
+  };
+  const lines = sources.filter(({ step }) => !isLivePaintStep(step));
+  if (keep && lines.length) {
+    return underLines(photo, {
+      paint,
+      bottom,
+      lines: lines.map(({ step }) => step.id),
+      gone: sources.flatMap(({ step }) =>
+        isLivePaintStep(step) ? [step.id] : [],
+      ),
+    });
+  }
+  const layer = replaceStep(bottom, LIVE_PAINT_TOOL, paint);
   const steps = withoutSteps(
     {
       ...photo,
-      steps: photo.steps.map((step) => (step.id === bottom.id ? made : step)),
+      steps: photo.steps.map((step) => (step.id === bottom.id ? layer : step)),
     },
     sources.slice(1).map((source) => source.step.id),
   );
+  // Its layer is no longer the one thing it was called by.
+  const board = boardOf(photo, bottom);
+  const groups =
+    board &&
+    board.name === stepName(bottom) &&
+    onlyThingOn(photo, board.id) === bottom
+      ? { ...photo.groups, [board.id]: { ...board, name: NAME } }
+      : photo.groups;
   return {
     label: 'Make live paint',
     steps,
-    selection: { kind: 'step', stepId: made.id },
-    result: made.id,
+    groups,
+    selection: { kind: 'step', stepId: layer.id },
+    result: layer.id,
   };
 }
+
+/** A Live Paint on a layer of its own, right under the layer `bottom` is on; the lines over it lose the fills it has now, and the Live Paints it takes the place of go. */
+function underLines(
+  photo: PhotoDocument,
+  {
+    paint,
+    bottom,
+    lines,
+    gone,
+  }: {
+    paint: Record<string, unknown>;
+    bottom: Step;
+    lines: readonly string[];
+    gone: readonly string[];
+  },
+): Edit<string> | null {
+  let made = '';
+  const under = (now: PhotoDocument) => {
+    const groupId = now.steps.find(({ id }) => id === made)?.groupId;
+    const outer = groupChain(now.groups, bottom.groupId).at(-1);
+    const at = outer
+      ? groupSpan(now, outer)?.start
+      : now.steps.findIndex(({ id }) => id === bottom.id);
+    return groupId && at !== undefined ? moveGroupTo(now, groupId, at) : null;
+  };
+  const edit = chained(photo, [
+    (now) => {
+      const added = addBoard(
+        { ...now, selection: { kind: 'output' } },
+        {
+          name: NAME,
+          contents: [{ toolId: LIVE_PAINT_TOOL, values: paint }],
+          others: [],
+        },
+      );
+      made = added?.result ?? '';
+      return added;
+    },
+    under,
+    (now) => ({
+      label: 'Make live paint',
+      steps: withoutSteps(
+        {
+          ...now,
+          steps: now.steps.map((step) =>
+            lines.includes(step.id) ? unfilled(step) : step,
+          ),
+        },
+        gone,
+      ),
+      selection: { kind: 'step', stepId: made },
+      result: undefined,
+    }),
+  ]);
+  return edit && { ...edit, label: 'Make live paint', result: made };
+}
+
+/** A shape or path with its lines alone. */
+const unfilled = (step: Step): Step =>
+  fillShows(propsOf(step) ?? {})
+    ? {
+        ...step,
+        values: { ...step.values, fillStyle: 'solid', fill: 'transparent' },
+      }
+    : step;
 
 /** A Live Paint's values changed, as one undo of its own. */
 function withValues(

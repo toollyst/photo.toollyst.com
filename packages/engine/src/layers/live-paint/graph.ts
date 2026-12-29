@@ -35,29 +35,85 @@ export type LivePaintLayout = {
   short: number;
 };
 
+/** Between 0–1 of a box and the graph's units. */
+function unitsOf(placement: Placement, image: Size) {
+  const box = placementBox(placement, image);
+  const short = Math.min(image.width, image.height) || 1;
+  const sx = box.width / short || 1e-9;
+  const sy = box.height / short || 1e-9;
+  return {
+    short,
+    toGraph: (point: PathXY) => ({
+      x: (point.x - 0.5) * sx,
+      y: (point.y - 0.5) * sy,
+    }),
+    toBox: (point: PathXY) => ({
+      x: point.x / sx + 0.5,
+      y: point.y / sy + 0.5,
+    }),
+  };
+}
+
+/** What a graph is worked out from: paths in its own units, and the widest gap closed. */
+export type LivePaintDrawing = { path: PathData; gap: number };
+
+/** The last few worked out, the latest last: a drawing painted face by face is the same drawing. */
+const kept = new Map<string, LivePaintGraph>();
+const MOST = 6;
+
+/** What tells one drawing from another. */
+export const keyOfDrawing = ({ path, gap }: LivePaintDrawing) =>
+  JSON.stringify([gap, path]);
+
+function keep(key: string, graph: LivePaintGraph) {
+  kept.delete(key);
+  kept.set(key, graph);
+  for (const old of kept.keys()) {
+    if (kept.size <= MOST) break;
+    kept.delete(old);
+  }
+  return graph;
+}
+
+function graphOf(drawing: LivePaintDrawing): LivePaintGraph {
+  const key = keyOfDrawing(drawing);
+  return keep(
+    key,
+    kept.get(key) ?? livePaintGraph(drawing.path, { gap: drawing.gap }),
+  );
+}
+
+/** Whether a drawing's graph is at hand, not to be worked out. */
+export const hasLivePaintGraph = (drawing: LivePaintDrawing) =>
+  kept.has(keyOfDrawing(drawing));
+
+/** Takes a graph worked out elsewhere (a worker), so that no one here has to. */
+export function keepLivePaintGraph(
+  drawing: LivePaintDrawing,
+  graph: LivePaintGraph,
+) {
+  keep(keyOfDrawing(drawing), graph);
+}
+
+/** The drawing a Live Paint's graph is worked out from, in a picture `image` pixels big. */
+export function livePaintDrawing(
+  props: Record<string, unknown>,
+  image: Size,
+): LivePaintDrawing {
+  const { path, placement, gap } = props as Props;
+  const { toGraph } = unitsOf(placement, image);
+  return { path: mapPath(path, toGraph), gap: gap / 100 };
+}
+
 /** A Live Paint's faces and edges, in a picture `image` pixels big. */
 export function livePaintLayout(
   props: Record<string, unknown>,
   image: Size,
 ): LivePaintLayout {
-  const { path, placement, gap } = props as Props;
-  const box = placementBox(placement, image);
-  const short = Math.min(image.width, image.height) || 1;
-  const sx = box.width / short || 1e-9;
-  const sy = box.height / short || 1e-9;
-  const toGraph = (point: PathXY) => ({
-    x: (point.x - 0.5) * sx,
-    y: (point.y - 0.5) * sy,
-  });
-  const toBox = (point: PathXY) => ({
-    x: point.x / sx + 0.5,
-    y: point.y / sy + 0.5,
-  });
+  const drawing = livePaintDrawing(props, image);
   return {
-    graph: livePaintGraph(mapPath(path, toGraph), { gap: gap / 100 }),
-    toGraph,
-    toBox,
-    short,
+    graph: graphOf(drawing),
+    ...unitsOf((props as Props).placement, image),
   };
 }
 

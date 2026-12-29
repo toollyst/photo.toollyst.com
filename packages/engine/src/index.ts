@@ -258,6 +258,7 @@ export {
   type Tip,
   tipFromPixels,
 } from './core/brush-tip';
+export { carriedAlong } from './core/carried';
 export {
   colorVariations,
   HARMONY_RULES,
@@ -1014,7 +1015,10 @@ export {
 } from './layers/live-effects';
 export {
   EDGE_REACH,
+  hasLivePaintGraph,
+  type LivePaintDrawing,
   type LivePaintLayout,
+  livePaintDrawing,
   livePaintLayout,
 } from './layers/live-paint/graph';
 export { NO_LUT } from './layers/lut/spec';

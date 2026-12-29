@@ -1,8 +1,11 @@
 import {
   EDGE_REACH,
+  faceAt,
+  imageToBox,
   type LivePaintMark,
   livePaintLayout,
   type PathData,
+  type Placement,
   paintedFaces,
   strokedEdges,
 } from '@photo/engine';
@@ -12,10 +15,15 @@ import {
   editPathPoints,
   expandLivePaint,
   LIVE_PAINT_TOOL,
+  layerName,
+  livePaintLines,
   livePaintOf,
+  losesInLivePaint,
   makeLivePaint,
   type PhotoDocument,
   paintFace,
+  pathOnPicture,
+  putPathOnPicture,
   releaseLivePaint,
   setLivePaintGap,
   strokeEdge,
@@ -257,5 +265,201 @@ describe('Gap options, Expand and Release', () => {
     expect(placements[0].x).toBeCloseTo(0.1, 3);
     expect(placements[0].width).toBeCloseTo(0.4, 3);
     expect(placements[1].x).toBeCloseTo(0.3, 3);
+  });
+});
+
+describe('makeLivePaint with the lines kept', () => {
+  /** What is drawn, the layers it is on aside. */
+  const drawn = (photo: PhotoDocument) =>
+    photo.steps
+      .filter(({ toolId }) => toolId !== 'layer:board')
+      .map(({ id }) => id);
+
+  it('goes right under the lowest, takes their fills, and leaves the lines the layers they are', () => {
+    const { photo, ids } = squares();
+    const { photo: over, id: title } = layered(photo, 'layer:text', {
+      values: { text: 'over' },
+    });
+    const edit = makeLivePaint(over, ids, FRAME, { keep: true });
+    const made = after(over, edit);
+    const id = edit?.result as string;
+    expect(drawn(made)).toEqual([id, ...ids, title]);
+    // On a layer of its own: a line moved leaves it.
+    const groups = made.steps
+      .filter((step) => [id, ids[0]].includes(step.id))
+      .map(({ groupId }) => groupId);
+    expect(new Set(groups).size).toBe(2);
+    const now = shown(made, id);
+    expect(now.colors).toEqual(['#0000ff', '#0000ff', '#ff0000']);
+    expect(new Set(now.strokes)).toEqual(new Set(['none']));
+    const line = made.steps.find((step) => step.id === ids[1]);
+    expect(line?.values).toMatchObject({
+      fill: 'transparent',
+      stroke: '#00ff00',
+      strokeWidth: 1,
+    });
+
+    // One more line over what is painted: the paint is made anew, where it was, with that line.
+    const more = layered(made, 'layer:path', {
+      values: {
+        path: [
+          {
+            closed: false,
+            points: [
+              { x: 0, y: 0 },
+              { x: 1, y: 1 },
+            ],
+          },
+        ],
+        placement: box(0.1, 0.1, 0.4),
+        fill: 'transparent',
+        strokeWidth: 1,
+      },
+    });
+    const again = makeLivePaint(more.photo, [id, more.id], FRAME, {
+      keep: true,
+    });
+    const both = after(more.photo, again);
+    expect(drawn(both)).toEqual([again?.result, ...ids, title, more.id]);
+    const { faces, colors } = shown(both, again?.result ?? '');
+    expect(faces).toBeGreaterThan(now.faces);
+    expect(new Set(colors)).toEqual(new Set(['#0000ff', '#ff0000']));
+  });
+
+  it('keeps every color between the lines it was painted between as they are edited by hand', () => {
+    // A square with a line down its middle, a color on each side.
+    const square = layered(EMPTY, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        fill: 'transparent',
+        strokeWidth: 1,
+        placement: box(0.2, 0.2, 0.6),
+      },
+    });
+    const line = layered(square.photo, 'layer:path', {
+      values: {
+        path: [
+          {
+            closed: false,
+            points: [
+              { x: 0.5, y: 0 },
+              { x: 0.5, y: 1 },
+            ],
+          },
+        ],
+        placement: box(0.15, 0.15, 0.7),
+        fill: 'transparent',
+        strokeWidth: 1,
+      },
+    });
+    const edit = makeLivePaint(line.photo, [square.id, line.id], FRAME);
+    const id = edit?.result ?? '';
+    let photo = after(line.photo, edit);
+    const sides = [
+      { at: { x: 0.35, y: 0.5 }, color: '#112233' },
+      { at: { x: 0.65, y: 0.5 }, color: '#445566' },
+    ];
+    for (const side of sides)
+      photo = after(photo, paintFace(photo, id, side, FRAME));
+    photo = after(
+      photo,
+      strokeEdge(
+        photo,
+        id,
+        { at: { x: 0.5, y: 0.5 }, color: '#ff0000' },
+        FRAME,
+      ),
+    );
+
+    // The line goes past where the left color was put, and out at the top: the box grows.
+    const path = pathOnPicture(photo, id, FRAME, true);
+    const moved = path?.map((subpath, i) =>
+      i === 0
+        ? subpath
+        : {
+            ...subpath,
+            points: subpath.points.map(({ x, y }, k) => ({
+              x: x - 200,
+              y: k ? y : y - 100,
+            })),
+          },
+    );
+    photo = after(photo, putPathOnPicture(photo, id, moved ?? [], FRAME));
+    const now = pathOnPicture(photo, id, FRAME, true);
+    expect(now?.[1].points[0].x).toBeCloseTo(300, 1);
+    expect(now?.[1].points[0].y).toBeCloseTo(50, 1);
+    const colorAt = (x: number, y: number) => {
+      const props = livePaintOf(photo, id)?.props ?? {};
+      const layout = livePaintLayout(props, FRAME);
+      const placement = props.placement as Placement;
+      const marks = (props.fills as LivePaintMark[]).map((mark) => ({
+        ...mark,
+        ...layout.toGraph(mark),
+      }));
+      return paintedFaces(layout.graph, marks).get(
+        faceAt(
+          layout.graph,
+          layout.toGraph(imageToBox({ x, y }, placement, FRAME)),
+        ),
+      );
+    };
+    expect(colorAt(0.25, 0.5)).toBe('#112233');
+    expect(colorAt(0.35, 0.5)).toBe('#445566');
+    expect(
+      shown(photo, id).strokes.filter((stroke) => stroke.startsWith('#ff0000')),
+    ).toHaveLength(1);
+    // Any other layer's points are what they were.
+    expect(pathOnPicture(photo, id, FRAME)).toBeNull();
+  });
+
+  it('gives the layer its name, unless it has one of its own', () => {
+    const { photo, ids } = squares();
+    const named = (edit: ReturnType<typeof makeLivePaint>, from = photo) => {
+      const made = after(from, edit);
+      const step = made.steps.find(({ id }) => id === edit?.result);
+      return step && layerName(made, step);
+    };
+    expect(named(makeLivePaint(photo, ids, FRAME))).toBe('Live paint');
+    const groupId = photo.steps.find(({ id }) => id === ids[0])?.groupId ?? '';
+    const own = {
+      ...photo,
+      groups: {
+        ...photo.groups,
+        [groupId]: { ...photo.groups[groupId], name: 'Logo' },
+      },
+    };
+    expect(named(makeLivePaint(own, ids, FRAME), own)).toBe('Logo');
+  });
+
+  it('has the same lines before it is made as after', () => {
+    const { photo, ids } = squares();
+    const lines = livePaintLines(photo, ids, FRAME, 1);
+    const edit = makeLivePaint(photo, ids, FRAME, { gap: 1 });
+    expect(
+      livePaintOf(after(photo, edit), edit?.result ?? '')?.props,
+    ).toMatchObject(lines ?? {});
+    expect(livePaintLines(EMPTY, [], FRAME)).toBeNull();
+  });
+
+  it('knows the lines an edge can’t be', () => {
+    const loses = (values: Record<string, unknown>) => {
+      const { photo, id } = layered(EMPTY, 'layer:shape', {
+        values: { shape: 'rect', strokeWidth: 1, ...values },
+      });
+      return losesInLivePaint(photo, id);
+    };
+    expect(loses({})).toBe(false);
+    expect(loses({ dash: 'dashed', strokeWidth: 0 })).toBe(false);
+    for (const values of [
+      { dash: 'dashed' },
+      { widthProfile: 'lens' },
+      { strokeGradient: 'along' },
+      { brushType: 'calligraphic' },
+      { effects: [{ type: 'roughen' }] },
+      { appearance: [{ type: 'stroke' }] },
+      { shape: 'line', strokeWidth: 0, arrowEnd: 'triangle' },
+    ]) {
+      expect(loses(values), JSON.stringify(values)).toBe(true);
+    }
   });
 });

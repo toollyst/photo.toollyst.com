@@ -2,12 +2,14 @@ import {
   addMidpoints,
   addPoint,
   boxToImage,
+  carriedAlong,
   cutPath,
   deletePoint,
   erasePathAlong,
   extendSubpath,
   imageToBox,
   joinEnds,
+  type LivePaintMark,
   liquifyPathAlong,
   mapPath,
   mapPoint,
@@ -448,16 +450,17 @@ function inPixels(
 
 /**
  * The points of a path layer, or of a shape's outline, in pixels of the
- * picture `frame` big, as a hand edits them there. Null for any other
- * layer.
+ * picture `frame` big, as a hand edits them there; with `livePaint`, a
+ * Live Paint's lines too. Null for any other layer.
  */
 export function pathOnPicture(
   photo: PhotoDocument,
   stepId: string,
   frame: Size,
+  livePaint = false,
 ): PathData | null {
   const step = photo.steps.find((each) => each.id === stepId);
-  const found = step && pathOf(step);
+  const found = step && pathOf(step, livePaint);
   if (found) return inPixels(found, frame).path;
   const outline = isShapeStep(step) ? outlineOf(step, frame) : null;
   return outline
@@ -468,7 +471,8 @@ export function pathOnPicture(
 /**
  * A path layer's points as a hand left them, in pixels of the picture; a
  * shape becomes a path first, with its look. The box goes on hugging what
- * is drawn. `label` names the edit; the result is the path's id, a new one
+ * is drawn, and what a Live Paint has painted stays between the lines it was
+ * painted between. `label` names the edit; the result is the path's id, a new one
  * for what was a shape. Null when there is no such layer, it is locked, or
  * nothing is left to draw.
  */
@@ -482,16 +486,51 @@ export function putPathOnPicture(
   if (!path.length) return null;
   const step = photo.steps.find((each) => each.id === stepId);
   if (!step || isStepLocked(photo, step)) return null;
-  const own = pathOf(step) ? step : shapeAsPath(step, frame);
-  const found = own && pathOf(own);
+  const own = pathOf(step, true) ? step : shapeAsPath(step, frame);
+  const found = own && pathOf(own, true);
   if (!found) return null;
   const steps = photo.steps.map((each) => (each.id === stepId ? own : each));
+  const was = inPixels(found, frame);
+  const values = refit(was.back(path), found.placement, frame);
   return withPath(
     { ...photo, steps },
     own,
-    refit(inPixels(found, frame).back(path), found.placement, frame),
+    {
+      ...values,
+      ...(own.toolId === LIVE_PAINT_TOOL
+        ? paintedAlong(own, was.path, path, values.placement, frame)
+        : {}),
+    },
     label,
   );
+}
+
+/** A Live Paint's colors, each kept where its lines went. */
+function paintedAlong(
+  step: Step,
+  before: PathData,
+  after: PathData,
+  box: Placement,
+  frame: Size,
+) {
+  const tool = getTool(LIVE_PAINT_TOOL);
+  const props = tool && materialize(tool, step)[0]?.props;
+  if (!props) return {};
+  const from = props.placement as Placement;
+  const carried = (marks: LivePaintMark[]) => {
+    const places = marks.map((mark) => {
+      const at = boxToImage(mark, from, frame);
+      return { x: at.x * frame.width, y: at.y * frame.height };
+    });
+    return carriedAlong(places, before, after).map(({ x, y }, i) => ({
+      ...marks[i],
+      ...imageToBox({ x: x / frame.width, y: y / frame.height }, box, frame),
+    }));
+  };
+  return {
+    fills: carried(props.fills as LivePaintMark[]),
+    edges: carried(props.edges as LivePaintMark[]),
+  };
 }
 
 const dragPixels = (drag: PathDrag, frame: Size) => ({
