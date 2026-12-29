@@ -101,8 +101,9 @@ for (const [name, size] of Object.entries(KINDS)) {
       const detail = column.getByRole('spinbutton', { name: 'Detail' });
       await detail.fill('40');
       await detail.press('Enter');
-      await expect(said).not.toHaveText(counted ?? '', { timeout: 200_000 });
-      await expect(said).toContainText('points', { timeout: 200_000 });
+      await expect(said).toHaveAttribute('aria-busy', 'false', {
+        timeout: 200_000,
+      });
     });
     await time('put on', async () => {
       await column.getByRole('button', { name: 'Apply', exact: true }).click();

@@ -214,6 +214,7 @@ function TraceForm({
       <div className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
         <p
           role="status"
+          aria-busy={!!now?.doing}
           data-trace-said
           className="m-0 flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
         >
