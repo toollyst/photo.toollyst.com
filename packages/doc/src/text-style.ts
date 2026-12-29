@@ -1,11 +1,14 @@
 import {
+  boxKeepingSize,
   CHARACTER_KEYS,
   type CharacterStyle,
+  getLayerSpec,
   normalizeRuns,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
   parseTabStops,
   type RunLinks,
+  type Size,
   spliceRuns,
   styleRuns,
   type TabStop,
@@ -21,6 +24,7 @@ import type {
 } from './document';
 import type { Edit } from './edit';
 import { editStepProps } from './edits';
+import { stepLayers } from './step-layers';
 
 /*
  * Styles on parts of a text, as Photoshop's Character and Paragraph panels
@@ -286,6 +290,175 @@ export function editText(
     step,
     { text: next.join(''), runs: normalizeRuns(runs) },
     'Edit text',
+  );
+}
+
+/**
+ * An edit of a text with its letters left as big as they are in a frame of
+ * `frame` pixels: a text that fills its box would shrink as it grows
+ * longer, so its box goes with it instead. As it is for any other step.
+ */
+export function atItsSize<R>(
+  photo: PhotoDocument,
+  stepId: string,
+  edit: Edit<R> | null,
+  frame: Size,
+  px?: number,
+): Edit<R> | null {
+  const before = textStep(photo, stepId);
+  const after = edit?.steps.find((step) => step.id === stepId);
+  if (!before || !edit || !after || after === before) return edit;
+  const propsOf = (step: Step) => stepLayers(step)?.[0]?.props;
+  const [was, now] = [propsOf(before), propsOf(after)];
+  const placement = was && now && boxKeepingSize(was, now, frame, px);
+  if (!placement) return edit;
+  return {
+    ...edit,
+    steps: edit.steps.map((step) =>
+      step === after
+        ? { ...step, values: { ...step.values, placement } }
+        : step,
+    ),
+  };
+}
+
+/** The character settings the layer itself has a value for; the rest are only on ranges. */
+const OF_LAYER = new Set<string>([
+  'font',
+  'weight',
+  'italic',
+  'color',
+  'letterSpacing',
+  'uppercase',
+  'smallCaps',
+  'ligatures',
+  'figures',
+  'alternates',
+  'variations',
+]);
+
+/**
+ * Character settings on `ranges` of a text, its other letters as big as
+ * they were; on all of it when null: the layer's own values then, and no
+ * range says otherwise any more. One Undo.
+ */
+export function styleLetters(
+  photo: PhotoDocument,
+  stepId: string,
+  ranges: { start: number; end: number }[] | null,
+  style: StyleChange<CharacterStyle>,
+  frame: Size,
+): Edit<true> | null {
+  if (ranges) {
+    return atItsSize(
+      photo,
+      stepId,
+      styleText(photo, stepId, ranges, style),
+      frame,
+    );
+  }
+  const step = textStep(photo, stepId);
+  if (!step) return null;
+  const plain = getLayerSpec('text')?.props;
+  const now = stepLayers(step)?.[0]?.props;
+  const own = Object.entries(style)
+    .filter(([key, value]) => OF_LAYER.has(key) && value !== undefined)
+    // Taken away, it is what a new text has.
+    .map(([key, value]) => [key, value ?? plain?.[key]?.default] as const)
+    .filter(([key, value]) => now?.[key] !== value);
+  const values = own.length
+    ? editStepProps(
+        photo,
+        stepId,
+        own.map(([key, value]): [string, unknown] => [`layer.${key}`, value]),
+      )
+    : null;
+  const after = values ? { ...photo, steps: values.steps } : photo;
+  const runs = styleText(
+    after,
+    stepId,
+    [],
+    Object.fromEntries(
+      Object.entries(style).map(([key, value]) => [
+        key,
+        OF_LAYER.has(key) ? null : value,
+      ]),
+    ),
+  );
+  const steps = runs?.steps ?? values?.steps;
+  return steps
+    ? atItsSize(
+        photo,
+        stepId,
+        {
+          label: 'Character settings',
+          steps,
+          selection: photo.selection,
+          result: true,
+        },
+        frame,
+      )
+    : null;
+}
+
+/** A text's letters `px` pixels big in a frame of `frame`: its box grows or shrinks with them. */
+export function setLetterSize(
+  photo: PhotoDocument,
+  stepId: string,
+  px: number,
+  frame: Size,
+): Edit<true> | null {
+  const step = textStep(photo, stepId);
+  if (!step || !(px > 0)) return null;
+  const size = (100 * px) / Math.min(frame.width, frame.height);
+  // Kept by the text that fills its box too: wrapped, or in a corner, it is that big.
+  const sized = editStepProps(photo, stepId, [['layer.size', size]]);
+  const edit = atItsSize(
+    photo,
+    stepId,
+    {
+      label: 'Text size',
+      // Another step object, though its size was that already: its box may not be.
+      steps:
+        sized?.steps ??
+        photo.steps.map((each) => (each === step ? { ...each } : each)),
+      selection: photo.selection,
+      result: true as const,
+    },
+    frame,
+    px,
+  );
+  const after = edit?.steps.find(({ id }) => id === stepId);
+  return edit && JSON.stringify(after?.values) !== JSON.stringify(step.values)
+    ? edit
+    : null;
+}
+
+/** What is typed in a text: letters [start, end) become `text`, in `style` when one waits for them. */
+export function typeText(
+  photo: PhotoDocument,
+  stepId: string,
+  at: { start: number; end: number },
+  text: string,
+  frame: Size,
+  style?: StyleChange<CharacterStyle> | null,
+): Edit<true> | null {
+  const typed = editText(photo, stepId, at.start, at.end, text);
+  const count = Array.from(text).length;
+  const styled =
+    typed && style && count
+      ? styleText(
+          { ...photo, steps: typed.steps },
+          stepId,
+          [{ start: at.start, end: at.start + count }],
+          style,
+        )
+      : null;
+  return atItsSize(
+    photo,
+    stepId,
+    typed && { ...typed, steps: styled?.steps ?? typed.steps },
+    frame,
   );
 }
 

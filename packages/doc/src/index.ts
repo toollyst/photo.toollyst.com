@@ -1693,16 +1693,20 @@ export {
 } from './text-path';
 export {
   applyTextStyle,
+  atItsSize,
   defineTextStyle,
   editText,
   findInText,
   removeTextStyle,
   type StyleChange,
+  setLetterSize,
   setTabStops,
+  styleLetters,
   styleParagraphs,
   styleText,
   type TextStyleKind,
   touchType,
+  typeText,
 } from './text-style';
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export { isThingStep } from './thing-step';
