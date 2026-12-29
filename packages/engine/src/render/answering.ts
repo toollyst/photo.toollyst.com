@@ -84,8 +84,8 @@ export const lookingAt = (
 export type Question = {
   /** The kind of answer: what its key begins with. */
   kind: string;
-  /** The item whose model gives it. */
-  item: string;
+  /** The item whose model gives it; null for what the app works out itself (`named` says by which way), kept as it takes as long. */
+  item: string | null;
   /** The values of the document it depends on, when any. */
   ask?: string;
   /** What of them the model is told besides the picture, short: part of the key. */
@@ -134,9 +134,12 @@ export async function* keysFor(
   for (const key of (asker && known?.keys[asker.step]) ?? []) {
     if (key.startsWith(`${kind}-`) && key.endsWith(`-${rest}`)) yield key;
   }
-  const model = await modelOf(item).catch(() => {
-    throw asker?.answers.keptOnly ? NOT_KEPT : new Error(missing);
-  });
+  const model =
+    item === null
+      ? 'app'
+      : await modelOf(item).catch(() => {
+          throw asker?.answers.keptOnly ? NOT_KEPT : new Error(missing);
+        });
   yield `${kind}-${model}-${rest}`;
 }
 
@@ -159,7 +162,8 @@ export function tellUsed(
 export type Keeping<T> = {
   /** The one kept under a key, `photo` holding it from now on; null when it isn't there, or can't be read. */
   read: (key: string, photo?: object) => Promise<T | null>;
-  keep: (key: string, value: T, photo?: object) => void;
+  /** False when it isn't worth keeping. */
+  keep: (key: string, value: T, photo?: object) => unknown;
 };
 
 /** What models are working out now, by the key it will have. */
@@ -190,7 +194,6 @@ export async function answered<T>(
     working.then(done, done);
   }
   const value = await working;
-  keep(last, value, photo);
-  tellUsed(question, last, asker);
+  if (keep(last, value, photo) !== false) tellUsed(question, last, asker);
   return value;
 }

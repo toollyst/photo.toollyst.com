@@ -1,7 +1,14 @@
 import type { Size } from '../../core/types';
-import { type Asker, digestOf, lookingAt } from '../../render/answering';
+import {
+  type Asker,
+  answered,
+  digestOf,
+  lookingAt,
+  NOT_KEPT,
+} from '../../render/answering';
 import { breath, taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
+import { hex, pictureKept } from '../../render/model-pictures';
 import { canvasOf } from '../../render/retouch';
 import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
 import { clipBox, type PixelBox, type Pixels } from '../../retouch/pixels';
@@ -75,7 +82,7 @@ export function percentOf({ progress }: RenderContext, message: string) {
 }
 
 /** A hole filled from the texture round it, a moment at a time: it stops once it isn't wanted any more. `told` hears how much of it is done. */
-export const fromAround = (
+const fromAround = (
   picture: Pixels,
   hole: Uint8Array,
   options: FillOptions,
@@ -90,6 +97,113 @@ export const fromAround = (
       return true;
     },
   );
+
+/** A fill that took longer than this, in ms, is kept as a model's answer is: the photo opened again doesn't wait for it. */
+const KEPT_AFTER = 1000;
+/** A change to how a hole is filled from around it is another version: those kept stay as they are. */
+const VERSION = '1';
+
+/** What else of its layer's values says what a hole is filled from. */
+const ROUND_IT = ['pieces', 'around', 'sampling', 'samplingStrokes'];
+
+/** Which hole is filled, for whoever asks: `holes` are all of them, on a photo (or its copy) `on` big. */
+export type Filling = { holes: Holes; which?: string; on: Size };
+
+/**
+ * `fromAround`, once: a hole that took long to fill is kept with the photo's
+ * work, by what is round it. Only the hole's own pixels are the fill's.
+ */
+export async function filledFromAround(
+  picture: Pixels,
+  hole: Uint8Array,
+  options: FillOptions,
+  context: RenderContext,
+  told: (done: number) => void,
+  { holes: which, which: one = '', on }: Filling,
+): Promise<Pixels> {
+  const { width, height } = picture;
+  const { holes, asker } = await askingFor(
+    {
+      ...which,
+      more: [
+        ...(which.more ?? []),
+        options.seed,
+        ...ROUND_IT.map((name) => which.props[name]),
+      ],
+    },
+    context,
+  );
+  const fill = () => fromAround(picture, hole, options, context, told);
+  if (!asker) return fill();
+  const { read, keep } = pictureKept({ width, height });
+  let made: Pixels | null = null;
+  let took = 0;
+  const colors = await answered(
+    {
+      kind: 'fill',
+      item: null,
+      named: `${VERSION}-${width}x${height}`,
+      ask: `${holes} ${one}`,
+      on,
+      hash: async () => {
+        const said = new TextEncoder().encode(JSON.stringify(options.seed));
+        const all = [picture.data, hole, options.avoid, said].flatMap((each) =>
+          each ? [new Blob([each as Uint8Array<ArrayBuffer>])] : [],
+        );
+        return hex(
+          await crypto.subtle.digest(
+            'SHA-256',
+            await new Blob(all).arrayBuffer(),
+          ),
+        );
+      },
+      missing: '',
+    },
+    asker,
+    {
+      read,
+      // Of a see-through picture more than its colors would have to be kept.
+      keep: (key, value, photo) =>
+        took > KEPT_AFTER && value.length ? keep(key, value, photo) : false,
+    },
+    async () => {
+      const since = performance.now();
+      made = await fill();
+      took = performance.now() - since;
+      return took > KEPT_AFTER ? colorsIn(made, hole) : NONE;
+    },
+  ).catch((error) => {
+    // No model is needed for it: a picture looked back at is filled again.
+    if (error === NOT_KEPT) return null;
+    throw error;
+  });
+  if (made) return made;
+  if (!colors?.length) return fill();
+  const data = new Uint8ClampedArray(picture.data);
+  for (let i = 0; i < hole.length; i++) {
+    if (!hole[i]) continue;
+    data[i * 4] = colors[i * 3];
+    data[i * 4 + 1] = colors[i * 3 + 1];
+    data[i * 4 + 2] = colors[i * 3 + 2];
+    data[i * 4 + 3] = 255;
+  }
+  return { width, height, data };
+}
+
+const NONE = new Uint8ClampedArray(0);
+
+/** The filled hole's colors, all else black (it packs to nothing); nothing where a pixel of it is see-through. */
+function colorsIn({ data }: Pixels, hole: Uint8Array) {
+  const colors = new Uint8ClampedArray(hole.length * 3);
+  for (let i = 0; i < hole.length; i++) {
+    if (!hole[i]) continue;
+    if (data[i * 4 + 3] !== 255) return NONE;
+    colors[i * 3] = data[i * 4];
+    colors[i * 3 + 1] = data[i * 4 + 1];
+    colors[i * 3 + 2] = data[i * 4 + 2];
+  }
+  return colors;
+}
 
 /** Which pixels of an area the parts before it filled (1); nothing when none did. */
 function madeIn(
@@ -179,8 +293,17 @@ export async function fillHoles(
             check: context.check,
           },
         )
-      : await fromAround(cropped, own, { seed, avoid }, context, (done) =>
-          far((index + done) / parts.length),
+      : await filledFromAround(
+          cropped,
+          own,
+          { seed, avoid },
+          context,
+          (done) => far((index + done) / parts.length),
+          {
+            holes,
+            which: `${index + 1}/${parts.length}`,
+            on: { width, height },
+          },
         );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {

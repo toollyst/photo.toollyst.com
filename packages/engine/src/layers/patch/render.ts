@@ -33,8 +33,8 @@ import { nearColors, recolored } from '../../selection/decontaminate';
 import type { LayerRenderer, RenderContext } from '../define';
 import {
   FILLING,
+  filledFromAround,
   fillHoles,
-  fromAround,
   percentOf,
   rest,
 } from '../inpaint/fill';
@@ -207,6 +207,12 @@ async function filled(
   const moved = filledBox(area, { width, height }, spare, around);
   if (!moved) return [];
   const { hole, shown, box } = moved;
+  // The color its rim loses is nothing of where it was.
+  const left = {
+    kind: 'patch',
+    props: { ...props, maskDecontaminate: 0 },
+    more: [props.spare],
+  };
   if (props.fill !== 'model') {
     // The same however far and however large it goes: filled once. What a
     // model answered is kept by itself.
@@ -218,12 +224,13 @@ async function filled(
     const kept = resumedCanvas<null>(keys, box.width, box.height);
     if (kept.done) return [[kept.canvas, box.x, box.y]];
     context.status(LEFT);
-    const made = await fromAround(
+    const made = await filledFromAround(
       read([[picture, 0, 0]], box),
       hole,
       { seed: props.seed },
       context,
       percentOf(context, LEFT),
+      { holes: left, on: { width, height } },
     );
     const canvas = canvasOf(throughAlpha(made, shown));
     await keepCanvas(keys, null, canvas, null);
@@ -248,12 +255,7 @@ async function filled(
       fill: 'model',
       seed: props.seed,
       texture: props.detail / 100,
-      // The color its rim loses is nothing of where it was.
-      holes: {
-        kind: 'patch',
-        props: { ...props, maskDecontaminate: 0 },
-        more: [props.spare],
-      },
+      holes: left,
     },
     context,
     (piece, x, y) => ctx.drawImage(piece, x - box.x, y - box.y),
