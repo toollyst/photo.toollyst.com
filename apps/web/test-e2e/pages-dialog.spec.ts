@@ -520,6 +520,8 @@ test('one that can’t be read is told by its name, and making it stops where it
   );
 
   await hidePhoto(page, 'photo-7.png', false);
+  // The one that failed is gone before the next is looked for.
+  await expect(notice('Making the pages…')).toHaveCount(0);
   let downloads = 0;
   page.on('download', () => downloads++);
   made = await asked(page);

@@ -88,13 +88,16 @@ test('all red eyes of the faces found by one press; how dark they are is set for
   await ui(page).column.locator('[data-eyes-found]').click();
   await expect.poll(() => marks(page)).toEqual([2]);
   expect(await undos(page)).toBe(before + 1);
+  await settle(page);
+  const red = async () => (await shownAt(page, SIZE, [inside(EYES[0])]))[0][0];
+  // What shows follows the value, not at the very moment it is set.
+  const first = await red();
   await setLine(page, 'Darken', 0);
+  await expect.poll(red).toBeGreaterThan(first + 5);
   await settle(page);
-  const [soft] = await shownAt(page, SIZE, [inside(EYES[0])]);
+  const soft = await red();
   await setLine(page, 'Darken', 100);
-  await settle(page);
-  const [deep] = await shownAt(page, SIZE, [inside(EYES[0])]);
-  expect(deep[0]).toBeLessThan(soft[0] - 15);
+  await expect.poll(red).toBeLessThan(soft - 15);
   expect(await marks(page)).toEqual([2]);
   // A second press has nothing more to do.
   await ui(page).column.locator('[data-eyes-found]').click();
