@@ -4,7 +4,7 @@ import {
   diffDocuments,
   groupIntoBoard,
   insertStep,
-  moveStep,
+  moveLayers,
   type PhotoDocument,
   removeStep,
   toggleStep,
@@ -68,7 +68,13 @@ describe('diffDocuments', () => {
   });
 
   it('calls only the step that went past the others moved', () => {
-    const moved = after(three, moveStep(three, 0, 2));
+    const moved = after(
+      three,
+      moveLayers(three, [three.steps[0].id], {
+        at: 'over',
+        id: three.steps[2].id,
+      }),
+    );
     expect(ids(moved.steps)).toEqual([b.id, c.id, a.id]);
     expect(ids(diffDocuments(three, moved).moved)).toEqual([a.id]);
   });

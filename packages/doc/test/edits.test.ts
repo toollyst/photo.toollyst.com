@@ -11,7 +11,7 @@ import {
   groupIntoBoard,
   insertStep,
   jobsOf,
-  moveStep,
+  moveLayers,
   type PhotoDocument,
   removeGroup,
   removeStep,
@@ -217,11 +217,23 @@ describe('steps', () => {
       photo,
       insertStep(photo, { toolId: 'layer:vignette', index: 0, others: [] }),
     );
-    expect(moveStep(photo, 0, 0)).toBeNull();
-    expect(tools(after(photo, moveStep(photo, 0, 1)))).toEqual([
-      'layer:blur',
-      'layer:vignette',
-    ]);
+    expect(
+      moveLayers(photo, [photo.steps[0].id], {
+        at: 'over',
+        id: photo.steps[0].id,
+      }),
+    ).toBeNull();
+    expect(
+      tools(
+        after(
+          photo,
+          moveLayers(photo, [photo.steps[0].id], {
+            at: 'over',
+            id: photo.steps[1].id,
+          }),
+        ),
+      ),
+    ).toEqual(['layer:blur', 'layer:vignette']);
   });
 
   it('marks slider edits live and merges them by step', () => {

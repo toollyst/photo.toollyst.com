@@ -8,7 +8,7 @@ import {
   groupIntoBoard,
   groupSpan,
   jobsOf,
-  moveStep,
+  moveLayers,
   type PhotoDocument,
   readDocument,
   recordCommand,
@@ -129,7 +129,14 @@ describe.each(LAYOUTS)('30,000 shapes, $name', ({ perLayer }) => {
   }, async () => {
     await expectLinear((n) => {
       const doc = of(n);
-      return () => settled(doc, moveStep(doc, 1, doc.steps.length - 1));
+      return () =>
+        settled(
+          doc,
+          moveLayers(doc, [doc.steps[1].id], {
+            at: 'over',
+            id: doc.steps.at(-1)?.id ?? '',
+          }),
+        );
     });
   });
 
@@ -142,7 +149,13 @@ describe.each(LAYOUTS)('30,000 shapes, $name', ({ perLayer }) => {
         doc,
         editStepProps(doc, middle(doc).id, [['layer.opacity', 40]]),
       );
-      const moved = settled(set, moveStep(set, 1, set.steps.length - 1));
+      const moved = settled(
+        set,
+        moveLayers(set, [set.steps[1].id], {
+          at: 'over',
+          id: set.steps.at(-1)?.id ?? '',
+        }),
+      );
       return () => {
         const command = recordCommand(
           { label: 'Edit', before: doc, after: moved },
@@ -201,7 +214,13 @@ describe.each(LAYOUTS)('30,000 shapes, $name', ({ perLayer }) => {
   it('says what an edit changed', { timeout: 300_000 }, async () => {
     await expectLinear((n) => {
       const doc = of(n);
-      const moved = settled(doc, moveStep(doc, 1, doc.steps.length - 1));
+      const moved = settled(
+        doc,
+        moveLayers(doc, [doc.steps[1].id], {
+          at: 'over',
+          id: doc.steps.at(-1)?.id ?? '',
+        }),
+      );
       return () => {
         const diff = diffDocuments(doc, moved);
         // The one layer moved, not the thousands it passed.

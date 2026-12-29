@@ -52,9 +52,25 @@ export type Step = ToolRequest & {
   links?: Record<string, string>;
   /** The graphic style it follows (Illustrator's): redefined, its look changes too. */
   graphicStyle?: string;
+  /** What a person called it, where it has no layer of its own to hold a name (`nameLayer`). */
+  name?: string;
+  /** The color its row in the layers' list is marked with. */
+  mark?: LayerMark;
   /** A History brush's layer: which picture of the photo it holds, so more strokes of the same go on it (`history-brush.ts`). */
   paintsBack?: string;
 };
+
+/** The colors a layer's row can be marked with, Photoshop's own. */
+export const LAYER_MARKS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'violet',
+  'gray',
+] as const;
+export type LayerMark = (typeof LAYER_MARKS)[number];
 
 /** A crop's frame as it was set: 0–1 of the photo straightened by `angle`, its corners as `edges` says. */
 export type SetFrame = { area: Rect; angle: number; edges: string };
@@ -94,6 +110,10 @@ export type StepGroup = {
    * with what was under it. An adjustment layer works this way too.
    */
   passThrough?: boolean;
+  /** The color its row in the layers' list is marked with. */
+  mark?: LayerMark;
+  /** What is in it isn't listed until it is unfolded: how the list was left, no edit. */
+  folded?: true;
 };
 
 export type Selection =

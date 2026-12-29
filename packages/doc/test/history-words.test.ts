@@ -9,10 +9,10 @@ import {
   historyWords,
   insertStep,
   labelWords,
+  nameLayer,
   type OwnWords,
   type PhotoDocument,
   removeStep,
-  renameGroup,
   setCrop,
   setToolProp,
   settleOn,
@@ -219,9 +219,7 @@ describe('a line of the history', () => {
     const text = photo.steps.find((step) => step.toolId === 'layer:text');
     if (!text) throw new Error('no text');
     expect(said(photo, toggleGroup(photo, groupId))).toBe('Hide Title');
-    expect(said(photo, renameGroup(photo, groupId, 'Name'))).toBe(
-      'Rename Title',
-    );
+    expect(said(photo, nameLayer(photo, groupId, 'Name'))).toBe('Rename Title');
     const size = updateStepValues(photo, text.id, {
       ...text.values,
       opacity: 50,

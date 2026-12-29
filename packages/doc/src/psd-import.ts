@@ -670,6 +670,10 @@ export function psdLayers(
       enabled: !layer.hidden,
       board: true,
       ...(layer.adjustment ? { adjusts: true } : {}),
+      ...(layer.layerColor && layer.layerColor !== 'none'
+        ? { mark: layer.layerColor }
+        : {}),
+      ...(layer.children && layer.opened === false ? { folded: true } : {}),
       ...(parent ? { parent } : {}),
     };
     const own = toolStep(board, values, [], groupId);

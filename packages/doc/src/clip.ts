@@ -16,7 +16,7 @@ import {
   withoutRow,
   withPart,
 } from './mask-parts';
-import { BOARD_TOOL, groupWithin, inGroup } from './read';
+import { BOARD_TOOL, groupWithin, inGroup, ownStepOf, stepOf } from './read';
 
 /*
  * Clipping masks, as Photoshop's (⌥⌘G) and Illustrator's clip groups: a
@@ -32,18 +32,14 @@ export function maskStepOf(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   id: string,
 ): Step | null {
-  const step = photo.steps.find((each) => each.id === id);
+  const step = stepOf(photo, id);
   if (step) {
     const kind = layerKindOf(step.toolId);
     const spec = kind ? getLayerSpec(kind) : undefined;
     return spec && isMaskable(spec) ? step : null;
   }
   if (!photo.groups[id]?.board) return null;
-  return (
-    photo.steps.find(
-      (each) => each.groupId === id && each.toolId === BOARD_TOOL,
-    ) ?? null
-  );
+  return ownStepOf(photo, id) ?? null;
 }
 
 /**

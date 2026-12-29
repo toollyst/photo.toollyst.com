@@ -4,8 +4,8 @@ import {
   BOARD_TOOL,
   chained,
   mixValues,
+  nameLayer,
   type PhotoDocument,
-  renameGroup,
   replaceStep,
   type Step,
   withoutSteps,
@@ -111,10 +111,10 @@ describe('chained', () => {
     const layerId =
       text.photo.steps.find((step) => step.id === text.id)?.groupId ?? '';
     const edit = chained(text.photo, [
-      (now) => renameGroup(now, layerId, 'Title'),
+      (now) => nameLayer(now, layerId, 'Title'),
       () => null,
       // Sees the name the first one gave.
-      (now) => renameGroup(now, layerId, `${now.groups[layerId].name} 2`),
+      (now) => nameLayer(now, layerId, `${now.groups[layerId].name} 2`),
     ]);
     expect(edit?.label.split(', ')).toHaveLength(2);
     expect(edit?.groups?.[layerId].name).toBe('Title 2');

@@ -21,6 +21,7 @@ import type {
 } from './document';
 import { type Edit, mixValues, toolName, toolStep } from './edit';
 import { aloneJobs, jobOf, loose } from './jobs';
+import { laidBlends, NORMAL } from './laid-blend';
 import { nextLayerName } from './layers';
 import {
   BOARD_TOOL,
@@ -29,9 +30,11 @@ import {
   groupSteps,
   inGroup,
   levelOf,
+  listedAs,
   parentOf,
+  rowKey,
   stepIndex,
-  stepRows,
+  stepOf,
   stepZone,
   zoneSpans,
 } from './read';
@@ -55,7 +58,16 @@ export const BITMAP_TOOL = 'layer:bitmap';
  */
 export type Bake =
   /** Two or more into one, where the topmost was; one id merges it down. */
-  | { kind: 'merge'; ids: string[] }
+  | {
+      kind: 'merge';
+      ids: string[];
+      /**
+       * As they look on what is under them, that in the pixels too: for
+       * layers whose blend reaches under them, which merging alone changes
+       * (`mergeReachesUnder`).
+       */
+      seen?: boolean;
+    }
   /** Text, shapes or a whole layer into pixels, in its place. */
   | { kind: 'rasterize'; id: string }
   /** Everything visible into a new layer on top. */
@@ -180,7 +192,7 @@ function groupUnit(photo: PhotoDocument, group: StepGroup): Unit | null {
 }
 
 export function unitOf(photo: PhotoDocument, id: string): Unit | null {
-  const step = photo.steps.find((each) => each.id === id);
+  const step = stepOf(photo, id);
   if (step) {
     const board = boardOf(photo, step);
     if (step.toolId === BOARD_TOOL && board) return groupUnit(photo, board);
@@ -222,18 +234,18 @@ export function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
   const span = level ? groupSpan(photo, level) : null;
   // A layer's things start after its own step.
   const start = span ? span.start + 1 : zoneSpans(photo).layer[0];
-  const row = stepRows(photo, start, at, level).at(-1);
-  if (!row) return null;
-  return row.kind === 'step'
-    ? { kind: 'step', step: row.step }
-    : groupUnit(photo, row.group);
+  const step = at > start ? photo.steps[at - 1] : undefined;
+  if (!step) return null;
+  const group = photo.groups[rowKey(photo, step, level) ?? ''];
+  return group ? groupUnit(photo, group) : { kind: 'step', step };
 }
 
 /** The layers a merge takes, bottom first; null when it can't. */
 function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
   const found: Unit[] = [];
   for (const id of ids) {
-    const unit = unitOf(photo, id);
+    // A thing alone on its layer goes as that layer: none is left empty.
+    const unit = unitOf(photo, listedAs(photo, id));
     if (unit) found.push(unit);
   }
   // A layer also picked with what is on it is taken whole.
@@ -266,6 +278,36 @@ function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
   return draws(units[0]) ? units : null;
 }
 
+/** Whether a unit changes with what is under it: its blend, or a correction. */
+function reachesUnder(photo: PhotoDocument, unit: Unit): boolean {
+  if (!draws(unit)) return true;
+  const laid = laidBlends(photo);
+  const [own] = unitSteps(unit);
+  if (unit.kind === 'group' && unit.group.passThrough) {
+    return unit.steps.some(
+      (step) => !drawsOnTop(step) || (step.values.blend ?? NORMAL) !== NORMAL,
+    );
+  }
+  return (
+    (own.values.blend ?? NORMAL) !== NORMAL ||
+    (unit.kind === 'group' && laid.has(unit.group.id))
+  );
+}
+
+/**
+ * Whether merging layers can change the picture: one of them mixes with
+ * what is under them all, which isn't there where they are drawn together.
+ * `seen` keeps it as it looks, where they are in no layer.
+ */
+export function mergeReachesUnder(
+  photo: PhotoDocument,
+  ids: string[],
+): { seen: boolean } | null {
+  const units = mergeUnits(photo, ids);
+  if (!units?.some((unit) => reachesUnder(photo, unit))) return null;
+  return { seen: units.every((unit) => !unitLevel(photo, unit)) };
+}
+
 /** The layer to rasterize; null when it holds no drawing of its own. */
 function rasterizeUnit(photo: PhotoDocument, id: string): Unit | null {
   const unit = unitOf(photo, id);
@@ -289,6 +331,16 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
   if (bake.kind === 'merge') {
     const units = mergeUnits(photo, bake.ids);
     if (!units) return null;
+    if (bake.seen) {
+      // Only in the stack: in a layer, what is under that isn't in it.
+      if (units.some((unit) => unitLevel(photo, unit))) return null;
+      const last = unitSteps(units[units.length - 1]).at(-1) as Step;
+      return {
+        under: under(stepIndex(photo, last.id) + 1),
+        draw: [],
+        clear: false,
+      };
+    }
     const first = unitSteps(units[0])[0];
     return {
       under: under(stepIndex(photo, first.id)),
@@ -410,7 +462,11 @@ export function bakeLayers(
     const replaced = new Set(steps.map((step) => step.id));
     const top = units[units.length - 1];
     const last = stepIndex(photo, (unitSteps(top).at(-1) as Step).id);
-    const label = bake.ids.length === 1 ? 'Merge down' : 'Merge layers';
+    const label = bake.seen
+      ? 'Merge as seen'
+      : bake.ids.length === 1
+        ? 'Merge down'
+        : 'Merge layers';
     // Things on one layer merge into one thing on it.
     const boards = new Set(
       units.map((unit) =>
@@ -448,7 +504,9 @@ export function bakeLayers(
     const contents = unit.steps.filter(
       (step) => !(step.toolId === BOARD_TOOL && step.groupId === unit.group.id),
     );
-    const pixels = bitmapStep(baked, unit.group.id);
+    // The only thing on it said how it is laid: its pixels say it now.
+    const blend = laidBlends(photo).get(unit.group.id);
+    const pixels = bitmapStep(baked, unit.group.id, blend ? { blend } : {});
     if (!pixels) return null;
     const replaced = new Set(contents.map((step) => step.id));
     const last = stepIndex(photo, (contents.at(-1) as Step).id);

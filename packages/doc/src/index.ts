@@ -220,6 +220,7 @@ export {
   canBake,
   documentAssets,
   libraryAssets,
+  mergeReachesUnder,
   NotKept,
   stepAssets,
 } from './bake';
@@ -433,6 +434,7 @@ export type {
   DocumentVariables,
   FontFile,
   LayerComp,
+  LayerMark,
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
@@ -444,6 +446,7 @@ export type {
   Swatch,
   VariableKind,
 } from './document';
+export { LAYER_MARKS } from './document';
 export { isLift, isPicture, isThing, takesFringe } from './draws';
 export {
   allKept,
@@ -472,13 +475,10 @@ export {
   editStepProps,
   groupIntoBoard,
   insertStep,
-  moveGroup,
   moveGroupTo,
   moveIntoBoard,
-  moveStep,
   removeGroup,
   removeStep,
-  renameGroup,
   setPassThrough,
   setToolProp,
   toggleGroup,
@@ -814,8 +814,42 @@ export {
   renameKeywordIn,
   setKeyword,
 } from './keywords';
+export { laidBlends } from './laid-blend';
 export { layerCanvas } from './layer-canvas';
+export {
+  duplicateLayers,
+  isLayerLocked,
+  type LayerMix,
+  lockLayers,
+  markLayers,
+  markOf,
+  mixLayers,
+  mixOfLayer,
+  mixOfNode,
+  nameLayer,
+  removeLayers,
+  showLayers,
+  shownAs,
+  shownNow,
+  showOnly,
+} from './layer-list';
+export {
+  dropLayersOn,
+  dropsOn,
+  type LayerDrop,
+  type LayerPlace,
+  moveLayers,
+  moveLayersBy,
+} from './layer-moves';
 export { layerName } from './layer-name';
+export {
+  type Gathers,
+  type LayerNode,
+  layerTree,
+  nodePath,
+  startsOpen,
+  withFolds,
+} from './layer-tree';
 export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,
@@ -1405,8 +1439,10 @@ export {
   inZoneOrder,
   isStepLocked,
   isStepOn,
+  keepIndex,
   layerCount,
   levelOf,
+  listedAs,
   onlyThingOn,
   ownStepOf,
   parentOf,

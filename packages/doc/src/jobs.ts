@@ -16,6 +16,7 @@ import {
 import { layersDrawn } from './area-drawn';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
+import { asLaid } from './laid-blend';
 import { photoSideRank } from './photo-side';
 import {
   BOARD_TOOL,
@@ -108,7 +109,11 @@ export function jobOf(
   const made = withResolution(photo, drawn);
   // What its text wraps around, as the layers above it are now.
   const layers = photo.steps
-    ? withWraps({ steps: photo.steps, groups: photo.groups }, step, made)
+    ? withWraps(
+        { steps: photo.steps, groups: photo.groups },
+        step,
+        asLaid({ steps: photo.steps, groups: photo.groups }, step, made),
+      )
     : made;
   const [board = null, ...inner] = boardPath(photo, step, below);
   const clips: Record<string, StepJob[]> = {};

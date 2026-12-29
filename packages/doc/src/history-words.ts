@@ -45,8 +45,11 @@ const NAMED = [
   'Group into {name}',
   'Hide {name}',
   'Import {name}',
+  'Keep inside {name}',
   'Lock {name}',
+  'Mark {name}',
   'Mix {name} on its own',
+  'Mix {name}',
   'Move {name}',
   'New {name}',
   'Pass through {name}',
@@ -57,6 +60,7 @@ const NAMED = [
   'Remove {name}',
   'Rename {name}',
   'Reset {name}',
+  'Show only {name}',
   'Show {name}',
   'Sync settings from {name}',
   'Ungroup {name}',
@@ -75,6 +79,8 @@ export const NAMED_LABELS: readonly string[] = NAMED.map(({ text }) => text);
 export function nameWords(name: string, t: Translate): string {
   const whole = t(name);
   if (whole !== name) return whole;
+  const [, layers] = name.match(/^(\d+) layers$/) ?? [];
+  if (layers) return t('{count} layers', { count: layers });
   const [, word, number] = name.match(/^(.+) (\d+)$/) ?? [];
   const said = word && t(word);
   return said && said !== word ? `${said} ${number}` : name;

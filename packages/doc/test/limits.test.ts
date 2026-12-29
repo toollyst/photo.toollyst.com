@@ -18,6 +18,7 @@ import {
   type GalleryPhoto,
   importDataSets,
   keywordPath,
+  nameLayer,
   normalizeBookSettings,
   normalizeExportSettings,
   normalizePrintSettings,
@@ -35,7 +36,6 @@ import {
   readPeople,
   readTrack,
   recordCommands,
-  renameGroup,
   saveToLibrary,
   selectArea,
   setKeyword,
@@ -441,7 +441,7 @@ describe('names as long as given (Photoshop, Illustrator, Lightroom: no limit; w
     const text = layered(EMPTY, 'layer:text');
     const layerId =
       text.photo.steps.find((step) => step.id === text.id)?.groupId ?? '';
-    const renamed = renameGroup(text.photo, layerId, name);
+    const renamed = nameLayer(text.photo, layerId, name);
     expect(renamed?.groups?.[layerId].name).toBe(name);
     const sliced = after(
       EMPTY,

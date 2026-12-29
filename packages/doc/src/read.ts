@@ -1,6 +1,7 @@
 import type { Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
+import { keptIndex, keptOf, setIndex } from './document-index';
 import { isGrayedOut } from './own-steps';
 import { photoSideRank, placedCanvas } from './photo-side';
 import { isThingStep } from './thing-step';
@@ -24,8 +25,18 @@ export const TEXT_TOOL = 'layer:text';
 export const RAW_TOOL = 'layer:raw';
 
 /** Where step `id` is in the photo's steps; −1 when it is not there. */
-export const stepIndex = (photo: Pick<PhotoDocument, 'steps'>, id: string) =>
-  photo.steps.findIndex((step) => step.id === id);
+export const stepIndex = (photo: Pick<PhotoDocument, 'steps'>, id: string) => {
+  const index = keptIndex(photo.steps);
+  return index
+    ? (index.at.get(id) ?? -1)
+    : photo.steps.findIndex((step) => step.id === id);
+};
+
+/** Step `id`, when it is there. */
+export const stepOf = (
+  photo: Pick<PhotoDocument, 'steps'>,
+  id: string,
+): Step | undefined => photo.steps[stepIndex(photo, id)];
 
 /**
  * What Layers counts as layers: the stack's steps, without canvas and export
@@ -79,6 +90,8 @@ export function inPhotoOrder(steps: Step[], before: readonly Step[]): Step[] {
 export function zoneSpans(
   photo: Pick<PhotoDocument, 'steps'>,
 ): Record<Zone, [number, number]> {
+  const index = keptIndex(photo.steps);
+  if (index) return index.zones;
   const zones = photo.steps.map(stepZone);
   const canvas = zones.findIndex((zone) => zone !== 'canvas');
   const layersEnd = zones.indexOf('export');
@@ -181,10 +194,14 @@ export function rowKey(
 export const ownStepOf = (
   photo: Pick<PhotoDocument, 'steps'>,
   groupId: string,
-): Step | undefined =>
-  photo.steps.find(
-    (step) => step.groupId === groupId && step.toolId === BOARD_TOOL,
-  );
+): Step | undefined => {
+  const index = keptIndex(photo.steps);
+  return index
+    ? index.own.get(groupId)
+    : photo.steps.find(
+        (step) => step.groupId === groupId && step.toolId === BOARD_TOOL,
+      );
+};
 
 /**
  * The layer a step or a layer is in: the board a step is on, or the board
@@ -245,6 +262,8 @@ export function groupSpan(
   photo: Steps,
   groupId: string,
 ): { start: number; end: number } | null {
+  const index = keptOf(photo);
+  if (index) return index.spans.get(groupId) ?? null;
   const start = photo.steps.findIndex((step) => inGroup(photo, step, groupId));
   if (start < 0) return null;
   let end = start;
@@ -253,8 +272,14 @@ export function groupSpan(
 }
 
 /** The steps of a group, the layers inside it with it, in order. */
-export const groupSteps = (photo: Steps, groupId: string): Step[] =>
-  photo.steps.filter((step) => inGroup(photo, step, groupId));
+export const groupSteps = (photo: Steps, groupId: string): Step[] => {
+  const index = keptOf(photo);
+  if (index) {
+    const span = index.spans.get(groupId);
+    return span ? photo.steps.slice(span.start, span.end + 1) : [];
+  }
+  return photo.steps.filter((step) => inGroup(photo, step, groupId));
+};
 
 /** The board (layer) group a step is on, if any: the innermost. */
 export const boardOf = (
@@ -288,6 +313,8 @@ export function onlyThingOn(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   groupId: string,
 ): Step | undefined {
+  const index = photo.groups[groupId]?.board && keptOf(photo);
+  if (index) return index.alone.get(groupId);
   const inside = Object.values(photo.groups).filter(
     (group) => group.parent === groupId,
   );
@@ -300,6 +327,111 @@ export function onlyThingOn(
   if (!inside.every((each) => each.adjusts)) return undefined;
   const things = on.filter(isThingStep);
   return things.length === 1 ? things[0] : undefined;
+}
+
+const alone = new WeakMap<
+  readonly Step[],
+  { groups: PhotoDocument['groups']; found: ReadonlyMap<string, string> }
+>();
+
+/**
+ * Every only thing on a layer (`onlyThingOn`) with that layer's id, in one
+ * pass, kept for as long as the steps are.
+ */
+export function aloneThings({
+  steps,
+  groups,
+}: Pick<PhotoDocument, 'steps' | 'groups'>): ReadonlyMap<string, string> {
+  const before = alone.get(steps);
+  if (before?.groups === groups) return before.found;
+  type On = { steps: number; thing?: Step; things: number; first?: Step };
+  const on = new Map<string, On>();
+  const inside = new Map<string, { any: boolean; others: boolean }>();
+  for (const { parent, adjusts } of Object.values(groups)) {
+    if (!parent) continue;
+    const was = inside.get(parent);
+    inside.set(parent, { any: true, others: !!was?.others || !adjusts });
+  }
+  for (const step of steps) {
+    if (!step.groupId || step.toolId === BOARD_TOOL) continue;
+    const has = on.get(step.groupId) ?? { steps: 0, things: 0 };
+    has.steps++;
+    has.first ??= step;
+    if (isThingStep(step)) {
+      has.things++;
+      has.thing ??= step;
+    }
+    on.set(step.groupId, has);
+  }
+  const found = new Map<string, string>();
+  for (const [id, has] of on) {
+    const group = groups[id];
+    if (!group?.board) continue;
+    const { any = false, others = false } = inside.get(id) ?? {};
+    const only =
+      has.steps === 1 && !any
+        ? has.first
+        : !group.adjusts && !group.passThrough && !others && has.things === 1
+          ? has.thing
+          : undefined;
+    if (only) found.set(only.id, id);
+  }
+  alone.set(steps, { groups, found });
+  return found;
+}
+
+/**
+ * Keeps what the readers here ask of a document again and again, for one that
+ * is shown: from then on neither its steps nor its groups may be changed in
+ * place.
+ */
+export function keepIndex(photo: Pick<PhotoDocument, 'steps' | 'groups'>) {
+  const { steps, groups } = photo;
+  if (keptOf(photo)) return;
+  const at = new Map<string, number>();
+  const own = new Map<string, Step>();
+  const spans = new Map<string, { start: number; end: number }>();
+  const chains = new Map<string, string[]>();
+  for (const [i, step] of steps.entries()) {
+    const { id, groupId } = step;
+    if (!at.has(id)) at.set(id, i);
+    if (!groupId) continue;
+    if (step.toolId === BOARD_TOOL && !own.has(groupId)) own.set(groupId, step);
+    let chain = chains.get(groupId);
+    if (!chain) {
+      chain = groupChain(groups, groupId);
+      if (!chain.length) chain = [groupId];
+      chains.set(groupId, chain);
+    }
+    for (const each of chain) {
+      const span = spans.get(each);
+      if (!span) spans.set(each, { start: i, end: i });
+      else if (span.end === i - 1) span.end = i;
+      // A group in two places is read the long way.
+      else return;
+    }
+  }
+  const alone = new Map<string, Step>();
+  for (const [id, groupId] of aloneThings(photo)) {
+    alone.set(groupId, steps[at.get(id) ?? -1]);
+  }
+  setIndex(steps, { groups, zones: zoneSpans(photo), at, own, spans, alone });
+}
+
+/**
+ * The layer an id stands for in the list: a layer's own step, and the only
+ * thing on one, are that layer.
+ */
+export function listedAs(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  id: string,
+): string {
+  const of = aloneThings(photo).get(id);
+  if (of) return of;
+  const own = photo.groups[id]
+    ? undefined
+    : photo.steps.find((step) => step.id === id && step.toolId === BOARD_TOOL);
+  return own?.groupId && photo.groups[own.groupId]?.board ? own.groupId : id;
 }
 
 /** The corrections of the only thing on a layer (`onlyThingOn`), in their order: a step, or a layer in it by its own step. */

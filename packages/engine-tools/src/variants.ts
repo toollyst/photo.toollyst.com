@@ -107,13 +107,16 @@ const named = new Map(
 export const startVariant = (kind: string) => named.get(kind)?.start;
 
 /**
- * What a step is called, in English: what it does now when a prop decides
- * that, else its layer. Read from its values, so it follows them.
+ * What a step is called: as a person named it, else, in English, what it
+ * does now when a prop decides that, else its layer. Read from its values,
+ * so it follows them.
  */
 export function stepName(step: {
   toolId: string;
   values: FormValues;
+  name?: string;
 }): string | undefined {
+  if (step.name) return step.name;
   const kind = layerKindOf(step.toolId);
   if (!kind) return undefined;
   const variants = named.get(kind);

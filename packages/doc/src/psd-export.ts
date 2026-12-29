@@ -15,12 +15,14 @@ import {
   type Size,
   STYLE_OFF,
 } from '@photo/engine';
+import { stepName } from '@photo/engine-tools';
 
 import { areaJob } from './area';
 import { type BakePlan, drawsOnTop } from './bake';
-import type { PhotoDocument, Step, StepGroup } from './document';
+import type { LayerMark, PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
 import { aloneJobs, fromBelow, jobOf } from './jobs';
+import { laidBlends } from './laid-blend';
 import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
 import { smartFiltersToPsd } from './psd-filters';
 import { shapeToPsd } from './psd-shape';
@@ -63,6 +65,10 @@ export type PsdExportLayer = {
   /** The engine's blend mode (`blendToPsd` names Photoshop's). */
   blend: string;
   hidden: boolean;
+  /** The color it is marked with in the layers' list. */
+  mark?: LayerMark;
+  /** A group listed without what is in it. */
+  folded?: true;
   /** Its layer style, for the file's layer effects (`styleToPsd`). */
   style?: LayerStyle;
   /** Its Blend If, for the file's blending ranges (`blendIfToPsd`). */
@@ -114,6 +120,9 @@ const mixOf = (step: Step) => ({
   blend:
     typeof step.values.blend === 'string' ? step.values.blend : 'source-over',
 });
+
+/** What the layers' list says of a layer or a step. */
+const listedOf = ({ mark }: Pick<Step, 'mark'>) => (mark ? { mark } : {});
 
 /**
  * The photo with `step` drawn at full strength and plain: how it mixes
@@ -222,6 +231,12 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     draw: [],
     clear: false,
   });
+  const laid = laidBlends(photo);
+  /** `mixOf`, a layer by the blend of the only thing on it. */
+  const laidOf = (step: Step) => {
+    const blend = step.toolId === BOARD_TOOL && laid.get(step.groupId ?? '');
+    return { ...mixOf(step), ...(blend ? { blend } : {}) };
+  };
   const [start, end] = zoneSpans(photo).layer;
   const layers: PsdExportLayer[] = [
     {
@@ -250,7 +265,8 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     const blendIf = mixes ? blendIfOf(own.values) : null;
     return {
       name,
-      ...(mixes ? mixOf(own) : { opacity: 100, blend: 'source-over' }),
+      ...(mixes ? laidOf(own) : { opacity: 100, blend: 'source-over' }),
+      ...listedOf(photo.groups[id] ?? own),
       hidden: !isStepOn(photo, own, folder),
       ...(style ? { style } : {}),
       ...(blendIf ? { blendIf } : {}),
@@ -290,7 +306,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
           : alone(
               row.step.id,
               row.step,
-              toolName(row.step.toolId),
+              stepName(row.step) ?? toolName(row.step.toolId),
               row.index,
               !!layerKindOf(row.step.toolId),
               group.id,
@@ -298,7 +314,12 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       if (child) children.push(child);
     }
     // A folder hides itself; the rest of how it mixes is its own.
-    return { ...layer, hidden: group.enabled === false, children };
+    return {
+      ...layer,
+      hidden: group.enabled === false,
+      ...(group.folded ? { folded: true as const } : {}),
+      children,
+    };
   };
   /**
    * The one shape or path on a layer that the file can say as a shape
@@ -313,7 +334,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       step.groupId === group.id &&
       step.enabled !== false &&
       mixOf(step).opacity === 100 &&
-      mixOf(step).blend === 'source-over' &&
+      (mixOf(step).blend === 'source-over' || laid.has(step.id)) &&
       (own.values.mask ?? 'none') === 'none' &&
       !(
         placement &&
@@ -427,12 +448,14 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     return smart && { ...smart, filters };
   };
   /**
-   * Whether a layer is a group of the file: it has layers in it, says how
+   * Whether a layer is a group of the file: it has several things or layers in it, says how
    * it mixes as a folder can, and all on it draws on top.
    */
   const folds = (group: StepGroup, own: Step) => {
     const steps = groupSteps(photo, group.id);
-    const nests = steps.some((step) => step.groupId !== group.id);
+    const nests =
+      steps.some((step) => step.groupId !== group.id) ||
+      steps.filter((step) => step.toolId !== BOARD_TOOL).length > 1;
     const placement = own.values.placement as Placement | undefined;
     return (
       nests &&
@@ -489,6 +512,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       ? {
           name: group.name,
           ...mixOf(own),
+          ...listedOf(group),
           hidden: !isStepOn(photo, own),
           adjustment,
           plan: upTo(start),
@@ -515,7 +539,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       continue;
     }
     const { step } = row;
-    const name = toolName(step.toolId);
+    const name = stepName(step) ?? toolName(step.toolId);
     const adjustment =
       !drawsOnTop(step) && layerKindOf(step.toolId)
         ? fileAdjustment(step)
@@ -528,6 +552,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       layers.push({
         name,
         ...mixOf(step),
+        ...listedOf(step),
         hidden: !isStepOn(photo, step),
         adjustment,
         plan: upTo(row.index),

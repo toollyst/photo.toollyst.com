@@ -5,7 +5,7 @@ import {
   changeActionCommand,
   type Edit,
   editStepProps,
-  moveStep,
+  moveLayers,
   type PhotoAction,
   type PhotoDocument,
   playAction,
@@ -169,7 +169,13 @@ describe('actions', () => {
     const order = (photo: PhotoDocument) =>
       photo.steps.map((step) => step.toolId);
     expect(order(start)).toEqual(['layer:levels', 'layer:curve']);
-    const { entries } = recording(start, [(photo) => moveStep(photo, 1, 0)]);
+    const { entries } = recording(start, [
+      (photo) =>
+        moveLayers(photo, [photo.steps[1].id], {
+          at: 'under',
+          id: photo.steps[0].id,
+        }),
+    ]);
     const commands = recordCommands(entries);
     const played = after(start, playAction(start, { commands }));
     expect(order(played)).toEqual(['layer:curve', 'layer:levels']);

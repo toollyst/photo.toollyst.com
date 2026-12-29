@@ -21,6 +21,7 @@ import {
   ownStepOf,
   parentOf,
   stepIndex,
+  stepOf,
 } from './read';
 import { isRetouchStep } from './retouch';
 import { isThingStep } from './thing-step';
@@ -121,7 +122,7 @@ function heldBy(photo: PhotoDocument, under: Unit): NotOnlyBelow | undefined {
 
 /** The unit an id stands for: a blur alone on a correction's layer is that layer. */
 function layerUnit(photo: PhotoDocument, id: string): Unit | null {
-  const step = photo.steps.find((each) => each.id === id);
+  const step = stepOf(photo, id);
   const board = step && boardOf(photo, step);
   return unitOf(
     photo,

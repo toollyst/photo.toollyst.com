@@ -1,5 +1,7 @@
 import { type BlendMode, isCanvasBlend } from '@photo/engine';
 
+import type { LayerMark } from './document';
+
 /*
  * A Photoshop file (PSD) as the ag-psd library reads and writes it, the
  * part of it the import and the export use. The library itself is loaded
@@ -268,6 +270,10 @@ export type PsdLayer = {
   clipping?: boolean;
   /** A group (a folder of layers), bottom first. */
   children?: PsdLayer[];
+  /** Whether a group is listed with its layers. */
+  opened?: boolean;
+  /** The color it is marked with in the Layers panel ('none' for none). */
+  layerColor?: 'none' | LayerMark;
   imageData?: PsdPixels;
   mask?: PsdMask;
   vectorMask?: PsdVectorMask;

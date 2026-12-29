@@ -23,6 +23,7 @@ import { maskOf, ownEnd } from './own-steps';
 import { photosRead } from './photo-refs';
 import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
+  aloneThings,
   BOARD_TOOL,
   correctedAs,
   groupChain,
@@ -35,7 +36,6 @@ import {
   parentOf,
   RAW_TOOL,
   selectedBoard,
-  stepRows,
   stepZone,
   zoneSpans,
 } from './read';
@@ -326,27 +326,6 @@ export function copySteps(
 }
 
 /**
- * Names a group, e.g. a layer, as long as given (Photoshop has no limit;
- * RT-139, was 80). Typing in a row merges into one undo.
- */
-export function renameGroup(
-  photo: PhotoDocument,
-  groupId: string,
-  name: string,
-): Edit | null {
-  const group = photo.groups[groupId];
-  if (!group || group.name === name) return null;
-  return {
-    label: `Rename ${group.name}`,
-    steps: photo.steps,
-    groups: { ...photo.groups, [groupId]: { ...group, name } },
-    selection: photo.selection,
-    key: `name:${groupId}`,
-    result: undefined,
-  };
-}
-
-/**
  * Makes a layer (a board: its group id, or its own step's id) pass through
  * or mix on its own again (Photoshop's Pass Through and Normal for a
  * group). An adjustment layer always passes through.
@@ -391,7 +370,12 @@ export function groupIntoBoard(
 ): Edit | null {
   const board = getTool(BOARD_TOOL);
   if (!board) return null;
-  const wanted = new Set(ids);
+  // Among several, a thing alone on its layer goes as that layer: how it is
+  // laid stays, and no empty one is left behind.
+  const alone = aloneThings(photo);
+  const wanted = new Set(
+    ids.length > 1 ? ids.map((id) => alone.get(id) ?? id) : ids,
+  );
   // A layer's own step stands for the layer.
   for (const step of photo.steps) {
     if (wanted.has(step.id) && step.toolId === BOARD_TOOL && step.groupId) {
@@ -643,70 +627,6 @@ export function ungroup(photo: PhotoDocument, groupId: string): Edit | null {
     selection: items[0]
       ? { kind: 'step', stepId: items.at(-1)?.id ?? items[0].id }
       : { kind: 'output' },
-    result: undefined,
-  };
-}
-
-/**
- * Moves a whole group one row up (-1) or down (1) among the things of the
- * layer it is in. Past the top (or the bottom) of that layer it leaves it,
- * right above (or below) it in the layer that one is in.
- */
-export function moveGroup(
-  photo: PhotoDocument,
-  groupId: string,
-  direction: -1 | 1,
-): Edit | null {
-  const group = photo.groups[groupId];
-  if (!group) return null;
-  const level = parentOf(photo.groups, groupId);
-  const span = level ? groupSpan(photo, level) : null;
-  // A layer's rows start after its own step.
-  const start = span ? span.start + 1 : 0;
-  const end = span ? span.end + 1 : photo.steps.length;
-  const rows = stepRows(photo, start, end, level);
-  const from = rows.findIndex(
-    (row) => row.kind === 'group' && row.group.id === groupId,
-  );
-  if (from < 0) return null;
-  const to = from + direction;
-  const label = `Move ${group.name}`;
-  if (to < 0 || to >= rows.length) {
-    if (!level || !span) return null;
-    const own = groupSpan(photo, groupId);
-    if (!own) return null;
-    const block = photo.steps.slice(own.start, own.end + 1);
-    const rest = photo.steps.filter((_, i) => i < own.start || i > own.end);
-    rest.splice(
-      direction > 0 ? span.end + 1 - block.length : span.start,
-      0,
-      ...block,
-    );
-    return {
-      label,
-      steps: rest,
-      groups: {
-        ...photo.groups,
-        [groupId]: withParent(group, parentOf(photo.groups, level)),
-      },
-      selection: photo.selection,
-      result: undefined,
-    };
-  }
-  const next = [...rows];
-  [next[from], next[to]] = [next[to], next[from]];
-  return {
-    label,
-    steps: [
-      ...photo.steps.slice(0, start),
-      ...next.flatMap((row) =>
-        row.kind === 'step'
-          ? [row.step]
-          : photo.steps.slice(row.start, row.end + 1),
-      ),
-      ...photo.steps.slice(end),
-    ],
-    selection: photo.selection,
     result: undefined,
   };
 }
@@ -1063,52 +983,6 @@ export function editStepProps(
     live: true,
     result: undefined,
   };
-}
-
-/** Moves the step at index `from` to index `to`. */
-export function moveStep(
-  photo: PhotoDocument,
-  from: number,
-  to: number,
-): Edit | null {
-  if (from === to || to < 0 || to >= photo.steps.length) return null;
-  const label = `Move ${toolName(photo.steps[from].toolId)}`;
-  const steps = [...photo.steps];
-  const [moved] = steps.splice(from, 1);
-  let at = to;
-  const onBoard = (step: Step | undefined) =>
-    step?.groupId && photo.groups[step.groupId]?.board
-      ? step.groupId
-      : undefined;
-  if (onBoard(moved) && moved.toolId !== BOARD_TOOL) {
-    // As in Photoshop, what is on a layer moves to the layer it is
-    // dropped on: over that layer's items, or off any layer.
-    const below = onBoard(steps[at - 1]);
-    const above =
-      steps[at]?.toolId === BOARD_TOOL ? undefined : onBoard(steps[at]);
-    const groupId = below ?? above;
-    const next: Step = { ...moved, groupId };
-    if (!groupId) {
-      delete next.groupId;
-      // Not into the middle of another group, e.g. a recipe.
-      at = landing(photo, steps, at, to > from);
-    }
-    steps.splice(at, 0, next);
-    return { label, steps, selection: photo.selection, result: undefined };
-  }
-  if (moved.groupId) {
-    // A step in a group stays in its group.
-    const first = steps.findIndex((s) => s.groupId === moved.groupId);
-    if (first >= 0) {
-      let last = first;
-      while (steps[last + 1]?.groupId === moved.groupId) last++;
-      at = Math.min(Math.max(at, first), last + 1);
-    }
-  } else {
-    at = landing(photo, steps, at, to > from);
-  }
-  steps.splice(at, 0, moved);
-  return { label, steps, selection: photo.selection, result: undefined };
 }
 
 /** Removes the step at `index`, what corrects it alone with it. The selection moves to the step before it. */

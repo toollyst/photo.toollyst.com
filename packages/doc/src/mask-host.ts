@@ -27,6 +27,7 @@ import {
   onlyThingOn,
   ownStepOf,
   selectedThing,
+  stepOf,
   stepZone,
 } from './read';
 
@@ -112,8 +113,7 @@ const hasMask = (photo: PhotoDocument, id: string): boolean => {
  * masked: the photo, one whose mask says something else.
  */
 export function layerMaskId(photo: PhotoDocument, id: string): string | null {
-  const found =
-    photo.steps.find((step) => step.id === id) ?? ownStepOf(photo, id);
+  const found = stepOf(photo, id) ?? ownStepOf(photo, id);
   if (!found) return null;
   const layer = found.toolId === BOARD_TOOL ? found.groupId : undefined;
   const step = (layer && onlyThingOn(photo, layer)) || found;

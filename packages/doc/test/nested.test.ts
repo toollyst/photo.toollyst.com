@@ -17,9 +17,8 @@ import {
   isStepLocked,
   isStepOn,
   jobsOf,
-  moveGroup,
   moveIntoBoard,
-  moveStep,
+  moveLayersBy,
   type PhotoDocument,
   psdExportPlan,
   readDocument,
@@ -270,9 +269,9 @@ describe('layers in layers', () => {
   it('moves a layer past the top of the one it is in, out of it', () => {
     const { photo, outer, inner } = nested();
     // Up past the shape above it, then out.
-    const once = after(photo, moveGroup(photo, inner, 1));
+    const once = after(photo, moveLayersBy(photo, [inner], 1));
     expect(once.groups[inner].parent).toBe(outer);
-    const twice = after(once, moveGroup(once, inner, 1));
+    const twice = after(once, moveLayersBy(once, [inner], 1));
     expect(twice.groups[inner].parent).toBeUndefined();
     const span = groupSpan(twice, outer);
     const own = groupSpan(twice, inner);
@@ -281,8 +280,7 @@ describe('layers in layers', () => {
 
   it('moves a step up into the layer above it, as ⌘] does', () => {
     const { photo, inner, ids } = nested();
-    const index = photo.steps.findIndex((step) => step.id === ids.square);
-    const moved = after(photo, moveStep(photo, index, index + 1));
+    const moved = after(photo, moveLayersBy(photo, [ids.square], 1));
     expect(groupOf(moved, ids.square)).toBe(inner);
   });
 
@@ -423,8 +421,8 @@ describe('layers in layers', () => {
       'Shape',
     ]);
     const innerLayer = outerLayer?.children?.[1];
-    // A layer without layers in it is one layer of the file, drawn alone.
-    expect(innerLayer?.children).toBeUndefined();
+    // So is one with several things on it; drawn whole, it is drawn alone.
+    expect(innerLayer?.children).toHaveLength(2);
     expect(innerLayer?.plan.draw[0]).toMatchObject({ board: inner });
     expect(innerLayer?.plan.draw[0].nested).toBeUndefined();
     // Hidden, the group of the file is; what is in it keeps its own.

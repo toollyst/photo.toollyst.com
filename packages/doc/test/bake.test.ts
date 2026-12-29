@@ -10,13 +10,15 @@ import {
   bakePlan,
   DOCUMENT_VERSION,
   insertStep,
+  mergeReachesUnder,
+  mixLayers,
   type PhotoDocument,
   readDocument,
   savedDocument,
   settle,
   stepAssets,
 } from '../src';
-import { add, EMPTY, tools } from './fixtures';
+import { add, EMPTY, layered, tools } from './fixtures';
 
 const PLACEMENT = { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 0 };
 
@@ -261,5 +263,31 @@ describe('kept documents', () => {
       selection: { kind: 'step', stepId: 'gone' },
     });
     expect(read.selection).toEqual({ kind: 'output' });
+  });
+});
+
+describe('merging what mixes with what is under it', () => {
+  it('says so, and merges it as it looks', () => {
+    const { photo: one, id: a } = layered(EMPTY, 'layer:shape');
+    const { photo: two, id: b } = layered(one, 'layer:shape');
+    expect(mergeReachesUnder(two, [a, b])).toBeNull();
+    const multiplied = settle(
+      two,
+      mixLayers(two, [b], { blend: 'multiply' }) ?? {
+        steps: [],
+        selection: { kind: 'output' },
+      },
+    );
+    expect(mergeReachesUnder(multiplied, [a, b])).toEqual({ seen: true });
+    const { plan, photo, edit } = baked(multiplied, {
+      kind: 'merge',
+      ids: [a, b],
+      seen: true,
+    });
+    // All up to the highest of them, drawn as the photo is.
+    expect(plan).toMatchObject({ draw: [], clear: false });
+    expect(plan.under).toHaveLength(multiplied.steps.length);
+    expect(edit.label).toBe('Merge as seen');
+    expect(tools(photo)).toEqual([BOARD_TOOL, BITMAP_TOOL]);
   });
 });

@@ -181,6 +181,7 @@ const GROUP_FIELDS = [
   'adjusts',
   'locked',
   'passThrough',
+  'mark',
 ] as const;
 
 /* Finding steps and layers */

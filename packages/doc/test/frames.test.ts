@@ -4,7 +4,6 @@ import {
   clippedBy,
   fillFrame,
   frameOf,
-  groupIntoBoard,
   jobsOf,
   makeFrame,
   type PhotoDocument,
@@ -88,11 +87,12 @@ describe('frames', () => {
   });
 
   it('makes a frame of a step that shares its layer on a layer of its own', () => {
-    const { photo, ellipse, text } = page();
-    const shared = commit(
-      photo,
-      groupIntoBoard(photo, [ellipse, text], 'Together'),
-    );
+    const { photo: alone, id: ellipse } = layered(EMPTY, 'layer:shape', {
+      values: { shape: 'ellipse', placement: BOX },
+    });
+    const { photo: shared, id: text } = layered(alone, 'layer:text', {
+      onSelected: true,
+    });
     const framed = commit(shared, makeFrame(shared, { stepId: ellipse }));
     const parts = frameOf(framed, ellipse);
     expect(framed.groups[parts?.groupId as string]?.name).toBe('Frame');

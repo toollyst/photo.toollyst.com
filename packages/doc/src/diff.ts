@@ -15,6 +15,8 @@ export type EditedStep = {
   hidden?: boolean;
   locked?: boolean;
   regrouped?: boolean;
+  /** Named, or marked with a color, in the list. */
+  said?: boolean;
 };
 
 export type DocumentDiff = {
@@ -144,13 +146,17 @@ export function diffDocuments(
         ? { locked: step.locked === true }
         : {}),
       ...(old.groupId !== step.groupId ? { regrouped: true } : {}),
+      ...(old.name !== step.name || old.mark !== step.mark
+        ? { said: true }
+        : {}),
     };
     if (
       change.fields.length ||
       change.overrides.length ||
       'hidden' in change ||
       'locked' in change ||
-      change.regrouped
+      change.regrouped ||
+      change.said
     ) {
       edited.push(change);
     }
