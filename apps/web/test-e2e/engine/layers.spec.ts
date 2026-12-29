@@ -191,7 +191,7 @@ test('a layer holds what is added onto it; it is renamed, and undo takes back on
   expect((await layersOf(page))[0].contains).toHaveLength(1);
 });
 
-test('elements added with no layer named get one each; a thing moves onto the next layer', async ({
+test('elements added with no layer named get one each; one moves past the next, or to a place', async ({
   page,
 }) => {
   await orange(page);
@@ -209,18 +209,27 @@ test('elements added with no layer named get one each; a thing moves onto the ne
     }),
   ]);
 
-  // Moved up, the fill joins the text's layer; its own is left empty.
-  await call(page, 'move', {
-    photoId: null,
-    id: fill.stepId,
-    direction: 'up',
-  });
-  const [below, above] = await layersOf(page);
-  expect(below).toMatchObject({ groupId: fill.layerId, contains: [] });
-  expect(above.groupId).toBe(text.layerId);
-  expect(above.contains?.map((row) => row.toolId).sort()).toEqual([
-    'layer:fill',
-    'layer:text',
+  // Moved up, the fill goes past the text, its layer with it: one press, one place.
+  const move = (direction: string, of: unknown = null) =>
+    call(page, 'move', { photoId: null, id: fill.stepId, direction, of });
+  await move('up');
+  expect((await layersOf(page)).map(({ groupId }) => groupId)).toEqual([
+    text.layerId,
+    fill.layerId,
+  ]);
+  // And to where it is sent: in the other's layer, over what is there.
+  await move('in', text.layerId);
+  const [only, ...others] = await layersOf(page);
+  expect(others).toEqual([]);
+  expect(only.groupId).toBe(text.layerId);
+  expect(only.contains).toMatchObject([
+    { toolId: 'layer:text' },
+    { groupId: fill.layerId },
+  ]);
+  await move('under', text.layerId);
+  expect((await layersOf(page)).map(({ groupId }) => groupId)).toEqual([
+    fill.layerId,
+    text.layerId,
   ]);
 });
 

@@ -8,6 +8,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  openOwn,
   openWithPicker,
   pasteOnly,
   photo,
@@ -160,7 +161,8 @@ test('the photo’s light and color, its settings always there, and Reset in one
   await expect(number('Vignette')).toHaveValue('-100');
 
   // Its layer on its own, from the stack.
-  await layerRows.first().getByRole('button').first().click();
+  await openOwn(page);
+  await layerRows.nth(1).getByRole('button').first().click();
   await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
 });
 

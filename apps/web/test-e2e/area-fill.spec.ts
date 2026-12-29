@@ -127,7 +127,9 @@ test.describe('kept', () => {
     // The layer it made: its color and how solid it is, in the column.
     await expect(areaStage(page)).toHaveCount(0);
     await expect(work(page)).toHaveCount(0);
-    await ui(page).column.getByRole('button', { name: 'Blend' }).click();
+    await ui(page)
+      .column.getByRole('button', { name: 'Blend', exact: true })
+      .click();
     const opacity = ui(page).column.getByRole('spinbutton', {
       name: 'Opacity',
     });

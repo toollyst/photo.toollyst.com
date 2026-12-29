@@ -954,6 +954,13 @@ export function ui(page: Page) {
   };
 }
 
+/** Lists the photo's own corrections one by one: they are one line, folded, until then. */
+export const openOwn = (page: Page) =>
+  ui(page)
+    .layers.getByRole('button', { name: /^(Photo adjustments|사진 보정)/ })
+    .first()
+    .click();
+
 /**
  * Fails when any element pokes out of its window or the page scrolls sideways.
  * A row that scrolls sideways on purpose (a strip of cards) may hold more

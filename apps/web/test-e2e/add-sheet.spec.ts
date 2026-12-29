@@ -253,7 +253,8 @@ test.describe('over a photo', () => {
       selectionBar.getByRole('region', { name: 'Curves' }),
     ).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(layerRows).toHaveCount(8);
+    // Those seven under one line, and the photo.
+    await expect(layerRows).toHaveCount(9);
   });
 
   test('a layer with nothing to set shows its name and ⋯, and goes from there', async ({

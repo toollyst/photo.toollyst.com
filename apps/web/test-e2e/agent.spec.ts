@@ -141,9 +141,7 @@ test('an agent locks and duplicates a layer as the layer stack does, and undoes'
       'auto',
     );
   await act('lock');
-  await expect(
-    layerRows.getByRole('button', { name: 'Unlock', includeHidden: true }),
-  ).toHaveCount(1);
+  await expect(layerRows.locator('[data-row-locked]')).toHaveCount(1);
   const copy = await act('duplicate');
   expect(copy.data.copyId).toEqual(expect.any(String));
   await expect(layerRows).toHaveCount(3);

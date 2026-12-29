@@ -54,6 +54,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  openOwn,
   pixelPng,
   settle,
   solidPhoto,
@@ -339,6 +340,7 @@ test.describe('black and white', () => {
     // What was set in color isn't in it, tinted or not, and is said not to be.
     const { column } = ui(page);
     await expect(column.locator('[data-grayed]')).toHaveCount(1);
+    await openOwn(page);
     await expect(ui(page).layers.getByText('Off in black & white')).toHaveCount(
       2,
     );

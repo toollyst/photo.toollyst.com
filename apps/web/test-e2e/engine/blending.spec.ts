@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { callTool, expect, test } from '../fixtures';
 import {
   addLayer,
   box,
@@ -31,8 +31,21 @@ test('a layer passes its blend modes through to what is under it', async ({
     fill: '#ff0000',
     placement: box(0, 0, 0.5, 1),
   });
+  // Another thing with it on its layer, off to the side: alone there, its
+  // blend would be how the layer itself is laid.
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: { fill: '#ffffff', placement: box(1.2, 0, 0.1, 0.1) },
+      layerId: red.layerId,
+    },
+    'auto',
+  );
   await setValues(page, red.stepId as string, { blend: 'multiply' });
-  // On its own layer, multiply has nothing under it to darken.
+  // On that layer, multiply has nothing under it to darken.
   let [left, right] = await colorsAt(page, [
     [0.25, 0.5],
     [0.75, 0.5],
@@ -63,6 +76,31 @@ test('a layer passes its blend modes through to what is under it', async ({
   });
   [left] = await colorsAt(page, [[0.25, 0.5]]);
   expect(near(left, [255, 0, 0])).toBe(true);
+});
+
+test('the only thing on a layer mixes with what is under that layer', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#808080');
+  const shape = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#808080',
+    blend: 'multiply',
+    placement: box(0, 0, 1, 1),
+  });
+  let [color] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(near(color, [64, 64, 64], 2)).toBe(true);
+  // The pixels it is made into are laid as it was.
+  await call(page, 'layer', {
+    photoId: null,
+    id: shape.layerId,
+    action: 'rasterize',
+    with: null,
+    name: null,
+  });
+  [color] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(near(color, [64, 64, 64], 2)).toBe(true);
 });
 
 test('an opacity mask shows a layer as much as another is light', async ({
@@ -135,7 +173,7 @@ test('the 8-bit engine says it lacks a mode only the GPU engine has, not drawing
     })
     .toEqual([
       {
-        stepId: red.stepId,
+        layerId: red.layerId,
         error:
           'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
       },
