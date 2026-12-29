@@ -1,12 +1,14 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test, ui } from '../fixtures';
+import { agentOnMask } from '../mask';
 import { edgeThere, maskOf, selectArea, useSelection } from '../selection';
 import {
   addLayer,
   box,
   call,
   colorsAt,
+  exported,
   launchFile,
   photos,
   setValues,
@@ -129,6 +131,16 @@ test('the subject selected, and a selection saved: the work and the project open
   expect((await selected(page))?.digest).toBe(subject?.digest);
   await load();
   expect((await selected(page))?.digest).toBe(sky?.digest);
+  // And it is used there: a color where the sky is, none on the ground.
+  await useSelection(page, { action: 'fill', color: '#ff0000' });
+  await idle(page);
+  const [above, below] = await colorsAt(page, [
+    [0.2, 0.1],
+    [0.2, 0.9],
+  ]);
+  expect(above[0]).toBeGreaterThan(240);
+  expect(above[2]).toBeLessThan(15);
+  expect(below[0]).toBeLessThan(150);
   expect(model.runs).toEqual(runs);
   expect(model.asked).toEqual([]);
 });
@@ -254,25 +266,27 @@ test('opened again, a value of what is selected is changed and a shape added, an
   expect(model.runs).toEqual(runs);
 });
 
+/** Two hundred strokes on the edge of the sky, most of them finding it again. */
+const STROKES = Array.from({ length: 200 }, (_, i) => ({
+  points: [
+    0.1 + (i % 20) * 0.04,
+    0.5 + (i % 7) * 0.01,
+    0.14 + (i % 20) * 0.04,
+    0.5 + (i % 5) * 0.012,
+  ],
+  size: 3,
+  brush: i % 3 ? 'find' : 'add',
+}));
+
 test('an edge refined with two hundred strokes is not found again when its work is opened', async ({
   page,
 }) => {
   const model = await startWithEveryModel(page);
-  const strokes = Array.from({ length: 200 }, (_, i) => ({
-    points: [
-      0.1 + (i % 20) * 0.04,
-      0.5 + (i % 7) * 0.01,
-      0.14 + (i % 20) * 0.04,
-      0.5 + (i % 5) * 0.012,
-    ],
-    size: 3,
-    brush: i % 3 ? 'find' : 'add',
-  }));
   const { photoId } = await drawn(page, model, SIZE, async (page) => {
     await selectArea(page, FOUND.sky);
     await useSelection(page, {
       action: 'refine',
-      refine: { radius: 1, strokes },
+      refine: { radius: 1, strokes: STROKES },
     });
   });
   const first = await selected(page);
@@ -280,4 +294,37 @@ test('an edge refined with two hundred strokes is not found again when its work 
   await reopened(page);
   expect((await selected(page))?.digest).toBe(first?.digest);
   await expect(ui(page).stage).toBeVisible();
+});
+
+test('a mask’s edge refined with two hundred strokes is opened as the pixels it came to', async ({
+  page,
+}) => {
+  const model = await startWithEveryModel(page);
+  const { photoId, bytes } = await drawn(page, model, SIZE, async (page) => {
+    const { stepId } = await addLayer(page, 'layer:adjust', { exposure: -60 });
+    await selectArea(page, { ...FOUND.sky, mask: stepId, how: 'add' });
+    await agentOnMask(page, stepId as string, 'refine', {
+      refine: { radius: 1, strokes: STROKES },
+    });
+  });
+  await expect.poll(() => isSaved(page), { timeout: 20_000 }).toBe(true);
+  type Shape = { area?: { modify?: unknown[] }; drawn?: { shape: unknown } };
+  const { steps } = JSON.parse(
+    await keptText(page, photoId, 'document.json'),
+  ) as {
+    steps: {
+      values: { maskSelection?: { parts: { shape: Shape }[] } };
+    }[];
+  };
+  const edge = steps
+    .flatMap(({ values }) => values.maskSelection?.parts ?? [])
+    .find(({ shape }) => shape.area?.modify?.length);
+  // Its strokes are there to be changed, and what is drawn beside them.
+  expect(edge?.shape.drawn?.shape).toMatchObject({ kind: 'pixels' });
+  const runs = { ...model.runs };
+  await reopened(page);
+  expect(Buffer.compare((await exported(page, { photoId })).bytes, bytes)).toBe(
+    0,
+  );
+  expect(model.runs).toEqual(runs);
 });
