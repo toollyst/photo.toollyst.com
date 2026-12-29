@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { cornersMap, envelopeMap, meshCorners } from '../../src/core/envelope';
 import {
+  gridByCorner,
+  gridWithCell,
   type PerspectiveGrid,
   perspectiveGridOf,
   perspectivePreset,
   planeLines,
   planePoint,
   planeQuad,
+  rectOnPlane,
+  WALL_CORNERS,
+  wallCorners,
 } from '../../src/core/perspective-grid';
 import { identityWarp } from '../../src/core/placement';
 
@@ -178,5 +183,78 @@ describe('perspective envelope', () => {
     mesh.points[0] = 0.2;
     expect(meshCorners(mesh)).toEqual([0.2, 0, 1, 0, 1, 1, 0, 1]);
     expect(envelopeMap({ corners: quad }, 1)).not.toBeNull();
+  });
+});
+
+describe('a grid fitted by its walls’ corners', () => {
+  const size = { width: 1200, height: 800 };
+  const near = (
+    a: { x: number; y: number } | undefined,
+    b: { x: number; y: number },
+  ) => {
+    expect(a?.x).toBeCloseTo(b.x, 3);
+    expect(a?.y).toBeCloseTo(b.y, 3);
+  };
+
+  for (const points of [1, 2, 3] as const) {
+    it(`of ${points} points: a corner goes where it is put, the others stay`, () => {
+      const grid = { ...perspectivePreset(points, size), extent: 6 };
+      const was = wallCorners(grid);
+      if (!was) throw new Error('no walls');
+      for (const corner of WALL_CORNERS) {
+        // Off its place by a little, the way it can go alone.
+        const flat = points < 3 && corner === 'top';
+        const facing = points === 1 && corner.startsWith('left');
+        const to = {
+          x: was[corner].x + (flat ? 0 : 6),
+          y: was[corner].y - (facing ? 0 : 5),
+        };
+        const next = gridByCorner(grid, corner, to);
+        if (!next) throw new Error(`no grid by ${corner}`);
+        const now = wallCorners(next);
+        near(now?.[corner], to);
+        expect(perspectiveGridOf(next)).toEqual(next);
+        // The walls not touched stand as they did, but the upright they share.
+        const other = corner.startsWith('left') ? 'rightFoot' : 'leftFoot';
+        // The wall that faces us goes up and down with its foot.
+        const along = points === 1 && corner === 'foot';
+        if (points < 3 && !along) near(now?.[other], was[other]);
+      }
+    });
+  }
+
+  it('is no grid when a wall would open toward the eye', () => {
+    const grid = { ...perspectivePreset(2, size), extent: 6 };
+    const was = wallCorners(grid);
+    if (!was) throw new Error('no walls');
+    expect(
+      gridByCorner(grid, 'rightTop', { x: was.rightTop.x, y: was.top.y - 90 }),
+    ).toBeNull();
+  });
+
+  it('with larger cells its walls stay as large', () => {
+    const grid = perspectivePreset(2, size);
+    const larger = gridWithCell(grid, grid.cell * 2);
+    const [a, b] = [wallCorners(grid), wallCorners(larger)];
+    if (!a || !b) throw new Error('no walls');
+    for (const corner of WALL_CORNERS) near(b[corner], a[corner]);
+    expect(planeLines(larger, 'left').length).toBeLessThan(
+      planeLines(grid, 'left').length,
+    );
+  });
+
+  it('says which box of a plane a quad is, and that a flat one is none', () => {
+    const grid = perspectivePreset(2, size);
+    const rect = { x: 2, y: 3, width: 4, height: 2 };
+    const quad = planeQuad(grid, 'right', rect);
+    if (!quad) throw new Error('no quad');
+    const back = rectOnPlane(grid, 'right', quad);
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(back?.[key]).toBeCloseTo(rect[key], 6);
+    }
+    expect(rectOnPlane(grid, 'left', quad)).toBeNull();
+    expect(
+      rectOnPlane(grid, 'right', [700, 300, 900, 300, 900, 400, 700, 400]),
+    ).toBeNull();
   });
 });

@@ -559,18 +559,27 @@ export {
   penSamplesAlong,
 } from './core/pen-data';
 export {
+  gridByCorner,
+  gridWithCell,
   PERSPECTIVE_EXTENT,
   PERSPECTIVE_PLANES,
   type PerspectiveGrid,
   type PerspectivePlane,
   type PerspectivePoint,
+  type PerspectiveReach,
   type PlaneRect,
   perspectiveGridOf,
   perspectivePreset,
+  planeFace,
   planeLines,
   planeMap,
   planePoint,
   planeQuad,
+  reachOf,
+  rectOnPlane,
+  WALL_CORNERS,
+  type WallCorner,
+  wallCorners,
 } from './core/perspective-grid';
 export {
   artboardPieces,

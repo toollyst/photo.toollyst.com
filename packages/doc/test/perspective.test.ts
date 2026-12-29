@@ -9,12 +9,14 @@ import { describe, expect, it } from 'vitest';
 import {
   addBoard,
   attachToPlane,
+  BOARD_TOOL,
   type PhotoDocument,
   placedBox,
   releasePerspective,
   resizeCanvas,
   setPerspectiveGrid,
 } from '../src';
+import { pictureBox } from '../src/distort';
 import { layoutOf } from '../src/version';
 import { after, EMPTY } from './fixtures';
 
@@ -249,5 +251,64 @@ describe('attach to perspective', () => {
     expect(values(one.id).warp).toBe('none');
     expect((values(two.id).placement as Placement).corners).toBeUndefined();
     expect(releasePerspective(off, [one.id, two.id], FRAME)).toBeNull();
+  });
+
+  it('puts a layer of several things on a wall as one, and a mirrored picture still mirrored', () => {
+    const board = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Sign',
+        contents: [
+          { toolId: 'layer:shape', values: {} },
+          { toolId: 'layer:text', values: { text: 'OPEN' } },
+        ],
+        others: [],
+      }),
+    );
+    const photo = gridded(board);
+    const own = photo.steps.find(({ toolId }) => toolId === BOARD_TOOL);
+    const rect = { x: 1, y: 2, width: 4, height: 3 };
+    const on = { plane: 'right', ...rect } as const;
+    const quadAt = () => {
+      const grid = photo.layout?.perspective;
+      return (grid && planeQuad(grid, 'right', rect)) ?? [];
+    };
+    const corners = (doc: PhotoDocument, id: string) => {
+      const box = pictureBox(doc, id);
+      return (box ? cornersOnImage(box, FRAME) : []).map(
+        (n, i) => n * (i % 2 ? FRAME.height : FRAME.width),
+      );
+    };
+    const laid = attachToPlane(photo, [{ id: String(own?.id), ...on }], FRAME);
+    const made = after(photo, laid);
+    for (const [i, n] of corners(made, String(own?.id)).entries()) {
+      expect(n).toBeCloseTo(quadAt()[i], 2);
+    }
+    const off = releasePerspective(made, [String(own?.id)], FRAME);
+    expect(
+      pictureBox(after(made, off), String(own?.id))?.corners,
+    ).toBeUndefined();
+
+    const picture = placed(photo, 'layer:image', {
+      placement: {
+        x: 0.1,
+        y: 0.1,
+        width: 0.2,
+        height: 0.2,
+        rotation: 0,
+        flipX: true,
+      },
+    });
+    let doc = picture.photo;
+    for (const _twice of [0, 1]) {
+      doc = after(
+        doc,
+        attachToPlane(doc, [{ id: picture.id, ...on }], FRAME) ??
+          attachToPlane(doc, [{ id: picture.id, ...on, x: 1.5 }], FRAME),
+      );
+      const [x0, , x1] = corners(doc, picture.id);
+      // Its own top left is at the right still.
+      expect(x0).toBeGreaterThan(x1);
+    }
   });
 });

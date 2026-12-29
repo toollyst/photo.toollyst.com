@@ -185,8 +185,8 @@ function startBox(
  * top right, bottom right, bottom left), as Photoshop's Distort and
  * Perspective: an image or Pixels layer drawn in perspective. Null `points`
  * takes the perspective off. `aspect` is the picture's width over height,
- * for an image that keeps its shape in its box. Null when the step draws
- * no picture, or the points do not make a quad that bulges out.
+ * for an image that keeps its shape in its box; a layer's picture is its
+ * art, not the canvas it is drawn on. Null when the step draws no picture, or the points do not make a quad that bulges out.
  */
 export function distortStep(
   photo: PhotoDocument,
@@ -195,19 +195,19 @@ export function distortStep(
   frame: Size,
   aspect?: number,
 ): Edit | null {
-  const found = pictureOf(photo, stepId);
+  const found = bendingFrom(photo, stepId, frame, aspect);
   if (!found) return null;
-  const { step, path, box, first } = found;
+  const { on, step, path, box, start } = found;
   let next: Placement | null;
   if (points) {
-    next = withCorners(startBox(first, box, frame, aspect), points, frame);
+    next = withCorners(start, points, frame);
   } else {
     const { corners: _gone, ...rest } = box;
     next = rest;
   }
   if (!next || same(next, box)) return null;
   return writeBoxes(
-    photo,
+    points ? on : photo,
     new Map([[step.id, [path, null, next]]]),
     points ? 'Distort' : 'Remove perspective',
     `distort:${step.id}`,

@@ -39,7 +39,12 @@ export type PerspectiveGrid = {
   cell: number;
   /** How many cells each plane's grid shows out from the origin. */
   extent?: number;
+  /** The same of each wall and up, where a hand put their corners. */
+  reach?: PerspectiveReach;
 };
+
+/** How far a grid's walls are shown, in cells: the left one, the right one, and up. */
+export type PerspectiveReach = { left: number; right: number; up: number };
 
 /** A box on a plane, in its cells: `x` across (right on the canvas), `y` up (or away, on the floor). */
 export type PlaneRect = { x: number; y: number; width: number; height: number };
@@ -73,6 +78,8 @@ export function perspectiveGridOf(kept: unknown): PerspectiveGrid | null {
   if (points >= 2 && !right) return null;
   if (points === 3 && !vertical) return null;
   const extent = value.extent;
+  const reach = value.reach as Partial<PerspectiveReach> | undefined;
+  const cells = [reach?.left, reach?.right, reach?.up];
   return {
     points,
     left,
@@ -81,6 +88,15 @@ export function perspectiveGridOf(kept: unknown): PerspectiveGrid | null {
     origin,
     cell,
     ...(finite(extent) && extent > 0 ? { extent } : {}),
+    ...(cells.every((n) => finite(n) && n > 0)
+      ? {
+          reach: {
+            left: cells[0] as number,
+            right: cells[1] as number,
+            up: cells[2] as number,
+          },
+        }
+      : {}),
   };
 }
 
@@ -252,9 +268,61 @@ export function planePoint(
   return inFront(m, x, y) ? { x, y } : null;
 }
 
+/** How far a grid's walls are shown, said or not. */
+export function reachOf(grid: PerspectiveGrid): PerspectiveReach {
+  const n = grid.extent ?? PERSPECTIVE_EXTENT;
+  return grid.reach ?? { left: n, right: n, up: n };
+}
+
+/** Toward the vanishing point: the side where the map's weight grows. */
+const toward = (weight: number) => (weight < -1e-12 ? -1 : 1);
+
+/** Where a plane ends, in its cells from the origin: across, and up (or away on the floor). */
+function planeEnds(
+  grid: PerspectiveGrid,
+  plane: PerspectivePlane,
+  m: Homography,
+): [number, number] {
+  const { left, right, up } = reachOf(grid);
+  if (plane !== 'floor') {
+    return [toward(m[6]) * (plane === 'left' ? left : right), up];
+  }
+  // The floor lies between the two walls.
+  const [across, away] = grid.points === 1 ? [left, right] : [right, left];
+  return [toward(m[6]) * across, toward(m[7]) * away];
+}
+
+/** The part of a plane that is shown, as four canvas points; null when flat. */
+export function planeFace(
+  grid: PerspectiveGrid,
+  plane: PerspectivePlane,
+): number[] | null {
+  const m = planeMap(grid, plane);
+  if (!m) return null;
+  const [x, y] = planeEnds(grid, plane, m);
+  return planeQuad(grid, plane, {
+    x: Math.min(0, x),
+    y: Math.min(0, y),
+    width: Math.abs(x),
+    height: Math.abs(y),
+  });
+}
+
+/** No plane is drawn in more lines than this each way: then every few cells. */
+const MOST_LINES = 40;
+
+/** The cells a line is drawn at from 0 to `end`, and its end. */
+function linesTo(end: number): number[] {
+  const count = Math.abs(end);
+  const every = Math.max(1, Math.ceil(count / MOST_LINES));
+  const at: number[] = [];
+  for (let n = 0; n < count - 1e-6; n += every) at.push(n * Math.sign(end));
+  return [...at, end];
+}
+
 /**
- * A plane's grid lines in canvas pixels, a cell apart, out to its extent
- * from the origin: what a screen draws. Each line is x1, y1, x2, y2.
+ * A plane's grid lines in canvas pixels, a cell apart, out to where it is
+ * shown: what a screen draws. Each line is x1, y1, x2, y2.
  */
 export function planeLines(
   grid: PerspectiveGrid,
@@ -262,18 +330,188 @@ export function planeLines(
 ): number[][] {
   const m = planeMap(grid, plane);
   if (!m) return [];
-  const n = grid.extent ?? PERSPECTIVE_EXTENT;
-  // Toward the vanishing point: the side where the map's weight grows.
-  const toward = (weight: number): [number, number] =>
-    weight < -1e-12 ? [-n, 0] : [0, n];
-  const xs = toward(m[6]);
-  const ys = plane === 'floor' ? toward(m[7]) : [0, n];
+  const [x, y] = planeEnds(grid, plane, m);
   const lines: number[][] = [];
   const line = (u0: number, v0: number, u1: number, v1: number) => {
     if (!inFront(m, u0, v0) || !inFront(m, u1, v1)) return;
     lines.push([...applyHomography(m, u0, v0), ...applyHomography(m, u1, v1)]);
   };
-  for (let u = xs[0]; u <= xs[1]; u++) line(u, ys[0], u, ys[1]);
-  for (let v = ys[0]; v <= ys[1]; v++) line(xs[0], v, xs[1], v);
+  for (const u of linesTo(x)) line(u, 0, u, y);
+  for (const v of linesTo(y)) line(0, v, x, v);
   return lines;
+}
+
+/**
+ * The box a quad of the canvas (top left, top right, bottom right, bottom
+ * left, in pixels) is on a plane, in its cells; null when it is none there:
+ * not drawn in that plane's perspective.
+ */
+export function rectOnPlane(
+  grid: PerspectiveGrid,
+  plane: PerspectivePlane,
+  quad: readonly number[],
+): PlaneRect | null {
+  const at = [0, 1, 2, 3].map((i) =>
+    planePoint(grid, plane, { x: quad[i * 2], y: quad[i * 2 + 1] }),
+  );
+  if (!at.every((p) => p !== null)) return null;
+  const [tl, tr, br, bl] = at as PerspectivePoint[];
+  const width = br.x - bl.x;
+  const height = tl.y - bl.y;
+  if (!(width > 0 && height > 0)) return null;
+  const near = Math.max(width, height) * 0.01;
+  const same = (a: number, b: number) => Math.abs(a - b) <= near;
+  return same(tl.x, bl.x) &&
+    same(tr.x, br.x) &&
+    same(tl.y, tr.y) &&
+    same(bl.y, br.y)
+    ? { x: bl.x, y: bl.y, width, height }
+    : null;
+}
+
+/* Fitted to a photo by the corners of its walls */
+
+/**
+ * The corners of the walls as shown: where they meet on the ground and at
+ * the top, and the far end of each at its foot and its top. Of a one-point
+ * grid the left wall faces the viewer, and the right one goes away.
+ */
+export const WALL_CORNERS = [
+  'foot',
+  'top',
+  'leftFoot',
+  'leftTop',
+  'rightFoot',
+  'rightTop',
+] as const;
+export type WallCorner = (typeof WALL_CORNERS)[number];
+export type WallCorners = Record<WallCorner, PerspectivePoint>;
+
+export function wallCorners(grid: PerspectiveGrid): WallCorners | null {
+  const left = planeMap(grid, 'left');
+  const right = planeMap(grid, 'right');
+  if (!left || !right) return null;
+  const [l, up] = planeEnds(grid, 'left', left);
+  const [r] = planeEnds(grid, 'right', right);
+  const at = (m: Homography, u: number, v: number) => {
+    const [x, y] = applyHomography(m, u, v);
+    return { x, y };
+  };
+  if (![inFront(left, l, up), inFront(right, r, up)].every(Boolean)) {
+    return null;
+  }
+  return {
+    foot: at(left, 0, 0),
+    top: at(left, 0, up),
+    leftFoot: at(left, l, 0),
+    leftTop: at(left, l, up),
+    rightFoot: at(right, r, 0),
+    rightTop: at(right, r, up),
+  };
+}
+
+/** Lines that hardly meet, meet this many times as far off as they are long. */
+const FAR = 1e4;
+
+/**
+ * Where the lines from `a` through `b` and from `c` through `d` meet, going
+ * that way; null when they part instead. Side by side they meet very far off.
+ */
+function meet(
+  a: PerspectivePoint,
+  b: PerspectivePoint,
+  c: PerspectivePoint,
+  d: PerspectivePoint,
+): PerspectivePoint | null {
+  const [ux, uy] = [b.x - a.x, b.y - a.y];
+  const [vx, vy] = [d.x - c.x, d.y - c.y];
+  const cross = ux * vy - uy * vx;
+  const long = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  if (long < 1e-6) return null;
+  const t =
+    Math.abs(cross) < long / FAR
+      ? FAR
+      : ((c.x - a.x) * vy - (c.y - a.y) * vx) / cross;
+  // Past the wall's far end, or the wall would close before it.
+  return t > 1.001 ? { x: a.x + ux * t, y: a.y + uy * t } : null;
+}
+
+/**
+ * A grid with one of its walls' corners put elsewhere (canvas pixels), the
+ * others staying where they are: the vanishing points follow from where the
+ * walls' edges meet, so none has to be found off the canvas. Uprights stay
+ * upright but in a three-point grid. Null when no walls look like that.
+ */
+export function gridByCorner(
+  grid: PerspectiveGrid,
+  corner: WallCorner,
+  to: PerspectivePoint,
+): PerspectiveGrid | null {
+  const was = wallCorners(grid);
+  if (!was) return null;
+  const now = { ...was, [corner]: to };
+  const onLine = (a: PerspectivePoint, b: PerspectivePoint, x: number) => ({
+    x,
+    y: a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x || 1e-9),
+  });
+  if (grid.points < 3) {
+    // Its upright goes along, on the edges it ends.
+    const { x } = to;
+    if (corner === 'foot') now.top = { x, y: was.top.y };
+    if (corner === 'top') now.top = { x: was.foot.x, y: to.y };
+    if (corner === 'leftFoot') now.leftTop = onLine(was.top, was.leftTop, x);
+    if (corner === 'leftTop') now.leftFoot = onLine(was.foot, was.leftFoot, x);
+    if (corner === 'rightFoot') now.rightTop = onLine(was.top, was.rightTop, x);
+    if (corner === 'rightTop')
+      now.rightFoot = onLine(was.foot, was.rightFoot, x);
+  }
+  const { foot, top } = now;
+  const side = meet(foot, now.rightFoot, top, now.rightTop);
+  const other = meet(foot, now.leftFoot, top, now.leftTop);
+  if (!side || (grid.points > 1 && !other)) return null;
+  const uprights =
+    grid.points === 3 && corner !== 'rightFoot' && corner !== 'rightTop'
+      ? meet(foot, top, now.leftFoot, now.leftTop)
+      : (grid.vertical ?? null);
+  if (grid.points === 3 && !uprights) return null;
+  const next: PerspectiveGrid = {
+    points: grid.points,
+    ...(grid.points === 1
+      ? { left: side }
+      : { left: other as PerspectivePoint, right: side }),
+    ...(grid.points === 3 && uprights ? { vertical: uprights } : {}),
+    origin: foot,
+    cell: grid.cell,
+  };
+  const cellsTo = (plane: PerspectivePlane, point: PerspectivePoint) =>
+    planePoint(next, plane, point);
+  const left = cellsTo('left', now.leftFoot);
+  // Of the far right upright, the end that is held: the other follows it.
+  const right = cellsTo(
+    'right',
+    corner === 'rightTop' ? now.rightTop : now.rightFoot,
+  );
+  const up = cellsTo('left', top);
+  if (!left || !right || !up) return null;
+  const reach = {
+    left: Math.abs(left.x),
+    right: Math.abs(right.x),
+    up: up.y,
+  };
+  if (!Object.values(reach).every((n) => n > 0.2 && n < 1e5)) return null;
+  return { ...next, reach };
+}
+
+/** A grid with cells of another size, its walls as large as they are. */
+export function gridWithCell(
+  grid: PerspectiveGrid,
+  cell: number,
+): PerspectiveGrid {
+  const by = grid.cell / cell;
+  const { left, right, up } = reachOf(grid);
+  return {
+    ...grid,
+    cell,
+    reach: { left: left * by, right: right * by, up: up * by },
+  };
 }

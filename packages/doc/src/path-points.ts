@@ -623,7 +623,15 @@ export function smoothPaths(
 
 /** A drag of one of Illustrator's Liquify tools: the tool and its options, and the layers it works on. */
 export type LiquifyDrag = PathDrag &
-  Omit<VectorLiquifyOptions, 'radius'> & { ids?: readonly string[] | null };
+  Omit<VectorLiquifyOptions, 'radius'> & {
+    ids?: readonly string[] | null;
+    /**
+     * The path each shape became, by the shape's id, kept by the caller for
+     * as long as one drag goes on: done over from its start, longer each
+     * time, it makes the same paths.
+     */
+    made?: Map<string, Step>;
+  };
 
 /**
  * Illustrator's Liquify tools (Warp, Twirl, Pucker, Bloat, Scallop,
@@ -634,7 +642,7 @@ export type LiquifyDrag = PathDrag &
  */
 export function liquifyPaths(
   photo: PhotoDocument,
-  { points: given, size, ids, ...options }: LiquifyDrag,
+  { points: given, size, ids, made: before, ...options }: LiquifyDrag,
   frame: Size,
 ): Edit<string[]> | null {
   const { points, short } = dragPixels({ points: given, size }, frame);
@@ -648,8 +656,9 @@ export function liquifyPaths(
   for (const step of photo.steps) {
     if (!isShapeStep(step) || isStepLocked(photo, step)) continue;
     if (wanted ? !wanted.has(step.id) : !isStepOn(photo, step)) continue;
-    const path = shapeAsPath(step, frame);
+    const path = before?.get(step.id) ?? shapeAsPath(step, frame);
     if (!path) continue;
+    before?.set(step.id, path);
     paths.set(step.id, path);
     shapes.set(path.id, step);
   }
@@ -662,8 +671,13 @@ export function liquifyPaths(
   );
   if (!made) return null;
   const changed = new Set(made.result);
+  const { selection } = photo;
+  const now = selection.kind === 'step' ? newId(selection.stepId) : null;
   return {
     ...made,
+    // What was selected is selected still, a path now.
+    selection:
+      now && changed.has(now) ? { kind: 'step', stepId: now } : selection,
     steps: made.steps.map((step) => {
       const shape = shapes.get(step.id);
       return shape && !changed.has(step.id) ? shape : step;

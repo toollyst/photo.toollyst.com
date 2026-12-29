@@ -13,12 +13,12 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { placedBox } from './align';
-import { distortStep } from './distort';
+import { bentBox, distortStep, pictureBox } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { chained, type Edit } from './edit';
 import { editStepProps } from './edits';
 import { drawnAspect, drawnPlacement, type PictureAspect } from './layout';
-import { isStepLocked } from './read';
+import { BOARD_TOOL, isStepLocked } from './read';
 
 /*
  * Illustrator's Perspective Grid as edits: the grid set (one-, two- or
@@ -94,6 +94,8 @@ const MIRRORED: Record<string, number[]> = {
   y: [3, 2, 1, 0],
   xy: [2, 3, 0, 1],
 };
+const mirroredAs = (box: Placement | null) =>
+  MIRRORED[`${box?.flipX ? 'x' : ''}${box?.flipY ? 'y' : ''}`];
 
 /** Whether a step's first layer takes a perspective envelope now (a shape, path or text in lines). */
 function envelopes(layer: { kind: string; props: Record<string, unknown> }) {
@@ -109,8 +111,13 @@ function envelopes(layer: { kind: string; props: Record<string, unknown> }) {
   );
 }
 
+/** Whether a step is put in perspective by its picture's corners. */
+const bends = (step: Step, kind: string) =>
+  step.toolId === BOARD_TOOL || layerIs(kind, 'picture');
+
 /** The step's box and first layer, and the size it draws at in pixels. */
 function measured(
+  photo: PhotoDocument,
   step: Step,
   frame: Size,
   cell: number,
@@ -118,6 +125,20 @@ function measured(
 ) {
   const tool = getTool(step.toolId);
   const [first] = tool ? materialize(tool, step) : [];
+  // A layer of several things, as the one picture it bends as.
+  if (first && step.toolId === BOARD_TOOL) {
+    const box = bentBox(photo, step.id, frame);
+    if (!box) return null;
+    return {
+      first,
+      path: `${first.id}.placement`,
+      box,
+      size: {
+        width: box.width * frame.width,
+        height: box.height * frame.height,
+      },
+    };
+  }
   const handles = first ? getLayerSpec(first.kind)?.handles : undefined;
   if (!first || handles?.type !== 'transform') return null;
   const placed = placedBox(step);
@@ -161,7 +182,7 @@ export function attachToPlane(
   const makers = items.map((item) => (now: PhotoDocument) => {
     const step = now.steps.find((each) => each.id === item.id);
     if (!step || isStepLocked(now, step)) return null;
-    const found = measured(step, frame, grid.cell, pictureAspect);
+    const found = measured(now, step, frame, grid.cell, pictureAspect);
     if (!found) return null;
     const { first, size } = found;
     const ratio = size.height / (size.width || 1);
@@ -180,10 +201,12 @@ export function attachToPlane(
     );
     if (!quad) return null;
     let made: Edit<unknown> | null = null;
-    if (layerIs(first.kind, 'picture')) {
-      const points = quad.map((n, i) =>
-        i % 2 ? n / frame.height : n / frame.width,
-      );
+    if (bends(step, first.kind)) {
+      // Mirrored, its own top left is another corner of the quad.
+      const points = mirroredAs(found.box).flatMap((i) => [
+        quad[i * 2] / frame.width,
+        quad[i * 2 + 1] / frame.height,
+      ]);
       const aspect = drawnAspect(first, pictureAspect);
       made = distortStep(now, step.id, points, frame, aspect || undefined);
     } else if (envelopes(first)) {
@@ -224,8 +247,7 @@ function enveloped(
     (quad[i * 2] / frame.width - drawn.x) / drawn.width,
     (quad[i * 2 + 1] / frame.height - drawn.y) / drawn.height,
   ]);
-  const mirror = `${box?.flipX ? 'x' : ''}${box?.flipY ? 'y' : ''}`;
-  const [tl, tr, br, bl] = MIRRORED[mirror].map((i) => corners[i]);
+  const [tl, tr, br, bl] = mirroredAs(box).map((i) => corners[i]);
   const id = first.id;
   return editStepProps(photo, step.id, [
     [path, bounds],
@@ -261,8 +283,8 @@ export function releasePerspective(
       const [first] = tool ? materialize(tool, step) : [];
       if (!first) return null;
       let made: Edit | null = null;
-      if (layerIs(first.kind, 'picture')) {
-        made = placedBox(step)?.box.corners
+      if (bends(step, first.kind)) {
+        made = pictureBox(now, id)?.corners
           ? distortStep(now, id, null, frame)
           : null;
       } else if (first.props.warp === 'perspective') {
