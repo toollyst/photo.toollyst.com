@@ -140,11 +140,11 @@ test('an option’s own settings never hide in a folded group', async ({
   // Of another layer, from the first group: open when it is next looked at.
   const { stepId } = await add(page, 'layer:path');
   await select(page, stepId);
-  const { selectionBar } = ui(page);
-  await selectionBar.getByLabel('Fill type').selectOption('gradient');
+  const { column } = ui(page);
+  await column.getByRole('button', { name: 'Pattern', exact: true }).click();
   await openSettings(page);
   await expect(fold(page, 'Fill')).toHaveAttribute('aria-expanded', 'true');
-  await expect(number(group(page, 'Fill'), 'Gradient angle')).toBeVisible();
+  await expect(number(group(page, 'Fill'), 'Pattern size')).toBeVisible();
 });
 
 test('marks what differs from the defaults, set by hand or by an agent, and nothing moves for it', async ({
