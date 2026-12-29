@@ -33,6 +33,8 @@ test('Edit › Select All takes the photo, or the text the keyboard is in', asyn
   await expect(title(page)).toHaveText('Selection · Everything');
   // Asked again it is no more: one Undo takes it back.
   await selectAll(app);
+  // The menu's word reaches the window by itself, and shows nothing here.
+  await page.waitForTimeout(300);
   await page.keyboard.press(`${MOD}+z`);
   await expect(title(page)).not.toHaveText('Selection · Everything');
   await page.keyboard.press(`${MOD}+a`);
