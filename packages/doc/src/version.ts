@@ -107,11 +107,18 @@ export function libraryOf(kept: unknown): DocumentLibrary {
   const styles = (list: unknown, paragraph: boolean) =>
     namedOf<NamedStyle<Record<string, unknown>>>(list, (item) => {
       const all = runStyle(item.style) as Record<string, unknown>;
-      const style = Object.fromEntries(
-        Object.entries(all).filter(([key]) =>
-          paragraph ? PARAGRAPH.has(key) : CHARACTER.has(key),
+      const { size } = isObject(item.style) ? item.style : {};
+      const style = {
+        // A paragraph style sets how its letters look too.
+        ...Object.fromEntries(
+          Object.entries(all).filter(
+            ([key]) => CHARACTER.has(key) || (paragraph && PARAGRAPH.has(key)),
+          ),
         ),
-      );
+        ...(typeof size === 'number' && size > 0 && Number.isFinite(size)
+          ? { size }
+          : {}),
+      };
       return {
         id: item.id as string,
         name: nameOf(item, paragraph ? 'Paragraph style' : 'Character style'),

@@ -54,7 +54,7 @@ const textStep = (photo: PhotoDocument, stepId: string) => {
 };
 
 const lettersOf = (step: Step) => Array.from(String(step.values.text ?? ''));
-const runsOf = (step: Step): TextRun[] =>
+export const runsOf = (step: Step): TextRun[] =>
   Array.isArray(step.values.runs) ? (step.values.runs as TextRun[]) : [];
 
 /** The same runs, as stored: whether an edit changes them. */
@@ -195,7 +195,9 @@ export function touchType(
 }
 
 /** The letter ranges of a text's paragraphs, each with the line break after it. */
-function paragraphRanges(letters: string[]): { start: number; end: number }[] {
+export function paragraphRanges(
+  letters: string[],
+): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   let start = 0;
   letters.forEach((letter, at) => {
@@ -320,6 +322,22 @@ export function atItsSize<R>(
         : step,
     ),
   };
+}
+
+/** `atItsSize` for each text an edit changed; as it is when nobody says how big the photo is. */
+export function atTheirSizes<R>(
+  photo: PhotoDocument,
+  edit: Edit<R> | null,
+  frame: Size | undefined,
+): Edit<R> | null {
+  if (!edit || !frame) return edit;
+  let made: Edit<R> | null = edit;
+  photo.steps.forEach((step, index) => {
+    if (step.toolId === TEXT_TOOL && edit.steps[index] !== step) {
+      made = atItsSize(photo, step.id, made, frame);
+    }
+  });
+  return made;
 }
 
 /** The character settings the layer itself has a value for; the rest are only on ranges. */
@@ -465,7 +483,7 @@ export function typeText(
 /** A named style's kind: Photoshop's character styles or paragraph styles. */
 export type TextStyleKind = 'character' | 'paragraph';
 
-const LINK = {
+export const LINK = {
   character: 'characterStyle',
   paragraph: 'paragraphStyle',
 } as const;
@@ -474,7 +492,7 @@ const LIST = {
   paragraph: 'paragraphStyles',
 } as const;
 
-const stylesOf = (photo: PhotoDocument, kind: TextStyleKind) =>
+export const stylesOf = (photo: PhotoDocument, kind: TextStyleKind) =>
   (photo.library?.[LIST[kind]] ?? []) as NamedStyle<Record<string, unknown>>[];
 
 /**
@@ -487,12 +505,44 @@ const KEYS: Record<TextStyleKind, string[]> = {
   paragraph: [...PARAGRAPH_KEYS, ...CHARACTER_KEYS] as string[],
 };
 
-/** Only the settings of its kind, set to values. */
+/**
+ * How big a text's letters are before a range says otherwise, % of the
+ * photo's shorter side: a style's own size (`size`, as Photoshop's points) is
+ * the same on every text, whatever each one's letters are. Where nobody
+ * measures it is what the layer says, which a text that fills its box doesn't
+ * go by.
+ */
+export type TextSizes = (step: Step) => number;
+export const sizeSaid: TextSizes = (step) =>
+  Number(stepLayers(step)?.[0]?.props.size) || 100;
+
+/** A style's settings as they are set on letters of a text so big: its size as a share of theirs. */
+export function styleOnText(
+  style: Record<string, unknown>,
+  own: number,
+): Record<string, unknown> {
+  const { size, ...rest } = style;
+  if (typeof size !== 'number' || !(size > 0) || !(own > 0)) return rest;
+  return { ...rest, scale: Math.round((10_000 * size) / own) / 100 };
+}
+
+/** Whether a setting is as a style has it: a size within what is kept of one. */
+export const asStyled = (key: string, now: unknown, styled: unknown) =>
+  key === 'scale' && typeof now === 'number' && typeof styled === 'number'
+    ? Math.abs(now - styled) <= 0.011 + styled * 1e-4
+    : now === styled;
+
+/** Only the settings of its kind, set to values; a size of its own instead of a share of each text's. */
 const settingsOf = (kind: TextStyleKind, style: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(style).filter(
       ([key, value]) =>
-        value !== undefined && value !== null && KEYS[kind].includes(key),
+        value !== undefined &&
+        value !== null &&
+        (key === 'size'
+          ? Number(value) > 0
+          : KEYS[kind].includes(key) &&
+            !(key === 'scale' && Number(style.size) > 0)),
     ),
   );
 
@@ -500,7 +550,7 @@ const settingsOf = (kind: TextStyleKind, style: Record<string, unknown>) =>
  * The letter settings a run keeps over its paragraph's style: those its
  * character style sets (a character style wins, as in Photoshop).
  */
-function ownedBy(photo: PhotoDocument, run: TextRun): Set<string> {
+export function ownedBy(photo: PhotoDocument, run: TextRun): Set<string> {
   const style = run.characterStyle
     ? stylesOf(photo, 'character').find(
         (each) => each.id === run.characterStyle,
@@ -522,6 +572,7 @@ export function defineTextStyle(
     name?: string | null;
     style: Record<string, unknown>;
   },
+  { sizes = sizeSaid, frame }: { sizes?: TextSizes; frame?: Size } = {},
 ): Edit<string> | null {
   const styles = stylesOf(photo, kind);
   const style = settingsOf(kind, given.style);
@@ -543,18 +594,22 @@ export function defineTextStyle(
         if (step.toolId !== TEXT_TOOL || !Array.isArray(step.values.runs)) {
           return step;
         }
+        const own = sizes(step);
+        const [was, now] = [old.style, style].map((each) =>
+          styleOnText(each, own),
+        );
         const runs = (step.values.runs as TextRun[]).map((run) => {
           if (run[link] !== id) return run;
           const next: Record<string, unknown> = { ...run };
           const owned = kind === 'paragraph' ? ownedBy(photo, run) : new Set();
           for (const key of new Set([
-            ...Object.keys(old.style),
-            ...Object.keys(style),
+            ...Object.keys(was),
+            ...Object.keys(now),
           ])) {
             // Set as the style had it: follows; set otherwise: an override.
-            if (next[key] !== old.style[key] || owned.has(key)) continue;
-            if (style[key] === undefined) delete next[key];
-            else next[key] = style[key];
+            if (!asStyled(key, next[key], was[key]) || owned.has(key)) continue;
+            if (now[key] === undefined) delete next[key];
+            else next[key] = now[key];
           }
           return next as TextRun;
         });
@@ -570,13 +625,17 @@ export function defineTextStyle(
       ? styles.map((each) => (each.id === id ? made : each))
       : [...styles, made],
   };
-  return {
-    label: old ? `Redefine ${made.name}` : `New ${made.name}`,
-    steps,
-    selection: photo.selection,
-    library,
-    result: id,
-  };
+  return atTheirSizes(
+    photo,
+    {
+      label: old ? `Redefine ${made.name}` : `New ${made.name}`,
+      steps,
+      selection: photo.selection,
+      library,
+      result: id,
+    },
+    frame,
+  );
 }
 
 /** A named style taken away: its letters keep their settings, following nothing. */
@@ -623,19 +682,23 @@ export function applyTextStyle(
   id: string,
   at: { ranges?: { start: number; end: number }[]; paragraphs?: number[] },
   clear = false,
+  { sizes = sizeSaid, frame }: { sizes?: TextSizes; frame?: Size } = {},
 ): Edit<true> | null {
   const named = stylesOf(photo, kind).find((each) => each.id === id);
-  if (!named) return null;
+  const step = textStep(photo, stepId);
+  if (!named || !step) return null;
   const change: Record<string, unknown> = {
     ...(clear ? Object.fromEntries(KEYS[kind].map((key) => [key, null])) : {}),
-    ...named.style,
+    ...styleOnText(named.style, sizes(step)),
     [LINK[kind]]: id,
   };
   if (kind === 'character') {
-    return styleText(photo, stepId, at.ranges ?? [], change);
+    return atTheirSizes(
+      photo,
+      styleText(photo, stepId, at.ranges ?? [], change),
+      frame,
+    );
   }
-  const step = textStep(photo, stepId);
-  if (!step) return null;
   const all = paragraphRanges(lettersOf(step));
   const chosen = at.paragraphs?.length
     ? [...new Set(at.paragraphs)].flatMap((index) => all[index] ?? [])
@@ -663,10 +726,14 @@ export function applyTextStyle(
       runs = styleRuns(runs, part.start, part.end, own);
     }
   }
-  return withValues(
+  return atTheirSizes(
     photo,
-    step,
-    { runs: normalizeRuns(runs) },
-    'Paragraph settings',
+    withValues(
+      photo,
+      step,
+      { runs: normalizeRuns(runs) },
+      'Paragraph settings',
+    ),
+    frame,
   );
 }
