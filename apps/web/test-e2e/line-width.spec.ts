@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { areaStage, type XY } from './area-draw';
-import { call, exported, start } from './engine/agent';
+import { call, start } from './engine/agent';
 import { expect, settle, stubPaper, test, ui } from './fixtures';
 import { undos } from './mask';
-import { drag, paths, penOn, press, SIZE, spot, undo, withPath } from './pen';
+import { drag, paths, penOn, press, spot, undo, withPath } from './pen';
 import { retouched } from './retouch';
+import { apart } from './svg-apart';
 
 /*
  * A line's outline from the column, its width pulled on the photo, and the
@@ -46,39 +47,6 @@ const widths = async (page: Page, id: string) =>
   (((await valuesOf(page, id)).widthPoints ?? []) as Width[]).map(
     ({ at, width }) => [Math.round(at), Math.round(width)],
   );
-
-/** How many pixels of the exported photo and of its SVG differ to the eye, and how many are the line's. */
-async function apart(page: Page) {
-  const files = [
-    await exported(page),
-    await exported(page, { format: 'svg' }),
-  ].map(({ mimeType, base64 }) => `data:${mimeType};base64,${base64}`);
-  return page.evaluate(
-    async ([urls, width, height]) => {
-      const [a, b] = await Promise.all(
-        urls.map(async (url) => {
-          const image = new Image();
-          image.src = url;
-          await image.decode();
-          const canvas = new OffscreenCanvas(width, height);
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('no canvas');
-          context.drawImage(image, 0, 0, width, height);
-          return context.getImageData(0, 0, width, height).data;
-        }),
-      );
-      let differ = 0;
-      let line = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        if (a[i] > 150 && a[i + 1] < 80) line++;
-        const far = [0, 1, 2].some((c) => Math.abs(a[i + c] - b[i + c]) > 64);
-        if (far) differ++;
-      }
-      return { differ, line };
-    },
-    [files, ...SIZE] as const,
-  );
-}
 
 const values = (page: Page) => ui(page).column;
 const form = (page: Page, id: string) =>
