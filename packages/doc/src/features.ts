@@ -1041,8 +1041,7 @@ const EDITS: readonly Feature[] = [
   {
     id: 'text-wrap',
     name: 'Text wrap',
-    description:
-      'Area text under it flows around it, an offset off, or inside it.',
+    description: 'Text in a box flows around it, an offset off, or inside it.',
     on: 'layer',
     group: 'layer',
     use: 'edit',

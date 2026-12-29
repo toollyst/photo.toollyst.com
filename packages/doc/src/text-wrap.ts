@@ -13,25 +13,24 @@ import { stepLayers } from './step-layers';
 
 /*
  * Illustrator's Text Wrap: a shape, picture or text with Text wrap on
- * pushes the area type under it aside (`textWrap`, its offset, or inside
- * it). The text learns of them as its job is made (`jobOf`): the layers
- * above it that wrap, as they draw, in its `wrapAround`.
+ * pushes area type aside (`textWrap`, its offset, or inside it), over the
+ * text or under it: turned on, it works. The text learns of them as its job
+ * is made (`jobOf`): the layers that wrap, as they draw, in its `wrapAround`.
  */
 
 /** Whether text flows in its box: free, wrapped and laid in once. */
 const flows = (props: Record<string, unknown>) =>
   props.position === 'free' && props.fit === 'wrap' && props.repeat !== true;
 
-/** The layers above `step` with Text wrap on, shown, as its text wraps around them. */
+/** The other layers with Text wrap on, shown, as the text of `step` wraps around them. */
 export function wrapsFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
 ): WrapObject[] {
-  const at = photo.steps.findIndex((each) => each.id === step.id);
-  if (at < 0) return [];
-  return photo.steps.slice(at + 1).flatMap((above): WrapObject[] => {
-    if (above.values.textWrap !== true || !isStepOn(photo, above)) return [];
-    const [layer] = stepLayers(above) ?? [];
+  return photo.steps.flatMap((other): WrapObject[] => {
+    if (other.id === step.id || other.values.textWrap !== true) return [];
+    if (!isStepOn(photo, other)) return [];
+    const [layer] = stepLayers(other) ?? [];
     if (layer?.props.textWrap !== true) return [];
     return [
       {

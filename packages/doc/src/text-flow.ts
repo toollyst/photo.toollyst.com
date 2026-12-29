@@ -18,21 +18,22 @@ import { textStepProps } from './text-path';
 /**
  * Sets text inside a path's or shape's outline (Type › Area Type): it
  * takes the outline and its box and wraps its lines inside, at its size;
- * the shape is used up, as Illustrator makes it the text's own. One undo;
- * the result is the text's id. Null when the one is not text, the other
- * has no outline or is locked.
+ * the shape is used up, as Illustrator makes it the text's own, unless it is
+ * to be kept. One undo; the result is the text's id. Null when the one is
+ * not text, the other has no outline, or is locked and would be used up.
  */
 export function putTextInShape(
   photo: PhotoDocument,
   textId: string,
   shapeId: string,
   frame: Size,
+  { keep = false }: { keep?: boolean } = {},
 ): Edit<string> | null {
   const shape = photo.steps.find((each) => each.id === shapeId);
   if (!textStepProps(photo, textId) || !shape || textId === shapeId) {
     return null;
   }
-  if (isStepLocked(photo, shape)) return null;
+  if (!keep && isStepLocked(photo, shape)) return null;
   const outline = outlineOf(shape, frame);
   const area = outline?.path.filter((subpath) => subpath.points.length > 2);
   if (!outline || !area?.length) return null;
@@ -50,7 +51,9 @@ export function putTextInShape(
   if (!set) return null;
   return {
     label: 'Put text in shape',
-    steps: withoutSteps({ steps: set.steps, groups: photo.groups }, [shapeId]),
+    steps: keep
+      ? set.steps
+      : withoutSteps({ steps: set.steps, groups: photo.groups }, [shapeId]),
     selection: { kind: 'step', stepId: textId },
     result: textId,
   };
@@ -122,6 +125,92 @@ export function unthreadText(
     ],
   ]);
   return set ? { ...set, label: 'Release text frame' } : null;
+}
+
+/** The boxes text flows through: its own first, then those it runs on into; none for text that isn't in lines in a box. */
+export function textBoxes(photo: PhotoDocument, textId: string): Placement[] {
+  const props = textStepProps(photo, textId);
+  if (props?.position !== 'free' || props.fit !== 'wrap') return [];
+  if (props.repeat === true) return [];
+  if (Array.isArray(props.path) && props.path.length) return [];
+  return [
+    props.placement as Placement,
+    ...((props.frames as Placement[] | undefined) ?? []),
+  ];
+}
+
+/** Text with these boxes, the first its own. */
+function withBoxes(
+  photo: PhotoDocument,
+  textId: string,
+  [own, ...frames]: Placement[],
+  label: string,
+): Edit | null {
+  const set = editStepProps(photo, textId, [
+    ['layer.placement', own],
+    ['layer.frames', frames],
+  ]);
+  return set ? { ...set, label } : null;
+}
+
+/**
+ * The box of text about to run on, no further down than the photo: one typed
+ * in grows with its lines, past the photo's edge too, and lines there would
+ * never go on elsewhere.
+ */
+export const boxOnPhoto = (box: Placement): Placement =>
+  !box.rotation && box.y >= 0 && box.y < 1 && box.y + box.height > 1
+    ? { ...box, height: 1 - box.y }
+    : box;
+
+/** One more box the text runs on into, where a hand drew it. Null for text that has no box. */
+export function addTextBox(
+  photo: PhotoDocument,
+  textId: string,
+  box: Placement,
+): Edit | null {
+  const boxes = textBoxes(photo, textId);
+  if (!boxes.length) return null;
+  const now = boxes.length > 1 ? boxes : [boxOnPhoto(boxes[0])];
+  return withBoxes(photo, textId, [...now, box], 'Thread text');
+}
+
+/** One of a text's boxes somewhere else, or another size: `index` as `textBoxes` has them. */
+export function setTextBox(
+  photo: PhotoDocument,
+  textId: string,
+  index: number,
+  box: Placement,
+): Edit | null {
+  const boxes = textBoxes(photo, textId);
+  return boxes[index]
+    ? withBoxes(photo, textId, boxes.with(index, box), 'Text box')
+    : null;
+}
+
+/** A text without one of its boxes, its lines running on through the others. Null for its last. */
+export function removeTextBox(
+  photo: PhotoDocument,
+  textId: string,
+  index: number,
+): Edit | null {
+  const boxes = textBoxes(photo, textId);
+  if (boxes.length < 2 || !boxes[index]) return null;
+  const left = withBoxes(
+    photo,
+    textId,
+    boxes.toSpliced(index, 1),
+    'Release text frame',
+  );
+  // The shape its first box had goes with it.
+  const area = textStepProps(photo, textId)?.areaPath;
+  if (!left || index !== 0 || !(area as unknown[] | undefined)?.length) {
+    return left;
+  }
+  const plain = editStepProps({ ...photo, steps: left.steps }, textId, [
+    ['layer.areaPath', []],
+  ]);
+  return plain && { ...left, steps: plain.steps };
 }
 
 /** Illustrator's Area Type Options, as `setAreaTypeOptions` sets them. */

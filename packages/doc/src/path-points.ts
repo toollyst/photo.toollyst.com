@@ -37,7 +37,7 @@ import { type Edit, withoutSteps } from './edit';
 import { LIVE_PAINT_TOOL } from './live-paint';
 import { convertToPath, isShapeStep, outlineOf, shapeAsPath } from './paths';
 import { MIN_SIDE } from './place';
-import { isStepLocked, isStepOn, PATH_TOOL } from './read';
+import { isStepLocked, isStepOn, PATH_TOOL, TEXT_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -65,12 +65,20 @@ function pathOf(
   step: Step,
   livePaint = false,
 ): { step: Step; path: PathData; placement: Placement } | null {
+  // The line a text runs along has points as any other.
   const ok =
-    step.toolId === PATH_TOOL || (livePaint && step.toolId === LIVE_PAINT_TOOL);
+    step.toolId === PATH_TOOL ||
+    (livePaint && step.toolId === LIVE_PAINT_TOOL) ||
+    (livePaint && step.toolId === TEXT_TOOL);
   const tool = ok ? getTool(step.toolId) : undefined;
   if (!tool) return null;
   const [layer] = materialize(tool, step);
   if (!layer) return null;
+  if (step.toolId === TEXT_TOOL) {
+    const { path, position, repeat } = layer.props;
+    if (position !== 'free' || repeat === true) return null;
+    if (!(path as PathData | undefined)?.length) return null;
+  }
   return {
     step,
     path: layer.props.path as PathData,

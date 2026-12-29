@@ -1216,6 +1216,7 @@ export {
   isCombinable,
   isShapeStep,
   makeCompoundPath,
+  outlineOf,
   propsOf,
   releaseCompoundPath,
   replaceWithPath,
@@ -1673,8 +1674,13 @@ export {
 } from './sync';
 export {
   type AreaTypeOptions,
+  addTextBox,
+  boxOnPhoto,
   putTextInShape,
+  removeTextBox,
   setAreaTypeOptions,
+  setTextBox,
+  textBoxes,
   threadText,
   unthreadText,
 } from './text-flow';
@@ -1689,6 +1695,7 @@ export {
   convertTextToPath,
   pathFits,
   putTextOnPath,
+  takeTextOff,
   textStepProps,
 } from './text-path';
 export {

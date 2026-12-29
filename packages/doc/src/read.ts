@@ -18,6 +18,7 @@ export const PATH_TOOL = 'layer:path';
 
 /** The shape layer's tool. */
 export const SHAPE_TOOL = 'layer:shape';
+export const TEXT_TOOL = 'layer:text';
 
 /** Camera RAW's tool: the photo developed from its camera data, under everything. */
 export const RAW_TOOL = 'layer:raw';

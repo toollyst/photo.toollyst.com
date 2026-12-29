@@ -34,20 +34,19 @@ const wrapOf = (photo: ReturnType<typeof poster>['photo'], id: string) => {
 };
 
 describe('text wrap', () => {
-  it('wraps text around the layers above it that have it on, as they draw', () => {
+  it('wraps text around the layers that have it on, over it or under, as they draw', () => {
     const { photo, under, text, over } = poster();
     expect(wrapOf(photo, text)).toEqual([]);
     const made = after(
       photo,
       setTextWrap(photo, [under, over], { on: true, offset: 2 }),
     );
-    // Only the shape above it: one under it doesn't wrap it.
-    const [wrap] = wrapOf(made, text) as {
+    const [, wrap] = wrapOf(made, text) as {
       kind: string;
       offset: number;
       props: Record<string, unknown>;
     }[];
-    expect(wrapOf(made, text)).toHaveLength(1);
+    expect(wrapOf(made, text)).toHaveLength(2);
     expect(wrap).toMatchObject({ kind: 'shape', offset: 2, invert: false });
     expect(wrap.props.placement).toEqual(BALL.placement);
     // Hidden, it wraps nothing.
@@ -57,7 +56,7 @@ describe('text wrap', () => {
         step.id === over ? { ...step, enabled: false } : step,
       ),
     };
-    expect(wrapOf(hidden, text)).toEqual([]);
+    expect(wrapOf(hidden, text)).toHaveLength(1);
     // Text that doesn't flow in a box is left as it is.
     const step = made.steps.find((each) => each.id === text);
     if (!step) throw new Error('no text');

@@ -143,21 +143,22 @@ export function convertTextToPath(
  * Sets text along a path (Illustrator's Type on a Path): the text takes
  * the path's or shape's outline and box and runs along its first part,
  * at its size; the path is used up, as Illustrator makes it the text's
- * own. One undo; the result is the text's id. Null when the one is not
- * text, the other has no outline (a path or shape), or the path is
- * locked. Its `path` set to none sets the text in lines again.
+ * own, unless it is to be kept. One undo; the result is the text's id. Null
+ * when the one is not text, the other has no outline (a path or shape), or
+ * the path is locked and would be used up. `takeTextOff` sets it in lines again.
  */
 export function putTextOnPath(
   photo: PhotoDocument,
   textId: string,
   pathId: string,
   frame: Size,
+  { keep = false }: { keep?: boolean } = {},
 ): Edit<string> | null {
   const path = photo.steps.find((each) => each.id === pathId);
   if (!textStepProps(photo, textId) || !path || textId === pathId) {
     return null;
   }
-  if (isStepLocked(photo, path)) return null;
+  if (!keep && isStepLocked(photo, path)) return null;
   const outline = outlineOf(path, frame);
   if (!outline?.path.some((subpath) => subpath.points.length > 1)) {
     return null;
@@ -167,12 +168,43 @@ export function putTextOnPath(
     ['layer.position', 'free'],
     ['layer.placement', structuredClone(outline.box)],
     ['layer.path', structuredClone(outline.path)],
+    ['layer.areaPath', []],
+    ['layer.frames', []],
   ]);
   if (!set) return null;
   return {
     label: 'Put text on path',
-    steps: withoutSteps({ steps: set.steps, groups: photo.groups }, [pathId]),
+    steps: keep
+      ? set.steps
+      : withoutSteps({ steps: set.steps, groups: photo.groups }, [pathId]),
     selection: { kind: 'step', stepId: textId },
     result: textId,
   };
+}
+
+/**
+ * Text off its path, or out of its shape: in lines as wide as its box, its
+ * letters as big as they were. Null for text in lines already.
+ */
+export function takeTextOff(
+  photo: PhotoDocument,
+  textId: string,
+): Edit<string> | null {
+  const props = textStepProps(photo, textId);
+  const has = (key: string) =>
+    Array.isArray(props?.[key]) && (props[key] as unknown[]).length > 0;
+  if (!has('path') && !has('areaPath')) return null;
+  const set = editStepProps(photo, textId, [
+    ['layer.path', []],
+    ['layer.areaPath', []],
+    ['layer.fit', 'wrap'],
+  ]);
+  return (
+    set && {
+      label: 'Take text off',
+      steps: set.steps,
+      selection: photo.selection,
+      result: textId,
+    }
+  );
 }
