@@ -140,3 +140,24 @@ export function walkLine(line: Polyline): PathWalk {
     },
   };
 }
+
+/** How far along a line the place on it nearest a point is, and how far off it the point is. */
+export function nearestAlong(
+  { xs, ys, sums }: Polyline,
+  x: number,
+  y: number,
+): { along: number; off: number } {
+  let best = { along: 0, off: Number.POSITIVE_INFINITY };
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [dx, dy] = [xs[i + 1] - xs[i], ys[i + 1] - ys[i]];
+    const span = dx * dx + dy * dy;
+    const t = span
+      ? Math.max(0, Math.min(1, ((x - xs[i]) * dx + (y - ys[i]) * dy) / span))
+      : 0;
+    const off = Math.hypot(x - xs[i] - t * dx, y - ys[i] - t * dy);
+    if (off < best.off) {
+      best = { along: sums[i] + t * (sums[i + 1] - sums[i]), off };
+    }
+  }
+  return best;
+}

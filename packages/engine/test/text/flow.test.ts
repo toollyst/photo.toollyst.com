@@ -192,6 +192,88 @@ describe('text wrap', () => {
   });
 });
 
+describe('a word too long for a part of a line', () => {
+  /** A box round which a line has 100 px (four letters) before it, and `after` past it. */
+  const round = (words: string, after: number, more = {}) =>
+    planText(
+      text({
+        text: words,
+        wrapAround: [
+          {
+            kind: 'shape',
+            props: {
+              shape: 'rect',
+              placement: {
+                x: 0.2,
+                y: 0,
+                width: 0.7 - after / 1000,
+                height: 0.3,
+                rotation: 0,
+              },
+            },
+            offset: 0,
+            invert: false,
+          },
+        ],
+        ...more,
+      }),
+      IMAGE,
+      measure,
+    );
+  const rowsOf = (made: ReturnType<typeof planText>) =>
+    made?.rows?.map(({ parts }) =>
+      parts
+        .map((part) => part.text)
+        .join('')
+        .trim(),
+    );
+
+  it('goes on to the next part it fits, a short one stays', () => {
+    const made = round('of something in here', 250);
+    expect(rowsOf(made)).toEqual(['of', 'something', 'in', 'here']);
+    expect(made?.broken).toBe(false);
+    expect(made?.hidden).toBe(0);
+  });
+
+  it('goes under what it is round when no part beside it is long enough', () => {
+    const made = round('of something in here', 100);
+    expect(rowsOf(made)).toEqual(['of', 'something in here']);
+    expect(made?.pieces?.[1].y).toBeGreaterThan(made?.pieces?.[0].y ?? 0);
+  });
+
+  it('does so by the Every-line Composer too', () => {
+    const made = round('of something in here', 100, { composer: 'every-line' });
+    expect(rowsOf(made)?.join(' ')).toBe('of something in here');
+    expect(made?.broken).toBe(false);
+  });
+
+  it('goes on past the bottom of a box, as it did before it went round anything', () => {
+    const made = round('one two three four five six seven eight nine', 100, {
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.12, rotation: 0 },
+    });
+    expect(made?.hidden).toBe(0);
+    expect(rowsOf(made)?.join(' ')).toBe(
+      'one two three four five six seven eight nine',
+    );
+    // Its columns have an end, and only inside a layer there is one.
+    const two = round('one two three four five six seven eight nine', 100, {
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.12, rotation: 0 },
+      areaColumns: 2,
+    });
+    expect(two?.hidden).toBeGreaterThan(0);
+  });
+
+  it('breaks where it is when nothing in the box is long enough, each part as long as its own line', () => {
+    const long = 'abcdefghijklmnopqrstuvwxyzabcdefghijkl';
+    const rows = rowsOf(round(long, 250));
+    expect(rows?.join('')).toBe(long);
+    expect(rows?.[0]).toBe('abcd');
+    // Then the part past the box, then as the rest finds a line it fits.
+    expect(rows?.[1]).toBe('efghijklmn');
+    expect(rows).toHaveLength(3);
+  });
+});
+
 describe('area type and threaded text', () => {
   it('runs lines inside its shape, overset letters counted', () => {
     const made = planText(

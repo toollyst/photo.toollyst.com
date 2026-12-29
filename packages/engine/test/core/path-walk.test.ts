@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { walkPath } from '../../src/core/path-walk';
+import { nearestAlong, polylineOf, walkPath } from '../../src/core/path-walk';
 import { bendPath, type PathData } from '../../src/core/vector-path';
 
 const K = 0.5522847498;
@@ -105,5 +105,29 @@ describe('bending a path', () => {
       expect(point.y).toBeCloseTo(lift({ x: point.x, y: 0 }).y, 6);
     }
     expect(bent[0].points.every((point) => point.in && point.out)).toBe(true);
+  });
+});
+
+describe('the place on a line nearest a point', () => {
+  const line = polylineOf({
+    closed: true,
+    points: [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 50 },
+      { x: 0, y: 50 },
+    ],
+  });
+  if (!line) throw new Error('no line');
+
+  it('is how far along it is, and how far off the point', () => {
+    expect(nearestAlong(line, 30, -4)).toEqual({ along: 30, off: 4 });
+    expect(nearestAlong(line, 103, 20)).toEqual({ along: 120, off: 3 });
+    // On its last side, back to its first point.
+    expect(nearestAlong(line, -2, 10)).toEqual({ along: 290, off: 2 });
+  });
+
+  it('is a corner for a point beyond one', () => {
+    expect(nearestAlong(line, 103, -4)).toEqual({ along: 100, off: 5 });
   });
 });

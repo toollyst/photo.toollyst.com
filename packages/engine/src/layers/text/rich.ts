@@ -114,8 +114,11 @@ export type RichParagraph = { spans: RichSpan[]; settings: RichParagraphStyle };
 
 export type RichText = { styles: RichStyle[]; paragraphs: RichParagraph[] };
 
-/** What a line asks room for: its paragraph's biggest letters, the space above it. */
-export type LineRoom = { size: number; gap: number };
+/**
+ * What a line asks room for: its paragraph's biggest letters, the space above
+ * it, and how long it wants to be, when one that long is near.
+ */
+export type LineRoom = { size: number; gap: number; wants?: number };
 
 const runsOf = (props: Props): TextRun[] =>
   Array.isArray(props.runs) ? (props.runs as TextRun[]) : [];
@@ -455,26 +458,23 @@ function tokensOf(
   return tokens;
 }
 
-/** Splits a word too wide for `room` into parts that fit, a letter at least each. */
+/** What of a word too wide for `room` fits in it, a letter at least, and the rest. */
 function breakWord(
   word: RichSpan[],
   room: number,
   widthOf: (pieces: RichSpan[]) => number,
-): RichSpan[][] {
+): [RichSpan[], RichSpan[]] {
   const letters = word.flatMap((piece) =>
     Array.from(piece.text, (text) => ({ text, style: piece.style })),
   );
-  const parts: RichSpan[][] = [];
-  let current: RichSpan[] = [];
-  for (const letter of letters) {
-    const next = [...current, letter];
-    if (current.length && widthOf(next) > room) {
-      parts.push(current);
-      current = [letter];
-    } else current = next;
+  let count = 1;
+  while (
+    count < letters.length &&
+    widthOf(letters.slice(0, count + 1)) <= room
+  ) {
+    count += 1;
   }
-  if (current.length) parts.push(current);
-  return parts.map(merge);
+  return [merge(letters.slice(0, count)), merge(letters.slice(count))];
 }
 
 /** Letters side by side of one style as one piece. */
@@ -640,18 +640,23 @@ export function layoutRich(
       px * (settings.indentLeft + (first ? settings.indentFirst : 0));
     const widthOf = (pieces: Span[]) =>
       tabbed(pieces, tight, startOf(!lines.length), settings.tabs).length;
-    /** The room along the paragraph's line `line` (from 0), less its indents. */
-    const roomAt = (line: number) =>
-      (wrapAt(sets.length + line, {
-        size: sizes[paragraph],
-        gap: line === 0 ? gapBefore(paragraph) : 0,
-      }) ?? 0) -
-      px *
+    /** The room along the paragraph's line `line` (from 0), less its indents; for `wants`, where one that long is near. */
+    const roomAt = (line: number, wants = 0) => {
+      const indents =
+        px *
         (settings.indentLeft +
           settings.indentRight +
           (line === 0 ? settings.indentFirst : 0));
-    const roomOf = () =>
-      wrap === null ? Number.POSITIVE_INFINITY : roomAt(lines.length);
+      return (
+        (wrapAt(sets.length + line, {
+          size: sizes[paragraph],
+          gap: line === 0 ? gapBefore(paragraph) : 0,
+          ...(wants ? { wants: wants + indents } : {}),
+        }) ?? 0) - indents
+      );
+    };
+    const roomOf = (wants?: number) =>
+      wrap === null ? Number.POSITIVE_INFINITY : roomAt(lines.length, wants);
     let line: Token[] = [];
     const lines: Token[][] = [];
     // Lines in a row that ended with a hyphen.
@@ -713,24 +718,29 @@ export function layoutRich(
     const place = (word: Token) => {
       let left = word;
       for (;;) {
-        const room = roomOf();
-        if (widthOf(left.pieces) <= room) {
+        const long = widthOf(left.pieces);
+        const room = roomOf(long);
+        if (long <= room) {
           line.push(left);
           return;
         }
         const cut = hyphenated(left);
-        if (!cut) break;
-        line.push(cut.head);
-        push(true);
-        left = cut.rest;
+        if (cut) {
+          line.push(cut.head);
+          push(true);
+          left = cut.rest;
+          continue;
+        }
+        const [head, rest] = breakWord(left.pieces, room, widthOf);
+        if (!rest.length) {
+          line.push(left);
+          return;
+        }
+        broken = true;
+        line.push({ pieces: head, space: false });
+        push();
+        left = { ...left, pieces: rest, length: undefined };
       }
-      const room = roomOf();
-      const parts = breakWord(left.pieces, room, widthOf);
-      if (parts.length > 1) broken = true;
-      parts.forEach((pieces, index) => {
-        line.push({ pieces, space: false });
-        if (index < parts.length - 1) push();
-      });
     };
     /**
      * The paragraph's lines by the Every-line Composer: its words (in parts
@@ -773,6 +783,10 @@ export function layoutRich(
         tight: lengthOf(pieces, tight),
         wanted: lengthOf(pieces, want),
       });
+      const longest = Math.max(
+        0,
+        ...items.map((item) => (item.space ? 0 : widths(item.pieces).tight)),
+      );
       const breaks = composeParagraph(
         items.map((item, index) => {
           const mark = marks[index];
@@ -782,7 +796,7 @@ export function layoutRich(
             ...(mark ? { hyphen: widths([mark]) } : {}),
           };
         }),
-        roomAt,
+        (line) => roomAt(line, longest),
         {
           em: px,
           justified: justifies(settings),

@@ -40,6 +40,17 @@ export type FlowSlot = {
   width: number;
 };
 
+/**
+ * Gives the next line's slot, `tall` tall and `gap` under the one before; for
+ * one that `wants` a width, past those of its frame too short for it, when one
+ * further down it is long enough. Null once the frames are full.
+ */
+export type FlowCursor = (
+  tall: number,
+  gap: number,
+  wants?: number,
+) => FlowSlot | null;
+
 /** The most lines flowed text is laid out in. */
 const MAX_SLOTS = 4000;
 
@@ -86,6 +97,16 @@ export const isFlowed = (props: Record<string, unknown>) =>
     hasAreaOptions(props) ||
     framesOf(props.frames).length > 0 ||
     (Array.isArray(props.wrapAround) && props.wrapAround.length > 0));
+
+/**
+ * Whether flowing text goes on past its box's bottom, as wrapped text does
+ * that doesn't flow: it has the one box, and only goes round layers. So what
+ * goes round a layer put by it later never loses a letter.
+ */
+export const isEndless = (props: Record<string, unknown>) =>
+  !pathOf(props.areaPath).length &&
+  !framesOf(props.frames).length &&
+  !hasAreaOptions(props);
 
 /**
  * A text's own box as Illustrator's Area Type Options cut it: `areaInset`
@@ -336,6 +357,8 @@ export type FlowRoom = {
   least: number;
   /** Columns, right to left, each down the frame. */
   vertical?: boolean;
+  /** Lines go on past the last frame's bottom. */
+  endless?: boolean;
   /**
    * More room (or less, below 0) above a frame's first line, `tall`
    * high: Illustrator's First Baseline.
@@ -355,9 +378,9 @@ export type FlowRoom = {
 export function flowCursor(
   frames: readonly FlowFrame[],
   area: PathData,
-  { pad, least, vertical = false, lead }: FlowRoom,
+  { pad, least, vertical = false, lead, endless = false }: FlowRoom,
   wraps: readonly WrapShape[] = [],
-): (height: number, gap: number) => FlowSlot | null {
+): FlowCursor {
   let index = -1;
   let width = 0;
   let height = 0;
@@ -392,7 +415,7 @@ export function flowCursor(
     return true;
   };
   let full = !nextFrame();
-  return (tall, gap) => {
+  const next = (tall: number, gap: number): FlowSlot | null => {
     if (full || !(tall > 0) || given >= MAX_SLOTS) return null;
     if (pending.length && !(gap > 0)) {
       given += 1;
@@ -402,7 +425,10 @@ export function flowCursor(
     let space = Math.max(0, gap);
     for (;;) {
       const from = top + (started ? space : (lead?.(tall) ?? 0));
-      if (from + tall > height / 2 - pad + 1e-6) {
+      // Under all it goes round a line has the whole frame, so it is given.
+      const open =
+        endless && index === frames.length - 1 && width - 2 * pad >= least;
+      if (!open && from + tall > height / 2 - pad + 1e-6) {
         if (!nextFrame()) {
           full = true;
           return null;
@@ -434,6 +460,25 @@ export function flowCursor(
       pending = slots.slice(1);
       given += 1;
       return slots[0];
+    }
+  };
+  /** Whether a frame's lines may be longer further down it. */
+  const uneven = () => around.length > 0 || outlines !== null;
+  return (tall, gap, wants = 0) => {
+    const first = next(tall, gap);
+    if (!first || first.width >= wants || !uneven()) return first;
+    if (wants > width - 2 * pad) return first;
+    const back = {
+      ...{ index, width, height, outlines, around, top, started, given },
+      ...{ pending: [...pending], full },
+    };
+    for (;;) {
+      const slot = next(tall, 0);
+      if (slot?.frame === first.frame && slot.width >= wants) return slot;
+      if (slot?.frame === first.frame) continue;
+      ({ index, width, height, outlines, around, top, started, given } = back);
+      ({ pending, full } = back);
+      return first;
     }
   };
 }

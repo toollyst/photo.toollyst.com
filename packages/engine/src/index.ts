@@ -559,6 +559,7 @@ export {
 } from './core/path-ops';
 export { erasePathAlong, smoothPathAlong } from './core/path-tools';
 export {
+  nearestAlong,
   type PathWalk,
   type Polyline,
   polylineOf,

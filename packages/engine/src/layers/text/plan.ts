@@ -12,6 +12,7 @@ import {
   flowCursor,
   flowFrames,
   inFirstFrame,
+  isEndless,
   isFlowed,
 } from './flow';
 import {
@@ -479,8 +480,10 @@ function planOnPath(
     const mid = start + along;
     const blank = /\s/.test(char);
     const parts = [{ text: char, at: 0, width: width + run.spacing, s: run.s }];
-    // A letter whose middle is off the path is not drawn.
-    if (mid < from - 1e-6 || mid > end + 1e-6) {
+    // A letter whose middle is off the path is not drawn, nor one that would
+    // run into the first of a loop.
+    const past = walk.closed ? mid + width / 2 : mid;
+    if (mid < from - 1e-6 || past > end + 1e-6) {
       if (!blank) hidden += 1;
       rows.push({ ...NO_ROW, parts, hidden: true });
       continue;
@@ -1162,6 +1165,9 @@ function planFlowed(
   const first = placementBox(props.placement as never, image);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
   const leading = lineHeightOf(props as Style);
+  const wraps = Array.isArray(props.wrapAround)
+    ? wrapShapes(props.wrapAround as WrapObject[], image)
+    : [];
   const next = flowCursor(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
@@ -1170,10 +1176,10 @@ function planFlowed(
       least: px,
       vertical,
       lead: firstBaseline(props, measure, leading, px),
+      // Only inside a layer, there is an end to its room.
+      endless: isEndless(props) && !wraps.some(({ invert }) => invert),
     },
-    Array.isArray(props.wrapAround)
-      ? wrapShapes(props.wrapAround as WrapObject[], image)
-      : [],
+    wraps,
   );
   // Each line's slot as it is broken, as tall as its paragraph's letters
   // and the space before it.
@@ -1182,8 +1188,8 @@ function planFlowed(
   let last: FlowSlot | null = null;
   const slotOf = (line: number, at: LineRoom) => {
     while (slots.length <= line) {
-      const room = slots.length === line ? at : { size: px, gap: 0 };
-      const slot = next(leading * room.size, room.gap);
+      const room: LineRoom = slots.length === line ? at : { size: px, gap: 0 };
+      const slot = next(leading * room.size, room.gap, room.wants);
       if (slot) last = slot;
       slots.push(slot);
       talls.push(leading * room.size);

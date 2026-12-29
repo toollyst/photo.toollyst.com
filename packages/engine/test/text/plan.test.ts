@@ -241,6 +241,9 @@ describe('planning text', () => {
     // Longer than the loop: what goes round onto itself is left out.
     const long = plan({ text: 'A'.repeat(90), path: around, pathStart: 50 });
     expect(long.hidden).toBe(6);
+    // 64.6 letters of 32.5 px: the 65th would run into the first.
+    const near = plan({ text: 'A'.repeat(70), path: around, size: 13 });
+    expect(near.hidden).toBe(6);
   });
 
   it('stands letters as the path effect says', () => {

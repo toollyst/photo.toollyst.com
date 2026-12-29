@@ -577,7 +577,7 @@ export const text = defineLayer({
     }),
     wrapAround: prop.wraps({
       label: 'Wrapped around',
-      hint: 'The layers above with Text wrap on, as the document finds them.',
+      hint: 'The layers with Text wrap on, as the document finds them.',
       default: [],
       max: 50,
       visible: () => false,
