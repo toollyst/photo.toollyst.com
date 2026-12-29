@@ -112,4 +112,98 @@ export function gradientByFinger() {
       });
     }
   });
+
+  test('in Korean more fills, effects and styles stand in one line, and a finger puts them in order', async ({
+    page,
+  }) => {
+    const id = await withBox(page, '/ko', 'solid');
+    const column = await openValues(page);
+    const look = column.locator('[data-appearance]');
+    const { touch, lift } = await hand(page);
+    await look.locator('[data-add="stroke"]').click();
+    await fits(page, 'outline');
+    await expectFingerSized({
+      outline: look.locator('button:visible:not([style])'),
+    });
+    await look.locator('[data-add="fill"]').click();
+    await fits(page, 'fill');
+    await look.locator('[aria-expanded="true"]').click();
+    const from = await look.locator('[data-grip]').nth(0).boundingBox();
+    const to = await look.locator('[data-grip]').nth(2).boundingBox();
+    if (!from || !to) throw new Error('no grips');
+    const x = from.x + from.width / 2;
+    await touch('touchStart', [{ x, y: from.y + 22 }]);
+    for (const by of [0.3, 0.6, 1]) {
+      const y = from.y + 22 + (to.y - from.y) * by;
+      await touch('touchMove', [{ x, y }]);
+    }
+    await lift([{ x, y: to.y + 22 }]);
+    await expect
+      .poll(async () => {
+        const layer = (await retouched(page)).find((each) => each.id === id);
+        const list = layer?.values.appearance as Record<string, unknown>[];
+        return list.map(({ type, behind }) => [type, behind]);
+      })
+      .toEqual([
+        ['stroke', true],
+        ['fill', true],
+      ]);
+
+    const effects = column.locator('[data-effects]');
+    for (const type of ['transform', 'scribble', 'free-distort']) {
+      await effects.getByRole('button', { name: '효과 추가' }).click();
+      await page.locator(`[data-add-effect="${type}"]`).click();
+      await fits(page, type);
+    }
+    await expectFingerSized({
+      effects: effects.locator('button:visible:not([style])'),
+    });
+    const styles = column.locator('[data-styles]');
+    await styles.locator('[data-keep-style]').click();
+    await fits(page, 'style');
+    await expectFingerSized({
+      styles: styles.locator('button:visible:not([style])'),
+    });
+  });
+
+  test('in Korean swatches, recoloring and what a mesh asks stand in one line', async ({
+    page,
+  }) => {
+    test.slow();
+    await withBox(page, '/ko', 'gradient');
+    const column = await openValues(page);
+    await column.locator('[data-feature="create-gradient-mesh"]').click();
+    await fits(page, 'mesh');
+    await column.getByRole('button', { name: '뒤로', exact: true }).click();
+    await column.locator('[data-recolor-this]').click();
+    const recolor = column.locator('[data-recolor]');
+    await recolor.getByRole('spinbutton', { name: '색상' }).fill('60');
+    await fits(page, 'recolor');
+    await expectFingerSized({
+      recolor: recolor.locator('button:visible:not([style])'),
+    });
+    await column.getByRole('button', { name: '뒤로', exact: true }).click();
+    // From the picker of any color, once there is a swatch.
+    await column.locator('[data-gradient] [data-color]').click();
+    const picker = page.locator('[data-color-picker]');
+    await picker.getByRole('button', { name: '이 색을 견본으로' }).click();
+    await fits(page, 'picker');
+    await picker.getByRole('button', { name: '견본 고치기' }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(column.locator('[data-color-guide]')).toBeVisible();
+    await column
+      .getByRole('region', { name: '견본', exact: true })
+      .getByRole('button')
+      .first()
+      .click();
+    await column
+      .locator('[data-color-guide]')
+      .getByRole('button', { name: '묶음으로 저장' })
+      .click();
+    await fits(page, 'swatches');
+    await expectFingerSized({
+      swatch: column.locator('[data-swatch] button:visible:not([style])'),
+      guide: column.locator('[data-color-guide] button:visible:not([style])'),
+    });
+  });
 }

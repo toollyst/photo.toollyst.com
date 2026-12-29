@@ -172,3 +172,155 @@ test('a kept color is put on a gradient’s color, and all that follow it change
       .getByRole('button', { name: '#123456' }),
   ).toBeVisible();
 });
+
+test('swatches are named, put in groups, made to be followed, saved as a file and read from it', async ({
+  page,
+}) => {
+  const id = await withBox(page);
+  await page.keyboard.press('Escape');
+  await column(page).locator('[data-feature="swatches"]').click();
+  await column(page).getByRole('button', { name: 'New swatch' }).click();
+  const made = column(page).locator('[data-swatch]');
+  const name = made.getByRole('textbox', { name: 'Name' });
+  await name.fill('Leaf');
+  await name.press('Enter');
+  await made.getByRole('textbox', { name: 'Group' }).fill('Garden');
+  await page.keyboard.press('Enter');
+  await expect(
+    column(page)
+      .getByRole('region', { name: 'Garden' })
+      .getByRole('button', { name: 'Leaf' }),
+  ).toBeVisible();
+  // Five that go with it, as a group of their own; nothing on the photo changes.
+  const guide = column(page).locator('[data-color-guide]');
+  await guide.getByRole('combobox').selectOption('Triad');
+  await guide.getByRole('button', { name: 'Keep as a group' }).click();
+  await expect(
+    column(page)
+      .getByRole('region', { name: /^Triad #/ })
+      .getByRole('button'),
+  ).toHaveCount(5);
+  expect((await valuesOf(page, id)).fill).toBe('#00aa00');
+
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    column(page).getByRole('button', { name: 'Save as a file' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('area.ase');
+  const path = await file.path();
+  await column(page)
+    .getByRole('region', { name: 'Garden' })
+    .getByRole('button', { name: 'Leaf' })
+    .click();
+  if (!(await made.isVisible())) {
+    await column(page).getByRole('button', { name: 'Leaf' }).click();
+  }
+  await made.getByRole('button', { name: 'Remove' }).click();
+  await expect(column(page).getByRole('button', { name: 'Leaf' })).toHaveCount(
+    0,
+  );
+  await column(page)
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: 'garden.ase',
+      mimeType: 'application/octet-stream',
+      buffer: await (await import('node:fs/promises')).readFile(path),
+    });
+  await expect(
+    column(page)
+      .getByRole('region', { name: 'Garden' })
+      .getByRole('button', { name: 'Leaf' }),
+  ).toBeVisible();
+});
+
+test('each color used is turned into another by hand, all are moved together, and all go back', async ({
+  page,
+}) => {
+  const one = await withBox(page, {
+    placement: { x: 0.1, y: 0.25, width: 0.3, height: 0.5, rotation: 0 },
+  });
+  const two = await withBox(page, {
+    fill: '#cc3300',
+    stroke: '#0000ff',
+    placement: { x: 0.6, y: 0.25, width: 0.3, height: 0.5, rotation: 0 },
+  });
+  await page.keyboard.press('Escape');
+  await column(page).locator('[data-feature="recolor"]').click();
+  const used = () =>
+    column(page)
+      .locator('[data-used]')
+      .evaluateAll((all) => all.map((each) => each.getAttribute('data-used')));
+  expect(await used()).toEqual(['#cc3300', '#0000ff', '#00aa00']);
+  const before = await undos(page);
+  const colors = async () => {
+    const [a, b] = [await valuesOf(page, one), await valuesOf(page, two)];
+    return [a.fill, a.stroke, b.fill, b.stroke];
+  };
+  await column(page)
+    .getByRole('button', { name: '#cc3300 becomes: #cc3300' })
+    .click();
+  const hex = picker(page).getByRole('textbox', { name: 'HEX' });
+  // By way of a color there is already, the two never become one.
+  await hex.fill('#0000ff');
+  await hex.fill('#ffcc00');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(colors)
+    .toEqual(['#00aa00', '#ffcc00', '#ffcc00', '#0000ff']);
+  expect(await undos(page)).toBe(before + 1);
+  expect(await used()).toEqual(['#cc3300', '#0000ff', '#00aa00']);
+
+  const hue = column(page).getByRole('spinbutton', { name: 'Hue' });
+  await hue.fill('120');
+  await hue.press('Enter');
+  // The one turned by hand stays what it was turned into.
+  await expect
+    .poll(colors)
+    .toEqual(['#0000aa', '#ffcc00', '#ffcc00', '#ff0000']);
+  await column(page).getByRole('button', { name: 'As they were' }).click();
+  await expect
+    .poll(colors)
+    .toEqual(['#00aa00', '#cc3300', '#cc3300', '#0000ff']);
+
+  // Of the layer selected alone.
+  await call(page, 'select', { photoId: null, id: one, same: null });
+  await column(page).locator('[data-recolor-this]').click();
+  expect(await used()).toEqual(['#00aa00', '#cc3300']);
+});
+
+test('a look is kept, put on another layer, and changes both when it is made anew', async ({
+  page,
+}) => {
+  const one = await withBox(page, {
+    placement: { x: 0.1, y: 0.25, width: 0.3, height: 0.5, rotation: 0 },
+  });
+  const styles = column(page).locator('[data-styles]');
+  await styles.getByRole('button', { name: 'Keep this look' }).click();
+  const name = styles.getByRole('textbox', { name: 'Name' });
+  await name.fill('Sign');
+  await name.press('Enter');
+  const two = await withBox(page, {
+    fill: '#ffffff',
+    stroke: '#000000',
+    placement: { x: 0.6, y: 0.25, width: 0.3, height: 0.5, rotation: 0 },
+  });
+  const sign = styles.getByRole('button', { name: 'Sign' });
+  await sign.click();
+  await expect(sign).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(async () => (await valuesOf(page, two)).fill)
+    .toBe('#00aa00');
+  // Nothing to make it anew from, until this one looks otherwise.
+  const anew = styles.getByRole('button', { name: 'Make it like this layer' });
+  await expect(anew).toHaveCount(0);
+  await outline(page).click();
+  await picker(page).getByRole('textbox', { name: 'HEX' }).fill('#0000ff');
+  await page.keyboard.press('Escape');
+  await anew.click();
+  await expect
+    .poll(async () => (await valuesOf(page, one)).stroke)
+    .toBe('#0000ff');
+  await expect(anew).toHaveCount(0);
+  await styles.getByRole('button', { name: 'Let go of it' }).click();
+  await expect(sign).toHaveAttribute('aria-pressed', 'false');
+});
