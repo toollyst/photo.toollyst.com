@@ -74,6 +74,8 @@ test('lists what works on what is selected, and what else that could be', async 
     'select-all',
     'add-artboard',
     'stamp',
+    // Recoloring comes once something has a color of its own.
+    'swatches',
   ]);
   await add(page, 'layer:shape', { ...box(0.1, 0.1), strokeWidth: 4 });
   expect(await listed(page)).toEqual(
