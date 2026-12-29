@@ -12,7 +12,7 @@ import { BUFFER } from '../../render/gpu/flags';
 import { NORMALIZE, pyramidBlendOn, totalOf } from '../../render/gpu/pyramid';
 import type { Warp } from '../../stack/align';
 import { ROW_FLOATS, warpRead, warpTable } from '../../stack/band-rows';
-import { focusRadius } from '../../stack/merge-weights';
+import { FOCUS_STEP, focusRadius } from '../../stack/merge-weights';
 
 /*
  * Worker only. Merge photos on the GPU (`stack/merge.ts`'s solvers, pass
@@ -117,15 +117,32 @@ fn pixel(x: i32, y: i32) -> vec4f {
 `,
 };
 
-/** Each pixel's |Laplacian| of in0's gray. */
-const CONTRAST: BandKernel = {
-  name: 'contrast',
+/** Each pixel's gray (`grayOf`). */
+const GRAY: BandKernel = {
+  name: 'gray',
   inputs: 1,
   output: 1,
   code: /* wgsl */ `
 ${CONTRAST_AT}
 fn pixel(x: i32, y: i32) -> vec4f {
-  return vec4f(contrast_at(x, y), 0.0, 0.0, 0.0);
+  return vec4f(gray(x, y), 0.0, 0.0, 0.0);
+}
+`,
+};
+
+/** How sharp each pixel is: |Laplacian| of the gray in0, and of its 3 × 3 means in1 `FOCUS_STEP` apart. */
+const SHARPNESS: BandKernel = {
+  name: 'sharpness',
+  inputs: 2,
+  output: 1,
+  code: /* wgsl */ `
+fn one(x: i32, y: i32) -> f32 { return load(in0, band.inputs[0], x, y).r; }
+fn mean(x: i32, y: i32) -> f32 { return load(in1, band.inputs[1], x, y).r; }
+fn pixel(x: i32, y: i32) -> vec4f {
+  let s = ${FOCUS_STEP};
+  let fine = abs(4.0 * one(x, y) - one(x + 1, y) - one(x - 1, y) - one(x, y + 1) - one(x, y - 1));
+  let broad = abs(4.0 * mean(x, y) - mean(x + s, y) - mean(x - s, y) - mean(x, y + s) - mean(x, y - s));
+  return vec4f(fine + broad, 0.0, 0.0, 0.0);
 }
 `,
 };
@@ -156,9 +173,10 @@ const FOCUS_WEIGHT: BandKernel = {
 ${COVERS}
 fn pixel(x: i32, y: i32) -> vec4f {
   if (!covers(load(in1, band.inputs[1], x, y))) { return vec4f(0.0); }
-  let s = load(in0, band.inputs[0], x, y).r * 100.0 + 1e-6;
+  let s = load(in0, band.inputs[0], x, y).r * 100.0 + 1e-4;
   let s2 = s * s;
-  return vec4f(s2 * s2, 0.0, 0.0, 0.0);
+  let s4 = s2 * s2;
+  return vec4f(s4 * s4, 0.0, 0.0, 0.0);
 }
 `,
 };
@@ -243,20 +261,38 @@ async function weightOf(
     return weight;
   }
   const sharp = rows.grid(width, height, 1);
-  try {
-    await rows.run(CONTRAST, [around(image, 1)], sharp);
-    for (const radius of boxRadii(focusRadius(width, height))) {
+  /** `boxBlur` of `sigma`, in place. */
+  const blur = async (grid: Grid, sigma: number) => {
+    for (const radius of boxRadii(sigma)) {
       // A box of one pixel leaves each value as it is.
       if (!radius) continue;
       const across = rows.grid(width, height, 1);
       const values = [1 / (radius * 2 + 1), radius];
       try {
-        await rows.run(boxOf(false), [sameInput(sharp)], across, values);
-        await rows.run(boxOf(true), [around(across, radius)], sharp, values);
+        await rows.run(boxOf(false), [sameInput(grid)], across, values);
+        await rows.run(boxOf(true), [around(across, radius)], grid, values);
       } finally {
         rows.close(across);
       }
     }
+  };
+  try {
+    const gray = rows.grid(width, height, 1);
+    const mean = rows.grid(width, height, 1);
+    try {
+      await rows.run(GRAY, [sameInput(image)], gray);
+      await rows.run(GRAY, [sameInput(image)], mean);
+      await blur(mean, 1);
+      await rows.run(
+        SHARPNESS,
+        [around(gray, 1), around(mean, FOCUS_STEP)],
+        sharp,
+      );
+    } finally {
+      rows.close(gray);
+      rows.close(mean);
+    }
+    await blur(sharp, focusRadius(width, height));
     await rows.run(FOCUS_WEIGHT, [sameInput(sharp), sameInput(image)], weight, [
       covers,
     ]);

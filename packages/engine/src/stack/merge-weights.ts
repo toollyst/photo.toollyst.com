@@ -31,11 +31,19 @@ export function exposureWeight(
   return (contrast + 1e-3) * (saturation + 1e-3) * exposed + 1e-12;
 }
 
-/** A pixel's weight in focus stacking (where its picture covers), from its smoothed sharpness. */
+/** A pixel's weight in focus stacking (where its picture covers), from its smoothed sharpness: the sharpest wins nearly alone. */
 export const focusWeight = (sharp: number) => {
-  const twice = (sharp * 100 + 1e-6) ** 2;
-  return twice * twice;
+  const twice = (sharp * 100 + 1e-4) ** 2;
+  const four = twice * twice;
+  return four * four;
 };
+
+/**
+ * How far apart the pixels of the broader detail a shot's sharpness is
+ * also judged by are, each with those round it: the finest detail of a
+ * soft or grainy shot is its grain, the same in every shot.
+ */
+export const FOCUS_STEP = 4;
 
 /** The smoothing focus stacking gives a picture's sharpness: a share of its short side. */
 export const focusRadius = (width: number, height: number) =>

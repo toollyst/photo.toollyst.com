@@ -127,6 +127,37 @@ describe('merging', () => {
     expect(swing(75)).toBeGreaterThan(0.4);
   });
 
+  it('focus stacking tells soft detail from grain every shot has', () => {
+    // Detail many pixels wide, as a shot past its lens's sharpness holds, under as much grain in both.
+    const detail = (x: number, y: number) =>
+      0.12 * Math.sin(x / 2.2) * Math.cos(y / 2.5);
+    let seed = 5;
+    const grain = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647 - 0.5) * 0.08;
+    };
+    const shot = (sharp: (x: number) => boolean) =>
+      rgb((x, y) => {
+        const v = 0.5 + detail(x, y) * (sharp(x) ? 1 : 0.1) + grain();
+        return [v, v, v];
+      });
+    const stacked = focusStack([
+      shot((x) => x < W / 2),
+      shot((x) => x >= W / 2),
+    ]);
+    // How much of the detail is there, by what of it the picture holds.
+    let held = 0;
+    let all = 0;
+    for (let y = 8; y < H - 8; y++) {
+      for (let x = 8; x < W - 8; x++) {
+        if (Math.abs(x - W / 2) < 10) continue;
+        held += (at(stacked, x, y)[0] - 0.5) * detail(x, y);
+        all += detail(x, y) ** 2;
+      }
+    }
+    expect(held / all).toBeGreaterThan(0.95);
+  });
+
   it('a median stack clears what moves', () => {
     const shots = [10, 30, 50, 70, 85].map((spot) =>
       rgb((x, y) => {

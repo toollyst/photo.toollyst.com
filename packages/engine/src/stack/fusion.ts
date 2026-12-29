@@ -1,6 +1,7 @@
 import { boxBlur, boxRadii } from '../core/box-blur';
 import {
   exposureWeight,
+  FOCUS_STEP,
   focusRadius,
   focusWeight,
   WELL,
@@ -82,7 +83,9 @@ function levelsOf({ width, height }: Fusion): { sizes: Size[]; fine: number } {
 const seenRound = ({ mode, width, height }: Fusion) =>
   mode === 'hdr'
     ? 1
-    : 1 + boxRadii(focusRadius(width, height)).reduce((sum, r) => sum + r, 0);
+    : FOCUS_STEP +
+      1 +
+      boxRadii(focusRadius(width, height)).reduce((sum, r) => sum + r, 0);
 
 /** The merge's rows as up to `count` strips, about as high as each other. */
 export function stripsOf(fusion: Fusion, count: number): StripPlan[] {
@@ -135,23 +138,24 @@ function grayOf(shot: FusionShot, out: Float32Array) {
   }
 }
 
-/** |Laplacian| of a gray picture, its edges held. */
+/** |Laplacian| of a gray picture (of pixels `step` apart), its edges held. */
 function contrastOf(
   gray: Float32Array,
   width: number,
   height: number,
   out: Float32Array,
+  step = 1,
 ) {
   for (let y = 0; y < height; y++) {
     const row = y * width;
-    const above = Math.max(0, y - 1) * width;
-    const below = Math.min(height - 1, y + 1) * width;
+    const above = Math.max(0, y - step) * width;
+    const below = Math.min(height - 1, y + step) * width;
     for (let x = 0; x < width; x++) {
       const p = row + x;
       out[p] = Math.abs(
         4 * gray[p] -
-          gray[x < width - 1 ? p + 1 : p] -
-          gray[x > 0 ? p - 1 : p] -
+          gray[row + Math.min(width - 1, x + step)] -
+          gray[row + Math.max(0, x - step)] -
           gray[below + x] -
           gray[above + x],
       );
@@ -171,6 +175,8 @@ export class FusionStrip {
   private readonly levels: Kept[];
   private readonly gray: Float32Array;
   private readonly seen: Float32Array;
+  /** Focus stacking's alone: the broader detail. */
+  private readonly broad: Float32Array | null;
   /** The least and most any shot holds in it, past 0–1 alone. */
   least = 0;
   most = 1;
@@ -186,6 +192,8 @@ export class FusionStrip {
     this.total = new Float32Array(lengthOf(plan.soft[0]) * width);
     this.gray = new Float32Array(lengthOf(plan.read) * width);
     this.seen = new Float32Array(this.gray.length);
+    this.broad =
+      fusion.mode === 'focus' ? new Float32Array(this.gray.length) : null;
     this.sums = plan.sums
       .slice(0, fine)
       .map((rows, l) => new Float32Array(lengthOf(rows) * sizes[l].width * 3));
@@ -203,12 +211,16 @@ export class FusionStrip {
 
   /** What the shot (its `read` rows) counts at each pixel, before all are made to add up to one: left in the first level's shares. */
   private weights(shot: FusionShot): Float32Array {
-    const { fusion, plan, gray, seen } = this;
+    const { fusion, plan, gray, seen, broad } = this;
     const { mode, width, height } = fusion;
     const high = lengthOf(plan.read);
     grayOf(shot, gray);
     contrastOf(gray, width, high, seen);
-    if (mode === 'focus') {
+    if (broad) {
+      // Each pixel's with those round it.
+      boxBlur(gray, width, high, 1, 1);
+      contrastOf(gray, width, high, broad, FOCUS_STEP);
+      for (let p = 0; p < seen.length; p++) seen[p] += broad[p];
       boxBlur(seen, width, high, focusRadius(width, height), 1);
     }
     const out = this.levels[0].share;

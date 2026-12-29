@@ -194,8 +194,20 @@ function pixelOf(name: string): Pixel {
       ];
     };
   }
-  if (name === 'contrast') {
-    return (x, y, [image]) => [contrastAt(image, x, y), 0, 0, 0];
+  if (name === 'gray') {
+    return (x, y, [image]) => [grayAt(image, x, y), 0, 0, 0];
+  }
+  if (name === 'sharpness') {
+    return (x, y, views) => {
+      const [fine, broad] = views.map((view, k) => {
+        const by = k ? 4 : 1;
+        const v = (dx: number, dy: number) => load(view, x + dx, y + dy)[0];
+        return Math.abs(
+          4 * v(0, 0) - v(by, 0) - v(-by, 0) - v(0, by) - v(0, -by),
+        );
+      });
+      return [fine + broad, 0, 0, 0];
+    };
   }
   if (what === 'box') {
     const down = rest[0] === 'down';
@@ -210,7 +222,7 @@ function pixelOf(name: string): Pixel {
   if (name === 'focus weight') {
     return (x, y, [sharp, image], values) => {
       if (!covers(load(image, x, y), values)) return [0, 0, 0, 0];
-      return [(load(sharp, x, y)[0] * 100 + 1e-6) ** 4, 0, 0, 0];
+      return [(load(sharp, x, y)[0] * 100 + 1e-4) ** 8, 0, 0, 0];
     };
   }
   if (what === 'stack') {
