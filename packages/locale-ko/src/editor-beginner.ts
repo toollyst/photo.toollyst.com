@@ -1216,4 +1216,28 @@ export const editorBeginner: Messages = {
   Darken: '어둡게',
   'Add catchlight': '눈동자 반사광 추가',
   'Red eye': '적목 현상',
+
+  // features/path-tools
+  Filled: '채우기',
+  'One handle': '손잡이 하나만',
+  Corner: '모서리',
+  'Cut there': '여기서 끊기',
+  'Join the ends': '끝 잇기',
+  'Put on one level': '가로로 나란히',
+  'Put one above another': '세로로 나란히',
+  'Delete points': '점 지우기',
+  'Point before': '앞의 점',
+  'Next point': '다음 점',
+  'Pick several': '여럿 고르기',
+  '{count} picked': '{count}개 고름',
+  'Press a point, or drag round several':
+    '점을 누르거나, 여러 점을 둘러 끌어 고르세요',
+  'The points picked': '고른 점',
+  'Draw a path on the photo': '사진에 패스 그리기',
+  'Enter puts a cross on the photo, and Enter again puts a point there. The arrow keys move it. Enter twice in one place ends the line.':
+    'Enter를 누르면 사진에 십자가 놓이고, 다시 누르면 그곳에 점을 찍습니다. 방향키로 옮깁니다. 같은 자리에서 두 번 누르면 선이 끝납니다.',
+  'The path’s points': '패스의 점',
+  'The comma and period keys go from point to point. The arrow keys move a point, Enter makes it a corner or smooth, Delete takes it away.':
+    '쉼표와 마침표 키로 점 사이를 오갑니다. 방향키로 점을 옮기고, Enter로 모서리와 곡선을 바꾸고, Delete로 지웁니다.',
+  'Point {number} of {count}': '점 {number}/{count}',
 };

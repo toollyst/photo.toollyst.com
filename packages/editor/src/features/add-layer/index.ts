@@ -1,6 +1,5 @@
 export { addLayer } from './lib/add-layer';
 export {
-  continuePath,
   drawPath,
   drawShape,
   paintStroke,

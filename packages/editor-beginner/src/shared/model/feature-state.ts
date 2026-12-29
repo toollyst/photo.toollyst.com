@@ -139,10 +139,11 @@ export const FEATURE_STATE = {
   'before-after': 'screen',
   slideshow: 'screen',
 
-  pen: 'S-50',
-  curvature: 'S-50',
-  'edit-points': 'S-50',
-  'average-points': 'S-50',
+  // Tools of their own; points put on one level or above each other are its options.
+  pen: 'screen',
+  curvature: 'screen',
+  'edit-points': 'screen',
+  'average-points': 'screen',
 
   pencil: 'S-51',
   shaper: 'S-51',

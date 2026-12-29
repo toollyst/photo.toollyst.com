@@ -16,7 +16,6 @@ import {
   LineHandles,
   MaskTint,
   maskHandles,
-  PathHandles,
   RectHandles,
   TransformHandles,
 } from '../../../features/canvas-handles';
@@ -71,7 +70,7 @@ function placeStep(
 /**
  * What is dragged on the photo for the selection, over the picture in its
  * stage: items picked by clicking (and moved by dragging), several moving as
- * one box, the selected step's box, frame, mask or path points.
+ * one box, the selected step's box, frame or mask.
  */
 export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
   const t = useT();
@@ -84,8 +83,6 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     mask,
     editingBox,
     editingMask,
-    editingPoints,
-    pathOf,
     editing,
     tinted,
     shapeAspect,
@@ -249,17 +246,6 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
             }}
           />
         ) : null
-      ) : editingPoints &&
-        pathOf &&
-        node.kind === 'step' &&
-        handles?.type === 'transform' ? (
-        <PathHandles
-          path={pathOf.path}
-          placement={handles.value as Placement}
-          image={node.frame}
-          label={t(tool?.name ?? msg('Path'))}
-          onChange={(path) => editProp(pathOf.prop, path)}
-        />
       ) : editingBox &&
         !group &&
         node.kind === 'step' &&

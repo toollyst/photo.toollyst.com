@@ -24,19 +24,14 @@ import {
   type Moved,
   pictureUnder,
 } from '../../../shared/lib/drag-on-stage';
+import { toEighth } from '../../../shared/lib/eighths';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import type { XY } from '../lib/box';
 import { type Held, KeysHeld } from '../lib/keys';
 import { linePath } from '../lib/live-line';
-import {
-  goesRound,
-  lineOf,
-  type Piece,
-  thinned,
-  toEighth,
-} from '../lib/outline';
+import { goesRound, lineOf, type Piece, thinned } from '../lib/outline';
 import { pressOnPhoto } from '../lib/press-on-photo';
 import { useLiveLine } from '../lib/use-live-line';
 import { useMagnet } from '../lib/use-magnet';

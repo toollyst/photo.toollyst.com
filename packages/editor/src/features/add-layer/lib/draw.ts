@@ -1,7 +1,6 @@
-import { extendPath, placePath } from '@photo/doc';
+import { placePath } from '@photo/doc';
 import {
   getLayerSpec,
-  type PathEnd,
   type PathPoint,
   type Rect,
   type Size,
@@ -116,27 +115,6 @@ export function drawPath(
         : { fill: 'transparent', stroke: color, strokeWidth: 0.6 }),
     },
   });
-}
-
-/**
- * The pen carrying on an open path from one of its ends: `points` (0–1
- * units of the picture, `frame` pixels big) start at that end. One undo.
- * Returns whether it took.
- */
-export function continuePath(
-  photo: Photo,
-  stepId: string,
-  from: { subpath: number; end: PathEnd },
-  points: PathPoint[],
-  close: boolean,
-  frame: Size,
-): boolean {
-  const done = usePhotoStore
-    .getState()
-    .edit(photo.id, (now) =>
-      extendPath(now, stepId, { ...from, points, close }, frame),
-    );
-  return done !== undefined;
 }
 
 /**

@@ -22,6 +22,7 @@ import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
 import { useStageCompare, useStageLook } from '../../../features/compare';
+import { editPoints } from '../../../features/path-tools';
 import {
   LayerMarks,
   SpotsOver,
@@ -208,8 +209,11 @@ export function BeginnerStage({
             {still || coming ? null : Tool ? (
               <Tool photoId={photo.id} image={ground?.size ?? frame} />
             ) : (
+              // biome-ignore lint/a11y/noStaticElementInteractions: a hand's way to what the tool's key and button do
               <div
                 className="contents"
+                // Twice on a path or a shape: its points.
+                onDoubleClick={() => editPoints(photo.id)}
                 // A handle of the layer selected: it is what is worked on, though
                 // a part of the picture is selected too.
                 onPointerDownCapture={({ target }) => {

@@ -11,6 +11,7 @@ import {
 import { lensPart } from '../../../features/lens-part';
 import { matchPart } from '../../../features/match-part';
 import { paintPart } from '../../../features/paint-part';
+import { pathPart } from '../../../features/path-tools';
 import { reshapePart } from '../../../features/reshape-tools';
 import { redEyePart } from '../../../features/retouch-tools';
 import { shapePart } from '../../../features/shape-part';
@@ -32,6 +33,7 @@ import {
 export const EDITOR_PARTS: readonly OwnPart[] = [
   textPart,
   shapePart,
+  pathPart,
   paintPart,
   boardPart,
   levelsPart,

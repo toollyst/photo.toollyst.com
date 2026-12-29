@@ -10,19 +10,7 @@ import {
   transformSteps,
   zoneSpans,
 } from '@photo/doc';
-import {
-  boxToImage,
-  fitAspect,
-  getLayerSpec,
-  layerKindOf,
-  openEnds,
-  type PathData,
-  type PathEnd,
-  type PathPoint,
-  type PathXY,
-  type Placement,
-  valuesOf,
-} from '@photo/engine';
+import { fitAspect, getLayerSpec, layerKindOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { useRef, useState } from 'react';
 
@@ -53,15 +41,6 @@ import {
 import { type StageImage, stageOf } from '../../../features/compare-view';
 import { usePicked } from '../../../features/edit-steps';
 
-/** An open end of the selected path, where the pen carries it on. */
-type PenEnd = {
-  subpath: number;
-  end: PathEnd;
-  point: PathPoint;
-  /** The other end of that part, where finishing closes it. */
-  other: PathXY | null;
-};
-
 export type StageEditOptions = {
   /** Lab mode: every layer's handles, raw. */
   lab: boolean;
@@ -86,7 +65,6 @@ type Target = {
   stepId: string | null;
   kind: string | null;
   mask: boolean;
-  points: boolean;
 };
 
 /**
@@ -113,7 +91,7 @@ const NO_PLACES: StepPlace[] = [];
  * What the photo's stage shows and lets you drag, for the selection: the
  * picture (its input under a frame, the whole picture under a layer added
  * by hand), the items that can be picked by clicking, the selected step's
- * box, frame, mask or path points, and several picked moving as one. The
+ * box, frame or mask, and several picked moving as one. The
  * Beginner editor's stage draws from it.
  */
 export function useStageEdit(
@@ -162,7 +140,6 @@ export function useStageEdit(
     stepId,
     kind: mask?.kind ?? null,
     mask: false,
-    points: false,
   });
   if (target.stepId !== stepId || target.kind !== (mask?.kind ?? null)) {
     // A mask just chosen for this step is what you want to shape next.
@@ -170,7 +147,6 @@ export function useStageEdit(
       stepId,
       kind: mask?.kind ?? null,
       mask: target.stepId === stepId && !!mask,
-      points: false,
     });
   }
   // With both a box and a mask, the mask just chosen is what you drag.
@@ -178,42 +154,6 @@ export function useStageEdit(
   const editing = (!!handles || !!mask) && !preview;
   const editingBox = !!handles && !preview && !maskMode;
   const editingMask = !!mask && !preview && maskMode;
-  // A path's points, edited in place of its box when asked.
-  const pathOf =
-    node.kind === 'step' &&
-    node.step.toolId === 'layer:path' &&
-    handles?.type === 'transform' &&
-    tool
-      ? {
-          path: valuesOf(tool, node.step).path as PathData,
-          prop: handles.path.replace(/placement$/, 'path'),
-        }
-      : null;
-  const editingPoints = editingBox && !!pathOf && target.points;
-  // The selected path's open ends, in 0–1 units of the picture: the pen
-  // started on one carries the path on, the other end closes it.
-  const penEnds: PenEnd[] =
-    pathOf && handles?.type === 'transform' && node.kind === 'step'
-      ? openEnds(pathOf.path).map(({ subpath, end, point }) => {
-          const placement = handles.value as Placement;
-          const toImage = (p: PathXY) => boxToImage(p, placement, node.frame);
-          const points = pathOf.path[subpath].points;
-          // Facing out: the start's handles swap, as if it were an end.
-          const out = end === 'end' ? point.out : point.in;
-          const into = end === 'end' ? point.in : point.out;
-          const other = end === 'end' ? points[0] : points[points.length - 1];
-          return {
-            subpath,
-            end,
-            point: {
-              ...toImage(point),
-              ...(into ? { in: toImage(into) } : {}),
-              ...(out ? { out: toImage(out) } : {}),
-            },
-            other: points.length > 1 ? toImage(other) : null,
-          };
-        })
-      : [];
   const overlayChoice = useMaskOverlay((s) => s.shown);
   const tinted = !!mask && maskOverlayShown(overlayChoice, mask.kind);
   // Width / height of the picture an overlay's box follows, e.g. a logo.
@@ -419,9 +359,6 @@ export function useStageEdit(
     editing,
     editingBox,
     editingMask,
-    pathOf,
-    editingPoints,
-    penEnds,
     tinted,
     shapeAspect,
     overInput,

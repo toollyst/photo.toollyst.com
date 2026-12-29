@@ -91,6 +91,8 @@ export type HeldTool = ToolBase & {
    * finished: it would change more of the photo than was seen.
    */
   drops?: true;
+  /** What Select All takes with it in hand, in place of the whole photo. */
+  selectAll?: (photoId: string) => void;
   /** Whether what waits is enough to be finished (`finish`); it is when left out. */
   ready?: (photoId: string, pieces: readonly unknown[]) => boolean;
 };

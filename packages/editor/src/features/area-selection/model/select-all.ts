@@ -2,6 +2,7 @@ import type { Rect } from '@photo/engine';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { behindModal, isTypingTarget } from '../../../shared/lib/keyboard';
+import { heldTool, toolOf } from '../../../shared/tools';
 import { selectArea } from '../lib/area';
 
 const ALL: Rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -41,8 +42,13 @@ export function selectAllHere() {
   }
   const { activeId } = usePhotoStore.getState();
   if (behindModal()) return;
-  if (activeId) selectEverything(activeId);
-  else onHome?.();
+  if (!activeId) {
+    onHome?.();
+    return;
+  }
+  const tool = toolOf(heldTool(activeId));
+  const own = tool?.kind === 'held' ? tool.selectAll : undefined;
+  (own ?? selectEverything)(activeId);
 }
 
 /** What Select All does while no photo is open: Home's photos. */

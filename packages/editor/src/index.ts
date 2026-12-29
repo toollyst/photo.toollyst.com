@@ -141,7 +141,6 @@ export {
 export {
   addInstance,
   addLayer,
-  continuePath,
   drawPath,
   drawShape,
   fillWithPictureFile,

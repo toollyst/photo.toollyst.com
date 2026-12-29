@@ -180,16 +180,20 @@ export function useEditorKeys(photoId: string) {
         return;
       }
       if (!erases && command !== LAYER_KEYS.duplicate.id) return;
-      const selecting = toolOf(heldTool(photoId))?.group === 'area';
+      const tool = toolOf(heldTool(photoId));
+      // The last point of what is being drawn, never the layer.
+      if (back && waiting && tool?.kind === 'held' && tool.keeps) {
+        event.preventDefault();
+        undoPiece(photoId);
+        return;
+      }
+      const selecting = tool?.group === 'area';
       if (!selecting && !isAboutArea(photoId)) return;
       // A tool that selects, and nothing selected: the layer's, as ever.
       const { area } = usePhotoStore.getState().photos[photoId] ?? {};
       if (!erases && !area) return;
       event.preventDefault();
-      if (waiting) {
-        if (selecting && back) undoPiece(photoId);
-        return;
-      }
+      if (waiting) return;
       // Held down, it is one press.
       if (event.repeat || !isOnArea(photoId)) return;
       pressWork(photoId, erases ? 'erase' : 'layer');

@@ -2,14 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import { boxFrom } from '../src/features/area-tools/lib/box';
 import { KeysHeld } from '../src/features/area-tools/lib/keys';
-import {
-  goesRound,
-  thinned,
-  toEighth,
-} from '../src/features/area-tools/lib/outline';
+import { goesRound, thinned } from '../src/features/area-tools/lib/outline';
 
 const at = (x: number, y: number) => ({ x, y });
 const FREE = { fit: 'free' } as const;
+
+import { toEighth } from '../src/shared/lib/eighths';
 
 describe('the box a hand draws', () => {
   test('is from the pixel pressed to the one let go of, whichever way it went', () => {

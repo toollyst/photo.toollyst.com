@@ -16,6 +16,7 @@ import {
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { BarChip, BarTile, Swatch } from '../../../shared/ui/glass';
+import { PointsButton } from '../../../shared/ui/points-button';
 import { FILLS, fillIn, OUTLINE, paintOf } from '../lib/fills';
 
 /** Every shape, by the option of the layer it is. */
@@ -84,6 +85,7 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
           </BarChip>
         </div>
       )}
+      <PointsButton photoId={photo.id} />
     </div>
   );
 }

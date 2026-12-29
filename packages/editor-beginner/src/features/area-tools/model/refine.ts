@@ -31,6 +31,6 @@ export const REFINE_KEYS = {
   before: {
     id: 'refine.before',
     what: msg('Edge before, while held'),
-    keys: ['p'],
+    keys: ['shift+f'],
   },
 } satisfies Record<string, KeyCommand>;

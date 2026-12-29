@@ -70,6 +70,10 @@ describe('which features the editor offers', () => {
       'web-gallery',
       'before-after',
       'slideshow',
+      'pen',
+      'curvature',
+      'edit-points',
+      'average-points',
     ]);
   });
 

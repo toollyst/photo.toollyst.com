@@ -42,12 +42,14 @@ export function RefineStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Whichever of its keys comes up first, it is let go of.
+      if (event.type === 'keyup') return showBefore(false);
       if (isTypingTarget(event.target)) return;
       const command = keyCommand(event);
       if (command === REFINE_KEYS.before.id) {
         event.preventDefault();
-        showBefore(event.type === 'keydown');
-      } else if (event.type === 'keydown' && command === REFINE_KEYS.look.id) {
+        showBefore(true);
+      } else if (command === REFINE_KEYS.look.id) {
         event.preventDefault();
         nextEdgeLook();
       }
