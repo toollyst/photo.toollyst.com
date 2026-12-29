@@ -29,10 +29,9 @@ export const livePaintVector: VectorLayer = {
       graph,
       marksIn(props.fills as LivePaintMark[], toGraph),
     )) {
-      byColor.set(color, [
-        ...(byColor.get(color) ?? []),
-        ...graph.faces[face].path,
-      ]);
+      const path = byColor.get(color) ?? [];
+      path.push(...graph.faces[face].path);
+      byColor.set(color, path);
     }
     for (const [color, path] of byColor) {
       marks.push({
@@ -54,7 +53,9 @@ export const livePaintVector: VectorLayer = {
     strokes.forEach((stroke, edge) => {
       if (!stroke) return;
       const key = `${stroke.color} ${stroke.width}`;
-      byStroke.set(key, [...(byStroke.get(key) ?? []), graph.edges[edge].path]);
+      const path = byStroke.get(key) ?? [];
+      path.push(graph.edges[edge].path);
+      byStroke.set(key, path);
     });
     for (const [key, path] of byStroke) {
       const [color, width] = key.split(' ');
