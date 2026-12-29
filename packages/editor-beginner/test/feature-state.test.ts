@@ -50,6 +50,8 @@ describe('which features the editor offers', () => {
       'live-mask',
       'perspective',
       'warp',
+      'envelope-distort',
+      'three-d',
       'straighten-warp',
       'face',
       'body',

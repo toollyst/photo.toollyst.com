@@ -113,6 +113,8 @@ export const FEATURE_STATE = {
   // Tools of their own, taken with a picture's values; and one of the planes' options.
   perspective: 'screen',
   warp: 'screen',
+  'envelope-distort': 'screen',
+  'three-d': 'screen',
   'straighten-warp': 'screen',
   face: 'screen',
   body: 'screen',
@@ -197,10 +199,8 @@ export const FEATURE_STATE = {
   trace: 'screen',
   'trace-picture': 'screen',
 
-  'three-d': 'S-58',
   'perspective-grid': 'S-58',
   'attach-to-perspective': 'S-58',
-  'envelope-distort': 'S-58',
   'vector-puppet-warp': 'S-58',
   'liquify-tools': 'S-58',
 

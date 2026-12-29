@@ -1,6 +1,13 @@
 'use client';
 
-import { cn, msg, type Photo, usePhotoStore, useT } from '@photo/editor';
+import {
+  cn,
+  msg,
+  type Photo,
+  toolOf,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import {
   regridWarp,
   type WarpMade,
@@ -13,6 +20,7 @@ import { RotateCcwIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { THREE_D } from '../../../shared/model/three-d';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import {
@@ -230,7 +238,7 @@ export function WarpOptions({ photoId }: { photoId: string }) {
       </fieldset>
       <BarChip
         data-warp-remove
-        disabled={!mesh}
+        disabled={!bent.any}
         onClick={() => putWarp(photoId, stepId, null)}
         className="justify-self-start"
       >
@@ -283,16 +291,17 @@ export function CornersOptions({ photoId }: { photoId: string }) {
   );
 }
 
-/** With the values of a picture, or a layer, that is selected: takes the tools that bend it. */
+/** With the values of what is selected: takes the tools that bend it, or make it 3D. */
 export function BendButtons({ photo }: { photo: Photo }) {
   const t = useT();
-  if (!bendable(photo)) return null;
+  const fitting = [WARP, CORNERS, THREE_D].flatMap((id) => {
+    const tool = toolOf(id);
+    return tool?.kind === 'held' && tool.fits?.(photo.id) ? [tool] : [];
+  });
+  if (!fitting.length) return null;
   return (
     <div className="flex gap-2 pt-2 pr-6 pointer-coarse:pr-11">
-      {[
-        { id: WARP, name: msg('Warp') },
-        { id: CORNERS, name: msg('Perspective') },
-      ].map(({ id, name }) => (
+      {fitting.map(({ id, name }) => (
         <Button
           key={id}
           variant="outline"

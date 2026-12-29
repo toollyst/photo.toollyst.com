@@ -13,8 +13,10 @@ import {
   makeLiveBlend,
   type PathDrag,
   type PathPointEdit,
+  type PhotoDocument,
   smoothPaths,
   textStepProps,
+  thenEdit,
   toPathFlow,
 } from '@photo/doc';
 import type { OutlineProblem, PathEnd } from '@photo/engine';
@@ -85,11 +87,13 @@ function outlineProblemText(problem: OutlineProblem): {
  * Convert text to shapes (Illustrator's Create Outlines): the text step
  * (the selected one when not given) becomes a path layer of its letters.
  * Loads the font's files the first time. False when it did not happen; the
- * person is told why.
+ * person is told why. `then`: what is done with the path besides, the same
+ * undo.
  */
 export async function convertTextToShapes(
   photoId: string,
   stepId?: string,
+  then: (now: PhotoDocument, id: string) => Edit<unknown> | null = () => null,
 ): Promise<boolean> {
   const photo = usePhotoStore.getState().photos[photoId];
   const id = stepId ?? (photo ? selectedText(photo) : undefined);
@@ -103,7 +107,7 @@ export async function convertTextToShapes(
   }
   const outcome = commitFlow(
     photoId,
-    await toPathFlow(photo, id, photoPorts(photoId)),
+    thenEdit(await toPathFlow(photo, id, photoPorts(photoId)), then),
   );
   if (outcome.done) return true;
   if (toldChanged(outcome)) return false;

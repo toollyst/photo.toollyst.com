@@ -25,6 +25,7 @@ import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { shapeBuilderTool } from '../../../features/shape-builder';
 import { symbolSprayerTool } from '../../../features/symbol-sprayer';
 import { textTool } from '../../../features/text-tool';
+import { threeDTool } from '../../../features/three-d';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
 /**
@@ -57,6 +58,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   ...LINE_TOOLS,
   ...BLUR_TOOLS,
   ...BEND_TOOLS,
+  threeDTool,
   profileBrowser,
   lutBrowser,
 ];

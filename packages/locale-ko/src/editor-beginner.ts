@@ -1583,4 +1583,44 @@ export const editorBeginner: Messages = {
   'Starts at': '시작 자리',
   'How each is on the line': '선에 놓이는 모습',
   'Let go of the line': '선에서 놓아주기',
+
+  // features/three-d
+  'Not 3D': '3D 아님',
+  'Flat, turned in space.': '납작한 채로 공간에서 돌립니다.',
+  'Drawn out to a depth, like cut letters or a box.':
+    '깊이만큼 뒤로 뽑습니다. 입체 글자나 상자가 됩니다.',
+  'Turned round its left edge, like a vase of its outline.':
+    '왼쪽 가장자리를 축으로 한 바퀴 돌립니다. 꽃병이나 병이 됩니다.',
+  'Puffed up from its edge, like a balloon.':
+    '가장자리에서부터 풍선처럼 부풀립니다.',
+  'The text becomes shapes: its words can’t be changed after. Undo brings it back.':
+    '글자가 모양이 되어 그 뒤로는 내용을 고칠 수 없습니다. 실행 취소하면 돌아옵니다.',
+  'Pick what it becomes.': '무엇으로 만들지 고르세요.',
+  'Seen from': '보는 방향',
+  'Or drag it on the photo; the ring spins it.':
+    '사진에서 끌어도 돌고, 고리를 끌면 제자리에서 돕니다.',
+  'From the front': '앞에서',
+  'A little aside': '살짝 비스듬히',
+  'From the right': '오른쪽에서',
+  'From above': '위에서',
+  'From below': '아래에서',
+  'Left corner': '왼쪽 모퉁이',
+  'Right corner': '오른쪽 모퉁이',
+  'Drag the spot to where the light comes from.':
+    '빛이 오는 쪽으로 점을 끄세요.',
+  'Where the light comes from. Arrow keys move it.':
+    '빛이 오는 쪽. 방향키로 옮깁니다.',
+  'Laid on it': '붙인 레이어',
+  'On its front': '앞면에',
+  'On a side': '옆면에',
+  'Round it': '둘레에',
+  'Pick a layer': '레이어 고르기',
+  'Nothing else on the photo: add a picture or a text first.':
+    '붙일 레이어가 없습니다. 그림이나 글자를 먼저 추가하세요.',
+  'Take it off: {name}': '떼기: {name}',
+  'Which side': '붙일 면',
+  'Next side': '다음 면',
+  'Drag to turn it. Arrow keys turn it too.':
+    '끌어서 돌립니다. 방향키로도 돌립니다.',
+  'Spin it': '제자리에서 돌리기',
 };
