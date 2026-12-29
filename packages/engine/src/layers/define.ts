@@ -70,6 +70,29 @@ export type StagePlace = Shown & {
     | { type: 'turn'; x: string; y: string; turn: string }
     /** A line through `x`, `y` across the whole picture, `angle` degrees clockwise from across. */
     | { type: 'axis'; x: string; y: string; angle: string }
+    /**
+     * A `line` prop, each end where it is put. `joined`: another line whose
+     * start, where the two meet, goes along with its own. `beside`: a number
+     * that is told by a third place, pulled there.
+     */
+    | {
+        type: 'ends';
+        line: string;
+        joined?: string;
+        beside?: {
+          prop: string;
+          label: string;
+          at: (
+            props: Record<string, unknown>,
+            image: Size,
+          ) => { x: number; y: number } | null;
+          value: (
+            props: Record<string, unknown>,
+            image: Size,
+            at: { x: number; y: number },
+          ) => number;
+        };
+      }
     /** The room between the copies of what is on its layer, across and down (% of the shorter side). */
     | {
         type: 'spacing';

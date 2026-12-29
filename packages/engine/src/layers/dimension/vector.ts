@@ -2,12 +2,15 @@ import {
   type DimensionKind,
   type DimensionLayout,
   type DimensionSettings,
+  type DimensionUnit,
+  dimensionGrip,
   dimensionLayout,
   formatDimension,
+  offsetTo,
+  pixelsIn,
 } from '../../core/dimension';
 import { estimateWidth } from '../../core/graph-layout';
 import type { Line, Size } from '../../core/types';
-import type { Unit } from '../../core/units';
 import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import { isDeviceFont } from '../text/device-faces';
 import { readableFont } from '../text/fonts';
@@ -37,17 +40,15 @@ const lineIn = (line: unknown, image: Size) => {
   };
 };
 
-/** A dimension in an image `image` pixels big, drawn at `scale` of its own pixels (a preview's). */
-export function dimensionOf(
-  props: Values,
-  image: Size,
-  scale = 1,
-): { layout: DimensionLayout; text: string; px: number } {
-  const short = Math.max(1, Math.min(image.width, image.height));
+const shortOf = ({ width, height }: Size) =>
+  Math.max(1, Math.min(width, height));
+
+/** What a dimension's values say, in pixels of an image `image` big. */
+function settingsOf(props: Values, image: Size): DimensionSettings {
+  const short = shortOf(image);
   const of = (key: string) => (Number(props[key]) / 100) * short;
-  const kind = String(props.dimension) as DimensionKind;
-  const settings: DimensionSettings = {
-    kind,
+  return {
+    kind: String(props.dimension) as DimensionKind,
     line: lineIn(props.line, image),
     arm: lineIn(props.arm, image),
     offset: of('offset'),
@@ -60,12 +61,41 @@ export function dimensionOf(
     fontPx: of('fontSize'),
     textPosition: String(props.textPosition) as 'above' | 'below',
   };
+}
+
+/** Where its line is pulled farther out or nearer, in pixels of the image; null where it isn't. */
+export const gripOf = (props: Values, image: Size) =>
+  dimensionGrip(settingsOf(props, image));
+
+/** Its `offset` (a share of the shorter side, %) when its line is pulled to a place. */
+export const offsetAt = (
+  props: Values,
+  image: Size,
+  at: { x: number; y: number },
+) => (100 * offsetTo(settingsOf(props, image), at)) / shortOf(image);
+
+/** How long what it measures is in its units, as drawn: before its scale. Degrees for an angle. */
+export function dimensionAmount(props: Values, image: Size): number {
+  const { value } = dimensionLayout(settingsOf(props, image));
+  return props.dimension === 'angular'
+    ? value
+    : pixelsIn(value, String(props.unit) as DimensionUnit, Number(props.ppi));
+}
+
+/** A dimension in an image `image` pixels big, drawn at `scale` of its own pixels (a preview's). */
+export function dimensionOf(
+  props: Values,
+  image: Size,
+  scale = 1,
+): { layout: DimensionLayout; text: string; px: number } {
+  const settings = settingsOf(props, image);
+  const { kind } = settings;
   const measured = dimensionLayout(settings);
   const text = formatDimension(
     kind === 'angular' ? measured.value : measured.value / (scale || 1),
     {
       kind,
-      unit: String(props.unit) as Exclude<Unit, '%'>,
+      unit: String(props.unit) as DimensionUnit,
       ppi: Number(props.ppi),
       precision: Number(props.precision),
       scale: Number(props.scale) || 1,
@@ -108,6 +138,22 @@ export function dimensionMarks(
 ): VectorMark[] {
   const color = String(props.color);
   const marks: VectorMark[] = [];
+  const placed = word?.length ? placedWords(word, layout) : null;
+  const halo = String(props.halo ?? 'transparent');
+  if (halo !== 'transparent') {
+    // Round the lines and the letters alike: a share of the words' size.
+    const words = (px * Number(props.fontSize)) / Number(props.lineWidth);
+    const round = Math.max(px, words * 0.1);
+    const mark = (path: PathData, width: number, filled: boolean) =>
+      marks.push({
+        trace: (to) => tracePath(to, path, (p) => p),
+        fill: filled ? { type: 'color', color: halo } : NO_FILL,
+        stroke: { color: halo, width, join: 'round', cap: 'round' },
+      });
+    if (layout.strokes.length) mark(layout.strokes, px + 2 * round, false);
+    if (layout.fills.length) mark(layout.fills, 2 * round, true);
+    if (placed) mark(placed, 2 * round, true);
+  }
   if (layout.strokes.length) {
     marks.push({
       trace: (to) => tracePath(to, layout.strokes, (p) => p),
@@ -121,8 +167,7 @@ export function dimensionMarks(
       fill: { type: 'color', color },
     });
   }
-  if (word?.length) {
-    const placed = placedWords(word, layout);
+  if (placed) {
     marks.push({
       trace: (to) => tracePath(to, placed, (p) => p),
       fill: { type: 'color', color: String(props.textColor) },

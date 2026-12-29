@@ -320,6 +320,8 @@ export const history: Messages = {
   'Turn in 3D': '3D로 돌리기',
   'Graph data': '그래프의 표',
   'Series color': '계열 색',
+  'Set the scale': '축척 정하기',
+  'Dimension units': '치수 단위',
   'Put on the 3D object': '3D에 레이어 붙이기',
   'Take off the 3D object': '3D에서 레이어 떼기',
 };

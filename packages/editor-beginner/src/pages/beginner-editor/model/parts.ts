@@ -8,6 +8,7 @@ import {
   mixerPart,
   pointPart,
 } from '../../../features/color-parts';
+import { dimensionPart } from '../../../features/dimension-tool';
 import { gradientPart, meshPart } from '../../../features/gradient-tool';
 import { graphPart } from '../../../features/graph-part';
 import { lensPart } from '../../../features/lens-part';
@@ -43,6 +44,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   gradientPart,
   meshPart,
   graphPart,
+  dimensionPart,
   livePaintPart,
   copyPart,
   symbolsPart,

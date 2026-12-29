@@ -1185,6 +1185,19 @@ export const editorBeginner: Messages = {
   'Name of row {number}': '줄 {number}의 이름',
   'Row {row}, series {series}': '줄 {row}, 계열 {series}',
   'Color of series {number}': '계열 {number}의 색',
+  'Measure on the photo': '사진에서 재기',
+  'Enter puts a cross on the photo and the arrows move it. Enter at one place and at another measures between them.':
+    'Enter로 사진에 십자를 놓고 방향키로 옮깁니다. 한 곳과 다른 곳에서 Enter를 누르면 그 사이를 잽니다.',
+  'Drag from one place to the other. Hold ⇧ for level, upright or 45°.':
+    '한 곳에서 다른 곳으로 끄세요. ⇧를 누르면 가로, 세로, 45°입니다.',
+  'Drag from the corner along one side, then press on the other.':
+    '꼭짓점에서 한 변을 따라 끈 뒤, 다른 변 위를 누르세요.',
+  'Drag from the middle out to the edge.': '가운데에서 가장자리로 끄세요.',
+  'True length': '실제 길이',
+  'Type how long it is in truth, a door 210 cm high, and everything measured at this scale is right.':
+    '실제로 얼마인지 적으세요(높이 210 cm인 문처럼). 이 축척으로 잰 것이 모두 맞게 바뀝니다.',
+  'What is measured': '재는 것',
+  'Measure another': '하나 더 재기',
   Scallop: '조개 무늬',
   'Perspective grid': '원근 격자',
   'Drag the grid’s round corners onto the corners of the walls, then drag a layer onto a wall: it goes along it, and stays a layer.':

@@ -83,7 +83,8 @@ export function SheetTable({
   const t = useT();
   const finger = useFinger();
   const { sheet, colors, per } = graph;
-  const high = finger ? 44 : 32;
+  // A pixel of it is the line under it.
+  const high = finger ? 45 : 32;
   const wide = roomy ? 104 : 76;
   const names = roomy ? 140 : 92;
   const rows = sheet.rows.length;

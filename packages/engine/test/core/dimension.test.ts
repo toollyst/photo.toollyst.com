@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   type DimensionSettings,
+  dimensionGrip,
   dimensionLayout,
   formatDimension,
+  offsetTo,
+  pixelsIn,
 } from '../../src/core/dimension';
 import { pathExtent } from '../../src/core/vector-path';
 
@@ -143,5 +146,37 @@ describe('what a dimension writes', () => {
     ).toBe('≈2540.0 wide');
     expect(formatDimension(90, { ...format, kind: 'angular' })).toBe('90°');
     expect(formatDimension(-0.2, format)).toBe('0 px');
+  });
+});
+
+describe('a dimension’s line pulled by a hand', () => {
+  it('is held by its middle, and stands as far out as it is pulled', () => {
+    const made = settings();
+    expect(dimensionGrip(made)).toEqual({ x: 250, y: 150 });
+    expect(offsetTo(made, { x: 300, y: 120 })).toBeCloseTo(80);
+    // Past what it measures, on the other side of it.
+    expect(offsetTo(made, { x: 300, y: 260 })).toBeCloseTo(-60);
+    // Whatever way it runs, pulled to a place it is there.
+    const slanted = settings({
+      line: { x1: 100, y1: 300, x2: 400, y2: 200 },
+      direction: 'horizontal',
+    });
+    const offset = offsetTo(slanted, { x: 0, y: 90 });
+    expect(dimensionGrip({ ...slanted, offset })?.y).toBeCloseTo(90);
+  });
+
+  it('of an angle is its arc’s middle, and of a radius nowhere', () => {
+    const angle = settings({ kind: 'angular', offset: 80 });
+    const grip = dimensionGrip(angle);
+    expect(grip?.x).toBeCloseTo(100 + 80 * Math.SQRT1_2);
+    expect(grip?.y).toBeCloseTo(200 - 80 * Math.SQRT1_2);
+    expect(offsetTo(angle, { x: 100, y: 80 })).toBeCloseTo(120);
+    expect(dimensionGrip(settings({ kind: 'radial' }))).toBeNull();
+  });
+
+  it('writes rooms in meters and feet', () => {
+    expect(pixelsIn(720, 'in', 72)).toBeCloseTo(10);
+    expect(pixelsIn(720, 'm', 72)).toBeCloseTo(0.254);
+    expect(pixelsIn(864, 'ft', 72)).toBeCloseTo(1);
   });
 });

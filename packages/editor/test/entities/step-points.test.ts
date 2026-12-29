@@ -93,6 +93,7 @@ describe('the places a layer lets be dragged on the photo', () => {
         .sort(),
     ).toEqual([
       'layer:blur',
+      'layer:dimension',
       'layer:distort',
       'layer:lens-flare',
       'layer:lighting',

@@ -1,9 +1,14 @@
-import { DIMENSION_ENDS, DIMENSION_KINDS } from '../../core/dimension';
+import {
+  DIMENSION_ENDS,
+  DIMENSION_KINDS,
+  DIMENSION_UNITS,
+  type DimensionUnit,
+} from '../../core/dimension';
 import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { TEXT_FONTS } from '../text/spec';
-import { dimensionVector } from './vector';
+import { dimensionVector, gripOf, offsetAt } from './vector';
 
 const is =
   (...kinds: string[]) =>
@@ -24,16 +29,23 @@ const END_LABELS: Record<(typeof DIMENSION_ENDS)[number], string> = {
   none: 'None',
 };
 
-/** The units a dimension writes lengths in. */
-export const DIMENSION_UNITS = ['px', 'pt', 'pc', 'in', 'cm', 'mm'] as const;
-
-const UNIT_LABELS: Record<(typeof DIMENSION_UNITS)[number], string> = {
+const UNIT_LABELS: Record<DimensionUnit, string> = {
   px: 'Pixels (px)',
   pt: 'Points (pt)',
   pc: 'Picas (pc)',
   in: 'Inches (in)',
   cm: 'Centimeters (cm)',
   mm: 'Millimeters (mm)',
+  ft: 'Feet (ft)',
+  m: 'Meters (m)',
+};
+
+/** Its line, pulled out from what it measures. */
+const BESIDE = {
+  prop: 'offset',
+  label: 'Offset',
+  at: gripOf,
+  value: offsetAt,
 };
 
 export const dimension = defineLayer({
@@ -45,6 +57,31 @@ export const dimension = defineLayer({
   content: true,
   vector: dimensionVector,
   overlay: true,
+  places: [
+    {
+      type: 'ends',
+      label: 'Measured line',
+      line: 'line',
+      visible: is('linear'),
+      beside: BESIDE,
+    },
+    {
+      type: 'ends',
+      label: 'Edge',
+      line: 'line',
+      joined: 'arm',
+      visible: is('angular'),
+      beside: BESIDE,
+    },
+    {
+      type: 'ends',
+      label: 'Second edge',
+      line: 'arm',
+      joined: 'line',
+      visible: is('angular'),
+    },
+    { type: 'ends', label: 'Radius', line: 'line', visible: is('radial') },
+  ],
   props: {
     dimension: prop.select({
       label: 'Dimension type',
@@ -136,6 +173,12 @@ export const dimension = defineLayer({
     prefix: prop.text({ label: 'Prefix', default: '', maxLength: 20 }),
     suffix: prop.text({ label: 'Suffix', default: '', maxLength: 20 }),
     color: prop.color({ label: 'Line color', default: '#000000' }),
+    halo: prop.color({
+      label: 'Outline color',
+      hint: 'A line round all of it, so it reads on any photo.',
+      default: 'transparent',
+      alpha: true,
+    }),
     lineWidth: prop.number({
       of: 'short',
       label: 'Line weight',

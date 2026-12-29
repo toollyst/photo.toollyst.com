@@ -6,3 +6,6 @@ export const PINS = 'pins';
 
 /** The tool of the perspective grid: walls and a floor to lay layers on. */
 export const WALLS = 'perspective-grid';
+
+/** The tool that measures: lengths, angles and radii written on the photo. */
+export const DIMENSION = 'dimension';

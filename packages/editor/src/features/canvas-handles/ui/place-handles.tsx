@@ -7,6 +7,7 @@ import { follow, type StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { heldIn, hundredths, type Pixels } from '../lib/place-geometry';
 import { useStageRoom } from '../lib/use-stage-room';
+import { EndsHandles } from './ends-handles';
 import { aside } from './light-line';
 import { PathPlaces } from './path-places';
 import { PinHandles } from './pin-handles';
@@ -22,7 +23,7 @@ export type Holding = {
   /** Follows a press from its place to where the pointer is, both in CSS pixels of the picture's box. */
   hold: (
     id: string,
-    move: (from: Pixels, now: Pixels) => void,
+    move: (from: Pixels, now: Pixels, event: PointerEvent) => void,
   ) => (event: React.PointerEvent<Element>) => void;
   /**
    * Writes values the step holds, by their props' paths. `once`: an undo of
@@ -75,7 +76,7 @@ export function PlaceHandles({
     follow(event, {
       move: (e) => {
         setHeld(id);
-        move(from, place(e));
+        move(from, place(e), e);
       },
       end: () => setHeld(null),
     });
@@ -161,6 +162,16 @@ export function PlaceHandles({
                   <SpacingHandles
                     key={place.label}
                     spacing={place}
+                    at={at}
+                    {...holding}
+                  />
+                );
+              case 'ends':
+                return (
+                  <EndsHandles
+                    key={place.label}
+                    ends={place}
+                    image={image}
                     at={at}
                     {...holding}
                   />

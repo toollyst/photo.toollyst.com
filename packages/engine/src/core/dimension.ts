@@ -16,6 +16,36 @@ export type DimensionKind = (typeof DIMENSION_KINDS)[number];
 export const DIMENSION_ENDS = ['arrow', 'open', 'tick', 'dot', 'none'] as const;
 export type DimensionEnd = (typeof DIMENSION_ENDS)[number];
 
+/** The units a length is written in: the rulers' own, and those of rooms and houses. */
+export const DIMENSION_UNITS = [
+  'px',
+  'pt',
+  'pc',
+  'in',
+  'cm',
+  'mm',
+  'ft',
+  'm',
+] as const;
+export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
+
+const INCHES: Partial<Record<DimensionUnit, number>> = {
+  ft: 12,
+  m: 1 / 0.0254,
+};
+
+/** So many pixels in a unit. */
+export function pixelsIn(
+  value: number,
+  unit: DimensionUnit,
+  ppi: number,
+): number {
+  const inches = INCHES[unit];
+  return inches
+    ? value / (ppi || DEFAULT_PPI) / inches
+    : (fromPixels(value, unit as Unit, ppi || DEFAULT_PPI) ?? value);
+}
+
 type XY = { x: number; y: number };
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 
@@ -165,7 +195,8 @@ function dimensionLine(
   strokes.push(open(from, to));
 }
 
-function linear(s: DimensionSettings): DimensionLayout {
+/** Where a linear dimension's line runs: its two ends, and which way is out. */
+function linearFeet(s: DimensionSettings) {
   const a = startOf(s.line);
   const b = endOf(s.line);
   const along =
@@ -175,16 +206,21 @@ function linear(s: DimensionSettings): DimensionLayout {
         ? { x: 0, y: b.y >= a.y ? 1 : -1 }
         : unit(sub(b, a));
   const n = left(along);
-  const value =
-    s.direction === 'aligned'
-      ? len(sub(b, a))
-      : Math.abs(dot(sub(b, a), along));
   // The line runs at `offset` past the outer of the two points.
   const levels = [dot(a, n), dot(b, n)];
   const level =
     (s.offset >= 0 ? Math.max(...levels) : Math.min(...levels)) + s.offset;
   const p1 = add(a, mul(n, level - levels[0]));
   const p2 = add(b, mul(n, level - levels[1]));
+  return { a, b, along, n, levels, level, p1, p2 };
+}
+
+function linear(s: DimensionSettings): DimensionLayout {
+  const { a, b, along, n, levels, level, p1, p2 } = linearFeet(s);
+  const value =
+    s.direction === 'aligned'
+      ? len(sub(b, a))
+      : Math.abs(dot(sub(b, a), along));
   const strokes: PathData = [];
   const fills: PathData = [];
   if (s.extensions) {
@@ -223,7 +259,8 @@ const outward = (vertex: XY, edge: Segment) => {
   return unit(sub(len(sub(b, vertex)) >= len(sub(a, vertex)) ? b : a, vertex));
 };
 
-function angular(s: DimensionSettings): DimensionLayout {
+/** The angle between the edges: where they meet, where it starts and how far it goes. */
+function angleOf(s: DimensionSettings) {
   const vertex = meet(s.line, s.arm) ?? startOf(s.line);
   const d1 = outward(vertex, s.line);
   const d2 = outward(vertex, s.arm);
@@ -231,6 +268,11 @@ function angular(s: DimensionSettings): DimensionLayout {
   let sweep = Math.atan2(d2.y, d2.x) - from;
   while (sweep > Math.PI) sweep -= Math.PI * 2;
   while (sweep < -Math.PI) sweep += Math.PI * 2;
+  return { vertex, from, sweep };
+}
+
+function angular(s: DimensionSettings): DimensionLayout {
+  const { vertex, from, sweep } = angleOf(s);
   const value = (Math.abs(sweep) * 180) / Math.PI;
   const r = Math.max(Math.abs(s.offset), s.endSize);
   const strokes: PathData = [];
@@ -300,6 +342,34 @@ function radial(s: DimensionSettings): DimensionLayout {
   return { strokes, fills, label: labelAlong(c, e, s), value: r };
 }
 
+/**
+ * Where a hand takes a dimension's line to pull it farther out or nearer:
+ * its middle; null for a radius, which lies where it is measured.
+ */
+export function dimensionGrip(s: DimensionSettings): XY | null {
+  if (s.kind === 'linear') {
+    const { p1, p2 } = linearFeet(s);
+    return mul(add(p1, p2), 0.5);
+  }
+  if (s.kind === 'radial') return null;
+  const { vertex, from, sweep } = angleOf(s);
+  const r = Math.max(Math.abs(s.offset), s.endSize);
+  const middle = from + sweep / 2;
+  return add(vertex, mul({ x: Math.cos(middle), y: Math.sin(middle) }, r));
+}
+
+/** How far out (`offset`) a dimension's line is when it is pulled to a place. */
+export function offsetTo(s: DimensionSettings, at: XY): number {
+  if (s.kind === 'angular') return len(sub(at, angleOf(s).vertex));
+  const { n, levels } = linearFeet(s);
+  const level = dot(at, n);
+  const [near, far] = [Math.min(...levels), Math.max(...levels)];
+  // To the side it is on; between the two places, on the nearer one.
+  return level >= (near + far) / 2
+    ? Math.max(0, level - far)
+    : Math.min(0, level - near);
+}
+
 /** A dimension's lines, ends and where its words go. */
 export function dimensionLayout(s: DimensionSettings): DimensionLayout {
   return s.kind === 'angular'
@@ -312,7 +382,7 @@ export function dimensionLayout(s: DimensionSettings): DimensionLayout {
 export type DimensionFormat = {
   kind: DimensionKind;
   /** Units it is written in (an angle is in degrees). */
-  unit: Exclude<Unit, '%'>;
+  unit: DimensionUnit;
   ppi: number;
   /** Decimals. */
   precision: number;
@@ -326,9 +396,7 @@ export type DimensionFormat = {
 /** What a dimension writes: its value in its units, `pixels` (degrees for an angle) measured. */
 export function formatDimension(value: number, f: DimensionFormat): string {
   const angle = f.kind === 'angular';
-  const amount = angle
-    ? value
-    : (fromPixels(value, f.unit, f.ppi || DEFAULT_PPI) ?? value) * f.scale;
+  const amount = angle ? value : pixelsIn(value, f.unit, f.ppi) * f.scale;
   const digits = Math.max(0, Math.min(4, Math.round(f.precision)));
   let text = amount.toFixed(digits);
   // No "-0" for a value that rounds to nothing.

@@ -294,6 +294,7 @@ export {
   type ParametricCurve,
   parametricTable,
 } from './core/curve';
+export { DIMENSION_UNITS, type DimensionUnit } from './core/dimension';
 export {
   cornersMap,
   type Envelope,
@@ -976,6 +977,7 @@ export {
   type SplitSettings,
   type StagePlace,
 } from './layers/define';
+export { dimensionAmount, dimensionOf } from './layers/dimension/vector';
 export {
   DEFAULT_OUTPUT,
   mostBitsOf,

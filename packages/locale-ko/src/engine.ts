@@ -3113,6 +3113,10 @@ export const engine: Messages = {
   'Inches (in)': '인치(in)',
   'Centimeters (cm)': '센티미터(cm)',
   'Millimeters (mm)': '밀리미터(mm)',
+  'Feet (ft)': '피트(ft)',
+  'A line round all of it, so it reads on any photo.':
+    '전체를 두르는 선입니다. 어떤 사진 위에서도 읽힙니다.',
+  'Meters (m)': '미터(m)',
   Resolution: '해상도',
   'Pixels an inch, to write inches, centimeters and points.':
     '인치당 픽셀 수입니다. 인치·센티미터·포인트로 쓸 때 씁니다.',

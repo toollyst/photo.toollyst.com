@@ -4,9 +4,11 @@ import {
   type FieldPin,
   type FormValues,
   isFieldVisible,
+  type Line,
   layerIs,
   materialize,
   type PathData,
+  type PathXY,
   type Placement,
   parseAspect,
   type Rect,
@@ -141,6 +143,22 @@ export type StepPlace = { /** What is there, in English. */ label: string } & (
       /** Across and down, each when there is more than one that way. */
       ways: readonly { way: 'x' | 'y'; prop: string; gap: number }[];
     }
+  | {
+      type: 'ends';
+      prop: string;
+      /** 0–1 of the picture. */
+      line: Line;
+      /** The other line their start is one with: first of the two, it holds that start. */
+      joined?: { prop: string; line: Line; first: boolean };
+      beside?: {
+        prop: string;
+        label: string;
+        now: number;
+        /** Where it is told, in pixels of an image so large. */
+        at: (image: Size) => PathXY | null;
+        value: (image: Size, at: PathXY) => number;
+      };
+    }
   | { type: 'pins'; prop: string; pins: readonly FieldPin[] }
   | { type: 'path'; prop: string; path: PathData; oneWay: boolean }
 );
@@ -248,6 +266,39 @@ export function stepPlaces(
                 ]
               : []),
           ],
+        };
+      }
+      case 'ends': {
+        const line = props[place.line] as Line;
+        const other = place.joined && (props[place.joined] as Line);
+        const one = other && other.x1 === line.x1 && other.y1 === line.y1;
+        const { beside } = place;
+        return {
+          type: 'ends',
+          label,
+          prop: path(place.line),
+          line,
+          ...(place.joined && other && one
+            ? {
+                joined: {
+                  prop: path(place.joined),
+                  line: other,
+                  // The one that is told beside is the first of them.
+                  first: !!beside,
+                },
+              }
+            : {}),
+          ...(beside
+            ? {
+                beside: {
+                  prop: path(beside.prop),
+                  label: beside.label,
+                  now: number(beside.prop),
+                  at: (image) => beside.at(props, image),
+                  value: (image, at) => beside.value(props, image, at),
+                },
+              }
+            : {}),
         };
       }
       case 'pins':

@@ -395,7 +395,15 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       { label: msg('Numbers'), keys: ['showUnit', 'ppi', 'prefix', 'suffix'] },
       {
         label: msg('Lines'),
-        keys: ['offset', 'color', 'lineWidth', 'ends', 'endSize', 'extensions'],
+        keys: [
+          'offset',
+          'color',
+          'halo',
+          'lineWidth',
+          'ends',
+          'endSize',
+          'extensions',
+        ],
       },
       {
         label: msg('Text'),

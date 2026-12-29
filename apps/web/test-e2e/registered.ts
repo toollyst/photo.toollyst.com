@@ -43,7 +43,11 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
     const pieces = (count: number) =>
       expect(stage).toHaveAttribute('data-pieces', String(count));
 
-    // Its tile, then its key: taken, and put down again.
+    // Its key gives its group's tile to it; then its tile.
+    await page.keyboard.press('y');
+    await expect(tile).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('y');
+    await expect(stage).toHaveCount(0);
     await tile.click();
     await expect(tile).toHaveAttribute('aria-pressed', 'true');
     // Its options show with no more said: in the column, or a phone's sheet.
@@ -112,6 +116,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'shape-builder',
       'line-shapes',
       'text',
+      'dimension',
       'test',
       'select-rect',
       'select-ellipse',
