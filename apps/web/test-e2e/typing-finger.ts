@@ -24,7 +24,7 @@ import { caretAt, field, picked, said, texts } from './typing';
 const SIZE: XY = [600, 400];
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 
-async function canvas(page: Page, path = '/') {
+export async function canvas(page: Page, path = '/') {
   await start(page, path);
   await blank(page, ...SIZE);
   await expect(ui(page).stage).toBeVisible();
