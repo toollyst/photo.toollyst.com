@@ -171,6 +171,9 @@ const NO_COUNTERPART: Record<string, string> = {
   'blur.focus':
     'Blur Gallery’s tilt-shift lines and iris are dragged on the canvas; to 10× the shorter side',
   'blur.fade': 'as blur.focus',
+  'gradient.moveX':
+    'a gradient’s line is dragged on the canvas; to 10× the shorter side',
+  'gradient.moveY': 'as gradient.moveX',
   'patch.byX':
     'the Patch tool is dragged on the canvas; to 10× the shorter side',
   'patch.byY': 'as patch.byX',

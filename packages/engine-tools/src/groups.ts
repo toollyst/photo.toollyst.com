@@ -489,7 +489,10 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
   gradient: () => ({
     top: ['shape', 'gradientType', 'from', 'to', 'stops', 'angle'],
     more: [
-      { label: msg('Position and mix'), keys: ['x', 'y', 'reach', 'mix'] },
+      {
+        label: msg('Position and mix'),
+        keys: ['x', 'y', 'moveX', 'moveY', 'reach', 'mix'],
+      },
       NOISE_GRADIENT,
     ],
   }),

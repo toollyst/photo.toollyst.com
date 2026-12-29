@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { recolor, recolorSteps } from '../src';
+import { colorsUsed, recolor, recolorFrom, recolorSteps } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
 describe('recolor', () => {
@@ -102,5 +102,47 @@ describe('recolorSteps', () => {
       fills: [{ x: 0.5, y: 0.5, color: '#00ff00' }],
       edges: [{ x: 0, y: 0.5, color: '#00ff00', width: 1 }],
     });
+  });
+});
+
+describe('recolorFrom', () => {
+  const two = () => {
+    const under = layered(EMPTY, 'layer:shape', {
+      values: { fill: '#ff0000', stroke: '#123456', strokeWidth: 0 },
+    });
+    const over = layered(under.photo, 'layer:shape', {
+      values: { fill: '#0000ff', stroke: '#ff0000', strokeWidth: 2 },
+    });
+    return { photo: over.photo, under: under.id, over: over.id };
+  };
+
+  it('lists the colors shown, the top layer’s first, once each', () => {
+    const { photo, under } = two();
+    expect(colorsUsed(photo)).toEqual(['#0000ff', '#ff0000']);
+    expect(colorsUsed(photo, [under])).toEqual(['#ff0000']);
+  });
+
+  it('starts from the first colors at every try, so two that met part again', () => {
+    const { photo, under, over } = two();
+    const start = photo.steps;
+    const met = after(
+      photo,
+      recolorFrom(photo, start, [], {
+        map: [{ from: '#ff0000', to: '#0000ff' }],
+      }),
+    );
+    expect(colorsUsed(met)).toEqual(['#0000ff']);
+    const tried = recolorFrom(met, start, [], {
+      map: [{ from: '#ff0000', to: '#00aa00' }],
+    });
+    expect(tried).toMatchObject({ key: 'recolor', live: true });
+    const parted = after(met, tried);
+    const fill = (id: string) =>
+      parted.steps.find((step) => step.id === id)?.values.fill;
+    expect([fill(under), fill(over)]).toEqual(['#00aa00', '#0000ff']);
+    // Back where it began, and nothing to do there.
+    const back = after(parted, recolorFrom(parted, start, [], {}));
+    expect(back.steps).toEqual(start);
+    expect(recolorFrom(back, start, [], {})).toBeNull();
   });
 });

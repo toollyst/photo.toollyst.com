@@ -153,6 +153,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   count: 'count',
   'record-measurements': 'measure',
   slices: 'slices',
+  swatches: 'swatches',
+  recolor: 'recolor',
   'color-guide': 'swatches',
   'brush-presets': 'swatches',
   'custom-shapes': 'swatches',

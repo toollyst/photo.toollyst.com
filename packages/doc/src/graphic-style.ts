@@ -271,6 +271,19 @@ export function unlinkGraphicStyle(
   };
 }
 
+/** Whether a layer that follows a graphic style looks otherwise now: what the style can be made anew from. */
+export function strayedFromStyle(photo: PhotoDocument, id: string): boolean {
+  const step = holder(photo, id);
+  const named = graphicStylesOf(photo).find(
+    (each) => each.id === step?.graphicStyle,
+  );
+  return !!step && !!named && !same(sorted(lookOf(step)), sorted(named.style));
+}
+
+/** A look's settings by name: told apart by what they say, not in which order. */
+const sorted = (style: Record<string, unknown>) =>
+  Object.entries(style).sort(([a], [b]) => (a < b ? -1 : 1));
+
 /** A graphic style taken away, or renamed: its layers keep their look. */
 export function changeGraphicStyle(
   photo: PhotoDocument,

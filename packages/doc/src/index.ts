@@ -702,6 +702,7 @@ export {
   GRAPHIC_KEYS,
   graphicLook,
   graphicStylesOf,
+  strayedFromStyle,
   takesGraphicStyle,
   unlinkGraphicStyle,
 } from './graphic-style';
@@ -1409,7 +1410,14 @@ export {
   zoneSpans,
 } from './read';
 export { rebaseDraft } from './rebase';
-export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
+export {
+  type ColorMap,
+  colorsUsed,
+  type Recolor,
+  recolor,
+  recolorFrom,
+  recolorSteps,
+} from './recolor';
 export {
   type EyePlace,
   type EyeSettings,

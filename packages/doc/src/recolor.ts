@@ -1,5 +1,5 @@
-import { mapColors } from './colors';
-import type { PhotoDocument } from './document';
+import { colorsOf, mapColors } from './colors';
+import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { named } from './paths';
 
@@ -137,5 +137,51 @@ export function recolorSteps(
     steps,
     selection: photo.selection,
     result: changed,
+  };
+}
+
+/** Which layers a recoloring is of: those named (steps, or groups for what is on them), or every one. */
+const stepsIn = (photo: PhotoDocument, ids: readonly string[]) =>
+  ids.length ? named(photo, ids) : photo.steps;
+
+/**
+ * Every color layers show now, once each, in the order the layers are in,
+ * the top one's first; none are put together or left out for being alike.
+ */
+export function colorsUsed(
+  photo: PhotoDocument,
+  ids: readonly string[] = [],
+): string[] {
+  const colors = [...stepsIn(photo, ids)]
+    .reverse()
+    .flatMap((step) => colorsOf(step))
+    .filter(({ used, color }) => used && HEX.test(color))
+    .map(({ color }) => color.toLowerCase());
+  return [...new Set(colors)];
+}
+
+/**
+ * Layers recolored from how they were (`from`, the photo's steps as the
+ * recoloring began), however they are now: a color tried after another
+ * starts from the first one, so two that met on the way part again. All of
+ * one go is one undo. Null when that is how they are.
+ */
+export function recolorFrom(
+  photo: PhotoDocument,
+  from: readonly Step[],
+  ids: readonly string[],
+  change: Recolor,
+): Edit<string[]> | null {
+  const start = { ...photo, steps: [...from] };
+  const made = recolorSteps(start, ids, change);
+  const steps = made?.steps ?? start.steps;
+  if (JSON.stringify(steps) === JSON.stringify(photo.steps)) return null;
+  return {
+    label: 'Recolor',
+    steps,
+    selection: photo.selection,
+    key: 'recolor',
+    live: true,
+    result: made?.result ?? [],
   };
 }

@@ -37,6 +37,7 @@ import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
 import { BOARD_TOOL, boardOf, onlyThingOn, selectedThing } from './read';
+import { colorsUsed } from './recolor';
 import { SYMBOLS_TOOL } from './symbols';
 import { textStepProps } from './text-path';
 
@@ -652,6 +653,25 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'canvas',
     use: 'bar',
+  },
+  {
+    id: 'swatches',
+    name: 'Swatches',
+    description:
+      'Colors kept by name in the document, alone or in groups, from a file (.ase, .aco) too: put on layers, and those made to be followed change everything they are on.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
+    id: 'recolor',
+    name: 'Recolor',
+    description:
+      'Each color the design uses changed into another wherever it is, or every hue turned and all of them made more or less vivid and light.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
+    applies: (photo) => colorsUsed(photo).length > 0,
   },
   {
     id: 'color-guide',
