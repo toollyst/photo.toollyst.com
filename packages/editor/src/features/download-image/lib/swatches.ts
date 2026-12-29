@@ -2,6 +2,7 @@ import { writeAse } from '@photo/engine';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { stripExtension } from '../../../shared/lib/format';
+import { saver } from '../../../shared/platform';
 
 /** A photo's swatches as an Adobe Swatch Exchange file (.ase), for Illustrator, Photoshop and InDesign. */
 export function swatchFile(photoId: string): { blob: Blob; name: string } {
@@ -15,4 +16,10 @@ export function swatchFile(photoId: string): { blob: Blob; name: string } {
     }),
     name: `${stripExtension(photo.name)}.ase`,
   };
+}
+
+/** Saves them as that file. */
+export async function downloadSwatches(photoId: string) {
+  const { blob, name } = swatchFile(photoId);
+  await saver().save(blob, name);
 }

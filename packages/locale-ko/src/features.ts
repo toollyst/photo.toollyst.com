@@ -523,4 +523,8 @@ export const features: Messages = {
   'For print': '인쇄용',
   'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.':
     '도형이나 글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있습니다.',
+  'Colors kept by name in the document, alone or in groups, from a file (.ase, .aco) too: put on layers, and those made to be followed change everything they are on.':
+    '이름을 붙여 문서에 둔 색입니다. 묶음으로 두거나 파일(.ase, .aco)에서 가져올 수 있습니다. 레이어에 씌우고, 따라 바뀌게 한 색을 고치면 쓰인 곳이 모두 바뀝니다.',
+  'Each color the design uses changed into another wherever it is, or every hue turned and all of them made more or less vivid and light.':
+    '디자인에 쓰인 색을 하나씩 다른 색으로 바꾸면 그 색이 있는 곳이 모두 바뀝니다. 모든 색의 색상, 채도, 명도를 함께 옮길 수도 있습니다.',
 };

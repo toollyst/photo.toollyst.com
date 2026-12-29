@@ -9,7 +9,6 @@ import {
 import {
   ColorButton,
   changeAppearance,
-  cn,
   type Photo,
   usePhotoStore,
   useT,
@@ -24,55 +23,8 @@ import { gradientCss } from '../../../shared/ui/gradient-bar';
 import { OrderList } from '../../../shared/ui/order-list';
 import { said, type Unit } from '../model/unit';
 import { EntryValues } from './entry-values';
+import { ownPaints, Round } from './round';
 import { RowHead } from './row-head';
-
-/** A round picture of a paint, the photo's own data. */
-const Round = ({
-  paint,
-  ring,
-  className = 'size-5',
-}: {
-  paint: string;
-  ring?: boolean;
-  className?: string;
-}) => (
-  <span
-    aria-hidden="true"
-    className={cn('shrink-0 rounded-full bg-checkerboard', className)}
-  >
-    <span
-      className="block size-full rounded-full ring-1 ring-foreground/15 ring-inset"
-      style={
-        ring
-          ? {
-              background: paint,
-              mask: 'radial-gradient(circle, transparent 5px, black 5.5px)',
-            }
-          : { background: paint }
-      }
-    />
-  </span>
-);
-
-/** A layer's own fill and outline, as they are in the values over the list. */
-function ownPaints(step: Step, values: Readonly<Record<string, unknown>>) {
-  const text = step.toolId === 'layer:text';
-  const fill = String(text ? values.color : values.fill);
-  const style = text ? 'solid' : String(values.fillStyle);
-  const line = Number(values.strokeWidth) > 0 || values.shape === 'line';
-  return {
-    fill:
-      values.shape === 'line'
-        ? null
-        : style === 'gradient' || style === 'radial'
-          ? gradientCss([
-              { at: 0, color: fill },
-              { at: 100, color: String(values.fillEnd) },
-            ])
-          : fill,
-    line: line ? String(values.stroke ?? values.strokeColor ?? '#000') : null,
-  };
-}
 
 /**
  * What a layer is painted with besides its own fill and outline, drawn in
@@ -94,7 +46,7 @@ export function AppearanceList({
   const entries = appearanceOf(photo, step.id) ?? [];
   const rows = appearanceRows(entries);
   const { values } = selectedLayer(photo, step);
-  const own = ownPaints(step, values);
+  const own = ownPaints(values);
   const change = (what: Parameters<typeof changeAppearance>[2]) =>
     changeAppearance(photo.id, step.id, what);
   const add = (

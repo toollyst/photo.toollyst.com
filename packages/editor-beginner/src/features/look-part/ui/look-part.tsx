@@ -8,16 +8,25 @@ import { selectedLayer } from '../../../shared/model/layer-values';
 import { unitOf } from '../model/unit';
 import { AppearanceList } from './appearance-list';
 import { EFFECTS_TITLE, EffectList } from './effect-list';
+import { StylePart } from './style-part';
 
 /** What a layer's form leaves out, for being here. */
 export const LOOK_KEYS = ['appearance', 'effects'] as const;
 
-/** What more a shape, a path or a text is painted with, and the effects its outline goes through. Nothing for any other layer. */
+/** What else wears a style: a picture, and a layer of several. */
+const STYLED = new Set(['layer:image', 'layer:bitmap', 'layer:board']);
+
+/** What more a shape, a path or a text is painted with, and the effects its outline goes through. A look of these, and of a picture or a layer, can be kept by name. Nothing for any other. */
 export function LookPart({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const paints = takesAppearance(step);
   const bends = takesEffects(step);
-  if (!paints && !bends) return null;
+  if (!paints && !bends)
+    return STYLED.has(step.toolId) ? (
+      <div className="pb-4">
+        <StylePart photo={photo} step={step} />
+      </div>
+    ) : null;
   const unit = unitOf(photo, step);
   const { values } = selectedLayer(photo, step);
   return (
@@ -41,6 +50,7 @@ export function LookPart({ photo, step }: { photo: Photo; step: Step }) {
           />
         </section>
       ) : null}
+      <StylePart photo={photo} step={step} />
     </div>
   );
 }

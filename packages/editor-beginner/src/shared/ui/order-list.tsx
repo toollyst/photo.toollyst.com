@@ -22,15 +22,16 @@ type Drag = {
 
 const GAP = 4;
 
-/** Where the row dragged would go: past the others whose middle its own is past. */
+/** Where the row dragged would go: past the others whose middle its edge is past. */
 function placeOf(
   middles: readonly number[],
   from: number,
   middle: number,
+  half: number,
 ): number {
   let to = from;
-  while (to > 0 && middle < middles[to - 1]) to--;
-  while (to < middles.length - 1 && middle > middles[to + 1]) to++;
+  while (to > 0 && middle - half < middles[to - 1]) to--;
+  while (to < middles.length - 1 && middle + half > middles[to + 1]) to++;
   return to;
 }
 
@@ -86,7 +87,7 @@ export function OrderList({
     const move = (moved: PointerEvent) => {
       if (moved.pointerId !== pointerId) return;
       const by = moved.clientY - clientY;
-      to = placeOf(middles, from, middles[from] + by);
+      to = placeOf(middles, from, middles[from] + by, boxes[from].height / 2);
       setDrag({ from, to, by, tall });
     };
     const over = (done: boolean) => {

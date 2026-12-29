@@ -170,8 +170,11 @@ export const FEATURE_STATE = {
   // Lists in the column of a shape, a path or a text.
   appearance: 'screen',
   'live-effects': 'screen',
-  'graphic-style': 'S-54',
-  'color-guide': 'S-54',
+  'graphic-style': 'screen',
+  // Kept in their own screen, the guide a part of the swatches'.
+  swatches: 'screen',
+  'color-guide': 'screen',
+  recolor: 'screen',
 
   'live-paint-bucket': 'S-55',
   'live-paint-gaps': 'S-55',

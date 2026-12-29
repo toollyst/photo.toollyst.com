@@ -11,6 +11,8 @@ import {
   simplifyForm,
   strokePathForm,
 } from '../../../features/path-forms';
+import { recolorScreen } from '../../../features/recolor-screen';
+import { swatchesScreen } from '../../../features/swatches-screen';
 import {
   featureForms,
   registerFeatureForms,
@@ -27,6 +29,8 @@ export const EDITOR_FORMS = [
   simplifyForm,
   strokePathForm,
   meshForm,
+  swatchesScreen,
+  recolorScreen,
 ];
 
 // These, unless the distribution registered its own first.

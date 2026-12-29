@@ -386,6 +386,7 @@ export {
   downloadPhotos,
   downloadSlices,
   downloadSvg,
+  downloadSwatches,
   type ExportedPhotoFile,
   exportedFile,
   exportPhotos,
@@ -582,6 +583,7 @@ export {
 export {
   deleteSwatch,
   editSwatch,
+  importSwatches,
   newSwatch,
   swatchOnLayers,
   swatchOnLetters,

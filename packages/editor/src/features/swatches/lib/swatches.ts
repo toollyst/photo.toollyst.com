@@ -28,7 +28,7 @@ export function newSwatch(
 /** Swatches a file brought (`readSwatchFile`); the new ones' ids, or null when it has them all. */
 export function importSwatches(
   photoId: string,
-  swatches: readonly { name: string; color: string; global?: boolean }[],
+  swatches: Parameters<typeof addSwatches>[1],
 ): string[] | null {
   return store().edit(photoId, (photo) => addSwatches(photo, swatches)) ?? null;
 }
@@ -37,7 +37,7 @@ export function importSwatches(
 export function editSwatch(
   photoId: string,
   id: string,
-  change: { name?: string; color?: string; global?: boolean },
+  change: { name?: string; color?: string; global?: boolean; group?: string },
 ): boolean {
   return (
     store().edit(photoId, (photo) => changeSwatch(photo, id, change)) === true

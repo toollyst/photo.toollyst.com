@@ -23,6 +23,8 @@ export type ColorSources = {
   drop: ((onPick: (color: string) => void) => void) | null;
   /** Keeps a color as a swatch. */
   keep: ((color: string) => void) | null;
+  /** Opens them all, to name, change and take away. */
+  manage?: () => void;
   /** The swatch a color follows. */
   followed: (place: ColorPlaceOf) => string | null;
   /** Puts a swatch there, to follow it when it is global. */

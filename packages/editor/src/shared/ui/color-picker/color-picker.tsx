@@ -7,7 +7,7 @@ import {
   NativeSelectOption,
 } from '@photo/ui/components/native-select';
 import { IconButton, inputClass, NumberInput } from '@photo/ui-fields';
-import { BanIcon, PipetteIcon, PlusIcon } from 'lucide-react';
+import { BanIcon, PipetteIcon, PlusIcon, Settings2Icon } from 'lucide-react';
 import { useContext, useState } from 'react';
 
 import { msg, useT } from '../../i18n';
@@ -79,7 +79,7 @@ export function ColorPicker({
   alpha: boolean;
   place?: ColorPlaceOf;
   onChange: (value: string) => void;
-  /** The photo is to be pressed: the picker is in the way. */
+  /** The photo is to be pressed, or something else opened: the picker is in the way. */
   onDrop: () => void;
 }) {
   const t = useT();
@@ -246,6 +246,25 @@ export function ColorPicker({
                     className="size-6 rounded-lg pointer-coarse:size-11 [&_svg]:size-3.5"
                   >
                     <PlusIcon />
+                  </Button>,
+                ]
+              : []),
+            ...(sources?.manage && swatches.length
+              ? [
+                  <Button
+                    key="manage"
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('Change the swatches')}
+                    title={t('Change the swatches')}
+                    onClick={() => {
+                      onDrop();
+                      sources.manage?.();
+                    }}
+                    className="size-6 rounded-lg pointer-coarse:size-11 [&_svg]:size-3.5"
+                  >
+                    <Settings2Icon />
                   </Button>,
                 ]
               : []),

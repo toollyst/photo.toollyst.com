@@ -30,6 +30,7 @@ export {
   type SliceFile,
   sliceFiles,
 } from './lib/slices';
+export { downloadSwatches } from './lib/swatches';
 export {
   downloadGallery,
   galleryFiles,

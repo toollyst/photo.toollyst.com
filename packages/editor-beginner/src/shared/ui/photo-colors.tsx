@@ -13,6 +13,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { usePhotoPalette } from '../lib/use-photo-palette';
 import { dropColor } from '../model/color-drop';
+import { openForm } from '../model/opened-view';
 
 const COUNT = 7;
 
@@ -35,6 +36,7 @@ export function PhotoColors({
       keep: (color) => {
         newSwatch(id, { name: color, color });
       },
+      manage: () => openForm(id, 'swatches'),
       followed: ({ stepId, at }) => {
         const step = steps.find((each) => each.id === stepId);
         const place = step && colorsOf(step).find((each) => each.at === at);

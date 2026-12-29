@@ -713,4 +713,5 @@ export const editorPhoto: Messages = {
   Swatches: '견본',
   'Keep this color': '이 색을 견본으로',
   'Picked lately': '최근 색',
+  'Change the swatches': '견본 고치기',
 };

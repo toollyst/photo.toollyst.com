@@ -1419,4 +1419,43 @@ export const editorBeginner: Messages = {
   'Round turns': '둥근 꺾임',
   Wider: '더 넓게',
   Taller: '더 높게',
+
+  // features/look-part: the styles
+  Styles: '스타일',
+  'Style {number}': '스타일 {number}',
+  'Keep this look': '이 모양새 저장',
+  'Make it like this layer': '이 레이어처럼 바꾸기',
+  'Let go of it': '따라가지 않기',
+
+  // features/swatches-screen
+  Group: '묶음',
+  'New swatch': '새 견본',
+  'What it is on follows it': '쓴 곳이 따라 바뀜',
+  'From a file': '파일에서 가져오기',
+  'Save as a file': '파일로 저장',
+  'Colors that go together': '어울리는 색',
+  'Color to go with': '기준 색',
+  'How they go together': '어울리는 방식',
+  'Keep {color}': '{color} 저장',
+  'Keep as a group': '묶음으로 저장',
+  Analogous: '비슷한 색',
+  Monochromatic: '한 가지 색상',
+  Triad: '세 갈래',
+  Complementary: '반대 색',
+  'Split complementary': '갈라진 반대 색',
+  'Square harmony': '네 갈래',
+  Compound: '섞은 조화',
+  Shades: '어두운 색',
+
+  // features/recolor-screen
+  'What is recolored': '색을 바꿀 곳',
+  'Selected layer': '고른 레이어',
+  'All layers': '모든 레이어',
+  'Colors used': '쓰인 색',
+  '{color} becomes': '{color}을 바꿀 색',
+  'Back to {color}': '{color}로 되돌리기',
+  'There is no color of its own here.': '여기에는 바꿀 색이 없습니다.',
+  'Show all {count}': '{count}개 모두 보기',
+  'All of them together': '모두 함께',
+  'As they were': '처음 색으로',
 };

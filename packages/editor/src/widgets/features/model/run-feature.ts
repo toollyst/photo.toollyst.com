@@ -138,6 +138,7 @@ import {
   putTextInShape,
   putTextOnPath,
   type RawSettings,
+  type Recolor,
   releaseCompoundPath,
   releaseFromPath,
   releaseLivePaint,
@@ -367,11 +368,17 @@ import {
   downloadPrint,
   downloadSlideshow,
 } from '../../../features/print-photos';
+import { recolorLayers } from '../../../features/recolor';
 import { reshapeBody } from '../../../features/reshape-body';
 import { reshapeFace } from '../../../features/reshape-face';
 import { historyBrush } from '../../../features/snapshots';
 import { photoSpots } from '../../../features/spots';
 import { findPerspective, straightWords } from '../../../features/straighten';
+import {
+  deleteSwatch,
+  editSwatch,
+  newSwatch,
+} from '../../../features/swatches';
 import {
   autoPhotoSettings,
   matchTotalExposures,
@@ -546,6 +553,21 @@ export type FeatureInputs = {
   'camera-raw': RawSettings;
   /** A font file to hold, or the id of one to let go (not while text uses it). */
   'font-files': { file: File } | { remove: string };
+  /** A swatch kept (`add`), changed (`change`), or taken away. */
+  swatches:
+    | { add: { color: string; name?: string; global?: boolean } }
+    | {
+        change: {
+          id: string;
+          name?: string;
+          color?: string;
+          global?: boolean;
+          group?: string;
+        };
+      }
+    | { remove: string };
+  /** The colors of layers `ids` (every one when none) into others, or all shifted. */
+  recolor: Recolor & { ids?: string[] };
   /** A color group from `base` by `rule`, named `name` or for them. */
   'color-guide': { base: string; rule: HarmonyRule; name?: string };
   /** Define Brush Preset (`define`), a brush kept or changed (`save`), or one deleted. */
@@ -1158,6 +1180,19 @@ const RUNNERS: Runners = {
     'file' in input
       ? openFont(input.file, input.file.name, photo.id)
       : edit(photo.id, (now) => removeFontFile(now, input.remove)),
+  swatches: ({ photo }, input) => {
+    if ('add' in input) {
+      const { color, name = '', global } = input.add;
+      return newSwatch(photo.id, { color, name, global });
+    }
+    if ('change' in input) {
+      const { id, ...change } = input.change;
+      return editSwatch(photo.id, id, change);
+    }
+    return deleteSwatch(photo.id, input.remove);
+  },
+  recolor: ({ photo }, { ids = [], ...change }) =>
+    recolorLayers(photo.id, ids, change),
   'color-guide': ({ photo }, input) =>
     edit(photo.id, (now) =>
       addHarmony(now, input.base, input.rule, input.name ?? null),
