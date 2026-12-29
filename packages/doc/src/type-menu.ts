@@ -3,12 +3,12 @@ import type { Size, TextRun } from '@photo/engine';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { isStepLocked } from './read';
-import { atTheirSizes, editText } from './text-style';
+import { atTheirSizes, editTextAt, type LettersChange } from './text-style';
 
 /*
  * Illustrator's Type menu on the words of a document: Change Case,
  * Smart Punctuation and Find Font. Each works on the text layers (all
- * unlocked ones, or `stepIds`), letters changed through `editText` so the
+ * unlocked ones, or `stepIds`), letters changed through `editTextAt` so the
  * styles of the letters around stay; one undo.
  */
 
@@ -23,9 +23,6 @@ function textSteps(photo: PhotoDocument, stepIds?: readonly string[]) {
       (!stepIds || stepIds.includes(step.id)),
   );
 }
-
-/** Some letters replaced: from `start` to `end` (letters, code points), by `text`. */
-type Change = { start: number; end: number; text: string };
 
 export type SomeLetters = {
   /** Only these letters of each text. */
@@ -44,7 +41,7 @@ function changeTexts(
   stepIds: readonly string[] | undefined,
   label: string,
   { range, frame }: SomeLetters,
-  changesOf: (text: string) => Change[],
+  changesOf: (text: string) => LettersChange[],
 ): Edit<number> | null {
   let now = photo;
   let count = 0;
@@ -53,12 +50,8 @@ function changeTexts(
       ({ start, end }) => !range || (start >= range.start && end <= range.end),
     );
     if (!changes.length) continue;
-    for (const { start, end, text } of [...changes].sort(
-      (a, b) => b.start - a.start,
-    )) {
-      const made = editText(now, step.id, start, end, text);
-      if (made) now = { ...now, steps: made.steps };
-    }
+    const made = editTextAt(now, step.id, changes);
+    if (made) now = { ...now, steps: made.steps };
     count += 1;
   }
   if (!count) return null;
@@ -155,9 +148,9 @@ export function punctuated(
     fractions = true,
     spaces = true,
   }: SmartPunctuation = {},
-): Change[] {
+): LettersChange[] {
   const letters = Array.from(text);
-  const changes: Change[] = [];
+  const changes: LettersChange[] = [];
   const word = (letter: string | undefined) =>
     letter !== undefined && /[\p{L}\p{N}]/u.test(letter);
   const seq = (at: number, of: string) =>

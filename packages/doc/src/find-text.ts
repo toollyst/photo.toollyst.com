@@ -7,14 +7,14 @@ import {
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { isStepLocked, isStepOn } from './read';
-import { atTheirSizes, editText } from './text-style';
+import { atTheirSizes, editTextAt } from './text-style';
 
 /*
  * The document's text as a whole, as Illustrator's Edit › Find and
  * Replace and Check Spelling (and Photoshop's Find and Replace Text and
  * Check Spelling) see it: every text layer that shows and is not locked,
  * top to bottom. Places are letters (code points) of a layer's text, from
- * 0, the end not included. Replacing goes through `editText`, so the
+ * 0, the end not included. Replacing goes through `editTextAt`, so the
  * styles of the letters around stay as they are. The words a speller is
  * asked about are found here; the speller (dictionaries) is the window's.
  */
@@ -106,14 +106,16 @@ export function replacePlaces(
 ): Edit<number> | null {
   let now = photo;
   let count = 0;
-  // From the end, so the places before stay where they are.
-  for (const { stepId, start, end } of [...places].sort(
-    (a, b) => b.start - a.start,
-  )) {
-    const made = editText(now, stepId, start, end, replacement);
+  for (const id of new Set(places.map(({ stepId }) => stepId))) {
+    const own = places.filter(({ stepId }) => stepId === id);
+    const made = editTextAt(
+      now,
+      id,
+      own.map(({ start, end }) => ({ start, end, text: replacement })),
+    );
     if (!made) continue;
     now = { ...now, steps: made.steps };
-    count += 1;
+    count += own.length;
   }
   if (!count) return null;
   return atTheirSizes(

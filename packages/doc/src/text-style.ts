@@ -267,33 +267,52 @@ export function setTabStops(
   return made && { ...made, label: 'Tab stops', result: true };
 }
 
+/** Letters [start, end) of a text become `text`. */
+export type LettersChange = { start: number; end: number; text: string };
+
 /**
- * Letters [start, end) of a text step replaced by `text` (an insert when
- * they meet, a delete when it is empty): the styles after move with
- * their letters, and the new letters take the style of the one before.
+ * Letters of a text step replaced, in any number of places that don't
+ * overlap: the styles after move with their letters, and the new letters
+ * take the style of the one before.
  */
-export function editText(
+export function editTextAt(
+  photo: PhotoDocument,
+  stepId: string,
+  changes: readonly LettersChange[],
+): Edit<true> | null {
+  const step = textStep(photo, stepId);
+  if (!step) return null;
+  const letters = lettersOf(step);
+  const kept: string[] = [];
+  let runs = runsOf(step);
+  let last = letters.length;
+  // From the end, so the places before stay where they are.
+  for (const { start, end, text } of [...changes].sort(
+    (a, b) => b.start - a.start,
+  )) {
+    const from = Math.max(0, Math.min(last, Math.round(start)));
+    const to = Math.max(from, Math.min(last, Math.round(end)));
+    kept.push(letters.slice(to, last).join(''), text);
+    if (runs.length) runs = spliceRuns(runs, from, to, Array.from(text).length);
+    last = from;
+  }
+  kept.push(letters.slice(0, last).join(''));
+  return withValues(
+    photo,
+    step,
+    { text: kept.reverse().join(''), runs: normalizeRuns(runs) },
+    'Edit text',
+  );
+}
+
+/** One place of a text replaced by `text` (an insert when it is empty, a delete when `text` is). */
+export const editText = (
   photo: PhotoDocument,
   stepId: string,
   start: number,
   end: number,
   text: string,
-): Edit<true> | null {
-  const step = textStep(photo, stepId);
-  if (!step) return null;
-  const letters = lettersOf(step);
-  const from = Math.max(0, Math.min(letters.length, Math.round(start)));
-  const to = Math.max(from, Math.min(letters.length, Math.round(end)));
-  const added = Array.from(text);
-  const next = [...letters.slice(0, from), ...added, ...letters.slice(to)];
-  const runs = spliceRuns(runsOf(step), from, to, added.length);
-  return withValues(
-    photo,
-    step,
-    { text: next.join(''), runs: normalizeRuns(runs) },
-    'Edit text',
-  );
-}
+): Edit<true> | null => editTextAt(photo, stepId, [{ start, end, text }]);
 
 /**
  * An edit of a text with its letters left as big as they are in a frame of
