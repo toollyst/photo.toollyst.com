@@ -157,11 +157,43 @@ export const valuesOf = (tool: AnyTool, request: ToolRequest): FormValues => ({
 });
 
 /**
+ * What was made last of a request's values. A step is never changed in
+ * place, so the same values make the same layers: a screen asks for them
+ * many times over at every move of a drag.
+ */
+const made = new WeakMap<
+  object,
+  {
+    tool: AnyTool;
+    overrides: ToolRequest['overrides'];
+    layers: readonly LayerData[];
+  }
+>();
+
+/**
  * Turns a request into the layers the engine renders, every prop
  * normalized by its spec: those the request, a computed field or an
- * override sets, here; the rest are the tool's own, normalized once.
+ * override sets, here; the rest are the tool's own, normalized once. The
+ * layers are the caller's to change; what a prop holds is not.
  */
 export function materialize(tool: AnyTool, request: ToolRequest): LayerData[] {
+  const { values, overrides } = request;
+  const known = values && made.get(values);
+  const layers =
+    known && known.tool === tool && known.overrides === overrides
+      ? known.layers
+      : layersOf(tool, request);
+  if (values && layers !== known?.layers) {
+    made.set(values, { tool, overrides, layers });
+  }
+  return layers.map(({ id, kind, props }) => ({
+    id,
+    kind,
+    props: { ...props },
+  }));
+}
+
+function layersOf(tool: AnyTool, request: ToolRequest): LayerData[] {
   const plan = planOf(tool);
   const layers: LayerData[] = plan.layers.map((layer) => ({
     id: layer.id,

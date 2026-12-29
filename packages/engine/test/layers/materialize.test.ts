@@ -44,4 +44,26 @@ describe('materialize', () => {
       materialize(tool, { toolId: tool.id, values: {} })[0].props,
     ).not.toHaveProperty('opacity', 7);
   });
+
+  it('asked again of the same values, makes the same without a trace of what was done to the last', () => {
+    const tool = layerTool('shape', null as never);
+    if (!tool) throw new Error('no shape');
+    const values = { fill: '#ff0000', strokeWidth: 3 };
+    const ask = (overrides?: Record<string, unknown>) =>
+      materialize(tool, { toolId: tool.id, values, overrides })[0].props;
+    const first = ask();
+    const as = structuredClone(first);
+    first.fill = '#00ff00';
+    expect(ask()).toEqual(as);
+    // What the values are not told by is asked for too.
+    const over = { 'layer.fill': '#0000ff' };
+    expect(ask(over).fill).toBe('#0000ff');
+    expect(ask(over).strokeWidth).toBe(3);
+    expect(ask()).toEqual(as);
+    const other = layerTool('text', null as never);
+    if (!other) throw new Error('no text');
+    expect(
+      materialize(other, { toolId: other.id, values })[0].props,
+    ).not.toHaveProperty('strokeWidth', 3);
+  });
 });
