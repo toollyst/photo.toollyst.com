@@ -446,12 +446,21 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
-    id: 'intertwine',
-    name: 'Intertwine',
+    id: 'shape-builder',
+    name: 'Shape builder',
     description:
-      'Where two shapes cross, the one under shows in front; again there, back.',
+      'Go over the pieces overlapping shapes make: they become one, or go. The shapes you don’t touch stay as they are.',
     on: 'photo',
     group: 'add',
+    use: 'stage',
+  },
+  {
+    id: 'part-in-front',
+    name: 'Part in front',
+    description:
+      'Draw round a part of a layer: it shows in front of everything there, and follows the layer.',
+    on: 'layer',
+    group: 'layer',
     use: 'stage',
   },
   {

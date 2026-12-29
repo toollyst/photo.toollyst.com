@@ -290,6 +290,7 @@ export {
   removeBrush,
   saveBrush,
 } from './brushes';
+export { builtFlow, type ShapeParts, shapeBuilderFlow } from './build-shapes';
 export { canvasChange } from './canvas-change';
 export { canvasMap, mapThrough } from './canvas-map';
 export { CHANNEL_VIEWS, channelView } from './channel-view';
@@ -768,7 +769,6 @@ export {
   INSTANCE_TOOL,
   setNineSlice,
 } from './instance';
-export { intertwineFlow } from './intertwine';
 export {
   aloneJobs,
   cutOrFilled,
@@ -916,7 +916,7 @@ export {
   sortItems,
   startsDown,
 } from './library-view';
-export { drawLines, type LineToolInput } from './line-tools';
+export { drawLines, type LineToolInput, linesPath } from './line-tools';
 export { changeList, type ListChange } from './list-change';
 export {
   type BlendSpacing,
@@ -1134,6 +1134,7 @@ export {
   resetOwnValues,
   startOver,
 } from './own-values';
+export { partInFront } from './part-in-front';
 export {
   type By,
   isFound,
@@ -1165,7 +1166,6 @@ export {
   replaceWithPieces,
   reshapedPath,
   type SimplifySettings,
-  shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
 } from './path-ops';
@@ -1192,6 +1192,7 @@ export {
   isCombinable,
   isShapeStep,
   makeCompoundPath,
+  propsOf,
   releaseCompoundPath,
   replaceWithPath,
   shapeOutlines,

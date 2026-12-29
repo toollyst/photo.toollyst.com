@@ -31,7 +31,6 @@ import {
   featherArea,
   fillFlow,
   historyBrushFlow,
-  intertwineFlow,
   isFlowProblem,
   magneticLassoFlow,
   magneticPenFlow,
@@ -45,6 +44,7 @@ import {
   photoLight,
   selectArea,
   setAutoValues,
+  shapeBuilderFlow,
   simplifyFlow,
   strokeSelectionFlow,
   toPathFlow,
@@ -255,17 +255,25 @@ describe('a flow’s edit of a document that changed meanwhile', () => {
     ).toBeNull();
   });
 
-  it('Intertwine: the two shapes as they crossed', async () => {
+  it('Shape Builder: the shapes it changes as they were, not the others', async () => {
     const one = square(EMPTY, 0.1);
     const two = square(one.photo, 0.2);
+    const far = square(two.photo, 0.7);
     const flow = await preparedOf(
-      intertwineFlow(two.photo, { x: 0.25, y: 0.4 }, ports),
+      shapeBuilderFlow(
+        far.photo,
+        [one.id, two.id, far.id],
+        { erase: [{ x: 0.25, y: 0.4 }] },
+        ports,
+      ),
     );
-    expect(flow.make(two.photo, [])).not.toBeNull();
-    const moved = withValues(two.photo, one.id, {
-      placement: { x: 0.6, y: 0.2, width: 0.2, height: 0.4, rotation: 0 },
-    });
-    expect(flow.make(moved, [])).toBeNull();
+    const placement = { x: 0.6, y: 0.2, width: 0.2, height: 0.4, rotation: 0 };
+    expect(
+      flow.make(withValues(far.photo, far.id, { placement }), []),
+    ).not.toBeNull();
+    expect(
+      flow.make(withValues(far.photo, one.id, { placement }), []),
+    ).toBeNull();
   });
 
   it('Image Trace of one layer: that layer as it was; of what shows, any change but the frame’s is fine', async () => {

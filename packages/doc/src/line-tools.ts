@@ -45,8 +45,8 @@ const NAMES: Record<LineToolInput['tool'], string> = {
   'polar-grid': 'Polar grid',
 };
 
-/** The tool's path in the picture's pixels; null when it is no size. */
-function pathOf(input: LineToolInput, frame: Size): PathData | null {
+/** The tool's path in the picture's pixels, as it is drawn; null when it is no size. */
+export function linesPath(input: LineToolInput, frame: Size): PathData | null {
   const px = (point: XY) => ({
     x: point.x * frame.width,
     y: point.y * frame.height,
@@ -93,7 +93,7 @@ export function drawLines(
   frame: Size,
   others: string[] = [],
 ): Edit<string> | null {
-  const path = pathOf(input, frame);
+  const path = linesPath(input, frame);
   if (!path) return null;
   const values = {
     ...placePath(path, frame),

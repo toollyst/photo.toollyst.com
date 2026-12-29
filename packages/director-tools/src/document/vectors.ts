@@ -31,7 +31,6 @@ import {
   type Flow,
   type FlowProblem,
   importSvgLayers,
-  intertwineFlow,
   isFlowProblem,
   isLivePaintStep,
   joinPaths,
@@ -47,6 +46,7 @@ import {
   type PathPointEdit,
   type PhotoDocument,
   paintFace,
+  partInFront,
   pathfinderFlow,
   pathStepOf,
   recolorSteps,
@@ -1002,7 +1002,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'shape_builder',
       title: 'Shape Builder',
       description:
-        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. With a `knife` line (Illustrator’s Knife) it cuts each of `ids` along it instead. With an `intertwine` point, where two of `ids` cross there the one under shows in front (Intertwine; again there: back). Returns the pieces’ stepIds.',
+        'Illustrator’s Shape Builder on two or more filled shapes and paths: each `merge` stroke joins the regions it passes through (where they overlap and where they don’t) into one, painted as the first it touches; regions an `erase` point is in go. Shapes not touched stay the live shapes they are. With a `knife` line (Illustrator’s Knife) it cuts each of `ids` along it instead. With an `intertwine` line round a part of `ids[0]` (any layer, a whole one too), that part shows in front of everything, a live copy (weaving two rings: round one of their crossings). Returns the shapes’ stepIds.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -1027,9 +1027,9 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           knife: FlatPoints.min(4)
             .nullable()
             .describe('A line x, y, x, y… in 0–1 to cut along.'),
-          intertwine: FlatPoints.length(2)
+          intertwine: FlatPoints.min(6)
             .nullable()
-            .describe('A point x, y in 0–1 where two cross.'),
+            .describe('A line x, y, x, y… in 0–1 round the part.'),
         })
         .describe('The shapes, and what to merge and take away.'),
       run: async (
@@ -1038,20 +1038,16 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       ) => {
         const { photo } = photoOf(deps, context, photoId);
         if (intertwine) {
-          const [at] = pointsOf(intertwine);
-          const crossed = preparedOr(
-            await intertwineFlow(
-              photo.document,
-              at,
-              deps.ports(context, photo.id),
-              ids,
-            ),
-            () =>
-              'Fewer than two of them draw there: give a point where two shown, unlocked shapes or paths cross.',
+          return edit(
+            context,
+            photo.id,
+            (now) => partInFront(now, ids[0], pointsOf(intertwine)),
+            (_after, made) => ({ stepId: made.result }),
+            {
+              unchanged:
+                'There is no such layer, or it is locked: give its stepId or groupId (get_photo) first in ids.',
+            },
           );
-          return edit(context, photo.id, crossed.make, (_after, made) => ({
-            stepId: made.result,
-          }));
         }
         if (knife) {
           const cut = preparedOr(

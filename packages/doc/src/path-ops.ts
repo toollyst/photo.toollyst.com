@@ -16,7 +16,6 @@ import {
   pathfinder,
   RADIAL_FILL_KEYS,
   type Size,
-  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from '@photo/engine';
@@ -58,7 +57,7 @@ export function isStrokedStep(step: Step | undefined): step is Step {
 }
 
 /** A made path's values: as `from` is painted, in `path`'s place (pixels of `frame`). */
-function madeValues(
+export function madeValues(
   props: Record<string, unknown>,
   path: PathData,
   frame: Size,
@@ -404,14 +403,11 @@ export function replaceWithPieces(
     pieces,
     frame,
     op,
-    label = PIECE_LABELS[op],
   }: {
     stepIds: readonly string[];
     pieces: readonly MadePiece[];
     frame: Size;
     op: PathfinderOp;
-    /** The undo's name, when not the op's. */
-    label?: string;
   },
 ): Edit<string[]> | null {
   const replaced = photo.steps.filter((step) => stepIds.includes(step.id));
@@ -445,7 +441,7 @@ export function replaceWithPieces(
   );
   const top = made[made.length - 1];
   return {
-    label,
+    label: PIECE_LABELS[op],
     steps,
     selection: { kind: 'step', stepId: top.id },
     result: made.map((step) => step.id),
@@ -496,43 +492,6 @@ export async function pathfinderFlow(
   }));
   return guarded(photo, { steps: stepIds }, (now) =>
     replaceWithPieces(now, { stepIds, pieces: made, frame, op }),
-  );
-}
-
-/**
- * Illustrator's Shape Builder over the filled shapes and paths among `ids`:
- * divided where they overlap, the regions each `merge` stroke touches made
- * one, the regions `erase` points are in taken away (points in 0–1 of the
- * picture). The pieces take the bottom one's place, painted as the shapes
- * they come from. The pieces' ids are the result.
- */
-export async function shapeBuilderFlow(
-  photo: PhotoDocument,
-  ids: readonly string[],
-  { merge = [], erase = [] }: { merge?: PathXY[][]; erase?: PathXY[] },
-  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
-): Promise<Flow<string[]>> {
-  const { frame } = ports;
-  const { stepIds, outlines } = shapeOutlines(photo, ids, frame);
-  if (stepIds.length < 2) return { problem: 'too-few', count: stepIds.length };
-  const px = (point: PathXY) => ({
-    x: point.x * frame.width,
-    y: point.y * frame.height,
-  });
-  const pieces = shapeBuilder(await ports.paper(), outlines, {
-    merge: merge.map((stroke) => stroke.map(px)),
-    erase: erase.map(px),
-  });
-  if (!pieces.length) return { problem: 'empty' };
-  const made = pieces.map(({ path, from }) => ({ path, from: stepIds[from] }));
-  return guarded(photo, { steps: stepIds }, (now) =>
-    replaceWithPieces(now, {
-      stepIds,
-      pieces: made,
-      frame,
-      op: 'divide',
-      label: 'Shape builder',
-    }),
   );
 }
 
