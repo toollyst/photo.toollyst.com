@@ -274,6 +274,7 @@ export {
   labOf,
   oklabOf,
   rgbOfHex,
+  rgbOfHsb,
   rgbOfLab,
 } from './core/color-space';
 export { type CurvaturePoint, curvaturePath } from './core/curvature';

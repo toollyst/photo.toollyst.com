@@ -1,3 +1,4 @@
+import { followsSwatch } from './paint-geometry';
 import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';
 
 /*
@@ -24,6 +25,8 @@ export type LivePaintMark = {
   color: string;
   /** An edge's width (the layer's units); 0 hides it. Left out: the layer's own. */
   width?: number;
+  /** The global swatch its color follows. */
+  swatch?: string;
 };
 
 /**
@@ -55,12 +58,17 @@ export function normalizeLivePaints(
   const out: LivePaintMark[] = [];
   for (const raw of value) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { x, y, color, width } = raw as Record<string, unknown>;
+    const { x, y, color, width, swatch } = raw as Record<string, unknown>;
     if (typeof x !== 'number' || !Number.isFinite(x)) continue;
     if (typeof y !== 'number' || !Number.isFinite(y)) continue;
     if (typeof color !== 'string' || !HEX.test(color)) continue;
     const keep = (n: number) => round5(Math.min(4, Math.max(-3, n)));
-    const mark: LivePaintMark = { x: keep(x), y: keep(y), color };
+    const mark: LivePaintMark = {
+      x: keep(x),
+      y: keep(y),
+      color,
+      ...followsSwatch(swatch),
+    };
     if (edges && typeof width === 'number' && Number.isFinite(width)) {
       // As a crop leaves it: more than any it is given.
       mark.width = Math.round(Math.max(0, width) * 1e6) / 1e6;

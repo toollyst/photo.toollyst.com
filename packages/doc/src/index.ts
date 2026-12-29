@@ -324,6 +324,7 @@ export {
   normalizeCollage,
 } from './collage';
 export { type ColorChange, colorSettings, setColorSettings } from './color';
+export { type ColorPlace, colorsOf } from './colors';
 export {
   applyComp,
   type CompUses,

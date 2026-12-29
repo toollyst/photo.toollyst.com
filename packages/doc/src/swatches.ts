@@ -4,9 +4,9 @@ import {
   harmonyColors,
   layerKindOf,
   layerSchema,
-  type TextRun,
 } from '@photo/engine';
 
+import { colorsOf, mapColors } from './colors';
 import type { DocumentLibrary, PhotoDocument, Step, Swatch } from './document';
 import type { Edit } from './edit';
 import { styleText } from './text-style';
@@ -108,45 +108,23 @@ export function addSwatches(
 
 /**
  * The steps with what follows swatch `id` given its new color (or let go
- * when `color` is null): values and letters still its old color change,
- * those changed by hand since stop following.
+ * when `color` is null), wherever in a layer it is: colors still its old
+ * one change, those changed by hand since stop following.
  */
-function followed(
+const followed = (
   steps: Step[],
   id: string,
   old: string,
   color: string | null,
-): Step[] {
-  return steps.map((step) => {
-    let values = step.values;
-    let links = step.links;
-    for (const [key, swatch] of Object.entries(step.links ?? {})) {
-      if (swatch !== id) continue;
-      if (color !== null && values[key] === old) {
-        values = { ...values, [key]: color };
-        continue;
-      }
-      const { [key]: _gone, ...rest } = links ?? {};
-      links = rest;
-    }
-    if (Array.isArray(values.runs)) {
-      const runs = (values.runs as TextRun[]).map((run) => {
-        if (run.swatch !== id) return run;
-        if (color !== null && run.color === old) return { ...run, color };
-        const { swatch: _gone, ...rest } = run;
-        return rest;
-      });
-      if (JSON.stringify(runs) !== JSON.stringify(values.runs)) {
-        values = { ...values, runs };
-      }
-    }
-    if (values === step.values && links === step.links) return step;
-    const next: Step = { ...step, values };
-    if (links && Object.keys(links).length) next.links = links;
-    else delete next.links;
-    return next;
-  });
-}
+): Step[] =>
+  steps.map((step) =>
+    mapColors(step, (place) => {
+      if (place.swatch !== id) return null;
+      return color !== null && place.color === old
+        ? { color, swatch: id }
+        : { color: place.color, swatch: null };
+    }),
+  );
 
 /**
  * A swatch renamed, recolored, or made global or not. A global swatch's
@@ -216,9 +194,10 @@ export function removeSwatch(
 }
 
 /**
- * A swatch's color on layers' color value `key` (their first color value,
- * their fill or text color, when null), following it when it is global.
- * The ids changed; null when none has such a value.
+ * A swatch's color on layers' color `key` (their first color value, their
+ * fill or text color, when null; one in a list by where it is there:
+ * `fillStops.1`, `appearance.0.end`, `mesh.4`), following it when it is
+ * global. The ids changed; null when none has such a color.
  */
 export function applySwatch(
   photo: PhotoDocument,
@@ -231,21 +210,16 @@ export function applySwatch(
   const changed: string[] = [];
   const steps = photo.steps.map((step) => {
     if (!ids.includes(step.id)) return step;
-    const keys = colorKeys(step);
+    const keys = key === null ? colorKeys(step) : [];
     const own =
       key ?? ['fill', 'color'].find((each) => keys.includes(each)) ?? keys[0];
-    if (!own || !keys.includes(own)) return step;
-    const links = { ...step.links };
-    if (swatch.global) links[own] = swatch.id;
-    else delete links[own];
+    if (!colorsOf(step).some(({ at }) => at === own)) return step;
     changed.push(step.id);
-    const next: Step = {
-      ...step,
-      values: { ...step.values, [own]: swatch.color },
-    };
-    if (Object.keys(links).length) next.links = links;
-    else delete next.links;
-    return next;
+    return mapColors(step, ({ at }) =>
+      at === own
+        ? { color: swatch.color, swatch: swatch.global ? swatch.id : null }
+        : null,
+    );
   });
   if (!changed.length) return null;
   return {

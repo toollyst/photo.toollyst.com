@@ -72,8 +72,11 @@ export type AppearanceEntry = {
   paint: AppearancePaint;
   /** Its color, or a gradient's start: `#rrggbb` or `transparent`. */
   color: string;
-  /** A gradient's end color. */
+  /** The global swatch its color follows; empty: none. */
+  swatch: string;
+  /** A gradient's end color, and the swatch that follows. */
   end: string;
+  endSwatch: string;
   /** A gradient's colors between, each at its place (0–100). */
   stops: ColorStop[];
   /** A linear gradient's angle, degrees (0: left to right). */
@@ -113,7 +116,9 @@ export type StoredEntry = Partial<AppearanceEntry> & { type: AppearanceType };
 export const ENTRY_DEFAULTS: Omit<AppearanceEntry, 'type'> = {
   paint: 'color',
   color: '#000000',
+  swatch: '',
   end: '#ffffff',
+  endSwatch: '',
   stops: [],
   angle: 90,
   opacity: 100,
@@ -175,6 +180,9 @@ const colorOr = (value: unknown, fallback: string) =>
     ? value.toLowerCase()
     : fallback;
 
+const textOr = (value: unknown, fallback: string) =>
+  typeof value === 'string' ? value : fallback;
+
 /** An entry with every value said and in range; null when it is not one. */
 export function resolveEntry(value: unknown): AppearanceEntry | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -189,7 +197,9 @@ export function resolveEntry(value: unknown): AppearanceEntry | null {
     type: raw.type as AppearanceType,
     paint: oneOf(APPEARANCE_PAINTS, raw.paint, d.paint),
     color: colorOr(raw.color, d.color),
+    swatch: textOr(raw.swatch, d.swatch),
     end: colorOr(raw.end, d.end),
+    endSwatch: textOr(raw.endSwatch, d.endSwatch),
     stops: Array.isArray(raw.stops) ? normalizeStops(raw.stops) : [],
     angle: numberOr(raw.angle, d.angle, 0, 360),
     opacity: numberOr(raw.opacity, d.opacity, 0, 100),

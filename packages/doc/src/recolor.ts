@@ -1,5 +1,4 @@
-import { getLayerSpec, layerKindOf, layerSchema } from '@photo/engine';
-
+import { mapColors } from './colors';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { named } from './paths';
@@ -7,8 +6,9 @@ import { named } from './paths';
 /*
  * Illustrator's Recolor Artwork: the colors of layers changed together,
  * each color mapped to another (within a tolerance), or every color's hue,
- * saturation and lightness shifted. Only the layers' color settings and
- * gradient colors change, never words or pictures.
+ * saturation and lightness shifted. Only the layers' colors change (their
+ * settings', their gradients', appearances' and meshes'), never words or
+ * pictures.
  */
 
 export type ColorMap = { from: string; to: string };
@@ -106,47 +106,6 @@ export function recolor(color: string, change: Recolor): string {
 }
 
 /**
- * A layer's value with its colors changed: a color, a gradient's colors, a
- * text's ranges', a Live Paint's faces' and edges'.
- */
-function recolored(value: unknown, type: string, change: Recolor): unknown {
-  if (type === 'color' && typeof value === 'string')
-    return recolor(value, change);
-  if (type === 'appearance' && Array.isArray(value)) {
-    // Each entry's color, its gradient's end and the colors between.
-    return value.map((entry) => {
-      if (typeof entry !== 'object' || !entry) return entry;
-      const next = { ...entry };
-      for (const key of ['color', 'end'] as const) {
-        if (typeof next[key] === 'string') {
-          next[key] = recolor(next[key], change);
-        }
-      }
-      if (Array.isArray(next.stops)) {
-        next.stops = recolored(next.stops, 'stops', change);
-      }
-      return next;
-    });
-  }
-  if (type === 'runs' && Array.isArray(value)) {
-    // A text's styled ranges, each its own color.
-    return value.map((run) =>
-      typeof run === 'object' && run && typeof run.color === 'string'
-        ? { ...run, color: recolor(run.color, change) }
-        : run,
-    );
-  }
-  if ((type === 'stops' || type === 'paints') && Array.isArray(value)) {
-    return value.map((stop) =>
-      typeof stop === 'object' && stop && typeof stop.color === 'string'
-        ? { ...stop, color: recolor(stop.color, change) }
-        : stop,
-    );
-  }
-  return value;
-}
-
-/**
  * Recolors the layers `ids` (steps, or groups for what is on them; every
  * layer when empty). One undo; the ids of the steps changed. Null when no
  * color changes.
@@ -161,27 +120,16 @@ export function recolorSteps(
   );
   const changed: string[] = [];
   const steps = photo.steps.map((step) => {
-    const kind = chosen.has(step.id) ? layerKindOf(step.toolId) : null;
-    const spec = kind ? getLayerSpec(kind) : null;
-    if (!spec) return step;
-    const schema = layerSchema(spec);
-    let values = step.values;
-    const full = {
-      ...Object.fromEntries(
-        Object.entries(schema).map(([key, prop]) => [key, prop.default]),
-      ),
-      ...step.values,
-    };
-    for (const [key, prop] of Object.entries(schema)) {
-      // A color the layer doesn't use now (a style turned off) stays.
-      if (!(key in values) || prop.visible?.(full) === false) continue;
-      const next = recolored(values[key], prop.type, change);
-      if (JSON.stringify(next) === JSON.stringify(values[key])) continue;
-      values = { ...values, [key]: next };
-    }
-    if (values === step.values) return step;
+    if (!chosen.has(step.id)) return step;
+    // A color the layer doesn't use now (a style turned off) stays; one
+    // changed goes its own way from the swatch it followed.
+    const next = mapColors(step, ({ color, used }) => {
+      const to = used ? recolor(color, change) : color;
+      return to === color ? null : { color: to, swatch: null };
+    });
+    if (next === step) return step;
     changed.push(step.id);
-    return { ...step, values };
+    return next;
   });
   if (!changed.length) return null;
   return {

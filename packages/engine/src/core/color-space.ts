@@ -267,3 +267,14 @@ export function hsbOf(r: number, g: number, b: number): Rgb {
     (max / 255) * 100,
   ];
 }
+
+/** Hue (degrees), saturation and brightness (0–100) as an sRGB color, 0–255 channels. */
+export function rgbOfHsb(hue: number, saturation: number, brightness: number) {
+  const value = (brightness / 100) * 255;
+  const range = value * (saturation / 100);
+  const channel = (from: number): number => {
+    const k = (from + (((hue % 360) + 360) % 360) / 60) % 6;
+    return value - range * Math.max(0, Math.min(1, k, 4 - k));
+  };
+  return [channel(5), channel(3), channel(1)] satisfies Rgb;
+}

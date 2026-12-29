@@ -17,14 +17,18 @@ import {
 /**
  * A color part of the way along a gradient, between its start color and
  * its end color, as a layer keeps it: `at` 0–100 (%), the color `#rrggbb`
- * or `transparent`.
+ * or `transparent`; `swatch`: the global swatch it follows.
  */
-export type ColorStop = { at: number; color: string };
+export type ColorStop = { at: number; color: string; swatch?: string };
 
 /** A gradient's color `at` 0–1 of the way along it, ends included. */
 export type GradientStop = { at: number; color: string };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The global swatch a color in a list follows, as it is kept there: only when there is one. */
+export const followsSwatch = (swatch: unknown): { swatch?: string } =>
+  typeof swatch === 'string' && swatch ? { swatch } : {};
 
 const isStop = (value: unknown): value is ColorStop => {
   if (typeof value !== 'object' || value === null) return false;
@@ -47,6 +51,7 @@ export function normalizeStops(value: unknown): ColorStop[] {
   return value.filter(isStop).map((stop) => ({
     at: Math.round(Math.min(100, Math.max(0, stop.at)) * 10) / 10,
     color: stop.color.toLowerCase(),
+    ...followsSwatch(stop.swatch),
   }));
 }
 

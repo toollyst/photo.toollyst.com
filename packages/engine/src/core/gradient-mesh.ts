@@ -21,6 +21,8 @@ export type ColorMesh = {
   colors: string[];
   /** Each point's opacity, 0–100; left out, all opaque. */
   opacity?: number[];
+  /** The global swatch each point's color follows, null for none; left out, none does. */
+  swatches?: (string | null)[];
 };
 
 /**
@@ -58,7 +60,7 @@ export function flatColorMesh(
 /** A stored or given mesh, made valid; null when it can't be. */
 export function normalizeColorMesh(value: unknown): ColorMesh | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { columns, rows, points, colors, opacity } = value as Record<
+  const { columns, rows, points, colors, opacity, swatches } = value as Record<
     string,
     unknown
   >;
@@ -91,6 +93,10 @@ export function normalizeColorMesh(value: unknown): ColorMesh | null {
     opacity.some((n: number) => n < 100)
   ) {
     mesh.opacity = opacity.map((n: number) => Math.round(clamp(n, 0, 100)));
+  }
+  if (Array.isArray(swatches) && swatches.length === count) {
+    const kept = swatches.map((id) => (typeof id === 'string' && id) || null);
+    if (kept.some(Boolean)) mesh.swatches = kept;
   }
   return mesh;
 }
@@ -250,17 +256,20 @@ export function addMeshLine(
   const points: number[] = [];
   const colors: string[] = [];
   const opacity: number[] = [];
+  const swatches: (string | null)[] = [];
   const keep = (i: number, j: number) => {
     const p = j * mesh.columns + i;
     points.push(mesh.points[p * 2], mesh.points[p * 2 + 1]);
     colors.push(mesh.colors[p]);
     opacity.push(mesh.opacity?.[p] ?? 100);
+    swatches.push(mesh.swatches?.[p] ?? null);
   };
   const made = (s: number, t: number) => {
     const point = colorMeshAt(mesh, s, t);
     points.push(point.x, point.y);
     colors.push(point.color);
     opacity.push(point.opacity);
+    swatches.push(null);
   };
   const oldColumns = linesAlong(mesh.columns);
   const oldRows = linesAlong(mesh.rows);
@@ -276,7 +285,10 @@ export function addMeshLine(
       }
     }
   }
-  return normalizeColorMesh({ columns, rows, points, colors, opacity }) ?? mesh;
+  return (
+    normalizeColorMesh({ columns, rows, points, colors, opacity, swatches }) ??
+    mesh
+  );
 }
 
 /** Small triangles of the mesh in pixels of a `width` × `height` box: corners and premultiplied colors. */

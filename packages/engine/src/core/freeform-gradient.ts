@@ -1,3 +1,5 @@
+import { followsSwatch } from './paint-geometry';
+
 /*
  * Illustrator's freeform gradient: colors put anywhere in an object's box,
  * each reaching out as far as its spread, blended smoothly between them.
@@ -22,6 +24,8 @@ export type FreeformPoint = {
   color: string;
   spread: number;
   line?: number;
+  /** The global swatch its color follows. */
+  swatch?: string;
 };
 
 /** How far a point reaches with no spread, and with all of it, as a share of the box's diagonal. */
@@ -53,7 +57,10 @@ export function normalizeFreeformPoints(
   const reach = (n: number) => Math.max(0, whole ? n : Math.min(100, n));
   return value.flatMap((item) => {
     if (typeof item !== 'object' || item === null) return [];
-    const { x, y, color, spread, line } = item as Record<string, unknown>;
+    const { x, y, color, spread, line, swatch } = item as Record<
+      string,
+      unknown
+    >;
     if (!finite(x) || !finite(y) || typeof color !== 'string') return [];
     return [
       {
@@ -64,6 +71,7 @@ export function normalizeFreeformPoints(
         ...(finite(line) && Number.isInteger(line) && line >= 0
           ? { line }
           : {}),
+        ...followsSwatch(swatch),
       },
     ];
   });
