@@ -21,11 +21,12 @@ import { WHOLE } from './mask-pixels';
  * (`PhotoDocument.drawn`): the pixels of each piece of it that is told by
  * the picture (the sky, a thing, a color, strokes that find, an edge found
  * again), by the piece's name. A picture that is there is what is drawn, so
- * no model looks again, no stroke is found again and nothing on the photo
- * changes what is selected: not opened again, on another device, nor once
- * it is cropped (it moves with the photo, `reframe.ts`). The selection's
- * values stay as they are: once one of a piece is another, so is its name,
- * and it is drawn from them until it rests. Saved selections, and
+ * no model looks again and no stroke is found again: not opened again, on
+ * another device, nor once it is cropped (it moves with the photo,
+ * `reframe.ts`). The selection's values stay as they are: once one of a
+ * piece is another, so is its name, and once a layer it looked at changed
+ * its picture goes (`picturesStill`): it is drawn from its values until it
+ * rests. Saved selections, and
  * selections kept whole in others, find theirs the same way.
  *
  * A piece where a layer is (`layer`) goes with that layer, and isn't kept.
@@ -35,8 +36,6 @@ import { WHOLE } from './mask-pixels';
 export type KeptPicture = {
   of: string;
   shape: AreaShape;
-  /** What it looked at then, by name: found anew when it is asked for again on a picture that is another. */
-  saw?: string;
 };
 
 const alone = (shape: AreaShape): Area => ({

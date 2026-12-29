@@ -465,8 +465,7 @@ function picturesOf(kept: unknown): KeptPicture[] {
     if (!isObject(each) || typeof each.of !== 'string') return [];
     const shape = normalizeAreaShape(each.shape);
     if (!shape || !isAreaKept(areaOf(shape))) return [];
-    const { of, saw } = each;
-    return [{ of, shape, ...(typeof saw === 'string' ? { saw } : {}) }];
+    return [{ of: each.of, shape }];
   });
 }
 

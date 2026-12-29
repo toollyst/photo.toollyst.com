@@ -19,7 +19,7 @@ import {
   settleOn,
   updateStepValues,
 } from '../src';
-import { EMPTY } from './fixtures';
+import { EMPTY, layered } from './fixtures';
 
 /*
  * What a selection came to, kept beside it: drawn from that until a value of
@@ -145,15 +145,16 @@ describe('the picture of what is selected', () => {
     );
   });
 
-  it('is found anew when it is asked for again on a photo that shows another picture', async () => {
+  it('goes once a layer it looked at is another, and stays while only one over it is', async () => {
     let photo = after(EMPTY, put(EMPTY, 'layer:adjust'));
     const [{ id }] = photo.steps;
     photo = await kept(pick(photo, { kind: 'sky' }));
-    // The same picture: nothing to look for.
-    expect(drawnFrom(pick(photo, { kind: 'sky' }))).toEqual(['pixels']);
-    photo = after(photo, updateStepValues(photo, id, { brightness: 40 }));
-    expect(drawnFrom(photo)).toEqual(['pixels']);
-    expect(drawnFrom(pick(photo, { kind: 'sky' }))).toEqual(['sky']);
+    const { photo: over, id: top } = layered(photo, 'layer:shape');
+    const lit = after(over, updateStepValues(over, top, { fill: '#112233' }));
+    expect(drawnFrom(lit)).toEqual(['pixels']);
+    const under = after(over, updateStepValues(over, id, { exposure: 40 }));
+    expect(under.drawn).toBeUndefined();
+    expect(drawnFrom(under)).toEqual(['sky']);
   });
 
   it('keeps what an edge is refined on beside the edge it came to', async () => {

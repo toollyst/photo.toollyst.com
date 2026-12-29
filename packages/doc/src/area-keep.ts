@@ -1,6 +1,6 @@
 import type { AreaShape } from '@photo/engine';
 
-import { areaJob, pieceSees } from './area';
+import { areaJob } from './area';
 import {
   areasOf,
   covers,
@@ -70,7 +70,6 @@ export async function drawPieces(
             ...(pixels.bounds ? { bounds: pixels.bounds } : {}),
           }
         : NOWHERE,
-      saw: pieceSees(photo, area),
     });
   }
   return { drawn: made, assets };

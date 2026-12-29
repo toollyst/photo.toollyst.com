@@ -121,6 +121,7 @@ export {
   modifyArea,
   nudgeArea,
   patternPlan,
+  picturesStill,
   type StrokeLocation,
   selectArea,
   shownEnd,

@@ -46,6 +46,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { picturesStill } from './area';
 import { wholeAreaBox } from './area-box';
 import { drawnAs } from './area-drawn';
 import { drawnOf, type KeptPicture, picturesMoved } from './area-kept';
@@ -1128,11 +1129,13 @@ export function settleOn(
   const steps = keepFrame(photo, left, source);
   const settled = steps === left.steps ? left : { ...left, steps };
   const how = canvasChange(photo, settled, source);
-  if (!how) return settled;
-  if (how === 'lost') {
+  if (!how || how === 'lost') {
+    if (!settled.drawn || edit.drawn) return settled;
     // Where things went can't be told: what was selected is found there again.
+    const drawn = how ? [] : picturesStill(photo, settled);
+    if (drawn.length === settled.drawn.length) return settled;
     const { drawn: _, ...rest } = settled;
-    return settled.drawn ? rest : settled;
+    return drawn.length ? { ...rest, drawn } : rest;
   }
   // A light the whole document has turns with the layers it shines on.
   return withGlobalLight(settled, {
@@ -1155,14 +1158,13 @@ export function picturesNow(
 ): KeptPicture[] {
   const how = canvasChange(before, now, source);
   if (how === 'lost') return [];
-  return drawnOf(
-    now,
-    how
-      ? picturesMoved({ ...before, drawn: made }, now, (shape) =>
-          reframeShape(shape, how),
-        )
-      : made,
-  );
+  const was = { ...before, drawn: [...made] };
+  return how
+    ? drawnOf(
+        now,
+        picturesMoved(was, now, (shape) => reframeShape(shape, how)),
+      )
+    : picturesStill(was, now);
 }
 
 /** The selection and the saved ones on their pixels, but for those an edit set itself. */

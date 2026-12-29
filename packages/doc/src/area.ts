@@ -15,7 +15,6 @@ import {
   AS_OPENED,
   changeLooks,
   type FormValues,
-  hashString,
   isAreaKept,
   isVectorArea,
   MASK_PROPS,
@@ -33,16 +32,22 @@ import {
   type Size,
   type StepJob,
   type Stroke,
+  sameData,
   shapeLooks,
   shapePath,
-  stableStringify,
   transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { areaBox } from './area-box';
 import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
-import { asKept, type KeptPicture, piecesOf } from './area-kept';
+import {
+  areasOf,
+  asKept,
+  drawnOf,
+  type KeptPicture,
+  piecesOf,
+} from './area-kept';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -295,40 +300,31 @@ export function selectArea(
     // What color it loses is the whole's, whatever is added to it.
     decontaminate: change === 'replace' ? 0 : now?.decontaminate,
   });
-  if (!area) return null;
-  const drawn = foundStill(photo, normal);
-  return {
-    ...areaEdit(photo, CHANGE_LABELS[change], area),
-    ...(drawn === photo.drawn ? {} : { drawn }),
-  };
+  return area ? areaEdit(photo, CHANGE_LABELS[change], area) : null;
 }
 
 /**
- * What a piece of a selection looks at, by name: what a picture of it is
- * kept with (`KeptPicture.saw`).
+ * The pictures `before` has of what it has selected that are of what `now`
+ * has too: what they looked at is as it was. One that looked at a layer
+ * changed since is found again. Not for a crop, which moves them.
  */
-export const pieceSees = (photo: Looked, piece: Area): string =>
-  hashString(stableStringify(areaLooks(photo, piece).at));
-
-/** The pictures kept, but for those of what `shape` asks for again on a picture that is another by now. */
-function foundStill(
-  photo: PhotoDocument,
-  shape: AreaShape,
-): KeptPicture[] | undefined {
-  const { drawn } = photo;
-  if (!drawn?.length) return drawn;
-  const asked = new Map(
-    piecesOf({
-      parts: [{ op: 'add', shape }],
-      feather: 0,
-      invert: false,
-    }).map(({ name, area }) => [name, area]),
+export function picturesStill(
+  before: Looked & Pick<PhotoDocument, 'area' | 'channels'>,
+  now: Looked & Pick<PhotoDocument, 'area' | 'channels'>,
+): KeptPicture[] {
+  const drawn = drawnOf(now, before.drawn);
+  if (!drawn.length || before.steps === now.steps) return drawn;
+  const pieces = new Map(
+    areasOf(before)
+      .flatMap(piecesOf)
+      .map(({ name, area }) => [name, area]),
   );
-  const left = drawn.filter(({ of, saw }) => {
-    const piece = asked.get(of);
-    return !piece || saw === undefined || pieceSees(photo, piece) === saw;
+  return drawn.filter(({ of }) => {
+    const piece = pieces.get(of);
+    return (
+      !!piece && sameData(areaLooks(before, piece).at, areaLooks(now, piece).at)
+    );
   });
-  return left.length === drawn.length ? drawn : left;
 }
 
 /** A selection kept whole inside another, which has the color it loses. */
