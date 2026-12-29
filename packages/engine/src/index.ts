@@ -507,6 +507,7 @@ export {
   withHandle,
 } from './core/path-edit';
 export {
+  cleanOutline,
   combinePaths,
   knife,
   type OffsetJoin,
@@ -609,6 +610,7 @@ export {
   withCorners,
   withWarp,
 } from './core/placement';
+export { type PressedPoint, pressedStroke } from './core/pressed-stroke';
 export {
   developRaw,
   developRawFloats,

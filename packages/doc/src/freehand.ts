@@ -1,26 +1,36 @@
 import {
+  boxToImage,
   type CurvaturePoint,
+  cleanOutline,
   combinePaths,
   curvaturePath,
+  mapPoint,
   type Outline,
+  openEnds,
   outlineStroke,
   type PathData,
+  type PathEnd,
+  type PathPoint,
   type PathXY,
   type PenPoint,
+  penReading,
   penSamplesAlong,
+  polylineOf,
+  pressedStroke,
   recognizeShape,
   type Size,
   shaperScribble,
   simplifyPath,
 } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
+import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
 import { replaceWithPieces } from './path-ops';
-import { propsOf, replaceWithPath, shapeOutlines } from './paths';
+import { erasePaths, extendPath, pathStepOf } from './path-points';
+import { fillShows, propsOf, replaceWithPath, shapeOutlines } from './paths';
 import { placePath } from './place';
 import { PATH_TOOL, SHAPE_TOOL } from './read';
 
@@ -53,6 +63,8 @@ export type PencilInput = {
   closeWithin?: number;
   /** A closed line filled with this color too. */
   fill?: string | null;
+  /** The open end of a path layer the line carries on, as the pen does: it goes into that path, drawn as it is. */
+  from?: { stepId: string; subpath: number; end: PathEnd } | null;
 };
 
 export type CurvatureInput = {
@@ -76,17 +88,23 @@ export type ShaperInput = Freehand & {
   fill?: string | null;
 };
 
-export type BlobInput = Freehand & {
+export type BlobInput = {
+  /** The points, 0–1 of the picture, in the order drawn; how hard a pen pressed there makes it as thick. */
+  points: readonly PenPoint[];
   color: string;
   /** The brush's size, % of the picture's shorter side. */
   size: number;
   /** Joined with the filled shapes of the same color it touches (true). */
   merge?: boolean;
+  /** How much smoother than the hand it is, 0–100 (0). */
+  smooth?: number;
 };
 
 export type EraseInput = Freehand & {
   /** The eraser's size, % of the picture's shorter side. */
   size: number;
+  /** The layers it works on; all that show when left out. */
+  ids?: readonly string[] | null;
 };
 
 const shortOf = (frame: Size) => Math.min(frame.width, frame.height);
@@ -105,10 +123,52 @@ function pixelsOf(points: readonly PathXY[], frame: Size): PathXY[] {
 /** A path's values for a new path layer: it in its own box, of the picture. */
 const placedValues = (path: PathData, frame: Size) => placePath(path, frame);
 
+/** How far a line may leave the hand, in pixels, by its smoothness (0–100). */
+const toleranceOf = (smooth: number, short: number) =>
+  0.5 + (Math.min(100, Math.max(0, smooth)) / 100) * 0.02 * short;
+
+/** A path carried on from one of its ends by a line drawn there: the end stays where it is, coming in as it did. */
+function carriedOn(
+  photo: PhotoDocument,
+  { stepId, subpath, end }: NonNullable<PencilInput['from']>,
+  line: readonly PathPoint[],
+  frame: Size,
+): Edit<string> | null {
+  const own = pathStepOf(photo, stepId);
+  const at =
+    own &&
+    openEnds(own.path).find(
+      (each) => each.subpath === subpath && each.end === end,
+    )?.point;
+  if (!own || !at) return null;
+  const placed = mapPoint(at, (p) => boxToImage(p, own.placement, frame));
+  const [first, ...rest] = line;
+  const into = end === 'end' ? placed.in : placed.out;
+  return extendPath(
+    photo,
+    stepId,
+    {
+      subpath,
+      end,
+      points: [
+        {
+          x: placed.x,
+          y: placed.y,
+          ...(into ? { in: into } : {}),
+          ...(first.out ? { out: first.out } : {}),
+        },
+        ...rest,
+      ],
+    },
+    frame,
+  );
+}
+
 /**
  * The Pencil: a hand-drawn line fitted to smooth curves within a tolerance
  * the smoothness sets, a new path layer outlined in the color (and filled,
- * closed). The path's id is the result.
+ * closed); or more of the path it is drawn on from (`from`). The path's id
+ * is the result.
  */
 export async function pencilFlow(
   photo: PhotoDocument,
@@ -126,11 +186,9 @@ export async function pencilFlow(
     within > 0 &&
     Math.hypot(last.x - first.x, last.y - first.y) <= within;
   const drawn = closed ? points.slice(0, -1) : points;
-  const smooth = Math.min(100, Math.max(0, input.smooth ?? 50));
-  const tolerance = 0.5 + (smooth / 100) * 0.02 * short;
   const paper = await ports.paper();
   const path = simplifyPath(paper, [{ closed, points: drawn }], {
-    tolerance,
+    tolerance: toleranceOf(input.smooth ?? 50, short),
     corner: 70,
   });
   if (!path.length || path[0].points.length < 2) return { problem: 'empty' };
@@ -150,6 +208,17 @@ export async function pencilFlow(
     join: 'round',
     ...(pen.length ? { brushPen: pen } : {}),
   };
+  const { from } = input;
+  if (from && !closed) {
+    const share = ({ x, y }: PathXY) => ({
+      x: x / frame.width,
+      y: y / frame.height,
+    });
+    const line = path[0].points.map((point) => mapPoint(point, share));
+    return guarded(photo, { steps: [from.stepId] }, (now) =>
+      carriedOn(now, from, line, frame),
+    );
+  }
   // Drawn in pixels of the canvas as it was.
   return guarded(photo, {}, (now, others) =>
     addLayer(now, { toolId: PATH_TOOL, values, name: 'Pencil' }, others),
@@ -329,6 +398,44 @@ async function scribbleFlow(
   );
 }
 
+/** How hard a pen pressed along a line, 0–1 by the share of its length; null when it said nothing. */
+function pressedAlong(points: readonly PenPoint[], frame: Size) {
+  const samples = penSamplesAlong(
+    points.map((point) => ({
+      ...point,
+      x: point.x * frame.width,
+      y: point.y * frame.height,
+    })),
+  );
+  const reading = penReading(samples, 'pressure');
+  return reading && ((t: number) => (reading(t) + 1) / 2);
+}
+
+/** `strokeOutline`, or as thick at each place as the pen pressed there. */
+function blobOutline(
+  paper: Awaited<ReturnType<PhotoPorts['paper']>>,
+  line: PathData,
+  width: number,
+  pressed: ((t: number) => number) | null,
+): PathData {
+  if (!pressed) {
+    return outlineStroke(paper, line, { width, cap: 'round', join: 'round' });
+  }
+  const { xs, ys, sums } = polylineOf(line[0]) ?? { xs: [], ys: [], sums: [] };
+  const long = sums.at(-1) || 1;
+  const places = xs.length
+    ? xs.map((x, i) => ({
+        x,
+        y: ys[i],
+        r: (width / 2) * pressed(sums[i] / long),
+      }))
+    : line[0].points.map(({ x, y }) => ({ x, y, r: (width / 2) * pressed(0) }));
+  // As fine as is seen: a hundredth of its thickness, half a pixel at least.
+  const fine = Math.max(0.5, width / 100);
+  const outline = cleanOutline(paper, [pressedStroke(places, fine)]);
+  return simplifyPath(paper, outline, { tolerance: fine, corner: 60 });
+}
+
 /** A painted stroke's outline (pixels): round ends and corners. */
 function strokeOutline(
   paper: Awaited<ReturnType<PhotoPorts['paper']>>,
@@ -386,8 +493,15 @@ export async function blobBrushFlow(
   if (!points.length) return { problem: 'nothing' };
   const paper = await ports.paper();
   const width = (Math.max(0.05, input.size) / 100) * shortOf(frame);
+  const line =
+    input.smooth && points.length > 2
+      ? simplifyPath(paper, [{ closed: false, points }], {
+          tolerance: toleranceOf(input.smooth, shortOf(frame)),
+          corner: 70,
+        })
+      : [{ closed: false, points }];
   const blob: Outline = {
-    path: strokeOutline(paper, points, width),
+    path: blobOutline(paper, line, width, pressedAlong(input.points, frame)),
     fillRule: 'nonzero',
   };
   if (!blob.path.length) return { problem: 'empty' };
@@ -421,6 +535,65 @@ export async function blobBrushFlow(
   );
 }
 
+/** The filled shapes and paths a stroke crosses, each with what it leaves of them. */
+async function crossed(
+  photo: PhotoDocument,
+  { points: given, size }: EraseInput,
+  ids: readonly string[],
+  { frame, paper: load }: Pick<PhotoPorts, 'frame' | 'paper'>,
+): Promise<{ id: string; path: PathData }[]> {
+  const { stepIds, outlines } = shapeOutlines(photo, ids, frame);
+  if (!stepIds.length) return [];
+  const paper = await load();
+  const width = (Math.max(0.05, size) / 100) * shortOf(frame);
+  const eraser: Outline = {
+    path: strokeOutline(paper, pixelsOf(given, frame), width),
+    fillRule: 'nonzero',
+  };
+  return stepIds.flatMap((id, index) =>
+    overlaps(paper, outlines[index], eraser)
+      ? [
+          {
+            id,
+            path: combinePaths(paper, 'subtract', [outlines[index], eraser]),
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * Each of them as what the stroke left, one with nothing left gone: the
+ * steps then, and the path each became, by its id. Null when one is no
+ * longer there.
+ */
+function leftOf(
+  now: PhotoDocument,
+  cut: readonly { id: string; path: PathData }[],
+  frame: Size,
+): { steps: Step[]; became: Map<string, string> } | null {
+  let steps = now.steps;
+  const became = new Map<string, string>();
+  for (const { id, path } of cut) {
+    const next = { ...now, steps };
+    if (!steps.some((step) => step.id === id)) return null;
+    if (!path.length) {
+      steps = withoutSteps(next, [id]);
+      continue;
+    }
+    const made = replaceWithPath(next, {
+      stepIds: [id],
+      path,
+      frame,
+      op: 'subtract',
+    });
+    if (!made) return null;
+    steps = made.steps;
+    became.set(id, made.result);
+  }
+  return { steps, became };
+}
+
 /**
  * The Eraser on shapes: a stroke taken out of every filled shape and path
  * it crosses, each kept in its place as a path (a shape wholly erased
@@ -431,56 +604,78 @@ export async function eraseShapesFlow(
   input: EraseInput,
   ports: Pick<PhotoPorts, 'frame' | 'paper'>,
 ): Promise<Flow<string[]>> {
-  const { frame } = ports;
-  const points = pixelsOf(input.points, frame);
-  if (!points.length) return { problem: 'nothing' };
-  const paper = await ports.paper();
-  const width = (Math.max(0.05, input.size) / 100) * shortOf(frame);
-  const eraser: Outline = {
-    path: strokeOutline(paper, points, width),
-    fillRule: 'nonzero',
-  };
-  const ids = photo.steps.map((step) => step.id);
-  const { stepIds, outlines } = shapeOutlines(photo, ids, frame);
-  const cut = stepIds.flatMap((id, index) =>
-    overlaps(paper, outlines[index], eraser)
-      ? [
-          {
-            id,
-            path: combinePaths(paper, 'subtract', [outlines[index], eraser]),
-          },
-        ]
-      : [],
-  );
+  if (!input.points.length) return { problem: 'nothing' };
+  const ids = input.ids ?? photo.steps.map((step) => step.id);
+  const cut = await crossed(photo, input, ids, ports);
   if (!cut.length) return { problem: 'empty' };
   return guarded(
     photo,
     { steps: cut.map(({ id }) => id) },
     (now): Edit<string[]> | null => {
-      let steps = now.steps;
-      const changed: string[] = [];
-      for (const { id, path } of cut) {
-        const next = { ...now, steps };
-        if (!steps.some((step) => step.id === id)) return null;
-        if (!path.length) {
-          steps = withoutSteps(next, [id]);
-          continue;
+      const left = leftOf(now, cut, ports.frame);
+      return (
+        left && {
+          label: 'Erase',
+          steps: left.steps,
+          selection: now.selection,
+          result: [...left.became.values()],
         }
-        const made = replaceWithPath(next, {
-          stepIds: [id],
-          path,
-          frame,
-          op: 'subtract',
-        });
-        if (!made) return null;
-        steps = made.steps;
-        changed.push(made.result);
-      }
+      );
+    },
+  );
+}
+
+/** Whether a layer has an inside a stroke can be taken out of; a line without one is cut where it is crossed. */
+const isFilled = (step: Step) => {
+  const props = propsOf(step);
+  return !!props && fillShows(props);
+};
+
+/**
+ * One eraser for what is drawn, whatever it is: a stroke taken out of the
+ * filled shapes and paths it crosses, as `eraseShapesFlow` does, and out of
+ * the lines, which open or fall in pieces there, as `erasePaths` does. On
+ * the layers `ids`, or on all that show. One undo; the ids of what was
+ * erased are the result.
+ */
+export async function eraseDrawnFlow(
+  photo: PhotoDocument,
+  input: EraseInput,
+  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
+): Promise<Flow<string[]>> {
+  if (!input.points.length) return { problem: 'nothing' };
+  const { frame } = ports;
+  const wanted = input.ids ? new Set(input.ids) : null;
+  const on = photo.steps.filter(({ id }) => !wanted || wanted.has(id));
+  const filled = on.filter(isFilled).map(({ id }) => id);
+  const lines = on.filter((step) => !isFilled(step)).map(({ id }) => id);
+  const cut = await crossed(photo, input, filled, ports);
+  const { points, size } = input;
+  const cutLines = (now: PhotoDocument) =>
+    erasePaths(now, { points, size, ids: lines }, frame);
+  const touched = cutLines(photo)?.result ?? [];
+  if (!cut.length && !touched.length) return { problem: 'empty' };
+  return guarded(
+    photo,
+    { steps: [...cut.map(({ id }) => id), ...touched] },
+    (now): Edit<string[]> | null => {
+      const shapes = leftOf(now, cut, frame);
+      if (!shapes) return null;
+      const paths = cutLines({ ...now, steps: shapes.steps });
+      const steps = paths?.steps ?? shapes.steps;
+      const { selection } = now;
+      const was = selection.kind === 'step' ? selection.stepId : null;
+      const is = was && (shapes.became.get(was) ?? was);
       return {
         label: 'Erase',
         steps,
-        selection: now.selection,
-        result: changed,
+        // What was selected may be a path of its own now, or gone.
+        selection: !is
+          ? selection
+          : steps.some(({ id }) => id === is)
+            ? { kind: 'step', stepId: is }
+            : { kind: 'source' },
+        result: [...shapes.became.values(), ...(paths?.result ?? [])],
       };
     },
   );

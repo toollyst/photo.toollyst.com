@@ -652,6 +652,7 @@ export {
   type CurvatureInput,
   curvatureFlow,
   type EraseInput,
+  eraseDrawnFlow,
   eraseShapesFlow,
   type Freehand,
   type PencilInput,

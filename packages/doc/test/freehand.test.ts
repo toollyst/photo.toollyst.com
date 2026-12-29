@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import {
   blobBrushFlow,
   curvatureFlow,
+  eraseDrawnFlow,
   eraseShapesFlow,
   type Flow,
   isFlowProblem,
   type PhotoDocument,
+  pathOnPicture,
   pencilFlow,
   shaperFlow,
 } from '../src';
@@ -273,6 +275,175 @@ describe('eraser on shapes', () => {
       ports,
     );
     expect(missed).toEqual({ problem: 'empty' });
+  });
+});
+
+describe('one eraser for what is drawn', () => {
+  const filled = {
+    shape: 'rect',
+    fill: '#cc3344',
+    placement: { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 0 },
+  };
+  const line = {
+    path: [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0.5 },
+          { x: 1, y: 0.5 },
+        ],
+      },
+    ] satisfies PathData,
+    placement: { x: 0.5, y: 0.3, width: 0.4, height: 0.2, rotation: 0 },
+    fill: 'transparent',
+    stroke: '#000000',
+    strokeWidth: 1,
+  };
+  /** Across both, at their height. */
+  const across = [
+    { x: 0.05, y: 0.4 },
+    { x: 0.6, y: 0.4 },
+  ];
+  const both = () => {
+    const first = layered(EMPTY, 'layer:shape', { values: filled });
+    const second = layered(first.photo, 'layer:path', { values: line });
+    return { photo: second.photo, box: first.id, line: second.id };
+  };
+
+  it('cuts through a filled shape and breaks a line, in one edit', async () => {
+    const { photo, box, line: id } = both();
+    const erased = await done(
+      eraseDrawnFlow(photo, { points: across, size: 4 }, ports),
+      photo,
+    );
+    expect(erased.result).toHaveLength(2);
+    expect(erased.photo.steps.some((step) => step.id === box)).toBe(false);
+    const [cut] = erased.result;
+    // Two halves of the box, closed; the line from past the eraser on.
+    const halves = pathOnPicture(erased.photo, cut, FRAME);
+    expect(halves).toHaveLength(2);
+    expect(halves?.every(({ closed }) => closed)).toBe(true);
+    const left = pathOnPicture(erased.photo, id, FRAME);
+    expect(left).toHaveLength(1);
+    expect(left?.[0].closed).toBe(false);
+    expect(left?.[0].points[0].x).toBeCloseTo(610, 0);
+    // The line was selected, and is still.
+    expect(erased.photo.selection).toEqual({ kind: 'step', stepId: id });
+  });
+
+  it('works on the layers named alone, and follows what it makes a path', async () => {
+    const { photo, box, line: id } = both();
+    const chosen: PhotoDocument = {
+      ...photo,
+      selection: { kind: 'step', stepId: box },
+    };
+    const input = { points: across, size: 4, ids: [box] };
+    const erased = await done(eraseDrawnFlow(chosen, input, ports), chosen);
+    expect(erased.result).toHaveLength(1);
+    expect(erased.photo.selection).toEqual({
+      kind: 'step',
+      stepId: erased.result[0],
+    });
+    expect(pathOnPicture(erased.photo, id, FRAME)).toHaveLength(1);
+    const whole = [
+      { x: 0, y: 0.4 },
+      { x: 0.5, y: 0.4 },
+    ];
+    const gone = await done(
+      eraseDrawnFlow(chosen, { points: whole, size: 60, ids: [box] }, ports),
+      chosen,
+    );
+    expect(gone.result).toEqual([]);
+    expect(gone.photo.selection).toEqual({ kind: 'source' });
+  });
+
+  it('is nothing where it crosses nothing', async () => {
+    const { photo } = both();
+    const off = [
+      { x: 0.1, y: 0.95 },
+      { x: 0.9, y: 0.95 },
+    ];
+    expect(
+      await eraseDrawnFlow(photo, { points: off, size: 2 }, ports),
+    ).toEqual({ problem: 'empty' });
+  });
+});
+
+describe('drawn with more of the hand', () => {
+  it('carries a path on from its end, the same layer with its look', async () => {
+    const { photo, id } = layered(EMPTY, 'layer:path', {
+      values: {
+        path: [
+          {
+            closed: false,
+            points: [
+              { x: 0, y: 0.5 },
+              { x: 1, y: 0.5 },
+            ],
+          },
+        ],
+        placement: { x: 0.1, y: 0.4, width: 0.3, height: 0.2, rotation: 0 },
+        stroke: '#aa3355',
+        strokeWidth: 2,
+      },
+    });
+    const drawn = await done(
+      pencilFlow(
+        photo,
+        {
+          points: wobbly.map(({ x, y }) => ({ x: 0.4 + x * 0.6, y })),
+          color: '#ffffff',
+          width: 1,
+          from: { stepId: id, subpath: 0, end: 'end' },
+        },
+        ports,
+      ),
+      photo,
+    );
+    expect(drawn.result).toBe(id);
+    expect(paths(drawn.photo)).toHaveLength(1);
+    expect(paths(drawn.photo)[0].values).toMatchObject({
+      stroke: '#aa3355',
+      strokeWidth: 2,
+    });
+    const [line] = pathOnPicture(drawn.photo, id, FRAME) ?? [];
+    expect(line.points[0].x).toBeCloseTo(100, 0);
+    // Where it ended before is a point of it still.
+    expect(line.points[1].x).toBeCloseTo(400, 0);
+    expect(line.points[1].y).toBeCloseTo(250, 0);
+    expect(line.points.at(-1)?.x).toBeCloseTo(400 + 0.9 * 600, 0);
+  });
+
+  it('paints as thick as the pen pressed', async () => {
+    const points = Array.from({ length: 200 }, (_, i) => ({
+      x: 0.1 + (i / 199) * 0.8,
+      y: 0.5,
+      pressure: 0.1 + (i / 199) * 0.9,
+    }));
+    const painted = await done(
+      blobBrushFlow(EMPTY, { points, color: '#222222', size: 20 }, ports),
+      EMPTY,
+    );
+    const drawn = pathOnPicture(painted.photo, painted.result, FRAME) ?? [];
+    expect(drawn).toHaveLength(1);
+    const at = (x: number) => {
+      const near = drawn[0].points.filter((p) => Math.abs(p.x - x) < 25);
+      const ys = near.map(({ y }) => y);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    // 20% of 500 px at the hardest.
+    expect(at(880)).toBeGreaterThan(80);
+    expect(at(120)).toBeLessThan(25);
+  });
+
+  it('is smoother than the hand when asked', async () => {
+    const paint = async (smooth?: number) => {
+      const input = { points: wobbly, color: '#222222', size: 4, smooth };
+      const painted = await done(blobBrushFlow(EMPTY, input, ports), EMPTY);
+      const drawn = pathOnPicture(painted.photo, painted.result, FRAME);
+      return drawn?.[0].points.length ?? 0;
+    };
+    expect(await paint(60)).toBeLessThan((await paint()) / 3);
   });
 });
 
