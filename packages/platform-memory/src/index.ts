@@ -25,6 +25,7 @@ import {
   byPath,
   droppedEntries,
   inPickedFolder,
+  movedRoots,
   NotSaved,
   openedFilesQueue,
   savePath,
@@ -176,13 +177,17 @@ export function createMemoryDocumentFiles(): {
     documents: {
       async saveAs(data, fileName) {
         const place = { name: fileName, id: `/${++folders}/${fileName}` };
-        disk.set(place.id, data);
+        disk.set(
+          place.id,
+          typeof data === 'function' ? await data(place) : data,
+        );
         return place;
       },
       async save(place, data) {
         disk.set(place.id, data);
       },
       placeOf: (file) => places.get(file) ?? null,
+      isAt: (place, ref) => place.id === ref,
     },
     read: async (place) => disk.get(place.id) ?? null,
     async open(name, data) {
@@ -420,6 +425,10 @@ export function createMemoryPhotoSources(): {
   revoke(file: File): Promise<void>;
   /** The folder `pickFolder` hands out next, its files by their paths. */
   nextFolder(files: { path: string; data: Uint8Array }[]): void;
+  /** Files opened from one folder, which `move` puts elsewhere, handing the first out again. */
+  folder(
+    files: { path: string; data: Uint8Array }[],
+  ): Promise<{ files: File[]; move(): Promise<File> }>;
 } {
   type Entry = {
     name: string;
@@ -433,6 +442,20 @@ export function createMemoryPhotoSources(): {
   let paths = 0;
   let clock = 0;
   let next: { path: string; data: Uint8Array }[] = [];
+  /** The file at a path of the disk, as the app gets it. */
+  const fileOf = (path: string) => {
+    const { name, data, modified } = disk.get(path) as Entry;
+    const file = new File([data as Uint8Array<ArrayBuffer>], name, {
+      lastModified: modified,
+    });
+    pathOf.set(file, path);
+    return file;
+  };
+  const put = (path: string, data: Uint8Array) => {
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    disk.set(path, { name, data, modified: ++clock, allowed: true });
+    return fileOf(path);
+  };
   const entryOf = (file: File) => {
     const path = pathOf.get(file);
     return path ? disk.get(path) : undefined;
@@ -451,15 +474,7 @@ export function createMemoryPhotoSources(): {
           .filter(({ path }) => inPickedFolder(path, options))
           .sort((a, b) => byPath(a.path, b.path))
           .map(({ path, data }) => {
-            const name = path.split('/').at(-1) ?? path;
-            const at = `/photos/${++paths}/${path}`;
-            const modified = ++clock;
-            disk.set(at, { name, data, modified, allowed: true });
-            const file = new File([data as Uint8Array<ArrayBuffer>], name, {
-              lastModified: modified,
-            });
-            pathOf.set(file, at);
-            return file;
+            return put(`/photos/${++paths}/${path}`, data);
           });
       },
       dropped: (transfer) => droppedEntries(transfer).files(),
@@ -479,6 +494,26 @@ export function createMemoryPhotoSources(): {
         });
       },
       has: async (ref) => !!found(ref),
+      async stamp(ref) {
+        const entry = found(ref);
+        if (!entry) return null;
+        return { size: entry.data.byteLength, modified: entry.modified };
+      },
+      async moved(from, to) {
+        const [was, is] = [remembered.get(from), remembered.get(to)];
+        const roots = was && is ? movedRoots(was, is) : null;
+        const all: Record<string, string> = {};
+        // One still there didn't move.
+        if (!roots || found(from)) return all;
+        for (const [ref, path] of [...remembered]) {
+          if (disk.has(path) || !path.startsWith(`${roots.from}/`)) continue;
+          const next = roots.to + path.slice(roots.from.length);
+          if (ref === from || !disk.has(next)) continue;
+          all[ref] = `memory-photo-${crypto.randomUUID()}`;
+          remembered.set(all[ref], next);
+        }
+        return all;
+      },
       async request(ref) {
         const entry = found(ref);
         if (!entry) return false;
@@ -489,15 +524,25 @@ export function createMemoryPhotoSources(): {
         remembered.delete(ref);
       },
     },
-    async opened(name, data) {
-      const path = `/photos/${++paths}/${name}`;
-      const modified = ++clock;
-      disk.set(path, { name, data, modified, allowed: true });
-      const file = new File([data as Uint8Array<ArrayBuffer>], name, {
-        lastModified: modified,
-      });
-      pathOf.set(file, path);
-      return file;
+    opened: async (name, data) => put(`/photos/${++paths}/${name}`, data),
+    async folder(files) {
+      const folder = `/photos/${++paths}`;
+      const opened = files.map(({ path, data }) =>
+        put(`${folder}/${path}`, data),
+      );
+      return {
+        files: opened,
+        async move() {
+          const to = `/moved/${++paths}`;
+          for (const { path } of files) {
+            const entry = disk.get(`${folder}/${path}`) as Entry;
+            disk.delete(`${folder}/${path}`);
+            disk.set(`${to}/${path}`, entry);
+          }
+          const [{ path }] = files;
+          return fileOf(`${to}/${path}`);
+        },
+      };
     },
     async change(file, data) {
       const entry = entryOf(file);

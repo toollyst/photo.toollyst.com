@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import {
   documentFilesContract,
@@ -356,27 +356,50 @@ photoSourcesContract('desktop', () => {
       open: keeper.open,
       read: keeper.read,
       has: keeper.has,
+      stamp: keeper.stamp,
+      moved: keeper.moved,
       forget: keeper.forget,
     },
   } as unknown as DesktopBridge;
   const platform = createDesktopPlatform(() => bridge);
   const paths = new WeakMap<File, string>();
+  /** The system opens the file at `path` with the app. */
+  const openedAt = async (path: string) => {
+    keeper.opened(path);
+    const got = new Promise<File>((resolve) => {
+      const stop = platform.opened.listen((files) => {
+        stop();
+        resolve(files[0]);
+      });
+    });
+    const data = new Uint8Array(await readFile(path));
+    deliver?.([{ name: basename(path), type: 'image/jpeg', data, path }]);
+    const file = await got;
+    paths.set(file, path);
+    return file;
+  };
   return {
     sources: platform.photos,
     async opened(name, data) {
       const path = join(mkdtempSync(join(tmpdir(), 'photo-opened-')), name);
       await writeFile(path, data);
-      keeper.opened(path);
-      const got = new Promise<File>((resolve) => {
-        const stop = platform.opened.listen((files) => {
-          stop();
-          resolve(files[0]);
-        });
-      });
-      deliver?.([{ name, type: 'image/jpeg', data, path }]);
-      const file = await got;
-      paths.set(file, path);
-      return file;
+      return openedAt(path);
+    },
+    async folder(files) {
+      const base = mkdtempSync(join(tmpdir(), 'photo-folder-'));
+      const opened: File[] = [];
+      for (const { path, data } of files) {
+        await mkdir(dirname(join(base, 'was', path)), { recursive: true });
+        await writeFile(join(base, 'was', path), data);
+        opened.push(await openedAt(join(base, 'was', path)));
+      }
+      return {
+        files: opened,
+        async move() {
+          await rename(join(base, 'was'), join(base, 'is'));
+          return openedAt(join(base, 'is', files[0].path));
+        },
+      };
     },
     change: (file, data) => writeFile(paths.get(file) ?? '', data),
     remove: (file) => rm(paths.get(file) ?? '', { force: true }),

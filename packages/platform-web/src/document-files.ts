@@ -7,12 +7,16 @@ import type { DocumentFiles, FileSaver } from '@photo/platform';
 export function createWebDocumentFiles(saver: FileSaver): DocumentFiles {
   return {
     async saveAs(data, fileName) {
-      await saver.save(data, fileName);
-      return { name: fileName, id: `download:${fileName}` };
+      const place = { name: fileName, id: `download:${fileName}` };
+      const made = typeof data === 'function' ? await data(place) : data;
+      await saver.save(made, fileName);
+      return place;
     },
     async save(place, data) {
       await saver.save(data, place.name);
     },
     placeOf: () => null,
+    // A download is a file of its own.
+    isAt: () => false,
   };
 }

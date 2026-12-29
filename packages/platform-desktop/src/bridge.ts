@@ -4,6 +4,7 @@ import type {
   AppCommand,
   Closing,
   MenuItemWithKey,
+  PhotoStamp,
   WindowPicture,
 } from '@photo/platform';
 
@@ -173,6 +174,10 @@ export type DesktopPhotos = {
   read(path: string, at: number, modified: number): Promise<Uint8Array | null>;
   /** Whether it is still there; false when it was never remembered. */
   has(path: string): Promise<boolean>;
+  /** Which file is there now; null when it is gone or not remembered. */
+  stamp(path: string): Promise<PhotoStamp | null>;
+  /** The remembered ones gone from where the one at `from` was and there now beside `to` (PhotoSources.moved). */
+  moved(from: string, to: string): Promise<Record<string, string>>;
   forget(path: string): Promise<void>;
 };
 

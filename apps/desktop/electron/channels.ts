@@ -48,6 +48,8 @@ export const CHANNELS = {
     /** window → main: the next part of a photo it opened. */
     read: 'photos:read',
     has: 'photos:has',
+    stamp: 'photos:stamp',
+    moved: 'photos:moved',
     forget: 'photos:forget',
   },
   writeClipboard: 'clipboard:write',

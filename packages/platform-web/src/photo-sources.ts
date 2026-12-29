@@ -248,6 +248,14 @@ export function createWebPhotoSources({
         return (error as Error).name === 'NotAllowedError';
       }
     },
+    async stamp(ref) {
+      const handle = await store.get(ref).catch(() => undefined);
+      if (!handle || !(await allowed(handle))) return null;
+      const file = await handle.getFile().catch(() => null);
+      return file && { size: file.size, modified: file.lastModified };
+    },
+    // A handle doesn't say which folder its file is in.
+    moved: async () => ({}),
     async request(ref) {
       const handle = await store.get(ref).catch(() => undefined);
       if (!handle) return false;

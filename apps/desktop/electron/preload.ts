@@ -111,6 +111,8 @@ const bridge: DesktopBridge = {
     read: (path, at, modified) =>
       ipcRenderer.invoke(CHANNELS.photos.read, path, at, modified),
     has: (path) => ipcRenderer.invoke(CHANNELS.photos.has, path),
+    stamp: (path) => ipcRenderer.invoke(CHANNELS.photos.stamp, path),
+    moved: (from, to) => ipcRenderer.invoke(CHANNELS.photos.moved, from, to),
     forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
   },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),

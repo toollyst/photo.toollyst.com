@@ -13,6 +13,9 @@ export type PhotoRef = string;
  */
 export type FoundPhoto = File | 'missing' | 'needs-permission';
 
+/** Which file is at a place: its size, and when it was last changed (as `File.lastModified`). */
+export type PhotoStamp = { size: number; modified: number };
+
 /**
  * Where the person's photos are, so a work can open its photo again without
  * the app ever keeping a copy of it (docs/release-plan.md §5a). Files the
@@ -66,6 +69,17 @@ export interface PhotoSources {
    * again may be there.
    */
   has(ref: PhotoRef): Promise<boolean>;
+  /** Which file the remembered photo is now, without reading it; null when it is gone, or can't be told. */
+  stamp(ref: PhotoRef): Promise<PhotoStamp | null>;
+  /**
+   * The person found the photo of `from` at `to`: its folder moved, or was
+   * renamed. The other remembered photos that are gone and are there now
+   * as they were beside it (its folder, those in it, those it is in), each
+   * by its old reference with its new one, remembered. By name alone:
+   * whether one is the same photo is for whoever asks to tell. Nothing
+   * where the device doesn't know folders.
+   */
+  moved(from: PhotoRef, to: PhotoRef): Promise<Record<PhotoRef, PhotoRef>>;
   /**
    * Asks the person to let the app read the photo again (a browser's
    * prompt). Call it on a click. True when it may be read now.
@@ -94,3 +108,22 @@ export function inPickedFolder(
 /** Paths in the order a person reads them: "IMG_2" before "IMG_10". */
 export const byPath = (a: string, b: string) =>
   a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * Which folder moved where when the file at path `from` is found at `to`:
+ * the two without all they end alike in. Null when it isn't the same name
+ * elsewhere: then nothing says a folder moved.
+ */
+export function movedRoots(
+  from: string,
+  to: string,
+): { from: string; to: string } | null {
+  const was = from.split(/[\\/]/);
+  const is = to.split(/[\\/]/);
+  if (from === to || was.at(-1) !== is.at(-1)) return null;
+  while (was.length && is.length && was.at(-1) === is.at(-1)) {
+    from = from.slice(0, -((was.pop() as string).length + 1));
+    to = to.slice(0, -((is.pop() as string).length + 1));
+  }
+  return { from, to };
+}

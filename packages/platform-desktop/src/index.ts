@@ -91,7 +91,10 @@ async function wholeFile(
     while (part) {
       parts.push(new Blob([part as Uint8Array<ArrayBuffer>]));
       at += part.length;
-      if (at >= size) return new File(parts, name, { lastModified: modified });
+      if (at >= size) {
+        // Whole, as a browser's File says it.
+        return new File(parts, name, { lastModified: Math.trunc(modified) });
+      }
       part = await read(at, modified);
     }
   }
@@ -150,12 +153,17 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
   /** A document written where the app says, in parts; its path, or null. */
   const saveDocument = async (
     fileName: string,
-    data: Blob,
+    data: (path: string) => Promise<Blob>,
     path: string | null,
   ) => {
     const started = await bridge().saveDocument(fileName, path);
     if (!started) return null;
-    await sendParts(parts, started.id, data);
+    const made = await data(started.path).catch(async (error) => {
+      // What is there stays as it was.
+      await parts.abort(started.id).catch(() => undefined);
+      throw error;
+    });
+    await sendParts(parts, started.id, made);
     return started.path;
   };
   const files: DesktopBridge['files'] = {
@@ -222,6 +230,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         return file ?? 'missing';
       },
       has: (ref) => bridge().photos.has(ref),
+      stamp: (ref) => bridge().photos.stamp(ref),
+      moved: (from, to) => bridge().photos.moved(from, to),
       // An app reads what the person let it, without asking again.
       request: async () => true,
       forget: (ref) => bridge().photos.forget(ref),
@@ -241,14 +251,24 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     },
     documents: {
       async saveAs(data, fileName) {
-        const path = await saveDocument(fileName, data, null);
-        return path ? { name: nameOf(path), id: path } : null;
+        const placeAt = (path: string) => ({ name: nameOf(path), id: path });
+        const path = await saveDocument(
+          fileName,
+          (path) =>
+            typeof data === 'function'
+              ? data(placeAt(path))
+              : Promise.resolve(data),
+          null,
+        );
+        return path ? placeAt(path) : null;
       },
       async save(place, data) {
-        const path = await saveDocument(place.name, data, place.id);
+        const path = await saveDocument(place.name, async () => data, place.id);
         if (!path) throw new Error('The project was not saved.');
       },
       placeOf: (file) => places.get(file) ?? null,
+      // Both are the file's path.
+      isAt: (place, ref) => place.id === ref,
     },
     folders: {
       async pick() {

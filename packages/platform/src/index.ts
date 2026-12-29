@@ -15,7 +15,11 @@ export type {
   PairedAgent,
 } from './agent-host';
 export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
-export type { DocumentFiles, DocumentPlace } from './document-files';
+export type {
+  DocumentFiles,
+  DocumentMaker,
+  DocumentPlace,
+} from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export {
@@ -28,8 +32,13 @@ export { type Machine, roomOnDisk } from './machine';
 export { NotSaved, type NotSavedWhy } from './not-saved';
 export { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from './openable';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
-export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
-export { byPath, inPickedFolder } from './photo-sources';
+export type {
+  FoundPhoto,
+  PhotoRef,
+  PhotoSources,
+  PhotoStamp,
+} from './photo-sources';
+export { byPath, inPickedFolder, movedRoots } from './photo-sources';
 export type { Printer } from './printer';
 export { type SaveFolder, type SaveFolders, savePath } from './save-folders';
 export type { Settings } from './settings';

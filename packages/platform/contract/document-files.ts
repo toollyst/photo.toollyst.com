@@ -29,6 +29,20 @@ export function documentFilesContract(
       expect(await text(await read(place))).toBe('one');
     });
 
+    it('makes the document once the person said where it goes', async () => {
+      const { documents, read } = await make();
+      let asked: DocumentPlace | null = null;
+      const place = await documents.saveAs(async (there) => {
+        asked = there;
+        return new Blob(['made there']);
+      }, 'beach.toollyst');
+      expect(asked).toEqual(place);
+      if (!place) return;
+      expect(await text(await read(place))).toBe('made there');
+      // Nothing that is found again was saved over.
+      expect(documents.isAt(place, 'never-given')).toBe(false);
+    });
+
     it('saves there again without asking', async () => {
       const { documents, read } = await make();
       const place = await documents.saveAs(new Blob(['one']), 'beach.toollyst');

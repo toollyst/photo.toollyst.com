@@ -26,6 +26,14 @@ export type PhotoSourcesUnderTest = {
    * where the device has no folder picker (`pickFolder` is null).
    */
   nextFolder?(files: { path: string; data: Uint8Array }[]): void;
+  /**
+   * Files the app got from one folder, by their paths in it; `move` puts
+   * the folder elsewhere and hands out the first of them again, as the
+   * person picks it there. Missing where the app doesn't know folders.
+   */
+  folder?(
+    files: { path: string; data: Uint8Array }[],
+  ): Promise<{ files: File[]; move(): Promise<File> }>;
 };
 
 const bytes = (...values: number[]) => new Uint8Array(values);
@@ -90,6 +98,49 @@ export function photoSourcesContract(
       await remove(file);
       expect(await sources.has(ref)).toBe(false);
       expect(await sources.has('never-given')).toBe(false);
+    });
+
+    it('tells which file it is, without reading it', async () => {
+      const { sources, opened, change, remove } = await make();
+      const file = await opened('beach.jpg', bytes(1, 2, 3));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      const now = (await sources.open(ref)) as File;
+      const { size, lastModified: modified } = now;
+      expect(await sources.stamp(ref)).toEqual({ size, modified });
+      await change(file, bytes(1));
+      expect((await sources.stamp(ref))?.size).toBe(1);
+      await remove(file);
+      expect(await sources.stamp(ref)).toBeNull();
+    });
+
+    it('finds the rest of a folder that moved by one of its photos', async () => {
+      const { sources, opened, folder } = await make();
+      const other = await sources.remember(await opened('a.jpg', bytes(9)));
+      if (!other) throw new Error('Not remembered.');
+      if (!folder) {
+        expect(await sources.moved(other, other)).toEqual({});
+        return;
+      }
+      const trip = await folder([
+        { path: 'trip/a.jpg', data: bytes(1) },
+        { path: 'trip/b.jpg', data: bytes(2) },
+        { path: 'trip/day 2/c.jpg', data: bytes(3) },
+      ]);
+      const refs: string[] = [];
+      for (const file of trip.files) {
+        refs.push((await sources.remember(file)) ?? '');
+      }
+      const [a, b, c] = refs;
+      const again = await sources.remember(await trip.move());
+      if (!again) throw new Error('Not remembered.');
+      const moved = await sources.moved(a, again);
+      expect(Object.keys(moved).sort()).toEqual([b, c].sort());
+      expect(await read(await sources.open(moved[b]))).toEqual([2]);
+      expect(await read(await sources.open(moved[c]))).toEqual([3]);
+      expect(await sources.open(b)).toBe('missing');
+      // One still where it was says nothing of a folder that moved.
+      expect(await sources.moved(other, again)).toEqual({});
     });
 
     it('forgets', async () => {

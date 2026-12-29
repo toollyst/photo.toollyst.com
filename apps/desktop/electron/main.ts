@@ -276,6 +276,12 @@ function handleBridge() {
       photos.read(String(path), Number(at), Number(modified)),
   );
   handle(CHANNELS.photos.has, (_, path: string) => photos.has(String(path)));
+  handle(CHANNELS.photos.stamp, (_, path: string) =>
+    photos.stamp(String(path)),
+  );
+  handle(CHANNELS.photos.moved, (_, from: string, to: string) =>
+    photos.moved(String(from), String(to)),
+  );
   handle(CHANNELS.photos.forget, (_, path: string) =>
     photos.forget(String(path)),
   );

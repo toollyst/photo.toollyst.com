@@ -72,6 +72,7 @@ export const documents = (): DocumentFiles => {
     saveAs: (data, fileName) => kept.saveAs(data, fittedFileName(fileName)),
     save: (place, data) => kept.save(place, data),
     placeOf: (file) => kept.placeOf(file),
+    isAt: (place, ref) => kept.isAt(place, ref),
   };
 };
 /** Files the system asks the editor to open. */

@@ -26,6 +26,8 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
+import { movedRoots, type PhotoStamp } from '@photo/platform';
+
 import { type DesktopFiles, type DiskFile, PART } from '../src/bridge';
 
 export {
@@ -468,6 +470,41 @@ export function createPhotoKeeper(listFile: string) {
     },
     /** Whether it is still there. */
     has: async (path: string) => !!(await found(path)),
+    /** Which file is there now; null when it is gone or not remembered. */
+    async stamp(path: string): Promise<PhotoStamp | null> {
+      const full = await found(path);
+      const info = full && (await stat(full).catch(() => null));
+      return info
+        ? { size: info.size, modified: Math.trunc(info.mtimeMs) }
+        : null;
+    },
+    /**
+     * The remembered paths that are gone and have a file beside where the
+     * person found the one at `from` (`to`), each with that file's,
+     * remembered. Both were remembered from files the person gave: the
+     * window names no folder.
+     */
+    async moved(from: string, to: string): Promise<Record<string, string>> {
+      const paths = await load();
+      const [was, is] = [resolve(String(from)), resolve(String(to))];
+      const all: Record<string, string> = {};
+      const roots = paths.has(was) && paths.has(is) && movedRoots(was, is);
+      if (!roots) return all;
+      // One still there didn't move: its folder is where it was.
+      if (await found(was)) return all;
+      for (const path of [...paths]) {
+        const rest = path.slice(roots.from.length);
+        if (path === was || !path.startsWith(roots.from)) continue;
+        if (!/^[\\/]/.test(rest) || (await found(path))) continue;
+        const next = roots.to + rest;
+        const info = await stat(next).catch(() => null);
+        if (!info?.isFile()) continue;
+        paths.add(next);
+        all[path] = next;
+      }
+      if (Object.keys(all).length) await save(paths);
+      return all;
+    },
     async forget(path: string) {
       const paths = await load();
       if (paths.delete(resolve(String(path)))) await save(paths);
