@@ -137,13 +137,20 @@ async function openSwatches(files: File[]) {
 /** Opens project files (.toollyst) with their layers. Returns their photo ids. */
 async function openProjects(files: File[]): Promise<string[]> {
   const ids: string[] = [];
-  for (const file of files) {
+  for (const picked of files) {
+    // Read whole as the device has it: a browser reads a picked file from the
+    // disk as it goes, and nothing once a project is saved over it.
+    const place = documents().placeOf(picked);
+    const ref = await photoSources()
+      .remember(picked)
+      .catch(() => null);
+    const found = ref && !place ? await photoSources().open(ref) : null;
+    const file = found instanceof File ? found : picked;
     try {
-      const id = await openProject(file, { from: file });
+      const id = await openProject(file, { from: file, ref });
       // Its photo is inside the project file: the work finds it there.
-      setPhotoOrigin(id, { kind: 'file', file });
+      setPhotoOrigin(id, { kind: 'file', file, ref });
       // Saved again (⌘S) where it came from, when the device allows.
-      const place = documents().placeOf(file);
       if (place) rememberProjectPlace(id, place);
       ids.push(id);
     } catch (error) {

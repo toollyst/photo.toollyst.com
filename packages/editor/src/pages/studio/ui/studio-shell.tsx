@@ -23,7 +23,11 @@ import {
 } from '../../../features/send-feedback';
 import { importSwatches } from '../../../features/swatches';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
-import { startWorkSync } from '../../../features/works';
+import {
+  startWorkSync,
+  startWorksFollowing,
+  startWorksOver,
+} from '../../../features/works';
 import { useT } from '../../../shared/i18n';
 import { startKeymap } from '../../../shared/keymap';
 import { cn } from '../../../shared/lib/utils';
@@ -102,6 +106,8 @@ export function StudioShell({
   useEffect(() => startCloseGuard(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
+  useEffect(() => startWorksOver(), []);
+  useEffect(() => startWorksFollowing(), []);
 
   // Layers that waited on the network are drawn once it is back.
   useEffect(() => retryWhenOnline(), []);

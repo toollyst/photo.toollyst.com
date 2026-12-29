@@ -64,12 +64,10 @@ Object.assign(globalThis, {
 });
 
 const { registerPlatform } = await import('../../src/shared/platform');
-const { usePhotoStore, setPhotoOrigin, addAsset, assetBlob } = await import(
-  '../../src/entities/photo'
-);
-const { startWorkSync, workPending, flushWorks, resetWorkSync } = await import(
-  '../../src/features/works/model/sync'
-);
+const { usePhotoStore, setPhotoOrigin, setAssetOrigin, addAsset, assetBlob } =
+  await import('../../src/entities/photo');
+const { startWorkSync, workPending, worksWritten, flushWorks, resetWorkSync } =
+  await import('../../src/features/works/model/sync');
 const { changePhotoInfo } = await import(
   '../../src/features/works/model/library'
 );
@@ -117,6 +115,8 @@ const settings: Partial<Settings> = {
 
 const store = () => usePhotoStore.getState();
 
+/** The files the device finds again, by what it calls them. */
+let refs: Map<File, string>;
 let made: ReturnType<typeof memoryFiles>;
 let stop: () => void;
 
@@ -158,12 +158,13 @@ const kinds = (document: PhotoDocument | undefined) =>
 
 beforeEach(() => {
   made = memoryFiles();
+  refs = new Map();
   registerPlatform({
     files: made.store,
     settings,
     photos: {
       forget: async () => {},
-      remember: async () => null,
+      remember: async (file: File) => refs.get(file) ?? null,
       open: async () => 'missing',
       request: async () => false,
     },
@@ -216,7 +217,49 @@ describe('a work closed and opened again at once (RT-71)', () => {
   });
 });
 
+describe('a work whose picture is being made', () => {
+  it('keeps what is changed while a model works on it, and at once when the window goes', async () => {
+    await openCanvas('m1');
+    usePhotoStore.setState({ computing: { m1: true } });
+    addAdjust('m1');
+    // No longer than a few seconds, however long the model takes.
+    await vi.waitFor(
+      async () =>
+        expect(kinds(await keptDocument('m1'))).toEqual(['layer:adjust']),
+      { timeout: 6000, interval: 50 },
+    );
+    addAdjust('m1');
+    const asked = Date.now();
+    expect(await worksWritten()).toBe(true);
+    expect(Date.now() - asked).toBeLessThan(5000);
+    expect(kinds(await keptDocument('m1'))).toHaveLength(2);
+    usePhotoStore.setState({ computing: {} });
+  }, 15_000);
+});
+
 describe('a closed work’s pixels', () => {
+  it('refers to the file of a picture put on just before it closed, and copies nothing', async () => {
+    await openCanvas('w7');
+    const logo = new File(['a logo'], 'logo.png', { type: 'image/png' });
+    refs.set(logo, '/pictures/logo.png');
+    addAsset(logo, 'px-7');
+    setAssetOrigin('px-7', { file: logo, part: { kind: 'whole' } });
+    store().edit('w7', (now, others) =>
+      insertStep(now, {
+        toolId: 'layer:bitmap',
+        index: 0,
+        others,
+        values: { asset: 'px-7' },
+      }),
+    );
+    store().removePhoto('w7');
+    await saved('w7');
+    const { assets, linked } = await keptRecord('w7');
+    expect(assets).toEqual([]);
+    expect(linked['px-7']).toMatchObject({ ref: '/pictures/logo.png' });
+    expect(made.files.has('works/w7/assets/px-7')).toBe(false);
+  });
+
   it('keeps a font the photo came to hold just before it closed (RT-61)', async () => {
     await openCanvas('w4');
     addAsset(new Blob(['font bytes'], { type: 'font/ttf' }), 'font-4');

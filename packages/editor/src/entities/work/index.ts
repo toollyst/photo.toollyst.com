@@ -37,6 +37,11 @@ export {
   useKeywordListStore,
 } from './model/keywords';
 export {
+  type MovedPhotos,
+  photosMoved,
+  whenPhotosMoved,
+} from './model/moved';
+export {
   changeKeptPeople,
   loadPeople,
   usePeopleStore,

@@ -1,5 +1,5 @@
 import { readFontFilesWith, renderEngine } from '@photo/engine';
-import type { PhotoRef } from '@photo/platform';
+import type { PhotoRef, PhotoStamp } from '@photo/platform';
 
 import type { AssetPart } from '../../../shared/lib/asset-part';
 
@@ -18,12 +18,14 @@ const blobs = new Map<string, Blob>();
  * The person's file an asset's pixels came from, so its work reads them
  * there again instead of keeping a copy: the file as it came in, the part
  * of it the asset is, and the device's reference once remembered (null when
- * it can't find the file again, unset until asked).
+ * it can't find the file again, unset until asked). `now`: which file is
+ * there since a project was saved over the one it came in from.
  */
 export type AssetOrigin = {
   file: File;
   part: AssetPart;
   ref?: PhotoRef | null;
+  now?: PhotoStamp;
 };
 
 const origins = new Map<string, AssetOrigin>();
@@ -36,6 +38,14 @@ export function setAssetOrigin(id: string, origin: AssetOrigin) {
 /** The file an asset came from; null when none did (pasted, baked). */
 export const assetOrigin = (id: string): AssetOrigin | null =>
   origins.get(id) ?? null;
+
+/** Every asset here that came from a file of the person's. */
+export const assetOrigins = (): [string, AssetOrigin][] => [...origins];
+
+/** An asset's file no longer has it: its pixels are here alone. */
+export function forgetAssetOrigin(id: string) {
+  origins.delete(id);
+}
 
 /** Keeps pixels as an asset, under `id` when it has one already; `held`: what the render worker holds them by, when it just drew them. Returns the id. */
 export function addAsset(

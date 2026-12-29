@@ -58,6 +58,7 @@ export {
   removeMetadataPreset,
   saveMetadataPreset,
 } from './model/metadata-presets';
+export { startWorksFollowing } from './model/moved';
 export {
   changePhotoPeople,
   facePicture,
@@ -73,6 +74,7 @@ export {
 } from './model/people';
 export { forgetOpenPhotoRefs, forgetUnusedRefs } from './model/refs';
 export { useWorkSaving } from './model/save-state';
+export { startWorksOver } from './model/saved-over';
 export { editWorks } from './model/settings';
 export {
   autoStackPhotos,

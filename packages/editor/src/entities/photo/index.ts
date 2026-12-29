@@ -96,9 +96,17 @@ export {
   isProjectFile,
   NO_ROOM,
   PROJECT_EXTENSION,
+  projectName,
   unpackProject,
 } from './lib/project-format';
+export {
+  beforeSavedOver,
+  keepWorksOver,
+  type ProjectOver,
+  savedOver,
+} from './lib/project-over';
 export { isReference } from './lib/reference';
+export { refOf, stampOf } from './lib/remembered';
 export {
   documentPixels,
   followingProgress,
@@ -143,6 +151,7 @@ export {
   addAsset,
   assetBlob,
   assetOrigin,
+  assetOrigins,
   forgetAssets,
   holdAssets,
   keepEditAssets,

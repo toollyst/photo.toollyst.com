@@ -1233,7 +1233,6 @@ export {
   straightenWarp,
 } from './perspective-warp';
 export {
-  photosHeld,
   photosRead,
   retargetAssets,
   retargetPhotos,

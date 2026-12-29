@@ -216,6 +216,9 @@ export const editorHome: Messages = {
   'Open together': '함께 열기',
   '1 photo isn’t where it was': '사진 1장이 제자리에 없습니다',
   '{count} photos aren’t where they were': '사진 {count}장이 제자리에 없습니다',
+  '1 more photo found': '사진 1장을 더 찾았습니다',
+  '{count} more photos found': '사진 {count}장을 더 찾았습니다',
+  'They were in the folder that moved.': '옮겨진 폴더에 함께 있던 사진입니다.',
   'Open each on its own to find its file.':
     '하나씩 열면 파일을 다시 찾을 수 있습니다.',
   'Couldn’t remove {count} photos from Recent':

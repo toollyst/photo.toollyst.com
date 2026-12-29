@@ -1,5 +1,5 @@
 import type { FileMetadata, Merged } from '@photo/doc';
-import type { PhotoRef } from '@photo/platform';
+import type { PhotoRef, PhotoStamp } from '@photo/platform';
 
 import { fileMetadata } from '../../../shared/lib/file-metadata';
 
@@ -11,7 +11,8 @@ import { fileMetadata } from '../../../shared/lib/file-metadata';
  *   is the device's reference to it once remembered, null when the device
  *   can't find it again (a pasted picture), unset until asked.
  *   `inProject`: one of the other photos a project file carries (the
- *   photos its layers read), by its id in the file.
+ *   photos its layers read), by its id in the file. `now`: which file is
+ *   there since a project was saved over the one it was opened from.
  * - `canvas`: made by the app, so made again: a blank canvas of one color
  *   (`background`), or clear (null) as drawings and Photoshop files open.
  * - `made`: pixels the app made that no file has (several shots merged),
@@ -20,7 +21,13 @@ import { fileMetadata } from '../../../shared/lib/file-metadata';
  *   `file`: what the file of the shot it is most of says about itself.
  */
 export type PhotoOrigin =
-  | { kind: 'file'; file: File; ref?: PhotoRef | null; inProject?: string }
+  | {
+      kind: 'file';
+      file: File;
+      ref?: PhotoRef | null;
+      inProject?: string;
+      now?: PhotoStamp;
+    }
   | { kind: 'canvas'; background: string | null }
   | {
       kind: 'made';

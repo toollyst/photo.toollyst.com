@@ -16,12 +16,17 @@ import {
 } from '@photo/doc';
 import { areaAssets, renderEngine } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import type { DocumentPlace } from '@photo/platform';
+import type { DocumentPlace, PhotoRef } from '@photo/platform';
 
 import { fileWithoutPlace } from '../../../shared/lib/file-place';
 import { answersOf, openWithAnswers } from '../model/answers';
-import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
-import { setPhotoOrigin } from '../model/origins';
+import {
+  addAsset,
+  assetBlob,
+  assetOrigin,
+  setAssetOrigin,
+} from '../model/assets';
+import { photoOrigin, setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import type { FirstLook, Photo } from '../model/types';
 import { createPhoto } from './create-photo';
@@ -32,6 +37,8 @@ import {
   projectName,
   unpackProject,
 } from './project-format';
+import type { ProjectOver } from './project-over';
+import { refOf } from './remembered';
 
 /** Where each open photo's project file was saved or opened, for ⌘S. */
 const places = new Map<string, DocumentPlace>();
@@ -125,12 +132,27 @@ const readBy = (photo: Photo) =>
  * AI the person keeps it from) nothing in it says where they were taken.
  * What models drew for the layers goes in too, so it opens as it is here;
  * with `answers` false (for an agent, which is handed no more than 20 MB)
- * it doesn't, and is drawn again when it opens.
+ * it doesn't, and is drawn again when it opens. Saved over a file
+ * (`isOver`), what came from that one keeps its name in it, so whatever
+ * else refers to it there still finds it (`over`).
  */
 export async function projectFile(
   photoId: string,
-  { place = true, answers = true }: { place?: boolean; answers?: boolean } = {},
-): Promise<{ blob: Blob; name: string; missing: string[] }> {
+  {
+    place = true,
+    answers = true,
+    isOver = () => false,
+  }: {
+    place?: boolean;
+    answers?: boolean;
+    isOver?: (ref: PhotoRef) => boolean;
+  } = {},
+): Promise<{
+  blob: Blob;
+  name: string;
+  missing: string[];
+  over: ProjectOver;
+}> {
   const { photos } = usePhotoStore.getState();
   const photo = photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
@@ -160,19 +182,103 @@ export async function projectFile(
       else for (const name of assetNames(each, id)) missing.add(name);
     }
   }
+  const names = await namesOver(photoId, [...others.keys()], assets, isOver);
+  const named = async (each: Photo) =>
+    renamedIn(await projectPhoto(each, place), names);
   const otherPhotos = await Promise.all(
     [...others].map(
-      async ([id, other]) => [id, await projectPhoto(other, place)] as const,
+      async ([id, other]) =>
+        [names.photos.get(id) ?? id, await named(other)] as const,
     ),
   );
   const blob = await packProject({
-    ...(await projectPhoto(photo, place)),
+    ...(await named(photo)),
     id: photoId,
-    assets,
+    assets: new Map(
+      [...assets].map(([id, each]) => [names.assets.get(id) ?? id, each]),
+    ),
     ...(answers ? { drawn: await drawnFor([photo, ...others.values()]) } : {}),
     ...(otherPhotos.length ? { photos: Object.fromEntries(otherPhotos) } : {}),
   });
-  return { blob, name: projectName(photo.name), missing: [...missing] };
+  return {
+    blob,
+    name: projectName(photo.name),
+    missing: [...missing],
+    over: { isOver, photoId, ...names },
+  };
+}
+
+/** Whether what came from there came from the file saved over. */
+const isFrom = async (
+  origin: Parameters<typeof refOf>[0],
+  isOver: (ref: PhotoRef) => boolean,
+) => {
+  const ref = await refOf(origin);
+  return !!ref && isOver(ref);
+};
+
+/**
+ * What a project calls the photos and assets it carries: as the file it is
+ * saved over called them, else as they are called here.
+ */
+async function namesOver(
+  photoId: string,
+  others: readonly string[],
+  assets: ReadonlyMap<string, Blob>,
+  isOver: (ref: PhotoRef) => boolean,
+): Promise<Pick<ProjectOver, 'isIts' | 'photos' | 'assets'>> {
+  const own = photoOrigin(photoId);
+  const photos = new Map<string, string>();
+  const taken = new Set([photoId, ...others]);
+  for (const id of others) {
+    const from = photoOrigin(id);
+    const was = from?.kind === 'file' && from.inProject;
+    const isIts = was && !taken.has(was) && (await isFrom(from, isOver));
+    photos.set(id, isIts ? was : id);
+    if (isIts) taken.add(was);
+  }
+  const named = new Map<string, string>();
+  const used = new Set(assets.keys());
+  for (const id of assets.keys()) {
+    const from = assetOrigin(id);
+    const was = from?.part.kind === 'project' && from.part.id;
+    const isIts = was && !used.has(was) && (await isFrom(from, isOver));
+    named.set(id, isIts ? was : id);
+    if (isIts) used.add(was);
+  }
+  return {
+    isIts:
+      own?.kind === 'file' && !own.inProject && (await isFrom(own, isOver)),
+    photos,
+    assets: named,
+  };
+}
+
+/** A photo as the project has it, naming the others and its assets as the file does. */
+function renamedIn(
+  photo: ProjectPhoto,
+  names: Pick<ProjectOver, 'photos' | 'assets'>,
+): ProjectPhoto {
+  const changed = (all: ReadonlyMap<string, string>) =>
+    Object.fromEntries([...all].filter(([id, name]) => id !== name));
+  const photos = changed(names.photos);
+  const assets = changed(names.assets);
+  let { document, snapshots } = photo;
+  if (Object.keys(assets).length) {
+    ({ document, snapshots } = retargetAssets({ document, snapshots }, assets));
+  }
+  if (Object.keys(photos).length) {
+    document = retargetPhotos(document, photos);
+    snapshots &&= mapSnapshotSteps(snapshots, (step) =>
+      retargetStep(step, photos),
+    );
+  }
+  return {
+    ...photo,
+    document,
+    snapshots,
+    answers: photo.answers && retargetAnswers(photo.answers, photos),
+  };
 }
 
 /** Whether two files hold the same bytes. */
@@ -190,11 +296,15 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
  * Returns the photo's id; throws saying why when the file doesn't open.
  * `firstLook` shows until its layers are calculated. `from`: the person's
  * file it is, where its work (and the other photos' works) find the
- * layers' pixels and pictures again.
+ * layers' pixels and pictures again (`ref`, once the device was asked).
  */
 export async function openProject(
   file: Blob,
-  { firstLook, from }: { firstLook?: FirstLook; from?: File } = {},
+  {
+    firstLook,
+    from,
+    ref,
+  }: { firstLook?: FirstLook; from?: File; ref?: PhotoRef | null } = {},
 ): Promise<string> {
   const project = await unpackProject(file, await roomForFiles());
   // The pixels first: the layers draw them as soon as the photo runs. An id
@@ -208,7 +318,7 @@ export async function openProject(
     if (own !== id) renamed[id] = own;
     addAsset(blob, own);
     if (from)
-      setAssetOrigin(own, { file: from, part: { kind: 'project', id } });
+      setAssetOrigin(own, { file: from, ref, part: { kind: 'project', id } });
   }
   // Each photo opens under an id of its own; the layers read them by it.
   const opened: [string, ProjectPhoto, Photo][] = [];
@@ -265,7 +375,7 @@ export async function openProject(
   }
   if (from) {
     for (const [id, , made] of opened) {
-      setPhotoOrigin(made.id, { kind: 'file', file: from, inProject: id });
+      setPhotoOrigin(made.id, { kind: 'file', file: from, ref, inProject: id });
     }
   }
   usePhotoStore.getState().addPhotos(

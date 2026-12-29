@@ -1,8 +1,14 @@
+import type { DocumentPlace } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
+  beforeSavedOver,
+  type ProjectOver,
   projectFile,
+  projectName,
   projectPlace,
   rememberProjectPlace,
+  savedOver,
+  usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
@@ -19,12 +25,26 @@ export async function saveProject(
   { as = false }: { as?: boolean } = {},
 ): Promise<boolean> {
   try {
-    const { blob, name, missing } = await projectFile(photoId);
+    const photo = usePhotoStore.getState().photos[photoId];
+    if (!photo) return false;
+    let missing: string[] = [];
+    let over: ProjectOver | null = null;
+    // Made once it is known where it goes: what it is saved over is read first.
+    const make = async (there: DocumentPlace) => {
+      const made = await projectFile(photoId, {
+        isOver: (ref) => documents().isAt(there, ref),
+      });
+      ({ missing, over } = made);
+      await beforeSavedOver(made.over);
+      return made.blob;
+    };
     const before = as ? null : projectPlace(photoId);
-    const place = before ?? (await documents().saveAs(blob, name));
+    const place =
+      before ?? (await documents().saveAs(make, projectName(photo.name)));
     if (!place) return false;
-    if (before) await documents().save(before, blob);
+    if (before) await documents().save(before, await make(before));
     else rememberProjectPlace(photoId, place);
+    if (over) await savedOver(over);
     toast.add(
       missing.length
         ? {

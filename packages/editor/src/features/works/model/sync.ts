@@ -18,6 +18,7 @@ import { sameData } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
+  type AssetOrigin,
   answersOf,
   assetBlob,
   assetOrigin,
@@ -30,6 +31,8 @@ import {
   type Photo,
   type PhotoOrigin,
   photoOrigin,
+  refOf,
+  stampOf,
   usePhotoStore,
 } from '../../../entities/photo';
 import {
@@ -53,7 +56,6 @@ import {
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import type { ImageAsset } from '../../../shared/lib/image';
-import { photoSources } from '../../../shared/platform';
 import { answersPending, keepAnswers } from './answers';
 import { forgetUnusedRefs, photoRefs } from './refs';
 import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
@@ -68,6 +70,8 @@ import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
  */
 
 const FLUSH_DELAY_MS = 600;
+/** How long edits wait for the picture they make, before they are kept with the last one: a model may work on it for minutes. */
+const PICTURE_WAIT_MS = 3000;
 
 /** What a work was last written from. */
 type Written = {
@@ -92,9 +96,17 @@ type Closed = {
 
 const written = new Map<string, Written>();
 const dirty = new Set<string>();
+/** Since when each of them waits for its picture. */
+const awaiting = new Map<string, number>();
+/** Those kept without the picture they are making. */
+const unseen = new Set<string>();
 const closed = new Map<string, Closed>();
 /** Pixels a layer draws, kept from when they first appeared until written. */
 const pendingAssets = new Map<string, Blob>();
+/** The person's files those came from: closing a photo forgets them, and its work refers to them. */
+const pendingOrigins = new Map<string, AssetOrigin>();
+/** Pixels whose file no longer has them (a project was saved over it): kept with whoever draws them. */
+const unlinked = new Set<string>();
 /** Works being forgotten: never saved again. */
 const forgotten = new Set<string>();
 /** The agent whose edits came last on a photo, by photo id. */
@@ -112,40 +124,25 @@ const sameSource = (a: WorkSource, b: WorkSource) =>
   a.size === b.size &&
   a.modified === b.modified;
 
-/** The device's reference to each of the person's files, asked once per file. */
-const refs = new WeakMap<File, Promise<string | null>>();
-
-const rememberFile = (file: File) => {
-  let ref = refs.get(file);
-  if (!ref) {
-    ref = photoSources()
-      .remember(file)
-      .catch(() => null);
-    refs.set(file, ref);
-  }
-  return ref;
-};
-
 /** Where an asset's pixels are found again; null when no file of the person's has them. */
 export async function linkOf(id: string): Promise<AssetLink | null> {
-  const origin = assetOrigin(id);
+  const origin = assetOrigin(id) ?? pendingOrigins.get(id);
   if (!origin) return null;
-  if (origin.ref === undefined) origin.ref = await rememberFile(origin.file);
-  if (!origin.ref) return null;
+  const ref = await refOf(origin);
+  if (!ref) return null;
   const { file } = origin;
   return {
-    ref: origin.ref,
+    ref,
     name: file.name,
     type: file.type,
-    size: file.size,
-    modified: file.lastModified || null,
+    ...stampOf(origin),
     part: origin.part,
   };
 }
 
-function schedule(delay = FLUSH_DELAY_MS) {
+function schedule(delay = FLUSH_DELAY_MS, now = false) {
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => void flush(), delay);
+  timer = setTimeout(() => void flush(now), delay);
 }
 
 /** The assets a photo's layers, channels and snapshots draw. */
@@ -158,9 +155,12 @@ const drawnBy = (photo: Photo) => [
 
 /** Keeps the pixels a photo's layers draw, before closing can let them go. */
 function captureAssets(photo: Photo) {
-  const kept = written.get(photo.id)?.record.assets ?? [];
+  const record = written.get(photo.id)?.record;
   for (const id of drawnBy(photo)) {
-    if (kept.includes(id) || pendingAssets.has(id)) continue;
+    if (record?.assets.includes(id) || record?.linked[id]) continue;
+    const origin = assetOrigin(id);
+    if (origin) pendingOrigins.set(id, origin);
+    if (pendingAssets.has(id)) continue;
     const blob = assetBlob(id);
     if (blob) pendingAssets.set(id, blob);
   }
@@ -180,18 +180,13 @@ async function sourceOf(
     return { kind, asset, merged };
   }
   if (origin?.kind === 'file') {
-    if (origin.ref === undefined) {
-      // Asked once per photo; the same object answers next time.
-      origin.ref = await rememberFile(origin.file);
-    }
     const { file } = origin;
     return {
       kind: 'file',
-      ref: origin.ref,
+      ref: await refOf(origin),
       name: file.name || photo.name,
       type: file.type,
-      size: file.size,
-      modified: file.lastModified || null,
+      ...stampOf(origin),
       ...(isProjectFile(file) ? { project: true } : {}),
       ...(isProjectFile(file) && origin.inProject
         ? { inProject: origin.inProject }
@@ -264,7 +259,12 @@ async function saveWork(
     used: own ? [own, ...drawn] : drawn,
     linkOf: (id) => links.get(id) ?? null,
     has: (id) => blobOf(id) !== null,
-    before,
+    before: before && {
+      ...before,
+      linked: Object.fromEntries(
+        Object.entries(before.linked).filter(([id]) => !unlinked.has(id)),
+      ),
+    },
   });
   const assets = new Map<string, Blob>();
   for (const id of used) {
@@ -323,6 +323,7 @@ async function saveWork(
   // Written, or read from its file from now on: nothing more to hold.
   for (const id of [...assets.keys(), ...Object.keys(linked)]) {
     pendingAssets.delete(id);
+    pendingOrigins.delete(id);
   }
   // The photo picked anew, a picture gone: what nothing refers to any more.
   if (before) {
@@ -422,8 +423,9 @@ function saveClosed(id: string) {
   }, tellNotSaved);
 }
 
-async function flush() {
-  if (flushing) return schedule();
+/** Writes what waits; `now`: without the pictures being made. */
+async function flush(now = false) {
+  if (flushing) return schedule(now ? 0 : undefined, now);
   flushing = true;
   let waiting = false;
   try {
@@ -442,10 +444,17 @@ async function flush() {
       }
       // The result comes first: the thumbnail shows it. A long layer at work
       // is not waited for: the edits are kept now, with the last picture.
-      if (!gone && computing[id] && !progress[id]) {
-        waiting = true;
-        continue;
+      if (!gone && !now && computing[id] && !progress[id]) {
+        const since = awaiting.get(id) ?? Date.now();
+        awaiting.set(id, since);
+        if (Date.now() - since < PICTURE_WAIT_MS) {
+          waiting = true;
+          continue;
+        }
       }
+      awaiting.delete(id);
+      if (!gone && computing[id]) unseen.add(id);
+      else unseen.delete(id);
       dirty.delete(id);
       if (!gone) setWorkSaving(id, 'saving');
       try {
@@ -545,7 +554,7 @@ export function startWorkSync(): () => void {
   });
   // Leaving: what waits is written now.
   const leave = () => {
-    if (document.visibilityState === 'hidden' && dirty.size) schedule(0);
+    if (document.visibilityState === 'hidden' && dirty.size) schedule(0, true);
   };
   document.addEventListener('visibilitychange', leave);
   // Photos already open count too.
@@ -637,7 +646,7 @@ export function workPending(photoId: string): boolean {
 
 /** Writes what waits now, as when the window is about to go. */
 export function flushWorks() {
-  if (dirty.size) schedule(0);
+  if (dirty.size) schedule(0, true);
 }
 
 /**
@@ -647,7 +656,14 @@ export function flushWorks() {
 export async function worksWritten(within = 10_000): Promise<boolean> {
   flushWorks();
   const until = Date.now() + within;
+  const pictures = Date.now() + Math.min(within, PICTURE_WAIT_MS);
+  /** Whether a picture may still come for a thumbnail: then its work is written again. */
+  const isMaking = () => {
+    const { computing, progress } = usePhotoStore.getState();
+    return [...unseen].some((id) => computing[id] && !progress[id]);
+  };
   const waiting = () =>
+    (Date.now() < pictures && isMaking()) ||
     Object.keys(usePhotoStore.getState().photos).some(workPending) ||
     closed.size > 0 ||
     // What was said of a photo on Home, an import's last.
@@ -666,6 +682,9 @@ export function resetWorkSync() {
   dirty.clear();
   closed.clear();
   pendingAssets.clear();
+  pendingOrigins.clear();
+  awaiting.clear();
+  unseen.clear();
 }
 
 /**
@@ -699,6 +718,36 @@ export function rewriteWork(
     return true;
   });
 }
+
+/** Pixels of open photos that no file has any more: their works keep them. */
+export function keepUnlinked(ids: readonly string[]) {
+  for (const id of ids) unlinked.add(id);
+  saveOpenWorks();
+}
+
+/**
+ * Changes a kept work's record in its turn, with pixels it is to keep from
+ * now on; null leaves it. One that is open is left to its own saving.
+ */
+export const rewriteClosedRecord = (
+  id: string,
+  change: (
+    record: WorkRecord,
+  ) => Promise<{ record: WorkRecord; assets?: Map<string, Blob> } | null>,
+): Promise<void> =>
+  inTurn(id, async () => {
+    if (usePhotoStore.getState().photos[id]) return;
+    await writeClosed(id);
+    const last = written.get(id);
+    const before = last?.record ?? (await readWorkRecordOf(id));
+    if (!before || forgotten.has(id)) return;
+    const made = await change(before);
+    if (!made) return;
+    const { record, assets = new Map() } = made;
+    await writeWork({ record, assets, kept: before.assets });
+    if (last) written.set(id, { ...last, record });
+    putWork(record);
+  });
 
 /** A photo that closed and isn't written yet: written now, as it was. */
 async function writeClosed(id: string) {

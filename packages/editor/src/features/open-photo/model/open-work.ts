@@ -3,7 +3,6 @@ import {
   documentAssets,
   jobsOf,
   layersDigest,
-  photosHeld,
   photosRead,
   readDocument,
   type SavedDocument,
@@ -25,16 +24,20 @@ import {
   openWithAnswers,
   type Photo,
   type PhotoOrigin,
+  refOf,
   roomForFiles,
   setAssetOrigin,
   setPhotoOrigin,
+  stampOf,
   unpackProject,
   usePhotoStore,
 } from '../../../entities/photo';
 import {
   type AssetLink,
   inWorkTurn,
+  type MovedPhotos,
   madeAsset,
+  photosMoved,
   readWorkAnswer,
   readWorkAsset,
   readWorkDocument,
@@ -45,6 +48,7 @@ import {
   type WorkSource,
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
+import { eachOf } from '../../../shared/lib/each-of';
 import { shortenMiddle } from '../../../shared/lib/format';
 import {
   isAvif,
@@ -89,6 +93,7 @@ export type MissingFile = {
  * the first is asked now); `finish` opens the work with what was found.
  */
 export type WaitingWork = {
+  id: string;
   name: string;
   missing: MissingFile[];
   found: Map<string, Found>;
@@ -123,6 +128,16 @@ const typed = (file: File, record: WorkRecord) =>
 /** Which of the other photos in its project file the work's photo is, if one. */
 const inProjectOf = (record: WorkRecord) =>
   record.source.kind === 'file' ? record.source.inProject : undefined;
+
+/** Where the work's photo came from: that file, or a photo in it. */
+const originIn = (
+  record: WorkRecord,
+  file: File,
+  ref?: string | null,
+): PhotoOrigin => {
+  const inProject = inProjectOf(record);
+  return { kind: 'file', file, ref, ...(inProject ? { inProject } : {}) };
+};
 
 /**
  * What a converted picture's file was: its own size when the conversion
@@ -226,12 +241,16 @@ function tellDifferences(
  */
 const isSameFile = (
   was: Pick<AssetLink, 'size' | 'modified'> & { ref: string | null },
-  { file, ref }: Pick<AssetOrigin, 'file' | 'ref'>,
-) =>
-  !!ref &&
-  ref === was.ref &&
-  file.size === was.size &&
-  (file.lastModified || null) === was.modified;
+  origin: Pick<AssetOrigin, 'file' | 'ref' | 'now'>,
+) => {
+  const { size, modified } = stampOf(origin);
+  return (
+    !!origin.ref &&
+    origin.ref === was.ref &&
+    size === was.size &&
+    modified === was.modified
+  );
+};
 
 /**
  * Whether the photo is on the very files the work's settings were last on:
@@ -416,31 +435,44 @@ async function foundPhoto(id: string): Promise<Photo | null> {
   if (!(kept instanceof File)) return null;
   const file = typed(kept, record);
   const picture = await pictureOf(file, inProjectOf(record));
-  const origin: PhotoOrigin = { kind: 'file', file, ref: source.ref };
+  const origin = originIn(record, file, source.ref);
   return photoOf(record, picture, origin, found, { quiet: true });
 }
 
 /**
- * The photos a work's Match color layers take their colors from, or its
- * strokes were copied from, and those they read in turn, that aren't open:
- * their works opened with it, so it is as it was. Each once, whichever reads which; one that
- * can't be found is left out, and the layer says so.
+ * The photos a work's layers read (one put on it, those of a collage, what
+ * its colors match), and those they read in turn, that aren't open: their
+ * works opened with it, so it is as it was. Each once, whichever reads
+ * which, after those it reads itself; one that can't be found is left
+ * out, and the layer says so.
  */
 async function referencesOf(id: string): Promise<Photo[]> {
   const document = readDocument(await readWorkDocument(id));
-  const queue = photosHeld(document.steps);
   const seen = new Set([id]);
-  const references: Photo[] = [];
-  while (queue.length) {
-    const next = queue.shift() as string;
-    if (seen.has(next)) continue;
-    seen.add(next);
-    const here = usePhotoStore.getState().photos[next];
-    const photo = here ?? (await foundPhoto(next).catch(() => null));
-    if (!photo) continue;
-    if (!here) references.push(photo);
-    queue.push(...photosRead(photo.steps));
+  const found = new Map<string, Photo>();
+  let next = photosRead(document.steps);
+  while (next.length) {
+    const asked = next.filter((each) => !seen.has(each));
+    next = [];
+    for (const each of asked) seen.add(each);
+    await eachOf(asked, 4, async (each) => {
+      const here = usePhotoStore.getState().photos[each];
+      const photo = here ?? (await foundPhoto(each).catch(() => null));
+      if (!photo) return;
+      if (!here) found.set(each, photo);
+      next.push(...photosRead(photo.steps));
+    });
   }
+  // Each after what it reads itself, as they are drawn.
+  const references: Photo[] = [];
+  const put = (each: string) => {
+    const photo = found.get(each);
+    if (!photo) return;
+    found.delete(each);
+    photosRead(photo.steps).forEach(put);
+    references.push(photo);
+  };
+  for (const each of [...found.keys()]) put(each);
   return references;
 }
 
@@ -463,8 +495,7 @@ async function madeClosed(id: string): Promise<Closed | null> {
     return null;
   }
   const references = await referencesOf(id).catch(() => []);
-  // Each after what it reads itself.
-  for (const each of references.toReversed()) {
+  for (const each of references) {
     if (!each.steps.length) continue;
     void renderEngine
       .run(each.id, jobsOf(each), { onStep: () => {}, onOutput: () => {} })
@@ -572,6 +603,7 @@ async function openOn(
   }
   usePickAgainStore.setState({
     waiting: {
+      id: record.id,
       name: record.name,
       missing,
       found,
@@ -713,7 +745,7 @@ export async function openWork(
       const opening = await openOn(
         record,
         await pictureOf(file, inProjectOf(record)),
-        { kind: 'file', file, ref: source.ref },
+        originIn(record, file, source.ref),
         { ask, behind },
       );
       if ('opened' in opening) {
@@ -782,10 +814,7 @@ async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
     const opening = await openOn(
       record,
       await pictureOf(file, inProjectOf(record)),
-      {
-        kind: 'file',
-        file,
-      },
+      originIn(record, file),
     );
     if ('opened' in opening) {
       const photo = usePhotoStore.getState().photos[opening.opened];
@@ -802,7 +831,40 @@ export async function pickWorkPhoto(id: string): Promise<WorkOpening | null> {
   const [file] = await pickPhotoFiles({ multiple: false });
   if (!file) return null;
   usePickAgainStore.setState({ work: null });
+  const record = await inWorkTurn(id, () => readWorkRecordOf(id));
+  if (record?.source.kind === 'file') {
+    await findBeside(id, record.source.ref, file);
+  }
   return openWorkOn(id, file);
+}
+
+/**
+ * The person found a file again (`file`, `was` before): the photos gone
+ * from beside where it was, that are beside it now, are found too, and
+ * they are told how many. Each one that moved, by its old reference.
+ */
+async function findBeside(
+  id: string,
+  was: string | null,
+  file: File,
+): Promise<MovedPhotos> {
+  const to = await refOf({ file });
+  if (!was || !to) return {};
+  const moved: MovedPhotos = await photoSources()
+    .moved(was, to)
+    .catch(() => ({}));
+  if (!Object.keys(moved).length) return moved;
+  const count = await photosMoved(moved, id);
+  if (!count) return moved;
+  toast.add({
+    type: 'success',
+    title:
+      count === 1
+        ? translate('1 more photo found')
+        : translate('{count} more photos found', { count }),
+    description: translate('They were in the folder that moved.'),
+  });
+  return moved;
 }
 
 /** The waiting work goes on to its next missing file, or opens. */
@@ -834,7 +896,25 @@ export async function findWaitingFile(): Promise<boolean | null> {
     if (blob)
       waiting.found.set(id, { blob, origin: { file, part: link.part } });
   }
-  await next(waiting, rest);
+  // Others it asks for may have moved with that one.
+  const moved = await findBeside(waiting.id, asked.links[0][1].ref, file);
+  const left: MissingFile[] = [];
+  for (const each of rest) {
+    const ref = moved[each.links[0][1].ref];
+    const there = ref ? await fileAt(ref).catch(() => null) : null;
+    const parts =
+      there && (await readLinkedParts(there, each.links).catch(() => null));
+    if (!there || !parts || parts.size < each.links.length) {
+      left.push(each);
+      continue;
+    }
+    for (const [id, { part }] of each.links) {
+      const blob = parts.get(id);
+      if (blob)
+        waiting.found.set(id, { blob, origin: { file: there, part, ref } });
+    }
+  }
+  await next(waiting, left);
   return true;
 }
 
