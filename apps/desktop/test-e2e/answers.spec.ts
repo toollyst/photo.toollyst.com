@@ -278,6 +278,155 @@ test('the app started again, and another computer with the project file, run no 
   await last.close();
 });
 
+/** Saves the photo shown as a project at `path`, by Export; done once the app says so. */
+async function saveProjectAt(
+  app: ElectronApplication,
+  page: Page,
+  path: string,
+) {
+  await answerDialogs(app, { open: null, save: path });
+  await page.getByRole('button', { name: 'Export' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('radio', { name: /^Project/ }).click();
+  await panel.getByRole('button', { name: 'Save…' }).click();
+  const saved = page
+    .locator('[data-slot="toast"]')
+    .filter({ hasText: 'Project saved' });
+  await expect(saved).toBeVisible({ timeout: 30_000 });
+  await expect(saved).toHaveCount(0, { timeout: 20_000 });
+}
+
+/** The photos on the app by name, as an agent is told them. */
+async function idsOf(agent: Awaited<ReturnType<typeof agentOn>>) {
+  const { data } = await agent.call('list_photos', {});
+  const photos = data.photos as { photoId: string; name: string }[];
+  return Object.fromEntries(photos.map(({ name, photoId }) => [name, photoId]));
+}
+
+/** The id of the photo's one layer of a kind. */
+async function layerOf(
+  agent: Awaited<ReturnType<typeof agentOn>>,
+  toolId: string,
+): Promise<string> {
+  const { data } = await agent.call('get_photo', { photoId: null });
+  const found: string[] = [];
+  const look = (value: unknown) => {
+    if (!value || typeof value !== 'object') return;
+    const { stepId, id, toolId: kind } = value as Record<string, unknown>;
+    if (kind === toolId) found.push(String(stepId ?? id));
+    Object.values(value).forEach(look);
+  };
+  look(data);
+  if (found.length !== 1) throw new Error(JSON.stringify(data));
+  return found[0];
+}
+
+/** Until what was changed is written: the work's document says so. */
+const isKept = (dataFolder: string, name: string, has: string) =>
+  expect
+    .poll(() => workOf(dataFolder, name)?.read('document.json') ?? '', {
+      timeout: 20_000,
+    })
+    .toContain(has);
+
+for (const by of ['the system', 'the page’s picker'] as const) {
+  test(`a project opened by ${by} and saved over itself: all that came from it opens as it was, with no model`, async ({
+    launch,
+    dataFolder,
+  }) => {
+    test.setTimeout(240_000);
+    const project = join(tempFolder('photo-project-'), 'red.toollyst');
+    const here = tempFolder('photo-desktop-made-');
+    keepModels(here);
+    const first = await launch({ dataFolder: here });
+    await standIn(first.app);
+    // A photo on it, itself with a layer; a thing cut out; pixels the app made.
+    await openPhotos(first.page, [
+      solidPhoto('logo.png', 90, 60, [30, 60, 200]),
+      solidPhoto('red.png', 600, 400, RED),
+    ]);
+    const made = await agentOn(first.page);
+    const ids = await idsOf(made);
+    await made.call('add_layer', {
+      photoId: ids['logo.png'],
+      toolId: 'layer:adjust',
+      values: { exposure: 20 },
+      layerId: null,
+    });
+    await made.add('layer:image', {
+      photos: [ids['logo.png']],
+      placement: { x: 25, y: 70, width: 30, height: 30, rotation: 0 },
+    });
+    await made.add('layer:adjust', { exposure: 12, mask: 'subject' });
+    await made.add('layer:shape', { fill: '#208040' });
+    await made.call('layer', {
+      photoId: null,
+      action: 'rasterize',
+      id: await layerOf(made, 'layer:shape'),
+    });
+    await idle(first.page);
+    await saveProjectAt(first.app, first.page, project);
+    await made.close();
+    await quit(first.app);
+
+    // Another computer, without the models.
+    const second = await launch(
+      by === 'the system' ? { files: [project] } : {},
+    );
+    const run = await standIn(second.app);
+    if (by !== 'the system') {
+      const [chooser] = await Promise.all([
+        second.page.waitForEvent('filechooser'),
+        second.page.getByRole('button', { name: /^Open a photo/ }).click(),
+      ]);
+      await chooser.setFiles(project);
+    }
+    await expect(photoName(second.page)).toHaveText('red.png');
+    await idle(second.page);
+    const agent = await agentOn(second.page);
+    // A copy draws the same pixels, and goes on when the photo drops them.
+    const opened = await idsOf(agent);
+    await agent.call('duplicate_photo', { photoId: opened['red.png'] });
+    const copy = await agent.file();
+    await agent.call('show', { what: 'photo', photoId: opened['red.png'] });
+    const pixels = await layerOf(agent, 'layer:bitmap');
+    await agent.call('remove', { photoId: null, id: pixels });
+    await agent.add('layer:adjust', { contrast: 7 });
+    await idle(second.page);
+    await saveProjectAt(second.app, second.page, project);
+    // Still at hand: changed on, and saved there once more.
+    await agent.add('layer:adjust', { contrast: 9 });
+    await idle(second.page);
+    await saveProjectAt(second.app, second.page, project);
+    const before = await agent.file();
+    await isKept(dataFolder, 'red.png', '"contrast":9');
+    expect(run).toEqual({ ran: [], asked: [] });
+    await agent.close();
+    await quit(second.app);
+
+    const third = await launch();
+    const again = await standIn(third.app);
+    await openFromRecent(third.page, 'red.png');
+    await idle(third.page);
+    await expect(third.page.locator('[data-slot="toast"]')).toHaveCount(0);
+    const last = await agentOn(third.page);
+    expect(await last.file()).toBe(before);
+    // The photo on it is one of the file's, not the file's own.
+    const home = third.page.getByRole('button', { name: 'Toollyst Photo' });
+    await home.click();
+    await openFromRecent(third.page, 'logo.png');
+    await idle(third.page);
+    const { data: logo } = await last.call('get_photo', { photoId: null });
+    expect(logo).toMatchObject({ width: 90, height: 60 });
+    await home.click();
+    await openFromRecent(third.page, 'red copy.png');
+    await idle(third.page);
+    expect(await last.file()).toBe(copy);
+    expect(again).toEqual({ ran: [], asked: [] });
+    await last.close();
+  });
+}
+
 /** Tasks of the window of more than 50 ms (what a browser calls long), as `at` (ms since 1970) and `ms`. */
 type Long = { at: number; ms: number };
 

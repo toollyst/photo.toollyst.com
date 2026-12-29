@@ -209,7 +209,9 @@ test.describe('PDF', () => {
     ]);
   });
 
-  test('a PDF drops the page of a photo that is closed', async ({ page }) => {
+  test('a PDF keeps the page of a photo that is closed: it is read still, out of sight', async ({
+    page,
+  }) => {
     await start(page);
     const one = await openImage(page, photo('one.png'));
     const two = await openImage(page, photo('two.png'));
@@ -217,7 +219,7 @@ test.describe('PDF', () => {
     expect(await pdfValues(page, one)).toEqual({ photos: [two] });
     await call(page, 'close_photo', { photoId: two });
     const pdf = await exported(page, { photoId: one });
-    expect(mediaBoxes(pdf.bytes.toString('latin1'))).toHaveLength(1);
+    expect(mediaBoxes(pdf.bytes.toString('latin1'))).toHaveLength(2);
   });
 
   test('photo-size pages are 96 pixels to the inch', async ({ page }) => {

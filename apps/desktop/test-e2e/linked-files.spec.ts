@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -324,4 +325,67 @@ test('removing one work from Recent leaves another on the same photo able to ope
   await expect(
     again.page.getByRole('dialog', { name: 'Pick the photo again' }),
   ).toHaveCount(0);
+});
+
+test('a folder that moved: one photo picked again finds the others that went with it, and no stranger', async ({
+  launch,
+  dataFolder,
+}) => {
+  const root = tempFolder('photo-moved-');
+  const trip = join(root, 'trip');
+  mkdirSync(join(trip, 'day 2'), { recursive: true });
+  const put = (name: string, color: [number, number, number], width = 300) => {
+    const path = join(trip, name);
+    writeFileSync(path, solidPhoto(name, width, 200, color).buffer);
+    return path;
+  };
+  const names = ['a.png', 'b.png', 'day 2/c.png', 'other.png'];
+  const paths = names.map((name, i) => put(name, i ? BLUE : RED, 300 + i * 10));
+  const first = await launch();
+  await expect(async () => {
+    const [chooser] = await Promise.all([
+      first.page.waitForEvent('filechooser', { timeout: 2_000 }),
+      first.page.getByRole('button', { name: /^Open a photo/ }).click(),
+    ]);
+    await chooser.setFiles(paths);
+  }).toPass({ timeout: 20_000 });
+  await expect(photoName(first.page)).toHaveText('other.png');
+  for (const name of ['a.png', 'b.png', 'c.png', 'other.png']) {
+    await keptWork(dataFolder, name, () => true);
+  }
+  await quit(first.app);
+
+  // The folder goes elsewhere under another name; one is another photo by now.
+  const moved = join(root, 'archive', 'summer');
+  mkdirSync(join(root, 'archive'));
+  renameSync(trip, moved);
+  writeFileSync(
+    join(moved, 'other.png'),
+    solidPhoto('other.png', 90, 40, RED).buffer,
+  );
+
+  const { page } = await launch();
+  await openFromRecent(page, 'a.png');
+  const ask = page.getByRole('dialog', { name: 'Pick the photo again' });
+  await expect(ask).toBeVisible();
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    ask.getByRole('button', { name: 'Pick the photo' }).click(),
+  ]);
+  await chooser.setFiles(join(moved, 'a.png'));
+  await expect(photoName(page)).toHaveText('a.png');
+  await expect(page.getByText('2 more photos found')).toBeVisible();
+  const home = page.getByRole('button', { name: 'Toollyst Photo' });
+  for (const [name, size] of [
+    ['b.png', '310 × 200'],
+    ['c.png', '320 × 200'],
+  ]) {
+    await home.click();
+    await openFromRecent(page, name);
+    await expect(photoName(page)).toHaveText(name);
+    await expect(page.getByText(size, { exact: true })).toBeVisible();
+  }
+  await home.click();
+  await openFromRecent(page, 'other.png');
+  await expect(ask).toBeVisible();
 });

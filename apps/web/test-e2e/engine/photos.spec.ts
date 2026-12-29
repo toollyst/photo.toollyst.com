@@ -155,14 +155,23 @@ test('a picture an agent brings opens, and goes on another photo', async ({
     photoId: logo,
     name: 'logo.png',
   });
-  await call(page, 'add_layer', {
-    photoId: beach,
-    toolId: 'layer:image',
-    values: { photos: [logo] },
-    layerId: null,
-  });
+  const layer = await addLayer(
+    page,
+    'layer:image',
+    { photos: [logo] },
+    null,
+    beach,
+  );
   expect(textOf(await photoOf(page, beach))).toContain('layer:image');
 
+  // Closed, it is out of sight, and there for the photo it is on.
+  await call(page, 'close_photo', { photoId: logo });
+  expect((await photos(page)).map((each) => each.photoId)).toEqual([
+    beach,
+    logo,
+  ]);
+  // One that nothing shows goes.
+  await call(page, 'remove', { photoId: beach, id: layer.stepId });
   await call(page, 'close_photo', { photoId: logo });
   expect((await photos(page)).map((each) => each.photoId)).toEqual([beach]);
 });

@@ -96,7 +96,7 @@ test.describe('on a disk', () => {
     expect(rows[0].values).toEqual(was.values);
   }
 
-  test('in the work opened again, its project file and a copy, Stop turns the fill off and keeps it', async ({
+  test('the work opened again, its project file and a copy are filled already; filled anew, Stop turns the fill off and keeps it', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -114,10 +114,25 @@ test.describe('on a disk', () => {
     const [was] = await steps(page);
     expect(was.hidden).toBeFalsy();
     const project = await exported(page, { format: 'project' });
-    // Kept once it rests, then the address opens it again.
+    // Kept once it rests, then the address opens it again: filled already.
     await page.waitForTimeout(1500);
-    await page.reload();
-    await page.waitForFunction(() => '__photoE2E' in window);
+    const again = async () => {
+      await page.reload();
+      await page.waitForFunction(() => '__photoE2E' in window);
+    };
+    await again();
+    await expect(ui(page).stage).toBeVisible();
+    await idle(page);
+    expect((await steps(page))[0]).toEqual(was);
+    // Without the fill it kept, it is filled anew.
+    await page.evaluate(async () => {
+      const id = location.pathname.split('/').at(-1) as string;
+      const root = await navigator.storage.getDirectory();
+      const works = await root.getDirectoryHandle('works');
+      const work = await works.getDirectoryHandle(id);
+      await work.removeEntry('answers', { recursive: true });
+    });
+    await again();
     await stopped(page, was);
     // Off is how the work is kept.
     await page.waitForTimeout(1500);
@@ -135,13 +150,12 @@ test.describe('on a disk', () => {
       mimeType: '',
       buffer: project.bytes,
     });
-    await stopped(page, was);
-    await call(page, 'set_hidden', {
-      photoId: null,
-      id: (await steps(page))[0].stepId,
-      hidden: false,
-    });
+    await expect(ui(page).stage).toBeVisible();
+    await idle(page);
+    expect((await steps(page))[0].values).toEqual(was.values);
     await call(page, 'duplicate_photo', { photoId: null });
-    await stopped(page, was);
+    await idle(page);
+    const copied = await steps(page);
+    expect(copied.map(({ hidden }) => !!hidden)).toEqual([false]);
   });
 });
