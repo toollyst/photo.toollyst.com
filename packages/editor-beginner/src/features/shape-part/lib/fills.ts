@@ -26,8 +26,6 @@ export const paintOf = (values: (typeof FILLS)[number]['values']) =>
     ? `linear-gradient(135deg, ${values.fill}, ${values.fillEnd})`
     : values.fill;
 
-export const OUTLINE = { strokeWidth: 1, stroke: '#ffffff' };
-
 /** The fill a shape has now, when it is one of them. */
 export const fillIn = (values: Record<string, unknown>) =>
   FILLS.find((fill) =>

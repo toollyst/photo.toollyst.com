@@ -1,7 +1,14 @@
 'use client';
 
 import { shapeOutlines } from '@photo/doc';
-import { combineShapes, msg, type Photo, useT } from '@photo/editor';
+import {
+  combinedOutlines,
+  combineShapes,
+  msg,
+  type Photo,
+  useT,
+} from '@photo/editor';
+import type { PathfinderOp, PathOp } from '@photo/engine';
 import {
   CombineIcon,
   CropIcon,
@@ -17,8 +24,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 
+import { lookAtMade, lookAway } from '../../../shared/model/made-look';
 import { BarChip } from '../../../shared/ui/glass';
-import { type CombineOp, lookAtCombined, lookAway } from '../model/look';
+
+type CombineOp = PathOp | PathfinderOp;
 
 /** One shape of all, by what most want first; then the ones that leave several. */
 const OPS: readonly { op: CombineOp; name: string; icon: LucideIcon }[] = [
@@ -62,7 +71,8 @@ export function CombinePart({
       </h3>
       <div className="flex flex-wrap gap-1">
         {OPS.map(({ op, name, icon: Icon }) => {
-          const look = () => lookAtCombined(photo.id, ids, op);
+          const look = () =>
+            lookAtMade(photo.id, op, () => combinedOutlines(photo.id, ids, op));
           return (
             <BarChip
               key={op}

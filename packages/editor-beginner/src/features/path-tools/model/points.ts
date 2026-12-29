@@ -1,11 +1,5 @@
-import { isStepLocked, pathOnPicture, putPathOnPicture } from '@photo/doc';
-import {
-  layerFrame,
-  msg,
-  type Photo,
-  takeTool,
-  usePhotoStore,
-} from '@photo/editor';
+import { putPathOnPicture } from '@photo/doc';
+import { msg, takeTool, usePhotoStore } from '@photo/editor';
 import {
   cutPoints,
   deletePoints,
@@ -14,12 +8,12 @@ import {
   movePoints,
   type PathData,
   type PathPlaceAt,
-  type Size,
   setPointSmooth,
 } from '@photo/engine';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 
+import { type Line, lineOfPhoto } from '../../../shared/model/photo-line';
 import { placesIn, pointIn } from '../lib/hit';
 import { POINTS } from './draw';
 
@@ -40,40 +34,8 @@ export function letPointsGo(): boolean {
   return true;
 }
 
-/** The layer whose points can be edited, a path or a shape, and its line in pixels of the photo. */
-export type Line = { stepId: string; path: PathData; frame: Size };
-
-export function lineOfPhoto(photo: Photo | undefined): Line | null {
-  if (!photo) return null;
-  // The stage, its options and a press ask of the same photo.
-  let line = lines.get(photo);
-  if (line === undefined) {
-    line = readLine(photo);
-    lines.set(photo, line);
-  }
-  return line;
-}
-
-const lines = new WeakMap<Photo, Line | null>();
-
-function readLine(photo: Photo): Line | null {
-  if (photo.selection.kind !== 'step') return null;
-  const { stepId } = photo.selection;
-  const step = photo.steps.find(({ id }) => id === stepId);
-  if (!step || isStepLocked(photo, step)) return null;
-  const frame = layerFrame(photo);
-  const path = pathOnPicture(photo, stepId, frame);
-  return path?.length ? { stepId, path, frame } : null;
-}
-
 const lineHere = (photoId: string) =>
   lineOfPhoto(usePhotoStore.getState().photos[photoId]);
-
-/** `lineOfPhoto` while rendering. */
-export function useLine(photoId: string): Line | null {
-  const photo = usePhotoStore((s) => s.photos[photoId]);
-  return useMemo(() => lineOfPhoto(photo), [photo]);
-}
 
 /** Those picked that the line still has (an undo may have taken some). */
 export function usePickedOf(line: Line | null): readonly PathPlaceAt[] {

@@ -18,10 +18,8 @@ import {
 } from '@photo/editor';
 import { Spinner } from '@photo/ui/components/spinner';
 import type { CSSProperties } from 'react';
-
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
-import { CombineOver } from '../../../features/combine-part';
 import { useStageCompare, useStageLook } from '../../../features/compare';
 import { editPoints } from '../../../features/path-tools';
 import {
@@ -34,6 +32,7 @@ import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
 import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
+import { MadeOver } from '../../../shared/ui/made-over';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
 import { BentOver } from './bent-over';
@@ -191,7 +190,7 @@ export function BeginnerStage({
               painting={tool?.group === 'retouch'}
               plain={spots}
             />
-            {still || away ? null : <CombineOver photo={photo} />}
+            {still || away ? null : <MadeOver photo={photo} />}
             <BentOver
               photo={photo}
               image={stage.image}

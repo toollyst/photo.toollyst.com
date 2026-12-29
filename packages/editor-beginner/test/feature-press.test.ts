@@ -34,6 +34,9 @@ test('every feature’s button is drawn in one place, and pressed one way', () =
     // What their forms ask for, done.
     'features/area-work/model/ways.ts',
     'features/area-work/ui/stroke-form.tsx',
+    'features/path-forms/ui/offset-form.tsx',
+    'features/path-forms/ui/simplify-form.tsx',
+    'features/path-forms/ui/stroke-path-form.tsx',
     'pages/beginner-editor/lib/use-editor-keys.ts',
     features,
   ]);

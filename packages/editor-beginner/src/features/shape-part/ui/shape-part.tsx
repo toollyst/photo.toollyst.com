@@ -15,9 +15,10 @@ import {
 } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { BarChip, BarTile, Swatch } from '../../../shared/ui/glass';
+import { BarTile, Swatch } from '../../../shared/ui/glass';
+import { OUTLINE_KEYS, OutlinePart } from '../../../shared/ui/outline-part';
 import { PointsButton } from '../../../shared/ui/points-button';
-import { FILLS, fillIn, OUTLINE, paintOf } from '../lib/fills';
+import { FILLS, fillIn, paintOf } from '../lib/fills';
 
 /** Every shape, by the option of the layer it is. */
 const SHAPES = [
@@ -44,7 +45,6 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
       step.id,
       Object.entries(changes).map(([prop, value]) => [`layer.${prop}`, value]),
     );
-  const outlined = Number(values.strokeWidth) > 0;
   const fill = fillIn(values);
   return (
     <div className="grid grid-cols-1 gap-3">
@@ -61,30 +61,19 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
         ))}
       </div>
       {values.shape === 'line' ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="flex">
-            {FILLS.map((each) => (
-              <Swatch
-                key={each.name}
-                paint={paintOf(each.values)}
-                label={t(each.name)}
-                selected={each === fill}
-                onClick={() => set(each.values)}
-              />
-            ))}
-          </span>
-          <BarChip
-            pressed={outlined}
-            onClick={() => set(outlined ? { strokeWidth: 0 } : OUTLINE)}
-          >
-            <span
-              aria-hidden="true"
-              className="size-3.5 rounded-full border-2 border-current"
+        <div className="flex">
+          {FILLS.map((each) => (
+            <Swatch
+              key={each.name}
+              paint={paintOf(each.values)}
+              label={t(each.name)}
+              selected={each === fill}
+              onClick={() => set(each.values)}
             />
-            {t('Outline')}
-          </BarChip>
+          ))}
         </div>
       )}
+      <OutlinePart photo={photo} step={step} />
       <PointsButton photoId={photo.id} />
     </div>
   );
@@ -94,5 +83,5 @@ export const shapePart: OwnPart = {
   id: 'shape',
   when: (step) => step.toolId === 'layer:shape',
   Part: ShapePart,
-  omit: ['shape'],
+  omit: ['shape', ...OUTLINE_KEYS],
 };

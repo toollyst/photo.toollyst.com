@@ -162,10 +162,10 @@ export const FEATURE_STATE = {
   'part-in-front': 'screen',
   'line-tools': 'screen',
   'split-into-grid': 'screen',
-
-  'stroke-path': 'S-53',
-  'offset-path': 'S-53',
-  'simplify-path': 'S-53',
+  // What each asks for first, its outcome outlined on the photo.
+  'offset-path': 'screen',
+  'simplify-path': 'screen',
+  'stroke-path': 'screen',
 
   appearance: 'S-54',
   'live-effects': 'S-54',

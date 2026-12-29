@@ -24,9 +24,9 @@ import {
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react';
-
 import { useStill } from '../../../shared/lib/use-still';
 import { openOptions } from '../../../shared/model/column';
+import { lineOfPhoto } from '../../../shared/model/photo-line';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { PaintColors } from '../../../shared/ui/paint-colors';
 import { LineWidth, LookChips } from '../../../shared/ui/path-look';
@@ -36,7 +36,6 @@ import {
   type Deed,
   did,
   doWithPoints,
-  lineOfPhoto,
   stepPoint,
   usePickedOf,
 } from '../model/points';

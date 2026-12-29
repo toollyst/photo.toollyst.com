@@ -2,7 +2,6 @@ import {
   builtFlow,
   combineFlow,
   type Flow,
-  isFlowProblem,
   pathfinderFlow,
   type ShapeParts,
   shapeBuilderFlow,
@@ -10,7 +9,6 @@ import {
 } from '@photo/doc';
 import {
   buildShapes as buildOutlines,
-  type Outline,
   PATHFINDER_OPS,
   type PathfinderOp,
   type PathOp,
@@ -28,6 +26,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
+import { outlinesOf } from './outlines-of';
 
 /** How many of `ids` (steps, or what is on a layer) Combine shapes would take. */
 function combinableCount(photo: Photo, ids: readonly string[]) {
@@ -173,27 +172,15 @@ export async function buildWith(
 
 /**
  * What `combineShapes` would make, as outlines in pixels of the photo, to be
- * seen before it is made: the very edit, not kept. Null when it can't.
+ * seen before it is made. Null when it can't.
  */
-export async function combinedOutlines(
+export const combinedOutlines = (
   photoId: string,
   ids: readonly string[],
   op: PathOp | PathfinderOp,
-): Promise<Outline[] | null> {
-  const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return null;
-  const ports = photoPorts(photoId);
-  const flow: Flow<string | string[]> = isPathfinder(op)
-    ? await pathfinderFlow(photo, ids, op, ports)
-    : await combineFlow(photo, ids, op, ports);
-  if (isFlowProblem(flow)) return null;
-  const edit = flow.make(photo, []);
-  return (
-    edit &&
-    shapeOutlines(
-      { ...photo, steps: edit.steps, groups: edit.groups ?? photo.groups },
-      [edit.result].flat(),
-      ports.frame,
-    ).outlines
+) =>
+  outlinesOf<string | string[]>(photoId, (photo, ports) =>
+    isPathfinder(op)
+      ? pathfinderFlow(photo, ids, op, ports)
+      : combineFlow(photo, ids, op, ports),
   );
-}

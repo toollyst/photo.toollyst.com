@@ -1,6 +1,6 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { PenToolIcon, SplineIcon, VectorSquareIcon } from 'lucide-react';
-
+import { lineOfPhoto } from '../../../shared/model/photo-line';
 import type { Way } from '../lib/drawn';
 import {
   PenOptions,
@@ -13,7 +13,7 @@ import {
 import { PenStage } from '../ui/pen-stage';
 import { PointsStage } from '../ui/points-stage';
 import { CURVATURE, canFinish, finishLine, PEN, POINTS } from './draw';
-import { lineOfPhoto, pickAllPoints } from './points';
+import { pickAllPoints } from './points';
 
 /** One a line is drawn with, point by point, which waits until it is ended. */
 const drawing = (

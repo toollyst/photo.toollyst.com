@@ -6,13 +6,26 @@ import {
 } from '../../../features/area-work';
 import { gridSplitForm } from '../../../features/grid-split';
 import {
+  offsetForm,
+  simplifyForm,
+  strokePathForm,
+} from '../../../features/path-forms';
+import {
   featureForms,
   registerFeatureForms,
 } from '../../../shared/lib/feature-forms';
 import { fillWays, registerFillWays } from '../../../shared/lib/fill-ways';
 
 /** The features that ask for something, or have a value of their own. */
-export const EDITOR_FORMS = [fringeScreen, fillForm, strokeForm, gridSplitForm];
+export const EDITOR_FORMS = [
+  fringeScreen,
+  fillForm,
+  strokeForm,
+  gridSplitForm,
+  offsetForm,
+  simplifyForm,
+  strokePathForm,
+];
 
 // These, unless the distribution registered its own first.
 if (!featureForms().length) registerFeatureForms(EDITOR_FORMS);

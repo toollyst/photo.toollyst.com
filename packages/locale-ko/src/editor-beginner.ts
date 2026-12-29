@@ -1334,4 +1334,32 @@ export const editorBeginner: Messages = {
   'The layer selected comes in front.': '고른 레이어가 앞으로 나옵니다.',
   'On the {count} shapes selected.': '고른 모양 {count}개에 합니다.',
   'On every shape that shows.': '보이는 모든 모양에 합니다.',
+  'Select a shape or a path first.': '먼저 도형이나 패스를 고르세요.',
+  'Pull away from the line to make it wider there, push to it to make it thinner. It fades out as far off as it reaches. A press on the line puts a place there.':
+    '선에서 바깥으로 끌면 그 자리가 굵어지고 안으로 밀면 가늘어지고, 닿는 거리까지 서서히 이어집니다. 선을 누르면 그 자리에 점이 생깁니다.',
+  Reaches: '닿는 거리',
+  'Width here': '이 자리 굵기',
+  'Along the line': '선 위의 자리',
+  'Remove place': '자리 지우기',
+  'Make even': '고르게',
+  'Change the line’s width on the photo': '사진 위에서 선 굵기 바꾸기',
+  'Enter puts a cross on the photo and the arrows move it; Enter again puts a place on the line. Then the arrows make it wider or move it, and Delete takes it away.':
+    'Enter를 누르면 사진에 십자가 나오고 방향키로 옮깁니다. 다시 Enter를 누르면 선에 점이 생깁니다. 그다음 방향키로 굵기와 자리를 바꾸고 Delete로 지웁니다.',
+  'May stray': '벗어나는 정도',
+  'Corners from': '모서리 기준',
+  'It can’t be drawn with fewer points.': '점을 더 줄일 수 없습니다.',
+  '{before} points → {after}': '점 {before}개 → {after}개',
+  'A turn sharper than this stays a corner.':
+    '이보다 날카롭게 꺾인 곳은 모서리로 남습니다.',
+  'Flat ends': '평평한 끝',
+  'Round ends': '둥근 끝',
+  'Square ends': '네모난 끝',
+  'Sharp corners': '뾰족한 모서리',
+  'Beveled corners': '깎인 모서리',
+  'Over the edge': '가장자리 가운데',
+  'Inside the edge': '가장자리 안쪽',
+  'Outside the edge': '가장자리 바깥쪽',
+  'Swap the ends': '양 끝 맞바꾸기',
+  'A line whose width changes is solid, and over the edge.':
+    '굵기가 변하는 선은 실선이고 가장자리 가운데에 놓입니다.',
 };

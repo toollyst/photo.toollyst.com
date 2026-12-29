@@ -19,11 +19,11 @@ import {
 
 import { crossCursor } from '../../../shared/lib/cross-cursor';
 import { pictureUnder } from '../../../shared/lib/drag-on-stage';
+import { REACH } from '../../../shared/lib/reach';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { ARROWS } from '../../../shared/ui/key-cross';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { pointIn } from '../lib/hit';
-import { REACH } from '../lib/reach';
 import {
   doWithPoints,
   letPointsGo,

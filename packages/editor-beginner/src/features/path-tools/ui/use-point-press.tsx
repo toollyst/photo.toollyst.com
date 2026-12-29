@@ -1,6 +1,5 @@
 'use client';
 
-import { isStepLocked, isStepOn, pathOnPicture } from '@photo/doc';
 import { follow, layerFrame, selectOne, usePhotoStore } from '@photo/editor';
 import {
   addPoint,
@@ -21,6 +20,12 @@ import {
 import type { XY } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
 import { pathD } from '../../../shared/lib/path-svg';
+import { pressAt } from '../../../shared/lib/reach';
+import {
+  type Line,
+  lineUnder,
+  useLine,
+} from '../../../shared/model/photo-line';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import {
@@ -33,16 +38,13 @@ import {
   shownHandles,
 } from '../lib/hit';
 import { land, landingOf } from '../lib/landing';
-import { pressAt } from '../lib/reach';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
 import {
-  type Line,
   letPointsGo,
   pickPoints,
   putLine,
   turnPoint,
-  useLine,
   usePickedOf,
 } from '../model/points';
 import { PathMarks } from './path-marks';
@@ -71,19 +73,6 @@ const isBetween = ({ x, y }: XY, a: XY, b: XY) =>
   x <= Math.max(a.x, b.x) &&
   y >= Math.min(a.y, b.y) &&
   y <= Math.max(a.y, b.y);
-
-/** The topmost path or shape whose line is under a press. */
-function lineUnder(photoId: string, at: XY, reach: number): string | null {
-  const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return null;
-  const frame = layerFrame(photo);
-  for (const step of [...photo.steps].reverse()) {
-    if (!isStepOn(photo, step) || isStepLocked(photo, step)) continue;
-    const path = pathOnPicture(photo, step.id, frame);
-    if (path && hitOn(path, at, reach, [])) return step.id;
-  }
-  return null;
-}
 
 /**
  * The points of the path or shape selected, under a hand: a press on one

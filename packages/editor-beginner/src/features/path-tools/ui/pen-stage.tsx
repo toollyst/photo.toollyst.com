@@ -33,9 +33,11 @@ import {
 } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
 import { lineD, pathD } from '../../../shared/lib/path-svg';
+import { pressAt, REACH } from '../../../shared/lib/reach';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { usePaint } from '../../../shared/model/paint';
 import { inked, usePathLook } from '../../../shared/model/path-look';
+import { useLine } from '../../../shared/model/photo-line';
 import { OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import { InkOver } from '../../../shared/ui/ink';
@@ -52,10 +54,9 @@ import {
 } from '../lib/drawn';
 import { endUnder, hitOn, shownHandles } from '../lib/hit';
 import { land, landingOf } from '../lib/landing';
-import { pressAt, REACH } from '../lib/reach';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
-import { letPointsGo, useLine } from '../model/points';
+import { letPointsGo } from '../model/points';
 import { PathMarks } from './path-marks';
 import { usePointPress } from './use-point-press';
 

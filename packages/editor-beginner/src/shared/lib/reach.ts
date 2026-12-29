@@ -1,10 +1,6 @@
 import type { Size } from '@photo/engine';
 
-import {
-  pictureUnder,
-  pixelAt,
-  type XY,
-} from '../../../shared/lib/drag-on-stage';
+import { pictureUnder, pixelAt, type XY } from './drag-on-stage';
 
 /** How near (CSS px) a press takes a point, a handle or a line: a finger's place is 44 across. */
 export const REACH = { mouse: 8, finger: 22 };

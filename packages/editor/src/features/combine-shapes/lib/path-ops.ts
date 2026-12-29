@@ -26,6 +26,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
+import { outlinesOf } from './outlines-of';
 
 /*
  * Illustrator's Object › Path on a shape or path, for the screens that will
@@ -114,6 +115,26 @@ export const simplifyShape = (
 ) =>
   runPathFlow(photoId, stepId, (photo, id) =>
     simplifyFlow(photo, id, settings, photoPorts(photoId)),
+  );
+
+/** What `offsetShape` would make of the shape `stepId`, as outlines in pixels of the photo. */
+export const offsetOutlines = (
+  photoId: string,
+  settings: OffsetSettings,
+  stepId: string,
+) =>
+  outlinesOf(photoId, (photo, ports) =>
+    offsetFlow(photo, stepId, settings, ports),
+  );
+
+/** What `simplifyShape` would make of the shape `stepId`, as outlines in pixels of the photo. */
+export const simplifiedOutlines = (
+  photoId: string,
+  settings: SimplifySettings,
+  stepId: string,
+) =>
+  outlinesOf(photoId, (photo, ports) =>
+    simplifyFlow(photo, stepId, settings, ports),
   );
 
 /** Smooth: a shape or path smooth through every point. */

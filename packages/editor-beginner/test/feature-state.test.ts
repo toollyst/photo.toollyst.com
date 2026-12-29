@@ -87,6 +87,9 @@ describe('which features the editor offers', () => {
       'part-in-front',
       'line-tools',
       'split-into-grid',
+      'offset-path',
+      'simplify-path',
+      'stroke-path',
     ]);
   });
 
