@@ -419,10 +419,12 @@ for (const [path, language, theme] of [
       await check(`tool ${key}`);
     }
     await addText(page);
+    await check('a text selected');
+    // The pointer rests where the sheet was: a tip of the dock's comes there.
+    await page.mouse.move(0, 0);
+    await openValues(page);
     await expect(selectionBar).toHaveAttribute('data-bar', 'text');
     await check('a text');
-    await closeValues(page);
-    await check('a text selected');
   });
 }
 
