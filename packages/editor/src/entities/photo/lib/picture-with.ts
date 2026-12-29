@@ -23,6 +23,8 @@ export type AskedWith = {
   full?: boolean;
   /** That one, but no larger than this on its long side: the pixels the stage shows of a picture (`frameSide`). */
   side?: number;
+  /** Nothing of the photo as it is shows in it: it is drawn on while the photo is calculated. */
+  apart?: boolean;
   /** Stops it: what is left of it isn't drawn, and it rejects. */
   signal?: AbortSignal;
 };

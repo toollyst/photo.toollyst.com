@@ -74,7 +74,7 @@ export function usePatternGround(photo: Photo): StageGround | null {
           );
         },
         () => wanted.current === swatch,
-        { keptOnly: true, full },
+        { keptOnly: true, full, apart: true },
       );
       const at = bounds;
       if (!picture) return;

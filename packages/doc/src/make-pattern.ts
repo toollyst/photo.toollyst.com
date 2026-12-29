@@ -12,7 +12,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle, toolStep } from './edit';
 import { duplicate, groupIntoBoard } from './edits';
-import { BOARD_TOOL, groupSteps, isStepLocked } from './read';
+import { BOARD_TOOL, groupSteps, isStepLocked, zoneSpans } from './read';
 
 /*
  * Illustrator's Object › Pattern › Make: the chosen artwork copied into a
@@ -239,16 +239,15 @@ const LAID = [
   'fillPatternOffset',
   'fillPatternGapX',
   'fillPatternGapY',
-  'fillPatternBackground',
 ] as const;
 
 /**
  * The photo while its pattern `swatch` is changed: nothing but the pattern,
- * over all of it, its own layer among the copies where it is (`bounds`,
- * where that layer draws, in pixels of `frame`). `laid` repeats it as that
- * layer's fill does; a plain grid when left out. Drawn at `scale` its
- * repeat is whole pixels there, so the copies stay in line with it across
- * the picture. Another picture to look at, no edit.
+ * over all of it, one of its copies where its own layer draws (`bounds`, in
+ * pixels of `frame`). `laid` repeats it as that layer's fill does; a plain
+ * grid when left out. Drawn at `scale` its repeat is whole pixels there, so
+ * the copies stay in line across the picture, with no line between them.
+ * One layer, so it follows a hand. Another picture to look at, no edit.
  */
 export function patternSurround(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
@@ -265,7 +264,6 @@ export function patternSurround(
     scale?: number;
   },
 ): Pick<PhotoDocument, 'steps' | 'groups'> {
-  const own = new Set(groupSteps(photo, swatch).map(({ id }) => id));
   const tiling = patternTilingOf(laid);
   const repeat = tilingRepeat(tiling, bounds.width, bounds.height);
   const whole = (side: number) => Math.max(1, Math.round(side * scale)) / scale;
@@ -298,8 +296,13 @@ export function patternSurround(
           ),
         ]
       : [];
-  const ground = [
-    ...over({ fillStyle: 'solid', fill: '#ffffff' }),
+  const paper = String(laid.fillPatternBackground ?? 'transparent');
+  const isClear = paper === 'transparent';
+  const all = [
+    // What a see-through ground shows.
+    ...(isClear || paper.length === 7
+      ? []
+      : over({ fillStyle: 'solid', fill: WHITE })),
     ...over({
       fillStyle: 'pattern',
       fillPattern: 'art',
@@ -311,19 +314,23 @@ export function patternSurround(
           laid[key] === undefined ? [] : [[key, laid[key]]],
         ),
       ),
+      fillPatternBackground: isClear ? WHITE : paper,
     }),
   ];
+  // Its own layer is hidden, not what is on it: the copies draw that.
+  const own = new Set(groupSteps(photo, swatch).map(({ id }) => id));
   const steps = photo.steps.map((step) =>
     own.has(step.id) || isCanvasStep(step) ? step : { ...step, enabled: false },
   );
-  const first = photo.steps.findIndex(({ id }) => own.has(id));
-  steps.splice(Math.max(0, first), 0, ...ground);
+  steps.splice(zoneSpans(photo).layer[1], 0, ...all);
   const group = photo.groups[swatch];
   return {
     steps,
-    groups: { ...photo.groups, [swatch]: { ...group, enabled: true } },
+    groups: { ...photo.groups, [swatch]: { ...group, enabled: false } },
   };
 }
+
+const WHITE = '#ffffff';
 
 /** Whether a step says what the canvas is, not what is on it. */
 const isCanvasStep = ({ toolId }: Step) => {

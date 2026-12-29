@@ -62,6 +62,8 @@ export type LookAsk = {
   full?: boolean;
   /** That one, but no larger than this on its long side: as a frame for the screen is (`frames.ts`). */
   side?: number;
+  /** Nothing of the photo as it is shows in it (a pattern all over it): a run that starts meanwhile doesn't stop it. */
+  apart?: boolean;
   /** Whether anyone still waits for it. */
   wanted?: () => boolean;
 };
@@ -70,11 +72,19 @@ export type LookAsk = {
 export async function lookOf(
   photo: PhotoState,
   steps: StepJob[],
-  { known, keptOnly, full = false, side, wanted = () => true }: LookAsk = {},
+  {
+    known,
+    keptOnly,
+    full = false,
+    side,
+    apart,
+    wanted = () => true,
+  }: LookAsk = {},
 ): Promise<ImageBitmap> {
   await sourceOf(photo);
   const { revision } = photo;
-  const live = () => photo.revision === revision && !photo.dropped && wanted();
+  const live = () =>
+    (apart || photo.revision === revision) && !photo.dropped && wanted();
   const scale = full ? 1 : previewScale(photo);
   const { bitmap } = await pictureOf(
     photo,

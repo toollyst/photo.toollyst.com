@@ -146,7 +146,7 @@ test('a pattern changed while it repeats over all of it', async ({ page }) => {
     shape: 'star',
     fill: '#ff8800',
     strokeWidth: 0.2,
-    placement: { x: 0.4, y: 0.4, width: 0.02, height: 0.03, rotation: 0 },
+    placement: { x: 0.4, y: 0.4, width: 0.1, height: 0.15, rotation: 0 },
   });
   await call(page, 'select', {
     photoId: null,
@@ -177,7 +177,7 @@ test('a pattern changed while it repeats over all of it', async ({ page }) => {
   });
   const box = await ground.boundingBox();
   if (!box) throw new Error('no ground');
-  const [x, y] = [box.x + box.width * 0.41, box.y + box.height * 0.416];
+  const [x, y] = [box.x + box.width * 0.45, box.y + box.height * 0.475];
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let i = 1; i <= 60; i++) {

@@ -7,6 +7,7 @@ import {
   fillArea,
   fillWithPattern,
   groupSteps,
+  isStepOn,
   jobsOf,
   makePattern,
   patternSurround,
@@ -254,11 +255,12 @@ describe('changing a pattern where it repeats', () => {
     expect([x <= 0, y <= 0]).toEqual([true, true]);
     expect((330 - x) / 60).toBeCloseTo(6, 6);
     expect((210 - y) / 50).toBeCloseTo(5, 6);
-    const own = groupSteps(made, swatch).map(({ id }) => id);
-    const shown = made.steps.filter(({ enabled }) => enabled);
-    expect(shown).toHaveLength(own.length + 2);
-    expect(shown.slice(2).map(({ id }) => id)).toEqual(own);
-    expect(made.groups[swatch].enabled).toBe(true);
+    // One layer: it is drawn anew for each move of a hand.
+    expect(made.steps.filter((step) => isStepOn(made, step))).toHaveLength(1);
+    // Its own layer hidden, what is on it there for the copies.
+    expect(made.groups[swatch].enabled).toBe(false);
+    expect(groupSteps(made, swatch).every(({ enabled }) => enabled)).toBe(true);
+    expect(values.fillPatternBackground).toBe('#ffffff');
     // Another picture to look at: the photo is as it was.
     expect(photo.groups[swatch].enabled).toBe(false);
   });
@@ -279,6 +281,13 @@ describe('changing a pattern where it repeats', () => {
     // 90 px across is 32.4 there: 32, and its half gap goes with it.
     const wide = 32 / 0.36;
     expect((330 - 15 * (32 / 32.4) - x) / wide).toBeCloseTo(4, 6);
+    // What is behind it shows white through.
+    const clear = patternSurround(photo, swatch, {
+      bounds,
+      frame: FRAME,
+      laid: { fillPatternBackground: '#00ff0080' },
+    });
+    expect(clear.steps.filter((step) => isStepOn(clear, step))).toHaveLength(2);
     // Two rows a repeat, 100 px: 36 there.
     expect((210 - y) / 100).toBeCloseTo(3, 6);
   });
