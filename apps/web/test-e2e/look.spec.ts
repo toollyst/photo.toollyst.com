@@ -293,7 +293,8 @@ test('marks by the buttons, on to the next once marked, and what the filter hide
   await page.getByRole('button', { name: /^No flag/ }).click();
   await page.keyboard.press('Escape');
   const heading = page.getByRole('heading', { name: /^Recent/ });
-  await expect(heading).toHaveText(/of 40/);
+  // Those found, once what was marked is read: not all that there are.
+  await expect(heading).toHaveText(/Recent(?!40 )\d+ of 40/);
   const total = Number(
     (await page.getByRole('heading', { name: /^Recent/ }).innerText()).match(
       /(\d+) of/,

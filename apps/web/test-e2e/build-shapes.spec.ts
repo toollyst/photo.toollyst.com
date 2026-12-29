@@ -230,7 +230,7 @@ test('with several picked, a button outlines what it would make, and makes that'
   await page.keyboard.up('Shift');
   const button = (op: string) =>
     ui(page).column.locator(`[data-combine="${op}"]`);
-  const shown = page.locator('[data-combined]');
+  const shown = page.locator('[data-made]');
   await expect(button('unite')).toBeVisible();
   const boxes: Record<string, [number, number]> = {
     subtract: [200, 400],
@@ -239,7 +239,7 @@ test('with several picked, a button outlines what it would make, and makes that'
   };
   for (const [op, [from, to]] of Object.entries(boxes)) {
     await button(op).hover();
-    await expect(shown).toHaveAttribute('data-combined', op);
+    await expect(shown).toHaveAttribute('data-made', op);
     const box = await shown.evaluate((part: SVGGElement) => {
       const { x, width } = part.getBBox();
       return [Math.round(x), Math.round(x + width)];
