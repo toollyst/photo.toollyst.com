@@ -27,7 +27,8 @@ import {
 } from '../../../shared/model/column';
 import { closeView } from '../../../shared/model/opened-view';
 import { Title } from './title';
-import { GroupTools, hasGroupTools, Values } from './values';
+import { ToolName } from './tool-name';
+import { hasGroupTools, Values } from './values';
 
 /** What of the screen it covers. */
 const SHARE = 0.4;
@@ -176,7 +177,7 @@ export function ValueSheet({
           tool={tool}
           tabs={
             tool && hasGroupTools(tool) ? (
-              <GroupTools photoId={photo.id} tool={tool} />
+              <ToolName photoId={photo.id} tool={tool} named />
             ) : null
           }
           end={

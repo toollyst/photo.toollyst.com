@@ -77,7 +77,7 @@ export function BarChip({
       variant="ghost"
       aria-pressed={pressed}
       className={cn(
-        'h-[34px] gap-1.5 rounded-lg px-2.5 pointer-coarse:min-h-11 text-(length:--text-ui) whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
+        'h-[34px] gap-1.5 rounded-lg px-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-(length:--text-ui) whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground',
         className,
       )}
       {...props}

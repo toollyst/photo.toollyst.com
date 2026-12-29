@@ -74,13 +74,7 @@ export const hasGroupTools = ({ group }: HeldTool) =>
   !ELSEWHERE.includes(group) && toolsIn(group).length > 1;
 
 /** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
-export function GroupTools({
-  photoId,
-  tool,
-}: {
-  photoId: string;
-  tool: HeldTool;
-}) {
+function GroupTools({ photoId, tool }: { photoId: string; tool: HeldTool }) {
   const t = useT();
   if (!hasGroupTools(tool)) return null;
   return toolsIn(tool.group).map((each) => (
