@@ -82,6 +82,7 @@ import type {
   CullReading,
   Person,
   Rect,
+  TracedPicture,
   TraceJob,
   TraceSettings,
 } from '@photo/engine';
@@ -185,18 +186,37 @@ export function bodyAt(x: number, top: number, height: number): number[] {
   return points.map((n) => Math.round(n * 10000) / 10000);
 }
 
+const corners = (...at: [number, number][]) => ({
+  closed: true,
+  points: at.map(([x, y]) => ({ x, y })),
+});
+
 /**
- * What the tracer gives for a picture here, as VTracer writes a trace: a
- * white ground with a hole, a red disc where the hole is, and a blue
- * square, 200 × 150.
+ * What the tracer gives for a picture here: a white ground with a hole, a
+ * red shape where the hole is, and a blue square, 200 × 150.
  */
-export const TRACED_SVG = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generator: visioncortex VTracer 1.0.0-alpha.4 -->
-<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="150">
-<path d="M0,0L200,0L200,150L0,150ZM20,20L60,20L60,60L20,60Z" fill="#FFFFFF"/>
-<path d="M40,20C51,20,60,29,60,40C60,51,51,60,40,60C29,60,20,51,20,40C20,29,29,20,40,20Z" fill="#DC1414"/>
-<path d="M120,40L180,40L180,100L120,100Z" fill="#1428DC"/>
-</svg>`;
+export const TRACED: TracedPicture = {
+  preset: 'logo',
+  width: 200,
+  height: 150,
+  shapes: [
+    {
+      color: '#ffffff',
+      path: [
+        corners([0, 0], [200, 0], [200, 150], [0, 150]),
+        corners([20, 20], [60, 20], [60, 60], [20, 60]),
+      ],
+    },
+    {
+      color: '#dc1414',
+      path: [corners([20, 20], [60, 20], [60, 60], [20, 60])],
+    },
+    {
+      color: '#1428dc',
+      path: [corners([120, 40], [180, 40], [180, 100], [120, 100])],
+    },
+  ],
+};
 
 /** A photo's levels: more than one of them. */
 const BINS = Uint32Array.from({ length: 256 }, (_, v) =>
@@ -406,10 +426,10 @@ export type MemoryWindow = DocumentDeps &
     redEyes: Map<string, LitPupil[]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
     people: Map<string, Person[]>;
-    /** Every trace asked for, in order; each gives `tracedSvg`. */
+    /** Every trace asked for, in order; each gives `tracedAs`. */
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
-    /** What a trace gives: TRACED_SVG unless a test sets another. */
-    tracedSvg: string;
+    /** What a trace gives: TRACED unless a test sets another. */
+    tracedAs: TracedPicture;
     /**
      * A trace that takes its time: set, each trace waits until its call is
      * canceled or `stopTrace` stops it (the window's Cancel), as the
@@ -569,7 +589,7 @@ export function createMemoryWindow(
     people: new Map(),
     raws: new Set(),
     traced: [],
-    tracedSvg: TRACED_SVG,
+    tracedAs: TRACED,
     holdTrace: false,
     stopTrace: null,
     tracesStopped: 0,
@@ -1307,6 +1327,19 @@ export function createMemoryWindow(
               }
             : null;
         },
+        // The box round it stands in for its edge.
+        async areaOutline(job) {
+          window.areas.push({ photoId, job });
+          const { x, y, width, height } = areaBoxOf(job) ?? HALF;
+          return [
+            corners(
+              [x, y],
+              [x + width, y],
+              [x + width, y + height],
+              [x, y + height],
+            ),
+          ];
+        },
         async maskAsset(job) {
           window.areas.push({ photoId, job });
           const bounds = areaBoxOf(job);
@@ -1350,7 +1383,7 @@ export function createMemoryWindow(
               context.signal.addEventListener('abort', stop, { once: true });
             });
           }
-          return window.tracedSvg;
+          return window.tracedAs;
         },
         // The photo's color, brighter or darker by its own Adjust's
         // exposure as the engine's (doubled every 50), clipped.

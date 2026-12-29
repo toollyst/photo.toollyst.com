@@ -12,8 +12,7 @@ import {
 
 /*
  * Image Trace runs in a trace worker of its own (here a Node thread running
- * the worker's own `serveTraces` with VTracer from node_modules:
- * trace-thread.mjs), which the window holds, so a trace of minutes leaves
+ * the worker's own `serveTraces`: trace-thread.mjs), which the window holds, so a trace of minutes leaves
  * the render worker (here, this thread) running, and stopping a trace ends
  * its worker: nothing comes of it, and the next trace starts a new one.
  */
@@ -83,13 +82,13 @@ async function settled(promise: Promise<unknown>) {
 describe('the trace worker', () => {
   it('traces the picture on its own thread, saying what it does', async () => {
     const said: string[] = [];
-    const svg = await tracer().trace(
+    const { width, height, shapes } = await tracer().trace(
       drawn,
       { preset: 'logo', colors: 2 },
       { status: (message) => said.push(message) },
     );
-    expect(svg).toContain('<svg');
-    expect(svg.toLowerCase()).toMatch(/fill="#d[0-9a-f]1[0-9a-f]1[0-9a-f]"/);
+    expect([width, height]).toEqual([60, 40]);
+    expect(shapes.map(({ color }) => color)).toEqual(['#ffffff', '#dc1414']);
     expect(said).toEqual(['Finding the colors…', 'Tracing the shapes…']);
     expect(threads).toHaveLength(1);
   });
@@ -117,8 +116,8 @@ describe('the trace worker', () => {
     expect(threads.map(({ ended }) => ended)).toEqual([true]);
 
     // The next trace starts the worker again.
-    const svg = await traces.trace(drawn, { preset: 'logo', colors: 2 });
-    expect(svg).toContain('<path');
+    const next = await traces.trace(drawn, { preset: 'logo', colors: 2 });
+    expect(next.shapes).toHaveLength(2);
     expect(threads.map(({ ended }) => ended)).toEqual([true, false]);
   });
 
@@ -140,7 +139,7 @@ describe('the trace worker', () => {
     stop.abort();
     await expect(second).rejects.toBeInstanceOf(TraceStoppedError);
     // The first goes on, in the same worker.
-    expect(await first).toContain('<path');
+    expect((await first).shapes).toHaveLength(2);
     expect(drew).toBe(false);
     expect(threads.map(({ ended }) => ended)).toEqual([false]);
   });
@@ -199,8 +198,7 @@ describe('the trace worker', () => {
     );
     await expect(broken).rejects.toThrow();
     await broken.catch((error) => expect(isTraceStopped(error)).toBe(false));
-    expect(await traces.trace(drawn, { preset: 'logo', colors: 2 })).toContain(
-      '<path',
-    );
+    const next = await traces.trace(drawn, { preset: 'logo', colors: 2 });
+    expect(next.shapes).toHaveLength(2);
   });
 });

@@ -85,6 +85,7 @@ export {
   maskSmall,
   photoPorts,
   toldChanged,
+  traceShapes,
 } from './lib/ports';
 export {
   openProject,

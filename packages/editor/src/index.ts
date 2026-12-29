@@ -430,7 +430,12 @@ export {
   replaceFontIn,
   replaceInPhoto,
 } from './features/find-text';
-export { tracePhoto } from './features/image-trace';
+export {
+  putTrace,
+  shapesOfPhoto,
+  tracedLook,
+  tracePhoto,
+} from './features/image-trace';
 export {
   applyLensProfile,
   type FoundProfile,

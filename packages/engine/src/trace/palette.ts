@@ -1,42 +1,13 @@
 import { byteOfLinear, LINEAR_OF_BYTE, oklabOf } from '../core/color-space';
 import { seededRandom } from '../render/random';
-import {
-  type TraceSettings,
-  traceOptions,
-  type VtracerOptions,
-} from './settings';
 
 /*
- * What VTracer is given for a trace, from the picture's pixels. Pure, shared
- * by the worker and the tests.
- *
- * - Transparency: a pixel under half covered is left out (Illustrator's
- *   Image Trace ignores the clear), the rest is traced as the color it
- *   shows, whole. VTracer leaves out only fully clear pixels and only when
- *   it clusters colors; its watershed and black-and-white modes trace them
- *   as their color (black), so a cut-out picture got a dark ground. There a
- *   clear pixel is a color the picture does not have (`drop`), whose shapes
- *   are taken out of the file (`withoutFill`); in black and white, white.
- * - Colors: the palette is the picture's own (`tracePalette`), and VTracer
- *   maps its shapes to it. Its own palette (`maxColors`) averages
- *   the shapes it merges into dull colors, so shaded fur came out nearest
- *   the dark of an eye: a dark patch where the picture had none.
+ * The colors a trace has: the picture's own, as many as asked for. Pure.
  */
-
-/** Alpha from which a pixel is traced (as a whole pixel), out of 255. */
-export const TRACE_ALPHA = 128;
 
 /** Bits a channel keeps in the palette's color histogram. */
 const PALETTE_BITS = 5;
 const PALETTE_ROUNDS = 16;
-
-export type TraceInput = {
-  /** The pixels, each clear or opaque. */
-  rgba: Uint8Array;
-  options: VtracerOptions;
-  /** A fill whose shapes are the clear pixels, to take out of the file; none when VTracer leaves them out. */
-  drop: string | null;
-};
 
 const hex = (rgb: readonly number[]) =>
   `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
@@ -160,77 +131,4 @@ export function tracePalette(rgba: Uint8Array, colors: number): string[] {
     .sort((a, b) => b[3] - a[3])
     .map((mean) => hex(mean.slice(0, 3).map((v) => byteOfLinear(v / mean[3]))));
   return [...new Set(palette)];
-}
-
-/** Of black, white and the brightest colors, the one farthest from every color of `palette`. */
-function unusedColor(palette: string[]): string {
-  const rgbs = palette.map((color) =>
-    [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16)),
-  );
-  let best = '#ff00ff';
-  let bestDistance = -1;
-  for (let corner = 0; corner < 8; corner++) {
-    const rgb = [corner & 1, corner & 2, corner & 4].map((on) =>
-      on ? 255 : 0,
-    );
-    const d = Math.min(...rgbs.map((other) => distance2(rgb, 0, other)));
-    if (d > bestDistance) {
-      bestDistance = d;
-      best = hex(rgb);
-    }
-  }
-  return best;
-}
-
-/** What VTracer is given for a trace of `rgba` (unpremultiplied, as a canvas reads it). */
-export function traceInput(
-  rgba: Uint8Array,
-  settings: TraceSettings,
-): TraceInput {
-  const pixels = new Uint8Array(rgba);
-  let clear = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (pixels[i + 3] < TRACE_ALPHA) {
-      pixels.fill(0, i, i + 4);
-      clear++;
-    } else pixels[i + 3] = 255;
-  }
-  const { maxColors, ...options } = traceOptions(settings);
-  if (options.clustering === 'bw') {
-    // Black and white traces the dark alone: the clear as white.
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (!pixels[i + 3]) pixels.fill(255, i, i + 4);
-    }
-    return { rgba: pixels, options, drop: null };
-  }
-  const palette = tracePalette(pixels, maxColors ?? 0);
-  if (options.clustering === 'color-cluster' || !clear) {
-    // Color clusters leave fully clear pixels out themselves.
-    return {
-      rgba: pixels,
-      options: palette.length ? { ...options, palette } : options,
-      drop: null,
-    };
-  }
-  const drop = unusedColor(palette);
-  const key = [1, 3, 5].map((at) =>
-    Number.parseInt(drop.slice(at, at + 2), 16),
-  );
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (!pixels[i + 3]) pixels.set([...key, 255], i);
-  }
-  return {
-    rgba: pixels,
-    options: { ...options, palette: [...palette, drop] },
-    drop,
-  };
-}
-
-/** An SVG file VTracer wrote, without the paths filled with `color`. */
-export function withoutFill(svg: string, color: string): string {
-  const fill = color.replace('#', '#?');
-  return svg.replace(
-    new RegExp(`<path\\b[^>]*\\bfill="${fill}"[^>]*/>\\s*`, 'gi'),
-    '',
-  );
 }

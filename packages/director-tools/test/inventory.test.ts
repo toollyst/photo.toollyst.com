@@ -453,7 +453,15 @@ const CAPABILITIES: {
   {
     what: 'trace a picture into vector shapes (Image Trace)',
     tool: 'trace',
-    names: ['"logo"', '"sketch"', '"photo"', 'colors', 'from'],
+    names: [
+      '"logo"',
+      '"sketch"',
+      '"photo"',
+      'colors',
+      'detail',
+      'speck',
+      'from',
+    ],
   },
   {
     what: 'edit a path’s points',

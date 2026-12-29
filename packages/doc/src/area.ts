@@ -983,6 +983,25 @@ export async function areaFillFor(
   return drawnMask(photo, area, tools);
 }
 
+/**
+ * The edge of the selection as a path in 0–1 units of the picture, its
+ * inversion folded in: outlines combined, or found where what the worker
+ * draws of it is half in. Null when nothing is selected or left.
+ */
+export async function areaEdgeFor(
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  tools: Pick<PhotoPorts, 'frame' | 'combine' | 'areaOutline'>,
+): Promise<PathData | null> {
+  const { area } = photo;
+  if (!area) return null;
+  const path = await areaPath(area, tools.frame, tools.combine, {
+    inverted: true,
+  });
+  const job = path ? null : areaJob(photo, area);
+  const edge = path ?? (job ? await tools.areaOutline(job) : []);
+  return edge.length ? edge : null;
+}
+
 /** A region as the mask props every maskable layer has (`MASK_PROPS`). */
 export function maskValues(mask: AreaMask): FormValues {
   switch (mask.kind) {
@@ -1205,6 +1224,49 @@ export function fillArea(
     );
   }
   return made && { ...made, label: 'Fill selection' };
+}
+
+/**
+ * A line along the selection's edge (`areaEdgeFor`) on a path layer of its
+ * own on top: how wide it is (% of the picture's shorter side), where it
+ * goes and its color are the layer's values, and its points a pen's. One
+ * undo; the new step's id is the result.
+ */
+export function strokeArea(
+  photo: PhotoDocument,
+  {
+    edge,
+    width,
+    color,
+    location = 'center',
+  }: {
+    edge: PathData;
+    width: number;
+    color: string;
+    location?: StrokeLocation;
+  },
+  others: string[] = [],
+): Edit<string> | null {
+  const drawn = edge.filter((subpath) => subpath.points.length > 1);
+  if (!drawn.length || !(width > 0)) return null;
+  const made = addLayer(
+    { ...photo, selection: { kind: 'output' } },
+    {
+      toolId: 'layer:path',
+      values: {
+        ...placePath(drawn, PICTURE),
+        fillStyle: 'solid',
+        fill: 'transparent',
+        stroke: color,
+        strokeWidth: width,
+        strokeAlign: location,
+        fillRule: 'nonzero',
+      },
+      name: nextLayerName(photo),
+    },
+    others,
+  );
+  return made && { ...made, label: 'Stroke' };
 }
 
 /**

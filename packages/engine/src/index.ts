@@ -1458,12 +1458,15 @@ export {
 } from './tool/materialize';
 export {
   MIN_TRACE_COLORS,
+  speckOf,
   TRACE_COLORS,
+  TRACE_DETAIL,
   TRACE_PRESETS,
-  TRACER_UNAVAILABLE,
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';
+export type { TracedShape } from './trace/shapes';
+export type { TracedPicture } from './trace/trace';
 export { vectorArt } from './vector/drawing';
 export {
   type BrushPiece,

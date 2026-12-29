@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, photo, stubVtracer, test } from '../fixtures';
+import { callTool, expect, photo, test } from '../fixtures';
 import { addLayer, call, exported, newCanvas, openImage, start } from './agent';
 
 /*
- * Image Trace runs in a trace worker of its own (RT-139): a large, grainy
- * picture takes minutes, and the render worker, which computes every
+ * Image Trace runs in a trace worker of its own (RT-139): a large
+ * photo takes a while, and the render worker, which computes every
  * photo, must not wait on it. Here the trace worker holds its thread on
  * purpose (`holdTrace`), as such a trace would, while a real trace goes
  * through it.
@@ -47,7 +47,6 @@ const holdTrace = (page: Page, ms: number) =>
 test('a trace that takes its time holds up no other photo', async ({
   page,
 }) => {
-  await stubVtracer(page);
   await start(page);
   const other = await openImage(page, photo('other.png'));
   const logo = await newCanvas(page, 400, 300, '#ffffff', 'logo');
@@ -68,7 +67,14 @@ test('a trace that takes its time holds up no other photo', async ({
   const trace = callTool(
     page,
     'trace',
-    { photoId: logo, preset: 'logo', colors: null, from: null },
+    {
+      photoId: logo,
+      preset: 'logo',
+      colors: null,
+      detail: null,
+      speck: null,
+      from: null,
+    },
     'auto',
   ).then((result) => {
     traced = true;

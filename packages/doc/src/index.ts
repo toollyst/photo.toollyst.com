@@ -1740,12 +1740,10 @@ export {
 } from './timeline';
 export {
   addTrace,
-  drawingPoints,
-  JOINED_SUBPATHS,
-  joinColors,
   TRACE_NAME,
   type Traced,
   type TraceRequest,
+  tracedPoints,
   traceFlow,
   traceJob,
 } from './trace';

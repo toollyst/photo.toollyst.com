@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubVtracer, test } from '../fixtures';
+import { expect, test } from '../fixtures';
 import {
   addLayer,
   box,
@@ -210,7 +210,6 @@ test('a layer clipped by one with a live mask reads it on the picture under that
 test('drawn alone, a layer clipped by one with a live mask is masked as in the photo: merged, as SVG, traced', async ({
   page,
 }) => {
-  await stubVtracer(page);
   await start(page);
   const { green, red } = await greenOverRed(page);
 
@@ -228,6 +227,8 @@ test('drawn alone, a layer clipped by one with a live mask is masked as in the p
     photoId: null,
     preset: 'logo',
     colors: 2,
+    detail: null,
+    speck: null,
     from: red.stepId,
   });
   const fills = (traced.paths as { fill: string }[]).map((path) => path.fill);

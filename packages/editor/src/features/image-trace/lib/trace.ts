@@ -1,26 +1,33 @@
 import {
+  addTrace,
   type Flow,
   type Traced,
   type TraceRequest,
   traceFlow,
+  traceJob,
 } from '@photo/doc';
-import { isTraceStopped, TRACER_UNAVAILABLE } from '@photo/engine';
+import {
+  isTraceStopped,
+  type StopSignal,
+  type TracedPicture,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
   commitFlow,
+  layerFrame,
+  type Photo,
   photoPorts,
   toldChanged,
+  traceShapes,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /**
  * Image Trace: the photo as it shows, or one layer alone (`from`), traced
- * into filled vector shapes on a new layer on top (one undo). `preset` is
- * `logo`, `sketch` or `photo`; `colors` the most colors (two or more, not
- * for `sketch`). The tracer loads from the CDN the first time; the toast of
- * a slow trace can stop it. The new layer and its paths, or null when
+ * into filled vector shapes on a new layer on top (one undo), as its
+ * settings say. The toast of a slow trace can stop it. The new layer and its paths, or null when
  * nothing was added (a toast says why).
  */
 export async function tracePhoto(
@@ -38,28 +45,12 @@ export async function tracePhoto(
     toast.add({
       type: 'error',
       title: translate('Could not trace the image'),
-      description:
-        error instanceof Error && error.message === TRACER_UNAVAILABLE
-          ? translate(
-              'The image tracer did not load. Check the connection and try again.',
-            )
-          : translate('The image tracer stopped before it was done.'),
+      description: translate('The image tracer stopped before it was done.'),
     });
     return null;
   }
   const outcome = commitFlow(photoId, flow);
-  if (outcome.done) {
-    const { skipped } = outcome.result;
-    if (skipped.length) {
-      toast.add({
-        type: 'info',
-        title: translate('Some of the trace did not come in'),
-        description: skipped.map((part) => translate(part)).join(' · '),
-        timeout: 8000,
-      });
-    }
-    return outcome.result;
-  }
+  if (outcome.done) return outcome.result;
   if (toldChanged(outcome)) return null;
   const why = outcome.problem.problem;
   toast.add(
@@ -69,3 +60,37 @@ export async function tracePhoto(
   );
   return null;
 }
+
+/**
+ * What `tracePhoto` would put on the photo, not put on it yet: a screen
+ * looks at it first (`tracedLook`) and puts the very same (`putTrace`).
+ * Null when there is nothing to trace; throws when it is stopped.
+ */
+export async function shapesOfPhoto(
+  photoId: string,
+  { from, ...settings }: TraceRequest,
+  options: {
+    signal?: StopSignal;
+    /** What it is doing, in English: say it with `t`. */
+    status?: (message: string) => void;
+  } = {},
+): Promise<TracedPicture | null> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const job = photo && traceJob(photo, from);
+  return job ? traceShapes(photoId, job, settings, options) : null;
+}
+
+/** The photo's layers with a trace on them. */
+export function tracedLook(photo: Photo, traced: TracedPicture) {
+  const edit = addTrace(photo, traced, layerFrame(photo));
+  return edit && { steps: edit.steps, groups: edit.groups ?? photo.groups };
+}
+
+/** Puts a trace on the photo as a layer of its own, one undo; null when there is nothing in it. */
+export const putTrace = (
+  photoId: string,
+  traced: TracedPicture,
+): Traced | null =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (now) => addTrace(now, traced, layerFrame(now))) ?? null;

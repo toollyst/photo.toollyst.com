@@ -33,7 +33,7 @@ const EACH: [WorkId, tools: string[]][] = [
   ['adjust', ['layer:adjust']],
   ['layer', ['layer:bitmap']],
   ['fill', ['layer:path']],
-  ['stroke', ['layer:fill']],
+  ['stroke', ['layer:path']],
 ];
 
 export function workedByFinger() {

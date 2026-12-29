@@ -429,6 +429,8 @@ type Box = { x: number; y: number; width: number; height: number };
 export type FeatureInputs = {
   stamp: undefined;
   trace: TraceRequest;
+  /** The picture selected alone (`from`: its step). */
+  'trace-picture': TraceRequest;
   pen: { points: PathPoint[]; closed: boolean; color: string };
   /**
    * The canvas's size in pixels, the picture at `anchor` (the middle when
@@ -1078,6 +1080,8 @@ type Runners = {
 const RUNNERS: Runners = {
   stamp: ({ photo }) => bakeLayers(photo.id, { kind: 'stamp' }),
   trace: ({ photo }, request) => tracePhoto(photo.id, request),
+  'trace-picture': ({ photo, targets }, request) =>
+    tracePhoto(photo.id, { from: targets.picture, ...request }),
   pen: ({ photo }, { points, closed, color }) =>
     drawPath(photo, points, closed, color),
   face: ({ photo }, change) => reshapeFace(photo.id, change),

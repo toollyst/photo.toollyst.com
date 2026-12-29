@@ -85,14 +85,44 @@ const ports = {
   combine: async (op: PathOp, outlines: Outline[]) =>
     combinePaths(paper as unknown as Paper, op, outlines),
   outlineText: async () => LETTERS,
-  trace: async () =>
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500"><path d="M10 10 H500 V400 H10 Z" fill="#ff0000"/></svg>',
+  trace: async () => ({
+    preset: 'logo' as const,
+    width: 1000,
+    height: 500,
+    shapes: [
+      {
+        color: '#ff0000',
+        path: [
+          {
+            closed: true,
+            points: [
+              { x: 10, y: 10 },
+              { x: 500, y: 10 },
+              { x: 500, y: 400 },
+              { x: 10, y: 400 },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
   bake: async (plan: BakePlan) => ({
     assetId: 'baked',
     placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
     plan,
   }),
   maskAsset: async () => ({ assetId: 'mask' }),
+  areaOutline: async () => [
+    {
+      closed: true,
+      points: [
+        { x: 0.25, y: 0.25 },
+        { x: 0.75, y: 0.25 },
+        { x: 0.75, y: 0.75 },
+        { x: 0.25, y: 0.75 },
+      ],
+    },
+  ],
   areaBounds: async () => ({ x: 0.1, y: 0.1, width: 0.4, height: 0.5 }),
   faces: async () => [faceAt(0.5, 0.5)],
   people: async () => [],

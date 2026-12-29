@@ -15,6 +15,8 @@ describe('trace', () => {
       photoId: null,
       preset: 'logo',
       colors: 3,
+      detail: 80,
+      speck: 4,
       from: null,
     });
     expect(made.data).toMatchObject({
@@ -26,7 +28,7 @@ describe('trace', () => {
       {
         photoId: 'beach.jpg',
         job: { under: [] },
-        settings: { preset: 'logo', colors: 3 },
+        settings: { preset: 'logo', colors: 3, detail: 80, speck: 4 },
       },
     ]);
     const photo = documentOf(window);
@@ -53,18 +55,35 @@ describe('trace', () => {
   test('counts the paths of a trace of many, and takes any number of colors', async () => {
     const window = createMemoryWindow();
     // Two hundred colors, a square each.
-    const squares = Array.from({ length: 200 }, (_, i) => {
-      const x = (i % 20) * 10;
-      const y = Math.floor(i / 20) * 10;
-      const color = `#${(i * 997).toString(16).padStart(6, '0').slice(-6)}`;
-      return `<path d="M${x},${y}L${x + 9},${y}L${x + 9},${y + 9}Z" fill="${color}"/>`;
-    });
-    window.tracedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${squares.join('')}</svg>`;
+    window.tracedAs = {
+      preset: 'photo',
+      width: 200,
+      height: 100,
+      shapes: Array.from({ length: 200 }, (_, i) => {
+        const x = (i % 20) * 10;
+        const y = Math.floor(i / 20) * 10;
+        return {
+          color: `#${(i * 997).toString(16).padStart(6, '0').slice(-6)}`,
+          path: [
+            {
+              closed: true,
+              points: [
+                { x, y },
+                { x: x + 9, y },
+                { x: x + 9, y: y + 9 },
+              ],
+            },
+          ],
+        };
+      }),
+    };
     const { call } = await connectAgent(window);
     const made = await call('trace', {
       photoId: null,
       preset: 'photo',
       colors: 200,
+      detail: null,
+      speck: null,
       from: null,
     });
     expect(window.traced[0].settings).toEqual({ preset: 'photo', colors: 200 });
@@ -91,6 +110,8 @@ describe('trace', () => {
       photoId: null,
       preset: 'sketch',
       colors: null,
+      detail: null,
+      speck: null,
       from: stepId,
     });
     expect(window.traced[0].settings).toEqual({ preset: 'sketch' });
@@ -105,7 +126,14 @@ describe('trace', () => {
     expect(window.stopTrace).not.toBeNull();
   };
 
-  const TRACE = { photoId: null, preset: 'logo', colors: null, from: null };
+  const TRACE = {
+    photoId: null,
+    preset: 'logo',
+    colors: null,
+    detail: null,
+    speck: null,
+    from: null,
+  };
 
   test('the agent’s cancel stops the trace, and nothing comes of it', async () => {
     const window = createMemoryWindow();
@@ -156,6 +184,8 @@ describe('trace', () => {
         photoId: null,
         preset: 'photo',
         colors: null,
+        detail: null,
+        speck: null,
         from: 'nope',
       }),
     ).rejects.toThrow('There is no layer nope.');

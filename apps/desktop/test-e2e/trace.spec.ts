@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
 import { PROTOCOL_VERSION } from '@photo/director-mcp';
 import { connectHttp, post } from '@photo/director-mcp-http/testing';
 import { pixelPng } from '@photo/test-assets';
@@ -16,20 +13,12 @@ import {
 
 /*
  * Image Trace runs in the engine's trace worker, in the app as in a
- * browser: the app's content policy lets it start and load VTracer (here
- * from node_modules, the very file), and an agent that cancels its call
- * (notifications/cancelled) stops a trace of minutes: the worker ends,
+ * browser: the app's content policy lets it start, and an agent that cancels its call
+ * (notifications/cancelled) stops a long trace: the worker ends,
  * nothing is added, and the window says so.
  */
 
-const VTRACER = readFileSync(
-  join(
-    dirname(require.resolve('@visioncortex/vtracer/package.json')),
-    'pkg/vtracer_wasm_bg.wasm',
-  ),
-);
-
-/** A grainy picture: every pixel its own color, as a trace of minutes is. */
+/** A grainy picture: every pixel its own color, which takes a while to trace. */
 function grainy(name: string, width: number, height: number) {
   let seed = 7;
   const next = () => {
@@ -46,16 +35,7 @@ function grainy(name: string, width: number, height: number) {
 test('a trace runs in its own worker, and the agent’s cancel stops it', async ({
   launch,
 }) => {
-  const { app, page } = await launch();
-  await app
-    .context()
-    .route('https://cdn.jsdelivr.net/npm/@visioncortex/vtracer@*/**', (route) =>
-      route.fulfill({
-        contentType: 'application/wasm',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: VTRACER,
-      }),
-    );
+  const { page } = await launch();
   await openPhotos(page, [
     solidPhoto('logo.png', 120, 80, [200, 30, 30]),
     grainy('grain.png', 2400, 1800),
@@ -74,12 +54,14 @@ test('a trace runs in its own worker, and the agent’s cancel stops it', async 
     photoId: idOf('logo.png'),
     preset: 'logo',
     colors: null,
+    detail: null,
+    speck: null,
     from: null,
   });
   expect(small.isError, JSON.stringify(small.content)).toBeFalsy();
   expect(small.structuredContent).toMatchObject({ did: 'Image trace' });
 
-  // The grainy one takes minutes: the agent cancels it.
+  // The grainy one takes a while: the agent cancels it.
   const headers = {
     Authorization: `Bearer ${token}`,
     'Mcp-Session-Id': agent.session,
@@ -97,6 +79,8 @@ test('a trace runs in its own worker, and the agent’s cancel stops it', async 
           photoId: idOf('grain.png'),
           preset: 'logo',
           colors: null,
+          detail: null,
+          speck: null,
           from: null,
         },
       },

@@ -16,6 +16,7 @@ import {
   type LevelCounts,
   type OutlineProblem,
   type Paper,
+  type PathData,
   type PathOp,
   type Person,
   type PlaneEdges,
@@ -24,6 +25,7 @@ import {
   type SourceAsk,
   type SourceFound,
   type TextOutline,
+  type TracedPicture,
   type TraceJob,
   type TraceSettings,
   tipFromPixels,
@@ -32,6 +34,7 @@ import {
 import {
   type AreaFill,
   type AreaMask,
+  areaEdgeFor,
   areaFillFor,
   areaMaskFor,
   areaReads,
@@ -47,6 +50,7 @@ import {
   patternPlan,
   planReads,
   type StrokeLocation,
+  strokeArea,
   strokeBand,
 } from './area';
 import { cleanEdge, maskedLayer } from './area-out';
@@ -133,10 +137,15 @@ export type PhotoPorts = {
    */
   people(): Promise<Person[]>;
   /**
-   * A picture (`job`: what shows, or a layer alone) traced into vector
-   * shapes: an SVG file's text, in pixels of the copy traced.
+   * The edge of an area as a path in 0–1 units of the picture, where what
+   * the worker draws of it is half in; empty when nothing is.
    */
-  trace(job: TraceJob, settings: TraceSettings): Promise<string>;
+  areaOutline(job: AreaJob): Promise<PathData>;
+  /**
+   * A picture (`job`: what shows, or a layer alone) traced into vector
+   * shapes, in its own pixels.
+   */
+  trace(job: TraceJob, settings: TraceSettings): Promise<TracedPicture>;
   /**
    * A version of this photo's document (`document`: its steps and groups)
    * drawn apart from the photo, nothing about it changed, as a small copy
@@ -477,9 +486,11 @@ export const fillFlow = (
 ): Promise<Flow<string>> => fillOf(photo, photo.area, fill, ports);
 
 /**
- * Photoshop's Edit › Stroke: a band `width` pixels wide along the
- * selection's edge (inside, centered or outside) filled with `color` on a
- * new layer, the selection as it was. The result is the new step.
+ * Photoshop's Edit › Stroke: a line `width` pixels wide along the
+ * selection's edge (inside, centered or outside) in `color` on a new layer,
+ * the selection as it was: a path, whose width stays a value. Along an edge
+ * that is soft, the line is as soft, so it is a band filled (`strokeBand`).
+ * The result is the new step.
  */
 export async function strokeSelectionFlow(
   photo: PhotoDocument,
@@ -488,21 +499,32 @@ export async function strokeSelectionFlow(
     color,
     location = 'center',
   }: { width: number; color: string; location?: StrokeLocation },
-  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset' | 'areaOutline'>,
 ): Promise<Flow<string>> {
+  const { area } = photo;
   const short = Math.min(ports.frame.width, ports.frame.height);
-  if (!photo.area || !(width > 0) || !(short > 0))
-    return { problem: 'nothing' };
-  const band = strokeBand(photo.area, (width / short) * 100, location);
-  const made = await fillOf(photo, band, color, ports);
-  if ('problem' in made) return made;
-  return {
-    ...made,
-    make: (now, others) => {
-      const edit = made.make(now, others);
-      return edit && { ...edit, label: 'Stroke' };
-    },
-  };
+  if (!area || !(width > 0) || !(short > 0)) return { problem: 'nothing' };
+  const share = (width / short) * 100;
+  if (area.feather) {
+    const band = strokeBand(area, share, location);
+    const made = await fillOf(photo, band, color, ports);
+    if ('problem' in made) return made;
+    return {
+      ...made,
+      make: (now, others) => {
+        const edit = made.make(now, others);
+        return edit && { ...edit, label: 'Stroke' };
+      },
+    };
+  }
+  const edge = await areaEdgeFor(photo, ports);
+  if (!edge) return { problem: 'nothing' };
+  return guarded(
+    photo,
+    { also: (now) => areaReads(now, area) },
+    (now, others) =>
+      strokeArea(now, { edge, width: share, color, location }, others),
+  );
 }
 
 /**

@@ -28,6 +28,9 @@ import {
   renderEngine,
   type Size,
   type StopSignal,
+  type TracedPicture,
+  type TraceJob,
+  type TraceSettings,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -116,7 +119,7 @@ async function tracePixels(
   photoId: string,
   [job, settings]: Parameters<PhotoPorts['trace']>,
   signal?: StopSignal,
-): Promise<string> {
+): Promise<TracedPicture> {
   const stop = new AbortController();
   const stopped = () => stop.abort();
   signal?.addEventListener('abort', stopped, { once: true });
@@ -152,6 +155,24 @@ async function tracePixels(
     signal?.removeEventListener('abort', stopped);
     if (busy) toast.close(busy);
   }
+}
+
+/**
+ * A picture traced as `photoPorts`' `trace` does, but told nothing of: for
+ * a screen that says itself how far it is, and stops it (`signal`).
+ */
+export async function traceShapes(
+  photoId: string,
+  job: TraceJob,
+  settings: TraceSettings,
+  options?: Parameters<typeof renderEngine.trace>[3],
+): Promise<TracedPicture> {
+  await usePhotoStore.getState().computePhoto(photoId);
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  mustDraw(photoId, job.jobs ?? [], { draft: false });
+  void renderEngine.open(photoId, photo.source.blob);
+  return renderEngine.trace(photoId, job, settings, options);
 }
 
 /** The box round all an area covers, 0–1 of its picture, as the render worker told it when it wrote the mask; null for one hardly there. */
@@ -318,6 +339,13 @@ export function photoPorts(
     patch: (at, after) => patchOf(photoId, at, after, document),
     around: (places, after) => aroundOf(photoId, places, after, document),
     openedLevels: () => openedLevelsOf(photoId),
+    async areaOutline(job) {
+      await computed();
+      return renderEngine.areaOutline(
+        photoId,
+        areaAsked(photoId, job, document),
+      );
+    },
     async maskAsset(job) {
       await computed();
       const report = await areaPixels(photoId, job, document, true);

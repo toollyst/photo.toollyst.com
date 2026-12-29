@@ -76,6 +76,20 @@ function portsFor(): PhotoPorts & { asked: string[] } {
         plan,
       };
     },
+    areaOutline: async (_job: AreaJob) => {
+      asked.push('outline');
+      return [
+        {
+          closed: true,
+          points: [
+            { x: 0.25, y: 0.25 },
+            { x: 0.75, y: 0.25 },
+            { x: 0.75, y: 0.75 },
+            { x: 0.25, y: 0.75 },
+          ],
+        },
+      ];
+    },
     maskAsset: async (_job: AreaJob) => {
       asked.push('mask');
       return { assetId: `mask-${asked.length}` };
@@ -102,7 +116,7 @@ function portsFor(): PhotoPorts & { asked: string[] } {
     },
     trace: async () => {
       asked.push('trace');
-      return '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>';
+      return { preset: 'logo' as const, width: 10, height: 5, shapes: [] };
     },
     pixels: async () => {
       asked.push('pixels');
@@ -241,7 +255,7 @@ describe('flows through the window', () => {
     });
   });
 
-  it('Edit › Stroke fills a band along the selection’s edge, the selection kept', async () => {
+  it('Edit › Stroke draws a line along the selection’s edge, its width a value, the selection kept', async () => {
     const one = square(EMPTY, 0.1);
     const ports = portsFor();
     expect(
@@ -251,8 +265,52 @@ describe('flows through the window', () => {
       one.photo,
       selectArea(one.photo, { kind: 'subject' }),
     );
-    const area = selected.area;
+    const stroked = await made(
+      strokeSelectionFlow(
+        selected,
+        { width: 10, color: '#ff0000', location: 'outside' },
+        ports,
+      ),
+      selected,
+    );
+    expect(ports.asked).toEqual(['outline']);
+    expect(stroked.edit?.label).toBe('Stroke');
+    const done = after(selected, stroked.edit);
+    expect(done.area).toEqual(selected.area);
+    // 10 px of a 500 px short side: 2%.
+    expect(done.steps.at(-1)).toMatchObject({
+      toolId: 'layer:path',
+      values: {
+        fill: 'transparent',
+        stroke: '#ff0000',
+        strokeWidth: 2,
+        strokeAlign: 'outside',
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+      },
+    });
+    // Outlines are their own edge: nothing is drawn to find it.
+    const boxed = after(
+      one.photo,
+      selectArea(one.photo, {
+        kind: 'rect',
+        rect: { x: 0.2, y: 0.2, width: 0.4, height: 0.4 },
+      }),
+    );
+    const round = await made(
+      strokeSelectionFlow(boxed, { width: 10, color: '#ff0000' }, ports),
+      boxed,
+    );
+    expect(ports.asked).toEqual(['outline']);
+    expect(after(boxed, round.edit).steps.at(-1)?.toolId).toBe('layer:path');
+  });
+
+  it('Edit › Stroke of a soft edge fills a band as soft along it', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    const found = after(one.photo, selectArea(one.photo, { kind: 'subject' }));
+    const area = found.area && { ...found.area, feather: 3 };
     if (!area) throw new Error('no selection');
+    const selected = { ...found, area };
     // 10 px of a 500 px short side: 2%, half each way when centered.
     const band = strokeBand(area, 2, 'center');
     expect(band.parts.map((part) => part.op)).toEqual(['add', 'subtract']);

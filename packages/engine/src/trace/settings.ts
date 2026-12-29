@@ -1,14 +1,12 @@
 /*
  * Image Trace (Illustrator's): a picture traced into filled vector shapes,
- * by VTracer in the trace worker (`trace/vtracer.ts`, `trace-worker/`).
- * What a trace is asked for is a preset, and for the colored ones how many
- * colors; this file turns that into VTracer's options. Shared by the main
- * thread and the workers.
+ * in the trace worker (`trace-worker/`, `trace/trace.ts`). What a trace is
+ * asked for. Shared by the main thread and the workers.
  */
 
 /**
- * - `logo`: flat art with few colors, smooth curves.
- * - `sketch`: black and white, lines and ink, uneven light evened out.
+ * - `logo`: flat art, its edges found finer than a pixel.
+ * - `sketch`: lines and ink in black, uneven light evened out.
  * - `photo`: a photograph as flat regions of color, as a poster.
  */
 export const TRACE_PRESETS = ['logo', 'sketch', 'photo'] as const;
@@ -17,69 +15,68 @@ export type TracePreset = (typeof TRACE_PRESETS)[number];
 /** The fewest colors a colored trace has; it has no most (Illustrator's full tone has hundreds of thousands). */
 export const MIN_TRACE_COLORS = 2;
 
-/** What a trace says when VTracer did not load (from the CDN). */
-export const TRACER_UNAVAILABLE =
-  'Couldn’t load the image tracer. Check your connection and try again.';
+/** What a trace is asked for. */
+export type TraceSettings = {
+  /** What the picture is. Left out: what it looks to be (`kind.ts`). */
+  preset?: TracePreset;
+  /** How many colors at most (not for `sketch`). Left out: as many as flat art has, or `TRACE_COLORS`. */
+  colors?: number;
+  /**
+   * How closely it follows the picture, 0–100 (`TRACE_DETAIL`): fewer
+   * points, or, past the middle, more of a large picture's own pixels, all
+   * of them at 100.
+   */
+  detail?: number;
+  /** Dots narrower than this many pixels are left out. Left out: `speckOf`. */
+  speck?: number;
+};
 
-/** What a trace is asked for: a preset, and how many colors at most (not for `sketch`). */
-export type TraceSettings = { preset: TracePreset; colors?: number };
+export const TRACE_DETAIL = 50;
 
-/** Each preset's colors when none are asked for. */
+/** Each preset's most colors when none are asked for. */
 export const TRACE_COLORS: Record<TracePreset, number | null> = {
-  logo: 6,
+  logo: 16,
   sketch: null,
   photo: 16,
 };
 
-/** VTracer's options (its `Options`), as far as a trace uses them. */
-export type VtracerOptions = {
-  clustering: 'color-cluster' | 'bw' | 'watershed';
-  hierarchical: 'stacked' | 'cutout';
-  mode: 'spline';
-  filterSpeckle: number;
-  simplify: number;
-  maxColors?: number;
-  /** The colors the shapes get (`#rrggbb`), in place of `maxColors`. */
-  palette?: string[];
-  adaptive?: boolean;
-  watershedDetail?: number;
+/** The longest side a picture is looked at with, at the middle detail and under: a photo's flat areas have no finer edges. */
+export const TRACE_SIDE: Record<TracePreset, number> = {
+  logo: 2400,
+  sketch: 2400,
+  photo: 1600,
 };
 
-const colorsOf = (settings: TraceSettings, fallback: number) =>
-  Math.round(Math.max(MIN_TRACE_COLORS, settings.colors ?? fallback));
+/** How large a picture is looked at, as a share of its own size. */
+export function traceScale(
+  preset: TracePreset,
+  width: number,
+  height: number,
+  detail: number = TRACE_DETAIL,
+): number {
+  const long = Math.max(width, height);
+  const side = TRACE_SIDE[preset];
+  if (long <= side) return 1;
+  const more = Math.min(1, Math.max(0, (detail - TRACE_DETAIL) / 50));
+  return (side / long) ** (1 - more);
+}
 
-/**
- * VTracer's options for a trace. Every preset cuts the picture into shapes
- * that never overlap (`cutout`), so the shapes of one color can be joined
- * into one path without changing what shows.
- */
-export function traceOptions(settings: TraceSettings): VtracerOptions {
-  const base = { hierarchical: 'cutout', mode: 'spline' } as const;
-  switch (settings.preset) {
-    case 'logo':
-      return {
-        ...base,
-        clustering: 'color-cluster',
-        maxColors: colorsOf(settings, TRACE_COLORS.logo ?? 6),
-        filterSpeckle: 4,
-        simplify: 1.5,
-      };
-    case 'sketch':
-      return {
-        ...base,
-        clustering: 'bw',
-        adaptive: true,
-        filterSpeckle: 4,
-        simplify: 1,
-      };
-    case 'photo':
-      return {
-        ...base,
-        clustering: 'watershed',
-        maxColors: colorsOf(settings, TRACE_COLORS.photo ?? 16),
-        watershedDetail: 300,
-        filterSpeckle: 8,
-        simplify: 1,
-      };
-  }
+/** How far a curve may lie from an edge, in the pixels looked at. */
+export function traceTolerance(
+  preset: TracePreset,
+  detail: number = TRACE_DETAIL,
+): number {
+  const usual = preset === 'photo' ? 0.5 : 0.25;
+  return usual * 2 ** ((TRACE_DETAIL - detail) / (detail < 50 ? 16 : 50));
+}
+
+/** The narrowest dot that is kept when none is said, in the picture's pixels. */
+export function speckOf(
+  preset: TracePreset,
+  width: number,
+  height: number,
+): number {
+  if (preset === 'logo') return 2;
+  if (preset === 'sketch') return 3;
+  return Math.max(3, Math.round(Math.sqrt(width * height) / 200));
 }

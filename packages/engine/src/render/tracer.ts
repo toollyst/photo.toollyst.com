@@ -1,9 +1,12 @@
+import type { PathData } from '../core/vector-path';
 import type { TraceSettings } from '../trace/settings';
+import type { TracedPicture } from '../trace/trace';
 import type {
   TraceWorkerMessage,
   TraceWorkerRequest,
+  TraceWorkerValue,
 } from '../trace-worker/protocol';
-import type { PixelBytes } from './protocol';
+import type { MaskBytes, PixelBytes } from './protocol';
 import { WorkerPool } from './worker-pool';
 
 /*
@@ -54,7 +57,7 @@ export type TraceOptions = {
 };
 
 type Pending = {
-  resolve: (svg: string) => void;
+  resolve: (value: TraceWorkerValue) => void;
   reject: (error: Error) => void;
   status?: (message: string) => void;
 };
@@ -84,17 +87,42 @@ export class Tracer {
 
   /**
    * The picture `draw` gives (the render worker's, drawn when this trace's
-   * turn comes) traced into an SVG file's text. Stopped by `signal`: it
+   * turn comes) traced into shapes. Stopped by `signal`: it
    * rejects at once with `TraceStoppedError`, and the trace worker ends
    * if this trace was in it.
    */
   trace(
     draw: () => Promise<PixelBytes>,
     settings: TraceSettings,
+    options?: TraceOptions,
+  ): Promise<TracedPicture> {
+    return this.inLine<PixelBytes, TracedPicture>(
+      draw,
+      (id, picture) => ({ type: 'trace', id, picture, settings }),
+      options,
+    );
+  }
+
+  /** The edge of the mask `draw` gives as a path, 0–1 of it, in its turn as a trace is. */
+  outline(
+    draw: () => Promise<MaskBytes>,
+    options?: TraceOptions,
+  ): Promise<PathData> {
+    return this.inLine<MaskBytes, PathData>(
+      draw,
+      (id, mask) => ({ type: 'outline', id, mask }),
+      options,
+    );
+  }
+
+  /** What the worker replies to `ask` of what `draw` gives, when its turn comes. */
+  private inLine<Drawn extends { data: ArrayBufferView }, Value>(
+    draw: () => Promise<Drawn>,
+    ask: (id: number, drawn: Drawn) => TraceWorkerRequest,
     { status, signal }: TraceOptions = {},
-  ): Promise<string> {
+  ): Promise<Value> {
     if (signal?.aborted) return Promise.reject(new TraceStoppedError());
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<Value>((resolve, reject) => {
       const state = { over: false, tracing: false };
       const finish = (end: () => void) => {
         if (state.over) return;
@@ -113,12 +141,16 @@ export class Tracer {
       this.line = this.line.then(async () => {
         try {
           if (state.over) return;
-          const picture = await draw();
+          const drawn = await draw();
           // Stopped while it was drawn: the picture goes.
           if (state.over) return;
           state.tracing = true;
-          const svg = await this.ask(picture, settings, status);
-          finish(() => resolve(svg));
+          const value = await this.ask(
+            (id) => ask(id, drawn),
+            [drawn.data.buffer as ArrayBuffer],
+            status,
+          );
+          finish(() => resolve(value as Value));
         } catch (error) {
           finish(() =>
             reject(error instanceof Error ? error : new Error(String(error))),
@@ -141,17 +173,15 @@ export class Tracer {
   }
 
   private ask(
-    picture: PixelBytes,
-    settings: TraceSettings,
+    request: (id: number) => TraceWorkerRequest,
+    transfer: Transferable[],
     status?: (message: string) => void,
-  ): Promise<string> {
+  ): Promise<TraceWorkerValue> {
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.pending.set(id, { resolve, reject, status });
       try {
-        this.post({ type: 'trace', id, picture, settings }, [
-          picture.data.buffer,
-        ]);
+        this.post(request(id), transfer);
       } catch (error) {
         this.pending.delete(id);
         reject(error instanceof Error ? error : new Error(String(error)));
@@ -171,11 +201,11 @@ export class Tracer {
       return;
     }
     this.pending.delete(message.id);
-    if (message.error === undefined) {
-      asked.resolve(message.value ?? '');
+    if (message.value) {
+      asked.resolve(message.value);
       return;
     }
-    asked.reject(new Error(message.error));
+    asked.reject(new Error(message.error ?? TRACER_STOPPED));
     // A tracer that failed (its memory, say) may not be whole: the next
     // trace starts a fresh one.
     this.pool.fail(new Error(TRACER_STOPPED));

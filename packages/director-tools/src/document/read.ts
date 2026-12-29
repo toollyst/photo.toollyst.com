@@ -121,6 +121,7 @@ export function readTools(deps: PhotoAccess): Tool[] {
 export const FEATURE_TOOLS: Record<string, string> = {
   stamp: 'layer',
   trace: 'trace',
+  'trace-picture': 'trace',
   pen: 'add_layer',
   face: 'reshape_face',
   body: 'reshape_body',

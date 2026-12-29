@@ -502,6 +502,14 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'trace-picture',
+    name: 'Image trace',
+    description: 'The picture as filled vector shapes on a new layer.',
+    on: 'picture',
+    group: 'reshape',
+    use: 'bar',
+  },
+  {
     id: 'pen',
     name: 'Pen',
     description: 'Draws a path, point by point.',

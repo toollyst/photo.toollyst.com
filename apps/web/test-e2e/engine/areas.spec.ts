@@ -316,6 +316,63 @@ test('Edit › Stroke draws a line along the selection’s edge, inside or outsi
   expect(near(centre, WHITE)).toBe(true);
 });
 
+test('Edit › Stroke of what a layer covers is a line round it, as wide as it is set after', async ({
+  page,
+}) => {
+  await canvas(page);
+  // A disc 100 px across in the middle.
+  const disc = await shape(page, {
+    shape: 'ellipse',
+    fill: '#ff0000',
+    strokeWidth: 0,
+    placement: box(0.375, 1 / 3, 0.25, 1 / 3),
+  });
+  await select(page, { kind: 'layer', layerId: disc.layerId });
+  const { data } = await use(page, {
+    action: 'stroke',
+    amount: 6,
+    color: '#0000ff',
+    location: 'outside',
+  });
+  const stepId = data.stepId as string;
+  const read = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: stepId },
+    'ask',
+  );
+  const { values } = read.data as {
+    values: { path: { points: unknown[] }[]; strokeWidth: number };
+  };
+  expect(values.path.map(({ points }) => points.length)).toEqual([4]);
+  expect(values.strokeWidth).toBeCloseTo(2);
+  const across: [number, number][] = [
+    [0.635, 0.5],
+    [0.66, 0.5],
+    [0.6, 0.5],
+  ];
+  const [on, beyond, within] = await colorsAt(page, across);
+  expect(near(on, BLUE)).toBe(true);
+  expect(near(beyond, WHITE)).toBe(true);
+  expect(near(within, RED)).toBe(true);
+  // Wider, after it was drawn.
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId,
+      values: null,
+      props: { 'layer.strokeWidth': 8 },
+      name: null,
+    },
+    'auto',
+  );
+  const wider = await colorsAt(page, across);
+  expect(near(wider[1], BLUE)).toBe(true);
+  expect(near(wider[2], RED)).toBe(true);
+});
+
 test('Edit › Fill: a pattern in the selection, and a color mixed by mode and opacity', async ({
   page,
 }) => {

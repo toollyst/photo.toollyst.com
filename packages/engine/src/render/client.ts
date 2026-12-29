@@ -354,7 +354,7 @@ function connectMergePorts() {
   worker?.postMessage({ type: 'merge-ports', ports }, ports);
 }
 
-/** The trace worker: Image Trace's VTracer, on a thread of its own. */
+/** The trace worker: Image Trace, on a thread of its own. */
 const tracer = new Tracer(
   () =>
     new Worker(new URL('../trace-worker/worker.ts', import.meta.url), {
@@ -1413,11 +1413,20 @@ export const renderEngine = {
     ask<OpenedBytes>((id) => ({ type: 'decode-picture', id, file })),
 
   /**
+   * The edge of an area as a path, 0–1 of the picture, where it is half in:
+   * the render worker draws the area, the trace worker finds its edge.
+   * Empty when nothing is in it.
+   */
+  areaOutline: (photoId: string, area: AreaJob) =>
+    tracer.outline(() =>
+      ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+    ),
+
+  /**
    * Traces a picture (what shows, or a layer alone) into vector shapes: the
    * render worker draws it after the run in progress, the trace worker
-   * traces it (one trace at a time), and the answer is the SVG file's
-   * text, in the picture's own pixels. VTracer loads from the CDN the first
-   * time. `status` hears what it is doing meanwhile (English: the editor
+   * traces it (one trace at a time), and the answer is the shapes, in the
+   * picture's own pixels, the lowest first. `status` hears what it is doing meanwhile (English: the editor
    * translates); `signal` stops it (`TraceStoppedError`), ending the trace
    * worker if the trace is in it.
    */

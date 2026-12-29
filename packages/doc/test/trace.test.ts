@@ -1,13 +1,12 @@
-import { readSvg, type TraceJob, type TraceSettings } from '@photo/engine';
+import type { TracedPicture, TraceJob, TraceSettings } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
   BOARD_TOOL,
   isFlowProblem,
-  JOINED_SUBPATHS,
-  joinColors,
   type PhotoDocument,
   TRACE_NAME,
+  tracedPoints,
   traceFlow,
   traceJob,
 } from '../src';
@@ -15,34 +14,46 @@ import { after, EMPTY, layered, tools } from './fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 
-/** A trace as VTracer writes one: white with a hole, a red disc, a blue square with a hole. */
-const TRACED = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generator: visioncortex VTracer 1.0.0-alpha.4 -->
-<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="100">
-<path d="M0,0L200,0L200,100L0,100ZM10,10L40,10L40,40L10,40Z" fill="#FFFFFF"/>
-<path d="M10,10L40,10L40,40L10,40Z" fill="#DC1414"/>
-<path d="M100,10L150,10L150,60L100,60ZM120,30L130,30L130,40L120,40Z" fill="#1428DC"/>
-<path d="M120,30L130,30L130,40L120,40Z" fill="#FFFFFF"/>
-</svg>`;
+const corners = (...at: [number, number][]) => ({
+  closed: true,
+  points: at.map(([x, y]) => ({ x, y })),
+});
 
-/** A file of `count` little squares of one color. */
-function squares(count: number, color = '#000000') {
-  const paths = Array.from({ length: count }, (_, i) => {
-    const x = (i % 100) * 2;
-    const y = Math.floor(i / 100) * 2;
-    return `<path d="M${x},${y}L${x + 1},${y}L${x + 1},${y + 1}Z" fill="${color}"/>`;
-  });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${paths.join('')}</svg>`;
-}
+/** A trace: white with a hole, a red square there, a blue one with a hole. */
+const TRACED: TracedPicture = {
+  preset: 'logo',
+  width: 200,
+  height: 100,
+  shapes: [
+    {
+      color: '#ffffff',
+      path: [
+        corners([0, 0], [200, 0], [200, 100], [0, 100]),
+        corners([10, 10], [40, 10], [40, 40], [10, 40]),
+      ],
+    },
+    {
+      color: '#dc1414',
+      path: [corners([10, 10], [40, 10], [40, 40], [10, 40])],
+    },
+    {
+      color: '#1428dc',
+      path: [
+        corners([100, 10], [150, 10], [150, 60], [100, 60]),
+        corners([120, 30], [130, 30], [130, 40], [120, 40]),
+      ],
+    },
+  ],
+};
 
-function portsFor(svg: string) {
+function portsFor(traced: TracedPicture) {
   const asked: { job: TraceJob; settings: TraceSettings }[] = [];
   return {
     asked,
     frame: FRAME,
     trace: async (job: TraceJob, settings: TraceSettings) => {
       asked.push({ job, settings });
-      return svg;
+      return traced;
     },
   };
 }
@@ -73,30 +84,9 @@ describe('traceJob', () => {
   });
 });
 
-describe('joinColors', () => {
-  it('joins each color’s paths into one, filled even-odd, in the order colors come', () => {
-    const joined = joinColors(readSvg(TRACED));
-    const items = joined.groups[0].items;
-    expect(
-      items.map((item) =>
-        item.type === 'path' && item.fill?.kind === 'color'
-          ? [item.fill.color, item.path.length, item.fillRule]
-          : null,
-      ),
-    ).toEqual([
-      ['#ffffff', 3, 'evenodd'],
-      ['#dc1414', 1, 'evenodd'],
-      ['#1428dc', 2, 'evenodd'],
-    ]);
-  });
-
-  it('starts another path of the color when one would hold too much', () => {
-    const drawing = readSvg(squares(JOINED_SUBPATHS + 10), { maxItems: 5000 });
-    expect(drawing.skipped).toEqual([]);
-    const items = joinColors(drawing).groups[0].items;
-    expect(
-      items.map((item) => (item.type === 'path' ? item.path.length : 0)),
-    ).toEqual([JOINED_SUBPATHS, 10]);
+describe('tracedPoints', () => {
+  it('counts the points of every shape', () => {
+    expect(tracedPoints(TRACED)).toBe(20);
   });
 });
 
@@ -165,29 +155,31 @@ describe('traceFlow', () => {
       await traceFlow(
         EMPTY,
         { preset: 'logo' },
-        portsFor(
-          '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>',
-        ),
+        portsFor({ preset: 'logo', width: 10, height: 5, shapes: [] }),
       ),
     ).toEqual({ problem: 'empty' });
   });
 
   it('keeps every shape and point, however many', async () => {
-    // Past what a trace once turned down (20,000 shapes, 48,000 points).
     const many = 25_000;
+    const path = Array.from({ length: many }, (_, i) => {
+      const x = (i % 100) * 2;
+      const y = Math.floor(i / 100) * 2;
+      return corners([x, y], [x + 1, y], [x + 1, y + 1]);
+    });
     const flow = await traceFlow(
       EMPTY,
       { preset: 'photo' },
-      portsFor(squares(many)),
+      portsFor({
+        preset: 'photo',
+        width: 200,
+        height: 500,
+        shapes: [{ color: '#000000', path }],
+      }),
     );
     if (isFlowProblem(flow)) throw new Error(flow.problem);
-    const done = after(EMPTY, flow.make(EMPTY, []));
-    const paths = pathSteps(done);
-    expect(paths).toHaveLength(Math.ceil(many / JOINED_SUBPATHS));
-    const subpaths = paths.reduce(
-      (sum, step) => sum + (step.values.path as unknown[]).length,
-      0,
-    );
-    expect(subpaths).toBe(many);
+    const paths = pathSteps(after(EMPTY, flow.make(EMPTY, [])));
+    expect(paths).toHaveLength(1);
+    expect(paths[0].values.path).toHaveLength(many);
   });
 });

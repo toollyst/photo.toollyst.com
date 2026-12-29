@@ -71,6 +71,8 @@ import {
   type PathEnd,
   type PathfinderOp,
   readSvg,
+  TRACE_COLORS,
+  TRACE_DETAIL,
   TRACE_PRESETS,
 } from '@photo/engine';
 import { z } from 'zod';
@@ -595,7 +597,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'trace',
       title: 'Image Trace',
       description:
-        'Traces the photo as it shows, or one layer alone (from), into filled vector paths on a new layer on top, as Illustrator’s Image Trace: logo (flat art, few colors), sketch (black lines and ink), photo (a poster of flat color regions). Each color is one path (or a few); a white ground is a path too, remove it if not wanted. The tracer loads once (under 1 MB). A large, grainy picture can take minutes; canceling the call stops it. Returns the new layerId and each path’s stepId and fill.',
+        'Traces the photo as it shows, or one layer alone (from), into filled vector paths on a new layer on top, as Illustrator’s Image Trace: logo (flat art, few colors), sketch (black lines and ink), photo (a poster of flat color regions). Each color is one path, each a little under those over it; a white ground is a path too, remove it if not wanted. Traced on the device. A large photo can take a minute; canceling the call stops it. Returns the new layerId and each path’s stepId and fill.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -608,7 +610,22 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .min(MIN_TRACE_COLORS)
             .nullable()
             .describe(
-              'The most colors; null for 6 (logo) or 16 (photo). Not for sketch.',
+              `The most colors; null for ${TRACE_COLORS.logo}: a logo gets as many as it has, up to that. Not for sketch.`,
+            ),
+          detail: z
+            .number()
+            .min(0)
+            .max(100)
+            .nullable()
+            .describe(
+              `How closely it follows the picture: less is fewer points; null for ${TRACE_DETAIL}.`,
+            ),
+          speck: z
+            .number()
+            .min(0)
+            .nullable()
+            .describe(
+              'Dots narrower than this many pixels are left out; null for what suits the picture.',
             ),
           from: z
             .string()
@@ -619,7 +636,10 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             ),
         })
         .describe('What to trace, and how.'),
-      run: async ({ photoId, preset, colors, from }, context) => {
+      run: async (
+        { photoId, preset, colors, detail, speck, from },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         let flow: Awaited<ReturnType<typeof traceFlow>>;
         try {
@@ -628,6 +648,8 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             {
               preset,
               ...(colors === null ? {} : { colors }),
+              ...(detail === null ? {} : { detail }),
+              ...(speck === null ? {} : { speck }),
               ...(from === null ? {} : { from }),
             },
             // The call's signal reaches the trace: canceling the call stops it.
@@ -648,7 +670,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           photo.id,
           ready.make,
           (after, made) => {
-            const { layerId, stepIds, skipped } = made.result;
+            const { layerId, stepIds } = made.result;
             const fillOf = (stepId: string) =>
               String(
                 after.steps.find((step) => step.id === stepId)?.values.fill,
@@ -670,7 +692,6 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                     paths:
                       'get_photo lists them, a line each; select with same "fill" picks every path of one color.',
                   }),
-              ...(skipped.length ? { skipped } : {}),
             };
           },
           { addedSaid: true },
