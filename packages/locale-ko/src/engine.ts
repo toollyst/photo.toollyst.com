@@ -2403,8 +2403,8 @@ export const engine: Messages = {
   'Wrap inside': '안쪽으로 감싸기',
   'The text flows inside it instead.': '텍스트가 대신 이것 안으로 흐릅니다.',
   'Wrapped around': '감싼 레이어',
-  'The layers above with Text wrap on, as the document finds them.':
-    '텍스트 감싸기를 켠 위의 레이어로, 문서가 찾습니다.',
+  'The layers with Text wrap on, as the document finds them.':
+    '텍스트 감싸기를 켠 레이어로, 문서가 찾습니다.',
   'Fill opacity': '칠 불투명도',
   'How much of what is on this layer shows, its effects left as they are (Photoshop’s Fill).':
     '이 레이어에 있는 것이 얼마나 보이는지입니다. 효과는 그대로 둡니다(포토샵의 칠).',

@@ -28,6 +28,7 @@ import {
   SpotsOver,
   useSpotsShown,
 } from '../../../features/retouch-tools';
+import { TextRoomOver } from '../../../features/text-layout';
 import { typeInSelected } from '../../../features/text-tool';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
@@ -266,6 +267,9 @@ export function BeginnerStage({
                   onEmpty={pressPhoto}
                 />
               </div>
+            )}
+            {still || away || (Tool && !typing) ? null : (
+              <TextRoomOver photo={photo} />
             )}
           </div>
           {still ? null : <ColorDropper photo={photo} />}

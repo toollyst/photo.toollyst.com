@@ -115,6 +115,12 @@ describe('which features the editor offers', () => {
       'recolor',
       'trace',
       'trace-picture',
+      'text-on-path',
+      'area-type',
+      'area-type-options',
+      'thread-text',
+      'text-wrap',
+      'text-effects',
     ]);
   });
 

@@ -69,6 +69,7 @@ import { ValueLine } from '../../../shared/ui/px-slider';
 import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';
 import { faceIn, useAxes, useFaces } from '../model/faces';
 import { Axes } from './axes';
+import { Layout } from './layout';
 import { Tabs } from './tabs';
 import { Tile } from './tile';
 
@@ -417,6 +418,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
         />
       </div>
       {here && ruler ? <Tabs photo={photo} step={step} typing={here} /> : null}
+      <Layout photo={photo} step={step} />
       <div className="grid grid-cols-4 gap-1">
         {TEXT_LOOKS.map((each) => (
           <BarChip
@@ -461,5 +463,12 @@ export const textPart: OwnPart = {
     'orientation',
     'variations',
     'tabStops',
+    'pathStart',
+    'pathEffect',
+    'pathFlip',
+    'baselineShift',
+    'areaColumns',
+    'areaAlign',
+    'areaGutter',
   ],
 };

@@ -94,8 +94,8 @@ export const features: Messages = {
   'Fits a page round the art on it, or round the layers picked: Fit to Artwork Bounds and Fit to Selected Art.':
     '페이지를 그 위의 아트워크나 고른 레이어에 꼭 맞춥니다.',
   'Text wrap': '텍스트 감싸기',
-  'Area text under it flows around it, an offset off, or inside it.':
-    '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
+  'Text in a box flows around it, an offset off, or inside it.':
+    '상자 안의 글이 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'What is on it drawn again around a circle, in a grid or mirrored, following it as it changes.':
     '올려놓은 것을 원을 따라, 격자로, 또는 거울처럼 다시 그립니다. 원본을 고치면 따라 바뀝니다.',
   'Linked copy': '이어진 사본',

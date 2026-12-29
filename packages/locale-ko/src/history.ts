@@ -324,4 +324,9 @@ export const history: Messages = {
   'Dimension units': '치수 단위',
   'Put on the 3D object': '3D에 레이어 붙이기',
   'Take off the 3D object': '3D에서 레이어 떼기',
+
+  // a text’s boxes, lines and shapes
+  'Take text off': '글 떼기',
+  'Text layout': '글 배치',
+  'Text box': '글 상자',
 };

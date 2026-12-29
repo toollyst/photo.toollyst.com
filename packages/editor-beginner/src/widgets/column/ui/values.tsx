@@ -38,6 +38,7 @@ import { Develop, PhotoHistogram } from '../../../features/develop';
 import { LaidTogether } from '../../../features/laid-together';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
 import { OnlyBelow } from '../../../features/only-below';
+import { WrapPart } from '../../../features/text-layout';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
@@ -290,6 +291,7 @@ function TargetValues({ photo }: { photo: Photo }) {
       <StepValues photo={photo} step={target.step} />
       <MaskLine photo={photo} step={target.step} />
       <BendButtons photo={photo} />
+      <WrapPart photo={photo} step={target.step} />
       <OnlyBelow photo={photo} step={target.step} />
     </>
   );

@@ -27,6 +27,7 @@ import { RESHAPE_TOOLS } from '../../../features/reshape-tools';
 import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { shapeBuilderTool } from '../../../features/shape-builder';
 import { symbolSprayerTool } from '../../../features/symbol-sprayer';
+import { nextBoxTool, ontoTool } from '../../../features/text-layout';
 import { textTool } from '../../../features/text-tool';
 import { threeDTool } from '../../../features/three-d';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
@@ -50,6 +51,8 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   lineShapesTool,
   textTool,
   oneLetterTool,
+  ontoTool,
+  nextBoxTool,
   dimensionTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,

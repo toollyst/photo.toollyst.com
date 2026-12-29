@@ -1743,4 +1743,62 @@ export const editorBeginner: Messages = {
     'Enter를 누르면 고른 텍스트에, 없으면 가운데에 새로 씁니다.',
   'Text on the photo': '사진 위의 글자',
   'Escape ends typing.': 'Esc를 누르면 쓰기를 마칩니다.',
+
+  // a text’s boxes, lines and shapes
+  'Text on a line or in a shape': '선 위나 모양 안의 글',
+  'Next text box': '다음 글 상자',
+  'Draw the next text box': '다음 글 상자 그리기',
+  'Enter puts one beside the last, as big.':
+    'Enter를 누르면 마지막 상자 옆에 같은 크기로 놓습니다.',
+  'Drag a box where the text goes on. A press puts one as big as the last; on a shape, the text goes on in it.':
+    '글이 이어질 곳에 상자를 끌어 그립니다. 누르기만 하면 마지막 상자와 같은 크기로, 도형을 누르면 그 도형으로 이어집니다.',
+  'Lines the text can go on': '글을 얹을 수 있는 선',
+  'Shapes the text can go in': '글을 넣을 수 있는 모양',
+  'Tab goes from one to the next, Enter puts the text there.':
+    'Tab으로 다음 것으로 가고, Enter로 글을 놓습니다.',
+  '{index} of {count}': '{count}개 중 {index}번째',
+  'Keep the shape': '모양 남기기',
+  'There is no line or shape on the photo yet. Draw one with the pen or add a shape.':
+    '사진에 아직 선이나 도형이 없습니다. 펜으로 그리거나 도형을 더하세요.',
+  'There is no closed shape on the photo yet. Add one first.':
+    '사진에 아직 닫힌 모양이 없습니다. 먼저 하나를 더하세요.',
+  'Press a line or a shape’s edge: the text runs along it from there.':
+    '선이나 도형의 가장자리를 누르면 그곳부터 선을 따라 글이 놓입니다.',
+  'Press a shape: the text’s lines break inside it.':
+    '도형을 누르면 그 안에서 줄이 바뀝니다.',
+  'Text box {index}': '글 상자 {index}',
+  '{count} letters have no room: draw the next box for them':
+    '글자 {count}개가 들어갈 자리가 없습니다. 다음 상자를 그립니다',
+  'Where the text starts on the line': '선에서 글이 시작하는 곳',
+  '{count} letters don’t fit on the line: make the text fit':
+    '글자 {count}개가 선을 넘습니다. 맞춰 줄입니다',
+  No: '안 함',
+  'Around it': '둘레로',
+  'Inside it': '안으로만',
+  'Text around it': '글이 둘러 흐르게',
+  'Room between': '띄울 거리',
+  'In the middle': '가운데에',
+  'At the bottom': '아래에',
+  'Spread to fill': '고르게 채우기',
+  'Turned with it': '선을 따라 돌림',
+  Slanted: '기울임',
+  'Kept level': '수평으로',
+  'Standing upright': '똑바로',
+  'To its middle': '가운데를 향함',
+  '{count} letters have no room and don’t show.':
+    '글자 {count}개가 들어갈 자리가 없어 보이지 않습니다.',
+  'Make it fit': '맞춰 줄이기',
+  'Go on in a next box': '다음 상자로 잇기',
+  'One column': '한 단',
+  '{count} columns': '{count}단',
+  'Down the box': '상자 안의 높이',
+  'Between columns': '단 사이',
+  'In a shape': '모양 안에',
+  'One box again': '한 상자로',
+  'Off the line': '선에서 띄우기',
+  'Take it off the line': '선에서 떼기',
+  'Take it out of the shape': '모양에서 꺼내기',
+  'How the letters stand': '글자가 서는 모양',
+  'Other side': '반대쪽',
+  'Change the line': '선 고치기',
 };

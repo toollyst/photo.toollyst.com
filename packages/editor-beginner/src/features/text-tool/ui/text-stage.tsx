@@ -1,5 +1,6 @@
 'use client';
 
+import { outlineOf, pathOnPicture } from '@photo/doc';
 import {
   type ToolStageProps,
   useDocumentShown,
@@ -8,9 +9,11 @@ import {
   useStageView,
   useT,
 } from '@photo/editor';
+import { polylineOf } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -23,13 +26,16 @@ import {
   type XY,
 } from '../../../shared/lib/drag-on-stage';
 import { inkOver } from '../../../shared/lib/ink-over';
+import { pathD } from '../../../shared/lib/path-svg';
 import {
   betweenLetters,
   paragraphAt,
   wordAt,
 } from '../../../shared/lib/typed-units';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { lineUnder } from '../../../shared/model/photo-line';
 import { useTabs } from '../../../shared/model/tabs';
+import { startOn } from '../../../shared/model/text-room';
 import {
   canType,
   caretThen,
@@ -47,7 +53,7 @@ import {
   useTyping,
   wordsOf,
 } from '../../../shared/model/typing';
-import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
+import { DrawnLine, LitLine, OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { typeInMiddle } from '../model/start';
@@ -83,6 +89,8 @@ export function TextStage({ photoId }: ToolStageProps) {
   const tabs = useTabs((s) => s.on);
   const over = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** The line a press would put a text on. */
+  const [onLine, setOnLine] = useState<string | null>(null);
   const [box, setBox] = useState<{ from: XY; to: XY } | null>(null);
   const press = useRef({ at: 0, x: 0, y: 0, count: 0 });
 
@@ -108,16 +116,28 @@ export function TextStage({ photoId }: ToolStageProps) {
     );
 
   /** A text's ink where nobody said one: what is seen on the photo in its box. */
-  const ink = picture?.width
-    ? (box: { x: number; y: number; width: number; height: number }) =>
-        inkOver(picture, box)
-    : null;
+  const seen = useRef(picture);
+  useLayoutEffect(() => {
+    seen.current = picture;
+  });
+  const ink = (box: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }): { color?: string } => {
+    // A hand's drag began with the picture there was then, gone by its end.
+    const now = seen.current;
+    return now?.width && !hasLook('color') ? { color: inkOver(now, box) } : {};
+  };
   // The photo's own pixels may come after the text was put on it.
   const placement = step?.values.placement;
-  const waits = !!typing?.made && !!ink && !hasLook('color');
+  const waits = !!typing?.made && !!picture?.width && !hasLook('color');
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each text
   useEffect(() => {
-    if (waits && ink && placement) inkText(ink(asLongAs(placement as Box)));
+    if (!waits || !placement) return;
+    const { color } = ink(asLongAs(placement as Box));
+    if (color) inkText(color);
   }, [waits, typing?.stepId]);
   if (!photo) return null;
   const words = wordsOf(step);
@@ -141,8 +161,34 @@ export function TextStage({ photoId }: ToolStageProps) {
       align: 'left',
       size: size * 100,
       fit: to ? 'wrap' : 'fill',
-      ...(ink && !hasLook('color') ? { color: ink(asLongAs(placement)) } : {}),
+      ...ink(asLongAs(placement)),
       placement,
+    });
+  };
+
+  /** A new text along the line of a path or a shape, from where it was pressed. */
+  const putOn = (id: string, at: XY, px: number) => {
+    const own = photo.steps.find((each) => each.id === id);
+    const outline = own && outlineOf(own, frame);
+    const line = pathOnPicture(photo, id, frame)?.flatMap(
+      (subpath) => polylineOf(subpath) ?? [],
+    )[0];
+    if (!outline || !line) return;
+    const share =
+      nextSize() ?? (TALL * px) / Math.min(frame.width, frame.height);
+    const half = (share * Math.min(frame.width, frame.height)) / 2;
+    putText(photoId, {
+      align: 'left',
+      size: share * 100,
+      path: structuredClone(outline.path),
+      placement: structuredClone(outline.box),
+      ...startOn(line, at),
+      ...ink({
+        x: (at.x - half) / frame.width,
+        y: (at.y - 2 * half) / frame.height,
+        width: (4 * half) / frame.width,
+        height: (2 * half) / frame.height,
+      }),
     });
   };
 
@@ -217,6 +263,7 @@ export function TextStage({ photoId }: ToolStageProps) {
       count,
     };
     setHovered(null);
+    setOnLine(null);
     const near = (finger ? 3 : 1) * NEAR * px;
     if (typing && letters) {
       pauseTyping();
@@ -231,6 +278,7 @@ export function TextStage({ photoId }: ToolStageProps) {
     }
     const other = event.altKey ? undefined : textAt(at, near);
     if (other) return pick(event, other.id, at, count);
+    const line = event.altKey ? null : lineUnder(photoId, at, 2 * near);
     let to: XY | null = null;
     dragOnStage(event, {
       photoId,
@@ -252,14 +300,20 @@ export function TextStage({ photoId }: ToolStageProps) {
       end: (done) => {
         if (finger) fingerGone();
         setBox(null);
-        if (done) putAt(at, to, px);
+        if (!done) return;
+        if (line && !to) putOn(line, at, px);
+        else putAt(at, to, px);
       },
     });
   };
 
   const onHover = (now: Over | null) => {
-    if (typing || !now || now.finger) return setHovered(null);
-    setHovered(now.alt ? null : (textAt(now.at, NEAR * now.px)?.id ?? null));
+    const free = !typing && now && !now.finger && !now.alt ? now : null;
+    const text = free && textAt(free.at, NEAR * free.px);
+    setHovered(text?.id ?? null);
+    setOnLine(
+      free && !text ? lineUnder(photoId, free.at, 2 * NEAR * free.px) : null,
+    );
   };
 
   const back = typing?.back ?? false;
@@ -312,6 +366,11 @@ export function TextStage({ photoId }: ToolStageProps) {
         </OnPicture>
       ) : null}
       {under && !typing ? <TextUnder letters={under} frame={frame} /> : null}
+      {onLine && !typing && !box ? (
+        <OnPicture frame={frame}>
+          <LitLine d={pathD(pathOnPicture(photo, onLine, frame) ?? [])} />
+        </OnPicture>
+      ) : null}
       {typing && step && letters ? (
         <>
           <TypingOver

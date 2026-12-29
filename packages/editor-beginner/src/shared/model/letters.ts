@@ -211,7 +211,7 @@ function nextLike(photoId: string, stepId: string) {
 }
 
 /** How big the letters are, in pixels of the photo: the layer's, before what a range makes of it. */
-const layerPx = (photo: Photo, step: Step) =>
+export const layerPx = (photo: Photo, step: Step) =>
   lettersHere(photo, step, layerFrame(photo))?.px ?? null;
 
 /**

@@ -55,3 +55,11 @@ export const LitPart = ({ d, goes = false }: { d: string; goes?: boolean }) => (
     <DrawnLine d={d} />
   </>
 );
+
+/** A line something would go on, lit: nothing in it is meant. */
+export const LitLine = ({ d }: { d: string }) => (
+  <>
+    <path d={d} className={LINE_UNDER.replace('stroke-2', 'stroke-4')} />
+    <path data-lit-line d={d} className={`${LINE} stroke-brand`} />
+  </>
+);

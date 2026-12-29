@@ -210,12 +210,13 @@ export const FEATURE_STATE = {
   trace: 'screen',
   'trace-picture': 'screen',
 
-  'text-on-path': 'S-61',
-  'area-type': 'S-61',
-  'area-type-options': 'S-61',
-  'thread-text': 'S-61',
-  'text-wrap': 'S-61',
-  'text-effects': 'S-61',
+  // With the text's values, and round what its lines go.
+  'text-on-path': 'screen',
+  'area-type': 'screen',
+  'area-type-options': 'screen',
+  'thread-text': 'screen',
+  'text-wrap': 'screen',
+  'text-effects': 'screen',
 
   'find-replace': 'S-62',
   'check-spelling': 'S-62',
