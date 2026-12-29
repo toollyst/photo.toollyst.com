@@ -227,7 +227,7 @@ const CAPABILITIES: {
   {
     what: 'the history: every edit, straight to any of them, and what was undone and left',
     tool: 'history',
-    names: ['"list"', '"go"', '"bring_back"', 'entryId', 'leftId'],
+    names: ['"list"', '"go"', '"bring_back"', '"clear"', 'entryId', 'leftId'],
   },
   {
     what: 'align and distribute',

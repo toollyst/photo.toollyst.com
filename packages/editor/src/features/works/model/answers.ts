@@ -58,27 +58,73 @@ export function keepAnswers(id: string, saved: Saved) {
   keeping.set(id, next);
 }
 
+/**
+ * Those only a work's history uses that this window wrote or found there,
+ * by work: there may be hundreds, and the device isn't asked of each again
+ * at every save.
+ */
+const seen = new Map<string, Set<string>>();
+
 async function agree(id: string, saved: Saved) {
-  const answers = saved.record()?.answers;
+  const record = saved.record();
+  const answers = record?.answers;
   if (!answers) return;
   const keys = answerKeys(answers);
-  const unused = answers.files.filter((key) => !keys.includes(key));
+  const past = record.history?.past.answers ?? [];
+  const used = new Set([...keys, ...past]);
+  const unused = answers.files.filter((key) => !used.has(key));
   for (const key of unused) await removeWorkAnswer(id, key);
   const missing: string[] = [];
   for (const key of keys) {
     if (!(await hasWorkAnswer(id, key))) missing.push(key);
   }
-  if (missing.length) await write(id, missing, saved);
+  if (missing.length) {
+    let left = await write(id, missing, saved);
+    if (left.length && past.length) {
+      // What the photo shows comes before what it once did.
+      for (const key of past) await removeWorkAnswer(id, key);
+      seen.delete(id);
+      left = await write(id, left, saved);
+    }
+    // None of the photo's as it was saved here: a later save says whose they are.
+    const layers = saved.layers(left);
+    if (layers.length) tellNoRoom(layers);
+    else if (!left.length) toldNoRoom = false;
+  }
+  await writePast(id, past, saved);
   if (unused.length) await saved.without(unused);
 }
 
-async function write(id: string, keys: readonly string[], saved: Saved) {
+/** Writes those of a work's history that aren't there, as long as there is room: gone back to without one, a model runs again. */
+async function writePast(id: string, past: readonly string[], saved: Saved) {
+  const there = new Set(past.filter((key) => seen.get(id)?.has(key)));
+  const missing: string[] = [];
+  for (const key of past) {
+    if (there.has(key)) continue;
+    if (await hasWorkAnswer(id, key)) there.add(key);
+    else missing.push(key);
+  }
+  const left = new Set(missing.length ? await write(id, missing, saved) : []);
+  for (const key of missing) if (!left.has(key)) there.add(key);
+  if (there.size) seen.set(id, there);
+  else seen.delete(id);
+}
+
+/** The photo closed, and its work is written. */
+export const forgetAnswersSeen = (id: string) => seen.delete(id);
+
+/** Writes the files of `keys`; those there was no room for. */
+async function write(
+  id: string,
+  keys: readonly string[],
+  saved: Saved,
+): Promise<string[]> {
   let room = await roomForFiles();
   const left: string[] = [];
   for (const key of keys) {
     const most = Math.max(room, SMALL_FILE);
     const file = await renderEngine.pictureFile(key, most).catch(() => null);
-    if (!saved.record()) return;
+    if (!saved.record()) return [];
     if (!file) continue;
     if (file === 'too large' || file.size > most) {
       left.push(key);
@@ -93,12 +139,12 @@ async function write(id: string, keys: readonly string[], saved: Saved) {
       if (await isThere(file)) left.push(key);
     }
     // The work went meanwhile: its folder doesn't come back for this.
-    if (!saved.record()) return removeWorkFiles(id);
+    if (!saved.record()) {
+      await removeWorkFiles(id);
+      return [];
+    }
   }
-  if (!left.length) toldNoRoom = false;
-  // None of the photo's as it was saved here: a later save says whose they are.
-  const layers = saved.layers(left);
-  if (layers.length) tellNoRoom(layers);
+  return left;
 }
 
 const isThere = (file: Blob) =>
@@ -127,14 +173,15 @@ function tellNoRoom(layers: readonly string[]) {
   });
 }
 
-/** Bytes what models answered takes on the device, for every work kept there: the files say. */
+/** Bytes what models answered takes on the device, for every work kept there as it is now: the files say. */
 export async function answersKeptSize(): Promise<number> {
   const works = await loadWorks().catch(() => []);
   let bytes = 0;
-  await eachOf(works, 64, async ({ id, keeps }) => {
+  await eachOf(works, 64, async ({ id, keeps, past }) => {
     for (const path of keeps) {
-      if (!path.startsWith('answers/')) continue;
-      bytes += await workAnswerSize(id, path.slice(8)).catch(() => 0);
+      if (!path.startsWith('answers/') || past.includes(path)) continue;
+      const size = await workAnswerSize(id, path.slice(8)).catch(() => 0);
+      bytes += size;
     }
   });
   return bytes;

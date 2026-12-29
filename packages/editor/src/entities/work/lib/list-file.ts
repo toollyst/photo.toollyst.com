@@ -16,7 +16,7 @@ import { readWorkRecord } from './record';
 
 const LIST = 'library/works.json';
 const CHANGED = 'library/changed';
-const VERSION = 1;
+const VERSION = 2;
 
 /** The work a mark is of: each mark is one of its own, so letting an old one go never takes a new one. */
 const markedId = (mark: string) => mark.slice(0, mark.lastIndexOf('~'));
@@ -28,17 +28,26 @@ export type ListedWork = {
   refs: string[];
   /** The files of its own it keeps, under its folder: pixels, answers. */
   keeps: string[];
+  /** Those of them its history alone uses, its own files too. */
+  past: string[];
 };
 
 /** What the list keeps of a record. */
 export const listed = (record: WorkRecord): ListedWork => {
-  const { answers, ...rest } = record;
+  const { answers, history, ...rest } = record;
+  const log = (history?.files ?? []).map((name) => `history/${name}`);
   return {
     record: { ...rest, assets: [], linked: {} },
     refs: [...new Set(workRefs(record))],
     keeps: [
       ...record.assets.map((id) => `assets/${id}`),
       ...(answers?.files ?? []).map((key) => `answers/${key}`),
+      ...log,
+    ],
+    past: [
+      ...(history?.past.assets ?? []).map((id) => `assets/${id}`),
+      ...(history?.past.answers ?? []).map((key) => `answers/${key}`),
+      ...log,
     ],
   };
 };
@@ -69,6 +78,7 @@ export async function readListFile(): Promise<Map<string, ListedWork>> {
       record,
       refs: strings(each.refs),
       keeps: strings(each.keeps),
+      past: strings(each.past),
     });
   }
   return works;

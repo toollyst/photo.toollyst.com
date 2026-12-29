@@ -10,11 +10,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@photo/ui/components/alert-dialog';
+import { Button } from '@photo/ui/components/button';
 import { Switch } from '@photo/ui/components/switch';
+import { toast } from '@photo/ui/components/toast';
 import { useEffect, useState } from 'react';
 
 import { loadWorks, useWorksStore, worksKept } from '../../../entities/work';
-import { answersKeptSize, turnRecent } from '../../../features/works';
+import {
+  answersKeptSize,
+  clearHistories,
+  historiesSize,
+  turnRecent,
+} from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { formatBytes } from '../../../shared/lib/format';
@@ -140,12 +147,87 @@ function KeptAnswers() {
   );
 }
 
+/** What the works' histories take, and letting go of all of them: it can't be undone, so it asks first. */
+function KeptHistories() {
+  const t = useT();
+  const works = useWorksStore((s) => s.works);
+  const [size, setSize] = useState(0);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!works) return;
+    let isOpen = true;
+    void historiesSize().then((bytes) => {
+      if (isOpen) setSize(bytes);
+    });
+    return () => {
+      isOpen = false;
+    };
+  }, [works]);
+  if (!size) return null;
+  const clear = () =>
+    clearHistories().catch(() =>
+      toast.add({
+        type: 'error',
+        title: t('Couldn’t clear every history'),
+        description: t('Try again.'),
+      }),
+    );
+  return (
+    <SettingsRow className="py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="whitespace-nowrap">
+          {t('History')}
+          <span className="text-faint tabular-nums">
+            {' · '}
+            {formatBytes(size)}
+          </span>
+        </span>
+        <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {t(
+            'What you did to each photo, so you can undo it whenever you open it again.',
+          )}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => setAsking(true)}>
+        {t('Clear…')}
+      </Button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('Clear the history of all your work?')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                'Every photo stays as it is, with its layers and snapshots. What you did before now can’t be undone any more.',
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setAsking(false);
+                void clear();
+              }}
+            >
+              {t('Clear')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </SettingsRow>
+  );
+}
+
 /** Your work: keeping it in Recent, and what it takes beside the settings. */
 export function WorkPane() {
   return (
     <div className="flex flex-col gap-1.5">
       <KeepWork />
       <KeptAnswers />
+      <KeptHistories />
     </div>
   );
 }

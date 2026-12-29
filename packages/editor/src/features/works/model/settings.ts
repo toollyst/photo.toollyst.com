@@ -39,6 +39,7 @@ export async function editWorks<Result>(
             if (!made) return null;
             return {
               document: settleOn(document, made, record),
+              edit: { label: made.label },
               linked: {},
               assets: new Map(Object.entries(made.assets ?? {})),
             };

@@ -198,6 +198,7 @@ const isRawSource = ({ source }: WorkRecord) =>
 async function onKept(
   id: string,
   making: Making,
+  key: string,
   signal?: AbortSignal,
 ): Promise<OnKept> {
   const kept = await readKeptWork(id);
@@ -234,7 +235,7 @@ async function onKept(
       return {
         document: next,
         ...(await newAssets(now.record, next, making)),
-        undoable: true,
+        edit: { label: making.label, key },
       };
     },
     () => {
@@ -245,7 +246,7 @@ async function onKept(
   // Written with it: what no one else draws goes from the window.
   letAssetsGo(stepAssets(next.steps));
   if (isOpen) return 'open';
-  if (isStale) return onKept(id, making, signal);
+  if (isStale) return onKept(id, making, key, signal);
   return did ? { before, skipped } : 'failed';
 }
 
@@ -315,7 +316,9 @@ export async function putOnPhotos(
     const passed = (by: Skipped) => by?.length && skipped.set(id, by);
     try {
       const isOpen = !!usePhotoStore.getState().photos[id];
-      const did: OnKept = isOpen ? 'open' : await onKept(id, making, signal);
+      const did: OnKept = isOpen
+        ? 'open'
+        : await onKept(id, making, key, signal);
       if (did === 'open') {
         const open = await onOpen(id, making, key);
         if (open.changed) changed.push(id);
@@ -381,6 +384,7 @@ async function takenBack(id: string, key: string, before?: Before) {
             document: before.document,
             linked: before.record.linked,
             assets: new Map(),
+            edit: { label: '', key },
             back: { record: before.record, thumb: before.thumb },
           }
         : null,

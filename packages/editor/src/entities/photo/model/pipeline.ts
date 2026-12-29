@@ -11,6 +11,7 @@ import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
 import { answersKnown, noteAnswers } from './answers';
+import { photosOpened } from './closed-photos';
 import {
   forgetOutputMadeFrom,
   forgetStepsMadeFrom,
@@ -279,6 +280,12 @@ async function run(photoId: string) {
   // What the last run reported is in before this one starts.
   flushResults(photoId);
   const current = () => runs.get(photoId) === token;
+  // One that only the history showed, gone back to: with it, not without.
+  const opening = photosOpened(photo.steps);
+  if (opening) {
+    await opening;
+    if (!current()) return;
+  }
 
   const via = causes.get(photoId) ?? new Set<string>();
   causes.delete(photoId);

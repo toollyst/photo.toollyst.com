@@ -1,8 +1,9 @@
 import type {
-  Again,
   DocumentLayout,
   DocumentLibrary,
   DocumentVariables,
+  EditNote,
+  HistoryEntry,
   LayerComp,
   PhotoDocument,
   PhotoInfo,
@@ -17,7 +18,7 @@ import type { ImageAsset } from '../../../shared/lib/image';
 
 // What is done to a photo (its steps, groups and selection) is the document
 // of @photo/doc; the photo adds its file and its results.
-export type { Selection, Step, StepGroup };
+export type { EditNote, HistoryEntry, Selection, Step, StepGroup };
 
 export type StepResult = {
   width: number;
@@ -91,29 +92,6 @@ export type FirstLook = {
 };
 
 export type PipelineSnapshot = PhotoDocument;
-
-export type HistoryEntry = {
-  /** Its own, however it is changed by what merges into it. */
-  id: string;
-  label: string;
-  before: PipelineSnapshot;
-  after: PipelineSnapshot;
-  /** Edits with the same key close together merge into one undo step. */
-  key?: string;
-  at: number;
-  /** Who made it and what they said, when an agent did. */
-  note?: EditNote;
-  /** What it asked of the photo, for an action to ask another. */
-  again?: Again;
-};
-
-/** An agent's words on an edit: who, the tool it called and what it told the person; and how many edits it is, a script's made as one. */
-export type EditNote = {
-  by?: string;
-  tool?: string;
-  say?: string;
-  edits?: number;
-};
 
 /** A large photo's step, computed on a smaller copy while its full-size result is pending. */
 export type StepPreview = {

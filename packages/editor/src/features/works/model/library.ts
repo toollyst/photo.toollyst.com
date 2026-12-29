@@ -382,8 +382,12 @@ export async function virtualCopy(id: string): Promise<string> {
   if (!record) throw new Error(`There is no photo ${id}.`);
   const document = (await readWorkDocument(id)) as SavedDocument | null;
   if (!document) throw new Error('Its settings are damaged.');
+  const { answers, history, ...told } = record;
+  // What was done to it stays its own (as Lightroom's): the copy begins anew.
+  const past = new Set(history?.past.assets);
+  const its = (asset: string) => !past.has(asset);
   const assets = new Map<string, Blob>();
-  for (const asset of record.assets) {
+  for (const asset of record.assets.filter(its)) {
     const blob = await readWorkAsset(id, asset);
     if (blob) assets.set(asset, blob);
   }
@@ -392,10 +396,13 @@ export async function virtualCopy(id: string): Promise<string> {
   // What its file came with is the copy's too; no snapshot taken is.
   const opened = openedAlone(await readWorkSnapshots(id).catch(() => []));
   // What models drew for its layers goes with them.
-  const { answers, ...told } = record;
   const drawn = answers && { ...NO_ANSWERS, document: answers.document };
   const copy: WorkRecord = {
     ...told,
+    assets: record.assets.filter(its),
+    linked: Object.fromEntries(
+      Object.entries(record.linked).filter(([asset]) => its(asset)),
+    ),
     ...(drawn
       ? { answers: { ...drawn, files: answerKeys(drawn), of: answers.of } }
       : {}),

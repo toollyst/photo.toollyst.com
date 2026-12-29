@@ -64,6 +64,15 @@ import { type Drag, dragOn } from './drag';
 import { forgetDrawn, noteAdded, noteDrawn } from './first-drawing';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
+import {
+  bringPast,
+  drawnWith,
+  forgetDrawnNow,
+  forgetPast,
+  noteDrawnAsNow,
+  noteDrawnWith,
+  pastAssets,
+} from './past';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
   EditNote,
@@ -164,8 +173,15 @@ type PhotoActions = {
   /**
    * Adds photos; `open` (the default) shows the last one. `'behind'`: they
    * are among the open photos, and the one shown stays in front.
+   * `histories`: what was done to them before, by id, to go on from.
    */
-  addPhotos: (photos: Photo[], options?: { open?: boolean | 'behind' }) => void;
+  addPhotos: (
+    photos: Photo[],
+    options?: {
+      open?: boolean | 'behind';
+      histories?: ReadonlyMap<string, History<HistoryEntry>>;
+    },
+  ) => void;
   removePhoto: (photoId: string) => void;
   /** Names a photo: its tab, its row and the files it saves. */
   renamePhoto: (photoId: string, name: string) => void;
@@ -280,6 +296,8 @@ type PhotoActions = {
   goTo: (photoId: string, entryId: string | null) => boolean;
   /** Brings back what was undone and left (`leftStack`), and goes to its end. */
   bringBack: (photoId: string, leftId: string) => boolean;
+  /** Puts a photo's history in place of the one it has: let go of, or there again. Its picture is as it is. */
+  putHistory: (photoId: string, history: History<HistoryEntry>) => void;
   /** A drag on the photo begins (`inDrag` makes its changes). */
   startDrag: (photoId: string) => Drag;
   /** A drag's changes undone without a trace; what others changed stays. */
@@ -361,13 +379,15 @@ export function photoAssets(state: PhotoState, photoId: string): Set<string> {
   const photo = state.photos[photoId];
   const { undo, redo, left } = historyOf(state, photoId);
   const entries = [...undo, ...redo, ...left.flatMap((each) => each.entries)];
-  return new Set([
-    ...[
-      ...(photo ? [photo] : []),
-      ...entries.flatMap((entry) => [entry.before, entry.after]),
-    ].flatMap(documentAssets),
+  const all = new Set([
+    ...(photo ? documentAssets(photo) : []),
     ...snapshotAssets(photo?.snapshots ?? []),
   ]);
+  for (const { before, after } of entries) {
+    for (const id of pastAssets(before)) all.add(id);
+    for (const id of pastAssets(after)) all.add(id);
+  }
+  return all;
 }
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
@@ -454,6 +474,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }
       return edit.result;
     }
+    noteDrawnAsNow(photoId, before);
+    // Drawn as it was: only the area, a guide or a swatch is another.
+    if (stepsSame) noteDrawnWith(after, drawnWith(before) ?? []);
     const now = Date.now();
     if (as === 'opening') {
       const came = keepOpened(after, updated.createdAt);
@@ -608,6 +631,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     }));
     // Only what is selected on the picture goes back: the picture is the same.
     if (samePicture(photo, snapshot)) return;
+    // What only the history had of it is the photo's again.
+    void bringPast(photoId, pastAssets(snapshot));
     pruneResults(photoId, steps);
     schedulePipeline(photoId);
   };
@@ -754,7 +779,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         : undefined;
     },
 
-    addPhotos: (list, { open = true } = {}) => {
+    addPhotos: (list, { open = true, histories } = {}) => {
       if (!list.length) return;
       const ids = list.map((photo) => photo.id);
       const target = ids[ids.length - 1];
@@ -764,7 +789,20 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       set((state) => {
         const photos = { ...state.photos };
         for (const photo of list) photos[photo.id] = photo;
+        let past = state;
+        for (const id of ids) {
+          const history = histories?.get(id);
+          if (history) past = { ...past, ...withHistory(past, id, history) };
+        }
         return {
+          ...(histories
+            ? {
+                undoStack: past.undoStack,
+                redoStack: past.redoStack,
+                leftStack: past.leftStack,
+                historyCut: past.historyCut,
+              }
+            : {}),
           photos,
           order: [
             ...state.order,
@@ -819,6 +857,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       }
       forgetCameraData(photoId);
       forgetPhotoOrigin(photoId);
+      forgetPast(photoId);
+      forgetDrawnNow(photoId);
       forgetOpened(photoId);
       forgetDrawn(photoId);
       forgetHand(photoId);
@@ -1011,6 +1051,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       walk(photoId, goneTo(historyOf(get(), photoId), entryId)),
     bringBack: (photoId, leftId) =>
       walk(photoId, broughtBack(historyOf(get(), photoId), leftId)),
+
+    putHistory: (photoId, history) =>
+      set((state) =>
+        state.photos[photoId] ? withHistory(state, photoId, history) : state,
+      ),
 
     startDrag: (photoId) => {
       const { undo, redo, left } = historyOf(get(), photoId);

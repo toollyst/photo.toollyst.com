@@ -14,6 +14,7 @@ import {
   handleSwatchFiles,
   openNewCanvas,
   openPhotoFiles,
+  startOpeningUnseen,
   usePastePhotos,
 } from '../../../features/open-photo';
 import { startProposalSync } from '../../../features/proposal';
@@ -108,6 +109,7 @@ export function StudioShell({
   useEffect(() => startWorkSync(), []);
   useEffect(() => startWorksOver(), []);
   useEffect(() => startWorksFollowing(), []);
+  useEffect(() => startOpeningUnseen(), []);
 
   // Layers that waited on the network are drawn once it is back.
   useEffect(() => retryWhenOnline(), []);

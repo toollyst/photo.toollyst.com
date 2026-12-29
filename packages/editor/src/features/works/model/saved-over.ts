@@ -1,4 +1,5 @@
 import {
+  bringPast,
   keepWorksOver,
   type ProjectOver,
   roomForFiles,
@@ -8,6 +9,7 @@ import {
 import {
   type AssetLink,
   loadWorks,
+  readWorkRecordOf,
   type WorkRecord,
   worksKept,
 } from '../../../entities/work';
@@ -46,8 +48,26 @@ async function closedOn({ isOver }: ProjectOver): Promise<string[]> {
 const sourceOn = ({ source }: WorkRecord, { isOver }: ProjectOver) =>
   source.kind === 'file' && source.ref && isOver(source.ref) ? source : null;
 
+/** What only the history of an open photo has in the file, not read yet: the window has it from now on. */
+async function bringLost(over: ProjectOver) {
+  const stays = isStaying(over);
+  for (const id of Object.keys(usePhotoStore.getState().photos)) {
+    const record =
+      worksKept() && (await readWorkRecordOf(id).catch(() => null));
+    if (!record) continue;
+    const lost = Object.entries(record.linked).filter(
+      ([, link]) => over.isOver(link.ref) && !stays.asset(link),
+    );
+    await bringPast(
+      id,
+      lost.map(([asset]) => asset),
+    );
+  }
+}
+
 async function worksBeforeOver(over: ProjectOver) {
   const stays = isStaying(over);
+  await bringLost(over);
   let read: ReturnType<typeof unpackProject> | null = null;
   const projectAt = async (ref: string) => {
     const file = await photoSources().open(ref);

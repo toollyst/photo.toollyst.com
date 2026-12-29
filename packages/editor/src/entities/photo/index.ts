@@ -118,6 +118,7 @@ export {
   renderSteps,
   renderStepsFiles,
 } from './lib/render-steps';
+export { share } from './lib/share';
 export {
   freeWhereItWas,
   type StepPlace,
@@ -145,6 +146,7 @@ export {
   forgetAnswers,
   onAnswers,
   openWithAnswers,
+  rememberDrawn,
 } from './model/answers';
 export {
   type AssetOrigin,
@@ -168,6 +170,7 @@ export {
   useCameraData,
   withCameraData,
 } from './model/camera-data';
+export { openClosedWith } from './model/closed-photos';
 export { type Drag, inDrag } from './model/drag';
 export { drawnFirst } from './model/first-drawing';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
@@ -179,6 +182,18 @@ export {
   photoOrigin,
   setPhotoOrigin,
 } from './model/origins';
+export {
+  bringPast,
+  caughtUp,
+  documentNow,
+  drawnWith,
+  forgetPast,
+  historyAnswers,
+  historyAssets,
+  noteDrawnWith,
+  openWithPast,
+  pastAssets,
+} from './model/past';
 export {
   inputAt,
   nodeOf,

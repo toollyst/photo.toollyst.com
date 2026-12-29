@@ -8,6 +8,7 @@ import {
 } from '@photo/engine';
 
 import { answersKnown } from '../model/answers';
+import { photosOpened } from '../model/closed-photos';
 import { jobsFor } from '../model/pipeline';
 import { usePhotoStore } from '../model/store';
 import type { Photo } from '../model/types';
@@ -71,6 +72,7 @@ async function askedWith<T>(
 ): Promise<T> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  await photosOpened(document.steps);
   void renderEngine.open(photoId, photo.source.blob);
   for (const [id, blob] of Object.entries(assets)) renderEngine.asset(id, blob);
   try {

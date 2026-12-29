@@ -152,6 +152,8 @@ export type PhotoHistory = {
     photoId: string,
     to: { entryId: string | null } | { leftId: string },
   ): boolean | Promise<boolean>;
+  /** Lets go of the photo's history; the person is told, and can take it back. */
+  clearHistory(context: ToolContext, photoId: string): void;
 };
 
 /** New photos: made at once (not proposed), and the person is told. */

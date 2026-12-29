@@ -12,6 +12,7 @@ export {
   readWorkThumb,
   removeAllWorkFiles,
   removeWorkAnswer,
+  removeWorkAsset,
   removeWorkFiles,
   workAnswerSize,
   workFileSize,
@@ -31,6 +32,13 @@ export {
   loadCollections,
   useCollectionsStore,
 } from './model/collections';
+export {
+  forgetHistoryLog,
+  forgetHistoryLogs,
+  type LoggedHistory,
+  logHistory,
+  readWorkHistory,
+} from './model/history';
 export {
   changeKeptKeywordList,
   loadKeywordList,
@@ -74,6 +82,7 @@ export {
   type AssetLink,
   WORK_VERSION,
   type Work,
+  type WorkHistory,
   type WorkRecord,
   type WorkSource,
 } from './model/types';

@@ -20,11 +20,6 @@ export function forgetOpened(photoId: string) {
  * this window has until its work is kept.
  */
 export function editedSinceOpen(photoId: string): boolean {
-  const { photos, undoStack } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  if (!photo) return false;
-  return (
-    photo.updatedAt !== asOpened.get(photoId) ||
-    (undoStack[photoId]?.length ?? 0) > 0
-  );
+  const photo = usePhotoStore.getState().photos[photoId];
+  return !!photo && photo.updatedAt !== asOpened.get(photoId);
 }

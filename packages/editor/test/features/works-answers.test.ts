@@ -71,6 +71,9 @@ Object.assign(globalThis, {
   },
 });
 
+const { clearHistories } = await import(
+  '../../src/features/works/model/histories'
+);
 const { registerPlatform } = await import('../../src/shared/platform');
 const {
   usePhotoStore,
@@ -272,7 +275,7 @@ describe('what a model drew, kept with the work', () => {
     expect(answersIn('w1')).toHaveLength(2);
   });
 
-  it('goes once the photo uses another, or the layer is gone', async () => {
+  it('goes once the photo uses another, and with the layer once its history goes too', async () => {
     const stepId = await denoised('w2');
     // Cropped and drawn again.
     drawn('w2', noise(stepId, 'denoise-2', 'denoise-2c'));
@@ -283,6 +286,10 @@ describe('what a model drew, kept with the work', () => {
       'denoise-2c',
     ]);
     store().edit('w2', (now) => removeStep(now, 0));
+    await saved('w2');
+    // Undone, the layer is there again, and no model runs.
+    expect(answersIn('w2')).toEqual(['denoise-2', 'denoise-2c']);
+    await clearHistories();
     await saved('w2');
     expect(answersIn('w2')).toEqual([]);
     expect((await recordOf('w2')).answers.files).toEqual([]);
@@ -401,8 +408,11 @@ describe('what a model drew, kept with the work', () => {
     await saved('w5');
     await openWork('w5');
     expect(Object.keys(given.mock.calls[0][1])).toContain('denoise-full');
-    // Without the snapshot nothing uses it.
+    // Without the snapshot only the history uses it, and without that nothing.
     keepPhotoSnapshots('w5', []);
+    await saved('w5');
+    expect(answersIn('w5')).toHaveLength(4);
+    await clearHistories();
     await saved('w5');
     expect(answersIn('w5')).toEqual(['denoise-2', 'denoise-2c']);
   });
@@ -628,6 +638,7 @@ describe('what still holds of a work opened again', () => {
           document: { ...document, steps },
           linked: {},
           assets: new Map(),
+          edit: { label: 'Matched' },
         };
       },
       () => false,

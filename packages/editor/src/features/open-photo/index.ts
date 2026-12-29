@@ -47,6 +47,7 @@ export {
   openWorks,
   readLinkedAsset,
   showPhoto,
+  startOpeningUnseen,
 } from './model/open-work';
 export { FileDropArea } from './ui/file-drop-area';
 export { PickAgainDialog } from './ui/pick-again-dialog';

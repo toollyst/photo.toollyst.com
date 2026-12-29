@@ -38,6 +38,7 @@ import { keepTable, letTableGo, readTable, tableShare } from './tables';
  *   works/<id>/assets/<asset id>  pixels its layers draw (pasted, baked)
  *                                 (a LUT's table is kept once for all: `tables.ts`)
  *   works/<id>/answers/<key>      what models drew for its layers
+ *   works/<id>/history/<name>     what was done to it (`model/history.ts`)
  * Never the photo: the record refers to it. The record is written last, so
  * a work only counts once everything it names is in place.
  */
@@ -163,6 +164,8 @@ export async function writeWork({
   thumb,
   assets,
   kept,
+  log = new Map(),
+  keptLog = record.history?.files ?? [],
 }: {
   record: WorkRecord;
   document?: SavedDocument;
@@ -170,6 +173,10 @@ export async function writeWork({
   thumb?: Blob;
   assets: Map<string, Blob>;
   kept: readonly string[];
+  /** What of its history's files is written, by name. */
+  log?: ReadonlyMap<string, string>;
+  /** Those that were there before: what the record no longer names goes. */
+  keptLog?: readonly string[];
 }): Promise<void> {
   const dir = dirOf(record.id);
   for (const id of record.assets) {
@@ -178,6 +185,10 @@ export async function writeWork({
       if (isLutAsset(id)) await keepTable(id, blob, record.id);
       else await files().write(`${dir}/assets/${id}`, blob);
     }
+  }
+  // Ahead of the document: one more edit there than here is nothing lost.
+  for (const [name, text] of log) {
+    await files().write(`${dir}/history/${name}`, text);
   }
   if (document) {
     await files().write(`${dir}/document.json`, JSON.stringify(document));
@@ -196,7 +207,16 @@ export async function writeWork({
       if (isLutAsset(id)) await letTableGo(id, record.id);
     }
   }
+  for (const name of keptLog) {
+    if (!record.history?.files.includes(name)) {
+      await files().remove(`${dir}/history/${name}`);
+    }
+  }
 }
+
+/** One of the files a work's history is in; null when it isn't there. */
+export const readWorkLog = async (id: string, name: string) =>
+  (await (await files().read(`${dirOf(id)}/history/${name}`))?.text()) ?? null;
 
 const answerPath = (id: string, key: string) => `${dirOf(id)}/answers/${key}`;
 
@@ -229,6 +249,13 @@ export const writeWorkAnswer = (id: string, key: string, file: Blob) =>
 
 export const removeWorkAnswer = (id: string, key: string) =>
   files().remove(answerPath(id, key));
+
+/** Pixels of a work's go from the device; a LUT's table, that others may have too, stays. */
+export const removeWorkAsset = async (id: string, assetId: string) => {
+  if (!isLutAsset(assetId)) {
+    await files().remove(`${dirOf(id)}/assets/${assetId}`);
+  }
+};
 
 export async function removeWorkFiles(id: string) {
   const tables = (await readWorkRecordOf(id))?.assets.filter(isLutAsset) ?? [];

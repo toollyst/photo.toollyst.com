@@ -1,8 +1,12 @@
 import {
   answerKeys,
   answersOn,
+  asBefore,
   documentAssets,
+  type History,
+  type HistoryEntry,
   layersDigest,
+  NO_HISTORY,
   NO_INFO,
   type PhotoAnswers,
   type PhotoDocument,
@@ -13,6 +17,8 @@ import {
   savedSnapshots,
   snapshotAssets,
   snapshotLayers,
+  withEdit,
+  withoutEdits,
 } from '@photo/doc';
 import { sameData } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -22,28 +28,45 @@ import {
   answersOf,
   assetBlob,
   assetOrigin,
+  caughtUp,
+  documentNow,
+  drawnWith,
   factsOf,
   forgetAnswers,
+  historyAnswers,
+  historyAssets,
+  historyOf,
   isProjectFile,
   layerNameOf,
+  noteDrawnWith,
   onAnswers,
   outputOf,
   type Photo,
   type PhotoOrigin,
+  pastAssets,
+  photoAssets,
   photoOrigin,
   refOf,
+  share,
   stampOf,
   usePhotoStore,
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  forgetHistoryLog,
+  forgetHistoryLogs,
   inWorkTurn as inTurn,
+  logHistory,
   madeAsset,
   putWork,
   readWorkDocument,
+  readWorkHistory,
   readWorkRecordOf,
   readWorkSnapshots,
+  removeWorkAnswer,
+  removeWorkAsset,
   WORK_VERSION,
+  type WorkHistory,
   type WorkRecord,
   type WorkSource,
   workAssets,
@@ -56,7 +79,9 @@ import {
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import type { ImageAsset } from '../../../shared/lib/image';
-import { answersPending, keepAnswers } from './answers';
+import { inSlices } from '../../../shared/lib/in-slices';
+import { answersPending, forgetAnswersSeen, keepAnswers } from './answers';
+import { endClearing, historyToKeep } from './history';
 import { forgetUnusedRefs, photoRefs } from './refs';
 import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
@@ -92,6 +117,8 @@ type Closed = {
   origin: PhotoOrigin | null;
   /** What models answered for it, as told while it and those it reads were open. */
   answers: PhotoAnswers;
+  /** What was done to it. */
+  history: History<HistoryEntry>;
 };
 
 const written = new Map<string, Written>();
@@ -153,10 +180,10 @@ const drawnBy = (photo: Photo) => [
   ]),
 ];
 
-/** Keeps the pixels a photo's layers draw, before closing can let them go. */
-function captureAssets(photo: Photo) {
+/** Keeps the pixels a photo's layers draw, before closing can let them go; `drawn`: its history's too. */
+function captureAssets(photo: Photo, drawn: Iterable<string> = drawnBy(photo)) {
   const record = written.get(photo.id)?.record;
-  for (const id of drawnBy(photo)) {
+  for (const id of drawn) {
     if (record?.assets.includes(id) || record?.linked[id]) continue;
     const origin = assetOrigin(id);
     if (origin) pendingOrigins.set(id, origin);
@@ -214,6 +241,8 @@ type NewWork = {
   put?: (record: WorkRecord, thumb?: Blob) => void;
   /** Its photo was looked at, never opened. */
   unopened?: boolean;
+  /** The device had no room for it a moment ago: what could go did. */
+  again?: boolean;
 };
 
 async function saveWork(
@@ -221,7 +250,16 @@ async function saveWork(
   output: Pick<ImageAsset, 'blob' | 'width' | 'height'>,
   origin: PhotoOrigin | null,
   answers = answersOf(photo),
-  { small = false, put = putWork, unopened = false }: NewWork = {},
+  history = historyToKeep(
+    photo.id,
+    historyOf(usePhotoStore.getState(), photo.id),
+  ),
+  {
+    small = false,
+    put = putWork,
+    unopened = false,
+    again = false,
+  }: NewWork = {},
 ) {
   const last: Written | undefined =
     written.get(photo.id) ??
@@ -249,15 +287,21 @@ async function saveWork(
   }
 
   const kept = before?.assets ?? [];
-  const drawn = drawnBy(photo);
+  const own = madeAsset(source);
+  const shown = new Set([...own, ...drawnBy(photo)]);
+  const drawn = [
+    ...new Set([...shown, ...(await inSlices(historyAssets(history)))]),
+  ];
   const links = new Map<string, AssetLink | null>();
-  for (const id of new Set(drawn)) links.set(id, await linkOf(id));
-  const [own] = madeAsset(source);
+  for (const id of drawn) links.set(id, await linkOf(id));
   const blobOf = (id: string) =>
-    id === own ? photo.source.blob : (pendingAssets.get(id) ?? assetBlob(id));
+    own.includes(id)
+      ? photo.source.blob
+      : (pendingAssets.get(id) ?? assetBlob(id));
   const { assets: used, linked } = workAssets({
-    used: own ? [own, ...drawn] : drawn,
-    linkOf: (id) => links.get(id) ?? null,
+    used: drawn,
+    // The app's own pixels are in no file.
+    linkOf: (id) => (own.includes(id) ? null : (links.get(id) ?? null)),
     has: (id) => blobOf(id) !== null,
     before: before && {
       ...before,
@@ -280,6 +324,12 @@ async function saveWork(
   const snapshotsChanged =
     photo.snapshots !== undefined && last?.snapshots !== photo.snapshots;
 
+  const logged = await logHistory(photo.id, history, drawnWith);
+  const now = new Set(answerKeys(answers));
+  const past: WorkHistory['past'] = {
+    assets: [...used, ...Object.keys(linked)].filter((id) => !shown.has(id)),
+    answers: [...historyAnswers(history)].filter((key) => !now.has(key)),
+  };
   const selection = JSON.stringify(photo.selection);
   const documentChanged =
     !last ||
@@ -307,19 +357,45 @@ async function saveWork(
     ...(photo.sourceBits ? { bits: photo.sourceBits } : {}),
     ...(photo.otherSince ? { otherSince: photo.otherSince } : {}),
     ...(unopened ? { unopened } : {}),
-    ...keptAnswers(photo, answers, before),
+    ...keptAnswers(photo, answers, past.answers, before),
+    ...(logged
+      ? {
+          history: {
+            files: logged.files,
+            past,
+            ...(history.cut ? { cut: true as const } : {}),
+          },
+        }
+      : {}),
   };
-  await writeWork({
-    record,
-    document: documentChanged ? savedDocument(photo) : undefined,
-    snapshots:
-      snapshotsChanged && photo.snapshots
-        ? savedSnapshots(photo.snapshots)
-        : undefined,
-    thumb: thumb?.blob,
-    assets,
-    kept,
-  });
+  const write = () =>
+    writeWork({
+      record,
+      document: documentChanged ? savedDocument(photo) : undefined,
+      snapshots:
+        snapshotsChanged && photo.snapshots
+          ? savedSnapshots(photo.snapshots)
+          : undefined,
+      thumb: thumb?.blob,
+      assets,
+      kept,
+      log: logged?.log,
+      keptLog: before?.history?.files,
+    });
+  try {
+    await write();
+  } catch (error) {
+    const shorter =
+      isFull(error) && !again ? await makeRoom(photo.id, history, past) : null;
+    if (!shorter) throw error;
+    return saveWork(photo, output, origin, answers, shorter, {
+      small,
+      put,
+      unopened,
+      again: true,
+    });
+  }
+  logged?.done();
   // Written, or read from its file from now on: nothing more to hold.
   for (const id of [...assets.keys(), ...Object.keys(linked)]) {
     pendingAssets.delete(id);
@@ -351,6 +427,51 @@ async function saveWork(
   }
 }
 
+/** Whether a write failed for want of room, as the browser or the system says it. */
+const isFull = (error: unknown) =>
+  error instanceof Error &&
+  (error.name === 'QuotaExceededError' || /ENOSPC/.test(error.message));
+
+/**
+ * The device took no more: what only the photo's history has goes, and the
+ * edits that can't be gone back to without it, the oldest. The history as
+ * it is then; null when it has nothing that would make room.
+ */
+async function makeRoom(
+  id: string,
+  history: History<HistoryEntry>,
+  { assets, answers }: WorkHistory['past'],
+): Promise<History<HistoryEntry> | null> {
+  if (!assets.length && !answers.length) return null;
+  for (const key of answers) await removeWorkAnswer(id, key);
+  for (const asset of assets) await removeWorkAsset(id, asset);
+  const gone = new Set(assets);
+  const uses = (document: PhotoDocument) =>
+    pastAssets(document).some((asset) => gone.has(asset));
+  const without = (all: History<HistoryEntry>) =>
+    withoutEdits(all, ({ before, after }) => uses(before) || uses(after));
+  const store = usePhotoStore.getState();
+  if (store.photos[id]) store.putHistory(id, without(historyOf(store, id)));
+  tellShorter();
+  return without(history);
+}
+
+let toldShorter = false;
+
+/** Said once a visit. */
+function tellShorter() {
+  if (toldShorter) return;
+  toldShorter = true;
+  toast.add({
+    type: 'warning',
+    title: translate('The oldest edits left the history'),
+    description: translate(
+      '{device} is out of space. Your photo is saved as it is; its oldest edits can’t be undone any more.',
+      { device: translate(deviceTitle()) },
+    ),
+  });
+}
+
 /** The names of the layers those answers are for, on the photo or in a snapshot of it, each once. */
 function layersOf(
   photo: Photo,
@@ -373,10 +494,15 @@ function layersOf(
 function keptAnswers(
   photo: Photo,
   answers: PhotoAnswers,
+  past: readonly string[],
   before: WorkRecord | null,
 ): Pick<WorkRecord, 'answers'> {
   const files = [
-    ...new Set([...(before?.answers?.files ?? []), ...answerKeys(answers)]),
+    ...new Set([
+      ...(before?.answers?.files ?? []),
+      ...answerKeys(answers),
+      ...past,
+    ]),
   ];
   return files.length
     ? { answers: { ...answers, files, of: layersDigest(photo) } }
@@ -389,7 +515,10 @@ const answersGone = (id: string, gone: readonly string[]) =>
     const last = written.get(id);
     if (!last?.record.answers || forgotten.has(id)) return;
     const { answers } = last.record;
-    const used = answerKeys(answers);
+    const used = [
+      ...answerKeys(answers),
+      ...(last.record.history?.past.answers ?? []),
+    ];
     const files = answers.files.filter(
       (key) => !gone.includes(key) || used.includes(key),
     );
@@ -467,10 +596,11 @@ async function flush(now = false) {
             gone?.output ?? outputOf(photo, results[id]),
             gone ? gone.origin : photoOrigin(id),
             gone?.answers,
+            gone?.history,
           );
         });
         if (gone) {
-          if (closed.delete(id)) forgetAnswers(id);
+          if (closed.delete(id)) forgetClosed(id);
           clearWorkSaving(id);
         } else {
           setWorkSaving(id, 'saved');
@@ -523,6 +653,9 @@ export function startWorkSync(): () => void {
         before.selection !== photo.selection ||
         before.info !== photo.info ||
         before.snapshots !== photo.snapshots ||
+        // Only its history: a word of an agent's, or it was let go.
+        prev.undoStack[photo.id] !== state.undoStack[photo.id] ||
+        prev.leftStack[photo.id] !== state.leftStack[photo.id] ||
         // Its result is ready: the thumbnail can show it.
         (prev.computing[photo.id] && !state.computing[photo.id])
       ) {
@@ -533,13 +666,15 @@ export function startWorkSync(): () => void {
     for (const [id, photo] of Object.entries(prev.photos)) {
       if (state.photos[id] || forgotten.has(id)) continue;
       // Its pixels, before closing lets them go.
-      captureAssets(photo);
+      captureAssets(photo, photoAssets(prev, id));
+      endClearing(id);
       closed.set(id, {
         photo,
         output: outputOf(photo, prev.results[id]),
         origin: photoOrigin(id),
         // The photos it reads may close with it.
         answers: answersOf(photo, prev.photos),
+        history: historyOf(prev, id),
       });
       dirty.add(id);
       saveClosed(id);
@@ -584,7 +719,7 @@ export function keepNewWork(
   put?: NewWork['put'],
 ): Promise<void> {
   return inTurn(photo.id, async () => {
-    await saveWork(photo, thumb, { kind: 'file', file }, undefined, {
+    await saveWork(photo, thumb, { kind: 'file', file }, undefined, undefined, {
       small: true,
       unopened: true,
       put,
@@ -628,6 +763,7 @@ export function markForgotten(id: string) {
   dirty.delete(id);
   closed.delete(id);
   written.delete(id);
+  forgetHistoryLog(id);
   clearWorkSaving(id);
 }
 
@@ -685,6 +821,7 @@ export function resetWorkSync() {
   pendingOrigins.clear();
   awaiting.clear();
   unseen.clear();
+  forgetHistoryLogs();
 }
 
 /**
@@ -744,10 +881,22 @@ export const rewriteClosedRecord = (
     const made = await change(before);
     if (!made) return;
     const { record, assets = new Map() } = made;
-    await writeWork({ record, assets, kept: before.assets });
+    await writeWork({
+      record,
+      assets,
+      kept: before.assets,
+      keptLog: before.history?.files,
+    });
     if (last) written.set(id, { ...last, record });
     putWork(record);
   });
+
+/** The work of a photo that closed is written: nothing more is held for it. */
+function forgetClosed(id: string) {
+  forgetAnswers(id);
+  forgetAnswersSeen(id);
+  forgetHistoryLog(id);
+}
 
 /** A photo that closed and isn't written yet: written now, as it was. */
 async function writeClosed(id: string) {
@@ -756,8 +905,14 @@ async function writeClosed(id: string) {
   closed.delete(id);
   dirty.delete(id);
   clearWorkSaving(id);
-  await saveWork(gone.photo, gone.output, gone.origin, gone.answers);
-  forgetAnswers(id);
+  await saveWork(
+    gone.photo,
+    gone.output,
+    gone.origin,
+    gone.answers,
+    gone.history,
+  );
+  forgetClosed(id);
 }
 
 /** A kept work as written: its record and its document. */
@@ -778,23 +933,57 @@ async function readKept(id: string): Promise<KeptWork | null> {
 export const readKeptWork = (id: string): Promise<KeptWork | null> =>
   inTurn(id, () => readKept(id));
 
+/** A kept work's history with what is done to it now, or with that taken back. */
+async function historyWith(
+  { record, document }: KeptWork,
+  { document: next, edit, back }: Rewritten,
+): Promise<History<HistoryEntry>> {
+  const kept = await readWorkHistory(record);
+  for (const [of, drawn] of kept?.drawn ?? []) noteDrawnWith(of, drawn);
+  const history = caughtUp(kept?.history ?? NO_HISTORY, document);
+  const last = history.undo.at(-1);
+  if (back) {
+    return last?.key === edit.key
+      ? asBefore(
+          { ...history, undo: history.undo.slice(0, -1) },
+          last?.id ?? '',
+        )
+      : history;
+  }
+  const before = share(document, documentNow(history));
+  if (record.answers) {
+    noteDrawnWith(
+      before,
+      answersOn(record.answers.document).map(({ step, key }) => [step, key]),
+    );
+  }
+  return withEdit(history, {
+    id: crypto.randomUUID(),
+    ...edit,
+    before,
+    after: share(next, before),
+    at: Date.now(),
+  });
+}
+
 /** What a kept work's document is changed to. */
 export type Rewritten = {
   document: PhotoDocument;
   /** The assets it newly draws: links to the person's files, or pixels no file has. */
   linked: Record<string, AssetLink>;
   assets: Map<string, Blob>;
-  /** Taken back: the record as it was, and its thumbnail. */
+  /** What it is called in the history; `key`: the same for what is done as one. */
+  edit: Pick<HistoryEntry, 'label' | 'key'>;
+  /** That edit taken back: the record as it was, and its thumbnail. */
   back?: { record: WorkRecord; thumb: Blob | null };
-  /** What it no longer draws stays with it until it is next saved, for taking it back. */
-  undoable?: true;
 };
 
 /**
  * Changes a kept work's document that isn't open, in its turn (settings
  * synced into it): `change` gives the document to keep;
- * null leaves the work as it was. Not an edit of a photo: whoever asks keeps
- * what is needed to take it back (`Rewritten.back`). Its thumbnail stays
+ * null leaves the work as it was. It is one more edit of its history, to be
+ * undone once it is open; whoever asks keeps what is needed to take it back
+ * before then (`Rewritten.back`). Its thumbnail stays
  * until it opens again or is drawn anew (`keepWorkThumb`). When its photo
  * opened by the time the turn comes, `ifOpen` changes the open photo
  * instead (as an edit). Returns whether it changed; null when there is no
@@ -815,28 +1004,48 @@ export function rewriteKeptDocument(
     // What the document and its snapshots draw now, as saving does: what
     // they no longer draw goes. Snapshots that don't read keep all.
     const snapshots = await readWorkSnapshots(id).catch(() => null);
-    const used = new Set([
+    const shown = new Set([
       ...madeAsset(before.source),
       ...documentAssets(made.document),
-      ...(made.undoable ? documentAssets(kept.document) : []),
       ...(snapshots
         ? snapshotAssets(snapshots)
         : [...before.assets, ...Object.keys(before.linked)]),
     ]);
+    const history = await historyWith(kept, made);
+    const past = await inSlices(historyAssets(history));
     const { assets, linked } = workAssets({
-      used: [...used],
+      used: [...new Set([...shown, ...past])],
       linkOf: (asset) => made.linked[asset] ?? null,
       has: (asset) => made.assets.has(asset),
       before,
     });
+    const logged = await logHistory(id, history, drawnWith);
     const { back } = made;
+    const { history: _, ...rest } = before;
+    const answers = new Set(before.answers && answerKeys(before.answers));
     const record: WorkRecord = {
-      ...before,
+      ...rest,
       updatedAt: back?.record.updatedAt ?? Date.now(),
       ...(back ? { thumb: back.record.thumb } : {}),
       assets,
       linked,
       edited: made.document.steps.length > 0,
+      ...(logged
+        ? {
+            history: {
+              files: logged.files,
+              past: {
+                assets: [...assets, ...Object.keys(linked)].filter(
+                  (asset) => !shown.has(asset),
+                ),
+                answers: [...historyAnswers(history)].filter(
+                  (key) => !answers.has(key),
+                ),
+              },
+              ...(history.cut ? { cut: true as const } : {}),
+            },
+          }
+        : {}),
     };
     const thumb = back?.thumb ?? undefined;
     await writeWork({
@@ -845,7 +1054,10 @@ export function rewriteKeptDocument(
       thumb,
       assets: made.assets,
       kept: before.assets,
+      log: logged?.log,
+      keptLog: before.history?.files,
     });
+    forgetHistoryLog(id);
     const now = new Set(workRefs(record));
     void forgetUnusedRefs(workRefs(before).filter((ref) => !now.has(ref)));
     const last = written.get(id);

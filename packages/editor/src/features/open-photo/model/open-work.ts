@@ -1,7 +1,10 @@
 import {
   answerKeys,
   documentAssets,
+  type History,
+  type HistoryEntry,
   jobsOf,
+  type KeptHistory,
   layersDigest,
   photosRead,
   readDocument,
@@ -16,15 +19,20 @@ import {
   addAsset,
   assetBlob,
   assetOrigin,
+  caughtUp,
   createPhoto,
   discardPhoto,
   holdAssets,
   isProjectFile,
   letAssetsGo,
+  noteDrawnWith,
+  openClosedWith,
   openWithAnswers,
+  openWithPast,
   type Photo,
   type PhotoOrigin,
   refOf,
+  rememberDrawn,
   roomForFiles,
   setAssetOrigin,
   setPhotoOrigin,
@@ -41,6 +49,7 @@ import {
   readWorkAnswer,
   readWorkAsset,
   readWorkDocument,
+  readWorkHistory,
   readWorkRecordOf,
   readWorkSnapshots,
   readWorkThumb,
@@ -257,7 +266,7 @@ const isSameFile = (
  * its own, and those its layers read, which are here by now.
  */
 function isOnSameFiles(
-  { source, linked }: WorkRecord,
+  { source, linked, history }: WorkRecord,
   origin: PhotoOrigin,
 ): boolean {
   const isSamePhoto =
@@ -267,6 +276,7 @@ function isOnSameFiles(
   return (
     isSamePhoto &&
     Object.entries(linked).every(([id, link]) => {
+      if (history?.past.assets.includes(id)) return true;
       const from = assetOrigin(id);
       return !!from && isSameFile(link, from);
     })
@@ -288,12 +298,14 @@ async function fileAt(ref: string): Promise<File | null> {
 /**
  * The pixels of the work's linked assets, read from the person's files
  * again, and the files that aren't where they were (or no longer have the
- * part). Assets here already (another open photo uses them) are skipped.
+ * part). Assets here already (another open photo uses them) are skipped,
+ * and those only its history draws: they are read when it is gone back to.
  */
 async function findLinked(record: WorkRecord) {
   const byFile = new Map<string, [string, AssetLink][]>();
+  const past = new Set(record.history?.past.assets);
   for (const [id, link] of Object.entries(record.linked)) {
-    if (assetBlob(id)) continue;
+    if (assetBlob(id) || past.has(id)) continue;
     byFile.set(link.ref, [...(byFile.get(link.ref) ?? []), [id, link]]);
   }
   const found = new Map<string, Found>();
@@ -351,10 +363,13 @@ async function photoOf(
     addAsset(blob, id);
     setAssetOrigin(id, from);
   }
-  const own = madeAsset(record.source);
+  // The photo's own pixels are no layer's; what only its history draws waits.
+  const others = [
+    ...madeAsset(record.source),
+    ...(record.history?.past.assets ?? []),
+  ];
   for (const id of record.assets) {
-    // The photo's own pixels are no layer's.
-    if (own.includes(id) || assetBlob(id)) continue;
+    if (others.includes(id) || assetBlob(id)) continue;
     const blob = await readWorkAsset(record.id, id);
     if (blob) addAsset(blob, id);
   }
@@ -644,6 +659,81 @@ async function putOn(
   });
 }
 
+/** What was done to a work's photo, read as its picture is. */
+type Before = { record: WorkRecord; kept: KeptHistory<HistoryEntry> | null };
+
+async function beforeOf(record: WorkRecord | null): Promise<Before | null> {
+  if (!record) return null;
+  return { record, kept: await readWorkHistory(record).catch(() => null) };
+}
+
+/**
+ * The photo's history goes on from there: which it is, given to the store
+ * with it. What only the history draws is read once a layer asks.
+ */
+function goOn(
+  photo: Photo,
+  { record, kept }: Before,
+): History<HistoryEntry> | null {
+  if (!kept) return null;
+  const { past = { assets: [], answers: [] } } = record.history ?? {};
+  for (const [document, drawn] of kept.drawn) noteDrawnWith(document, drawn);
+  rememberDrawn(photo.id, kept.drawn.values());
+  openWithPast(photo.id, past, {
+    async asset(id) {
+      const link = record.linked[id];
+      if (link) return readLinkedAsset(id, link);
+      const blob = await readWorkAsset(record.id, id);
+      if (blob) addAsset(blob, id);
+    },
+    answer: (key) => readWorkAnswer(record.id, key),
+  });
+  return caughtUp(kept.history, photo);
+}
+
+const historiesOf = (
+  photos: readonly Photo[],
+  befores: readonly (Before | null)[],
+) =>
+  new Map(
+    photos.flatMap((each) => {
+      const before = befores.find((of) => of?.record.id === each.id);
+      const history = before && goOn(each, before);
+      return history ? [[each.id, history] as const] : [];
+    }),
+  );
+
+/** Puts photos others read in the store, not among the open ones; one opened meanwhile is as the person has it. */
+function putUnseen(
+  references: readonly Photo[],
+  befores: readonly (Before | null)[],
+) {
+  const { photos, addPhotos } = usePhotoStore.getState();
+  const more = references.filter((each) => {
+    const isHere = !!photos[each.id];
+    if (isHere) releaseImageAsset(each.source);
+    return !isHere;
+  });
+  addPhotos(more, { open: false, histories: historiesOf(more, befores) });
+}
+
+const readBefore = async (id: string) =>
+  beforeOf(await readWorkRecordOf(id).catch(() => null));
+
+/** Opens a work out of sight, with those its layers read, for a photo that reads it: found where it is, nobody asked. */
+async function openUnseen(id: string) {
+  const photo = await foundPhoto(id);
+  if (!photo) return;
+  const all = [...(await referencesOf(id).catch(() => [])), photo];
+  putUnseen(all, await Promise.all(all.map((each) => readBefore(each.id))));
+}
+
+/** Photos an edit of a history shows open as it is gone back to. Returns how to stop. */
+export function startOpeningUnseen(): () => void {
+  openClosedWith(openUnseen);
+  return () => openClosedWith(null);
+}
+
 async function putRecordOn(
   record: WorkRecord,
   picture: Blob,
@@ -652,18 +742,20 @@ async function putRecordOn(
   references: readonly Photo[],
   behind: boolean,
 ): Promise<string> {
+  // Read while its picture is.
+  const reading = [
+    beforeOf(record),
+    ...references.map(({ id }) => readBefore(id)),
+  ];
   const photo = await photoOf(record, picture, origin, found, {
     quiet: behind,
   });
+  const befores = await Promise.all(reading);
   // Its thumbnail shows until its layers are calculated, never step by step.
   const thumb = record.thumb ? await readWorkThumb(record.id) : null;
-  const store = usePhotoStore.getState();
-  // One opened meanwhile is as the person has it.
-  const here = references.filter(({ id }) => store.photos[id]);
-  for (const each of here) releaseImageAsset(each.source);
-  const more = references.filter((each) => !here.includes(each));
-  store.addPhotos(more, { open: false });
-  store.addPhotos(
+  putUnseen(references, befores);
+  const histories = historiesOf([photo], befores);
+  usePhotoStore.getState().addPhotos(
     [
       {
         ...photo,
@@ -678,7 +770,7 @@ async function putRecordOn(
             : undefined,
       },
     ],
-    { open: behind ? 'behind' : false },
+    { open: behind ? 'behind' : false, histories },
   );
   if (!behind) usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;

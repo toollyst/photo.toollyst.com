@@ -25,13 +25,15 @@ export const historyTools = (deps: Editing & PhotoHistory): Tool[] => [
     name: 'history',
     title: 'History of a photo',
     description:
-      'The photo’s history, as its History list has it. "list": every edit done to it (`done` of `count`; those after are undone and can be redone), the last `limit` of them or those before `before`, each with what it did and who (an agent’s); `left`: edits undone there and then left as something else was done. "go" goes straight to where `entryId` is the last edit done (null: as before all of them), and "bring_back" returns to what was left (`leftId`); both need permission to change photos directly.',
+      'The photo’s history, as its History list has it. "list": every edit done to it (`done` of `count`; those after are undone and can be redone), the last `limit` of them or those before `before`, each with what it did and who (an agent’s); `left`: edits undone there and then left as something else was done. "go" goes straight to where `entryId` is the last edit done (null: as before all of them), "bring_back" returns to what was left (`leftId`), and "clear" lets all of it go: the photo stays as it is, and what only its history kept leaves the device; only when the person asks for that, and they can take it back for a moment. These three need permission to change photos directly.',
     scope: 'read',
     readOnly: false,
     input: z
       .object({
         photoId: PhotoId,
-        action: z.enum(['list', 'go', 'bring_back']).describe('What to do.'),
+        action: z
+          .enum(['list', 'go', 'bring_back', 'clear'])
+          .describe('What to do.'),
         entryId: z.string().min(1).nullish().describe('go: which edit.'),
         leftId: z
           .string()
@@ -59,6 +61,15 @@ export const historyTools = (deps: Editing & PhotoHistory): Tool[] => [
         }
         if (action === 'bring_back' && !leftId) {
           throw new Error('bring_back takes a leftId, from list.');
+        }
+        if (action === 'clear') {
+          const { undo, redo, left } = deps.photoHistory(context, photo.id);
+          const edits =
+            undo.length +
+            redo.length +
+            left.reduce((sum, { entries }) => sum + entries.length, 0);
+          if (edits) deps.clearHistory(context, photo.id);
+          return jsonResult({ photoId: photo.id, cleared: edits });
         }
         const gone = await deps.walkHistory(
           context,

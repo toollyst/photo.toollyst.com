@@ -10,6 +10,7 @@ import { readAssetPart } from '../../../shared/lib/asset-part';
 import {
   type AssetLink,
   WORK_VERSION,
+  type WorkHistory,
   type WorkRecord,
   type WorkSource,
 } from '../model/types';
@@ -105,6 +106,26 @@ function readFileFacts(value: unknown): FileMetadata | null {
   return facts;
 }
 
+const strings = (raw: unknown) =>
+  Array.isArray(raw) ? raw.filter(isString) : [];
+
+function readHistory({
+  files,
+  past,
+  cut,
+}: Record<string, unknown>): WorkHistory {
+  const its = isObject(past) ? past : {};
+  return {
+    // Names of the app's own, and none that leads out of the folder.
+    files: strings(files).filter((name) => /^[\w-]+$/.test(name)),
+    past: {
+      assets: strings(its.assets),
+      answers: strings(its.answers).filter(isAnswerKey),
+    },
+    ...(cut === true ? { cut } : {}),
+  };
+}
+
 const readKept = (raw: Record<string, unknown>): WorkRecord['answers'] => ({
   ...readAnswers(raw),
   files: Array.isArray(raw.files) ? raw.files.filter(isAnswerKey) : [],
@@ -151,6 +172,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
       : {}),
     ...(isNumber(raw.otherSince) ? { otherSince: raw.otherSince } : {}),
     ...(isObject(raw.answers) ? { answers: readKept(raw.answers) } : {}),
+    ...(isObject(raw.history) ? { history: readHistory(raw.history) } : {}),
   };
 }
 

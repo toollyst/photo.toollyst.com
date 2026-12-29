@@ -102,6 +102,20 @@ export type WorkRecord = {
    * pixels alone.
    */
   answers?: PhotoAnswers & { files: readonly string[]; of?: string };
+  /**
+   * What was done to it, kept to go back to (`doc`'s `history-log.ts`): the
+   * files its log is in, in turn (`history/<name>`), and what only the
+   * history uses of the `assets`, the `linked` and the answers' files.
+   * `cut`: it doesn't begin with the photo as it opened. Unset while there
+   * is none. Never in a project file, nor a copy of the work.
+   */
+  history?: WorkHistory;
+};
+
+export type WorkHistory = {
+  files: readonly string[];
+  past: { assets: readonly string[]; answers: readonly string[] };
+  cut?: true;
 };
 
 /** The layout of a work's record this version writes, and the only one it reads. */
@@ -132,4 +146,6 @@ export type Work = {
   refs: readonly string[];
   /** The files of its own it keeps beside its settings: pixels, what models answered. */
   keeps: readonly string[];
+  /** Those of them that are there for its history alone. */
+  past: readonly string[];
 };

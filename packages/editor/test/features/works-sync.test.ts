@@ -71,6 +71,9 @@ const { startWorkSync, workPending, worksWritten, flushWorks, resetWorkSync } =
 const { changePhotoInfo } = await import(
   '../../src/features/works/model/library'
 );
+const { clearHistories } = await import(
+  '../../src/features/works/model/histories'
+);
 const { editWorks } = await import('../../src/features/works/model/settings');
 const { openWork } = await import(
   '../../src/features/open-photo/model/open-work'
@@ -282,7 +285,7 @@ describe('a closed work’s pixels', () => {
     expect(made.files.has('works/w4/assets/font-4')).toBe(true);
   });
 
-  it('lets go of pixels a batch edit stops drawing (RT-75)', async () => {
+  it('lets go of pixels a batch edit stops drawing once its history goes (RT-75)', async () => {
     await openCanvas('w5');
     addAsset(new Blob(['pixels'], { type: 'image/png' }), 'px-5');
     store().edit('w5', (now, others) =>
@@ -303,6 +306,9 @@ describe('a closed work’s pixels', () => {
         document.steps.findIndex((step) => step.toolId === 'layer:bitmap'),
       ),
     );
+    // Undone once it is open, it draws them again.
+    expect((await keptRecord('w5')).assets).toEqual(['px-5']);
+    await clearHistories();
     expect((await keptRecord('w5')).assets).toEqual([]);
     expect(made.files.has('works/w5/assets/px-5')).toBe(false);
   });

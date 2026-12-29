@@ -34,21 +34,26 @@ export function EntryRow({
   photoId,
   row: { id, entry, undone, now, left },
   cut,
+  alone,
   open,
 }: {
   photoId: string;
   row: HistoryRow;
   /** The edits before the first aren't kept any more. */
   cut: boolean;
+  /** There is no edit in the list. */
+  alone: boolean;
   /** The menu is open, and about this line. */
   open: boolean;
 }) {
   const t = useT();
-  const words = entry
-    ? entryWords(entry, t)
-    : cut
-      ? t('Before these edits')
-      : t('As opened');
+  // The first line: what the edits begin with.
+  const start = !cut
+    ? t('As opened')
+    : alone
+      ? t('As it is now')
+      : t('Before these edits');
+  const words = entry ? entryWords(entry, t) : start;
   const more = t('More about {name}', { name: words });
   return (
     <div

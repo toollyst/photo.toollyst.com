@@ -3,6 +3,7 @@ import {
   answersIn,
   answersOn,
   answersUnsaid,
+  type DrawnWith,
   type Drew,
   type ListedFor,
   listed,
@@ -25,7 +26,8 @@ import {
 } from '@photo/engine';
 
 import { assetBlob } from './assets';
-import { usePhotoStore } from './store';
+import { documentNow, noteDrawnNow, noteDrawnWith } from './past';
+import { historyOf, usePhotoStore } from './store';
 import type { Photo } from './types';
 
 /*
@@ -108,6 +110,21 @@ function remember({ keys }: Held, answers: readonly StepAnswer[]) {
   for (const { step, key } of answers) {
     const had = keys.get(step) ?? new Set();
     keys.set(step, had.add(key));
+  }
+}
+
+/** Which answers they are, each once. */
+const pairsOf = (answers: readonly StepAnswer[]): DrawnWith => [
+  ...new Map(
+    answers.map(({ step, key }) => [`${step} ${key}`, [step, key] as const]),
+  ).values(),
+];
+
+/** The photo's steps had these answers before: they are theirs by their pixels, when it goes back to there. */
+export function rememberDrawn(photoId: string, drawn: Iterable<DrawnWith>) {
+  const { keys } = heldOf(photoId);
+  for (const [step, key] of [...drawn].flat()) {
+    keys.set(step, (keys.get(step) ?? new Set()).add(key));
   }
 }
 
@@ -200,7 +217,14 @@ export function noteAnswers(
   });
   held.list = answersAfter(held.list, document, { ...drew, answers });
   remember(held, answers);
-  const photo = usePhotoStore.getState().photos[photoId];
+  const state = usePhotoStore.getState();
+  const photo = state.photos[photoId];
+  if (photo?.steps === document.steps && photo.groups === document.groups) {
+    const drawn = pairsOf(held.list);
+    noteDrawnNow(photoId, drawn);
+    const here = documentNow(historyOf(state, photoId));
+    if (here) noteDrawnWith(here, drawn);
+  }
   const said = photo ? JSON.stringify(answersOf(photo)) : held.said;
   if (said === held.said) return;
   held.said = said;
@@ -248,6 +272,7 @@ export function openWithAnswers(
   });
   held.list = [...held.opened];
   remember(held, held.opened);
+  noteDrawnNow(photoId, pairsOf(held.opened));
   for (const taken of Object.values(list.snapshots)) {
     remember(held, answersOn(taken));
   }

@@ -283,6 +283,18 @@ export const editorShell: Messages = {
     '{device}에서 바꾸지 못했습니다. 다시 해 보세요.',
   'Layers and a small picture, on {device}. Never a copy of your photo: it opens from where it is.':
     '레이어와 작은 그림을 {device}에 둡니다. 사진의 사본은 두지 않고, 사진은 있던 자리에서 엽니다.',
+  'What you did to each photo, so you can undo it whenever you open it again.':
+    '사진마다 한 일입니다. 언제 다시 열어도 되돌릴 수 있습니다.',
+  'Clear…': '지우기…',
+  'Clear the history of all your work?': '모든 작업의 기록을 지울까요?',
+  'Every photo stays as it is, with its layers and snapshots. What you did before now can’t be undone any more.':
+    '사진은 레이어와 스냅숏까지 지금 그대로입니다. 지금까지 한 일은 더는 되돌릴 수 없습니다.',
+  'Couldn’t clear every history': '지우지 못한 기록이 있습니다',
+  'History cleared': '기록을 지웠습니다',
+  'The photo stays as it is.': '사진은 그대로입니다.',
+  'The oldest edits left the history': '오래된 편집이 기록에서 빠졌습니다',
+  '{device} is out of space. Your photo is saved as it is; its oldest edits can’t be undone any more.':
+    '{device}에 자리가 없습니다. 사진은 지금 그대로 저장했고, 가장 오래된 편집은 더는 되돌릴 수 없습니다.',
   'Results of the models': '모델의 결과',
   'Kept with each work, so it opens again just as you left it. They go when the work goes.':
     '작업마다 함께 두어, 다시 열면 하던 그대로 이어집니다. 작업을 지우면 함께 지워집니다.',

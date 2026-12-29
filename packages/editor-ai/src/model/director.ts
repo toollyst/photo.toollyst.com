@@ -33,6 +33,7 @@ import {
   changePhotoInfo,
   changePhotoPeople,
   changePhotoStacks,
+  clearHistory,
   developPreset,
   developPresets,
   dictionaryFor,
@@ -710,6 +711,7 @@ const documentDeps: DocumentDeps = {
       ? bringBack(photoId, to.leftId)
       : goTo(photoId, to.entryId);
   },
+  clearHistory: (_context, photoId) => clearHistory(photoId),
 };
 
 let server: DirectorServer | null = null;

@@ -614,6 +614,7 @@ export {
   changePhotoInfo,
   changePhotoPeople,
   changePhotoStacks,
+  clearHistory,
   collectionPhotos,
   collectPhotos,
   createCollection,

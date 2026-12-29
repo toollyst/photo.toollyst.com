@@ -98,7 +98,7 @@ function setGone(ids: readonly string[]) {
 }
 
 const workOf = (
-  { record, refs, keeps }: ListedWork,
+  { record, refs, keeps, past }: ListedWork,
   picture: number | null,
 ): Work => ({
   id: record.id,
@@ -116,6 +116,7 @@ const workOf = (
   file: record.file,
   refs,
   keeps,
+  past,
 });
 
 /** What the file on the device lists of the works in memory, by id. */

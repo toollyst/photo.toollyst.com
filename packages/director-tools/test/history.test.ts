@@ -118,6 +118,23 @@ describe('the history of a photo', () => {
     expect(toolsOf(window)).toEqual(['layer:grain']);
   });
 
+  test('it is let go of when asked, the photo as it is; not by one who only suggests', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    await add(call, 'layer:adjust', { exposure: 35 });
+    await add(call, 'layer:grain');
+    await call('undo', { photoId: null, redo: false });
+    const suggests = await connect(window, 'propose');
+    await expect(
+      suggests.call('history', { photoId: null, action: 'clear' }),
+    ).rejects.toThrow('permission');
+    const { data } = await call('history', { photoId: null, action: 'clear' });
+    expect(data).toMatchObject({ cleared: 2 });
+    const list = await call('history', { photoId: null, action: 'list' });
+    expect(list.data).toMatchObject({ count: 0, done: 0 });
+    expect(toolsOf(window)).toEqual(['layer:adjust']);
+  });
+
   test('the photo is looked at as it was opened, at a snapshot and at an edit, on the canvas as it is now', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'ask');

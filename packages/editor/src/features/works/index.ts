@@ -12,6 +12,8 @@ export {
   renameDevelopPreset,
   saveDevelopPreset,
 } from './model/develop-presets';
+export { clearHistories, historiesSize } from './model/histories';
+export { clearHistory } from './model/history';
 export {
   broaderOf,
   keywordList,

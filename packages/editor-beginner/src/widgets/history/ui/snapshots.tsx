@@ -7,8 +7,10 @@ import {
   snapshotNow,
 } from '@photo/doc';
 import {
+  clearHistory,
   cn,
   drawSnapshotPicture,
+  historyOf,
   type Photo,
   photoSnapshots,
   putBackPhotoSnapshot,
@@ -198,6 +200,37 @@ function Chip({
   );
 }
 
+/** What can be done with all of the history, beside the line of its snapshots. */
+function HistoryMenu({ photoId }: { photoId: string }) {
+  const t = useT();
+  const isEmpty = usePhotoStore((s) => {
+    const { undo, redo, left } = historyOf(s, photoId);
+    return !undo.length && !redo.length && !left.length;
+  });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <IconButton
+            label={t('More about the history')}
+            icon={<EllipsisIcon className="size-4" />}
+            className="my-1 me-1 h-11 w-8 shrink-0 rounded-lg pointer-coarse:w-11"
+          />
+        }
+      />
+      <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
+        <DropdownMenuItem
+          disabled={isEmpty}
+          onClick={() => clearHistory(photoId)}
+        >
+          <Trash2Icon />
+          {t('Clear the history')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** The snapshot the photo is as now, worked out behind what is under the hand. */
 function useNow(photo: Photo, snapshots: Snapshot[]): string | null {
   const { steps, groups } = useDeferredValue(photo);
@@ -227,29 +260,32 @@ export function Snapshots({ photo }: { photo: Photo }) {
   }, [photoId, calculating, bare]);
 
   return (
-    <div className="flex shrink-0 items-start gap-1 overflow-x-auto p-1 scrollbar-none">
-      <Button
-        variant="ghost"
-        onClick={() => setNaming(takePhotoSnapshot(photoId)?.id ?? null)}
-        aria-label={t('Snapshot')}
-        title={t('Take a snapshot')}
-        className="sticky start-0 z-1 h-11 min-w-11 shrink-0 gap-1.5 rounded-lg bg-(--under) px-2 text-(length:--text-ui) font-normal"
-      >
-        <CameraIcon className="size-4" />
-        <span className="@max-[17rem]/history:hidden">{t('Snapshot')}</span>
-      </Button>
-      <ol aria-label={t('Snapshots')} className="contents">
-        {named.map((snapshot) => (
-          <Chip
-            key={snapshot.id}
-            photoId={photoId}
-            snapshot={snapshot}
-            now={snapshot.id === now}
-            naming={snapshot.id === naming}
-            onNaming={setNaming}
-          />
-        ))}
-      </ol>
+    <div className="flex shrink-0 items-start">
+      <div className="flex min-w-0 flex-1 items-start gap-1 overflow-x-auto p-1 scrollbar-none">
+        <Button
+          variant="ghost"
+          onClick={() => setNaming(takePhotoSnapshot(photoId)?.id ?? null)}
+          aria-label={t('Snapshot')}
+          title={t('Take a snapshot')}
+          className="sticky start-0 z-1 h-11 min-w-11 shrink-0 gap-1.5 rounded-lg bg-(--under) px-2 text-(length:--text-ui) font-normal"
+        >
+          <CameraIcon className="size-4" />
+          <span className="@max-[17rem]/history:hidden">{t('Snapshot')}</span>
+        </Button>
+        <ol aria-label={t('Snapshots')} className="contents">
+          {named.map((snapshot) => (
+            <Chip
+              key={snapshot.id}
+              photoId={photoId}
+              snapshot={snapshot}
+              now={snapshot.id === now}
+              naming={snapshot.id === naming}
+              onNaming={setNaming}
+            />
+          ))}
+        </ol>
+      </div>
+      <HistoryMenu photoId={photoId} />
     </div>
   );
 }

@@ -67,6 +67,8 @@ export function startMoveNotices(): () => void {
     const photo = state.photos[id];
     const entry = state.undoStack[id]?.at(-1);
     if (!photo || !entry || entry === was.undoStack[id]?.at(-1)) return;
+    // It just opened, with what was done to it before.
+    if (!was.photos[id]) return;
     // One undone to, redone or brought back.
     if (wasThere(historyOf(was, id), entry)) return;
     if (said.has(entry.before)) return;

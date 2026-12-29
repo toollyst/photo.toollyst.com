@@ -1419,6 +1419,9 @@ export function createMemoryWindow(
           ? broughtBack(historyOf(photoId), to.leftId)
           : goneTo(historyOf(photoId), to.entryId),
       ),
+    clearHistory: (_context, photoId) => {
+      histories.set(photoId, { ...NO_HISTORY, cut: true });
+    },
     async measureSelection(_context, photoId) {
       // A rectangle selection measured on the window's canvas, as the window would.
       const document = drafts.get(photoId) ?? committed.get(photoId);

@@ -83,6 +83,7 @@ export function Entries({ photoId }: { photoId: string }) {
                   photoId={photoId}
                   row={each}
                   cut={cut}
+                  alone={rows.length === 1}
                   open={!!moment && about === momentKey(moment)}
                 />
               </li>

@@ -49,6 +49,8 @@ export const editorBeginner: Messages = {
   'Snapshot deleted': '스냅숏을 지웠습니다',
   'As it is now': '지금 모습',
   'More about {name}': '{name} 더 보기',
+  'More about the history': '기록 더 보기',
+  'Clear the history': '기록 지우기',
   Snapshots: '스냅숏',
   'Compare with this': '이것과 비교',
   'Last edits': '최근 편집',
