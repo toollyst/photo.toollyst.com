@@ -103,8 +103,9 @@ test('Keys binds every command again: it works, asks before taking a key, resets
     await topBar.getByRole('button', { name: 'Settings' }).click();
     await dialog.getByRole('tab', { name: 'Keys' }).click();
   };
+  // Its name and then its keys, not a longer name that begins with it.
   const row = (name: string) =>
-    keys.getByRole('button', { name: new RegExp(`^${name} `) });
+    keys.getByRole('button', { name: new RegExp(`^${name} (?![a-z])`) });
   await openKeys();
   await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
   await expect(row('Duplicate')).toHaveText(keyShown('⌘J'));
