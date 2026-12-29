@@ -18,11 +18,13 @@ export type FitOptions = {
 
 /** How far each way along the line a corner is looked at, in pixels. */
 const REACH = 4;
-const REACH_ROUGH = 7;
-/** The least a corner turns. */
-const CORNER = (32 * Math.PI) / 180;
-/** Of that turn, the share still there looked at half as far: a round bend has half. */
-const SHARP = 0.68;
+const REACH_ROUGH = 8;
+/** A corner is at least this far off the way between the points it is looked at between, for each pixel of that. */
+const OUT = 0.2;
+/** Or twice as far as a curve may lie off, up to this (pixels): a square's are further. */
+const OUT_MOST = 2;
+/** Two straight sides lie this much nearer the points of a corner than one bend does. */
+const BETTER = 0.5;
 /** A straight stretch: at least this long, and no point further off it. */
 const STRAIGHT = 9;
 const OFF_STRAIGHT = 0.16;
@@ -58,8 +60,10 @@ function pointsOf(loop: Loop): PathXY[] {
   return out;
 }
 
+type Side = { at: PathXY; way: PathXY };
+
 /** The line through points, as its middle and way: least squares across it. */
-function lineThrough(points: readonly PathXY[]) {
+function lineThrough(points: readonly PathXY[]): Side {
   const n = points.length;
   const at = points.reduce((sum, p) => plus(sum, p, 1 / n), { x: 0, y: 0 });
   let [xx, xy, yy] = [0, 0, 0];
@@ -76,10 +80,7 @@ function lineThrough(points: readonly PathXY[]) {
   return { at, way };
 }
 
-const meet = (
-  a: { at: PathXY; way: PathXY },
-  b: { at: PathXY; way: PathXY },
-): PathXY | null => {
+const meet = (a: Side, b: Side): PathXY | null => {
   const cross = a.way.x * b.way.y - a.way.y * b.way.x;
   if (Math.abs(cross) < 0.2) return null;
   const d = sub(b.at, a.at);
@@ -108,49 +109,107 @@ function along(
   return out;
 }
 
-/** How much the line turns at a point, looked at `reach` pixels each way. */
-function turnAt(points: readonly PathXY[], i: number, reach: number): number {
-  const before = along(points, i, -1, 0, reach).at(-1);
-  const after = along(points, i, 1, 0, reach).at(-1);
-  if (!before || !after) return 0;
-  const a = sub(points[i], before);
-  const b = sub(after, points[i]);
-  return Math.abs(Math.atan2(a.x * b.y - a.y * b.x, dot(a, b)));
-}
-
 type Corner = { index: number; at: PathXY };
 
-/** The line's corners, each where its two sides meet. */
-function cornersOf(points: readonly PathXY[], reach: number): Corner[] {
+/** How far points lie off the circle that goes through them best, taken together. */
+function offBend(points: readonly PathXY[]): number {
+  const n = points.length;
+  let [mx, my] = [0, 0];
+  for (const p of points) {
+    mx += p.x / n;
+    my += p.y / n;
+  }
+  let [xx, xy, yy, xz, yz, zz] = [0, 0, 0, 0, 0, 0];
+  for (const p of points) {
+    const x = p.x - mx;
+    const y = p.y - my;
+    const z = x * x + y * y;
+    xx += x * x;
+    xy += x * y;
+    yy += y * y;
+    xz += x * z;
+    yz += y * z;
+    zz += z / n;
+  }
+  const det = 2 * (xx * yy - xy * xy);
+  if (Math.abs(det) < 1e-9) return 0;
+  const cx = (xz * yy - yz * xy) / det;
+  const cy = (yz * xx - xz * xy) / det;
+  const r = Math.sqrt(cx * cx + cy * cy + zz);
+  let sum = 0;
+  for (const p of points) {
+    const x = p.x - mx - cx;
+    const y = p.y - my - cy;
+    sum += (Math.sqrt(x * x + y * y) - r) ** 2;
+  }
+  return Math.sqrt(sum / n);
+}
+
+/** How far points lie off a line, squared, added up. */
+function offSide(points: readonly PathXY[], { at, way }: Side): number {
+  let sum = 0;
+  for (const p of points) {
+    sum += ((p.x - at.x) * way.y - (p.y - at.y) * way.x) ** 2;
+  }
+  return sum;
+}
+
+/**
+ * The line's corners, each where its two sides meet. Whether a place is one
+ * is not asked of its angle: the points round it are taken once as one bend
+ * and once as two straight sides, and it is a corner where the sides say
+ * them much better.
+ */
+function cornersOf(
+  points: readonly PathXY[],
+  reach: number,
+  tolerance: number,
+): Corner[] {
   const n = points.length;
   if (n < 6) return [];
-  const turns = points.map((_, i) => turnAt(points, i, reach));
-  const corners: Corner[] = [];
+  const least = Math.max(OUT * reach, Math.min(OUT_MOST, 2 * tolerance));
+  const found: (Corner & { off: number })[] = [];
   for (let i = 0; i < n; i++) {
-    const turn = turns[i];
-    if (turn < CORNER) continue;
-    // The sharpest of those near it.
-    let sharpest = true;
-    let gone = 0;
-    for (let k = 1; k < n && gone < reach * 0.75; k++) {
-      const [b, a] = [(i - k + n) % n, (i + k) % n];
-      gone += long(sub(points[a], points[(i + k - 1) % n]));
-      if (turns[a] > turn || turns[b] >= turn) {
-        sharpest = false;
-        break;
-      }
+    const before = along(points, i, -1, 0, reach + 1).reverse();
+    const after = along(points, i, 1, 0, reach + 1);
+    if (before.length < 3 || after.length < 3) continue;
+    // Nearly on the way between its neighbours: neither.
+    if (offLine(points[i], before[0], after[after.length - 1]) < least) {
+      continue;
     }
-    if (!sharpest || turnAt(points, i, reach / 2) < turn * SHARP) continue;
-    const before = along(points, i, -1, 1, reach + 1).reverse();
-    const after = along(points, i, 1, 1, reach + 1);
-    const met =
-      before.length > 2 && after.length > 2
-        ? meet(lineThrough(before), lineThrough(after))
-        : null;
+    // The pixels round the very corner off: they are not its sides'.
+    const sides = [before, after].map((side) =>
+      side.filter((p) => long(sub(p, points[i])) >= 1),
+    );
+    if (sides.some((side) => side.length < 3)) continue;
+    const [a, b] = sides.map(lineThrough);
+    const count = sides[0].length + sides[1].length;
+    const two = Math.sqrt(
+      (offSide(sides[0], a) + offSide(sides[1], b)) / count,
+    );
+    const one = offBend([...sides[0], points[i], ...sides[1]]);
+    if (two > one * BETTER) continue;
+    const met = meet(a, b);
     const near = met && long(sub(met, points[i])) < 2.5;
-    corners.push({ index: i, at: near ? met : points[i] });
+    found.push({
+      index: i,
+      at: near ? met : points[i],
+      off: two / one,
+    });
   }
-  return corners;
+  // Of those next to each other, the one the sides say best.
+  return found.filter((corner, k) =>
+    found.every((other, l) => {
+      if (k === l) return true;
+      const apart = long(sub(points[corner.index], points[other.index]));
+      const steps = Math.abs(corner.index - other.index);
+      const isNear =
+        apart < reach * 0.75 && Math.min(steps, n - steps) < reach * 3;
+      return (
+        !isNear || corner.off < other.off || (corner.off === other.off && k < l)
+      );
+    }),
+  );
 }
 
 /** How far a point is off the way from a to b. */
@@ -479,7 +538,7 @@ export function fitLoop(
   if (round) {
     return subpathOf(round.map((curve) => ({ curve, straight: false })));
   }
-  const corners = cornersOf(points, rough ? REACH_ROUGH : REACH);
+  const corners = cornersOf(points, rough ? REACH_ROUGH : REACH, tolerance);
   /** Where runs begin: the corners, or the points furthest out of a round line. */
   const starts: Corner[] = corners.length
     ? corners

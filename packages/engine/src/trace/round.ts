@@ -10,9 +10,9 @@ export type Curve = [PathXY, PathXY, PathXY, PathXY];
 
 /** How far a point may lie off, in pixels, and all of them together; of a rough line, but no more than this of its size. */
 const OFF = 0.45;
-const OFF_ROUGH = 2;
+const OFF_ROUGH = 2.4;
 const TOGETHER = 0.2;
-const TOGETHER_ROUGH = 0.6;
+const TOGETHER_ROUGH = 0.8;
 const OF_SIZE = 0.035;
 /** The least a part of a circle turns, and is long (pixels), to be one. */
 const LEAST_TURN = Math.PI / 5;
