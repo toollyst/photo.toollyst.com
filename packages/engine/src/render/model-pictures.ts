@@ -8,6 +8,7 @@ import type { RgbPicture } from '../codecs/packed-picture';
 import type { Size } from '../core/types';
 import type { Keeping } from './answering';
 import { createCanvas } from './canvas';
+import { bring } from './elsewhere';
 import { packAnswer, packPicture, unpackAnswer, unpackPicture } from './files';
 import { type Scratch, scratchNow } from './scratch';
 
@@ -95,13 +96,21 @@ export function modelPicture(
   return picture;
 }
 
+/** The answer by `key`, brought from where its photo keeps it when it wasn't given (`elsewhere.ts`). */
+async function answerHere(key: string): Promise<ModelPicture | undefined> {
+  const known = pictures.get(key);
+  if (known && isWhole(known)) return known;
+  await bring('answer', key);
+  return pictures.get(key);
+}
+
 /** The picture by `key` when all of it is there and `size`, in memory from now on; null when not: none is begun. */
 export async function keptPicture(
   key: string,
   size: Size,
   photo?: object,
 ): Promise<ModelPicture | null> {
-  const known = pictures.get(key);
+  const known = await answerHere(key);
   if (!known || !isWhole(known)) return null;
   const isIts = known.width === size.width && known.height === size.height;
   if (known.width && !isIts) return null;
@@ -263,7 +272,7 @@ async function keptPlanes(
   key: string,
   photo?: object,
 ): Promise<AnswerPlanes | null> {
-  const known = pictures.get(key);
+  const known = await answerHere(key);
   if (!known || known.width || !isWhole(known)) return null;
   if (photo) known.photos.add(photo);
   known.used = ++clock;

@@ -1,6 +1,7 @@
 import { isFloatTiff, rgbaBytesOf } from '../codecs/float-tiff';
 import { retire, scheduleSweep } from './cache';
 import { createCanvas } from './canvas';
+import { bring } from './elsewhere';
 import { type PixelBand, readPixelFile, readPixelFileBands } from './files';
 import { forgetAssetTable } from './gpu/asset-tables';
 import {
@@ -85,11 +86,21 @@ export async function assetPicture(
   device: GPUDevice,
   assetId: string,
 ): Promise<Picture | null> {
-  const asset = assets.get(assetId);
+  const asset = await assetHere(assetId);
   if (!asset) return null;
   asset.used = tick();
   return pictureOfAssetFile(device, asset.blob);
 }
+
+/** An asset, brought from where the photo keeps it when it wasn't given (`elsewhere.ts`). */
+async function assetHere(assetId: string) {
+  if (!assets.has(assetId)) await bring('asset', assetId);
+  return assets.get(assetId);
+}
+
+/** An asset's file, wherever it is; null when unknown. */
+export const assetFile = async (assetId: string): Promise<Blob | null> =>
+  (await assetHere(assetId))?.blob ?? null;
 
 /** Whether the worker has an asset's file. */
 export const isAssetHere = (assetId: string) => assets.has(assetId);
@@ -136,7 +147,12 @@ function takeDrawn(number: number | undefined): ImageBitmap | null {
 /** An asset's pixels, decoded again if they were let go; null when unknown. */
 export function assetPixels(assetId: string): Promise<ImageBitmap | null> {
   const asset = assets.get(assetId);
-  if (!asset) return Promise.resolve(null);
+  if (!asset) {
+    const coming = bring('asset', assetId);
+    return coming
+      ? coming.then(() => (assets.has(assetId) ? assetPixels(assetId) : null))
+      : Promise.resolve(null);
+  }
   asset.used = tick();
   if (asset.bitmap) return Promise.resolve(asset.bitmap);
   asset.decoding ??= bitmapOf(asset.blob).then(
@@ -160,7 +176,7 @@ export function assetPixels(assetId: string): Promise<ImageBitmap | null> {
 
 /** An asset's file as bytes (a file not a picture: RAW data, a font), or null when unknown. */
 export async function assetBytes(assetId: string): Promise<ArrayBuffer | null> {
-  const asset = assets.get(assetId);
+  const asset = await assetHere(assetId);
   if (!asset) return null;
   asset.used = tick();
   return asset.blob.arrayBuffer();

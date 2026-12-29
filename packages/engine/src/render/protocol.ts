@@ -9,6 +9,7 @@ import type { CalcBlend } from '../selection/calculations';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
 import type { Laid } from '../selection/spread/lay';
 import type { CanvasLimit } from './canvas';
+import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 
@@ -529,6 +530,15 @@ export type WorkerRequest =
    * means the same pixels.
    */
   | { type: 'asset'; assetId: string; blob: Blob | null; held?: number }
+  /** Pixels and models' answers the window has and didn't give (`there`), or has no more: asked for with `bring`. */
+  | {
+      type: 'elsewhere';
+      kind: ElsewhereKind;
+      keys: readonly string[];
+      there: boolean;
+    }
+  /** What was asked for with `bring` was sent before this, or can't be. */
+  | { type: 'brought'; id: number }
   /**
    * Draws `draw` at full size over the result of `under` (the photo's steps
    * below them), or over a clear picture the same size when `clear`, and
@@ -866,4 +876,6 @@ export type WorkerMessage =
   /** Photos are merged: the same of the merge workers, answered with a `merge-ports` request. */
   | { type: 'merge-ports' }
   /** Text needs an installed font: the main thread answers with its bytes. */
-  | { type: 'font'; id: number; name: string };
+  | { type: 'font'; id: number; name: string }
+  /** A layer draws what the window only named (`elsewhere`): it sends it as it sends any, then `brought`. */
+  | { type: 'bring'; id: number; kind: ElsewhereKind; key: string };

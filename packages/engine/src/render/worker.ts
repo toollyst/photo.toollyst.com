@@ -2,10 +2,11 @@ import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import type { AreaAnswer } from '../selection/answers';
 import { areaAnswer, handedOver } from './answers';
 import { areaBytes, areaEdgeBytes, edgeBuffers, leaveArea } from './area-bytes';
-import { setAsset } from './assets';
+import { assetFile, setAsset } from './assets';
 import { areaFile, areaMeasured, areaRubbed, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
+import { brought, connectElsewhere, noteElsewhere } from './elsewhere';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
@@ -44,7 +45,6 @@ import { openScratch, type Scratch } from './scratch';
 import { noteSeen } from './screen';
 import { drop, openPhoto } from './sources';
 import {
-  assets,
   message,
   type PhotoState,
   photos,
@@ -87,7 +87,8 @@ connectModels(post);
 connectFiles(post);
 connectMerging(post);
 // Text in a font file the photo holds draws from its asset.
-readFontFilesWith((assetId) => assets.get(assetId)?.blob ?? null);
+readFontFilesWith(assetFile);
+connectElsewhere((id, kind, key) => post({ type: 'bring', id, kind, key }));
 // An installed font comes from the window, which reads the device.
 const fontAsks = new Map<number, (blob: Blob | null) => void>();
 const localFonts = new Map<string, Promise<Blob | null>>();
@@ -261,6 +262,12 @@ scope.onmessage = ({ data }) => {
     case 'asset':
       setAsset(data.assetId, data.blob, data.held);
       scheduleSweep();
+      break;
+    case 'elsewhere':
+      noteElsewhere(data.kind, data.keys, data.there);
+      break;
+    case 'brought':
+      brought(data.id);
       break;
     case 'bake':
       void reply(data.id, async () => {

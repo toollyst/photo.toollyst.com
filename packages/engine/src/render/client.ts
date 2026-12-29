@@ -23,6 +23,7 @@ import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
+import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
@@ -466,7 +467,28 @@ function fail(error: Error) {
   runs.clear();
 }
 
+/** What the window can bring when a layer draws it, by its key (`keepElsewhere`). */
+const elsewhere: Record<ElsewhereKind, Map<string, Bring>> = {
+  asset: new Map(),
+  answer: new Map(),
+};
+/** Gives it to the engine; whether it could doesn't matter: what isn't there isn't drawn. */
+type Bring = (key: string) => Promise<unknown>;
+
+async function answerBring(id: number, kind: ElsewhereKind, key: string) {
+  try {
+    await elsewhere[kind].get(key)?.(key);
+  } catch {
+    // It isn't there any more.
+  }
+  worker?.postMessage({ type: 'brought', id });
+}
+
 function receive({ data }: MessageEvent<WorkerMessage>) {
+  if (data.type === 'bring') {
+    void answerBring(data.id, data.kind, data.key);
+    return;
+  }
   if (data.type === 'font') {
     void answerFont(data.id, data.name);
     return;
@@ -543,6 +565,11 @@ function connect(): Worker {
   }
   for (const [assetId, blob] of assets) {
     post({ type: 'asset', assetId, blob });
+  }
+  for (const [kind, all] of Object.entries(elsewhere)) {
+    if (!all.size) continue;
+    const keys = [...all.keys()];
+    post({ type: 'elsewhere', kind: kind as ElsewhereKind, keys, there: true });
   }
   selections.tellHeld();
   return next;
@@ -1071,6 +1098,24 @@ export const renderEngine = {
     }
     // A worker that starts later gets every asset as it starts.
     if (worker) post({ type: 'asset', assetId, blob, held });
+  },
+
+  /**
+   * Names pixels or models' answers the device has, too many to give with
+   * their photo (what only its history draws): `bring` gives one (`asset`,
+   * `givePictures`) when a layer asks for it. Null: they are there no more.
+   */
+  keepElsewhere(
+    kind: ElsewhereKind,
+    keys: readonly string[],
+    bring: Bring | null,
+  ) {
+    if (!keys.length) return;
+    for (const key of keys) {
+      if (bring) elsewhere[kind].set(key, bring);
+      else elsewhere[kind].delete(key);
+    }
+    if (worker) post({ type: 'elsewhere', kind, keys, there: !!bring });
   },
 
   /**
