@@ -19,6 +19,8 @@ import {
   type PathPoint,
   type PathXY,
   type Placement,
+  pathExtent,
+  pathInto,
   reversePath,
   type Size,
   setPointSmooth,
@@ -31,8 +33,8 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { LIVE_PAINT_TOOL } from './live-paint';
-import { convertToPath, isShapeStep, shapeAsPath } from './paths';
-import { placePath } from './place';
+import { convertToPath, isShapeStep, outlineOf, shapeAsPath } from './paths';
+import { MIN_SIDE } from './place';
 import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
@@ -165,23 +167,42 @@ export function editPathPoints(
   return withPath(photo, found.step, { path }, LABELS[edit.action]);
 }
 
+/** A little over the smallest side a box has, so it never clamps. */
+const LEAST = MIN_SIDE * 1.01;
+
 /**
- * The path refitted in its box: the box (keeping its turn) just around the
- * points, so its handles and the Layers' bounds hug what it draws.
+ * The path refitted in its box: the box just around the points, so its
+ * handles and the Layers' bounds hug what it draws. It keeps its turn, its
+ * mirroring and its slant as they are, to the last digit: every point
+ * stays where it was on the picture.
  */
 function refit(path: PathData, placement: Placement, frame: Size) {
-  const width = placement.width * frame.width;
-  const height = placement.height * frame.height;
-  // Into pixels around the box's middle, unturned.
-  const local = mapPath(path, (p) => ({
-    x: (p.x - 0.5) * width,
-    y: (p.y - 0.5) * height,
-  }));
-  return placePath(local, frame, {
-    cx: (placement.x + placement.width / 2) * frame.width,
-    cy: (placement.y + placement.height / 2) * frame.height,
-    angle: (placement.rotation * Math.PI) / 180,
-  });
+  const drawn = pathExtent(path);
+  const wide = Math.max(drawn.width, LEAST / placement.width);
+  const high = Math.max(drawn.height, LEAST / placement.height);
+  const rect = {
+    x: drawn.x - (wide - drawn.width) / 2,
+    y: drawn.y - (high - drawn.height) / 2,
+    width: wide,
+    height: high,
+  };
+  const middle = boxToImage(
+    { x: rect.x + wide / 2, y: rect.y + high / 2 },
+    placement,
+    frame,
+  );
+  const width = wide * placement.width;
+  const height = high * placement.height;
+  return {
+    path: pathInto(path, rect),
+    placement: {
+      ...placement,
+      x: middle.x - width / 2,
+      y: middle.y - height / 2,
+      width,
+      height,
+    },
+  };
 }
 
 /** A path's points carried from one layer's box into another's. */
@@ -423,6 +444,54 @@ function inPixels(
     path: mapPath(found.path, toPixels),
     back: (path: PathData) => mapPath(path, back),
   };
+}
+
+/**
+ * The points of a path layer, or of a shape's outline, in pixels of the
+ * picture `frame` big, as a hand edits them there. Null for any other
+ * layer.
+ */
+export function pathOnPicture(
+  photo: PhotoDocument,
+  stepId: string,
+  frame: Size,
+): PathData | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  const found = step && pathOf(step);
+  if (found) return inPixels(found, frame).path;
+  const outline = isShapeStep(step) ? outlineOf(step, frame) : null;
+  return outline
+    ? inPixels({ path: outline.path, placement: outline.box }, frame).path
+    : null;
+}
+
+/**
+ * A path layer's points as a hand left them, in pixels of the picture; a
+ * shape becomes a path first, with its look. The box goes on hugging what
+ * is drawn. `label` names the edit; the result is the path's id, a new one
+ * for what was a shape. Null when there is no such layer, it is locked, or
+ * nothing is left to draw.
+ */
+export function putPathOnPicture(
+  photo: PhotoDocument,
+  stepId: string,
+  path: PathData,
+  frame: Size,
+  label = 'Edit points',
+): Edit<string> | null {
+  if (!path.length) return null;
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (!step || isStepLocked(photo, step)) return null;
+  const own = pathOf(step) ? step : shapeAsPath(step, frame);
+  const found = own && pathOf(own);
+  if (!found) return null;
+  const steps = photo.steps.map((each) => (each.id === stepId ? own : each));
+  return withPath(
+    { ...photo, steps },
+    own,
+    refit(inPixels(found, frame).back(path), found.placement, frame),
+    label,
+  );
 }
 
 const dragPixels = (drag: PathDrag, frame: Size) => ({

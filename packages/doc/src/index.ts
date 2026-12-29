@@ -1181,7 +1181,9 @@ export {
   type PathDrag,
   type PathPointAt,
   type PathPointEdit,
+  pathOnPicture,
   pathStepOf,
+  putPathOnPicture,
   smoothPaths,
 } from './path-points';
 export {

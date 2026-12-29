@@ -439,12 +439,14 @@ const MEET = 1e-4;
  * Two open ends joined, as Illustrator's Join does: a subpath's own two ends
  * close it, ends of two subpaths make them one (the second's points follow
  * the first's). Ends on the same spot become one point; else a segment
- * joins them. Null when an end is not an open subpath's or both are the same.
+ * joins them. `meet`: how near, in the path's units, is the same spot. Null
+ * when an end is not an open subpath's or both are the same.
  */
 export function joinEnds(
   path: PathData,
   a: { subpath: number; end: PathEnd },
   b: { subpath: number; end: PathEnd },
+  meet = MEET,
 ): PathData | null {
   const first = path[a.subpath];
   const second = path[b.subpath];
@@ -454,7 +456,7 @@ export function joinEnds(
     const points = [...first.points];
     const start = points[0];
     const last = points[points.length - 1];
-    if (points.length > 2 && same(start, last, MEET)) {
+    if (points.length > 2 && same(start, last, meet)) {
       points[0] = point(start, last.in, start.out);
       points.pop();
     }
@@ -466,7 +468,7 @@ export function joinEnds(
   const left = lead.points;
   const right = follow.points;
   const meeting = left[left.length - 1];
-  const joined = same(meeting, right[0], MEET)
+  const joined = same(meeting, right[0], meet)
     ? [
         ...left.slice(0, -1),
         point(meeting, meeting.in, right[0].out),
@@ -611,4 +613,241 @@ export function setPointSmooth(
     return null;
   }
   return replace(point(at, handleIn, handleOut));
+}
+
+/* ---------- Several points at once, and by hand (in units even both ways: pixels) ---------- */
+
+/** A point of a path: which subpath, and which of its points. */
+export type PathPlaceAt = { subpath: number; point: number };
+
+/** Which of its points of each subpath are among `at`. */
+function placesBySubpath(at: readonly PathPlaceAt[]) {
+  const by = new Map<number, Set<number>>();
+  for (const { subpath, point: index } of at) {
+    by.set(subpath, (by.get(subpath) ?? new Set()).add(index));
+  }
+  return by;
+}
+
+/** The points `at` moved by (dx, dy), their handles with them. */
+export function shiftPoints(
+  path: PathData,
+  at: readonly PathPlaceAt[],
+  dx: number,
+  dy: number,
+): PathData {
+  const by = placesBySubpath(at);
+  const move = ({ x, y }: PathXY) => ({ x: x + dx, y: y + dy });
+  return path.map((subpath, s) => {
+    const moved = by.get(s);
+    if (!moved) return subpath;
+    return {
+      ...subpath,
+      points: subpath.points.map((each, p) =>
+        moved.has(p)
+          ? {
+              ...each,
+              ...move(each),
+              ...(each.in ? { in: move(each.in) } : {}),
+              ...(each.out ? { out: move(each.out) } : {}),
+            }
+          : each,
+      ),
+    };
+  });
+}
+
+/** Less than this off a straight line (the sine of it), a point's handles are one line through it. */
+const STRAIGHT = 0.02;
+
+/** Whether the line passes a point without a kink: its two handles are one line through it. */
+export function isSmooth(at: PathPoint): boolean {
+  if (!at.in || !at.out) return false;
+  const a = unit(at.in, at);
+  const b = unit(at, at.out);
+  return (
+    !!a &&
+    !!b &&
+    Math.abs(a.x * b.y - a.y * b.x) < STRAIGHT &&
+    a.x * b.x + a.y * b.y > 0
+  );
+}
+
+/**
+ * A handle of a point put at `to`. Where the point is smooth the other
+ * handle turns with it, as long as it was, unless it is moved `alone`: the
+ * point becomes a corner of two curves. Put on the point itself, it goes.
+ */
+export function withHandle(
+  at: PathPoint,
+  part: 'in' | 'out',
+  to: PathXY,
+  alone = false,
+): PathPoint {
+  const other = part === 'in' ? 'out' : 'in';
+  const across = at[other];
+  const way = unit(to, at);
+  const turned =
+    !alone && across && way && isSmooth(at)
+      ? along(at, way, length(at, across))
+      : across;
+  return part === 'in' ? point(at, to, turned) : point(at, turned, to);
+}
+
+/**
+ * Segment `segment` bent so that what is at `t` along it comes to `to`: its
+ * ends stay, their handles move, the nearer end's the more. A smooth end
+ * stays smooth. A straight segment becomes a curve.
+ */
+export function bendSegment(
+  path: PathData,
+  subpath: number,
+  segment: number,
+  t: number,
+  to: PathXY,
+): PathData | null {
+  const target = path[subpath];
+  const curve = target ? segmentOf(target, segment) : null;
+  if (!target || !curve) return null;
+  const at = Math.min(0.95, Math.max(0.05, t));
+  const u = 1 - at;
+  // A straight one has its handles on its ends: a third of the way, it is the same line.
+  const [p0, , , p3] = curve;
+  const [c1, c2] = isStraight(target, segment)
+    ? [lerp(p0, p3, 1 / 3), lerp(p0, p3, 2 / 3)]
+    : [curve[1], curve[2]];
+  const was = cubicAt([p0, c1, c2, p3], at);
+  const by = { x: to.x - was.x, y: to.y - was.y };
+  const second =
+    at <= 1 / 6
+      ? 0
+      : at <= 0.5
+        ? ((6 * at - 1) / 2) ** 3 / 2
+        : at <= 5 / 6
+          ? (1 - ((6 * u - 1) / 2) ** 3) / 2 + 0.5
+          : 1;
+  const a = (1 - second) / (3 * at * u * u);
+  const b = second / (3 * at * at * u);
+  const from = segment;
+  const into = (segment + 1) % target.points.length;
+  const outTo = { x: c1.x + by.x * a, y: c1.y + by.y * a };
+  const inTo = { x: c2.x + by.x * b, y: c2.y + by.y * b };
+  return withSubpath(path, subpath, () => [
+    {
+      ...target,
+      points: target.points.map((each, i) => {
+        if (i !== from && i !== into) return each;
+        const left = i === from ? withHandle(each, 'out', outTo) : each;
+        return i === into ? withHandle(left, 'in', inTo) : left;
+      }),
+    },
+  ]);
+}
+
+/** A subpath without some of its points; null when a single point would be left. */
+function withoutPoints(
+  subpath: Subpath,
+  gone: ReadonlySet<number>,
+): Subpath | null {
+  let left = subpath;
+  /** Which point each one left was. */
+  const was = subpath.points.map((_, index) => index);
+  for (const index of gone) {
+    const at = was.indexOf(index);
+    if (at < 0) continue;
+    if (left.points.length <= 2) return null;
+    if (left.closed && left.points.length === 3) {
+      // Two points go round nothing: the line between them stays.
+      const [a, b] = [(at + 1) % 3, (at + 2) % 3];
+      const [from, to] = [left.points[a], left.points[b]];
+      left = {
+        closed: false,
+        points: [point(from, null, from.out), point(to, to.in, null)],
+      };
+      was.splice(0, 3, was[a], was[b]);
+      continue;
+    }
+    left = deletePoint([left], 0, at)?.[0] ?? left;
+    was.splice(at, 1);
+  }
+  return left;
+}
+
+/**
+ * The points `at` taken out, each as `deletePoint` does. A closed subpath
+ * of three keeps the line between the two left; one with a single point
+ * left goes. Null when nothing would be left.
+ */
+export function deletePoints(
+  path: PathData,
+  at: readonly PathPlaceAt[],
+): PathData | null {
+  const by = placesBySubpath(at);
+  const left = path.flatMap((subpath, s) => {
+    const gone = by.get(s);
+    return gone ? (withoutPoints(subpath, gone) ?? []) : subpath;
+  });
+  return left.length ? left : null;
+}
+
+/** The path cut at each of the points `at`, as `cutPath` does. Null when none can be cut. */
+export function cutPoints(
+  path: PathData,
+  at: readonly PathPlaceAt[],
+): PathData | null {
+  const by = placesBySubpath(at);
+  let cut = false;
+  const pieces = path.flatMap((subpath, s) => {
+    const places = [...(by.get(s) ?? [])].sort((a, b) => a - b);
+    if (!places.length) return [subpath];
+    let open = subpath;
+    let along = places;
+    if (subpath.closed) {
+      // Opened at the first, the others are so much nearer its new start.
+      const [first, ...rest] = places;
+      const opened = cutPath([subpath], 0, first);
+      if (!opened) return [subpath];
+      cut = true;
+      [open] = opened;
+      along = rest.map((index) => index - first);
+    }
+    const made: Subpath[] = [];
+    for (const index of along.reverse()) {
+      const two = cutPath([open], 0, index);
+      if (!two) continue;
+      cut = true;
+      made.unshift(two[1]);
+      [open] = two;
+    }
+    return [open, ...made];
+  });
+  return cut ? pieces : null;
+}
+
+/**
+ * The open ends among the points `at` joined: two of them to each other, or
+ * a subpath closed when one of its ends, or any point of it, is all there
+ * is. Null when they say neither.
+ */
+export function joinPoints(
+  path: PathData,
+  at: readonly PathPlaceAt[],
+  meet = MEET,
+): PathData | null {
+  const ends: { subpath: number; end: PathEnd }[] = [];
+  for (const { subpath, point: index } of at) {
+    const target = path[subpath];
+    if (!target || target.closed || target.points.length < 2) continue;
+    if (index === 0) ends.push({ subpath, end: 'start' });
+    if (index === target.points.length - 1) ends.push({ subpath, end: 'end' });
+  }
+  if (ends.length === 2) return joinEnds(path, ends[0], ends[1], meet);
+  const [only, ...others] = placesBySubpath(at).keys();
+  if (only === undefined || others.length || path[only]?.closed) return null;
+  return joinEnds(
+    path,
+    { subpath: only, end: 'end' },
+    { subpath: only, end: 'start' },
+    meet,
+  );
 }

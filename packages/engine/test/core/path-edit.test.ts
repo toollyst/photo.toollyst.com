@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   addMidpoints,
   addPoint,
+  bendSegment,
   cubicAt,
   cutPath,
+  cutPoints,
   deletePoint,
+  deletePoints,
   extendSubpath,
+  isSmooth,
   joinEnds,
+  joinPoints,
   movePoints,
   nearestOnPath,
   openEnds,
@@ -15,6 +20,8 @@ import {
   segmentOf,
   setPointSmooth,
   setSubpathClosed,
+  shiftPoints,
+  withHandle,
 } from '../../src/core/path-edit';
 import type { PathData, PathXY } from '../../src/core/vector-path';
 import { flatten } from './flatten';
@@ -327,5 +334,125 @@ describe('joining, reversing, closing', () => {
     expect(handleIn?.y).toBeCloseTo(-d.y);
     expect(out?.x).toBeCloseTo(2 * d.x);
     expect(out?.y).toBeCloseTo(2 * d.y);
+  });
+});
+
+describe('several points at once', () => {
+  const at = (...points: number[]) =>
+    points.map((point) => ({ subpath: 0, point }));
+  const line = (count: number, closed = false): PathData => [
+    { closed, points: Array.from({ length: count }, (_, x) => ({ x, y: 0 })) },
+  ];
+  const xs = (path: PathData | null) =>
+    path?.map(({ points }) => points.map(({ x }) => x));
+
+  it('moves them with their handles, the others where they were', () => {
+    const moved = shiftPoints(S, at(1), 0.1, -0.1);
+    expect(moved[0].points[1]).toEqual({
+      x: 0.6,
+      y: 0.4,
+      in: { x: 0.4, y: expect.closeTo(0.2) },
+      out: { x: expect.closeTo(0.8), y: expect.closeTo(0.6) },
+    });
+    expect(moved[0].points[0]).toEqual(S[0].points[0]);
+  });
+
+  it('takes them out in any order', () => {
+    expect(xs(deletePoints(line(6), at(4, 0, 2)))).toEqual([[1, 3, 5]]);
+    expect(xs(deletePoints(line(6, true), at(5, 1)))).toEqual([[0, 2, 3, 4]]);
+  });
+
+  it('leaves a line of a triangle, and nothing of a single point', () => {
+    const left = deletePoints(line(3, true), at(1));
+    expect(left?.[0].closed).toBe(false);
+    expect(xs(left)).toEqual([[2, 0]]);
+    expect(deletePoints(line(3, true), at(1, 0))).toBeNull();
+    const two = [...line(2), ...line(4)];
+    expect(xs(deletePoints(two, at(0)))).toEqual([[0, 1, 2, 3]]);
+  });
+
+  it('cuts at each: a closed one opens at the first', () => {
+    expect(xs(cutPoints(line(5), at(3, 1)))).toEqual([
+      [0, 1],
+      [1, 2, 3],
+      [3, 4],
+    ]);
+    expect(xs(cutPoints(line(4, true), at(1, 3)))).toEqual([
+      [1, 2, 3],
+      [3, 0, 1],
+    ]);
+    expect(cutPoints(line(3), at(0, 2))).toBeNull();
+  });
+
+  it('joins two ends, or closes the one line', () => {
+    const two: PathData = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+        ],
+      },
+      {
+        closed: false,
+        points: [
+          { x: 5, y: 0 },
+          { x: 1.2, y: 0 },
+        ],
+      },
+    ];
+    const ends = [
+      { subpath: 0, point: 1 },
+      { subpath: 1, point: 1 },
+    ];
+    expect(xs(joinPoints(two, ends))).toEqual([[0, 1, 1.2, 5]]);
+    // Near enough to be the same spot, they are one point.
+    expect(xs(joinPoints(two, ends, 0.5))).toEqual([[0, 1, 5]]);
+    expect(joinPoints(two, [ends[0]])?.[0].closed).toBe(true);
+    expect(joinPoints(line(4), at(1, 2))?.[0].closed).toBe(true);
+    expect(joinPoints(line(4, true), at(1))).toBeNull();
+  });
+});
+
+describe('a curve by hand', () => {
+  const smooth = { x: 0, y: 0, in: { x: -2, y: 0 }, out: { x: 4, y: 0 } };
+
+  it('turns the other handle of a smooth point, as long as it was', () => {
+    const turned = withHandle(smooth, 'out', { x: 0, y: 3 });
+    expect(turned.out).toEqual({ x: 0, y: 3 });
+    expect(turned.in?.x).toBeCloseTo(0);
+    expect(turned.in?.y).toBeCloseTo(-2);
+    expect(isSmooth(turned)).toBe(true);
+  });
+
+  it('moves one alone, and from then on the point is a corner', () => {
+    const broken = withHandle(smooth, 'out', { x: 0, y: 3 }, true);
+    expect(broken.in).toEqual(smooth.in);
+    expect(isSmooth(broken)).toBe(false);
+    expect(withHandle(broken, 'out', { x: 3, y: 3 }).in).toEqual(smooth.in);
+  });
+
+  it('takes a handle put on its point away', () => {
+    expect(withHandle(smooth, 'out', { x: 0, y: 0 }).out).toBeUndefined();
+  });
+
+  it('bends a segment to pass where the hand is, straight or not', () => {
+    for (const path of [S, SQUARE]) {
+      for (const t of [0.1, 0.35, 0.5, 0.8]) {
+        const to = { x: 0.4, y: 0.9 };
+        const bent = bendSegment(path, 0, 1, t, to);
+        const curve = bent && segmentOf(bent[0], 1);
+        const passes = curve && cubicAt(curve, t);
+        expect(passes?.x).toBeCloseTo(to.x, 6);
+        expect(passes?.y).toBeCloseTo(to.y, 6);
+        // Its ends stay.
+        expect(curve?.[0]).toMatchObject({ x: path[0].points[1].x });
+      }
+    }
+  });
+
+  it('keeps a smooth end smooth as a segment is bent', () => {
+    const bent = bendSegment(S, 0, 1, 0.3, { x: 0.9, y: 0.4 });
+    expect(isSmooth(bent?.[0].points[1] ?? { x: 0, y: 0 })).toBe(true);
   });
 });
