@@ -73,19 +73,23 @@ const runsOf = (step: Step): readonly TextRun[] =>
   Array.isArray(step.values.runs) ? (step.values.runs as TextRun[]) : [];
 
 /**
- * The letters a style goes on: those picked; null for all of them, with the
- * caret alone too; an empty range for what is typed next, when a key
+ * The letters a style goes on: those picked; null for all of them, picked
+ * or with the caret alone; an empty range for what is typed next, when a key
  * (`next`: ⌘B) sets that or has set it.
  */
 export const pickedOf = (
   step: Step,
   typing: Typing | null,
   next = false,
-): Range | null =>
-  typing?.stepId === step.id &&
-  (typing.start < typing.end || typing.style || next)
-    ? { start: typing.start, end: typing.end }
-    : null;
+): Range | null => {
+  if (typing?.stepId !== step.id) return null;
+  const { start, end } = typing;
+  if (start === end) return typing.style || next ? { start, end } : null;
+  // Every letter of it is the text itself: what is typed after is set so too.
+  return start === 0 && end >= Array.from(wordsOf(step)).length
+    ? null
+    : { start, end };
+};
 
 export type Shown<T> = { value: T; mixed: boolean };
 
@@ -195,8 +199,8 @@ export function putStyle(
       }
     );
   });
-  if (picked) styledPicked();
-  else nextLike(photoId, stepId);
+  if (typing && typing.start < typing.end) styledPicked();
+  if (!picked) nextLike(photoId, stepId);
 }
 
 /** The next text put on the photo is set as this one is now. */

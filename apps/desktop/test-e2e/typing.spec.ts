@@ -26,11 +26,18 @@ test('the Edit menu cuts, copies and selects the letters of the text typed in', 
   await clickMenu(app, 'Edit', 'Select All');
   // The letters, not the photo.
   await expect(picked(page)).toHaveAttribute('data-letters-picked', '0-11');
-  await clickMenu(app, 'Edit', 'Cut');
+  // What the menu's Cut and Paste do in the window: a role's click in a test does nothing.
+  const edit = (what: 'cut' | 'paste') =>
+    app.evaluate(
+      ({ BrowserWindow }, what) =>
+        BrowserWindow.getAllWindows()[0].webContents[what](),
+      what,
+    );
+  await edit('cut');
   await expect(field(page)).toHaveValue('');
-  await clickMenu(app, 'Edit', 'Paste');
+  await edit('paste');
   await expect(field(page)).toHaveValue('Hello there');
-  await clickMenu(app, 'Edit', 'Paste');
+  await edit('paste');
   await expect(field(page)).toHaveValue('Hello thereHello there');
   await page.keyboard.press('Escape');
   await expect(field(page)).toHaveCount(0);
@@ -68,6 +75,6 @@ test('a font installed on this computer is found and put on', async ({
   ).toBeVisible();
   // Its own faces are its weights.
   await column(page).getByRole('combobox', { name: 'Weight' }).click();
-  await expect(page.getByRole('option').first()).toBeVisible();
-  expect(await page.getByRole('option').count()).toBeGreaterThan(1);
+  // The list of fonts, on its way out, lingers in a window nobody sees.
+  await expect(page.locator('[data-slot="select-item"]').nth(1)).toBeVisible();
 });

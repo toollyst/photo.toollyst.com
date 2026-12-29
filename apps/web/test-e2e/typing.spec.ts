@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { XY } from './area-draw';
-import { call, start } from './engine/agent';
+import { addLayer, call, start } from './engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -410,6 +410,47 @@ for (const [name, { red, values }] of Object.entries(WAYS)) {
     await expect.poll(() => caretAt(page)).toBe((now ?? 0) + 1);
   });
 }
+
+test('a new text is black on what is light and white on what is dark', async ({
+  page,
+}) => {
+  await textOn(page);
+  await page.keyboard.press('Escape');
+  await addLayer(page, 'layer:shape', {
+    fill: '#101010',
+    placement: { x: 0, y: 0.5, width: 1, height: 0.5, rotation: 0 },
+  });
+  await addLayer(page, 'layer:shape', {
+    fill: '#f4f4f4',
+    placement: { x: 0, y: 0, width: 1, height: 0.5, rotation: 0 },
+  });
+  await drawn(page);
+  const ink = async (index: number) => (await texts(page))[index]?.values.color;
+  await page.keyboard.press('t');
+  // At once, before the photo's own pixels are read.
+  await press(page, [200, 200]);
+  await page.keyboard.type('Light');
+  await expect.poll(() => ink(0)).toBe('#000000');
+  await press(page, [1000, 650]);
+  await page.keyboard.press('t');
+  await press(page, [200, 600]);
+  await page.keyboard.type('Dark');
+  await expect.poll(() => said(page)).toEqual(['Light', 'Dark']);
+  await expect.poll(() => ink(1)).toBe('#ffffff');
+  // One a hand chose is the next one's too.
+  await page.keyboard.press(`${MOD}+a`);
+  const hex = ui(page).column.getByRole('textbox', { name: 'Color hex' });
+  await hex.fill('#ff8800');
+  await page.keyboard.press('Enter');
+  // The number, or the color, said: the keyboard is in the text again.
+  await expect(field(page)).toBeFocused();
+  await expect.poll(() => ink(1)).toBe('#ff8800');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('t');
+  await press(page, [200, 100]);
+  await page.keyboard.type('Next');
+  await expect.poll(() => ink(2)).toBe('#ff8800');
+});
 
 test('the keyboard alone: into a text, and out', async ({ page }) => {
   await textOn(page);

@@ -143,7 +143,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
   const { px } = shownSize(photo, step, here);
   const words = Array.from(wordsOf(step));
   const picked = here ? here.end - here.start : 0;
-  const all = !here || !pickedOf(step, here) || picked === words.length;
+  const all = !pickedOf(step, here);
   const lineHeight = Number(step.values.lineHeight ?? 1.2);
   const toggle = (
     key: 'italic' | 'underline' | 'strikethrough' | 'uppercase',
@@ -181,10 +181,18 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: gives the keyboard back to the text
-    // biome-ignore lint/a11y/useKeyWithClickEvents: a key pressed on a control leaves it there
     <div
       className="grid grid-cols-1 gap-3"
       data-text-part
+      // A number typed in, or left, gives the keyboard back.
+      onKeyDown={(event) => {
+        const { key, target } = event;
+        if (!here || !(target instanceof HTMLInputElement)) return;
+        if (target.type === 'range' || event.nativeEvent.isComposing) return;
+        if (key !== 'Enter' && key !== 'Escape') return;
+        if (key === 'Escape') event.stopPropagation();
+        focusTyping();
+      }}
       // Set beside the photo, the text is typed in on it still.
       onClick={({ target, currentTarget }) => {
         if (

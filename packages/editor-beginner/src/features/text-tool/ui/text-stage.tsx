@@ -8,9 +8,9 @@ import {
   useStageView,
   useT,
 } from '@photo/editor';
-import { labOf } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -22,7 +22,7 @@ import {
   pixelAt,
   type XY,
 } from '../../../shared/lib/drag-on-stage';
-import { meanAt } from '../../../shared/lib/mean-color';
+import { inkOver } from '../../../shared/lib/ink-over';
 import {
   betweenLetters,
   paragraphAt,
@@ -34,6 +34,7 @@ import {
   canType,
   caretThen,
   hasLook,
+  inkText,
   lettersHere,
   nextSize,
   pauseTyping,
@@ -97,8 +98,6 @@ export function TextStage({ photoId }: ToolStageProps) {
   );
   const lit = photo?.steps.find(({ id }) => id === hovered);
   const under = useLetters(photo ?? NOTHING, lit, frame);
-  if (!photo) return null;
-  const words = wordsOf(step);
 
   /** The text whose letters are within `near` pixels of a place, the top one first. */
   const textAt = ({ x, y }: XY, near: number) =>
@@ -108,12 +107,21 @@ export function TextStage({ photoId }: ToolStageProps) {
         (lettersHere(photo, each, frame)?.off(x, y) ?? near + 1) <= near,
     );
 
-  const inkAt = (at: XY) => {
-    const rgb = picture?.width
-      ? meanAt(picture, { x: at.x / frame.width, y: at.y / frame.height })
-      : null;
-    return rgb && labOf(...rgb)[0] > 62 ? '#000000' : '#ffffff';
-  };
+  /** A text's ink where nobody said one: what is seen on the photo in its box. */
+  const ink = picture?.width
+    ? (box: { x: number; y: number; width: number; height: number }) =>
+        inkOver(picture, box)
+    : null;
+  // The photo's own pixels may come after the text was put on it.
+  const placement = step?.values.placement;
+  const waits = !!typing?.made && !!ink && !hasLook('color');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each text
+  useEffect(() => {
+    if (waits && ink && placement) inkText(ink(asLongAs(placement as Box)));
+  }, [waits, typing?.stepId]);
+  if (!photo) return null;
+  const words = wordsOf(step);
+
   /** A new text where a press was, its letters' middle at the pointer, or in the box a drag drew. */
   const putAt = (from: XY, to: XY | null, px: number) => {
     const short = Math.min(frame.width, frame.height);
@@ -121,19 +129,20 @@ export function TextStage({ photoId }: ToolStageProps) {
     const tall = size * short;
     const left = to ? Math.min(from.x, to.x) : from.x;
     const top = to ? Math.min(from.y, to.y) : from.y - tall / 2;
+    const placement = {
+      x: left / frame.width,
+      y: top / frame.height,
+      width:
+        Math.max(tall / 20, to ? Math.abs(to.x - from.x) : 0) / frame.width,
+      height: Math.max(tall, to ? Math.abs(to.y - from.y) : 0) / frame.height,
+      rotation: 0,
+    };
     putText(photoId, {
       align: 'left',
       size: size * 100,
       fit: to ? 'wrap' : 'fill',
-      ...(hasLook('color') ? {} : { color: inkAt(from) }),
-      placement: {
-        x: left / frame.width,
-        y: top / frame.height,
-        width:
-          Math.max(tall / 20, to ? Math.abs(to.x - from.x) : 0) / frame.width,
-        height: Math.max(tall, to ? Math.abs(to.y - from.y) : 0) / frame.height,
-        rotation: 0,
-      },
+      ...(ink && !hasLook('color') ? { color: ink(asLongAs(placement)) } : {}),
+      placement,
     });
   };
 
@@ -345,5 +354,12 @@ export function TextStage({ photoId }: ToolStageProps) {
     </PhotoSurface>
   );
 }
+
+type Box = { x: number; y: number; width: number; height: number };
+/** The room its words will take: a text just put there is a sliver. */
+const asLongAs = (box: Box): Box => ({
+  ...box,
+  width: Math.min(1 - box.x, Math.max(box.width, 6 * box.height)),
+});
 
 const NOTHING = { steps: [], groups: {} };

@@ -1,5 +1,6 @@
 import {
   addLayer,
+  editStepProps,
   isStepLocked,
   isStepOn,
   type PhotoDocument,
@@ -22,6 +23,7 @@ import {
   type CharacterStyle,
   type FormValues,
   fontEpoch,
+  getLayerSpec,
   onFonts,
   type Size,
   type TextLetters,
@@ -230,6 +232,8 @@ const LOOK = [
   'orientation',
 ] as const;
 let look: FormValues = {};
+/** Texts whose color nobody chose, and what was put on for where they are. */
+const inks = new Map<string, string>();
 /** How big its letters were, a share of the photo's shorter side. */
 let lookSize: number | null = null;
 export const nextSize = () => lookSize;
@@ -241,9 +245,29 @@ export function likeNext(photo: Photo, step: Step) {
   if (px) lookSize = px / Math.min(frame.width, frame.height);
   look = Object.fromEntries(
     LOOK.flatMap((key) =>
-      step.values[key] === undefined ? [] : [[key, step.values[key]]],
+      step.values[key] === undefined ||
+      // The next text is somewhere else: its own is found there.
+      (key === 'color' && inks.get(step.id) === step.values.color)
+        ? []
+        : [[key, step.values[key]]],
     ),
   );
+}
+
+/** The color of a text just put there, in the same Undo, unless someone set one. */
+export function inkText(color: string) {
+  const { now } = useState.getState();
+  if (!now) return;
+  const step = stepOf(usePhotoStore.getState().photos[now.photoId], now.stepId);
+  const plain = getLayerSpec('text')?.props.color.default;
+  const own = step?.values.color ?? plain;
+  if (!step || (own !== plain && own !== color)) return;
+  inks.set(step.id, color);
+  if (own === color) return;
+  usePhotoStore.getState().edit(now.photoId, (doc) => {
+    const edit = editStepProps(doc, now.stepId, [['layer.color', color]]);
+    return edit && { ...edit, key: now.key, mergeAnyTime: true, live: true };
+  });
 }
 
 /**
