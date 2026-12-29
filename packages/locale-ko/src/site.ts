@@ -254,7 +254,7 @@ export const site: Messages = {
     '창문 아홉 개에 안에서 불을 켭니다. 유리에만, 창틀에서 또렷하게, 더 밝고 따뜻하게 하고, 따뜻한 오버레이로 블라인드와 리스, 창살이 그대로 보이게 합니다. 차고는 해 질 녘처럼 어둡게 둡니다.',
   'Lamps on, lawn out of the dark': '등을 켜고 잔디를 어둠에서',
   'The two lamps by the garage doors and the lantern on its post are lit: warm light round each, fading over the white wall. The lawn had gone almost black, so a gradient from the front gives back a little light and colour.':
-    '차고 문 옆의 등 두 개와 기둥 위의 랜턴을 켭니다. 등마다 따뜻한 빛이 흰 벽 위로 번지며 사라집니다. 잔디는 거의 검게 가라앉아서, 앞에서부터 그라디언트로 빛과 색을 조금 되돌립니다.',
+    '차고 문 옆의 등 두 개와 기둥 위의 랜턴을 켭니다. 등마다 따뜻한 빛이 흰 벽 위로 번지며 사라집니다. 잔디는 거의 검게 가라앉아서, 앞에서부터 그라데이션으로 빛과 색을 조금 되돌립니다.',
   'Check the listing': '매물 사진 확인',
   "Checked the whole picture. It points at two light edges by the bay window and a dormer: looked at close, that is the new window light against the blue wall, meant. A third in the branches on the right is soft twigs against the glow, with no grey rim of the old sky. The seam at the right edge is the sky's own glow fading out. No sky left between the trees.":
     '사진 전체를 확인했습니다. 돌출창과 지붕창 옆의 밝은 가장자리 두 곳을 가리키는데, 가까이 보니 파란 벽에 닿은 새 창문 빛이라 의도한 것입니다. 오른쪽 가지 사이의 세 번째는 노을을 배경으로 한 부드러운 잔가지이고, 예전 하늘의 회색 테두리는 없습니다. 오른쪽 끝의 이음매는 하늘 자신의 노을이 옅어지는 곳입니다. 나무 사이에 남은 하늘은 없습니다.',
@@ -597,7 +597,7 @@ export const site: Messages = {
     '숲을 좌우로 뒤집어 넣어, 키 큰 어두운 소나무는 머리카락 속에 서고 안개는 얼굴 쪽으로 흐르게 합니다. 숲의 레이어는 스크린으로 겹쳐, 어두운 머리카락에는 숲이 보이고 밝은 피부는 그대로입니다. 살아 있는 마스크는 피사체 모델의 실루엣에서 사람 모델이 찾은 얼굴을 뺀 것이라 옆얼굴은 깨끗하게 남습니다.',
   'Fade into the paper': '종이로 스며들기',
   'Her sweater and the ends of her hair dissolve downward into the paper: the same cream on a layer whose mask is a gradient, full at the foot and gone by the top of her sweater, so the figure floats on the cover.':
-    '스웨터와 머리카락 끝이 아래로 갈수록 종이에 녹아듭니다. 같은 크림색을 그라디언트 마스크의 레이어에 채워, 아래 끝에서는 가득하고 스웨터 위쪽에서는 사라지게 하니 인물이 표지 위에 떠 있습니다.',
+    '스웨터와 머리카락 끝이 아래로 갈수록 종이에 녹아듭니다. 같은 크림색을 그라데이션 마스크의 레이어에 채워, 아래 끝에서는 가득하고 스웨터 위쪽에서는 사라지게 하니 인물이 표지 위에 떠 있습니다.',
   'One palette': '하나의 색감',
   'A colour grade ties the two photos into one: deep pine green in the shadows, a soft moss in the midtones and a warm cream in the highlights, matching the paper.':
     '컬러 그레이딩으로 두 사진을 하나로 묶습니다. 섀도에는 짙은 소나무 초록, 중간 톤에는 부드러운 이끼색, 하이라이트에는 종이와 맞는 따뜻한 크림색을 넣습니다.',

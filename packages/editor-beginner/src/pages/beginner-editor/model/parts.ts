@@ -8,6 +8,7 @@ import {
   mixerPart,
   pointPart,
 } from '../../../features/color-parts';
+import { gradientPart, meshPart } from '../../../features/gradient-tool';
 import { lensPart } from '../../../features/lens-part';
 import { matchPart } from '../../../features/match-part';
 import { paintPart } from '../../../features/paint-part';
@@ -34,6 +35,8 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   textPart,
   shapePart,
   pathPart,
+  gradientPart,
+  meshPart,
   paintPart,
   boardPart,
   levelsPart,

@@ -1273,6 +1273,10 @@
       "includes": ["**/packages/editor/**", "**/packages/editor-*/**"]
     },
     {
+      "path": "./packages/config/biome/one-color-picker.grit",
+      "includes": ["**/packages/editor/**", "**/packages/editor-*/**"]
+    },
+    {
       "path": "./packages/config/biome/site-colors.grit",
       "includes": ["**/packages/site/src/**/*.tsx"]
     }

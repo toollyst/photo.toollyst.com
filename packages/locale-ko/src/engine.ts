@@ -237,7 +237,7 @@ export const engine: Messages = {
   'Preserve Details (enlargement)': '세부 유지(확대)',
   'Bicubic Smoother (enlargement)': '쌍입방 부드럽게(확대)',
   'Bicubic Sharper (reduction)': '쌍입방 선명하게(축소)',
-  'Bicubic (smooth gradients)': '쌍입방(부드러운 그라디언트)',
+  'Bicubic (smooth gradients)': '쌍입방(부드러운 그라데이션)',
   Bilinear: '쌍선형',
   'Nearest Neighbor (hard edges)': '최단 입점(선명한 가장자리)',
   'Reduce Noise': '노이즈 줄이기',
@@ -1210,15 +1210,25 @@ export const engine: Messages = {
   'Open arrow': '열린 화살촉',
   Bar: '막대',
   Freeform: '자유형',
-  'Gradient points': '그라디언트 점',
-  'Blending the gradient…': '그라디언트를 섞는 중…',
+  'Gradient points': '그라데이션 점',
+  'Blending the gradient…': '그라데이션을 섞는 중…',
   'A freeform gradient’s colors, each at a place in the box and reaching as far as its spread; between them they blend. None: the fill and the gradient end, corner to corner.':
-    '자유형 그라디언트의 색입니다. 색마다 상자 안의 자리에 놓이고 퍼짐만큼 닿으며 사이에서 섞입니다. 없으면 채우기와 그라디언트 끝 색이 모서리에서 모서리로 갑니다.',
-  'Gradient middle across': '그라디언트 가운데 가로',
-  'Gradient middle down': '그라디언트 가운데 세로',
+    '자유형 그라데이션의 색입니다. 색마다 상자 안의 자리에 놓이고 퍼짐만큼 닿으며 사이에서 섞입니다. 없으면 채우기와 그라데이션 끝 색이 모서리에서 모서리로 갑니다.',
+  'Gradient middle across': '그라데이션 가운데 가로',
+  'Gradient middle down': '그라데이션 가운데 세로',
   'Where the gradient’s middle is, as a share of the box from its left or top.':
-    '그라디언트 가운데의 자리입니다. 상자의 왼쪽이나 위에서의 비율입니다.',
-  'Gradient size': '그라디언트 크기',
+    '그라데이션 가운데의 자리입니다. 상자의 왼쪽이나 위에서의 비율입니다.',
+  'Gradient size': '그라데이션 크기',
+  'Gradient starts at': '그라데이션 시작 자리',
+  'Where along its line the first color is: 0 is one side of the box.':
+    '첫 색이 그라데이션 선의 어디에 있는지입니다. 0은 상자의 한쪽 끝입니다.',
+  'Gradient ends at': '그라데이션 끝 자리',
+  'Where along its line the last color is: 100 is the other side of the box.':
+    '끝 색이 그라데이션 선의 어디에 있는지입니다. 100은 상자의 다른 쪽 끝입니다.',
+  'Moved across': '가로로 옮김',
+  'Moved down': '세로로 옮김',
+  'How far the gradient’s middle is from the photo’s, as a share of its shorter side.':
+    '그라데이션의 가운데가 사진의 가운데에서 떨어진 정도입니다. 짧은 변에 대한 비율입니다.',
   'How far it reaches, as a share of the ellipse touching the box’s sides.':
     '얼마나 멀리 닿는지입니다. 상자의 변에 닿는 타원에 대한 비율입니다.',
   'Focal point across': '초점 가로',

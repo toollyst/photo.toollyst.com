@@ -733,6 +733,7 @@ export {
 export { isRaw, isSupportedImage } from './shared/lib/image';
 export {
   behindModal,
+  focusAfterEdit,
   isModKey,
   isTypingTarget,
 } from './shared/lib/keyboard';
@@ -808,6 +809,15 @@ export {
   useUndonePieces,
 } from './shared/tools';
 // A sheet from the bottom of a phone, for what floats on a larger screen.
+export {
+  ColorButton,
+  ColorPlaceContext,
+  type ColorPlaceOf,
+  type ColorSources,
+  ColorSourcesContext,
+  type ColorSwatch,
+  ColorSwatchButton,
+} from './shared/ui/color-picker';
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
 // Photos made into files with settings.

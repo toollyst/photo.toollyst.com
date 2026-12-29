@@ -15,10 +15,10 @@ import {
 } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { BarTile, Swatch } from '../../../shared/ui/glass';
+import { FILL_KEYS, FillPart } from '../../../shared/ui/fill-part';
+import { BarTile } from '../../../shared/ui/glass';
 import { OUTLINE_KEYS, OutlinePart } from '../../../shared/ui/outline-part';
 import { PointsButton } from '../../../shared/ui/points-button';
-import { FILLS, fillIn, paintOf } from '../lib/fills';
 
 /** Every shape, by the option of the layer it is. */
 const SHAPES = [
@@ -32,8 +32,8 @@ const SHAPES = [
 ] as const;
 
 /**
- * What a shape shows first: which it is, a fill to pick at once (a line has
- * none) and an outline. Any other color is in the form.
+ * What a shape shows first: which it is, its fill (a line has none) and its
+ * outline.
  */
 function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
@@ -45,7 +45,6 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
       step.id,
       Object.entries(changes).map(([prop, value]) => [`layer.${prop}`, value]),
     );
-  const fill = fillIn(values);
   return (
     <div className="grid grid-cols-1 gap-3">
       <div role="toolbar" aria-label={t('Shape')} className="grid grid-cols-7">
@@ -60,19 +59,7 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
           />
         ))}
       </div>
-      {values.shape === 'line' ? null : (
-        <div className="flex">
-          {FILLS.map((each) => (
-            <Swatch
-              key={each.name}
-              paint={paintOf(each.values)}
-              label={t(each.name)}
-              selected={each === fill}
-              onClick={() => set(each.values)}
-            />
-          ))}
-        </div>
-      )}
+      {values.shape === 'line' ? null : <FillPart photo={photo} step={step} />}
       <OutlinePart photo={photo} step={step} />
       <PointsButton photoId={photo.id} />
     </div>
@@ -83,5 +70,5 @@ export const shapePart: OwnPart = {
   id: 'shape',
   when: (step) => step.toolId === 'layer:shape',
   Part: ShapePart,
-  omit: ['shape', ...OUTLINE_KEYS],
+  omit: ['shape', ...FILL_KEYS, ...OUTLINE_KEYS],
 };

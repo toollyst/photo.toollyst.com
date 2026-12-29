@@ -235,7 +235,7 @@ export const editorBeginner: Messages = {
   'picture, photo': '그림, 사진',
   'remove background, person, subject': '배경 제거, 누끼, 인물, 피사체',
   'solid color, background color': '단색, 배경색',
-  'fade, two colors': '그라디언트, 두 색',
+  'fade, two colors': '그라데이션, 두 색',
   'texture, tile, wallpaper': '무늬, 질감, 타일',
   'draw, pen, pencil': '그리기, 붓, 펜, 연필',
   'border, outline, edge': '테두리, 액자, 가장자리',
@@ -1362,4 +1362,36 @@ export const editorBeginner: Messages = {
   'Swap the ends': '양 끝 맞바꾸기',
   'A line whose width changes is solid, and over the edge.':
     '굵기가 변하는 선은 실선이고 가장자리 가운데에 놓입니다.',
+  'Pick a color from the photo': '사진에서 색 고르기',
+
+  // shared/ui/fill-part, gradient-bar, features/gradient-tool
+  'No fill': '채우기 없음',
+  'One color': '한 가지 색',
+  'Freeform gradient': '자유형 그라데이션',
+  'Fill color': '채우기 색',
+  'The gradient’s colors': '그라데이션의 색',
+  'Color {number} at {at}%': '색 {number}, {at}% 자리',
+  'Turn the colors round': '색 순서 뒤집기',
+  'Gradient on the photo': '사진 위 그라데이션',
+  'Drag the gradient on the photo': '사진 위에서 그라데이션 끌기',
+  'Comma and period go from color to color, the arrow keys move the one picked, and Delete takes it away.':
+    '쉼표와 마침표로 색을 옮겨 다니고, 화살표 키로 고른 색을 움직이고, Delete로 지웁니다.',
+  'Put the gradient’s colors on the photo': '사진 위에 그라데이션의 색 놓기',
+  'Drag the mesh on the photo': '사진 위에서 메시 끌기',
+  'Comma and period go from point to point, and the arrow keys move the one picked.':
+    '쉼표와 마침표로 점을 옮겨 다니고, 화살표 키로 고른 점을 움직입니다.',
+  'Press the shape to put a color there, drag one to move it, and drag its ring for how far it spreads.':
+    '모양을 누르면 그 자리에 색이 놓입니다. 색을 끌면 움직이고, 둘레의 원을 끌면 퍼지는 정도가 바뀝니다.',
+  'Remove color': '색 지우기',
+  'Drag a point to bend the colors round it. A press on the mesh adds lines there, and ⇧ picks several points.':
+    '점을 끌면 둘레의 색이 휩니다. 메시를 누르면 그 자리에 선이 더해지고, ⇧를 누른 채 여러 점을 고릅니다.',
+  'Drag the ends of the line, or draw it anew over the photo. A press on it adds a color.':
+    '선의 양 끝을 끌거나 사진 위에 새로 그으세요. 선을 누르면 색이 더해집니다.',
+  'Select a shape, a path or a gradient first.':
+    '먼저 도형이나 패스, 그라데이션을 고르세요.',
+  Even: '균일',
+  'Light in the middle': '가운데를 밝게',
+  'Light at the edge': '가장자리를 밝게',
+  'Where it is lighter': '밝은 곳',
+  'How light': '밝은 정도',
 };

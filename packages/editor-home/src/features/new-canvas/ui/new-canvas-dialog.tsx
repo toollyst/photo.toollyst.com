@@ -3,6 +3,7 @@
 import {
   CANVAS_PRESETS,
   type CanvasBackground,
+  ColorButton,
   canvasProblem,
   cn,
   formatDimensions,
@@ -80,6 +81,7 @@ export function NewCanvasDialog() {
   const [custom, setCustom] = useState({ width: 1080, height: 1080 });
   const [ground, setGround] = useState<Ground>('white');
   const [color, setColor] = useState(FIRST_COLOR);
+  const colorId = useId();
   const [busy, setBusy] = useState(false);
   const sizeHeading = useId();
   const groundHeading = useId();
@@ -255,12 +257,15 @@ export function NewCanvasDialog() {
           ))}
         </ToggleGroup>
         {ground === 'color' ? (
-          <label className="flex w-fit items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
-            <input
-              type="color"
+          <label
+            htmlFor={colorId}
+            className="flex w-fit items-center gap-2 text-xs whitespace-nowrap text-muted-foreground"
+          >
+            <ColorButton
+              id={colorId}
+              label={t('Pick the color')}
               value={color}
-              onChange={(event) => setColor(event.target.value)}
-              className="size-6 cursor-pointer rounded-md border-0 bg-transparent p-0"
+              onChange={setColor}
             />
             {t('Pick the color')}
           </label>

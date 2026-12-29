@@ -4,6 +4,7 @@ import {
   fillForm,
   strokeForm,
 } from '../../../features/area-work';
+import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
 import {
   offsetForm,
@@ -25,6 +26,7 @@ export const EDITOR_FORMS = [
   offsetForm,
   simplifyForm,
   strokePathForm,
+  meshForm,
 ];
 
 // These, unless the distribution registered its own first.

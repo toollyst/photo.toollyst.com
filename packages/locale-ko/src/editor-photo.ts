@@ -171,7 +171,7 @@ export const editorPhoto: Messages = {
   'clip paths within clip paths (the inner one is kept)':
     '클리핑 패스 안의 클리핑 패스(안쪽 것만 남김)',
   'radial gradients off the middle (drawn from the middle)':
-    '가운데를 벗어난 방사형 그라디언트(가운데에서 시작)',
+    '가운데를 벗어난 방사형 그라데이션(가운데에서 시작)',
   'linked pictures (only pictures inside the file come in)':
     '링크된 그림(파일 안의 그림만 가져옴)',
   'SVG pictures inside the file': '파일 안의 SVG 그림',
@@ -703,4 +703,14 @@ export const editorPhoto: Messages = {
   'Paste on 1 photo': '1장에 붙여넣기',
   'Paste on {count} photos': '{count}장에 붙여넣기',
   'More for {name}': '{name} 더 보기',
+  'Saturation and brightness': '채도와 밝기',
+  'Saturation {saturation}, brightness {brightness}':
+    '채도 {saturation}, 밝기 {brightness}',
+  'Pick from the photo': '사진에서 찍기',
+  'How the color is written': '색을 적는 방식',
+  'No color': '색 없음',
+  'The photo’s colors': '사진의 색',
+  Swatches: '견본',
+  'Keep this color': '이 색을 견본으로',
+  'Picked lately': '최근 색',
 };

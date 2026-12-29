@@ -9,7 +9,9 @@ import {
 import { Button } from '@photo/ui/components/button';
 import { IconButton, NumberInput } from '@photo/ui-fields';
 import { PlusIcon, XIcon } from 'lucide-react';
+import { useContext } from 'react';
 import { useT } from '../../../shared/i18n';
+import { ColorPlaceContext } from '../../../shared/ui/color-picker';
 import { ColorControl } from './color-control';
 
 /** A gradient as CSS, left to right: it mixes as the canvas does. */
@@ -51,6 +53,7 @@ export function StopsControl({
   onChange: (value: ColorStop[]) => void;
 }) {
   const t = useT();
+  const place = useContext(ColorPlaceContext);
   const [from, to] = ends ?? [
     value[0]?.color ?? 'transparent',
     value.at(-1)?.color ?? 'transparent',
@@ -105,12 +108,16 @@ export function StopsControl({
                 className="flex min-w-0 items-center gap-1.5"
               >
                 <div className="min-w-0 flex-1">
-                  <ColorControl
-                    id={`${id}-${index}`}
-                    spec={{ label: name }}
-                    value={stop.color}
-                    onChange={(color) => set(index, { ...stop, color })}
-                  />
+                  <ColorPlaceContext
+                    value={place && { ...place, at: `${place.at}.${index}` }}
+                  >
+                    <ColorControl
+                      id={`${id}-${index}`}
+                      spec={{ label: name }}
+                      value={stop.color}
+                      onChange={(color) => set(index, { at: stop.at, color })}
+                    />
+                  </ColorPlaceContext>
                 </div>
                 <NumberInput
                   label={t('Place of color {number}', { number: index + 1 })}

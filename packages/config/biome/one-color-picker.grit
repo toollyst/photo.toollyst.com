@@ -1,0 +1,8 @@
+language js
+
+// Every color is picked with the editor's own picker (`ColorButton`), never
+// the browser's: it has the photo's colors, the swatches and the dropper.
+JsxAttribute() as $attribute where {
+  $attribute <: r"type\s*=\s*\{?\s*[\"']color[\"']\s*\}?",
+  register_diagnostic(span=$attribute, message="The browser's color picker: use ColorButton of @photo/editor.", severity="error")
+}

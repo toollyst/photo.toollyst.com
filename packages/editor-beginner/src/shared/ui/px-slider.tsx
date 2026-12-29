@@ -1,9 +1,18 @@
 'use client';
 
-import { cn } from '@photo/editor';
+import {
+  cn,
+  focusAfterEdit,
+  HELD_CLASS,
+  ResetButton,
+  useHeldName,
+  useT,
+} from '@photo/editor';
 import { Slider } from '@photo/ui/components/slider';
 import { NumberInput } from '@photo/ui-fields';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
+
+import type { LayerValues } from '../model/layer-values';
 
 const WAYS: Readonly<Record<string, 1 | -1 | undefined>> = {
   ArrowRight: 1,
@@ -46,6 +55,8 @@ export function ValueLine({
   disabled = false,
   onPress,
   onChange,
+  of,
+  keys = [],
   className,
 }: {
   id: string;
@@ -63,8 +74,13 @@ export function ValueLine({
   /** The slider is held, or let go of. */
   onPress?: (down: boolean) => void;
   onChange: (value: number) => void;
+  /** The layer it is a value of, and which (`keys`): it is put back alone, and its name held looks at the photo without it. */
+  of?: LayerValues;
+  keys?: readonly string[];
   className?: string;
 }) {
+  const t = useT();
+  const held = useHeldName(of?.without(keys), name);
   const root = useRef<HTMLDivElement>(null);
   const said = `${value}${unit ? ` ${unit}` : ''}`;
   // What the slider's place says is no number of the value's.
@@ -81,14 +97,18 @@ export function ValueLine({
       ref={root}
       data-value={id}
       className={cn(
-        'flex h-9 items-center gap-2 pointer-coarse:h-11',
+        'relative flex h-9 items-center gap-2 pointer-coarse:h-11',
         disabled && 'opacity-50',
         className,
       )}
     >
       <label
+        {...held}
         htmlFor={id}
-        className="min-w-24 shrink-0 text-(length:--text-ui) whitespace-nowrap"
+        className={cn(
+          'min-w-24 shrink-0 text-(length:--text-ui) whitespace-nowrap',
+          of && HELD_CLASS,
+        )}
       >
         {name}
       </label>
@@ -143,6 +163,19 @@ export function ValueLine({
         >
           {unit}
         </span>
+      ) : null}
+      {of && keys.some((key) => of.changed(key)) ? (
+        <ResetButton
+          label={t('Reset {name}', { name: name.toLowerCase() }, 'setting')}
+          onClick={() => {
+            // The button goes: the keyboard stays with the value.
+            const number = document.getElementById(id);
+            if (number && !window.matchMedia('(pointer: coarse)').matches) {
+              focusAfterEdit(number);
+            }
+            of.reset(keys);
+          }}
+        />
       ) : null}
     </div>
   );

@@ -1,22 +1,13 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import {
-  layerFrame,
-  msg,
-  type Photo,
-  toolOf,
-  usePhotoStore,
-  useT,
-} from '@photo/editor';
+import { layerFrame, msg, type Photo, toolOf, useT } from '@photo/editor';
 import {
   isVariableWidth,
   type PathData,
-  valuesOf,
   type WidthPoint,
   type WidthProfile,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 import {
   DropdownMenu,
@@ -27,8 +18,8 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { ArrowLeftRightIcon, ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
-
 import { pressTool } from '../lib/photo-layers';
+import { selectedLayer } from '../model/layer-values';
 import { BarChip, BarTile } from './glass';
 import { ColorPicks } from './paint-colors';
 import { ValueLine } from './px-slider';
@@ -272,14 +263,8 @@ function linesIn(step: Step, values: Record<string, unknown>) {
 export function OutlinePart({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const id = useId();
-  const tool = getTool(step.toolId);
-  const values = tool ? valuesOf(tool, step) : step.values;
-  const set = (changes: Record<string, unknown>) =>
-    usePhotoStore.getState().editStepProps(
-      photo.id,
-      step.id,
-      Object.entries(changes).map(([prop, value]) => [`layer.${prop}`, value]),
-    );
+  const layer = selectedLayer(photo, step);
+  const { values, set } = layer;
   const width = Number(values.strokeWidth) || 0;
   // A line is its outline: there is nothing to turn off.
   const always = values.shape === 'line';
@@ -322,6 +307,7 @@ export function OutlinePart({ photo, step }: { photo: Photo; step: Step }) {
               photoId={photo.id}
               label={t('Outline color')}
               color={String(values.stroke)}
+              place={{ stepId: step.id, at: 'stroke' }}
               onPick={(stroke) => set({ stroke })}
             />
           </div>
@@ -335,6 +321,8 @@ export function OutlinePart({ photo, step }: { photo: Photo; step: Step }) {
             toSlider={(px) => Math.log(px) / span}
             fromSlider={(at) => Math.round(Math.exp(at * span))}
             onChange={(px) => set({ strokeWidth: (100 * px) / short })}
+            of={layer}
+            keys={['strokeWidth']}
           />
           <Picks
             name={msg('Style')}
@@ -411,6 +399,8 @@ export function OutlinePart({ photo, step }: { photo: Photo; step: Step }) {
               toSlider={(at) => (at - 25) / 475}
               fromSlider={(at) => Math.round(25 + at * 475)}
               onChange={(arrowSize) => set({ arrowSize, arrowEndSize: 0 })}
+              of={layer}
+              keys={['arrowSize', 'arrowEndSize']}
             />
           ) : null}
           <Picks

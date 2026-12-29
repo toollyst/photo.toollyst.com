@@ -32,6 +32,7 @@ import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
 import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
+import { ColorDropper } from '../../../shared/ui/color-dropper';
 import { MadeOver } from '../../../shared/ui/made-over';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
@@ -236,6 +237,7 @@ export function BeginnerStage({
               </div>
             )}
           </div>
+          {still ? null : <ColorDropper photo={photo} />}
           {still || away ? null : <LayerMarks photo={photo} />}
           {/* What an agent proposes. */}
           <ProposalPreview

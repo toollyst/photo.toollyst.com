@@ -6,6 +6,7 @@ import { inputClass } from '@photo/ui-fields';
 import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { ColorButton } from '../../../shared/ui/color-picker';
 
 /** A color's hex, typed; anything else is left as it was. */
 export function HexInput({
@@ -67,24 +68,13 @@ export function ColorControl({
       className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}
     >
       <div className="flex grow items-center gap-1.5">
-        <span
-          className={cn(
-            'relative size-8 shrink-0 overflow-hidden rounded-xl border',
-            transparent && 'bg-checkerboard',
-          )}
-        >
-          <input
-            id={id}
-            type="color"
-            aria-label={t(spec.label)}
-            value={transparent ? '#ffffff' : value}
-            onChange={(event) => onChange(event.target.value)}
-            className={cn(
-              'absolute -inset-2 size-12 cursor-pointer border-0 bg-transparent p-0',
-              transparent && 'opacity-0',
-            )}
-          />
-        </span>
+        <ColorButton
+          id={id}
+          label={t(spec.label)}
+          value={value}
+          alpha={spec.alpha}
+          onChange={onChange}
+        />
         <HexInput
           label={t('{name} hex', { name: t(spec.label) })}
           placeholder={transparent ? t('None') : undefined}

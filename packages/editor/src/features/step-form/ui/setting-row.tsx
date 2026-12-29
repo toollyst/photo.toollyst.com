@@ -7,6 +7,7 @@ import { memo, useEffect, useRef } from 'react';
 
 import { useT } from '../../../shared/i18n';
 import { focusAfterEdit } from '../../../shared/lib/keyboard';
+import { ColorPlaceContext } from '../../../shared/ui/color-picker';
 import { changeSetting, resetSettings } from '../model/change';
 import type { Without } from '../model/look-without';
 import { PropControl } from './prop-control';
@@ -151,18 +152,20 @@ export const SettingRow = memo(
     const tool = getTool(toolId);
     if (!tool) return null;
     return (
-      <ValueRow
-        id={id}
-        field={field}
-        spec={fieldSpec(tool, field)}
-        {...shown}
-        without={{
-          photoId,
-          reset: () => ({ stepId, what: { keys: [field] } }),
-        }}
-        onChange={(next) => changeSetting(photoId, stepId, field, next)}
-        onReset={() => resetSettings(photoId, stepId, { keys: [field] })}
-      />
+      <ColorPlaceContext value={{ stepId, at: field }}>
+        <ValueRow
+          id={id}
+          field={field}
+          spec={fieldSpec(tool, field)}
+          {...shown}
+          without={{
+            photoId,
+            reset: () => ({ stepId, what: { keys: [field] } }),
+          }}
+          onChange={(next) => changeSetting(photoId, stepId, field, next)}
+          onReset={() => resetSettings(photoId, stepId, { keys: [field] })}
+        />
+      </ColorPlaceContext>
     );
   },
   (a, b) =>

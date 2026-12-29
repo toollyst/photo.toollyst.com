@@ -1,0 +1,183 @@
+'use client';
+
+import type { Step } from '@photo/doc';
+import { ColorButton, msg, type Photo, toolOf, useT } from '@photo/editor';
+import { Button } from '@photo/ui/components/button';
+import { type CSSProperties, useId } from 'react';
+
+import { FILLS, fillIn, paintOf } from '../lib/fills';
+import { pressTool } from '../lib/photo-layers';
+import { selectedLayer } from '../model/layer-values';
+import { BarTile, Swatch } from './glass';
+import { GradientBar } from './gradient-bar';
+import { ValueLine } from './px-slider';
+
+/** The tool that drags a gradient on the photo. */
+export const GRADIENT_TOOL = 'gradient';
+
+/** Takes that tool for the layer selected. */
+export function GradientButton({ photoId }: { photoId: string }) {
+  const t = useT();
+  const tool = toolOf(GRADIENT_TOOL);
+  if (!tool) return null;
+  return (
+    <Button
+      variant="outline"
+      data-gradient-tool
+      onClick={() => pressTool(photoId, GRADIENT_TOOL)}
+      className="h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-(length:--text-ui) font-normal pointer-coarse:h-11"
+    >
+      <tool.icon className="size-4 text-muted-foreground" />
+      {t(tool.name)}
+    </Button>
+  );
+}
+
+/** What the part shows of a fill's values: the form leaves them out. */
+export const FILL_KEYS = [
+  'fillStyle',
+  'fill',
+  'fillEnd',
+  'fillStops',
+  'fillAngle',
+  'fillFrom',
+  'fillTo',
+  'fillPoints',
+] as const;
+
+const DOTS =
+  'radial-gradient(circle at 25% 25%, currentColor 1.5px, transparent 2px), radial-gradient(circle at 75% 75%, currentColor 1.5px, transparent 2px)';
+
+/** The ways to fill, each a small picture of itself in the words' color. */
+const KINDS: readonly { kind: string; name: string; look: CSSProperties }[] = [
+  {
+    kind: 'none',
+    name: msg('No fill'),
+    look: {
+      background:
+        'linear-gradient(to top right, transparent 46%, currentColor 46% 54%, transparent 54%)',
+    },
+  },
+  {
+    kind: 'solid',
+    name: msg('One color'),
+    look: { background: 'currentColor' },
+  },
+  {
+    kind: 'gradient',
+    name: msg('Linear gradient'),
+    look: {
+      background: 'linear-gradient(to right, currentColor, transparent)',
+    },
+  },
+  {
+    kind: 'radial',
+    name: msg('Radial gradient'),
+    look: { background: 'radial-gradient(currentColor, transparent 75%)' },
+  },
+  {
+    kind: 'freeform',
+    name: msg('Freeform gradient'),
+    look: {
+      background:
+        'radial-gradient(circle at 25% 30%, currentColor, transparent 55%), radial-gradient(circle at 80% 75%, currentColor, transparent 45%)',
+    },
+  },
+  { kind: 'pattern', name: msg('Pattern'), look: { background: DOTS } },
+];
+
+const GRADED = ['gradient', 'radial'];
+
+/**
+ * The fill of a shape or a path: which kind, its color or the colors it
+ * runs through, and the way to drag it on the photo.
+ */
+export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
+  const t = useT();
+  const id = useId();
+  const layer = selectedLayer(photo, step);
+  const { values, set } = layer;
+  const color = String(values.fill);
+  const none = values.fillStyle === 'solid' && color === 'transparent';
+  const kind = none ? 'none' : String(values.fillStyle);
+  const pick = (next: string) =>
+    set(
+      next === 'none'
+        ? { fillStyle: 'solid', fill: 'transparent' }
+        : {
+            fillStyle: next,
+            // From nothing, something that shows.
+            ...(color === 'transparent' ? { fill: '#ffffff' } : {}),
+          },
+    );
+  const quick = fillIn(values);
+  return (
+    <section
+      aria-label={t('Fill')}
+      data-fill={kind}
+      className="grid grid-cols-1 gap-2"
+    >
+      <div role="toolbar" aria-label={t('Fill type')} className="flex">
+        {KINDS.map((each) => (
+          <BarTile
+            key={each.kind}
+            data-kind={each.kind}
+            label={t(each.name)}
+            pressed={each.kind === kind}
+            onClick={() => pick(each.kind)}
+            icon={
+              <span
+                aria-hidden="true"
+                className="size-4.5 rounded-[5px] ring-[1.5px] ring-current ring-inset"
+                style={each.look}
+              />
+            }
+            className="size-9 shrink-0 pointer-coarse:size-11"
+          />
+        ))}
+      </div>
+      {kind === 'solid' || kind === 'none' ? (
+        <div className="flex items-center">
+          {FILLS.map((each) => (
+            <Swatch
+              key={each.name}
+              paint={paintOf(each.values)}
+              label={t(each.name)}
+              selected={each === quick}
+              onClick={() => set(each.values)}
+            />
+          ))}
+          <ColorButton
+            label={t('Fill color')}
+            value={color}
+            alpha
+            place={{ stepId: step.id, at: 'fill' }}
+            onChange={(fill) => set({ fill })}
+            className="ml-2"
+          />
+        </div>
+      ) : null}
+      {GRADED.includes(kind) && values.fillGradientType !== 'noise' ? (
+        <GradientBar photo={photo} where={{ stepId: step.id, of: 'fill' }} />
+      ) : null}
+      {kind === 'gradient' ? (
+        <ValueLine
+          id={`${id}-angle`}
+          name={t('Angle')}
+          unit="°"
+          value={Math.round(Number(values.fillAngle))}
+          least={0}
+          most={360}
+          toSlider={(at) => at / 360}
+          fromSlider={(at) => Math.round(at * 360)}
+          onChange={(fillAngle) => set({ fillAngle })}
+          of={layer}
+          keys={['fillAngle']}
+        />
+      ) : null}
+      {GRADED.includes(kind) || kind === 'freeform' ? (
+        <GradientButton photoId={photo.id} />
+      ) : null}
+    </section>
+  );
+}
