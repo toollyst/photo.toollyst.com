@@ -115,6 +115,10 @@ export const FEATURE_STATE = {
   warp: 'screen',
   'envelope-distort': 'screen',
   'three-d': 'screen',
+  'vector-puppet-warp': 'screen',
+  'liquify-tools': 'screen',
+  'perspective-grid': 'screen',
+  'attach-to-perspective': 'screen',
   'straighten-warp': 'screen',
   face: 'screen',
   body: 'screen',
@@ -198,11 +202,6 @@ export const FEATURE_STATE = {
   // What they ask for first, the shapes it gives seen on the photo.
   trace: 'screen',
   'trace-picture': 'screen',
-
-  'perspective-grid': 'S-58',
-  'attach-to-perspective': 'S-58',
-  'vector-puppet-warp': 'S-58',
-  'liquify-tools': 'S-58',
 
   'variable-font': 'S-60',
   'installed-fonts': 'S-60',

@@ -1,7 +1,7 @@
 import type { LiquifyMode } from '@photo/engine';
 import { create } from 'zustand';
-
 import { beginBrushAt } from '../../../shared/model/px-brush';
+import { PINS } from '../../../shared/model/three-d';
 
 /*
  * How liquify's brush moves the picture: each way its own softness and
@@ -9,7 +9,6 @@ import { beginBrushAt } from '../../../shared/model/px-brush';
  */
 
 export const LIQUIFY = 'liquify';
-export const PINS = 'pins';
 export const PLANES = 'planes';
 export const FACES = 'faces';
 export const BODIES = 'bodies';
@@ -99,3 +98,5 @@ export const setLiquifyBrush = (way: LiquifyWay, set: Partial<LiquifyBrush>) =>
   useLiquify.setState(({ brushes }) => ({
     brushes: { ...brushes, [way]: { ...brushes[way], ...set } },
   }));
+
+export { PINS };

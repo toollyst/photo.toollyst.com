@@ -1,10 +1,10 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { Grid3x3Icon, ScalingIcon } from 'lucide-react';
-
+import { bendable } from '../../../shared/model/bent-box';
 import { CornersStage } from '../ui/corners-stage';
 import { CornersOptions, WarpOptions, WarpRow } from '../ui/options';
 import { WarpStage } from '../ui/warp-stage';
-import { bendable, CORNERS, WARP } from './bend';
+import { CORNERS, WARP } from './bend';
 
 const pictureOn = (photoId: string) => {
   const photo = usePhotoStore.getState().photos[photoId];

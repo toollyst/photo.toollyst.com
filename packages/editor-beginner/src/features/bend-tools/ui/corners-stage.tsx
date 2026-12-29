@@ -17,15 +17,15 @@ import type { XY } from '../../../shared/lib/drag-on-stage';
 import { useStageFocus } from '../../../shared/lib/stage-places';
 import { useFinger } from '../../../shared/lib/use-finger';
 import { useFrame } from '../../../shared/lib/use-frame';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { ARROWS } from '../../../shared/ui/key-cross';
 import {
   type Bent,
   bendable,
   bentOf,
   onPhoto,
-  putCorners,
-} from '../model/bend';
+} from '../../../shared/model/bent-box';
+import { OnPicture } from '../../../shared/ui/drawn-line';
+import { ARROWS } from '../../../shared/ui/key-cross';
+import { putCorners } from '../model/bend';
 
 const NAMES = [
   msg('Top left corner'),

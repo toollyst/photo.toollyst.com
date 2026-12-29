@@ -136,6 +136,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'bodies',
       'pins',
       'planes',
+      'perspective-grid',
       'crop',
       'perspective-crop',
       'white-balance',

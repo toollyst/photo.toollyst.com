@@ -1,5 +1,6 @@
 'use client';
 
+import { selectedThing, takesPins } from '@photo/doc';
 import {
   cn,
   msg,
@@ -20,18 +21,11 @@ import { RotateCcwIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { THREE_D } from '../../../shared/model/three-d';
+import { bendable, bentOf } from '../../../shared/model/bent-box';
+import { PINS, THREE_D, WALLS } from '../../../shared/model/three-d';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
-import {
-  bendable,
-  bentOf,
-  CORNERS,
-  putCorners,
-  putWarp,
-  useWarpGrid,
-  WARP,
-} from '../model/bend';
+import { CORNERS, putCorners, putWarp, useWarpGrid, WARP } from '../model/bend';
 import { STYLES, stylePath } from '../model/styles';
 
 const GRIDS = [3, 4, 5] as const;
@@ -294,20 +288,29 @@ export function CornersOptions({ photoId }: { photoId: string }) {
 /** With the values of what is selected: takes the tools that bend it, or make it 3D. */
 export function BendButtons({ photo }: { photo: Photo }) {
   const t = useT();
-  const fitting = [WARP, CORNERS, THREE_D].flatMap((id) => {
+  const pinned = takesPins(selectedThing(photo) ?? undefined);
+  const fitting = [
+    WARP,
+    CORNERS,
+    ...(pinned ? [PINS] : []),
+    THREE_D,
+    WALLS,
+  ].flatMap((id) => {
     const tool = toolOf(id);
-    return tool?.kind === 'held' && tool.fits?.(photo.id) ? [tool] : [];
+    return tool?.kind === 'held' && (tool.fits?.(photo.id) ?? true)
+      ? [tool]
+      : [];
   });
   if (!fitting.length) return null;
   return (
-    <div className="flex gap-2 pt-2 pr-6 pointer-coarse:pr-11">
+    <div className="grid grid-cols-2 gap-2 pt-2 pr-6 pointer-coarse:pr-11">
       {fitting.map(({ id, name }) => (
         <Button
           key={id}
           variant="outline"
           data-bend={id}
           onClick={() => pressTool(photo.id, id)}
-          className="h-9 min-w-0 flex-1 rounded-lg px-2.5 text-(length:--text-ui) font-normal pointer-coarse:h-11"
+          className="h-9 min-w-0 rounded-lg px-2.5 text-(length:--text-ui) font-normal pointer-coarse:h-11"
         >
           {t(name)}
         </Button>

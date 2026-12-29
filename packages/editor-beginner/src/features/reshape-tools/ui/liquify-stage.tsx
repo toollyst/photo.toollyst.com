@@ -49,6 +49,8 @@ import {
 } from '../../../shared/ui/photo-surface';
 import { bendingOf, liquifyLayer, putPush } from '../model/liquify';
 import { goesOnHeld, LIQUIFY, modeNow, useLiquify } from '../model/settings';
+import { useShapesUnder } from '../model/shapes-under';
+import { ShapeLiquifying } from './shape-liquify';
 
 /** Held where it is, a brush goes on so often, in ms. */
 const HOLD_MS = 50;
@@ -56,7 +58,17 @@ const HOLD_MS = 50;
 /** The photo under liquify's brush. */
 export function LiquifyStage({ photoId }: ToolStageProps) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
-  return photo ? <Pushing photo={photo} /> : null;
+  return photo ? <OnWhat photo={photo} /> : null;
+}
+
+/** The shapes selected move as the outlines they are; the photo else. */
+function OnWhat({ photo }: { photo: Photo }) {
+  const ids = useShapesUnder(photo);
+  return ids.length ? (
+    <ShapeLiquifying photo={photo} ids={ids} />
+  ) : (
+    <Pushing photo={photo} />
+  );
 }
 
 function Pushing({ photo }: { photo: Photo }) {

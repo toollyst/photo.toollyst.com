@@ -1152,6 +1152,43 @@ export const editorBeginner: Messages = {
   'Pin {number}. Arrow keys move it, [ and ] turn it, Delete takes it out.':
     '핀 {number}. 방향키로 옮기고 [ 와 ] 로 돌리고 Delete로 뺍니다.',
   pin: '핀',
+  'Pin {number}. Arrow keys move it, Delete takes it out.':
+    '핀 {number}. 방향키로 옮기고 Delete로 뺍니다.',
+  'Press the shape to put pins where it bends and where it stays, then drag one. It stays a shape.':
+    '모양에서 굽힐 곳과 그대로 둘 곳을 눌러 핀을 꽂은 뒤, 핀 하나를 끄세요. 모양은 그대로 모양입니다.',
+  'Brush over the shape: its outline goes along, and is one still.':
+    '모양 위로 붓을 끌면 윤곽이 따라갑니다. 그대로 고칠 수 있는 윤곽입니다.',
+  'Brush over the shape': '모양 위에 붓질하기',
+  'Enter puts the brush there, the arrow keys move it.':
+    'Enter로 그 자리에 붓을 대고, 방향키로 옮깁니다.',
+  Scallop: '조개 무늬',
+  'Perspective grid': '원근 격자',
+  'Drag the grid’s round corners onto the corners of the walls, then drag a layer onto a wall: it goes along it, and stays a layer.':
+    '격자의 둥근 점을 벽의 모서리에 맞춘 뒤, 레이어를 벽으로 끄세요. 벽을 따라 움직이고, 그대로 고칠 수 있는 레이어입니다.',
+  'Vanishing points': '소실점',
+  '1 point': '1개',
+  '2 points': '2개',
+  '3 points': '3개',
+  'Cell size': '칸 크기',
+  'Lay the layer on': '레이어를 놓을 곳',
+  'Left wall': '왼쪽 벽',
+  'Right wall': '오른쪽 벽',
+  'Front wall': '앞 벽',
+  'Side wall': '옆 벽',
+  Floor: '바닥',
+  'Take it off the wall': '벽에서 떼기',
+  'Reset the grid': '격자 처음으로',
+  'Where the walls meet, at the floor': '두 벽이 만나는 곳, 바닥 쪽',
+  'Where the walls meet, at the top': '두 벽이 만나는 곳, 위쪽',
+  'Left wall’s end, at the floor': '왼쪽 벽의 끝, 바닥 쪽',
+  'Left wall’s end, at the top': '왼쪽 벽의 끝, 위쪽',
+  'Right wall’s end, at the floor': '오른쪽 벽의 끝, 바닥 쪽',
+  'Right wall’s end, at the top': '오른쪽 벽의 끝, 위쪽',
+  'Lay layers on the walls': '레이어를 벽에 놓기',
+  'The arrow keys move the selected layer along its wall, with ⇧ ten times as far.':
+    '방향키로 고른 레이어를 벽을 따라 옮깁니다. ⇧와 함께면 열 배입니다.',
+  Spikes: '가시',
+  Wrinkle: '구김',
   'Lay a plane along each wall: drag from corner to corner, then put its corners on the wall’s. Two that meet share a side.':
     '벽마다 평면을 놓습니다. 모서리에서 모서리로 끈 뒤 네 점을 벽의 모서리에 맞추세요. 맞닿은 두 평면은 변을 함께 씁니다.',
   'Then move the corners: each wall turns as if seen from elsewhere.':

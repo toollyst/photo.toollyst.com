@@ -17,6 +17,7 @@ import { lutBrowser } from '../../../features/lut-browser';
 import { paintBucketTool } from '../../../features/paint-bucket';
 import { PATH_TOOLS } from '../../../features/path-tools';
 import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
+import { perspectiveGridTool } from '../../../features/perspective-grid';
 import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { profileBrowser } from '../../../features/profile-browser';
@@ -49,6 +50,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,
   ...RESHAPE_TOOLS,
+  perspectiveGridTool,
   cropTool,
   perspectiveCropTool,
   whiteBalanceTool,

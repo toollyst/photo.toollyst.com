@@ -31,6 +31,7 @@ import { ARROWS } from '../../../shared/ui/key-cross';
 import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { bentBy, bentLayer, putBent } from '../model/bent';
 import {
+  type PinsHow,
   pickPin,
   pinMoved,
   pinsHowOf,
@@ -43,6 +44,13 @@ import {
   withPin,
 } from '../model/pins';
 
+import {
+  putShapePins,
+  shapePins,
+  shapePinsMode,
+  useShapesUnder,
+} from '../model/shapes-under';
+
 /** A pin's turning handle is this far from it, in CSS px. */
 const RING = 34;
 /** A key turns it by so many degrees, with ⇧ by more. */
@@ -51,24 +59,69 @@ const TURN = { step: 1, far: 15 } as const;
 /** The photo with pins put on it. */
 export function PinsStage({ photoId }: ToolStageProps) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
-  return photo ? <Pinning photo={photo} /> : null;
+  return photo ? <OnWhat photo={photo} /> : null;
 }
 
-function Pinning({ photo }: { photo: Photo }) {
-  const t = useT();
+/** The shapes selected have pins of their own; the photo else. */
+function OnWhat({ photo }: { photo: Photo }) {
+  const ids = useShapesUnder(photo);
+  return ids.length ? (
+    <ShapePinning photo={photo} ids={ids} />
+  ) : (
+    <PhotoPinning photo={photo} />
+  );
+}
+
+/** What the pins are on: they are seen, moved and kept through it. */
+type Pinned = {
+  pins: readonly PlacedPin[];
+  how: PinsHow;
+  /** Each turns what is round it, by its ring. */
+  turns: boolean;
+  /** Whether a pin can go on now; says why not. */
+  can: () => boolean;
+  /** Under the hand. */
+  show: (next: PlacedPin[], label: string) => void;
+  /** Done, one undo, or one for all of `key`. */
+  put: (next: PlacedPin[], label: string, key?: string) => void;
+};
+
+function ShapePinning({
+  photo,
+  ids,
+}: {
+  photo: Photo;
+  ids: readonly string[];
+}) {
+  const first = usePinsHow();
+  const mode = shapePinsMode(photo, ids) ?? first.mode;
+  const put = (next: PlacedPin[], label: string, key?: string) =>
+    putShapePins(photo.id, ids, next, { mode, label, key });
+  return (
+    <Pinning
+      photo={photo}
+      on={{
+        pins: shapePins(photo, ids),
+        how: { mode, reach: 1 },
+        turns: false,
+        can: () => true,
+        // An outline is drawn again as fast as the hand goes.
+        show: put,
+        put,
+      }}
+    />
+  );
+}
+
+function PhotoPinning({ photo }: { photo: Photo }) {
   const photoId = photo.id;
   const frame = useFrame(photoId);
-  const view = useStageView((s) => s.views[photoId]);
   const on = useRetouchOn(photo);
   const step = bentLayer(photo, 'puppet', on);
   const first = usePinsHow();
   const how = pinsHowOf(step, first);
-  const picked = usePickedPin((s) => s[photoId]);
-  const finger = useFinger();
-  const root = useRef<HTMLDivElement>(null);
-  const [dragged, setDragged] = useState<PlacedPin[] | null>(null);
   const own = useMemo(() => pinsIn(step, frame), [step, frame]);
-  const pins = dragged ?? own;
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     void lookUnder(photoId);
@@ -86,15 +139,16 @@ function Pinning({ photo }: { photo: Photo }) {
     [steps, groups, step, on.on, on.stepId, own, how.mode, how.reach],
   );
   useLayoutEffect(() => {
-    if (!dragged) setBending(photoId, rest);
-  }, [photoId, dragged, rest]);
+    if (!moving) setBending(photoId, rest);
+  }, [photoId, moving, rest]);
   useLayoutEffect(() => () => setBending(photoId, null), [photoId]);
 
   const show = (next: PlacedPin[]) => {
-    setDragged(next);
+    setMoving(true);
     setBending(photoId, { ...rest, bend: bendOf(next), hand: 'moves' });
   };
   const put = (next: PlacedPin[], label: string, key?: string) => {
+    setMoving(false);
     if (!canPaint(photoId)) return;
     setBending(photoId, { ...rest, bend: bendOf(next), hand: 'rests' });
     putBent(
@@ -107,6 +161,44 @@ function Pinning({ photo }: { photo: Photo }) {
       label,
       key,
     );
+  };
+  return (
+    <Pinning
+      photo={photo}
+      on={{
+        pins: own,
+        how,
+        turns: true,
+        can: () => canPaint(photoId),
+        show,
+        put,
+      }}
+      onEnd={() => setMoving(false)}
+    />
+  );
+}
+
+function Pinning({
+  photo,
+  on: { pins: own, how, turns, can, show: showOn, put },
+  onEnd,
+}: {
+  photo: Photo;
+  on: Pinned;
+  onEnd?: () => void;
+}) {
+  const t = useT();
+  const photoId = photo.id;
+  const frame = useFrame(photoId);
+  const view = useStageView((s) => s.views[photoId]);
+  const picked = usePickedPin((s) => s[photoId]);
+  const finger = useFinger();
+  const root = useRef<HTMLDivElement>(null);
+  const [dragged, setDragged] = useState<PlacedPin[] | null>(null);
+  const pins = dragged ?? own;
+  const show = (next: PlacedPin[], label: string) => {
+    setDragged(next);
+    showOn(next, label);
   };
 
   const add = (at: XY): number => {
@@ -136,18 +228,19 @@ function Pinning({ photo }: { photo: Photo }) {
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     pickPin(photoId, index);
-    if (!canPaint(photoId)) return;
+    if (!can()) return;
     let next: PlacedPin[] | null = null;
     follow(event, {
       of: [],
       slop: 2,
       move: (e) => {
         next = move(e, area.getBoundingClientRect());
-        show(next);
+        show(next, label);
       },
       end: (done, moved) => {
         if (done && moved && next) put(next, label);
         setDragged(null);
+        onEnd?.();
       },
     });
   };
@@ -187,8 +280,8 @@ function Pinning({ photo }: { photo: Photo }) {
     if (!pin || isTypingTarget(event.target)) return;
     const box = root.current?.getBoundingClientRect();
     const way = ARROWS[event.key];
-    const turns = event.key === ']' || event.key === '}' ? 1 : -1;
-    const isTurn = ['[', ']', '{', '}'].includes(event.key);
+    const toward = event.key === ']' || event.key === '}' ? 1 : -1;
+    const isTurn = turns && ['[', ']', '{', '}'].includes(event.key);
     const gone = event.key === 'Backspace' || event.key === 'Delete';
     if (!box || !(way || isTurn || gone)) return;
     event.preventDefault();
@@ -198,7 +291,7 @@ function Pinning({ photo }: { photo: Photo }) {
       return;
     }
     if (isTurn) {
-      const by = turns * (event.shiftKey ? TURN.far : TURN.step);
+      const by = toward * (event.shiftKey ? TURN.far : TURN.step);
       put(
         pinTurned(own, index, pin.turn + by, frame),
         'Turn a pin',
@@ -232,12 +325,12 @@ function Pinning({ photo }: { photo: Photo }) {
       cursor="crosshair"
       onPress={(event) => {
         const at = share(overOf(event.currentTarget, frame, event).at);
-        if (inside(at) && canPaint(photoId)) add(at);
+        if (inside(at) && can()) add(at);
         else pickPin(photoId, null);
       }}
       onHover={() => {}}
       onEnter={(at) => {
-        if (canPaint(photoId)) add(share(at));
+        if (can()) add(share(at));
       }}
     >
       <div
@@ -251,7 +344,7 @@ function Pinning({ photo }: { photo: Photo }) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a pin is told by its place among them
             <div key={index} className="contents">
-              {isPicked ? (
+              {isPicked && turns ? (
                 <div
                   style={{ ...at, rotate: `${turn}deg` }}
                   className="absolute size-0"
@@ -281,10 +374,17 @@ function Pinning({ photo }: { photo: Photo }) {
                 type="button"
                 data-pin={index}
                 aria-pressed={isPicked}
-                aria-label={t(
-                  'Pin {number}. Arrow keys move it, [ and ] turn it, Delete takes it out.',
-                  { number: index + 1 },
-                )}
+                aria-label={
+                  turns
+                    ? t(
+                        'Pin {number}. Arrow keys move it, [ and ] turn it, Delete takes it out.',
+                        { number: index + 1 },
+                      )
+                    : t(
+                        'Pin {number}. Arrow keys move it, Delete takes it out.',
+                        { number: index + 1 },
+                      )
+                }
                 aria-roledescription={t('pin')}
                 onFocus={() => pickPin(photoId, index)}
                 onPointerDown={onPin(index)}

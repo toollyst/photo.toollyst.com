@@ -1,7 +1,7 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import { layerFrame, msg, type Photo, useT } from '@photo/editor';
+import { layerFrame, msg, type Photo, usePicked, useT } from '@photo/editor';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +49,7 @@ import {
   setLiquifyBrush,
   useLiquify,
 } from '../model/settings';
+import { shapesUnder, useShapesUnder } from '../model/shapes-under';
 import {
   Head,
   ICON,
@@ -57,6 +58,7 @@ import {
   TakeAllBack,
   usePhotoOf,
 } from './parts';
+import { ShapeLiquifyOptions, ShapeLiquifyRow } from './shape-liquify-options';
 
 const WAYS: { way: LiquifyWay; name: string; icon: LucideIcon }[] = [
   { way: 'push', name: msg('Push'), icon: PointerIcon },
@@ -185,7 +187,16 @@ const ABOUT = [
 /** Liquify's options, in the column. */
 export function LiquifyOptions({ photoId }: { photoId: string }) {
   const photo = usePhotoOf(photoId);
-  return photo ? <Options photo={photo} /> : null;
+  return photo ? <OptionsOf photo={photo} /> : null;
+}
+
+/** Of the shapes selected; of the photo else. */
+function OptionsOf({ photo }: { photo: Photo }) {
+  return useShapesUnder(photo).length ? (
+    <ShapeLiquifyOptions photo={photo} />
+  ) : (
+    <Options photo={photo} />
+  );
 }
 
 function Options({ photo }: { photo: Photo }) {
@@ -252,14 +263,25 @@ function Options({ photo }: { photo: Photo }) {
 
 /** The same in a phone's row. */
 export function LiquifyRow({ photoId }: { photoId: string }) {
-  const t = useT();
   const photo = usePhotoOf(photoId);
+  return photo ? <RowOf photo={photo} /> : null;
+}
+
+function RowOf({ photo }: { photo: Photo }) {
+  return useShapesUnder(photo).length ? (
+    <ShapeLiquifyRow photo={photo} />
+  ) : (
+    <Row photo={photo} />
+  );
+}
+
+function Row({ photo }: { photo: Photo }) {
+  const t = useT();
   const { way } = useLiquify();
-  if (!photo) return null;
   const now = WAYS.find((each) => each.way === way) ?? WAYS[0];
   return (
     <>
-      <ToolMenu photoId={photoId} tool={LIQUIFY} {...RESHAPING} brief />
+      <ToolMenu photoId={photo.id} tool={LIQUIFY} {...RESHAPING} brief />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -301,7 +323,12 @@ export function LiquifyRow({ photoId }: { photoId: string }) {
 /** What stays beside Done: put back, and the rest of the options. */
 export function LiquifyMore({ photoId }: { photoId: string }) {
   const t = useT();
+  const photo = usePhotoOf(photoId);
   const back = useLiquify((s) => s.back);
+  // An outline has nothing to be put back to: Undo does that.
+  if (photo && shapesUnder(photo, usePicked.getState().ids).length) {
+    return <RowMore photoId={photoId} />;
+  }
   return (
     <RowMore photoId={photoId}>
       <BarTile
