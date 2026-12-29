@@ -39,6 +39,9 @@ const start: Doc = {
     id: `s${n}`,
     values: {
       exposure: 0,
+      ...Object.fromEntries(
+        Array.from({ length: 40 }, (_, k) => [`value${k}`, k / 40]),
+      ),
       path: n ? 'short' : LONG,
       strokes: [{ points: Array.from({ length: 60 }, (_, i) => i / 60) }],
       at: { x: 0.5, y: null },
@@ -103,12 +106,12 @@ describe('a history kept as a log', () => {
     const history = edits(NO_HISTORY, 1000);
     const { value: text, stops } = all(log.write(history));
     const document = JSON.stringify(start).length;
-    expect(text.length).toBeLessThan(document + 1000 * 700);
-    expect(text.length).toBeLessThan((document * 1000) / 40);
+    expect(text.length).toBeLessThan(document + 1000 * 420);
+    expect(text.length).toBeLessThan((document * 1000) / 100);
     // Nothing waits for all of it at once.
     expect(stops).toBeGreaterThan(5);
     const more = all(log.write(edit(history, 3, -1))).value;
-    expect(more.length).toBeLessThan(700);
+    expect(more.length).toBeLessThan(420);
   });
 
   it('goes on from what was read as if it had never closed', () => {
@@ -118,7 +121,7 @@ describe('a history kept as a log', () => {
     const kept = read(text);
     const next = edit(kept.history, 7, 0.5);
     const more = all((kept.log as HistoryLog<Entry>).write(next)).value;
-    expect(more.length).toBeLessThan(700);
+    expect(more.length).toBeLessThan(420);
     expect(read(text + more).history).toEqual(next);
   });
 

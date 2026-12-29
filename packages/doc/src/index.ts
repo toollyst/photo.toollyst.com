@@ -720,6 +720,7 @@ export {
   paintBack,
   paintedKey,
 } from './history-brush';
+export type { EditNote, HistoryEntry } from './history-entry';
 export {
   type DrawnWith,
   HistoryLog,

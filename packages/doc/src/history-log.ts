@@ -10,7 +10,7 @@ import { DOCUMENT_VERSION } from './version';
  * line each:
  *   h  what wrote it
  *   p  a part (an object, a list or a long text), after what it holds
- *   d  a list that is another but for a few items
+ *   d  a part that is another but for a few items, or values
  *   e  an edit; written again when more merged into it
  *   n  the models' answers a document was drawn with
  *   s  where the history is, as told from the line `s` before it
@@ -34,8 +34,8 @@ const REF = '$';
 const LONG = 48;
 /** So many plain values together are written where they are. */
 const FEW = 8;
-/** A list this long that another is but for a few is written as what differs. */
-const LIST = 16;
+/** So long a list, or so many values, that are another's but for a few are written as what differs. */
+const MANY = 16;
 
 const isPlain = (value: unknown) =>
   typeof value === 'string'
@@ -154,15 +154,25 @@ export class HistoryLog<E extends Entry = Entry> {
     return index;
   }
 
-  /** A list as what differs from `base`; null when it is written whole. */
+  /** As what differs from `base`, the same but for a few items or values; null when it is written whole. */
   private asChanged(node: object, base: unknown): string | null {
-    if (!Array.isArray(node) || !Array.isArray(base)) return null;
-    if (node.length < LIST || node.length !== base.length) return null;
+    if (typeof base !== 'object' || base === null) return null;
+    if (Array.isArray(node) !== Array.isArray(base)) return null;
     const at = this.parts.get(base);
     if (at === undefined) return null;
-    const other = node.flatMap((each, i) => (each === base[i] ? [] : [i]));
-    if (other.length > node.length / 4) return null;
-    const changed = other.map((i) => [i, this.value(node[i], base[i])]);
+    const keys = Object.keys(node);
+    const theirs = Object.keys(base);
+    if (keys.length < MANY || keys.length !== theirs.length) return null;
+    const [is, was] = [node, base] as Record<string, unknown>[];
+    const other: string[] = [];
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      // In the same order, none of them gone.
+      if (key !== theirs[i] || is[key] === undefined) return null;
+      if (is[key] !== was[key]) other.push(key);
+    }
+    if (other.length > keys.length / 4) return null;
+    const changed = other.map((key) => [key, this.value(is[key], was[key])]);
     return `d${JSON.stringify([at, changed])}`;
   }
 
@@ -267,9 +277,12 @@ export class HistoryLog<E extends Entry = Entry> {
       const kind = line[0];
       if (kind === 'p') add(held(raw));
       else if (kind === 'd') {
-        const list = [...(there(raw[0]) as unknown[])];
-        for (const [i, each] of raw[1]) list[i] = value(each);
-        add(list);
+        const base = there(raw[0]) as Record<string, unknown>;
+        const part = Array.isArray(base) ? [...base] : { ...base };
+        for (const [key, each] of raw[1]) {
+          (part as Record<string, unknown>)[key] = value(each);
+        }
+        add(part);
       } else if (kind === 'e') {
         const entry = held(raw) as E;
         if (!isObject(entry.before) || !isObject(entry.after)) {
