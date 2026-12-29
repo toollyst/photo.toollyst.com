@@ -217,11 +217,12 @@ export const FEATURE_STATE = {
   'thread-text': 'screen',
   'text-wrap': 'screen',
   'text-effects': 'screen',
+  'change-case': 'screen',
 
-  'find-replace': 'S-62',
-  'check-spelling': 'S-62',
-  'change-case': 'S-62',
-  'find-font': 'S-62',
+  // The tool that looks through all of the photo's words (⌘F).
+  'find-replace': 'screen',
+  'check-spelling': 'screen',
+  'find-font': 'screen',
 
   'pass-through': 'S-70',
   'select-same': 'S-70',

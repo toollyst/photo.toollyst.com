@@ -8,6 +8,7 @@ import { colorPullTool } from '../../../features/color-pull-tool';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { dimensionTool } from '../../../features/dimension-tool';
+import { findWordsTool } from '../../../features/find-words';
 import { gradientTool } from '../../../features/gradient-tool';
 import { HAND_PATH_TOOLS } from '../../../features/hand-paths';
 import { historyBrushTool } from '../../../features/history-brush';
@@ -53,6 +54,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   oneLetterTool,
   ontoTool,
   nextBoxTool,
+  findWordsTool,
   dimensionTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,

@@ -70,8 +70,10 @@ import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';
 import { faceIn, useAxes, useFaces } from '../model/faces';
 import { Axes } from './axes';
 import { Layout } from './layout';
+import { Styles } from './styles';
 import { Tabs } from './tabs';
 import { Tile } from './tile';
+import { WordsMenu } from './words-menu';
 
 const WORDS = getLayerSpec('text')?.props.text as PropSpec;
 const COLOR = { label: msg('Color'), alpha: false };
@@ -235,6 +237,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
           />
         </SettingRows>
       )}
+      <Styles photo={photo} step={step} typing={here} />
       <div className="grid grid-cols-1 gap-1.5">
         <FontPicker
           label={t('Font')}
@@ -390,20 +393,19 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
             />
           ))}
         </div>
+        <WordsMenu photo={photo} step={step} typing={here} />
         {here ? (
           <Tile
             label={t('Tab ruler')}
             pressed={ruler}
             icon={<ArrowRightToLineIcon />}
             onClick={() => useTabs.setState({ on: !tabs, picked: null })}
-            className="ml-auto"
           />
         ) : (
           <Tile
             label={t('Move letters one by one')}
             icon={<LetterTextIcon />}
             onClick={() => takeTool(photo.id, ONE_LETTER)}
-            className="ml-auto"
           />
         )}
         <Tile

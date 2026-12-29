@@ -382,10 +382,18 @@ export const styleNext = (style: StyleChange<CharacterStyle>) =>
     },
   }));
 
+/** The words picked in a text as typing in it ended, until what took its place has begun. */
+let picked = '';
+export const pickedAsLeft = () => picked;
+
 /** The text is as it is; one with nothing in it goes. */
 function leaveText() {
   const { now } = useState.getState();
   if (!now) return;
+  picked = Array.from(typedText()).slice(now.start, now.end).join('');
+  setTimeout(() => {
+    picked = '';
+  });
   useState.setState({ now: null });
   const store = usePhotoStore.getState();
   const photo = store.photos[now.photoId];
@@ -441,6 +449,11 @@ usePhotoStore.subscribe(({ photos }, { photos: before }) => {
   const [to, from] = [wordsOf(step), wordsOf(was)].map((text) =>
     Array.from(text),
   );
+  // As long as it was (another case): what is picked still is.
+  if (to.length === from.length && now.start < now.end) {
+    change({ style: null, key: newKey() });
+    return;
+  }
   const most = Math.min(to.length, from.length);
   let same = 0;
   while (same < most && to.at(-1 - same) === from.at(-1 - same)) same += 1;

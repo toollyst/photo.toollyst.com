@@ -121,6 +121,10 @@ describe('which features the editor offers', () => {
       'thread-text',
       'text-wrap',
       'text-effects',
+      'change-case',
+      'find-replace',
+      'check-spelling',
+      'find-font',
     ]);
   });
 

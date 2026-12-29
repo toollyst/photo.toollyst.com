@@ -1,6 +1,13 @@
 'use client';
 
-import { isModKey, keyCommand, redoHere, undoHere, useT } from '@photo/editor';
+import {
+  isModKey,
+  keyCommand,
+  redoHere,
+  toolCommand,
+  undoHere,
+  useT,
+} from '@photo/editor';
 import type { TextLetters } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -27,6 +34,7 @@ import {
   type,
   typedText,
 } from '../../../shared/model/typing';
+import { FIND_WORDS, openWords } from '../../../shared/model/words';
 
 /** ⌘ with one of these sets the letters picked so, or no more. */
 const TOGGLES: Readonly<Record<string, 'bold' | 'italic' | 'underline'>> = {
@@ -146,6 +154,12 @@ export function TypingField({
       event.stopPropagation();
       if (command === 'photo.undo') undoHere(typing.photoId);
       else redoHere(typing.photoId);
+      return;
+    }
+    if (command === toolCommand(FIND_WORDS)) {
+      event.preventDefault();
+      event.stopPropagation();
+      openWords(typing.photoId, 'find');
       return;
     }
     if (key === 'Escape' || (key === 'Enter' && mod)) {
