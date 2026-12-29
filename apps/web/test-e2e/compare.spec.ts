@@ -205,17 +205,18 @@ test('a layer’s setting and a picked color are left out the same way', async (
   await pickStep(page, stepId);
   await drawnNow(page);
   const column = ui(page).column;
-  const outline = column.locator('label').filter({ hasText: /^Outline$/ });
-  const number = column.getByRole('spinbutton', { name: 'Outline' });
+  const outline = column.locator('label', { hasText: /^Outline width$/ });
+  const number = column.getByRole('spinbutton', { name: 'Outline width' });
+  await column.getByRole('button', { name: 'Outline', exact: true }).click();
   await number.fill('40');
   await number.press('Enter');
   await drawnNow(page);
   const held = await whileHeld(page, outline, async () => {
-    await expect(saidOf(page)).toHaveText('Without Outline');
+    await expect(saidOf(page)).toHaveText('Without Outline width');
     await expect(lookOn(page)).toHaveCount(1);
     return bytesOf(lookOn(page).locator('canvas').last());
   });
-  await column.getByRole('button', { name: 'Reset outline' }).click();
+  await column.getByRole('button', { name: 'Reset outline width' }).click();
   await drawnNow(page);
   expect(await bytesOf(nowOn(page))).toBe(held);
 });

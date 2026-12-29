@@ -232,8 +232,8 @@ test('a file that is there already is told of, and renamed, replaced or left as 
       (await written(page)).find(({ path }) => path === 'gray-0.jpg'),
     )
     .toMatchObject({ width: 200 });
-  const after = await written(page);
-  expect(after).toHaveLength(4);
+  // Both in their places, nothing half written beside them.
+  await expect.poll(() => paths(page)).toHaveLength(4);
   expect(before.find(({ path }) => path === 'gray-0.jpg')?.width).toBe(640);
 });
 
