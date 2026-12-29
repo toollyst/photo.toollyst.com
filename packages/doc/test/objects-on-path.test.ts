@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   changeOnPath,
+  lineAmong,
   objectsOnPathOf,
   type PhotoDocument,
   putOnPath,
@@ -184,5 +185,14 @@ describe('objects on a path', () => {
     );
     expect(putOnPath(photo, { ids: [path], path }, FRAME)).toBeNull();
     expect(putOnPath(photo, { ids, path: 'none' }, FRAME)).toBeNull();
+  });
+});
+
+describe('lineAmong', () => {
+  it('is the longest path of what is picked, or the longest edge of a shape', () => {
+    const { photo, ids, path } = scene();
+    expect(lineAmong(photo, [...ids, path], FRAME)).toBe(path);
+    expect(lineAmong(photo, ids, FRAME)).toBe(ids[0]);
+    expect(lineAmong(photo, ['gone'], FRAME)).toBeNull();
   });
 });

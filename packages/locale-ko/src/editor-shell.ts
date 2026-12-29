@@ -149,6 +149,8 @@ export const editorShell: Messages = {
   'The camera data couldn’t be read. Check your connection, then try again.':
     '카메라 데이터를 읽지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Select something first.': '먼저 바꿀 것을 고르세요.',
+  'Pick the line they go on too: a path or a shape.':
+    '올려놓을 선도 함께 고르세요. 패스나 도형입니다.',
   'Pick two or more things first.': '먼저 두 개 이상 고르세요.',
   'Select a picture first.': '먼저 그림을 고르세요.',
   'Select a text first.': '먼저 글자를 고르세요.',

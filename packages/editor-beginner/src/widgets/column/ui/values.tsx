@@ -35,6 +35,7 @@ import { BendButtons } from '../../../features/bend-tools';
 import { CombinePart } from '../../../features/combine-part';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
+import { LaidTogether } from '../../../features/laid-together';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
 import { OnlyBelow } from '../../../features/only-below';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
@@ -285,6 +286,7 @@ function TargetValues({ photo }: { photo: Photo }) {
   if (target.kind !== 'step') return null;
   return (
     <>
+      <LaidTogether photo={photo} ids={[target.step.id]} />
       <StepValues photo={photo} step={target.step} />
       <MaskLine photo={photo} step={target.step} />
       <BendButtons photo={photo} />
@@ -296,7 +298,12 @@ function TargetValues({ photo }: { photo: Photo }) {
 /** What several picked together can be made: one shape of them. */
 function CombineMany({ photo }: { photo: Photo }) {
   const ids = usePicked((s) => s.ids);
-  return <CombinePart photo={photo} ids={ids} />;
+  return (
+    <>
+      <LaidTogether photo={photo} ids={ids} />
+      <CombinePart photo={photo} ids={ids} />
+    </>
+  );
 }
 
 /** What a layer's form leaves out: its mask, where that has a tool of its own, as where a retouching layer works has. */

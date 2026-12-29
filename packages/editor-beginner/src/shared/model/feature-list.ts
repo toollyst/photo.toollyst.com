@@ -14,7 +14,10 @@ const ON: Record<Target['kind'], readonly FeatureTarget[]> = {
 };
 
 /** A layer's features that take all that is picked, not the one selected. */
-const TOGETHER: ReadonlySet<string> = new Set(['transform-again']);
+const TOGETHER: ReadonlySet<string> = new Set([
+  'transform-again',
+  'make-pattern',
+]);
 
 /** The photo's groups, what is done most first; the rest as they are listed. */
 const PHOTO_ORDER = [

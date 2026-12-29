@@ -44,6 +44,7 @@ export const FEATURE_STATE = {
   'create-gradient-mesh': 'on',
   'linked-copy': 'on',
   'repeat-layer': 'on',
+  'make-pattern': 'on',
   'break-instance': 'on',
   'expand-live-paint': 'on',
   'release-live-paint': 'on',
@@ -56,6 +57,8 @@ export const FEATURE_STATE = {
   'compound-path': 'on',
   merge: 'on',
   'live-blend': 'on',
+  'objects-on-path': 'on',
+  'replace-contents': 'on',
   'auto-align-layers': 'on',
   'auto-blend-layers': 'on',
   'match-exposure': 'on',
@@ -189,10 +192,6 @@ export const FEATURE_STATE = {
   swatches: 'screen',
   'color-guide': 'screen',
   recolor: 'screen',
-
-  'make-pattern': 'S-56',
-  'replace-contents': 'S-56',
-  'objects-on-path': 'S-56',
 
   trace: 'S-57',
 

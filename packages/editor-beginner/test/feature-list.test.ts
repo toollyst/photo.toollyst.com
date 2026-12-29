@@ -157,8 +157,8 @@ describe('the features the column lists', () => {
       ['photo', 9],
       ['area', 2],
       ['photos', 1],
-      ['many', 8],
-      ['step', 16],
+      ['many', 10],
+      ['step', 20],
     ] as const) {
       expect(ids(featureGroups(on, target)), target).toHaveLength(count);
     }

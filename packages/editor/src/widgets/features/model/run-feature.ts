@@ -95,6 +95,7 @@ import {
   addLayer as layerEdit,
   layerHolding,
   layoutGuides,
+  lineAmong,
   liveMaskFromSelection,
   type MagneticLassoInput,
   type MagneticPenInput,
@@ -825,6 +826,7 @@ export type FeatureInputs = {
   /** Its look kept by name (or a kept one redefined from it), a kept look put on, merged, or no longer followed. */
   /** A swatch of the chosen artwork, or a swatch (`art`) put on the chosen shapes and paths. */
   'make-pattern':
+    | undefined
     | { name?: string }
     | ({ art: string } & PatternFill)
     | ({ picture: string } & PatternFill);
@@ -908,7 +910,11 @@ export type FeatureInputs = {
   'auto-blend-layers': { method?: AutoBlendMethod } | undefined;
   arrange: { how: Arrangement; options?: ArrangeOptions };
   /** On the path `path` (the others chosen go on it); `release` frees them. */
-  'objects-on-path': ({ path: string } & OnPathOptions) | { release: true };
+  /** On the longest line of what is picked, unless it says which. */
+  'objects-on-path':
+    | undefined
+    | ({ path: string } & OnPathOptions)
+    | { release: true };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
   'compound-path': undefined;
@@ -1622,11 +1628,11 @@ const RUNNERS: Runners = {
   'make-pattern': (context, input) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) =>
-      'art' in input
+      input && 'art' in input
         ? fillWithPattern(now, ids, input.art, input)
-        : 'picture' in input
+        : input && 'picture' in input
           ? fillWithPattern(now, ids, { picture: input.picture }, input)
-          : makePattern(now, ids, { name: input.name ?? null }),
+          : makePattern(now, ids, { name: input?.name ?? null }),
     );
   },
   'graphic-style': (context, input) => {
@@ -1768,16 +1774,21 @@ const RUNNERS: Runners = {
   },
   'objects-on-path': (context, input) => {
     const ids = severalOf(context);
-    if ('release' in input) {
+    if (input && 'release' in input) {
       return edit(context.photo.id, (now) =>
         releaseFromPath(now, ids[0] ?? ''),
       );
     }
-    const { path, ...options } = input;
+    const path =
+      input?.path ?? lineAmong(context.photo, ids, layerFrame(context.photo));
+    if (!path)
+      throw new FeatureNeeds(
+        msg('Pick the line they go on too: a path or a shape.'),
+      );
     return edit(context.photo.id, (now) =>
       putOnPath(
         now,
-        { ids: ids.filter((id) => id !== path), path, ...options },
+        { ...input, ids: ids.filter((id) => id !== path), path },
         layerFrame(now),
       ),
     );

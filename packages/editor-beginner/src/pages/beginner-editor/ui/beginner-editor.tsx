@@ -24,6 +24,7 @@ import {
   useCompareKeys,
 } from '../../../features/compare';
 import { ImageSizeDialog } from '../../../features/image-size';
+import { PatternBar } from '../../../features/patterns';
 import {
   BARE,
   useZoomKeys,
@@ -284,6 +285,7 @@ export function BeginnerEditor({
                 <LongLayerPill photoId={photoId} />
                 <LookSaid photo={photo} />
                 <CompareBar photo={photo} />
+                <PatternBar photo={photo} />
               </div>
               {phone ? (
                 <>

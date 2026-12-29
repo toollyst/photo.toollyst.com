@@ -6,6 +6,7 @@ import {
   type FeatureId,
   isRawPhoto,
   type Photo,
+  pickPicture,
   pressFeature,
   type Thing,
   type Translate,
@@ -20,6 +21,7 @@ import { Button } from '@photo/ui/components/button';
 import { WandSparklesIcon } from 'lucide-react';
 import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
 
+import { startPattern } from '../../../features/patterns';
 import {
   type FeatureForm,
   featureFormOf,
@@ -57,7 +59,17 @@ function usePress(photoId: string) {
     const form = featureFormOf(id);
     if (form) return openView(photoId, id);
     if (FOUND[id]) return void pressFeature(photoId, id);
+    if (id === 'replace-contents') {
+      const file = await pickPicture();
+      if (file) await pressFeature(photoId, id, { file });
+      return;
+    }
     setRunning(id);
+    // It opens where it repeats, and says so itself.
+    if (id === 'make-pattern') {
+      await startPattern(photoId);
+      return setRunning(null);
+    }
     await (id === 'match-exposure'
       ? pressFeature(photoId, id, { to: others })
       : id === 'auto-settings'

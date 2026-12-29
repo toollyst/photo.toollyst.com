@@ -20,7 +20,7 @@ describe('which features the editor offers', () => {
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(34);
+    expect(on).toHaveLength(39);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -92,6 +92,10 @@ describe('which features the editor offers', () => {
       'stroke-path',
       'live-paint-bucket',
       'live-paint-gaps',
+      'spray-symbols',
+      'symbolism',
+      'symbol-overrides',
+      'nine-slice',
       'appearance',
       'live-effects',
       'graphic-style',
@@ -116,8 +120,8 @@ describe('which features the editor offers', () => {
       photo: 9,
       text: 1,
       shape: 7,
-      layer: 7,
-      several: 7,
+      layer: 11,
+      several: 8,
       photos: 1,
       area: 2,
     });

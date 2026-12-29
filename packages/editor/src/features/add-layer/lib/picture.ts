@@ -138,10 +138,8 @@ async function keepPicture(
   return { assetId, picture };
 }
 
-/** Asks for a picture file and puts it on the photo (`placePictureFile`). */
-export async function placePictureFromPicker(
-  photo: Photo,
-): Promise<string | null> {
+/** Asks for a picture file; null when none is picked. */
+export async function pickPicture(): Promise<File | null> {
   // The device's picker where picking lets it find the file again.
   const picked = await photoSources()
     .pick({ extensions: ['.jpg', '.jpeg', '.png', '.webp'], multiple: false })
@@ -152,5 +150,13 @@ export async function placePictureFromPicker(
       accept: SUPPORTED_IMAGE_TYPES.join(','),
       multiple: false,
     }));
+  return file ?? null;
+}
+
+/** Asks for a picture file and puts it on the photo (`placePictureFile`). */
+export async function placePictureFromPicker(
+  photo: Photo,
+): Promise<string | null> {
+  const file = await pickPicture();
   return file ? placePictureFile(photo, file, file.name) : null;
 }

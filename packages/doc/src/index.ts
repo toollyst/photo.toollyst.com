@@ -991,7 +991,9 @@ export {
   fillWithPattern,
   makePattern,
   type PatternFill,
+  patternSurround,
   patternsMade,
+  showPattern,
 } from './make-pattern';
 export {
   type Making,
@@ -1101,6 +1103,7 @@ export { type MoveNotice, moveNotice } from './move-notice';
 export { noiseIsLate } from './noise-first';
 export {
   changeOnPath,
+  lineAmong,
   type ObjectsOnPath,
   type OnPathOptions,
   objectsOnPathOf,

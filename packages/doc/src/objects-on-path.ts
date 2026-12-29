@@ -166,6 +166,29 @@ export function objectsOnPathOf(
   );
 }
 
+/**
+ * The line of what is picked (`ids`) that the rest would go on: the longest
+ * path, or, with none, the longest edge of a shape. Null: nothing has one.
+ */
+export function lineAmong(
+  photo: Pick<PhotoDocument, 'steps'>,
+  ids: readonly string[],
+  frame: Size,
+): string | null {
+  const lines = ids.flatMap((id) => {
+    const step = photo.steps.find((each) => each.id === id);
+    const walk = step && stepWalk(photo, id, frame);
+    return walk
+      ? [{ id, length: walk.length, path: step.toolId === 'layer:path' }]
+      : [];
+  });
+  const paths = lines.filter(({ path }) => path);
+  return (
+    (paths.length ? paths : lines).sort((a, b) => b.length - a.length)[0]?.id ??
+    null
+  );
+}
+
 export type OnPathOptions = {
   start?: number;
   rotate?: boolean;

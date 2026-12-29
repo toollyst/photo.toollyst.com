@@ -1543,4 +1543,35 @@ export const editorBeginner: Messages = {
     '사진 위에서 선 사이의 칸 칠하기',
   'Enter puts a cross on the photo and paints what it is on. The arrow keys move it.':
     'Enter를 누르면 사진에 십자가 놓이고 그 자리를 칠합니다. 화살표 키로 십자를 옮깁니다.',
+
+  // features/patterns, shared/ui/pattern-picker
+  'Editing {name}': '{name} 고치는 중',
+  'Picture file…': '사진 파일…',
+  'The pattern is kept': '패턴을 넣어 두었습니다',
+  'It is with the patterns any shape can be filled with.':
+    '모든 도형의 채우기에서 패턴으로 고를 수 있습니다.',
+
+  // features/laid-together
+  'On a line': '선 위에 놓기',
+  Smoothly: '매끄럽게',
+  'As many as it takes to look like one.': '하나로 이어져 보일 만큼 채웁니다.',
+  'By number': '개수로',
+  'So many between the two, evenly.': '둘 사이에 정한 수만큼 고르게 놓습니다.',
+  'By distance': '간격으로',
+  'One every so far along the way.': '가는 길을 따라 정한 간격마다 놓습니다.',
+  'How many between': '사이의 개수',
+  'Between them': '사이 개수',
+  'One every': '간격마다',
+  'The way between them': '사이를 잇는 길',
+  Straight: '곧게',
+  'Turned with the line': '선을 따라 돌리기',
+  'Other way round': '방향 바꾸기',
+  'Only the two': '둘만 남기기',
+  'Into layers': '레이어로 나누기',
+  'Standing on it': '선 위에 세우기',
+  'Its middle on it': '가운데를 선에',
+  'Hanging from it': '선에 매달기',
+  'Starts at': '시작 자리',
+  'How each is on the line': '선에 놓이는 모습',
+  'Let go of the line': '선에서 놓아주기',
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { inGroup } from '@photo/doc';
 import {
   cn,
   ImageStage,
@@ -30,12 +31,17 @@ import {
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
+import {
+  useEditedPattern,
+  useWatchedPattern,
+} from '../../../shared/model/pattern-edit';
 import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
 import { ColorDropper } from '../../../shared/ui/color-dropper';
 import { MadeOver } from '../../../shared/ui/made-over';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';
+import { usePatternGround } from '../lib/use-pattern-ground';
 import { BentOver } from './bent-over';
 import { ClippingMarks } from './clipping-marks';
 import { MaskOver } from './mask-over';
@@ -90,12 +96,30 @@ export function BeginnerStage({
   const long = usePhotoStore((s) => photo.id in s.progress);
   const slow = useDelayed(computing);
   const compared = useComparing(photo.id) !== null;
-  const edit = useStageEdit(photo, {
+  useWatchedPattern(photo.id);
+  const pattern = useEditedPattern(photo.id)?.swatch ?? null;
+  const all = useStageEdit(photo, {
     lab: false,
     whole: true,
     masks: 'input',
     preview: selecting || compared,
   });
+  // While a pattern is changed, nothing but what is in it is there.
+  const edit = pattern
+    ? {
+        ...all,
+        pickable: all.pickable.filter(({ stepId }) =>
+          photo.steps.some(
+            (step) => step.id === stepId && inGroup(photo, step, pattern),
+          ),
+        ),
+      }
+    : all;
+  /** A press on what isn't on it. */
+  const pressPhoto = () =>
+    pattern
+      ? selectOne(photo.id, { kind: 'group', groupId: pattern })
+      : selectPhoto(photo.id);
   useNudgeKeys(photo, edit, !still && !selecting && !compared);
   const spots = useSpotsShown(photo.id);
   const stage = useStrokesStage(photo, edit.image);
@@ -104,7 +128,8 @@ export function BeginnerStage({
     still ? undefined : frames,
   );
   const bare = useMaskGround(photo);
-  const ground = framed ?? (still ? null : bare);
+  const repeated = usePatternGround(photo);
+  const ground = framed ?? (still ? null : (bare ?? repeated));
   const frame = edit.shownFrame;
   const look = useStageLook(photo, frame);
   const compare = useStageCompare(photo, frame);
@@ -205,7 +230,7 @@ export function BeginnerStage({
               <div
                 aria-hidden="true"
                 className="absolute inset-0"
-                onPointerDown={() => selectPhoto(photo.id)}
+                onPointerDown={pressPhoto}
               />
             )}
             {still || coming ? null : Tool ? (
@@ -232,7 +257,7 @@ export function BeginnerStage({
                   photo={photo}
                   edit={edit}
                   lab={false}
-                  onEmpty={() => selectPhoto(photo.id)}
+                  onEmpty={pressPhoto}
                 />
               </div>
             )}

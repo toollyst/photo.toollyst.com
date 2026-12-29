@@ -18,6 +18,7 @@ import { useSteady } from '../lib/use-steady';
 import { selectedLayer } from '../model/layer-values';
 import { BarTile, Swatch } from './glass';
 import { GradientBar } from './gradient-bar';
+import { PATTERN_KEYS, PatternPicker } from './pattern-picker';
 import { ValueLine } from './px-slider';
 
 /** The tool that drags a gradient on the photo. */
@@ -51,6 +52,7 @@ export const FILL_KEYS = [
   'fillFrom',
   'fillTo',
   'fillPoints',
+  ...PATTERN_KEYS,
 ] as const;
 
 const DOTS =
@@ -153,7 +155,7 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
   const none = values.fillStyle === 'solid' && color === 'transparent';
   const kind = none ? 'none' : String(values.fillStyle);
   const pick = (next: string) => {
-    // Which pattern, and how it is laid, are in the form's own group.
+    // How it is laid is in the form's own group.
     if (next === 'pattern') {
       setGroupsOpen(step.toolId.slice('layer:'.length), ['Fill'], true);
     }
@@ -195,6 +197,9 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
             className="ml-2"
           />
         </div>
+      ) : null}
+      {kind === 'pattern' ? (
+        <PatternPicker photo={photo} step={step} layer={layer} />
       ) : null}
       {GRADED.includes(kind) && values.fillGradientType !== 'noise' ? (
         <GradientBar photo={photo} where={{ stepId: step.id, of: 'fill' }} />

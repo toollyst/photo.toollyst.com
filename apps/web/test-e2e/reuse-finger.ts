@@ -126,4 +126,90 @@ export function reuseByFinger() {
       await fits(page, way);
     }
   });
+
+  test('a finger makes a pattern, changes it where it repeats and fills with it', async ({
+    page,
+  }) => {
+    const id = await withStar(page, '/ko');
+    const { on } = await hand(page);
+    const { column } = ui(page);
+    const bar = page.locator('[data-pattern-bar]');
+    await openValues(page);
+    await on(column.locator('[data-feature="make-pattern"]'));
+    await expect(page.locator('[data-pattern-ground]')).toBeVisible();
+    await fits(page, 'a pattern changed');
+    await expectFingerSized({ done: bar.getByRole('button') });
+    await on(bar.getByRole('button'));
+    await expect(bar).toBeHidden();
+    // Where it is found is said, over the values of a small screen for a while.
+    const said = page.locator('[data-slot="toast"]');
+    await on(said.locator('button'));
+    await expect(said).toHaveCount(0);
+    await call(page, 'select', { photoId: null, id, same: null });
+    await openValues(page);
+    await on(column.locator('[data-kind="pattern"]'));
+    const patterns = column.locator('[data-pattern]:visible');
+    await expect(patterns).toHaveCount(11);
+    await on(patterns.last());
+    await expect(column.locator('[data-edit-pattern]')).toBeVisible();
+    await fits(page, 'the patterns');
+    await expectFingerSized({ patterns });
+  });
+
+  test('in Korean every word of a blend and of things on a line stands in one line', async ({
+    page,
+  }) => {
+    const id = await withStar(page, '/ko');
+    const { column } = ui(page);
+    const second = await addLayer(page, 'layer:shape', {
+      shape: 'star',
+      fill: '#2040e0',
+      placement: { x: 0.7, y: 0.1, width: 0.1, height: 0.15, rotation: 0 },
+    });
+    const line = await addLayer(page, 'layer:path', {
+      path: [
+        {
+          closed: false,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 1 },
+          ],
+        },
+      ],
+      placement: { x: 0.1, y: 0.4, width: 0.8, height: 0.4, rotation: 0 },
+    });
+    const to = String(second.stepId);
+    await call(page, 'blend', {
+      photoId: null,
+      from: id,
+      to,
+      count: 4,
+      live: { spacing: 'steps', spine: String(line.stepId) },
+    });
+    await call(page, 'select', { photoId: null, id, same: null });
+    await openValues(page);
+    await expect(column.locator('[data-blend]')).toHaveCount(3);
+    for (const way of ['smooth', 'distance', 'steps']) {
+      await column.locator(`[data-way="${way}"]`).click();
+      await fits(page, way);
+    }
+    await column.locator('[data-blend="release"]').click();
+    await call(page, 'arrange', {
+      photoId: null,
+      ids: [id, to],
+      how: 'path',
+      within: null,
+      gap: null,
+      columns: null,
+      align: null,
+      radius: null,
+      start: null,
+      turn: null,
+      path: String(line.stepId),
+    });
+    await openValues(page);
+    await expect(column.locator('[data-off-path]')).toBeVisible();
+    await fits(page, 'things on a line');
+    await expectFingerSized({ off: column.locator('[data-off-path]') });
+  });
 }

@@ -316,4 +316,5 @@ export const history: Messages = {
   'Fix red eyes': '적목 고치기',
   'Take back an eye': '눈 하나 되돌리기',
   'Take back red eyes': '적목 모두 되돌리기',
+  'Done with pattern': '패턴 고치기 끝',
 };

@@ -33,6 +33,7 @@ export {
 // The photos: what is open, each photo's document and its results.
 export {
   areaBytes,
+  assetBlob,
   autoSync,
   type Bake,
   type BakeOutcome,
@@ -146,6 +147,7 @@ export {
   fillWithPictureFile,
   paintStroke,
   patchPhotoArea,
+  pickPicture,
   placePictureFile,
   placePictureFromPicker,
   placeText,
