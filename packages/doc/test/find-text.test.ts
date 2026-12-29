@@ -96,9 +96,14 @@ describe('checking spelling', () => {
     'it’s',
     "it's",
   ]);
+  const asked: string[] = [];
   const speller = {
-    correct: (word: string) => DICTIONARY.has(word.toLowerCase()),
-    suggest: (word: string) => (word === 'tody' ? ['today', 'toddy'] : []),
+    wrong: async (words: readonly string[], language: string) => {
+      asked.push(`${language}: ${words.join(' ')}`);
+      return words.map((word) => !DICTIONARY.has(word.toLowerCase()));
+    },
+    suggest: async (word: string) =>
+      word === 'tody' ? ['today', 'toddy'] : [],
   };
 
   it('splits words at what is not a letter, an apostrophe inside one', () => {
@@ -109,17 +114,26 @@ describe('checking spelling', () => {
     ]);
   });
 
-  it('finds the words spelled wrong and those said twice', () => {
+  it('takes no word from numbers, foreign letters or addresses', () => {
+    expect(
+      wordsOf('3D mp3 3개를 AI가 신규Open www.toollyst.com @me #sale 가을').map(
+        ({ word }) => word,
+      ),
+    ).toEqual(['AI', '신규', 'Open', '가을']);
+  });
+
+  it('finds the words spelled wrong and those said twice', async () => {
     const made = layered(EMPTY, 'layer:text', {
       values: { text: 'Big sale tody\nthe the NASA sael', position: 'free' },
     });
-    const found = checkSpelling(made.photo, speller);
+    const found = await checkSpelling(made.photo, speller);
     expect(found).toEqual([
       {
         stepId: made.id,
         start: 9,
         end: 13,
         word: 'tody',
+        language: 'en-us',
         suggestions: ['today', 'toddy'],
       },
       {
@@ -127,18 +141,45 @@ describe('checking spelling', () => {
         start: 17,
         end: 21,
         word: 'the',
+        language: 'en-us',
         suggestions: [''],
         repeated: true,
       },
-      { stepId: made.id, start: 27, end: 31, word: 'sael', suggestions: [] },
+      {
+        stepId: made.id,
+        start: 27,
+        end: 31,
+        word: 'sael',
+        language: 'en-us',
+        suggestions: [],
+      },
     ]);
     // Taught, and in capitals counted too.
-    expect(
-      checkSpelling(made.photo, speller, {
-        learned: ['Sael'],
-        ignoreUppercase: false,
-        repeated: false,
-      }).map(({ word }) => word),
-    ).toEqual(['tody', 'NASA']);
+    const other = await checkSpelling(made.photo, speller, {
+      learned: ['Sael'],
+      ignoreUppercase: false,
+      repeated: false,
+    });
+    expect(other.map(({ word }) => word)).toEqual(['tody', 'NASA']);
+  });
+
+  it('looks each word up once, in the language of its letters', async () => {
+    const made = layered(EMPTY, 'layer:text', {
+      values: { text: '가을 sale 가을 Осень 秋 φως sale', position: 'free' },
+    });
+    asked.length = 0;
+    const found = await checkSpelling(made.photo, speller, { language: 'de' });
+    expect(asked.sort()).toEqual([
+      'de: sale',
+      'el: φως',
+      'ko: 가을',
+      'ru: Осень',
+    ]);
+    expect(found.map(({ word, language }) => [word, language])).toEqual([
+      ['가을', 'ko'],
+      ['가을', 'ko'],
+      ['Осень', 'ru'],
+      ['φως', 'el'],
+    ]);
   });
 });

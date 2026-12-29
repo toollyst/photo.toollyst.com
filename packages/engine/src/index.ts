@@ -1171,12 +1171,6 @@ export {
   TEXT_POSITIONS,
 } from './layers/text/spec';
 export {
-  loadSpelling,
-  SPELLING_LANGUAGES,
-  type Spelling,
-  type SpellingLanguage,
-} from './layers/text/spelling';
-export {
   extrudedSides,
   FACE_SEAM,
   isThreeD,
@@ -1443,6 +1437,12 @@ export {
   splitPeople,
 } from './selection/people';
 export type { EdgePaintJob, EdgeShown } from './selection-worker/edging';
+export {
+  SPELLING_LANGUAGES,
+  type SpellingLanguage,
+  spellingLanguage,
+  spellingLanguageOf,
+} from './spell-worker/dictionaries';
 export { alignAffine } from './stack/align';
 export {
   AUTO_BLEND_METHODS,

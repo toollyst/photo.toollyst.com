@@ -71,6 +71,7 @@ import type {
   WorkerRequest,
 } from './protocol';
 import { Selections } from './selections';
+import { Speller } from './speller';
 import { SpotsView } from './spots-view';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
@@ -369,6 +370,15 @@ const luts = new LutReader(
     new Worker(new URL('../lut-worker/worker.ts', import.meta.url), {
       type: 'module',
       name: 'photo-luts',
+    }),
+);
+
+/** The spelling worker: words looked up in dictionaries. */
+const speller = new Speller(
+  () =>
+    new Worker(new URL('../spell-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-spelling',
     }),
 );
 
@@ -843,6 +853,9 @@ export const renderEngine = {
    */
   readLut: (file: Blob, options?: ReadLutOptions): Promise<ReadLut> =>
     luts.read(file, options),
+
+  /** Words looked up in a language's dictionary, and what a wrong one might be, in the spelling worker. */
+  spelling: speller,
 
   /**
    * How far a picture leans, by its clearest lines, or the perspective that

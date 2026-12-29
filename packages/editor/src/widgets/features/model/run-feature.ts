@@ -243,6 +243,7 @@ import {
   type Rect,
   type RepeatMode,
   type SnapGrid,
+  type SpellingLanguage,
   type Stroke,
   type SymbolismTool,
   type TabStop,
@@ -848,7 +849,7 @@ export type FeatureInputs = {
   };
   /** The words spelled wrong in `language` ("en-us" when none) come back; `learn` teaches some first. */
   'check-spelling':
-    | { language?: string; learn?: string[]; forget?: string[] }
+    | { language?: SpellingLanguage; learn?: string[]; forget?: string[] }
     | undefined;
   /** The case the letters go to (or only in `stepIds`); how many layers change. */
   'change-case': { to: TextCase; stepIds?: string[] };
@@ -1660,7 +1661,10 @@ const RUNNERS: Runners = {
   'check-spelling': ({ photo }, input) => {
     for (const word of input?.learn ?? []) learnWord(word);
     for (const word of input?.forget ?? []) forgetWord(word);
-    return checkPhotoSpelling(photo.id, { language: input?.language });
+    return checkPhotoSpelling(
+      photo.id,
+      input?.language ? { language: input.language } : {},
+    );
   },
   'change-case': ({ photo }, { to, stepIds }) =>
     changeTextCase(photo.id, to, stepIds),

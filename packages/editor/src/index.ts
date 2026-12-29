@@ -423,15 +423,17 @@ export {
 export {
   changeTextCase,
   checkPhotoSpelling,
-  dictionaryFor,
   findInPhoto,
   fontsInPhoto,
   forgetWord,
+  keepSpellingLanguage,
   learnedWords,
   learnWord,
+  photoSpeller,
   punctuateText,
   replaceFontIn,
   replaceInPhoto,
+  spellingLanguageHere,
 } from './features/find-text';
 export {
   putTrace,

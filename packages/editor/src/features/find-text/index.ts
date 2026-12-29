@@ -1,11 +1,13 @@
 export {
   checkPhotoSpelling,
-  dictionaryFor,
   findInPhoto,
   forgetWord,
+  keepSpellingLanguage,
   learnedWords,
   learnWord,
+  photoSpeller,
   replaceInPhoto,
+  spellingLanguageHere,
 } from './lib/find-text';
 export {
   changeTextCase,

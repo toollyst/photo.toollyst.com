@@ -583,8 +583,8 @@ export type StraightLines = {
 
 /** Check Spelling's dictionaries and the words the person taught them, on the device. */
 export type TextChecking = {
-  /** A language's dictionary ("en-us", "en-gb"), loaded the first time. */
-  spelling(language: string): Promise<Speller>;
+  /** Words looked up in a language's dictionary, loaded the first time. */
+  speller: Speller;
   learnedWords(): string[];
   learnWord(word: string): void;
   forgetWord(word: string): void;

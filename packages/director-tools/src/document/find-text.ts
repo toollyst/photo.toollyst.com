@@ -16,7 +16,7 @@ import {
   smartPunctuation,
   type TextPlace,
 } from '@photo/doc';
-import { SPELLING_LANGUAGES } from '@photo/engine';
+import { SPELLING_LANGUAGES, type SpellingLanguage } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, TextChecking } from './deps';
@@ -41,8 +41,8 @@ function shown(photo: PhotoDocument, place: TextPlace) {
 }
 
 const LANGUAGES = SPELLING_LANGUAGES.map((each) => each.value) as [
-  string,
-  ...string[],
+  SpellingLanguage,
+  ...SpellingLanguage[],
 ];
 
 export function findTextTools(deps: Editing & TextChecking): Tool[] {
@@ -52,7 +52,7 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
       name: 'find_text',
       title: 'Find and replace, check spelling',
       description:
-        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the `language` dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once). The Type menu: "case" changes the letters to `to` (Change Case), "punctuation" curls quotes and makes dashes, ellipses, fractions and one space after a full stop (Smart Punctuation), "fonts" lists the fonts the text is set in, "replace_font" sets text in font `find` in font `replace` (Find Font); all in `stepIds` when given.',
+        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once). The Type menu: "case" changes the letters to `to` (Change Case), "punctuation" curls quotes and makes dashes, ellipses, fractions and one space after a full stop (Smart Punctuation), "fonts" lists the fonts the text is set in, "replace_font" sets text in font `find` in font `replace` (Find Font); all in `stepIds` when given.',
       scope: 'read',
       readOnly: false,
       input: z.object({
@@ -82,7 +82,9 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
         language: z
           .enum(LANGUAGES)
           .nullable()
-          .describe('The dictionary: "en-us" when null.'),
+          .describe(
+            'The dictionary words in Latin letters are looked up in: "en-us" when null. Korean, Cyrillic and Greek words go to their own.',
+          ),
         words: z.array(z.string()).nullable(),
         to: z
           .enum(['upper', 'lower', 'title', 'sentence'])
@@ -123,8 +125,8 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
         }
         const { photo } = photoOf(deps, context, photoId);
         if (action === 'spelling') {
-          const speller = await deps.spelling(language ?? 'en-us');
-          const found = checkSpelling(photo.document, speller, {
+          const found = await checkSpelling(photo.document, deps.speller, {
+            language: language ?? 'en-us',
             learned: deps.learnedWords(),
           });
           return jsonResult({

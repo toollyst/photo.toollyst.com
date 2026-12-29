@@ -4,23 +4,31 @@ import {
   findText,
   type Misspelling,
   replaceText,
+  type Speller,
   type SpellingOptions,
   type TextPlace,
 } from '@photo/doc';
-import { loadSpelling } from '@photo/engine';
+import {
+  renderEngine,
+  SPELLING_LANGUAGES,
+  type SpellingLanguage,
+  spellingLanguage,
+  spellingLanguageOf,
+} from '@photo/engine';
 
-import { usePhotoStore } from '../../../entities/photo';
+import { layerFrame, usePhotoStore } from '../../../entities/photo';
 import { settings } from '../../../shared/platform';
 
 /*
  * Illustrator's Find and Replace and Check Spelling (Photoshop's Find and
  * Replace Text and Check Spelling) on a photo's text: found through every
  * text layer that shows and is not locked, replaced in one undo, checked
- * against a dictionary loaded from the CDN the first time (`loadSpelling`)
+ * against dictionaries looked up in a worker (`renderEngine.spelling`)
  * and the words the person taught it, kept on this device.
  */
 
 const LEARNED = 'toollyst:dictionary';
+const LANGUAGE = 'toollyst:spelling-language';
 /** The most words the person's own dictionary keeps. */
 const MOST_LEARNED = 5000;
 
@@ -41,14 +49,14 @@ export function replaceInPhoto(
   replacement: string,
   options: FindOptions & { stepIds?: string[] } = {},
 ): number {
-  const made = usePhotoStore
-    .getState()
-    .edit(photoId, (photo) => replaceText(photo, find, replacement, options));
+  const made = usePhotoStore.getState().edit(photoId, (photo) =>
+    replaceText(photo, find, replacement, {
+      ...options,
+      frame: layerFrame(photo),
+    }),
+  );
   return typeof made === 'number' ? made : 0;
 }
-
-/** A language's dictionary ("en-us", "en-gb"), loaded from the CDN the first time. */
-export const dictionaryFor = (language: string) => loadSpelling(language);
 
 /** The words the person taught the dictionary, on this device. */
 export function learnedWords(): string[] {
@@ -86,19 +94,54 @@ export function forgetWord(word: string) {
   keepLearned(learnedWords().filter((each) => each.toLowerCase() !== plain));
 }
 
+/** The dictionaries of this device, each loaded from the CDN the first time. */
+export const photoSpeller: Speller = renderEngine.spelling;
+
+/** What words are checked in on this device where their letters don't say. */
+export const spellingLanguageHere = (): SpellingLanguage => {
+  try {
+    const kept = settings().get(LANGUAGE);
+    if (kept) return spellingLanguage(kept);
+  } catch {
+    // As if none was kept.
+  }
+  const own = (globalThis.navigator?.languages ?? []).map((each) =>
+    each.toLowerCase(),
+  );
+  // The person's first language written in Latin letters: the others go by theirs.
+  for (const each of own) {
+    const known = SPELLING_LANGUAGES.find(
+      ({ value }) => value === each || value === each.split('-')[0],
+    );
+    if (known && spellingLanguageOf('a', known.value) === known.value) {
+      return known.value;
+    }
+  }
+  return 'en-us';
+};
+
+/** Keeps the language words are checked in. */
+export function keepSpellingLanguage(language: SpellingLanguage) {
+  try {
+    settings().set(LANGUAGE, language);
+  } catch {
+    // For this visit only.
+  }
+}
+
 /**
  * The words of a photo's text spelled wrong in `language` (and said twice
  * in a row), with what each might be; the dictionary loaded the first time.
  */
 export async function checkPhotoSpelling(
   photoId: string,
-  {
-    language = 'en-us',
-    ...options
-  }: Omit<SpellingOptions, 'learned'> & { language?: string } = {},
+  options: Omit<SpellingOptions, 'learned'> = {},
 ): Promise<Misspelling[]> {
-  const speller = await dictionaryFor(language);
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return [];
-  return checkSpelling(photo, speller, { ...options, learned: learnedWords() });
+  return checkSpelling(photo, photoSpeller, {
+    language: spellingLanguageHere(),
+    ...options,
+    learned: learnedWords(),
+  });
 }

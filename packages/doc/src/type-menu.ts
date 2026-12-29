@@ -1,9 +1,9 @@
-import type { TextRun } from '@photo/engine';
+import type { Size, TextRun } from '@photo/engine';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { isStepLocked } from './read';
-import { editText } from './text-style';
+import { atTheirSizes, editText } from './text-style';
 
 /*
  * Illustrator's Type menu on the words of a document: Change Case,
@@ -27,6 +27,13 @@ function textSteps(photo: PhotoDocument, stepIds?: readonly string[]) {
 /** Some letters replaced: from `start` to `end` (letters, code points), by `text`. */
 type Change = { start: number; end: number; text: string };
 
+export type SomeLetters = {
+  /** Only these letters of each text. */
+  range?: { start: number; end: number };
+  /** The photo's size: the letters are left as big as they were. */
+  frame?: Size;
+};
+
 /**
  * The changes made to each layer's text, from the last so the places
  * before stay. One edit; the result is how many layers changed. Null
@@ -36,12 +43,15 @@ function changeTexts(
   photo: PhotoDocument,
   stepIds: readonly string[] | undefined,
   label: string,
+  { range, frame }: SomeLetters,
   changesOf: (text: string) => Change[],
 ): Edit<number> | null {
   let now = photo;
   let count = 0;
   for (const step of textSteps(photo, stepIds)) {
-    const changes = changesOf(String(step.values.text ?? ''));
+    const changes = changesOf(String(step.values.text ?? '')).filter(
+      ({ start, end }) => !range || (start >= range.start && end <= range.end),
+    );
     if (!changes.length) continue;
     for (const { start, end, text } of [...changes].sort(
       (a, b) => b.start - a.start,
@@ -52,7 +62,11 @@ function changeTexts(
     count += 1;
   }
   if (!count) return null;
-  return { label, steps: now.steps, selection: photo.selection, result: count };
+  return atTheirSizes(
+    photo,
+    { label, steps: now.steps, selection: photo.selection, result: count },
+    frame,
+  );
 }
 
 /** Illustrator's Change Case: every letter, the first of each word, or of each sentence. */
@@ -93,8 +107,9 @@ export function changeCase(
   photo: PhotoDocument,
   to: TextCase,
   stepIds?: readonly string[],
+  some: SomeLetters = {},
 ): Edit<number> | null {
-  return changeTexts(photo, stepIds, 'Change case', (text) => {
+  return changeTexts(photo, stepIds, 'Change case', some, (text) => {
     const letters = Array.from(text);
     return cased(text, to).flatMap((letter, start) =>
       letter === letters[start]
@@ -214,8 +229,9 @@ export function smartPunctuation(
   photo: PhotoDocument,
   options: SmartPunctuation = {},
   stepIds?: readonly string[],
+  some: SomeLetters = {},
 ): Edit<number> | null {
-  return changeTexts(photo, stepIds, 'Smart punctuation', (text) =>
+  return changeTexts(photo, stepIds, 'Smart punctuation', some, (text) =>
     punctuated(text, options),
   );
 }
@@ -259,6 +275,7 @@ export function replaceFont(
   from: string,
   to: string,
   stepIds?: readonly string[],
+  frame?: Size,
 ): Edit<number> | null {
   if (!from || !to || from === to) return null;
   const changed = new Set<string>();
@@ -285,10 +302,14 @@ export function replaceFont(
     };
   });
   if (!changed.size) return null;
-  return {
-    label: 'Replace font',
-    steps,
-    selection: photo.selection,
-    result: changed.size,
-  };
+  return atTheirSizes(
+    photo,
+    {
+      label: 'Replace font',
+      steps,
+      selection: photo.selection,
+      result: changed.size,
+    },
+    frame,
+  );
 }

@@ -606,6 +606,7 @@ export {
   findText,
   type Misspelling,
   placesIn,
+  replacePlaces,
   replaceText,
   type Speller,
   type SpellingOptions,
@@ -1711,10 +1712,16 @@ export {
   styleLetters,
   styleParagraphs,
   styleText,
+  type TextSizes,
   type TextStyleKind,
   touchType,
   typeText,
 } from './text-style';
+export {
+  type StyleHere,
+  textStyleFrom,
+  textStyleHere,
+} from './text-style-here';
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export { isThingStep } from './thing-step';
 export {
@@ -1800,6 +1807,7 @@ export {
   punctuated,
   replaceFont,
   type SmartPunctuation,
+  type SomeLetters,
   smartPunctuation,
   type TextCase,
   type UsedFont,

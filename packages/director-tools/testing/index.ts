@@ -842,16 +842,19 @@ export function createMemoryWindow(
         ? ['Test 24mm f/2.8']
         : [],
     // A dictionary of a few words; what it is taught, kept for the visit.
-    spelling: async () => ({
-      correct: (word) =>
-        STAND_IN_WORDS.has(word.toLowerCase()) ||
-        learned.some((each) => each.toLowerCase() === word.toLowerCase()),
-      suggest: (word) =>
+    speller: {
+      wrong: async (words) =>
+        words.map(
+          (word) =>
+            !STAND_IN_WORDS.has(word.toLowerCase()) &&
+            !learned.some((each) => each.toLowerCase() === word.toLowerCase()),
+        ),
+      suggest: async (word) =>
         [...STAND_IN_WORDS].filter(
           (each) =>
             each.length === word.length && each[0] === word[0].toLowerCase(),
         ),
-    }),
+    },
     learnedWords: () => [...learned],
     learnWord(word) {
       learned.push(word);

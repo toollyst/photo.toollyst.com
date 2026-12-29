@@ -15,7 +15,7 @@ const CDN = 'https://cdn.jsdelivr.net';
 
 /**
  * Every CDN address the editor and the engine name (cdnConfig, and each
- * layer's own: ONNX Runtime, opentype.js, nspell and its dictionaries,
+ * layer's own: ONNX Runtime, opentype.js, Hunspell and its dictionaries,
  * Fontsource, hyphenation, lensfun …), read from their sources,
  * so the list here is never a copy (RT-100). A template's address is its
  * part before the first `${`.
