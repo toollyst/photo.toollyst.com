@@ -48,3 +48,15 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 - **창**(`widgets/export-photos`, 셸이 그림, `askExport(ids)`): 왼쪽은 방금 만든 진짜 파일(픽셀, 용량, 이름, 확대, 누르면 워터마크가 그 자리로), 오른쪽은 사전 설정(여럿을 켜면 저마다 자기 하위 폴더; 켠 채로 고칠 수 있음), 어디에(이미 있는 파일이 몇 개인지와 새 이름·바꾸기·건너뛰기), 설정. 내보내는 일(`model/export.ts`의 `exportFiles`)은 창이 닫힌 뒤에도 이어지고 한 장씩 만들어 쓰고 놓으므로 장수가 늘어도 메모리가 늘지 않습니다. 안 된 사진은 이름과 까닭을 말하고 "다시 하기"가 그것만 같은 번호로 합니다. 멈추면 다 쓴 파일만 남습니다.
 - **들어가는 길**: 홈의 사진 메뉴와 고른 것의 막대, 편집기의 내보내기(더 많은 설정…, 지난번처럼(`exportAgain`)), 둘 다 ⇧⌘E. 편집기의 빠른 칸은 오래 걸리면 지금 하는 일을 말하고 취소할 수 있습니다(파일만 만들지 않음).
 - 시험: `packages/doc/test/export-settings.test.ts`, `packages/engine/test/codecs/avif-file.test.ts`, `packages/editor/test/features/file-info.test.ts`, 플랫폼 계약 `save-folders`, E2E `export-dialog*.spec.ts`·`engine/export-photos.spec.ts`·`engine/export-formats.spec.ts`, desktop `export-folder.spec.ts`, 재는 스펙 `bench/export-photos.spec.ts`.
+
+## 인쇄와 책
+
+**사진을 쪽으로**(S-46, 라이트룸의 Print·Book·Slideshow·Web과 전후 한 장): 고른 사진 여러 장이 한 창에서 인쇄, 책, 슬라이드쇼, 웹 갤러리, 전과 후가 됩니다. 창에 보이는 것이 만들어지는 파일입니다.
+
+- **셈**(`doc`): `print.ts`·`book.ts`·`slideshow.ts`·`before-after.ts`가 쪽마다 빈 쪽 위의 엔진 레이어를 만들고 `web-gallery.ts`는 파일의 글을 만듭니다. 인쇄의 배치 `all`은 모든 사진을 한 쪽에 가장 크게 놓는 격자를 장수에서 찾습니다(콘택트 시트). 책은 재단 여백(`bleed`)·묶는 쪽(`binding`)·안전선(`safe`)·한 쪽의 배치(`chosen`: 펼침은 한 자리)·표지 따로(`coverApart`)를 갖고, PDF의 쪽에 TrimBox·BleedBox를 적습니다. 전과 후는 `statePicture`가 지금 캔버스 위에 만든 처음 그림을 지금 그림 옆에 놓으므로 자르고 돌린 사진도 같은 자리입니다.
+- **그리기**(`features/print-photos`): `PageMaker`가 쪽을 하나씩 그립니다. 사진은 열지 않고 닫힌 작업에서 바로 읽으며(`photoOf`), 놓일 크기로 줄인 것만 쥐고 뒤에 쓰지 않으면 놓습니다. 파일은 완성된 픽셀에서 한 번만 압축됩니다. 슬라이드는 비트맵으로 비디오에 들어갑니다.
+- **창**(`widgets/export-photos`의 `pages-dialog.tsx`, 셸이 그림, `askPages(ids, kind?)`): 종류마다의 정의는 `model/page-kinds.ts`의 `kindOf` 하나입니다(이름, 값, 틀, 쪽, 파일). 새 종류는 거기와 창의 보기·설정 한 줄씩입니다. 왼쪽은 쪽(사진을 끌거나 ⌥방향키로 자리를 바꿈), 슬라이드쇼의 재생(음악, 전체 화면), 진짜로 넘어가는 갤러리이고, 오른쪽은 틀과 설정입니다. 만든 설정은 다음에도 그대로이고(`toollyst:page-last`), 내 틀은 이 기기에 둡니다(`toollyst:page-templates`). 책의 글이 안전선을 넘거나 인쇄가 150 ppi보다 거칠면 미리 말합니다.
+- **인쇄**(플랫폼의 `Printer`): 쪽마다 그림 하나를 종이와 같은 크기의 `@page`에 놓고 시스템의 인쇄 창을 엽니다. 여백은 우리 쪽에만 있습니다. desktop의 main은 종이 크기를 Electron에 직접 말합니다(`electron/print.ts`: 말하지 않으면 A4).
+- **저장**: 여러 파일(갤러리, 표지 따로인 책, 쪽마다 JPEG)은 고른 폴더 안의 새 폴더에, 폴더를 고를 수 없으면 ZIP으로. 만드는 일은 창이 닫힌 뒤에 이어지고 멈출 수 있으며, 못 읽은 사진은 이름과 까닭을 말합니다.
+- **들어가는 길**: 홈의 사진 메뉴와 편집기의 ⋯, 둘 다 ⌘P. 에이전트는 `print_photos`·`book_photos`·`slideshow_photos`·`web_gallery`·`before_after`.
+- 시험: `packages/doc/test/{print,book,before-after,web-gallery,slideshow}.test.ts`, `packages/engine/test/pdf/pdf.test.ts`, 플랫폼 계약 `save-folders`, E2E `pages-dialog*.spec.ts`·`engine/{print,slideshow,web-gallery}.spec.ts`, desktop `print.spec.ts`, 재는 스펙 `bench/pages.spec.ts`.
