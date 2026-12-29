@@ -1,5 +1,3 @@
-import { placementLinear } from '../../core/placement';
-import type { Placement } from '../../core/types';
 import type { PropsOf } from '../../schema';
 import { setFont } from './layout';
 import type { TextPlan } from './plan';
@@ -7,8 +5,7 @@ import type { text } from './spec';
 
 /*
  * Worker only. Drawing a text plan, the same in both engines (`render.ts`
- * on a canvas, `gpu.ts` as coverage): each line or piece from its place,
- * and the plan's units to the image's.
+ * on a canvas, `gpu.ts` as coverage): each line or piece from its place.
  */
 
 export type Props = PropsOf<typeof text.props>;
@@ -63,21 +60,4 @@ export function eachText(
     style(rule.s);
     bar(rule.x, rule.y, rule.width, rule.height);
   }
-}
-
-/** From the plan's units to the image's: the box's mirror, slant and turn. */
-export function planToImage(plan: TextPlan, props: Props) {
-  const [a, b, c, d] =
-    props.position === 'free'
-      ? placementLinear(props.placement as Placement)
-      : [
-          Math.cos(plan.angle),
-          Math.sin(plan.angle),
-          -Math.sin(plan.angle),
-          Math.cos(plan.angle),
-        ];
-  return (x: number, y: number): [number, number] => [
-    plan.cx + a * x + c * y,
-    plan.cy + b * x + d * y,
-  ];
 }

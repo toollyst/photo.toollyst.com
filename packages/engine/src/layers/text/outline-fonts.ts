@@ -7,10 +7,12 @@ import { hasTextEffects, withTextEffects } from './effects';
 import {
   drawsItalics,
   ensureFont,
+  fontsCame,
   googleFamily,
   type HeldFont,
   heldFont,
   heldFontBytes,
+  knowFont,
   readableFont,
   weightFor,
 } from './fonts';
@@ -23,9 +25,11 @@ import {
   type OutlineFace,
   type OutlineFont,
   type OutlineProblem,
+  settersOf,
   type TextOutline,
   textOutline,
 } from './outline';
+import type { Measurer } from './plan';
 import { fontKey, fontsOf, isRich, richText } from './rich';
 import { textFeatures } from './shape';
 import { fontAxesOf } from './variable';
@@ -282,6 +286,7 @@ export async function outlineFaces(
   }
   const family = googleFamily(font);
   if (!family) return null;
+  await knowFont(font);
   const w = weightFor(family, Number(weight) || 400);
   try {
     const [lib, rules] = await Promise.all([
@@ -408,6 +413,51 @@ export async function featuredOutline(
   return isOutlineProblem(outline)
     ? null
     : withTextEffects(outline, props, image);
+}
+
+type Faces = NonNullable<Awaited<ReturnType<typeof facesOfText>>>;
+/** The files of the texts measured last, by their fonts and letters; null while they load, or when they can't. */
+const facesHere = new Map<string, Faces | null>();
+const MOST_TEXTS = 40;
+
+/**
+ * What text with OpenType features (or axes) measures by, on this thread,
+ * as the worker draws it; null for text without, and until its fonts'
+ * files are here (`onFonts` says when).
+ */
+export function featuredMeasurer(
+  props: Record<string, unknown>,
+): Measurer | null {
+  if (!hasFeatures(props)) return null;
+  const key = fontsOf(props)
+    .map(
+      (font) =>
+        `${fontKey(font.props)}|${[...new Set(font.text)].sort().join('')}`,
+    )
+    .join('\n');
+  const found = facesHere.get(key);
+  if (found) {
+    return settersOf(
+      props,
+      found.faces,
+      canvasMeasurer(props) ?? undefined,
+      found.facesOf,
+    )(props).measurer;
+  }
+  if (found === undefined) {
+    if (facesHere.size >= MOST_TEXTS) facesHere.clear();
+    facesHere.set(key, null);
+    void facesOfText(props, true).then((faces) => {
+      if (!faces) {
+        // Tried again once something else came.
+        facesHere.delete(key);
+        return;
+      }
+      facesHere.set(key, faces);
+      fontsCame();
+    });
+  }
+  return null;
 }
 
 /**

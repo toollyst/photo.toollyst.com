@@ -40,8 +40,14 @@ import {
 } from './layout';
 import type { TextOutline } from './outline';
 import { featuredOutline, hasFeatures } from './outline-fonts';
-import { type PlannedLine, planText, type TextPlan, warpPoint } from './plan';
-import { type Drawn, eachText, type Props, planToImage } from './plan-draw';
+import {
+  type PlannedLine,
+  planText,
+  planToImage,
+  type TextPlan,
+  warpPoint,
+} from './plan';
+import { type Drawn, eachText, type Props } from './plan-draw';
 import { fontsOf } from './rich';
 import type { text } from './spec';
 import { textBox } from './vector';

@@ -29,13 +29,14 @@ export const SCRIPT_PACKAGES = [
 /**
  * What the window fetches from the CDN besides those packages' own files:
  * data, each checked against its SHA-256 where it is read (dictionaries,
- * hyphenation patterns, lens profiles), fonts'
+ * hyphenation patterns, lens profiles, the list of Google's fonts), fonts'
  * outlines from Fontsource, and our own images.
  */
 export const CONNECT_PATHS = [
   `${CDN}/npm/dictionary-en@4.0.0/`,
   `${CDN}/npm/dictionary-en-gb@3.0.0/`,
   `${CDN}/npm/@fontsource/`,
+  `${CDN}/npm/google-font-metadata@6.0.8/data/`,
   `${CDN}/gh/hyphenation/tex-hyphen@5684c0f51c0b81133db2efbe60a408b4155a3ff5/`,
   `${CDN}/gh/lensfun/lensfun@b98997f7f1c020d0fac3136c2abbf06126385971/`,
   `${CDN}/gh/toollyst/`,

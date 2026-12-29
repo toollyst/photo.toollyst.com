@@ -4,7 +4,12 @@ import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
 import { isDeviceFont } from './device-faces';
 import { readableFont } from './fonts';
-import { contextMeasurer, type setFont, textLines } from './layout';
+import {
+  contextMeasurer,
+  measuringContext,
+  type setFont,
+  textLines,
+} from './layout';
 import {
   type Linear,
   type Measurer,
@@ -159,8 +164,6 @@ function fontMeasurer(
   });
 }
 
-let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
-
 /**
  * Measures as the worker draws: a canvas set to the layer's font (load it
  * first, `ensureFont`), so line breaks, kerning and alignment come out the
@@ -169,10 +172,10 @@ let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
 export function canvasMeasurer(
   props: Record<string, unknown>,
 ): (Measurer & { baseline: (px: number) => number | null }) | null {
-  if (typeof OffscreenCanvas === 'undefined') return null;
-  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
-  if (!measuring) return null;
-  return contextMeasurer(measuring, props as Parameters<typeof setFont>[1]);
+  const context = measuringContext();
+  return (
+    context && contextMeasurer(context, props as Parameters<typeof setFont>[1])
+  );
 }
 
 /**
@@ -271,25 +274,23 @@ export function textOutline(
   return layoutOutline(props, image, faces, measure, facesOf);
 }
 
+type Setter = {
+  faces: OutlineFace[];
+  features: ReturnType<typeof textFeatures>;
+  measurer: Measurer;
+};
+
 /**
- * As `textOutline`, for any one block of text whose files are read: its
- * box may be mirrored or slanted too, for whoever draws the outlines in
- * the box itself (the worker). Text with styled ranges reads each style's
- * letters from `facesOf` its values (`faces` for the layer's own).
+ * How each style's letters are set, by its values: with features on by the
+ * font's own tables, else as `measure` (a canvas) measures them, else by the
+ * files' advances.
  */
-export function layoutOutline(
+export function settersOf(
   props: Record<string, unknown>,
-  image: Size,
   faces: OutlineFace[],
   measure?: Measurer,
   facesOf?: (style: Record<string, unknown>) => OutlineFace[] | null,
-): TextOutline | OutlineProblem {
-  if (!faces.length) return { problem: 'not-outlinable' };
-  type Setter = {
-    faces: OutlineFace[];
-    features: ReturnType<typeof textFeatures>;
-    measurer: Measurer;
-  };
+): (style: Record<string, unknown>) => Setter {
   const setters = new Map<Record<string, unknown>, Setter>();
   /** How a style's letters are set: its files, its features, its measures. */
   const setterOf = (style: Record<string, unknown>): Setter => {
@@ -322,6 +323,24 @@ export function layoutOutline(
     setters.set(style, found);
     return found;
   };
+  return setterOf;
+}
+
+/**
+ * As `textOutline`, for any one block of text whose files are read: its
+ * box may be mirrored or slanted too, for whoever draws the outlines in
+ * the box itself (the worker). Text with styled ranges reads each style's
+ * letters from `facesOf` its values (`faces` for the layer's own).
+ */
+export function layoutOutline(
+  props: Record<string, unknown>,
+  image: Size,
+  faces: OutlineFace[],
+  measure?: Measurer,
+  facesOf?: (style: Record<string, unknown>) => OutlineFace[] | null,
+): TextOutline | OutlineProblem {
+  if (!faces.length) return { problem: 'not-outlinable' };
+  const setterOf = settersOf(props, faces, measure, facesOf);
   const layer = setterOf(props);
   const plan = planText(props, image, layer.measurer);
   if (!plan) return { problem: 'not-outlinable' };

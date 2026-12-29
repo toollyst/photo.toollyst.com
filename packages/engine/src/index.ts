@@ -1119,19 +1119,35 @@ export {
   type StrokeStyle,
   styleValues,
 } from './layers/style';
-export { textBlock, wrappedTextFit } from './layers/text/boxes';
+export {
+  boxKeepingSize,
+  flowedTextFit,
+  type PiecedTextFit,
+  pathTextFit,
+  textBlock,
+  textLetters,
+  wrappedTextFit,
+} from './layers/text/boxes';
 export { isFlowed } from './layers/text/flow';
+export type { FontFamily, FontKind } from './layers/text/font-directory';
 export {
   ensureFont,
   FILE_FONT,
   fileFontAsset,
+  fontEpoch,
+  GOOGLE_FONT,
   GOOGLE_FONTS,
+  googleFamilies,
   hasItalics,
+  knowFont,
   LOCAL_FONT,
   localFontName,
+  onFonts,
   readFontFilesWith,
+  weightsOf,
 } from './layers/text/fonts';
 export { fontFamilyOf } from './layers/text/layout';
+export type { TextLetters } from './layers/text/letters';
 export {
   isOutlinable,
   isOutlineProblem,
@@ -1147,13 +1163,7 @@ export {
   outlineText,
   readFontFile,
 } from './layers/text/outline-fonts';
-export {
-  flowedTextFit,
-  type PiecedTextFit,
-  pathTextFit,
-  planText,
-  type TextPlan,
-} from './layers/text/plan';
+export { planText, type TextPlan } from './layers/text/plan';
 export { glyphAlternates } from './layers/text/shape';
 export {
   TEXT_FONTS,

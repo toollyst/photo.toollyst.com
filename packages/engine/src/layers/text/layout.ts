@@ -2,6 +2,7 @@ import type { Placement, Size } from '../../core/types';
 import {
   drawsItalics,
   ensureFont,
+  fontEpoch,
   googleFamily,
   googleStack,
   heldFamily,
@@ -93,11 +94,58 @@ export function setFont(
   }
 }
 
+let measuring: OffscreenCanvasRenderingContext2D | null = null;
+let measuringEpoch = -1;
+
+/**
+ * The canvas this thread measures with; null where there is none (tests).
+ * Another once a font came: one set to it before may go on with its stand-in.
+ */
+export function measuringContext(): OffscreenCanvasRenderingContext2D | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  if (!measuring || measuringEpoch !== fontEpoch()) {
+    measuring = new OffscreenCanvas(1, 1).getContext('2d');
+    measuringEpoch = fontEpoch();
+  }
+  return measuring;
+}
+
 /** Which measurer last set each context's font, and at what size. */
 const fontSetBy = new WeakMap<
   OffscreenCanvasRenderingContext2D,
   { by: object; px: number }
 >();
+
+/** So many widths are kept before they are let go of together. */
+const MOST_WIDTHS = 60_000;
+/** Among them, how far a line's top is from its baseline: no text is called so. */
+const BASELINE = '\0baseline';
+const widths = {
+  epoch: 0,
+  /** How often they were. */
+  since: 0,
+  count: 0,
+  by: new Map<string, Map<string, number>>(),
+};
+
+/**
+ * The widths measured in one setting of a font, kept: a long text is
+ * measured again at each letter typed, all but a line of it the same.
+ */
+function widthsOf(setting: string): Map<string, number> {
+  if (widths.epoch !== fontEpoch() || widths.count > MOST_WIDTHS) {
+    widths.by.clear();
+    widths.count = 0;
+    widths.since += 1;
+    widths.epoch = fontEpoch();
+  }
+  let found = widths.by.get(setting);
+  if (!found) {
+    found = new Map();
+    widths.by.set(setting, found);
+  }
+  return found;
+}
 
 type ContextMeasurer = ((px: number) => Measures) & {
   baseline: (px: number) => number | null;
@@ -125,15 +173,51 @@ export function contextMeasurer(
     }
     return context;
   };
-  const measurer = (px: number): Measures => ({
-    measureText: (text) => at(px).measureText(text),
-  });
+  const settings = new Map<number, string>();
+  const settingAt = (px: number) => {
+    let setting = settings.get(px);
+    if (setting === undefined) {
+      setting = [
+        fontOf(props, px),
+        props.letterSpacing ?? 0,
+        props.smallCaps ?? 'off',
+      ].join('|');
+      settings.set(px, setting);
+    }
+    return setting;
+  };
+  const measurer = (px: number): Measures => {
+    const setting = settingAt(px);
+    let known = widthsOf(setting);
+    let since = widths.since;
+    return {
+      measureText(text) {
+        if (widths.since !== since || widths.epoch !== fontEpoch()) {
+          known = widthsOf(setting);
+          since = widths.since;
+        }
+        let width = known.get(text);
+        if (width === undefined) {
+          width = at(px).measureText(text).width;
+          known.set(text, width);
+          widths.count += 1;
+        }
+        return { width };
+      },
+    };
+  };
   const styles = new Map<object, ContextMeasurer>();
   return Object.assign(measurer, {
     baseline(px: number) {
-      const offset = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
-        'H',
-      ).alphabeticBaseline;
+      // Asked for each line of a text: kept as the widths are.
+      const known = widthsOf(settingAt(px));
+      let offset = known.get(BASELINE);
+      if (offset === undefined) {
+        offset = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
+          'H',
+        ).alphabeticBaseline;
+        known.set(BASELINE, offset);
+      }
       return Number.isFinite(offset) ? -offset : null;
     },
     inkTop(text: string, px: number) {
@@ -415,7 +499,6 @@ export function framedSize(
 }
 
 const REFERENCE_PX = 100;
-let measurer: OffscreenCanvasRenderingContext2D | null | undefined;
 
 /**
  * Width / height of the text as drawn in its box, or 0 when there is nothing
@@ -428,11 +511,11 @@ export function textAspect(props: Record<string, unknown>): number {
   void ensureFont(style.font, style.weight, lines.join(''), style.italic);
   // Wrapped text, and text on a path, take the box as it is drawn: any shape.
   if (props.fit === 'wrap' || isOnPath(props)) return 0;
-  if (!lines.length || typeof OffscreenCanvas === 'undefined') return 0;
-  measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!lines.length) return 0;
+  const measurer = measuringContext();
   if (!measurer) return 0;
-  setFont(measurer, style, REFERENCE_PX);
-  const size = framedSize(measurer, style, lines, REFERENCE_PX);
+  const measures = contextMeasurer(measurer, style)(REFERENCE_PX);
+  const size = framedSize(measures, style, lines, REFERENCE_PX);
   return size.height > 0 ? size.width / size.height : 0;
 }
 
@@ -459,18 +542,17 @@ export function wrappedTextFit(
   }
   const style = props as TextStyle;
   const lines = textLines(style);
-  if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;
-  measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!lines.length) return null;
+  const measurer = measuringContext();
   if (!measurer) return null;
   const placement = props.placement as Placement;
   const px = (Math.min(image.width, image.height) * Number(props.size)) / 100;
-  setFont(measurer, style, px);
   const pad = style.background === 'transparent' ? 0 : px * BOX_PAD;
   const vertical = isVertical(style);
   const boxWidth = placement.width * image.width;
   const boxHeight = placement.height * image.height;
   const width = (vertical ? boxHeight : boxWidth) - pad * 2;
-  const along = flowMeasures(measurer, style, px);
+  const along = flowMeasures(contextMeasurer(measurer, style)(px), style, px);
   const broken = lines.some((line) =>
     line
       .split(/\s+/)
@@ -497,16 +579,16 @@ export function anchoredBox(
 ): Placement | null {
   const style = props as TextStyle;
   const lines = textLines(style);
-  if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;
+  if (!lines.length) return null;
   if (props.repeat === true || props.position === 'free') return null;
-  measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
+  const measurer = measuringContext();
   if (!measurer) return null;
   const { width, height } = image;
   const short = Math.min(width, height);
   const px = (short * Number(props.size)) / 100;
-  setFont(measurer, style, REFERENCE_PX);
   const scale = px / REFERENCE_PX;
-  const measured = blockOf(measurer, style, lines, REFERENCE_PX);
+  const measures = contextMeasurer(measurer, style)(REFERENCE_PX);
+  const measured = blockOf(measures, style, lines, REFERENCE_PX);
   const block = {
     width: measured.width * scale,
     height: measured.height * scale,

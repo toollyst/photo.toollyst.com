@@ -1,6 +1,7 @@
 import { envelopeMap, meshCorners } from '../../core/envelope';
 import { placementBox } from '../../core/geometry';
 import { walkPath } from '../../core/path-walk';
+import { placementLinear } from '../../core/placement';
 import type { Placement, Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
@@ -13,14 +14,12 @@ import {
   inFirstFrame,
   isFlowed,
 } from './flow';
-import { ensureHyphenation } from './hyphenation';
 import {
   acrossOf,
   BOX_PAD,
   blockOf,
   blockSize,
   columnParts,
-  contextMeasurer,
   flowMeasures,
   framedSize,
   isOnPath,
@@ -37,6 +36,8 @@ import {
   type LineRoom,
   layoutRich,
   type RichLayout,
+  type RichLine,
+  type RichPiece,
   type RichText,
   richText,
   styleMeasures,
@@ -88,7 +89,36 @@ export type PlannedRule = {
   s: number;
 };
 
+/** Some letters of one style on a row, `at` so far along it. */
+export type RowPart = Pick<
+  RichPiece,
+  'text' | 'at' | 'width' | 'tracking' | 'squeeze' | 'hyphen' | 'tab'
+> & { s?: number };
+
+/**
+ * One line of letters (a column, a letter on a path) as it stands: what a
+ * caret needs, and nothing the drawing does. `m` takes how far along it and
+ * how far down to the plan's units, from (x, y).
+ */
+export type PlannedRow = {
+  parts: RowPart[];
+  x: number;
+  y: number;
+  m: Linear;
+  /** How far its letters reach above y and below it. */
+  up: number;
+  down: number;
+  /** How far along the column it is in it starts. */
+  lead: number;
+  /** It starts a paragraph. */
+  first: boolean;
+  /** Left out: past the path's end, or with no box left. */
+  hidden?: true;
+};
+
 export type TextPlan = {
+  /** Where each row of letters is, in the order they are read. */
+  rows: PlannedRow[];
   /** The text is set around (cx, cy), turned by `angle` (radians). */
   cx: number;
   cy: number;
@@ -327,6 +357,17 @@ type PathRun = {
   nudge?: number;
 };
 
+const NO_ROW: PlannedRow = {
+  parts: [],
+  x: 0,
+  y: 0,
+  m: [1, 0, 0, 1],
+  up: 0,
+  down: 0,
+  lead: 0,
+  first: false,
+};
+
 /** Text set along its path, one letter at a time, in its box. */
 function planOnPath(
   props: Props,
@@ -364,7 +405,8 @@ function planOnPath(
           (size * Number(style.props.letterSpacing ?? 0) * style.stretch) / 100,
         shift: px * style.rise,
         linear: style.linear,
-        ...(style.turn ? { turn: style.turn, size } : {}),
+        size,
+        ...(style.turn ? { turn: style.turn } : {}),
         ...(style.nudge ? { nudge: px * style.nudge } : {}),
       };
     });
@@ -431,16 +473,32 @@ function planOnPath(
     middle = { x, y };
   }
   const pieces: PlannedPiece[] = [];
+  const rows: PlannedRow[] = [];
   let hidden = 0;
   for (const { char, width, run, mid: along } of letters) {
     const mid = start + along;
-    if (/\s/.test(char)) continue;
+    const blank = /\s/.test(char);
+    const parts = [{ text: char, at: 0, width: width + run.spacing, s: run.s }];
     // A letter whose middle is off the path is not drawn.
     if (mid < from - 1e-6 || mid > end + 1e-6) {
-      hidden += 1;
+      if (!blank) hidden += 1;
+      rows.push({ ...NO_ROW, parts, hidden: true });
       continue;
     }
     const point = at(mid);
+    const size = run.size ?? px;
+    const cos = Math.cos(point.angle);
+    const sin = Math.sin(point.angle);
+    rows.push({
+      ...NO_ROW,
+      parts,
+      x: point.x - (cos * width) / 2 + sin * run.shift,
+      y: point.y - (sin * width) / 2 - cos * run.shift,
+      m: [cos, sin, -sin, cos],
+      up: size * 0.8,
+      down: size * 0.2,
+    });
+    if (blank) continue;
     let away: { x: number; y: number } | null = null;
     if (middle) {
       const dx = point.x - middle.x;
@@ -485,6 +543,7 @@ function planOnPath(
     },
     warp: null,
     hidden,
+    rows,
     ...(rich ? { styles: plannedStyles(rich, px) } : {}),
   };
 }
@@ -547,11 +606,12 @@ function finish(
     angle: number;
     px: number;
     align: TextPlan['align'];
-    lines: string[];
+    lines: PlainLine[];
     rect: Rect;
   },
 ): TextPlan {
-  const { px, align, lines, rect } = plan;
+  const { px, align, rect } = plan;
+  const lines = plan.lines.map(({ text }) => text);
   const vertical = isVertical(props);
   const background = backgroundOf(props, rect, px);
   const block = background
@@ -591,6 +651,79 @@ function finish(
     block,
     warp: warpOf(props, block),
     hidden: 0,
+    rows: plainRows(props, measure(px), plan.lines, { px, align, rect }),
+  };
+}
+
+/** A plain line, and whether it starts a paragraph. */
+type PlainLine = { text: string; first: boolean };
+
+const paragraphs = (lines: string[]): PlainLine[] =>
+  lines.map((text) => ({ text, first: true }));
+
+/** Plain lines or columns in `rect` as rows, each lined up in it by `align`. */
+function plainRows(
+  props: Props,
+  measures: Measures,
+  lines: PlainLine[],
+  { px, align, rect }: { px: number; align: TextPlan['align']; rect: Rect },
+): PlannedRow[] {
+  const vertical = isVertical(props);
+  const along = flowMeasures(measures, props as Style, px);
+  const room = vertical ? rect.height : rect.width;
+  const step = px * lineHeightOf(props as Style);
+  return lines.map(({ text, first }, index) => {
+    const { width } = along.measureText(text);
+    const lead =
+      align === 'left'
+        ? 0
+        : align === 'right'
+          ? room - width
+          : (room - width) / 2;
+    return {
+      parts: text ? [{ text, at: 0, width }] : [],
+      ...(vertical
+        ? {
+            x: rect.x + rect.width - px / 2 - index * step,
+            y: rect.y + lead,
+            m: SIDEWAYS,
+            up: px / 2,
+            down: px / 2,
+          }
+        : {
+            x: rect.x + lead,
+            y: rect.y + index * step,
+            m: UPRIGHT,
+            up: 0,
+            down: px,
+          }),
+      lead,
+      first,
+    };
+  });
+}
+
+/** A line of styled letters as a row of the block whose rect is `rect`. */
+function richRow(line: RichLine, rect: Rect, vertical: boolean): PlannedRow {
+  return {
+    parts: line.pieces.map(({ style, ...piece }) => ({ ...piece, s: style })),
+    ...(vertical
+      ? {
+          x: rect.x + rect.width - line.across,
+          y: rect.y + line.start,
+          m: SIDEWAYS,
+          up: line.size / 2,
+          down: line.size / 2,
+        }
+      : {
+          x: rect.x + line.start,
+          y: rect.y + line.across,
+          m: UPRIGHT,
+          up: line.rise,
+          down: line.size - line.rise,
+        }),
+    lead: line.start,
+    first: line.first,
   };
 }
 
@@ -880,6 +1013,7 @@ function planRich(
     block,
     warp: warpOf(props, block),
     hidden: 0,
+    rows: layout.lines.map((line) => richRow(line, rect, vertical)),
     styles: plannedStyles(rich, px),
     rules,
     broken: layout.broken,
@@ -1079,10 +1213,15 @@ function planFlowed(
   );
   const pieces: PlannedPiece[] = [];
   const rules: PlannedRule[] = [];
+  const rows: PlannedRow[] = [];
   let hidden = 0;
   layout.lines.forEach((line, index) => {
     const slot = slots[index];
     if (!slot) {
+      rows.push({
+        ...richRow(line, { x: 0, y: 0, width: 0, height: 0 }, vertical),
+        hidden: true,
+      });
       hidden += line.pieces.reduce(
         (sum, piece) =>
           // A hyphen a word broke with is no letter of the text.
@@ -1095,29 +1234,37 @@ function planFlowed(
     }
     // A column: its right edge across the frame, its letters down from
     // where the slot starts.
+    const placed = { ...line, across: vertical ? line.size / 2 : line.rise };
+    const rect = vertical
+      ? {
+          x: -(slot.top + (down.get(slot) ?? 0)),
+          y: slot.x + layout.offset,
+          width: 0,
+          height: 0,
+        }
+      : {
+          x: slot.x + layout.offset,
+          y: slot.top + (down.get(slot) ?? 0),
+          width: slot.width,
+          height: 0,
+        };
     const own = richPieces(
       rich,
       props,
-      {
-        ...layout,
-        lines: [{ ...line, across: vertical ? line.size / 2 : line.rise }],
-      },
-      vertical
-        ? {
-            x: -(slot.top + (down.get(slot) ?? 0)),
-            y: slot.x + layout.offset,
-            width: 0,
-            height: 0,
-          }
-        : {
-            x: slot.x + layout.offset,
-            y: slot.top + (down.get(slot) ?? 0),
-            width: slot.width,
-            height: 0,
-          },
+      { ...layout, lines: [placed] },
+      rect,
       px,
       measure,
     );
+    const row = richRow(placed, rect, vertical);
+    const to = inFirstFrame(frames, slot.frame, row.x, row.y, first);
+    rows.push({
+      ...row,
+      x: to.x,
+      y: to.y,
+      m: to.turn ? compose(turnOf(to.turn), row.m) : row.m,
+      lead: line.start + layout.offset,
+    });
     for (const piece of own.pieces) {
       const at = inFirstFrame(frames, slot.frame, piece.x, piece.y, first);
       pieces.push({
@@ -1153,6 +1300,7 @@ function planFlowed(
     block,
     warp: null,
     hidden,
+    rows,
     styles: plannedStyles(rich, px),
     rules,
     broken: layout.broken,
@@ -1202,8 +1350,18 @@ export function planText(
       const along = flowMeasures(at, style, px);
       const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
       const room = (vertical ? box.height : box.width) - pad * 2;
-      const wrapped = wrapLines(along, lines, room);
-      const flow = blockSize(along, wrapped, px, lineHeightOf(style));
+      const wrapped = lines.flatMap((line) =>
+        wrapLines(along, [line], room).map((text, i) => ({
+          text,
+          first: i === 0,
+        })),
+      );
+      const flow = blockSize(
+        along,
+        wrapped.map(({ text }) => text),
+        px,
+        lineHeightOf(style),
+      );
       const align = auto('left');
       const rect = vertical
         ? {
@@ -1254,7 +1412,7 @@ export function planText(
       ...turned,
       px,
       align: auto('center'),
-      lines,
+      lines: paragraphs(lines),
       rect: filledRect(props, box, block, px),
     });
   }
@@ -1289,81 +1447,26 @@ export function planText(
     align: auto(
       column === 'left' ? 'left' : column === 'right' ? 'right' : 'center',
     ),
-    lines,
+    lines: paragraphs(lines),
     rect: { x: left, y: top, width: block.width, height: block.height },
   });
 }
 
-let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
-
-/** How text drawn in pieces comes out in `image` (`pathTextFit`, `flowedTextFit`). */
-export type PiecedTextFit = {
-  /** Letters left out: past the path's end, or overset. */
-  hidden: number;
-  /** The box round the letters. */
-  box: Placement | null;
-  /** Each piece's em as four corners in `image`'s pixels. */
-  cells: [number, number][][];
-};
-
-/** A plan's pieces as `PiecedTextFit` says them. */
-function piecedFit(
-  plan: TextPlan,
-  measure: Measurer,
-  image: Size,
-): PiecedTextFit {
-  const cells = piecesCells(plan, measure);
-  const bounds = cellsBounds(cells);
-  const cos = Math.cos(plan.angle);
-  const sin = Math.sin(plan.angle);
-  return {
-    hidden: plan.hidden,
-    box: bounds && boundsBox(plan, bounds, image),
-    cells: cells.map((cell) =>
-      cell.map(([x, y]): [number, number] => [
-        plan.cx + x * cos - y * sin,
-        plan.cy + x * sin + y * cos,
-      ]),
-    ),
-  };
-}
-
-/** The plan of text in pieces, as the worker draws it; null when it can't be measured here. */
-function measuredPlan(props: Props, image: Size) {
-  // The patterns words break by load for the next measure.
-  void ensureHyphenation(props);
-  if (typeof OffscreenCanvas === 'undefined') return null;
-  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
-  if (!measuring) return null;
-  const measure = contextMeasurer(measuring, props as Style);
-  const plan = planText(props, image, measure);
-  return plan && { plan, measure };
-}
-
-/**
- * How text on a path comes out in `image`, as the worker draws it: how
- * many letters run past the path's end and are left out, the box round
- * the letters, and each piece's em as four corners in `image`'s pixels
- * (`cells`: a ring of letters covers its ring, not its middle). Null when
- * the text is not on a path or can't be measured here.
- */
-export function pathTextFit(props: Props, image: Size): PiecedTextFit | null {
-  if (!isOnPath(props)) return null;
-  const made = measuredPlan(props, image);
-  return made && piecedFit(made.plan, made.measure, image);
-}
-
-/**
- * How area type or threaded text (`isFlowed`) comes out in `image`, as the
- * worker draws it: how many letters find no line (Illustrator's overset
- * text), the box round the letters, and each line's piece as four corners
- * (`cells`: lines wrapped round a layer leave it uncovered, and run on into
- * the next box). Null when the text does not flow or can't be measured here.
- */
-export function flowedTextFit(props: Props, image: Size): PiecedTextFit | null {
-  if (!isFlowed(props)) return null;
-  const made = measuredPlan(props, image);
-  return made && piecedFit(made.plan, made.measure, image);
+/** From the plan's units to the image's: the box's mirror, slant and turn. */
+export function planToImage(plan: TextPlan, props: Record<string, unknown>) {
+  const [a, b, c, d] =
+    props.position === 'free'
+      ? placementLinear(props.placement as Placement)
+      : [
+          Math.cos(plan.angle),
+          Math.sin(plan.angle),
+          -Math.sin(plan.angle),
+          Math.cos(plan.angle),
+        ];
+  return (x: number, y: number): [number, number] => [
+    plan.cx + a * x + c * y,
+    plan.cy + b * x + d * y,
+  ];
 }
 
 /**
@@ -1371,7 +1474,10 @@ export function flowedTextFit(props: Props, image: Size): PiecedTextFit | null {
  * baseline up by the measured ascent and down to the size, in the plan's
  * units around (cx, cy), unturned.
  */
-function piecesCells(plan: TextPlan, measure: Measurer): [number, number][][] {
+export function piecesCells(
+  plan: TextPlan,
+  measure: Measurer,
+): [number, number][][] {
   return (plan.pieces ?? []).map(({ text, x, y, m, s }) => {
     const style = s === undefined ? undefined : plan.styles?.[s];
     const px = style?.px ?? plan.px;
@@ -1392,7 +1498,7 @@ function piecesCells(plan: TextPlan, measure: Measurer): [number, number][][] {
 }
 
 /** The upright box round corners; null when there are none. */
-function cellsBounds(cells: [number, number][][]): Rect | null {
+export function cellsBounds(cells: [number, number][][]): Rect | null {
   const points = cells.flat();
   if (!points.length) return null;
   const xs = points.map(([x]) => x);
@@ -1416,7 +1522,11 @@ export const piecesBounds = (plan: TextPlan, measure: Measurer): Rect | null =>
   cellsBounds(piecesCells(plan, measure));
 
 /** `bounds` in a plan's units as a box on the image, turned as the plan is. */
-function boundsBox(plan: TextPlan, bounds: Rect, image: Size): Placement {
+export function boundsBox(
+  plan: TextPlan,
+  bounds: Rect,
+  image: Size,
+): Placement {
   const mx = bounds.x + bounds.width / 2;
   const my = bounds.y + bounds.height / 2;
   const cos = Math.cos(plan.angle);

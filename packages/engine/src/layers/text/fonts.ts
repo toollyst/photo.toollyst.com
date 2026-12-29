@@ -7,6 +7,7 @@
  */
 
 import { readableFace } from '../../codecs/sfnt';
+import { fontDirectory } from './font-directory';
 
 const CSS_URL = 'https://fonts.googleapis.com/css2';
 
@@ -89,10 +90,34 @@ export const GOOGLE_FONTS: GoogleFont[] = [
   font('Korean', 'Nanum Pen Script', ONE),
 ];
 
+/** What each family has: those offered first, and every one once the list of them is here. */
+const known = new Map<string, Pick<GoogleFont, 'weights' | 'italic'>>(
+  GOOGLE_FONTS.map((each) => [each.family, each]),
+);
+
+/** Every Google family, known by name from then on; none while there is no connection. */
+export async function googleFamilies() {
+  const all = await fontDirectory();
+  for (const each of all)
+    if (!known.has(each.family)) known.set(each.family, each);
+  return all;
+}
+
+/** Makes sure what weights and italics a font has is known: any family of Google's may be asked for by name. */
+export async function knowFont(font: unknown) {
+  const family = googleFamily(font);
+  if (family && !known.has(family)) await googleFamilies();
+}
+
+/** The weights a Google font has; null for another font. */
+export const weightsOf = (font: unknown): number[] | null => {
+  const family = googleFamily(font);
+  return family === null ? null : (known.get(family)?.weights ?? ONE);
+};
+
 /** The weight to load and draw a family with: the asked one, or the nearest it has. */
 export function weightFor(family: string, asked: number) {
-  const weights =
-    GOOGLE_FONTS.find((each) => each.family === family)?.weights ?? ONE;
+  const weights = known.get(family)?.weights ?? ONE;
   return weights.reduce((best, weight) =>
     Math.abs(weight - asked) < Math.abs(best - asked) ? weight : best,
   );
@@ -106,10 +131,7 @@ export function weightFor(family: string, asked: number) {
  */
 export const hasItalics = (font: unknown) => {
   const family = googleFamily(font);
-  return (
-    family !== null &&
-    GOOGLE_FONTS.some((each) => each.family === family && each.italic)
-  );
+  return family !== null && known.get(family)?.italic === true;
 };
 
 /** Whether text with these values draws in the font's own italics. */
@@ -230,12 +252,42 @@ export async function heldFontBytes(
 type Fonts = {
   add(face: FontFace): void;
   load(font: string, text?: string): Promise<FontFace[]>;
+  addEventListener?(type: 'loadingdone', heard: () => void): void;
 };
+
+let epoch = 0;
+const heard = new WeakSet<Fonts>();
+const told = new Set<() => void>();
+
+/**
+ * Counts up each time a font may measure otherwise than it did: a width
+ * measured before is measured again.
+ */
+export const fontEpoch = () => epoch;
+
+/** A font came: letters may measure otherwise. */
+export function fontsCame() {
+  epoch += 1;
+  for (const each of [...told]) each();
+}
+
+/** Calls `hear` each time one does, until what it returns is called. */
+export function onFonts(hear: () => void): () => void {
+  told.add(hear);
+  return () => {
+    told.delete(hear);
+  };
+}
 
 /** The thread's font set: the worker's, or the page's. */
 function fontSet(): Fonts | null {
   const scope = globalThis as { fonts?: Fonts; document?: { fonts: Fonts } };
-  return scope.fonts ?? scope.document?.fonts ?? null;
+  const found = scope.fonts ?? scope.document?.fonts ?? null;
+  if (found && !heard.has(found)) {
+    heard.add(found);
+    found.addEventListener?.('loadingdone', fontsCame);
+  }
+  return found;
 }
 
 const familyParam = (family: string) =>
@@ -278,6 +330,8 @@ async function register(
 }
 
 const registered = new Map<string, Promise<boolean>>();
+/** The letters each face was loaded for: asked for again, they are there. */
+const lettersHere = new Map<string, Set<string>>();
 
 /** Adds a held font's face, the whole weight range its own. */
 async function registerHeld(fonts: Fonts, held: HeldFont) {
@@ -290,6 +344,7 @@ async function registerHeld(fonts: Fonts, held: HeldFont) {
     });
     await face.load();
     fonts.add(face);
+    fontsCame();
     return true;
   } catch {
     return false;
@@ -328,6 +383,7 @@ export async function ensureFont(
     return;
   }
   if (!family) return;
+  await knowFont(font);
   const w = weightFor(family, Number(weight) || 400);
   const it = drawsItalics({ font, italic });
   const key = `${family}|${w}${it ? '|italic' : ''}`;
@@ -336,12 +392,22 @@ export async function ensureFont(
     ready = register(fonts, family, w, it);
     registered.set(key, ready);
   }
+  let here = lettersHere.get(key);
+  const missing: string[] = [];
+  for (const letter of new Set(text || 'A')) {
+    if (!here?.has(letter)) missing.push(letter);
+  }
+  if (!missing.length) return;
   if (!(await ready)) return;
   try {
     await fonts.load(
       `${it ? 'italic ' : ''}${w} 40px "${family}"`,
-      text || 'A',
+      missing.join(''),
     );
+    here = lettersHere.get(key) ?? new Set();
+    lettersHere.set(key, here);
+    for (const letter of missing) here.add(letter);
+    fontsCame();
   } catch {
     // A face that won't load: the fallback draws.
   }

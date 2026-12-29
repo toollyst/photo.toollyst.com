@@ -245,11 +245,24 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
   };
 }
 
+/** What the values of a text come to, asked for by each part of laying it out. */
+const riches = new WeakMap<Props, { rich: RichText | null }>();
+
 /**
  * A text layer's letters by style and paragraph; null when it has nothing
  * but whitespace. Each style is listed once, however many runs set it.
+ * Read only: the same for the same values.
  */
 export function richText(props: Props): RichText | null {
+  let found = riches.get(props);
+  if (!found) {
+    found = { rich: readRich(props) };
+    riches.set(props, found);
+  }
+  return found.rich;
+}
+
+function readRich(props: Props): RichText | null {
   const chars = Array.from(String(props.text ?? ''));
   if (!chars.join('').trim()) return null;
   const runs = runsOf(props);
@@ -281,12 +294,15 @@ export function richText(props: Props): RichText | null {
     spans = [];
     start = at + 1;
   };
+  // From one run's edge to the next, every letter is of one style.
+  const edges = new Set(runs.flatMap((run) => [run.start, run.end]));
+  let style = indexOf(styleAt(runs, 0));
   chars.forEach((char, at) => {
+    if (edges.has(at)) style = indexOf(styleAt(runs, at));
     if (char === '\n') {
       close(at);
       return;
     }
-    const style = indexOf(styleAt(runs, at));
     const upper = styles[style].props.uppercase === true;
     const text = upper ? char.toUpperCase() : char;
     const last = spans[spans.length - 1];
@@ -324,10 +340,17 @@ export function styleMeasures(
         { ...props, ...style.props } as never,
         size,
       );
+      // The same words are asked for again and again as lines are filled.
+      const known = new Map<string, number>();
       found = {
-        measureText: (text) => ({
-          width: along.measureText(text).width * style.stretch,
-        }),
+        measureText(text) {
+          let width = known.get(text);
+          if (width === undefined) {
+            width = along.measureText(text).width * style.stretch;
+            known.set(text, width);
+          }
+          return { width };
+        },
       };
       made.set(index, found);
     }
@@ -365,6 +388,8 @@ export type RichLine = {
   size: number;
   /** Its baseline below its own top (horizontal type). */
   rise: number;
+  /** It starts a paragraph. */
+  first: boolean;
 };
 
 export type RichLayout = {
@@ -386,6 +411,8 @@ type Token = {
   tab?: boolean;
   /** Holds No Break letters: never broken with a hyphen. */
   kept?: boolean;
+  /** How long it runs as tight as its paragraph can be, once asked. */
+  length?: number;
 };
 
 /**
@@ -520,9 +547,11 @@ export function layoutRich(
             : vertical
               ? measured(piece)
               : measured(piece) * at.glyph +
-                Array.from(piece.text).length *
-                  at.letter *
-                  spaceOf(piece.style)),
+                (at.letter
+                  ? Array.from(piece.text).length *
+                    at.letter *
+                    spaceOf(piece.style)
+                  : 0)),
       0,
     );
   /**
@@ -778,6 +807,26 @@ export function layoutRich(
       );
     })();
     if (composed) lines.push(...composed);
+    // With no tab in it, a line is as long as what is on it together.
+    const stopped = tokens.some((token) => token.tab);
+    const lengthened = (token: Token) => {
+      token.length ??= lengthOf(token.pieces, tight);
+      return token.length;
+    };
+    /** What is on the line so far, added up as it fills. */
+    let summed = { line, count: 0, length: 0 };
+    /** How long the line would run with `token` on it. */
+    const withToken = (token: Token) => {
+      if (stopped) {
+        return widthOf([...line, token].flatMap((each) => each.pieces));
+      }
+      if (summed.line !== line) summed = { line, count: 0, length: 0 };
+      while (summed.count < line.length) {
+        summed.length += lengthened(line[summed.count]);
+        summed.count += 1;
+      }
+      return summed.length + lengthened(token);
+    };
     for (const token of composed ? [] : tokens) {
       if (token.space) {
         // A line broken at a space starts at the next word.
@@ -785,8 +834,7 @@ export function layoutRich(
         continue;
       }
       const words = line.some((each) => !each.space);
-      const next = [...line, token].flatMap((each) => each.pieces);
-      if (!words || widthOf(next) <= roomOf()) {
+      if (!words || withToken(token) <= roomOf()) {
         if (words) line.push(token);
         else place(token);
         continue;
@@ -853,7 +901,7 @@ export function layoutRich(
     return along;
   };
 
-  const placed: (RichLine & {
+  const placed: (Omit<RichLine, 'first'> & {
     set: Set;
     spaces: number;
     room: number;
@@ -865,9 +913,13 @@ export function layoutRich(
     let spaces = 0;
     let size = 0;
     let rise = 0;
+    // From one style to the next: most lines are of one.
+    let sized = -1;
     for (const token of set.tokens) {
       for (const piece of token.pieces) {
         pieces.push({ ...piece, at: 0, width: 0 });
+        if (piece.style === sized) continue;
+        sized = piece.style;
         const style = rich.styles[piece.style];
         size = Math.max(size, px * style.scale);
         if (!vertical) {
@@ -1016,13 +1068,14 @@ export function layoutRich(
   // Laid from where the leftmost line starts, so the block hugs its letters.
   for (const line of placed) line.start -= lo;
   return {
-    lines: placed.map(({ pieces, start, width, across, size, rise }) => ({
+    lines: placed.map(({ pieces, start, width, across, size, rise, set }) => ({
       pieces,
       start,
       width,
       across,
       size,
       rise,
+      first: set.first,
     })),
     width: Math.max(0, hi - lo),
     height,

@@ -140,7 +140,7 @@ export const text = defineLayer({
     }),
     font: prop.select({
       label: 'Font',
-      hint: 'Or a font file the photo holds: a:<its id>.',
+      hint: 'Or any Google font, g:<its name>; an installed one, l:<its PostScript name>; a font file the photo holds, a:<its id>.',
       default: 'sans',
       options: TEXT_FONTS,
       custom: true,
