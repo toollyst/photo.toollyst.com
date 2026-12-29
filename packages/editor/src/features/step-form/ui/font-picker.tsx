@@ -6,6 +6,7 @@ import {
   type FontKind,
   fontFamilyOf,
   googleFamilies,
+  LOCAL_FONT,
 } from '@photo/engine';
 import type { InstalledFont } from '@photo/platform';
 import { Button } from '@photo/ui/components/button';
@@ -595,7 +596,23 @@ export function FontPicker({
     () => choiceOf(fontChoices({ google: [], installed: [], files }), value),
     [files, value],
   );
-  const name = mixed ? t('Several') : t(own?.name ?? fontName(value));
+  // One on the device is named by its file alone: its family is asked for.
+  const [family, setFamily] = useState<{ of: string; name: string }>();
+  useEffect(() => {
+    if (!value.startsWith(LOCAL_FONT)) return;
+    let live = true;
+    void localFonts()
+      ?.list()
+      .then((all) => {
+        const found = all.find(({ name }) => `${LOCAL_FONT}${name}` === value);
+        if (live && found) setFamily({ of: value, name: found.family });
+      });
+    return () => {
+      live = false;
+    };
+  }, [value]);
+  const known = own?.name ?? (family?.of === value ? family.name : null);
+  const name = mixed ? t('Several') : t(known ?? fontName(value));
   useEffect(() => {
     if (!mixed) void ensureFont(value, 400, name);
   }, [mixed, value, name]);
