@@ -496,8 +496,8 @@ export const features: Messages = {
   'Illustrator’s Warp, Twirl, Pucker, Bloat, Scallop, Crystallize and Wrinkle: a brush that pushes, turns, draws in, pushes out or crumples the shapes and paths it passes over.':
     '일러스트레이터의 뒤틀기·돌리기·오목·볼록·조개·수정화·주름 도구입니다. 브러시가 지나가는 모양과 패스를 밀고, 돌리고, 오므리고, 부풀리고, 구깁니다.',
   Shaper: '셰이퍼',
-  'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable. A scribble over filled shapes punches out where it is, or merges what it crosses.':
-    '대충 그린 모양을 뜻하는 도형으로 반듯하게 만듭니다: 선, 사각형, 타원, 다각형, 삼각형. 그대로 고칠 수 있습니다. 칠한 도형 위에 낙서하면 그 자리를 뚫거나 지나간 곳을 합칩니다.',
+  'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable. What is no shape stays the line drawn.':
+    '대충 그린 모양을 뜻하는 도형으로 반듯하게 만듭니다: 선, 사각형, 타원, 다각형, 삼각형. 그대로 고칠 수 있습니다. 도형이 아닌 것은 그은 선 그대로 남습니다.',
   'Blob brush': '물방울 브러시',
   'Paints filled shapes that join with the shapes of the same color they touch.':
     '칠한 곳이 채워진 모양이 되고, 닿은 같은 색 모양과 하나로 합쳐집니다.',

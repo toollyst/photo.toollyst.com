@@ -60,7 +60,7 @@ export const PENCIL_WAYS: readonly WayOf<PencilWay>[] = [
     name: msg('Into a shape'),
     icon: ShapesIcon,
     says: msg(
-      'A rough box, circle, triangle or line becomes a true one. Scribble over shapes to join them, or in one to take it away.',
+      'A rough box, circle, triangle or line becomes a true one. Anything else stays the line you drew.',
     ),
   },
   {

@@ -537,7 +537,7 @@ describe('shaper', () => {
     expect(ring.points).toHaveLength(3);
   });
 
-  it('makes a nearly level stroke a level line, and a scribble nothing', async () => {
+  it('makes a nearly level stroke a level line, and what is no shape the line it is', async () => {
     const stroke = Array.from({ length: 30 }, (_, i) => ({
       x: 0.2 + (i / 29) * 0.6,
       y: 0.5 + (i / 29) * 0.03,
@@ -566,79 +566,24 @@ describe('shaper', () => {
       x: 0.2 + (i / 59) * 0.4,
       y: 0.5 + Math.sin(i / 5) * 0.35,
     }));
-    expect(
-      await shaperFlow(EMPTY, { points: scribble, color: '#000000' }, ports),
-    ).toEqual({ problem: 'empty' });
-  });
-
-  describe('scribbled over shapes', () => {
-    // Two squares, 200 px each, overlapping by half; a third far right.
-    const one = layered(EMPTY, 'layer:shape', {
-      values: {
-        shape: 'rect',
-        fill: '#ff0000',
-        placement: { x: 0.1, y: 0.2, width: 0.2, height: 0.4, rotation: 0 },
-      },
+    const under = layered(EMPTY, 'layer:shape', {
+      values: { shape: 'rect', fill: '#ff0000' },
+    }).photo;
+    const wandered = await done(
+      shaperFlow(
+        under,
+        { points: scribble, color: '#000000', width: 1 },
+        ports,
+      ),
+      under,
+    );
+    const drawn = paths(wandered.photo);
+    expect(drawn.map(({ id }) => id)).toEqual(wandered.result);
+    expect(drawn[0].values).toMatchObject({
+      stroke: '#000000',
+      strokeWidth: 1,
     });
-    const two = layered(one.photo, 'layer:shape', {
-      values: {
-        shape: 'rect',
-        fill: '#0000ff',
-        placement: { x: 0.2, y: 0.4, width: 0.2, height: 0.4, rotation: 0 },
-      },
-    });
-    const three = layered(two.photo, 'layer:shape', {
-      values: {
-        shape: 'rect',
-        fill: '#00ff00',
-        placement: { x: 0.7, y: 0.2, width: 0.2, height: 0.4, rotation: 0 },
-      },
-    });
-    const SHAPES = three.photo;
-    /** A scribble between two points (pixels of FRAME), as 0–1: back and forth 30 px across its way. */
-    const zigzag = (from: [number, number], to: [number, number]) => {
-      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const across = [-(to[1] - from[1]) / length, (to[0] - from[0]) / length];
-      return Array.from({ length: 13 }, (_, i) => {
-        const swing = i % 2 ? 30 : -30;
-        return {
-          x:
-            (from[0] + ((to[0] - from[0]) * i) / 12 + across[0] * swing) / 1000,
-          y: (from[1] + ((to[1] - from[1]) * i) / 12 + across[1] * swing) / 500,
-        };
-      });
-    };
-    const scribbled = (from: [number, number], to: [number, number]) =>
-      done(
-        shaperFlow(
-          SHAPES,
-          { points: zigzag(from, to), color: '#000000' },
-          ports,
-        ),
-        SHAPES,
-      );
-
-    it('punches out where two overlap, as paths in their places', async () => {
-      const { photo, result } = await scribbled([230, 230], [270, 270]);
-      expect(result).toHaveLength(2);
-      expect(paths(photo)).toHaveLength(2);
-      // The third, not scribbled on, is left a shape.
-      expect(shapes(photo).map((step) => step.id)).toEqual([three.id]);
-    });
-
-    it('merges the regions it crosses, in the color it began in', async () => {
-      const { photo, result } = await scribbled([350, 350], [150, 150]);
-      expect(result).toHaveLength(1);
-      const [merged] = paths(photo);
-      expect(merged.values.fill).toBe('#0000ff');
-      expect(shapes(photo)).toHaveLength(1);
-    });
-
-    it('takes a shape alone away, one undo', async () => {
-      const { photo, result } = await scribbled([720, 120], [880, 280]);
-      expect(result).toEqual([]);
-      expect(photo.steps.some((step) => step.id === three.id)).toBe(false);
-      expect(shapes(photo)).toHaveLength(2);
-    });
+    // The shape it goes over is as it was.
+    expect(shapes(wandered.photo)).toEqual(shapes(under));
   });
 });

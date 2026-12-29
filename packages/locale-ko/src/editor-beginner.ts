@@ -1249,8 +1249,8 @@ export const editorBeginner: Messages = {
   'What you draw becomes a smooth line whose points can be moved.':
     '그은 선이 매끄러운 패스가 됩니다. 점을 옮겨 고칠 수 있습니다.',
   'Into a shape': '도형으로',
-  'A rough box, circle, triangle or line becomes a true one. Scribble over shapes to join them, or in one to take it away.':
-    '대충 그린 네모, 원, 삼각형, 선이 반듯해집니다. 모양 위를 휘갈기면 합쳐지고, 한 모양 안에서 휘갈기면 지워집니다.',
+  'A rough box, circle, triangle or line becomes a true one. Anything else stays the line you drew.':
+    '대충 그린 네모, 원, 삼각형, 선이 반듯해집니다. 그 밖의 것은 그은 선 그대로 남습니다.',
   'Filled stroke': '채운 획',
   'What you paint becomes a filled shape, one with those of the same color it touches.':
     '칠한 획이 채운 모양이 되고, 닿은 같은 색과 하나가 됩니다.',

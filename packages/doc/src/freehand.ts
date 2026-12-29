@@ -19,7 +19,6 @@ import {
   pressedStroke,
   recognizeShape,
   type Size,
-  shaperScribble,
   simplifyPath,
 } from '@photo/engine';
 
@@ -28,7 +27,6 @@ import { type Edit, withoutSteps } from './edit';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
-import { replaceWithPieces } from './path-ops';
 import { erasePaths, extendPath, pathStepOf } from './path-points';
 import { fillShows, propsOf, replaceWithPath, shapeOutlines } from './paths';
 import { placePath } from './place';
@@ -292,10 +290,10 @@ const SHAPER_NAMES = {
  * Illustrator's Shaper: a rough drawing recognized as the shape it means
  * (a line, rectangle, ellipse, regular polygon or triangle), drawn true
  * as a new shape layer (a triangle, a path) outlined in the color: one
- * that stays editable as the shape it is. A drawing that is no shape is a
- * scribble over the filled shapes and paths it is in (`shaperScribble`):
- * within one region it takes it away, across regions it makes them one,
- * in their places as paths. The ids made or changed are the result.
+ * that stays editable as the shape it is. A drawing that is no shape stays
+ * the line it is, as the pencil's. It never works on the shapes it goes
+ * over: what a stroke does there is for a person to choose
+ * (docs/build/05-release.md, R-14). The ids made are the result.
  */
 export async function shaperFlow(
   photo: PhotoDocument,
@@ -306,7 +304,22 @@ export async function shaperFlow(
   const points = pixelsOf(input.points, frame);
   if (points.length < 2) return { problem: 'nothing' };
   const shape = recognizeShape(points);
-  if (!shape) return scribbleFlow(photo, points, ports);
+  if (!shape) {
+    const line = await pencilFlow(
+      photo,
+      { ...input, width: input.width ?? 0.5 },
+      ports,
+    );
+    return 'problem' in line
+      ? line
+      : {
+          ...line,
+          make: (now, others) => {
+            const made = line.make(now, others);
+            return made && { ...made, result: [made.result] };
+          },
+        };
+  }
   const outline = {
     stroke: input.color,
     strokeWidth: Math.max(0.05, input.width ?? 0.5),
@@ -358,44 +371,6 @@ export async function shaperFlow(
     },
     assets: [],
   };
-}
-
-/** The Shaper's scribble (`points` in pixels) over the shapes it is in. */
-async function scribbleFlow(
-  photo: PhotoDocument,
-  points: PathXY[],
-  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
-): Promise<Flow<string[]>> {
-  const { frame } = ports;
-  const { stepIds, outlines } = shapeOutlines(
-    photo,
-    photo.steps.map((step) => step.id),
-    frame,
-  );
-  if (!stepIds.length) return { problem: 'empty' };
-  const made = shaperScribble(await ports.paper(), outlines, points);
-  if (!made) return { problem: 'empty' };
-  const used = made.used.map((index) => stepIds[index]);
-  const pieces = made.pieces.map(({ path, from }) => ({
-    path,
-    from: stepIds[from],
-  }));
-  return guarded(photo, { steps: used }, (now): Edit<string[]> | null =>
-    pieces.length
-      ? replaceWithPieces(now, {
-          stepIds: used,
-          pieces,
-          frame,
-          op: 'divide',
-          label: 'Shaper',
-        })
-      : {
-          label: 'Shaper',
-          steps: withoutSteps(now, used),
-          selection: now.selection,
-          result: [],
-        },
-  );
 }
 
 /** How hard a pen pressed along a line, 0–1 by the share of its length; null when it said nothing. */

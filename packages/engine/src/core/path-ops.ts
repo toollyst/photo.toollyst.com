@@ -788,43 +788,6 @@ export function shapeBuilder(
   return regionPieces(regions);
 }
 
-/**
- * Illustrator's Shaper scribbled over shapes (pixels, as the outlines): the
- * outlines it is in (`used`, their indexes) divided where they overlap; a
- * scribble within one region takes it away (a shape alone, or where shapes
- * overlap, punched out), one across regions makes them one, painted as the
- * one it began in. Null when it is in no outline.
- */
-export function shaperScribble(
-  paper: Paper,
-  outlines: Outline[],
-  scribble: PathXY[],
-  { minArea }: { minArea?: number } = {},
-): { used: number[]; pieces: PathPiece[] } | null {
-  const scope = scopeOf(paper);
-  const used = outlines.flatMap((outline, index) => {
-    const item = toPaper(scope, outline);
-    return scribble.some((point) => item.contains(point)) ? [index] : [];
-  });
-  if (!used.length) return null;
-  const regions = regionsOf(
-    paper,
-    used.map((index) => outlines[index]),
-    minArea,
-  );
-  const hits = regionsOn(scope, regions, scribble);
-  if (!hits.length) return null;
-  if (hits.length === 1) regions[hits[0]].gone = true;
-  else mergeRegions(regions, hits);
-  return {
-    used,
-    pieces: regionPieces(regions).map(({ path, from }) => ({
-      path,
-      from: used[from],
-    })),
-  };
-}
-
 /** How wide the Knife's cut is, in the outlines' units (pixels): too thin to see. */
 const KNIFE_GAP = 0.02;
 

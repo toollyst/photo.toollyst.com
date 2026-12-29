@@ -80,7 +80,7 @@ export const drawMagneticPen = (photoId: string, input: MagneticPenInput) =>
     magneticPenFlow(photo, input, photoPorts(photoId)),
   );
 
-/** The Shaper: a rough drawing as the shape it means, drawn true; a scribble over shapes punches out or merges. */
+/** The Shaper: a rough drawing as the shape it means, drawn true; what is no shape stays the line drawn. */
 export const drawShaper = (photoId: string, input: ShaperInput) =>
   runFreehand(photoId, (photo) =>
     shaperFlow(photo, input, photoPorts(photoId)),
