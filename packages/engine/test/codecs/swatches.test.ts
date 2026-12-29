@@ -72,6 +72,22 @@ describe('swatch files', () => {
     expect(readSwatchFile(writeAse(swatches))).toEqual(swatches);
   });
 
+  it('keeps the groups they are in, whatever order they come', () => {
+    const swatch = (name: string, group?: string) => ({
+      name,
+      color: '#336699',
+      global: false,
+      ...(group ? { group } : {}),
+    });
+    const [a, b, c, d] = [
+      swatch('a', '벽'),
+      swatch('b'),
+      swatch('c', 'Floor'),
+      swatch('d', '벽'),
+    ];
+    expect(readSwatchFile(writeAse([a, b, c, d]))).toEqual([b, a, d, c]);
+  });
+
   it('reads CMYK, Lab and gray, spot as global, in groups', () => {
     const group = new Bytes().u16(6).utf16('Group').bytes;
     const blocks = [

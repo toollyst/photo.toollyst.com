@@ -6,7 +6,8 @@ import { rgbOfHex, rgbOfLab } from '../core/color-space';
  * or plain, in groups) read and written, and Photoshop's own swatches
  * (.aco: version 1, with names from version 2; RGB, HSB, CMYK, Lab, gray)
  * read. Colors come in as sRGB `#rrggbb` (CMYK without a profile, ink
- * taken away from white); groups are flattened in order. Bytes only. Pure.
+ * taken away from white), each with the name of the group it is in. Bytes
+ * only. Pure.
  */
 
 /** A swatch as a file has it. */
@@ -15,7 +16,14 @@ export type SwatchEntry = {
   color: string;
   /** Global (or spot): what is set from it follows it. */
   global: boolean;
+  /** The group it is in; an .aco has none. */
+  group?: string;
 };
+
+/** What a block of an .ase is. */
+const COLOR = 0x0001;
+const GROUP_START = 0xc001;
+const GROUP_END = 0xc002;
 
 const hex2 = (n: number) =>
   Math.round(Math.min(255, Math.max(0, n)))
@@ -59,12 +67,17 @@ function readAse(view: DataView): SwatchEntry[] {
   const swatches: SwatchEntry[] = [];
   const blocks = view.getUint32(8);
   let at = 12;
+  let group = '';
   for (let n = 0; n < blocks && at + 6 <= view.byteLength; n++) {
     const type = view.getUint16(at);
     const length = view.getUint32(at + 2);
     const start = at + 6;
     at = start + length;
-    if (type !== 0x0001 || at > view.byteLength) continue;
+    if (type === GROUP_END) group = '';
+    if (at > view.byteLength) continue;
+    if (type === GROUP_START)
+      group = utf16(view, start + 2, view.getUint16(start));
+    if (type !== COLOR) continue;
     const nameLength = view.getUint16(start);
     const name = utf16(view, start + 2, nameLength);
     let p = start + 2 + nameLength * 2;
@@ -91,7 +104,12 @@ function readAse(view: DataView): SwatchEntry[] {
               lab(f(0) <= 1 ? f(0) * 100 : f(0), f(1), f(2))
             : hexOf(f(0) * 255, f(0) * 255, f(0) * 255);
     const kind = view.getUint16(p + count * 4);
-    swatches.push({ name: name || color, color, global: kind !== 2 });
+    swatches.push({
+      name: name || color,
+      color,
+      global: kind !== 2,
+      ...(group ? { group } : {}),
+    });
   }
   return swatches;
 }
@@ -169,31 +187,48 @@ export function readSwatchFile(bytes: Uint8Array): SwatchEntry[] | null {
   return null;
 }
 
-/** Swatches as an Adobe Swatch Exchange file (.ase): RGB, global or plain. */
+/** A name with its length before it, closed by a null, in UTF-16. */
+function nameBytes(name: string): Uint8Array {
+  const text = `${name.slice(0, 255)}\0`;
+  const data = new DataView(new ArrayBuffer(2 + text.length * 2));
+  data.setUint16(0, text.length);
+  for (let i = 0; i < text.length; i++) {
+    data.setUint16(2 + i * 2, text.charCodeAt(i));
+  }
+  return new Uint8Array(data.buffer);
+}
+
+type Block = { type: number; bytes: Uint8Array };
+
+function colorBlock({ name, color, global }: SwatchEntry): Block {
+  const named = nameBytes(name);
+  const bytes = new Uint8Array(named.length + 4 + 12 + 2);
+  bytes.set(named);
+  const data = new DataView(bytes.buffer);
+  let at = named.length;
+  for (const c of 'RGB ') data.setUint8(at++, c.charCodeAt(0));
+  for (const v of rgbOfHex(color)) {
+    data.setFloat32(at, v / 255);
+    at += 4;
+  }
+  data.setUint16(at, global ? 0 : 2);
+  return { type: COLOR, bytes };
+}
+
+/** Swatches as an Adobe Swatch Exchange file (.ase): RGB, global or plain, those in no group first, then each group's. */
 export function writeAse(swatches: readonly SwatchEntry[]): Uint8Array {
-  const blocks = swatches.map((swatch) => {
-    const name = [...swatch.name.slice(0, 255).split(''), '\0'].map((c) =>
-      c.charCodeAt(0),
-    );
-    const data = new DataView(
-      new ArrayBuffer(2 + name.length * 2 + 4 + 12 + 2),
-    );
-    let p = 0;
-    data.setUint16(p, name.length);
-    p += 2;
-    for (const c of name) {
-      data.setUint16(p, c);
-      p += 2;
-    }
-    for (const c of 'RGB ') data.setUint8(p++, c.charCodeAt(0));
-    for (const v of rgbOfHex(swatch.color)) {
-      data.setFloat32(p, v / 255);
-      p += 4;
-    }
-    data.setUint16(p, swatch.global ? 0 : 2);
-    return new Uint8Array(data.buffer);
-  });
-  const size = 12 + blocks.reduce((sum, block) => sum + 6 + block.length, 0);
+  const alone = swatches.filter(({ group }) => !group);
+  const groups = [...new Set(swatches.flatMap(({ group }) => group || []))];
+  const blocks: Block[] = [
+    ...alone.map(colorBlock),
+    ...groups.flatMap((group) => [
+      { type: GROUP_START, bytes: nameBytes(group) },
+      ...swatches.filter((each) => each.group === group).map(colorBlock),
+      { type: GROUP_END, bytes: new Uint8Array(0) },
+    ]),
+  ];
+  const size =
+    12 + blocks.reduce((sum, block) => sum + 6 + block.bytes.length, 0);
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
   view.setUint32(0, 0x41534546);
@@ -201,11 +236,11 @@ export function writeAse(swatches: readonly SwatchEntry[]): Uint8Array {
   view.setUint16(6, 0);
   view.setUint32(8, blocks.length);
   let at = 12;
-  for (const block of blocks) {
-    view.setUint16(at, 0x0001);
-    view.setUint32(at + 2, block.length);
-    out.set(block, at + 6);
-    at += 6 + block.length;
+  for (const { type, bytes } of blocks) {
+    view.setUint16(at, type);
+    view.setUint32(at + 2, bytes.length);
+    out.set(bytes, at + 6);
+    at += 6 + bytes.length;
   }
   return out;
 }
