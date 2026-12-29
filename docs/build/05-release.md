@@ -201,6 +201,12 @@
   | [US8121358B2](https://patents.google.com/patent/US8121358B2/en) Cyberlink, 살아 있음(2030-10-30) | 1·9: 얼굴 묶음 사이의 이어진 정도를 정하고, 두 묶음의 얼굴이 저마다 닮은 다른 얼굴과 함께 나온 사진이 있으면 그 정도를 올려, 그것에 따라 얼굴을 보임 | 묶음 사이의 이어진 정도와 함께 나온 얼굴. 묶기는 얼굴의 닮음만 봄(`groupFaces`) |
   | [US9495583B2](https://patents.google.com/patent/US9495583B2/en) Apple, 살아 있음(2033-11-13) | 1·12·21: "deriving a potential correspondence between an additional human face represented in the received image and the first stored facial profile; and ignoring the derived potential correspondence" | 한 사진에서 한 사람을 두 번 세지 않는 규칙. 우리 묶기(`groupFaces`)와 권하기(`suggestedPerson`)는 같은 사진인지 보지 않음 |
 
+- **손으로 모양을 만드는 것의 표**([S-51](items/S-51.md), 원문으로 읽음. 견줌은 우리의 읽기이지 법률 판단이 아님)
+
+  | 특허 | 청구항(요소) | 우리가 쓰지 않는 요소 |
+  | --- | --- | --- |
+  | [US10460481B2](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/10460481) Adobe(셰이퍼의 휘갈기기), 살아 있음(2037-01-31) | 1·12·19: 그은 선 하나가 도형과 걸친 자리를 보고("based on the locational relationship of the single user input") 여러 동작(합치기·지우기·뚫기) 가운데 무엇을 할지 정함 | 자리로 동작을 정하는 것. 있던 셈(`shaperScribble`)이 그대로 이것이어서 뺌(S-51). 그은 것은 새 도형이나 선이 될 뿐이고, 합치기와 파내기는 사람이 고른 방식만 함(S-52). 다시 넣지 말 것 |
+
 - **만들 것**
   - `docs/build/items`의 특허 줄을 모두 모아 한 표로: 우리 셈, 특허의 독립 청구항(원문), 겹치는 요소와 겹치지 않는 요소
   - 요소가 모두 겹치거나 가를 수 없는 것은 다른 셈으로 바꿈. 같은 사진에서 품질과 속도가 지금보다 나쁘지 않아야 하고, 옛 문서의 그림은 그대로
