@@ -178,7 +178,7 @@ export type OffsetSettings = {
 };
 
 /** A shape's or path's outline, in pixels of `frame`. */
-function frameOutline(step: Step, frame: Size) {
+export function frameOutline(step: Step, frame: Size) {
   const outline = outlineOf(step, frame);
   if (!outline) return null;
   return {

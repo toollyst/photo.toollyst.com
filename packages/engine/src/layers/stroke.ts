@@ -354,7 +354,7 @@ export function strokeOutlines(
         variableStroke(
           path,
           width,
-          (t) => widthAt(profile, points, t),
+          (t) => widthAt(profile, points, t, closed),
           geometry.cap ?? 'butt',
         ),
       ]
@@ -433,7 +433,9 @@ export function strokedMarks(
     width,
     color,
     art,
-    ...(varies ? { share: (t: number) => widthAt(profile, points, t) } : {}),
+    ...(varies
+      ? { share: (t: number) => widthAt(profile, points, t, closed) }
+      : {}),
   });
   if (brushed) {
     return [{ trace, fill, ...(fillRule ? { fillRule } : {}) }, ...brushed];
@@ -446,7 +448,7 @@ export function strokedMarks(
       path,
       width,
       graded.mode,
-      varies ? (t) => widthAt(profile, points, t) : undefined,
+      varies ? (t) => widthAt(profile, points, t, closed) : undefined,
       cap,
       // A pixel over the next band, so no seam shows between them.
       1,
@@ -540,7 +542,7 @@ export function strokedMarks(
     const outline = variableStroke(
       path,
       width,
-      (t) => widthAt(profile, points, t),
+      (t) => widthAt(profile, points, t, closed),
       cap,
     );
     marks.push({

@@ -5,11 +5,11 @@ import type { PathData, PathXY, Subpath } from './vector-path';
  * A stroke whose width changes along it, as Illustrator's Width tool and
  * width profiles draw it: a width at each place along each part of the
  * line (0 at its start, 1 at its end, around a closed one from its first
- * point), drawn as filled pieces: a four-sided piece for each short step,
- * a rounded wedge where the line turns, its ends capped. Every piece winds
- * the same way, so filled nonzero they make one shape however tightly the
- * line curves (a single offset outline folds over itself there). Plain
- * math, in pixels.
+ * point), drawn as filled pieces: a ribbon as long as the line runs smooth,
+ * a four-sided piece for each short step and a rounded wedge where it turns
+ * too sharply for one, its ends capped. Every piece winds the same way, so
+ * filled nonzero they make one shape however tightly the line curves (a
+ * single offset outline folds over itself there). Plain math, in pixels.
  */
 
 export const WIDTH_PROFILES = [
@@ -30,13 +30,15 @@ export const MAX_WIDTH_SHARE = 500;
 
 /**
  * The share of the line's width (1: as set) at `t` (0–1 along it). Width
- * points ease from one to the next and hold past the first and the last;
- * none is the width as set.
+ * points ease from one to the next and hold past the first and the last,
+ * or go on round a `closed` line from the last to the first; none is the
+ * width as set.
  */
 export function widthAt(
   profile: WidthProfile,
   points: readonly WidthPoint[],
   t: number,
+  closed = false,
 ): number {
   switch (profile) {
     case 'lens':
@@ -53,11 +55,15 @@ export function widthAt(
       const at = t * 100;
       const first = sorted[0];
       const last = sorted[sorted.length - 1];
-      if (at <= first.at) return first.width / 100;
-      if (at >= last.at) return last.width / 100;
       const next = sorted.findIndex((point) => point.at > at);
-      const a = sorted[next - 1];
-      const b = sorted[next];
+      if (!closed && next <= 0) return (next ? last : first).width / 100;
+      // Past the last, round to the first; before the first, on from the last.
+      const a =
+        next > 0
+          ? sorted[next - 1]
+          : { ...last, at: last.at - (next ? 0 : 100) };
+      const b = next < 0 ? { ...first, at: first.at + 100 } : sorted[next];
+      if (b.at <= a.at) return b.width / 100;
       const s = (at - a.at) / (b.at - a.at);
       const eased = s * s * (3 - 2 * s);
       return (a.width + (b.width - a.width) * eased) / 100;
@@ -99,8 +105,10 @@ export const isVariableWidth = (
   (profile !== 'custom' || points.some((point) => point.width !== 100));
 
 const EPSILON = 1e-6;
-/** A turn under half a degree needs no wedge: the pieces meet. */
-const MIN_TURN = Math.PI / 360;
+/** Where a turn opens the pieces by less than this many pixels they need no wedge: they meet. */
+const MIN_GAP = 1e-3;
+/** How far (px) a ribbon's edge may cut a turn's rounded outside: less than anyone sees. */
+const MAX_CUT = 0.02;
 /** Rounded parts are steps of at most 15°. */
 const ARC_STEP = Math.PI / 12;
 
@@ -170,7 +178,7 @@ export function variableStroke(
 
 /**
  * `path` swept by `pen` (a convex pen, which may change along it), as
- * filled pieces (nonzero): the pen's two rim points across each step, the
+ * filled pieces (nonzero): the pen's two rim points along it, the
  * rim between where the line turns, and at open ends the rim around the
  * end (`round`), a square past it as wide as the pen (`square`), or
  * nothing (`butt`). With a round pen it is a width that changes; with an
@@ -212,25 +220,82 @@ export function penStroke(
       const r = rim(i, angle);
       return { x: xs[i] + r.x, y: ys[i] + r.y };
     };
-    ways.forEach((w, i) => {
-      const n = angleOf(side(w));
-      if (reach(i, n) + reach(i + 1, n) < EPSILON) return;
-      add([at(i, n), at(i + 1, n), at(i + 1, n + Math.PI), at(i, n + Math.PI)]);
-    });
-    // Where it turns: the pen's rim around the outside of the corner.
-    const turnAt = (i: number, before: PathXY, after: PathXY) => {
-      const turn = Math.atan2(
+    const turnOf = (before: PathXY, after: PathXY) =>
+      Math.atan2(
         before.x * after.y - before.y * after.x,
         before.x * after.x + before.y * after.y,
       );
-      if (Math.abs(turn) < MIN_TURN) return;
+    // Which way the ribbon is cut across at a place: half way between the
+    // steps that meet there; null where they turn too sharply for one.
+    const cut = (i: number, before: PathXY, after: PathXY) => {
+      const turn = turnOf(before, after);
+      const n = angleOf(side(before)) + turn / 2;
+      const far = Math.max(reach(i, n), reach(i, n + Math.PI));
+      return Math.abs(turn) < ARC_STEP && (far * turn * turn) / 8 < MAX_CUT
+        ? n
+        : null;
+    };
+    const joint = closed
+      ? cut(count - 1, ways[ways.length - 1], ways[0])
+      : null;
+    const cuts = xs.map((_, i) =>
+      i > 0 && i < count - 1 ? cut(i, ways[i - 1], ways[i]) : joint,
+    );
+    // A step whose two cuts cross would fold over: it is a piece of its own.
+    const folds = (i: number, from: number, to: number) =>
+      [0, Math.PI].some((half) => {
+        const a = at(i, from + half);
+        const b = at(i + 1, to + half);
+        return (b.x - a.x) * ways[i].x + (b.y - a.y) * ways[i].y <= 0;
+      });
+    let one: PathXY[] = [];
+    let other: PathXY[] = [];
+    const finish = () => {
+      if (one.length)
+        out.push({ closed: true, points: [...one, ...other.reverse()] });
+      one = [];
+      other = [];
+    };
+    const smooth: boolean[] = [];
+    ways.forEach((w, i) => {
+      const n = angleOf(side(w));
+      const [from, to] = [cuts[i] ?? n, cuts[i + 1] ?? n];
+      if (reach(i, from) + reach(i + 1, to) < EPSILON) {
+        finish();
+        smooth.push(true);
+        return;
+      }
+      if (folds(i, from, to)) {
+        finish();
+        smooth.push(false);
+        add([
+          at(i, n),
+          at(i + 1, n),
+          at(i + 1, n + Math.PI),
+          at(i, n + Math.PI),
+        ]);
+        return;
+      }
+      if (!one.length) {
+        one.push(at(i, from + Math.PI));
+        other.push(at(i, from));
+      }
+      one.push(at(i + 1, to + Math.PI));
+      other.push(at(i + 1, to));
+      smooth.push(true);
+      if (cuts[i + 1] === null) finish();
+    });
+    finish();
+    // Where it turns: the pen's rim around the outside of the corner.
+    const turnAt = (i: number, before: PathXY, after: PathXY) => {
+      const turn = turnOf(before, after);
       // Turning one way, the other side is the outside.
       const sign = turn > 0 ? -1 : 1;
       const from = angleOf({
         x: side(before).x * sign,
         y: side(before).y * sign,
       });
-      if (reach(i, from) < EPSILON) return;
+      if (reach(i, from) * Math.abs(turn) < MIN_GAP) return;
       add([{ x: xs[i], y: ys[i] }, ...rimArc(i, from, turn)]);
     };
     const rimArc = (i: number, from: number, turn: number) => {
@@ -239,10 +304,17 @@ export function penStroke(
         at(i, from + (turn * k) / steps),
       );
     };
-    for (let i = 1; i < count - 1; i++) turnAt(i, ways[i - 1], ways[i]);
+    // Steps cut across alike meet; any others leave a wedge open between them.
+    const meet = (i: number, before: number, after: number) =>
+      cuts[i] !== null && smooth[before] && smooth[after];
+    for (let i = 1; i < count - 1; i++) {
+      if (!meet(i, i - 1, i)) turnAt(i, ways[i - 1], ways[i]);
+    }
     if (closed) {
       // Where the last step meets the first (the last point is the first).
-      turnAt(count - 1, ways[ways.length - 1], ways[0]);
+      if (!meet(0, ways.length - 1, 0)) {
+        turnAt(count - 1, ways[ways.length - 1], ways[0]);
+      }
       return;
     }
     // Its ends.

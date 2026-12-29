@@ -1154,6 +1154,7 @@ export {
   splitIntoGrid,
 } from './path-menu';
 export {
+  frameOutline,
   isStrokedStep,
   knifeFlow,
   type MadePiece,

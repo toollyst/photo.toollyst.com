@@ -466,7 +466,8 @@ function simplifySubpath(
  * A path (pixels) with fewer points, as Illustrator's Simplify: each run
  * between corners (points turning more than `corner` degrees) refitted with
  * as few curves as stay within `tolerance` pixels of it (at least a
- * millionth of the subpath's size); the corners stay put.
+ * millionth of the subpath's size); the corners stay put. One already drawn
+ * with as few stays as it is.
  */
 export function simplifyPath(
   paper: Paper,
@@ -474,9 +475,10 @@ export function simplifyPath(
   { tolerance, corner = 30 }: { tolerance: number; corner?: number },
 ): PathData {
   const scope = scopeOf(paper);
-  return path.map((subpath) =>
-    simplifySubpath(scope, subpath, tolerance, corner),
-  );
+  return path.map((subpath) => {
+    const made = simplifySubpath(scope, subpath, tolerance, corner);
+    return made.points.length < subpath.points.length ? made : subpath;
+  });
 }
 
 /**

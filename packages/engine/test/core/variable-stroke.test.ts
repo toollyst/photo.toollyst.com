@@ -136,6 +136,32 @@ describe('a stroke of changing width', () => {
     expect([...signs]).toEqual([1]);
   });
 
+  it('has no gap on the outside of a gentle curve, however wide', () => {
+    // A circle's part of radius 400, 300 wide: each step turns by a third of a degree.
+    const arc = (t: number) => ({ x: 400 * Math.cos(t), y: 400 * Math.sin(t) });
+    const k = 400 * 0.5522847;
+    const made = variableStroke(
+      [
+        {
+          closed: false,
+          points: [
+            { ...arc(0), out: { x: 400, y: k } },
+            { ...arc(Math.PI / 2), in: { x: k, y: 400 } },
+          ],
+        },
+      ],
+      300,
+      () => 1,
+    );
+    let gaps = 0;
+    for (let i = 1; i < 2000; i++) {
+      const angle = ((i + 0.37) / 2001) * (Math.PI / 2);
+      const at = { x: 545 * Math.cos(angle), y: 545 * Math.sin(angle) };
+      if (winding(made, at) === 0) gaps++;
+    }
+    expect(gaps).toBe(0);
+  });
+
   it('rounds the outside of a corner, closed lines included', () => {
     const square: PathData = [
       {

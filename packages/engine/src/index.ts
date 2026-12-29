@@ -832,6 +832,18 @@ export {
   warpPlace,
 } from './core/warp-mesh';
 export { type WarpOptions, warpMap } from './core/warp-styles';
+export {
+  edgePlaces,
+  goesRound,
+  linesOf,
+  nearestOnLines,
+  type OnLine,
+  placeOnLine,
+  pointsOfProfile,
+  widthEdges,
+  withWidthAt,
+  withWidthPoint,
+} from './core/width-edit';
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,
