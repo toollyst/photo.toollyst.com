@@ -74,6 +74,7 @@ test('lists what works on what is selected, and what else that could be', async 
     'select-all',
     'add-artboard',
     'stamp',
+    'trace',
     // Recoloring comes once something has a color of its own.
     'swatches',
   ]);
