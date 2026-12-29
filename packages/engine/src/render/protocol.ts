@@ -742,6 +742,8 @@ export type WorkerRequest =
    * the picture after step `key`; null while it is shown smaller.
    */
   | { type: 'seen'; photoId: string; seen: SeenPart | null }
+  /** What the photo knows of answers it had, for what is asked of it before its first run. */
+  | { type: 'known'; photoId: string; known: KnownAnswers }
   /** What models answered for the open photo before, by its keys, as files (`picture-file`): no model is asked again. */
   | { type: 'give-pictures'; photoId: string; files: Record<string, Blob> }
   /** What a model answered, by its key, as a file nothing is lost in: replies with it, `too large` when it would take more than `most` bytes, or null when it isn't all here. */

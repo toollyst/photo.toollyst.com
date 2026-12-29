@@ -7,7 +7,7 @@ import type {
   AreaAsk,
 } from '../selection/answers';
 import { type DepthMap, depthOn } from '../selection/depth';
-import { type Asker, askerFor } from './answering';
+import { type Asker, answeringOf, askerFor } from './answering';
 import { noiseIn } from './area-edge';
 import { onUnder, underOf } from './bake';
 import { reading } from './cache';
@@ -157,7 +157,12 @@ export async function areaAnswer(
   passing: boolean,
   status: Work['status'],
 ): Promise<AreaAnswer> {
-  const work: Work = { live: () => !photo.dropped, status };
+  const work: Work = {
+    live: () => !photo.dropped,
+    status,
+    // What is drawn to be looked at is drawn with what the photo has of it.
+    answers: answeringOf(photo),
+  };
   // One asked before there is a layer for it is kept for the layer it makes.
   const asker =
     ask.kind === 'depth' && (ask.scene || ask.step)

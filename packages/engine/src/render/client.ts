@@ -579,19 +579,30 @@ function post(request: WorkerRequest, transfer: Transferable[] = []) {
   connect().postMessage(request, transfer);
 }
 
+let knownOf: (photoId: string) => KnownAnswers | undefined = () => undefined;
+
+/** What a photo asked about before its first run knows of answers it had: a run brings it from then on. */
+function tellKnown(photoId: string) {
+  if (revisions.has(photoId)) return;
+  const known = knownOf(photoId);
+  if (known) post({ type: 'known', photoId, known });
+}
+
 function ask<T>(
   request: (id: number) => WorkerRequest,
   transfer: Transferable[] = [],
   progress?: (message: string, how: HowFar) => void,
 ): Promise<T> {
   const id = nextId++;
+  const asked = request(id);
+  if ('photoId' in asked) tellKnown(asked.photoId);
   return new Promise<T>((resolve, reject) => {
     pending.set(id, {
       resolve: resolve as (value: unknown) => void,
       reject,
       progress,
     });
-    post(request(id), transfer);
+    post(asked, transfer);
   });
 }
 
@@ -625,6 +636,11 @@ export const renderEngine = {
   /** The photo as a hand bends it, worked out as the hand goes on: until closed. */
   bending: (onDrawn: (message: WarpWorkerMessage) => void): LiveBending =>
     new LiveBending(warpWorker, onDrawn),
+  /** Tells the engine how to find what an open photo knows of the models' answers it had before (`KnownAnswers`). */
+  provideKnown(source: (photoId: string) => KnownAnswers | undefined) {
+    knownOf = source;
+  },
+
   /**
    * Where the worker's layers get models' files (set once by the editor),
    * and where MediaPipe loads from for the models it runs.

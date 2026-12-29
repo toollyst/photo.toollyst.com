@@ -2,6 +2,8 @@ import { pngBits, renderEngine, type Size } from '@photo/engine';
 import { createImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
+import { answersKnown } from '../model/answers';
+import { usePhotoStore } from '../model/store';
 import type { Photo } from '../model/types';
 import { provideMachineToEngine } from './machine';
 import {
@@ -56,6 +58,11 @@ export async function createPhoto(
   void provideMachineToEngine();
   // Its layers may need a model (the subject, …): the worker asks the store.
   provideModelsToEngine();
+  // What was answered before is found, whoever asks first.
+  renderEngine.provideKnown((photoId) => {
+    const photo = usePhotoStore.getState().photos[photoId];
+    return photo && answersKnown(photoId, photo);
+  });
   // Text in an installed font reads it from the device, by its name.
   renderEngine.provideFonts(
     async (name) => (await localFonts()?.read(name)) ?? null,

@@ -124,6 +124,49 @@ const answersIn = (project: TestFile) =>
     .map(({ name, bytes }) => [name, bytes.toString('base64')] as const)
     .sort(([a], [b]) => a.localeCompare(b));
 
+/** Nothing is kept of what this window made. */
+const forgetWorks = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    // Not there when nothing was kept yet.
+    await root.removeEntry('works', { recursive: true }).catch(() => {});
+  });
+
+test('there, values that ask of the photo before it is drawn find what was answered too', async ({
+  page,
+}) => {
+  await standInLaunchQueue(page);
+  const model = await startWithEveryModel(page);
+  await drawn(page, model, SIZE, async (page) => {
+    await addLayer(page, 'layer:upscale', { factor: '2' });
+    await addLayer(page, 'layer:adjust', { exposure: 14, mask: 'subject' });
+    // Another scene from here on: how far things are is asked of all that is under it, drawn for that.
+    await addLayer(page, 'layer:inpaint', {
+      fill: 'model',
+      mask: 'brush',
+      maskStrokes: [
+        { points: [0.1, 0.2, 0.2, 0.2], size: 6, color: '#000000' },
+      ],
+    });
+    // Picked as it is saved, its values beside it.
+    await addLayer(page, 'layer:blur', { method: 'depth', radius: 0.6 });
+  });
+  const project = await savedProject(page);
+  await forgetWorks(page);
+  await model.without();
+  const runs = model.all();
+  await launchFile(
+    page,
+    readElsewhere(project, {
+      'source.png': scene(...SIZE, 'scene.png', 1),
+    }),
+  );
+  await idle(page);
+  expect(await failing(page, null)).toEqual([]);
+  expect(model.all()).toBe(runs);
+  expect(model.asked).toEqual([]);
+});
+
 test('a project opens on a device whose decoder is a hair off, with no model and no network, as it was made', async ({
   page,
 }) => {
@@ -145,11 +188,7 @@ test('a project opens on a device whose decoder is a hair off, with no model and
   expect(answersIn(project)).toHaveLength(2);
 
   // Nothing of this window's, and no model: the file alone.
-  await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    // Not there when nothing was kept yet.
-    await root.removeEntry('works', { recursive: true }).catch(() => {});
-  });
+  await forgetWorks(page);
   await model.without();
   const runs = model.all();
   const elsewhere = readElsewhere(project, {

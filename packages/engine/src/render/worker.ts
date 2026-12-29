@@ -459,6 +459,11 @@ scope.onmessage = ({ data }) => {
       noteSeen(photo, data.seen);
       break;
     }
+    case 'known': {
+      const photo = photos.get(data.photoId);
+      if (photo) photo.known ??= data.known;
+      break;
+    }
     case 'give-pictures': {
       const photo = photos.get(data.photoId);
       if (!photo) break;
