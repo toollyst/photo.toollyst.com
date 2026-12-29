@@ -44,13 +44,7 @@ import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
 import { noteSeen } from './screen';
 import { drop, openPhoto } from './sources';
-import {
-  message,
-  type PhotoState,
-  photos,
-  replaceRuns,
-  STALE,
-} from './state';
+import { message, type PhotoState, photos, replaceRuns, STALE } from './state';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
