@@ -1,3 +1,4 @@
+import { importCode } from '../core/import-code';
 import { facePoints } from '../layers/face/points';
 import { type ModelRunner, modelById } from '../models/catalog';
 import { distinctFaces, faceTiles, fromTile, wholeInTile } from './face-tiles';
@@ -137,14 +138,12 @@ let visionModule: Promise<Vision> | null = null;
 
 /** The runtime's module, with its WASM fileset for this worker. */
 export async function visionTasks(runtime: FaceRuntime) {
-  visionModule ??= (
-    import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ runtime.module
-    ) as Promise<Vision>
-  ).catch((error: unknown) => {
-    visionModule = null;
-    throw error;
-  });
+  visionModule ??= (importCode(runtime.module) as Promise<Vision>).catch(
+    (error: unknown) => {
+      visionModule = null;
+      throw error;
+    },
+  );
   const loaded = await visionModule;
   return {
     vision: loaded,

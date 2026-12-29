@@ -1,5 +1,6 @@
 import type { HeifInfo } from '../codecs/heif-file';
 import type { HeifSamples } from '../codecs/heif-picture';
+import { importCode } from '../core/import-code';
 
 /*
  * Worker only. The decoders of HEIF files at their own depth (10 and 12
@@ -75,9 +76,8 @@ function once<T>(load: () => Promise<T>, forget: () => void): Promise<T> {
 function libheif(): Promise<Heif> {
   heif ??= once(
     async () => {
-      const module: { default: () => Heif | Promise<Heif> } = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ LIBHEIF_URL
-      );
+      const module: { default: () => Heif | Promise<Heif> } =
+        await importCode(LIBHEIF_URL);
       return module.default();
     },
     () => {
@@ -92,9 +92,7 @@ function libavif(): Promise<Avif> {
     async () => {
       const module: {
         default: (options: { noInitialRun: boolean }) => Promise<Avif>;
-      } = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ AVIF_URL
-      );
+      } = await importCode(AVIF_URL);
       return module.default({ noInitialRun: true });
     },
     () => {

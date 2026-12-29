@@ -10,10 +10,15 @@ import {
   type Paper,
   type PathOp,
   pathfinder,
-  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from '../../src/core/path-ops';
+import {
+  atOnce,
+  buildShapes,
+  regionsOnLines,
+  shapeRegions,
+} from '../../src/core/shape-regions';
 import type { PathData, PathPoint, PathXY } from '../../src/core/vector-path';
 import {
   cubicsOf,
@@ -1314,12 +1319,31 @@ describe('G10: the Pathfinder', () => {
   });
 });
 
+/** Every piece there is after lines joined and points took regions away. */
+function built(
+  outlines: Outline[],
+  { merge = [], erase = [] }: { merge?: PathXY[][]; erase?: PathXY[] },
+) {
+  const regions = atOnce(shapeRegions(lib, outlines));
+  const { changed, made } = atOnce(
+    buildShapes(lib, outlines, regions, {
+      join: regionsOnLines(lib, regions, merge),
+      take: regionsOnLines(
+        lib,
+        regions,
+        erase.map((point) => [point]),
+      ).flat(),
+    }),
+  );
+  return [...changed.flatMap(({ path }) => (path ? [{ path }] : [])), ...made];
+}
+
 describe('G10: Shape Builder', () => {
   const a = rect(0, 0, 100, 100);
   const b = rect(50, 50, 150, 150);
 
   it('merging across every region: one shape', () => {
-    const pieces = shapeBuilder(lib, [a, b], {
+    const pieces = built([a, b], {
       merge: [
         [
           { x: 25, y: 25 },
@@ -1333,14 +1357,14 @@ describe('G10: Shape Builder', () => {
   });
 
   it('erasing the overlap: two L shapes', () => {
-    const pieces = shapeBuilder(lib, [a, b], { erase: [{ x: 75, y: 75 }] });
+    const pieces = built([a, b], { erase: [{ x: 75, y: 75 }] });
     expect(pieces).toHaveLength(2);
     for (const { path } of pieces)
       expectOutline(path, { area: 7_500, outsides: 1 });
   });
 
   it('a stroke merges the regions between its points too', () => {
-    const pieces = shapeBuilder(lib, [a, b], {
+    const pieces = built([a, b], {
       merge: [
         [
           { x: 25, y: 25 },
@@ -1353,8 +1377,7 @@ describe('G10: Shape Builder', () => {
   });
 
   it('merging 0.01 px squares', () => {
-    const pieces = shapeBuilder(
-      lib,
+    const pieces = built(
       [rect(0, 0, 0.01, 0.01), rect(0.005, 0.005, 0.015, 0.015)],
       {
         merge: [

@@ -359,6 +359,7 @@ export {
   lumaOf,
   pickedPixels,
 } from './core/histogram';
+export { importCode } from './core/import-code';
 export {
   type InstanceOverride,
   normalizeInstanceOverrides,
@@ -514,8 +515,6 @@ export {
   type Outline,
   offsetPath,
   outlineStroke,
-  outlinesAt,
-  overlapAt,
   PATH_OPS,
   PATHFINDER_OPS,
   type Paper,
@@ -523,8 +522,6 @@ export {
   type PathOp,
   type PathPiece,
   pathfinder,
-  type ShapeBuild,
-  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from './core/path-ops';
@@ -621,6 +618,15 @@ export {
   unpackRawPixels,
   whiteBalanceGains,
 } from './core/raw-develop';
+export {
+  atOnce,
+  type BuiltShapes,
+  buildShapes,
+  type RegionWork,
+  regionsOnLines,
+  type ShapeRegion,
+  shapeRegions,
+} from './core/shape-regions';
 export { recognizeShape, type ShaperShape } from './core/shaper';
 export {
   type Guide,
@@ -1425,7 +1431,6 @@ export { vectorArt } from './vector/drawing';
 export {
   type BrushPiece,
   layerBrushPieces,
-  layerDrawnOutline,
   layerMappedArt,
   layerStrokeOutline,
 } from './vector/outline-stroke';

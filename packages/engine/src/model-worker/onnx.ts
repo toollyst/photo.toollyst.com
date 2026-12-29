@@ -1,3 +1,4 @@
+import { importCode } from '../core/import-code';
 import { deviceAbilities } from '../models/abilities';
 import { modelById, onWebgpu } from '../models/catalog';
 import { modelFiles } from './files';
@@ -65,9 +66,7 @@ function runtime(gpu: boolean): Promise<Ort> {
   let loading = runtimes.get(file);
   if (!loading) {
     loading = (async () => {
-      const ort: Ort = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ `${ORT_BASE}${file}`
-      );
+      const ort: Ort = await importCode(`${ORT_BASE}${file}`);
       ort.env.wasm.wasmPaths = ORT_BASE;
       // Threads need cross-origin isolation, which a static host can't promise.
       ort.env.wasm.numThreads = 1;

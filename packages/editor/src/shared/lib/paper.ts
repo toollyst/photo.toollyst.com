@@ -1,4 +1,4 @@
-import type { Paper } from '@photo/engine';
+import { importCode, type Paper } from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
 
@@ -10,10 +10,8 @@ let paper: Promise<Paper> | null = null;
  * path, Simplify, Smooth).
  */
 export function loadPaper(): Promise<Paper> {
-  paper ??= import(
-    /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.paper
-  ).then(
-    (module: { default: Paper }) => module.default,
+  paper ??= importCode<{ default: Paper }>(cdnConfig.paper).then(
+    (module) => module.default,
     (error: unknown) => {
       // Let the next try load it again, e.g. once the connection is back.
       paper = null;

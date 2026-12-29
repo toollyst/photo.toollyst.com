@@ -1,5 +1,7 @@
 import type { PsdFile } from '@photo/doc';
 
+import { importCode } from '@photo/engine';
+
 import { cdnConfig } from '../config/cdn';
 
 /** What the editor uses of ag-psd (Photoshop files), by the shapes doc maps. */
@@ -29,9 +31,7 @@ let library: Promise<AgPsd> | null = null;
 
 /** ag-psd, loaded from the CDN the first time a Photoshop file is opened or saved. */
 export function loadAgPsd(): Promise<AgPsd> {
-  library ??= import(
-    /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.agPsd
-  ).then(
+  library ??= importCode<AgPsd>(cdnConfig.agPsd).then(
     (module: AgPsd) => module,
     (error: unknown) => {
       // Let the next try load it again, e.g. once the connection is back.

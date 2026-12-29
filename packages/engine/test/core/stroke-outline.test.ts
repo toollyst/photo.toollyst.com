@@ -6,10 +6,8 @@ import {
   type Outline,
   offsetPath,
   outlineStroke,
-  outlinesAt,
   type Paper,
   pathfinder,
-  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from '../../src/core/path-ops';
@@ -19,10 +17,7 @@ import {
 } from '../../src/core/stroke-outline';
 import type { PathData, PathXY } from '../../src/core/vector-path';
 import { shapePath } from '../../src/layers/shape/to-path';
-import {
-  layerDrawnOutline,
-  layerStrokeOutline,
-} from '../../src/vector/outline-stroke';
+import { layerStrokeOutline } from '../../src/vector/outline-stroke';
 import { flatten } from './flatten';
 
 const lib = paper as unknown as Paper;
@@ -348,43 +343,6 @@ describe('the rest of the Pathfinder', () => {
   });
 });
 
-describe('Shape Builder', () => {
-  const a: Outline = { path: square(0, 0, 100), fillRule: 'nonzero' };
-  const b: Outline = { path: square(50, 50, 100), fillRule: 'nonzero' };
-  const built = (merge: PathXY[][], erase: PathXY[] = []) =>
-    shapeBuilder(lib, [a, b], { merge, erase }).map((piece) => [
-      piece.from,
-      Math.round(area(piece.path)),
-    ]);
-  const A = { x: 25, y: 25 };
-  const BOTH = { x: 75, y: 75 };
-  const B = { x: 125, y: 125 };
-
-  it('without strokes keeps every region', () => {
-    expect(built([])).toEqual([
-      [0, 7500],
-      [1, 2500],
-      [1, 7500],
-    ]);
-  });
-
-  it('merges the regions a stroke crosses, painted as the first', () => {
-    expect(built([[A, BOTH]])).toEqual([
-      [0, 10000],
-      [1, 7500],
-    ]);
-    expect(built([[B, BOTH, A]])).toEqual([[1, 17500]]);
-  });
-
-  it('takes away the regions erased, and ignores points outside', () => {
-    expect(built([], [BOTH, { x: 500, y: 500 }])).toEqual([
-      [0, 7500],
-      [1, 7500],
-    ]);
-    expect(built([[A, B]], [BOTH])).toEqual([[0, 15000]]);
-  });
-});
-
 describe('a layer’s outline as shapes', () => {
   const FRAME = { width: 200, height: 100 };
 
@@ -498,38 +456,5 @@ describe('a layer’s outline as shapes', () => {
       layerStrokeOutline(lib, 'shape', { shape: 'rect' }, FRAME),
     ).toBeNull();
     expect(layerStrokeOutline(lib, 'adjust', {}, FRAME)).toBeNull();
-  });
-});
-
-describe('all a layer covers', () => {
-  const FRAME = { width: 100, height: 100 };
-  const ellipse = (fill: string) =>
-    layerDrawnOutline(
-      lib,
-      'shape',
-      {
-        shape: 'ellipse',
-        fill,
-        placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
-        strokeWidth: 4,
-      },
-      FRAME,
-    ) ?? [];
-  const holds = (path: PathData, at: PathXY) =>
-    outlinesAt(lib, [{ path, fillRule: 'nonzero' }], at).length > 0;
-
-  it('is the stroke alone when the fill is clear, a ring', () => {
-    const ring = ellipse('transparent');
-    expect(holds(ring, { x: 10, y: 50 })).toBe(true);
-    expect(holds(ring, { x: 50, y: 50 })).toBe(false);
-    // Out to half the stroke past the edge.
-    expect(holds(ring, { x: 8.5, y: 50 })).toBe(true);
-    expect(holds(ring, { x: 7, y: 50 })).toBe(false);
-  });
-
-  it('is the fill and the stroke together when both draw', () => {
-    const disc = ellipse('#ff0000');
-    expect(holds(disc, { x: 50, y: 50 })).toBe(true);
-    expect(holds(disc, { x: 8.5, y: 50 })).toBe(true);
   });
 });

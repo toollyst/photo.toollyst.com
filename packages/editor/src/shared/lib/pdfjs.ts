@@ -1,3 +1,5 @@
+import { importCode } from '@photo/engine';
+
 import { cdnConfig } from '../config/cdn';
 
 /** What the editor uses of pdf.js: a document's pages, each drawn as SVG. */
@@ -67,10 +69,7 @@ export async function workerOf(url: string, sha256: string): Promise<Worker> {
 /** pdf.js, loaded from the CDN the first time a PDF is opened; it parses in its own worker. */
 export function loadPdfJs(): Promise<PdfJs> {
   library ??= Promise.all([
-    import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.pdfjs
-        .module
-    ),
+    importCode<{ default?: PdfJs } & Partial<PdfJs>>(cdnConfig.pdfjs.module),
     workerOf(cdnConfig.pdfjs.worker, cdnConfig.pdfjs.workerSha256),
   ]).then(
     ([module, worker]: [{ default?: PdfJs } & Partial<PdfJs>, Worker]) => {

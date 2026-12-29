@@ -1,4 +1,9 @@
-import { editableSize, openedKindOf, type Size } from '@photo/engine';
+import {
+  editableSize,
+  importCode,
+  openedKindOf,
+  type Size,
+} from '@photo/engine';
 import { cdnConfig } from '../../../shared/config/cdn';
 import { canvasToBlob, isHeic } from '../../../shared/lib/image';
 import { decodedToPng } from './decoded-file';
@@ -90,10 +95,8 @@ let decoder: Promise<HeicTo> | null = null;
 
 /** The libheif decoder, loaded from the CDN the first time it's needed. */
 function loadDecoder(): Promise<HeicTo> {
-  decoder ??= import(
-    /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.heicDecoder
-  ).then(
-    (module: { heicTo: HeicTo }) => module.heicTo,
+  decoder ??= importCode<{ heicTo: HeicTo }>(cdnConfig.heicDecoder).then(
+    (module) => module.heicTo,
     (error: unknown) => {
       // Let a later photo try again, e.g. after the connection comes back.
       decoder = null;

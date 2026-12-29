@@ -5,6 +5,8 @@
  * photo some seconds), so it is never the render worker's.
  */
 
+import { importCode } from '../core/import-code';
+
 const AVIF_URL =
   'https://cdn.jsdelivr.net/npm/@jsquash/avif@2.1.1/codec/enc/avif_enc.js';
 
@@ -23,9 +25,7 @@ function libavif(): Promise<Encoder> {
   encoder ??= (async () => {
     const module: {
       default: (options: { noInitialRun: boolean }) => Promise<Encoder>;
-    } = await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ AVIF_URL
-    );
+    } = await importCode(AVIF_URL);
     return module.default({ noInitialRun: true });
   })().catch(() => {
     // Asked again next time: the connection may be back.

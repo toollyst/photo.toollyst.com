@@ -1,4 +1,5 @@
 import type { FontAxes } from '../../core/font-variations';
+import { importCode } from '../../core/import-code';
 import type { Size } from '../../core/types';
 import { appearanceHasEffects } from '../appearance';
 import { deviceFace, isDeviceFont } from './device-faces';
@@ -61,9 +62,7 @@ let opentype: Promise<OpenType> | null = null;
 
 /** opentype.js, loaded the first time text is outlined. */
 function loadOpenType(): Promise<OpenType> {
-  opentype ??= import(
-    /* webpackIgnore: true */ /* turbopackIgnore: true */ OPENTYPE_URL
-  ).then(
+  opentype ??= importCode<OpenType>(OPENTYPE_URL).then(
     (module: OpenType) => module,
     (error: unknown) => {
       // Let the next try load it again, e.g. once the connection is back.

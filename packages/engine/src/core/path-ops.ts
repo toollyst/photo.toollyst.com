@@ -20,7 +20,7 @@ type PaperXY = { x: number; y: number };
 type PaperSegment = { point: PaperXY; handleIn: PaperXY; handleOut: PaperXY };
 type BooleanOptions = { insert: false };
 /** What of a paper.js path item is used here. */
-type PaperItem = {
+export type PaperItem = {
   className: string;
   children?: PaperItem[];
   segments?: PaperSegment[];
@@ -28,6 +28,7 @@ type PaperItem = {
   /** Signed: holes count against. */
   area: number;
   interiorPoint: PaperXY;
+  bounds: { intersects(other: unknown): boolean };
   contains(point: PaperXY): boolean;
   getIntersections(other: PaperItem): { point: PaperXY }[];
   unite(other: PaperItem, options: BooleanOptions): PaperItem;
@@ -42,7 +43,7 @@ type PaperPath = PaperItem & {
   simplify(tolerance: number): boolean;
   smooth(options: { type: 'continuous' }): void;
 };
-type PaperScope = {
+export type PaperScope = {
   activate(): void;
   Project: new () => unknown;
   Path: new (options: {
@@ -64,7 +65,7 @@ export type Paper = { PaperScope: new () => PaperScope };
 const scopes = new WeakMap<Paper, PaperScope>();
 
 /** A scope of our own with a project, which paper's paths need to exist. */
-function scopeOf(paper: Paper): PaperScope {
+export function scopeOf(paper: Paper): PaperScope {
   let scope = scopes.get(paper);
   if (!scope) {
     scope = new paper.PaperScope();
@@ -119,7 +120,7 @@ function toPaper(scope: PaperScope, { path, fillRule }: Outline): PaperItem {
 const hasHandle = (handle: PaperXY) =>
   Math.abs(handle.x) > 1e-9 || Math.abs(handle.y) > 1e-9;
 
-function fromPaper(item: PaperItem): PathData {
+export function fromPaper(item: PaperItem): PathData {
   const paths = item.children ?? [item];
   return paths.flatMap((path) => {
     const segments = path.segments ?? [];
@@ -168,10 +169,14 @@ export function combinePaths(
 
 /* ---------- strokes, offsets, simplifying, smoothing ---------- */
 
-const NONE: BooleanOptions = { insert: false };
+export const NONE: BooleanOptions = { insert: false };
 
 /** One subpath as a paper path, open or closed as asked. */
-function paperPath(scope: PaperScope, points: PathPoint[], closed: boolean) {
+export function paperPath(
+  scope: PaperScope,
+  points: PathPoint[],
+  closed: boolean,
+) {
   return new scope.Path({
     segments: points.map((point) => [
       [point.x, point.y],
@@ -187,7 +192,7 @@ const nothing = (scope: PaperScope) =>
   new scope.CompoundPath({ children: [], fillRule: 'nonzero', insert: false });
 
 /** An outline made tidy: where it crosses itself, one outline by its fill rule. */
-const tidy = (scope: PaperScope, outline: Outline) =>
+export const tidy = (scope: PaperScope, outline: Outline) =>
   toPaper(scope, outline).unite(nothing(scope), NONE);
 
 /**
@@ -498,7 +503,7 @@ export function smoothPath(paper: Paper, path: PathData): PathData {
  * bounds go round. Anything bigger is a piece of the shapes, however small
  * they are or however far out they sit.
  */
-function noiseArea(outlines: Outline[]): number {
+export function noiseArea(outlines: readonly Outline[]): number {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -549,7 +554,7 @@ export type PathfinderOp = (typeof PATHFINDER_OPS)[number];
 export type PathPiece = { path: PathData; from: number };
 
 /** A compound path's separate parts, each outside with its holes. */
-function islands(scope: PaperScope, item: PaperItem): PaperItem[] {
+export function islands(scope: PaperScope, item: PaperItem): PaperItem[] {
   const children = item.children ?? [item];
   if (children.length < 2) return [item];
   const biggest = children.reduce((a, b) =>
@@ -685,109 +690,6 @@ export function pathfinder(
   }
 }
 
-/** Where Shape Builder merges and takes away, in pixels of the outlines. */
-export type ShapeBuild = {
-  /** Each a stroke across regions: the regions it touches become one. */
-  merge?: PathXY[][];
-  /** Regions to take away, a point in each. */
-  erase?: PathXY[];
-};
-
-/** The outlines divided where they overlap: each region, and the outline it comes from. */
-function regionsOf(paper: Paper, outlines: Outline[], minArea?: number) {
-  const scope = scopeOf(paper);
-  return pathfinder(paper, 'divide', outlines, { minArea }).map(
-    ({ path, from }) => ({
-      item: tidy(scope, { path, fillRule: 'nonzero' }),
-      from,
-      gone: false,
-    }),
-  );
-}
-
-type Region = ReturnType<typeof regionsOf>[number];
-
-/**
- * Where along the line from `a` to `b` (0 to 1) it may go from one region
- * into another: its ends and where it crosses an edge of one.
- */
-function stopsOn(scope: PaperScope, regions: Region[], a: PathXY, b: PathXY) {
-  const stops = [0, 1];
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = dx * dx + dy * dy;
-  if (!(length > 0)) return stops;
-  const line = paperPath(scope, [a, b], false);
-  for (const { item, gone } of regions) {
-    if (gone) continue;
-    for (const { point } of line.getIntersections(item)) {
-      stops.push(((point.x - a.x) * dx + (point.y - a.y) * dy) / length);
-    }
-  }
-  return stops.sort((x, y) => x - y);
-}
-
-/**
- * The regions a line passes through, each once, in the order it touches
- * them: at its points, and between them wherever it crosses into one.
- */
-function regionsOn(scope: PaperScope, regions: Region[], line: PathXY[]) {
-  const at = (point: PathXY) =>
-    regions.findIndex(({ item, gone }) => !gone && item.contains(point));
-  const hits = line.slice(0, 1).map(at);
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1];
-    const b = line[i];
-    const along = (t: number) =>
-      at({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-    const stops = stopsOn(scope, regions, a, b);
-    // Between two stops the line is in one region or none: ask midway.
-    for (let k = 1; k < stops.length; k++) {
-      hits.push(along((stops[k - 1] + stops[k]) / 2), along(stops[k]));
-    }
-  }
-  return [...new Set(hits.filter((hit) => hit >= 0))];
-}
-
-/** The regions `hits` made one, as the first of them. */
-function mergeRegions(regions: Region[], [first, ...rest]: number[]) {
-  if (first === undefined) return;
-  for (const hit of rest) {
-    regions[first].item = regions[first].item.unite(regions[hit].item, NONE);
-    regions[hit].gone = true;
-  }
-}
-
-/** The regions left, as pieces. */
-const regionPieces = (regions: Region[]): PathPiece[] =>
-  regions
-    .filter(({ gone }) => !gone)
-    .map(({ item, from }) => ({ path: fromPaper(item), from }))
-    .filter(({ path }) => path.length > 0);
-
-/**
- * Illustrator's Shape Builder: the shapes divided where they overlap, the
- * regions each `merge` stroke touches made one (painted as the first it
- * touches), those `erase` points are in taken away, the rest kept.
- */
-export function shapeBuilder(
-  paper: Paper,
-  outlines: Outline[],
-  { merge = [], erase = [] }: ShapeBuild,
-  { minArea }: { minArea?: number } = {},
-): PathPiece[] {
-  const scope = scopeOf(paper);
-  const regions = regionsOf(paper, outlines, minArea);
-  for (const point of erase) {
-    const [hit] = regionsOn(scope, regions, [point]);
-    if (hit !== undefined) regions[hit].gone = true;
-  }
-  for (const stroke of merge) {
-    mergeRegions(regions, regionsOn(scope, regions, stroke));
-  }
-  return regionPieces(regions);
-}
-
 /** How wide the Knife's cut is, in the outlines' units (pixels): too thin to see. */
 const KNIFE_GAP = 0.02;
 
@@ -866,39 +768,4 @@ export function knife(
     if (parts.length < 2) return [outline.path];
     return parts.map(fromPaper).filter((path) => path.length > 0);
   });
-}
-
-/** Which of `outlines` (their indexes, bottom first) hold the point `at`. */
-export function outlinesAt(
-  paper: Paper,
-  outlines: Outline[],
-  at: PathXY,
-): number[] {
-  const scope = scopeOf(paper);
-  return outlines.flatMap((outline, index) =>
-    toPaper(scope, outline).contains(at) ? [index] : [],
-  );
-}
-
-/**
- * Where `a` and `b` overlap, the part of it holding `at` (Illustrator's
- * Intertwine shows one there in front of the other), grown by `grow` so its
- * edge hides under the shapes' own. Null when `at` is in none of it.
- */
-export function overlapAt(
-  paper: Paper,
-  a: Outline,
-  b: Outline,
-  at: PathXY,
-  grow = 1,
-): PathData | null {
-  const scope = scopeOf(paper);
-  const both = toPaper(scope, a).intersect(toPaper(scope, b), NONE);
-  const part = islands(scope, both).find((each) => each.contains(at));
-  if (!part) return null;
-  const path = fromPaper(part);
-  if (!path.length) return null;
-  return grow > 0
-    ? offsetPath(paper, { path, fillRule: 'nonzero' }, grow, { join: 'round' })
-    : path;
 }

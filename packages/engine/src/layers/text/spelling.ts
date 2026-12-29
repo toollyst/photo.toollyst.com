@@ -1,3 +1,4 @@
+import { importCode } from '../../core/import-code';
 import { sha256 } from '../../models/fetch';
 
 /*
@@ -81,7 +82,7 @@ export function loadSpelling(language: unknown): Promise<Spelling> {
   if (!ready) {
     const files = DICTIONARIES[lang];
     ready = Promise.all([
-      import(/* webpackIgnore: true */ /* turbopackIgnore: true */ NSPELL_URL),
+      importCode<{ default?: NSpell }>(NSPELL_URL),
       read(files.aff),
       read(files.dic),
     ]).then(([module, aff, dic]) => {

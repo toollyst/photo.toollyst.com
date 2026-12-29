@@ -1,0 +1,23 @@
+/** How many times each address failed here. */
+const failed = new Map<string, number>();
+
+/**
+ * A module from a public CDN, by its pinned address. A browser may keep that
+ * a module couldn't be loaded and answer so for the same address from then
+ * on (Chromium did in 2026), so once it failed the next try asks under
+ * another: the connection may be back. Any thread.
+ */
+export async function importCode<T>(url: string): Promise<T> {
+  const again = failed.get(url) ?? 0;
+  const asked = again
+    ? `${url}${url.includes('?') ? '&' : '?'}again=${again}`
+    : url;
+  try {
+    return await import(
+      /* webpackIgnore: true */ /* turbopackIgnore: true */ asked
+    );
+  } catch (error) {
+    failed.set(url, again + 1);
+    throw error;
+  }
+}
