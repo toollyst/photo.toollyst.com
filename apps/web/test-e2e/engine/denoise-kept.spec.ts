@@ -91,12 +91,16 @@ test('a work opened again asks the model nothing, and is the same to the pixel',
   await expect
     .poll(async () => {
       const now = names(await answersIn(page, photoId));
-      return now.length === 2 && !now.some((name) => old.includes(name));
+      // Those before the crop too: undone, the model has nothing to do.
+      return now.length === 4 && old.every((name) => now.includes(name));
     })
     .toBe(true);
-  // Without the layer nothing uses them.
+  // Without the layer, and the history that would bring it back, nothing uses them.
   await call(page, 'remove', { photoId, id: stepId });
-  await expect.poll(() => answersIn(page, photoId)).toHaveLength(0);
+  await call(page, 'history', { photoId, action: 'clear' });
+  await expect
+    .poll(() => answersIn(page, photoId), { timeout: 20_000 })
+    .toHaveLength(0);
 });
 
 test('a snapshot keeps what the model drew for it, though the photo is cropped after', async ({

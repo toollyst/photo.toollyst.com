@@ -169,6 +169,45 @@ test('a picture put on a photo is read from its file again, never copied', async
   await expect.poll(() => middleColor(again.page).then(isRed)).toBe(true);
 });
 
+test('a picture undone is there by Redo after the app was quit, read from its file; gone from there, nothing asks for it', async ({
+  launch,
+  dataFolder,
+}) => {
+  const first = await launch();
+  await openPhotos(first.page, [solidPhoto('beach.png', 120, 80, BLUE)]);
+  const [logo] = onDisk(solidPhoto('logo.png', 40, 30, RED));
+  await placeFromFiles(first.page, logo);
+  await expect.poll(() => middleColor(first.page).then(isRed)).toBe(true);
+  const undo = (page: Page) =>
+    page
+      .getByRole('toolbar', { name: 'Tools', exact: true })
+      .getByRole('button', { name: 'Undo' });
+  await undo(first.page).click();
+  await expect(layerRows(first.page)).toHaveCount(1);
+  await quit(first.app);
+  const work = await keptWork(dataFolder, 'beach.png', () => true);
+  expect(Object.keys(work.linked)).toHaveLength(1);
+  expect(work.files).toEqual([]);
+
+  /** Opened again as it was left, one Redo and one Undo. */
+  const redone = async (shows: (color: number[] | null) => boolean) => {
+    const { app, page } = await launch();
+    await openFromRecent(page, 'beach.png');
+    await expect(photoName(page)).toHaveText('beach.png');
+    await expect(layerRows(page)).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(layerRows(page)).toHaveCount(2);
+    await expect.poll(() => middleColor(page).then(shows)).toBe(true);
+    await undo(page).click();
+    await expect(layerRows(page)).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: /Where is/ })).toHaveCount(0);
+    await quit(app);
+  };
+  await redone(isRed);
+  renameSync(logo, `${logo}.moved.png`);
+  await redone(isBlue);
+});
+
 test('a picture whose file is as it was is the one the work was left with, and saved anew another', async ({
   launch,
   dataFolder,

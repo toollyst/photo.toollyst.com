@@ -6,7 +6,6 @@ import {
   heicPhoto,
   jpegWithExif,
   photo,
-  stubAgPsd,
   stubCutoutModel,
   stubHeicDecoder,
   test,

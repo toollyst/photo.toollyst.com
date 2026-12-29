@@ -111,7 +111,8 @@ for (const { path, title, layer, settings, row, unit } of [
     await dialog.getByRole('tab').nth(2).click();
     const kept = dialog.getByText(row, { exact: true });
     await expect(kept).toBeVisible();
-    await expect(dialog.getByText(unit)).toBeVisible();
+    // And how much what was done takes, beside it.
+    await expect(dialog.getByText(unit)).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page, 'your work');
     await page.screenshot({
