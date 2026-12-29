@@ -53,6 +53,11 @@ export const misplaced = (panel: Locator) =>
       out.push(`${scroller.scrollWidth} px in ${scroller.clientWidth} px`);
     }
     const inside = scroller.getBoundingClientRect();
+    /** On a sheet that scrolls sideways by itself (a graph's): reached there. */
+    const onSheet = (el: Element) => {
+      const own = el.closest('[data-graph-sheet]');
+      return !!own && /auto|scroll/.test(getComputedStyle(own).overflowX);
+    };
     const words = (el: Element) =>
       (
         el.getAttribute('aria-label') ??
@@ -67,6 +72,7 @@ export const misplaced = (panel: Locator) =>
       if (box.width < 2 || el.matches('[type="color"], [type="range"]')) {
         continue;
       }
+      if (onSheet(el)) continue;
       if (box.left < inside.left - 1 || box.right > inside.right + 1) {
         out.push(`${words(el)} goes past the panel`);
       }
@@ -108,6 +114,8 @@ export const cutValues = (panel: Locator) =>
     const out: string[] = [];
     for (const input of root.querySelectorAll('input')) {
       if (!['number', 'text'].includes(input.type)) continue;
+      // A list's own, for a form: nobody sees it.
+      if (input.getAttribute('aria-hidden') === 'true') continue;
       const style = getComputedStyle(input);
       pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const shown = input.value || input.placeholder;
