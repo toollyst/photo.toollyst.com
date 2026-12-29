@@ -274,7 +274,7 @@ export async function stitchSpilled(
   const placed = plan.placed.map(({ index }) => shots[index]);
   const { gw, gh } = layout;
   const reach = placed.map(() => new Float32Array(gw * gh));
-  const light = placed.map(() => new Float32Array(gw * gh));
+  const colors = placed.map(() => new Float32Array(gw * gh * 3));
   // The grid, a few of its rows at a time (each its own pixels).
   const grid = (box: Box) =>
     shotBoxes(layout, placed, box, (x, y) => gridPixel(layout, x, y));
@@ -288,7 +288,7 @@ export async function stitchSpilled(
           layout,
           parts,
           reach,
-          light,
+          colors,
           box.y,
           box.y + box.height,
           box.x,
@@ -296,7 +296,7 @@ export async function stitchSpilled(
         ),
       ),
   );
-  const seams = stitchSeams(layout, plan, reach, light, { blend, crop });
+  const seams = stitchSeams(layout, plan, reach, colors, { blend, crop });
   const { box } = seams;
   const out = pool.plane(box.width, box.height, 4);
   const reads = (part: Box) =>

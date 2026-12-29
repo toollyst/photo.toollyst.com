@@ -12,7 +12,7 @@ import { BUFFER } from '../../render/gpu/flags';
 import { NORMALIZE, pyramidBlendOn, totalOf } from '../../render/gpu/pyramid';
 import type { Warp } from '../../stack/align';
 import { ROW_FLOATS, warpRead, warpTable } from '../../stack/band-rows';
-import { focusRadius } from '../../stack/merge';
+import { focusRadius } from '../../stack/merge-weights';
 
 /*
  * Worker only. Merge photos on the GPU (`stack/merge.ts`'s solvers, pass

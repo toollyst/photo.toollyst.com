@@ -239,7 +239,9 @@ describe('a panorama past memory', () => {
     const placed = plan.placed.map(({ index }) => planes[index]);
     const layout = stitchLayout(plan);
     const reach = placed.map(() => new Float32Array(layout.gw * layout.gh));
-    const light = placed.map(() => new Float32Array(layout.gw * layout.gh));
+    const colors = placed.map(
+      () => new Float32Array(layout.gw * layout.gh * 3),
+    );
     let runs = 0;
     // Nothing read at first: every pixel asked for is past what was given.
     await onShots(
@@ -248,11 +250,11 @@ describe('a panorama past memory', () => {
       placed.map(() => null),
       (parts) => {
         runs++;
-        gridRows(layout, parts, reach, light, 0, layout.gh);
+        gridRows(layout, parts, reach, colors, 0, layout.gh);
       },
     );
     expect(runs).toBe(2);
-    const seams = stitchSeams(layout, plan, reach, light);
+    const seams = stitchSeams(layout, plan, reach, colors);
     const { width, height } = seams.box;
     const out = new Float32Array(width * height * 4);
     await onShots(

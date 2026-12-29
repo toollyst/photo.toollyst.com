@@ -11,12 +11,11 @@ import {
 import {
   evenOut,
   focalOf,
-  fromCylinder,
   largestBox,
   type Pixels,
   planPanorama,
   stitch,
-  toCylinder,
+  stitchSize,
 } from '../../src/stack/panorama';
 
 /** A scene of overlapping gray boxes: corners everywhere, the same every run. */
@@ -124,15 +123,7 @@ describe('features', () => {
   });
 });
 
-describe('the cylinder and the lens', () => {
-  it('goes round the cylinder and back', () => {
-    const size = { width: 400, height: 300 };
-    const [u, v] = toCylinder(350, 40, size, 320);
-    const [x, y] = fromCylinder(u, v, size, 320) as number[];
-    expect(x).toBeCloseTo(350, 6);
-    expect(y).toBeCloseTo(40, 6);
-  });
-
+describe('the lens', () => {
   it('reads the focal length off a camera turning on the spot', () => {
     const f = 500;
     const turn = 0.3;
@@ -180,11 +171,11 @@ describe('stitching', () => {
     for (const layout of ['perspective', 'reposition', 'auto'] as const) {
       const plan = planPanorama([a, b], layout);
       expect(plan.dropped).toEqual([]);
-      const [x, y] = applyH(plan.placed[1].h, 0, 0);
-      expect(x).toBeCloseTo(140, 0);
-      expect(y).toBeCloseTo(0, 0);
+      const { width, height } = stitchSize(plan);
+      expect(Math.abs(width - 400)).toBeLessThanOrEqual(2);
+      expect(Math.abs(height - 200)).toBeLessThanOrEqual(2);
     }
-    const plan = planPanorama([a, b], 'perspective');
+    const plan = planPanorama([a, b], 'reposition');
     const out = stitch([pixelsOf(a), pixelsOf(b)], plan);
     expect([out.width, out.height]).toEqual([400, 200]);
     // Close to the scene everywhere, and as light on the darker shot's side

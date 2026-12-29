@@ -110,7 +110,19 @@ export function corners(gray: Gray, max = 600): [number, number][] {
     kept.push(...list.slice(0, perCell));
   }
   kept.sort((a, b) => b.v - a.v);
-  return kept.slice(0, max).map(({ x, y }) => [x, y]);
+  // Between the pixels, where a curve through the peak and its neighbours is highest.
+  const past = (p: number, step: number) => {
+    const before = response[p - step];
+    const after = response[p + step];
+    const bend = before - 2 * response[p] + after;
+    return bend < 0
+      ? Math.max(-0.5, Math.min(0.5, (before - after) / (2 * bend)))
+      : 0;
+  };
+  return kept.slice(0, max).map(({ x, y }) => {
+    const p = y * width + x;
+    return [x + past(p, 1), y + past(p, width)];
+  });
 }
 
 /** The corners of `gray` with their descriptions. */

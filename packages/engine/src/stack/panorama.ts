@@ -1,5 +1,13 @@
 import { boxBlur } from '../core/box-blur';
 import type { LevelPixels } from '../retouch/pixels';
+import {
+  type Camera,
+  camerasOf,
+  pixelOf,
+  rayOf,
+  type Shared,
+  turned,
+} from './cameras';
 import { type Feature, features, type Gray, matchFeatures } from './features';
 import {
   applyH,
@@ -11,37 +19,42 @@ import {
   ransac,
   solve,
 } from './homography';
+import { differences, seamLabels } from './seams';
 
 /*
  * Photoshop's Photomerge: photos that overlap stitched into one picture.
  * Each pair's shared points (`features.ts`) give how one lands on the other
- * (`homography.ts`); the best-matched pairs join every photo to the first,
- * the reference. Perspective keeps straight lines straight (a flat scene, a
- * few shots); cylindrical first wraps each photo round a cylinder at the
- * lens's focal length (found from the pairs), so a wide sweep doesn't
- * stretch at its ends; reposition only moves, turns and scales. The photos
- * meet along seams where each is furthest from its own edge, blended
- * across them and evened out in exposure (Brown and Lowe's gain
- * compensation); the clear around may be cropped off. Pure: pixels in,
- * pixels out.
+ * (`homography.ts`), and all of them together how the camera stood for each
+ * shot (`cameras.ts`), upright. Perspective keeps straight lines straight (a
+ * flat scene, a few shots); cylindrical wraps the scene round a cylinder, so
+ * a wide sweep doesn't stretch at its ends; spherical round a sphere, for
+ * rows of shots above each other; reposition only moves, turns and scales.
+ * The photos are evened out in exposure (Brown and Lowe's gain
+ * compensation) and meet where they show the same, round what moved
+ * (`seams.ts`): their finest detail within a hair of the seam, broad light
+ * and color far across it. The clear around may be cropped off. Pure:
+ * pixels in, pixels out.
  */
 
 export type PanoramaLayout =
   | 'auto'
   | 'perspective'
   | 'cylindrical'
+  | 'spherical'
   | 'reposition';
 
 export type Placed = {
   /** Which photo. */
   index: number;
-  /** From the photo (or its cylinder) to the panorama. */
-  h: Homography;
+  /** From the photo to the panorama, where that is all there is to it. */
+  h?: Homography;
+  /** How the camera stood for it, else. */
+  camera?: Camera;
 };
 
 export type PanoramaPlan = {
   layout: Exclude<PanoramaLayout, 'auto'>;
-  /** Pixels; set when the photos are wrapped round a cylinder. */
+  /** The panorama's pixels to a radian ahead (its cameras' focal length); null for photos only moved. */
   focal: number | null;
   placed: Placed[];
   /** Photos that matched none of the others. */
@@ -78,34 +91,6 @@ export const grayOf = ({ data, width, height }: StitchPixels): Gray => {
 
 /** The fewest shared points that join two photos. */
 const LEAST = 12;
-
-/** A point of a photo on the cylinder round its center, `focal` away. */
-export function toCylinder(
-  x: number,
-  y: number,
-  size: { width: number; height: number },
-  focal: number,
-): [number, number] {
-  const dx = x - size.width / 2;
-  const dy = y - size.height / 2;
-  return [focal * Math.atan2(dx, focal), (focal * dy) / Math.hypot(dx, focal)];
-}
-
-/** Back from the cylinder to the photo; null past its sides. */
-export function fromCylinder(
-  u: number,
-  v: number,
-  size: { width: number; height: number },
-  focal: number,
-): [number, number] | null {
-  const turn = u / focal;
-  if (Math.abs(turn) >= Math.PI / 2 - 1e-3) return null;
-  const dx = focal * Math.tan(turn);
-  return [
-    size.width / 2 + dx,
-    size.height / 2 + (v * Math.hypot(dx, focal)) / focal,
-  ];
-}
 
 const sq = (value: number) => (Number.isFinite(value) ? value : Number.NaN);
 
@@ -145,23 +130,21 @@ const centered = (h: Homography, a: Gray, b: Gray): Homography =>
     multiplyH(h, [1, 0, a.width / 2, 0, 1, a.height / 2, 0, 0, 1]),
   );
 
-type Pair = { i: number; j: number; h: Homography; count: number };
-
 /** How each pair of photos lines up under `model`: i's points to j's. */
-function pairs(found: Feature[][], model: Model): Pair[] {
-  const out: Pair[] = [];
+function pairs(found: Feature[][], model: Model): Shared[] {
+  const out: Shared[] = [];
   for (let i = 0; i < found.length; i++) {
     for (let j = i + 1; j < found.length; j++) {
       const matches = matchFeatures(found[i], found[j]);
       const fit = ransac(matches, model, { least: LEAST, seed: i * 31 + j });
-      if (fit) out.push({ i, j, h: fit.h, count: fit.inliers.length });
+      if (fit) out.push({ i, j, ...fit });
     }
   }
   return out;
 }
 
 /** Joins every photo it can to photo 0 by the best-matched pairs (a widest spanning tree). */
-function join(count: number, found: Pair[]): (Homography | null)[] {
+function join(count: number, found: Shared[]): (Homography | null)[] {
   const to: (Homography | null)[] = new Array(count).fill(null);
   to[0] = IDENTITY_H;
   for (;;) {
@@ -170,12 +153,13 @@ function join(count: number, found: Pair[]): (Homography | null)[] {
       const forward = to[pair.j] && !to[pair.i];
       const back = to[pair.i] && !to[pair.j];
       if (!forward && !back) continue;
-      if (best && pair.count <= best.count) continue;
+      const { length } = pair.inliers;
+      if (best && length <= best.count) continue;
       if (forward) {
         best = {
           child: pair.i,
           h: multiplyH(to[pair.j] as Homography, pair.h),
-          count: pair.count,
+          count: length,
         };
       } else {
         const inverse = invertH(pair.h);
@@ -183,7 +167,7 @@ function join(count: number, found: Pair[]): (Homography | null)[] {
         best = {
           child: pair.j,
           h: multiplyH(to[pair.i] as Homography, inverse),
-          count: pair.count,
+          count: length,
         };
       }
     }
@@ -192,31 +176,42 @@ function join(count: number, found: Pair[]): (Homography | null)[] {
   }
 }
 
-/** Whether a perspective plan bends a photo too far (a wide sweep): then a cylinder. */
+/** Whether a perspective plan bends a photo too far (a wide sweep). */
 function overbent(plan: PanoramaPlan): boolean {
-  const reference = plan.sizes[0];
-  for (const { index, h } of plan.placed) {
-    const { width, height } = plan.sizes[index];
-    const ends = [
+  for (const placed of plan.placed) {
+    const { width, height } = plan.sizes[placed.index];
+    const points = [
       [0, 0],
       [width, 0],
       [width, height],
       [0, height],
-    ];
-    if (ends.some(([x, y]) => h[6] * x + h[7] * y + h[8] <= 0.1)) return true;
-    const points = ends.map(([x, y]) => applyH(h, x, y));
+    ].map(([x, y]) => forward(plan, placed, x, y));
     let area = 0;
     for (let k = 0; k < 4; k++) {
-      const [x0, y0] = points[k];
-      const [x1, y1] = points[(k + 1) % 4];
-      area += x0 * y1 - x1 * y0;
+      const from = points[k];
+      const to = points[(k + 1) % 4];
+      if (!from || !to) return true;
+      area += from[0] * to[1] - to[0] * from[1];
     }
     const ratio = Math.abs(area / 2) / (width * height);
-    if (ratio > 2 || ratio < 0.5) return true;
+    if (ratio > 1.6 || ratio < 0.6) return true;
   }
   const { minX, maxX } = panoramaBounds(plan);
-  return maxX - minX > reference.width * 3;
+  return maxX - minX > plan.sizes[0].width * 3;
 }
+
+/** The most a scene is above and below the middle, in degrees, for a cylinder: past it, it stretches. */
+const TALLEST = 50;
+
+/** Whether the shots reach too far up or down for a cylinder. */
+function tooTall(plan: PanoramaPlan): boolean {
+  const { minY, maxY } = panoramaBounds({ ...plan, layout: 'spherical' });
+  const most = (TALLEST / 180) * Math.PI * (plan.focal ?? 1);
+  return minY < -most || maxY > most;
+}
+
+/** Shared points' rays further apart than this on average, in pixels: the camera moved, not only turned. */
+const TURNED_WITHIN = 4;
 
 /**
  * How `photos` (gray, all at one scale) stitch: where each lands in the
@@ -230,50 +225,52 @@ export function planPanorama(
   const found = photos.map((photo) => features(photo));
   const make = (
     kind: Exclude<PanoramaLayout, 'auto'>,
-    to: (Homography | null)[],
-    focal: number | null,
+    placed: (Omit<Placed, 'index'> | null)[],
+    focal: number | null = null,
   ): PanoramaPlan => ({
     layout: kind,
     focal,
     sizes,
-    placed: to.flatMap((h, index) => (h ? [{ index, h }] : [])),
-    dropped: to.flatMap((h, index) => (h ? [] : [index])),
+    placed: placed.flatMap((each, index) => (each ? [{ index, ...each }] : [])),
+    dropped: placed.flatMap((each, index) => (each ? [] : [index])),
   });
+  const moved = (to: (Homography | null)[]) =>
+    to.map((h) => (h ? { h } : null));
   if (layout === 'reposition') {
     return make(
       'reposition',
-      join(photos.length, pairs(found, 'similarity')),
-      null,
+      moved(join(photos.length, pairs(found, 'similarity'))),
     );
   }
   const flat = pairs(found, 'homography');
-  if (layout === 'perspective') {
-    return make('perspective', join(photos.length, flat), null);
-  }
-  if (layout === 'auto') {
-    const plan = make('perspective', join(photos.length, flat), null);
-    if (!overbent(plan)) return plan;
-  }
   // The lens's focal length from the pairs; a usual phone's when none says.
   const focals = flat
     .map((pair) => focalOf(centered(pair.h, photos[pair.i], photos[pair.j])))
     .filter((f): f is number => f !== null)
     .sort((a, b) => a - b);
-  const focal =
+  const guess =
     focals.length > 0
       ? focals[Math.floor(focals.length / 2)]
       : Math.max(sizes[0].width, sizes[0].height) * 0.8;
-  const wrapped = found.map((list, index) =>
-    list.map((feature) => {
-      const [x, y] = toCylinder(feature.x, feature.y, sizes[index], focal);
-      return { ...feature, x, y };
-    }),
-  );
-  return make(
-    'cylindrical',
-    join(photos.length, pairs(wrapped, 'similarity')),
-    focal,
-  );
+  const { cameras, error } = camerasOf(photos.length, flat, sizes, guess);
+  const known = cameras.filter((camera) => camera !== null);
+  if (known.length > 1 && error > TURNED_WITHIN) {
+    // It walked along: each photo laid on the next, as they match best.
+    return make('perspective', moved(join(photos.length, flat)));
+  }
+  const all = known.map(({ focal }) => focal).sort((a, b) => a - b);
+  const focal = all[Math.floor(all.length / 2)] ?? guess;
+  const standing = (kind: Exclude<PanoramaLayout, 'auto'>) =>
+    make(
+      kind,
+      cameras.map((camera) => (camera ? { camera } : null)),
+      focal,
+    );
+  if (layout !== 'auto') return standing(layout);
+  const plan = standing('perspective');
+  if (!overbent(plan)) return plan;
+  const round = standing('cylindrical');
+  return tooTall(round) ? standing('spherical') : round;
 }
 
 /** A plan for the same photos `factor` times larger. */
@@ -287,28 +284,70 @@ export function scalePlan(plan: PanoramaPlan, factor: number): PanoramaPlan {
       width: width * factor,
       height: height * factor,
     })),
-    placed: plan.placed.map(({ index, h }) => ({
+    placed: plan.placed.map(({ index, h, camera }) => ({
       index,
-      h: multiplyH(k, multiplyH(h, back)),
+      ...(h ? { h: multiplyH(k, multiplyH(h, back)) } : {}),
+      ...(camera
+        ? { camera: { ...camera, focal: camera.focal * factor } }
+        : {}),
     })),
   };
 }
 
-/** Where a photo's point lands in the panorama. */
-function forward(plan: PanoramaPlan, placed: Placed, x: number, y: number) {
-  const size = plan.sizes[placed.index];
-  const [u, v] =
-    plan.focal === null ? [x, y] : toCylinder(x, y, size, plan.focal);
-  return applyH(placed.h, u, v);
+/** Where a direction of the scene (x right, y down, z ahead) lands in the panorama; null behind a flat one. */
+function landing(
+  { layout, focal }: Pick<PanoramaPlan, 'layout' | 'focal'>,
+  x: number,
+  y: number,
+  z: number,
+): [number, number] | null {
+  const f = focal ?? 1;
+  if (layout === 'cylindrical') {
+    return [f * Math.atan2(x, z), (f * y) / Math.hypot(x, z)];
+  }
+  if (layout === 'spherical') {
+    return [f * Math.atan2(x, z), f * Math.atan2(y, Math.hypot(x, z))];
+  }
+  return z <= 1e-3 ? null : [(f * x) / z, (f * y) / z];
 }
 
-/** The panorama's box, in the reference photo's pixels. */
+/** Where a photo's point lands in the panorama; null when it can't. */
+function forward(
+  plan: PanoramaPlan,
+  { index, h, camera }: Placed,
+  x: number,
+  y: number,
+): [number, number] | null {
+  if (!camera) return h ? applyH(h, x, y) : null;
+  const { r } = camera;
+  const [a, b, c] = rayOf(x, y, plan.sizes[index], camera);
+  // Back from the camera to the scene: the rotation's rows turned to columns.
+  return landing(
+    plan,
+    r[0] * a + r[3] * b + r[6] * c,
+    r[1] * a + r[4] * b + r[7] * c,
+    r[2] * a + r[5] * b + r[8] * c,
+  );
+}
+
+/** Whether a shot shows straight up (-1) or down (1). */
+function showsPole(plan: PanoramaPlan, { index, camera }: Placed, way: number) {
+  if (!camera) return false;
+  const [x, y, z] = turned(camera.r, [0, way, 0]);
+  if (z <= 1e-6) return false;
+  const size = plan.sizes[index];
+  const [px, py] = pixelOf(x / z, y / z, size, camera);
+  return px >= 0 && py >= 0 && px <= size.width && py <= size.height;
+}
+
+/** The panorama's box, in its own pixels. */
 export function panoramaBounds(plan: PanoramaPlan) {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  const steps = 16;
+  const steps = 32;
+  const half = Math.PI * (plan.focal ?? 1);
   for (const placed of plan.placed) {
     const { width, height } = plan.sizes[placed.index];
     for (let k = 0; k <= steps; k++) {
@@ -318,14 +357,24 @@ export function panoramaBounds(plan: PanoramaPlan) {
         [t * width, height],
         [0, t * height],
         [width, t * height],
+        // A sweep's top is at its shots' middles, not on their corners.
+        [t * width, height / 2],
       ]) {
-        const [px, py] = forward(plan, placed, x, y);
-        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-        minX = Math.min(minX, px);
-        minY = Math.min(minY, py);
-        maxX = Math.max(maxX, px);
-        maxY = Math.max(maxY, py);
+        const at = forward(plan, placed, x, y);
+        if (!at || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) continue;
+        minX = Math.min(minX, at[0]);
+        minY = Math.min(minY, at[1]);
+        maxX = Math.max(maxX, at[0]);
+        maxY = Math.max(maxY, at[1]);
       }
+    }
+    if (plan.layout !== 'spherical') continue;
+    for (const way of [-1, 1]) {
+      if (!showsPole(plan, placed, way)) continue;
+      minX = -half;
+      maxX = half;
+      if (way < 0) minY = -half / 2;
+      else maxY = half / 2;
     }
   }
   return { minX, minY, maxX, maxY };
@@ -341,14 +390,39 @@ export function stitchSize(plan: PanoramaPlan, scale = 1) {
 }
 
 /** From the panorama back to the photo, as one function per photo. */
-function backward(plan: PanoramaPlan, placed: Placed) {
-  const inverse = invertH(placed.h);
-  const size = plan.sizes[placed.index];
-  return (x: number, y: number): [number, number] | null => {
-    if (!inverse) return null;
-    const [u, v] = applyH(inverse, x, y);
-    if (plan.focal === null) return [u, v];
-    return fromCylinder(u, v, size, plan.focal);
+function backward(plan: PanoramaPlan, { index, h, camera }: Placed) {
+  if (!camera) {
+    const inverse = h ? invertH(h) : null;
+    return (x: number, y: number): [number, number] | null =>
+      inverse ? applyH(inverse, x, y) : null;
+  }
+  const size = plan.sizes[index];
+  const { r } = camera;
+  const f = plan.focal ?? 1;
+  const { layout } = plan;
+  return (u: number, v: number): [number, number] | null => {
+    let x = u;
+    let y = v;
+    let z = f;
+    if (layout === 'cylindrical') {
+      x = Math.sin(u / f);
+      y = v / f;
+      z = Math.cos(u / f);
+    } else if (layout === 'spherical') {
+      const flat = Math.cos(v / f);
+      x = flat * Math.sin(u / f);
+      y = Math.sin(v / f);
+      z = flat * Math.cos(u / f);
+    }
+    const depth = r[6] * x + r[7] * y + r[8] * z;
+    if (depth <= 1e-6) return null;
+    const at = pixelOf(
+      (r[0] * x + r[1] * y + r[2] * z) / depth,
+      (r[3] * x + r[4] * y + r[5] * z) / depth,
+      size,
+      camera,
+    );
+    return Number.isNaN(at[0]) ? null : at;
   };
 }
 
@@ -415,60 +489,108 @@ export const wholeShot = (photo: StitchPixels): ShotPart => ({
   rows: photo.height,
 });
 
-function bilinear(shot: ShotPart, x: number, y: number, out: Float64Array) {
-  const { width, height } = shot;
-  const x0 = Math.max(0, Math.min(width - 1, Math.floor(x)));
-  const y0 = Math.max(0, Math.min(height - 1, Math.floor(y)));
-  const x1 = Math.min(width - 1, x0 + 1);
-  const y1 = Math.min(height - 1, y0 + 1);
-  const tx = Math.max(0, Math.min(1, x - x0));
-  const ty = Math.max(0, Math.min(1, y - y0));
-  const { data, left, top, cols, seen } = shot;
+/** Reads pixel columns `x0`–`x1` and rows `y0`–`y1` lie in `shot`'s part; notes them when not. */
+function isHeld(
+  shot: ShotPart,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+) {
+  const { left, top, cols, rows, seen } = shot;
   if (
-    seen &&
-    (x0 < left || y0 < top || x1 >= left + cols || y1 >= top + shot.rows)
+    !seen ||
+    (x0 >= left && y0 >= top && x1 < left + cols && y1 < top + rows)
   ) {
-    if (x0 < seen.x0) seen.x0 = x0;
-    if (y0 < seen.y0) seen.y0 = y0;
-    if (x1 > seen.x1) seen.x1 = x1;
-    if (y1 > seen.y1) seen.y1 = y1;
-    seen.out = true;
-    out.fill(0);
+    return true;
+  }
+  if (x0 < seen.x0) seen.x0 = x0;
+  if (y0 < seen.y0) seen.y0 = y0;
+  if (x1 > seen.x1) seen.x1 = x1;
+  if (y1 > seen.y1) seen.y1 = y1;
+  seen.out = true;
+  return false;
+}
+
+/** The mean color of a shot's box of pixels round (`x`, `y`), `radius` each way. */
+function meanColor(
+  shot: ShotPart,
+  x: number,
+  y: number,
+  radius: number,
+  out: Float64Array,
+) {
+  const { width, height, data, left, top, cols } = shot;
+  const x0 = Math.max(0, Math.min(width - 1, Math.round(x) - radius));
+  const y0 = Math.max(0, Math.min(height - 1, Math.round(y) - radius));
+  const x1 = Math.max(0, Math.min(width - 1, Math.round(x) + radius));
+  const y1 = Math.max(0, Math.min(height - 1, Math.round(y) + radius));
+  out.fill(0);
+  if (!isHeld(shot, x0, y0, x1, y1)) return;
+  // Every pixel of a small box; of a larger one, some four across.
+  const step = Math.max(1, Math.floor((2 * radius + 1) / 4));
+  let count = 0;
+  for (let py = y0; py <= y1; py += step) {
+    for (let px = x0; px <= x1; px += step) {
+      const at = ((py - top) * cols + px - left) * 4;
+      out[0] += data[at];
+      out[1] += data[at + 1];
+      out[2] += data[at + 2];
+      count++;
+    }
+  }
+  for (let c = 0; c < 3; c++) out[c] /= count;
+}
+
+/** How much each of the four pixels round a place counts, `t` past the second (Catmull–Rom). */
+function cubic(t: number, out: Float64Array) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  out[0] = (-t3 + 2 * t2 - t) / 2;
+  out[1] = (3 * t3 - 5 * t2 + 2) / 2;
+  out[2] = (-3 * t3 + 4 * t2 + t) / 2;
+  out[3] = (t3 - t2) / 2;
+}
+
+const across = new Float64Array(4);
+const down = new Float64Array(4);
+
+/** A shot's color at a place between its pixels, as sharp as they are (bicubic). */
+function colorAt(shot: ShotPart, x: number, y: number, out: Float64Array) {
+  const { width, height, data, left, top, cols } = shot;
+  const fx = Math.max(0, Math.min(width - 1, x));
+  const fy = Math.max(0, Math.min(height - 1, y));
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  out.fill(0);
+  if (
+    !isHeld(
+      shot,
+      Math.max(0, x0 - 1),
+      Math.max(0, y0 - 1),
+      Math.min(width - 1, x0 + 2),
+      Math.min(height - 1, y0 + 2),
+    )
+  ) {
     return;
   }
-  const r0 = (y0 - top) * cols - left;
-  const r1 = (y1 - top) * cols - left;
-  for (let c = 0; c < 3; c++) {
-    const a = data[(r0 + x0) * 4 + c];
-    const b = data[(r0 + x1) * 4 + c];
-    const d = data[(r1 + x0) * 4 + c];
-    const e = data[(r1 + x1) * 4 + c];
-    const upper = a + (b - a) * tx;
-    out[c] = upper + (d + (e - d) * tx - upper) * ty;
+  cubic(fx - x0, across);
+  cubic(fy - y0, down);
+  for (let j = 0; j < 4; j++) {
+    const row =
+      (Math.max(0, Math.min(height - 1, y0 - 1 + j)) - top) * cols - left;
+    for (let i = 0; i < 4; i++) {
+      const at = (row + Math.max(0, Math.min(width - 1, x0 - 1 + i))) * 4;
+      const w = across[i] * down[j];
+      out[0] += data[at] * w;
+      out[1] += data[at + 1] * w;
+      out[2] += data[at + 2] * w;
+    }
   }
 }
 
-const sampleGrid = (
-  grid: Float32Array,
-  w: number,
-  h: number,
-  x: number,
-  y: number,
-) => {
-  const x0 = Math.max(0, Math.min(w - 1, Math.floor(x)));
-  const y0 = Math.max(0, Math.min(h - 1, Math.floor(y)));
-  const x1 = Math.min(w - 1, x0 + 1);
-  const y1 = Math.min(h - 1, y0 + 1);
-  const tx = Math.max(0, Math.min(1, x - x0));
-  const ty = Math.max(0, Math.min(1, y - y0));
-  const top = grid[y0 * w + x0] + (grid[y0 * w + x1] - grid[y0 * w + x0]) * tx;
-  const bottom =
-    grid[y1 * w + x0] + (grid[y1 * w + x1] - grid[y1 * w + x0]) * tx;
-  return top + (bottom - top) * ty;
-};
-
 /** The side of the grid the seams and exposures are worked out on. */
-const GRID_SIDE = 512;
+const GRID_SIDE = 1024;
 
 /**
  * Where a panorama `scale` times its planned size lies before any crop
@@ -525,20 +647,22 @@ export const gridPixel = (
 /**
  * How far into each placed photo (`shots`, as `plan.placed`) each grid
  * cell of rows `from` to `to` (columns `left` to `right`) lies (`reach`,
- * 0 outside it) and how light it is there (`light`): what the seams and
- * exposures are worked out from.
+ * 0 outside it) and its color there (`colors`, three a cell): what the
+ * seams and exposures are worked out from.
  */
 export function gridRows(
   layout: StitchLayout,
   shots: ShotPart[],
   reach: Float32Array[],
-  light: Float32Array[],
+  colors: Float32Array[],
   from: number,
   to: number,
   left = 0,
   right = layout.gw,
 ) {
-  const { gw, maps } = layout;
+  const { gw, maps, g } = layout;
+  // The pixels a cell stands for, near enough: shots are about as large there.
+  const radius = Math.max(0, Math.round((1 / g - 1) / 2));
   const color = new Float64Array(3);
   for (let y = from; y < to; y++) {
     for (let x = left; x < right; x++) {
@@ -558,65 +682,290 @@ export function gridRows(
         );
         reach[k][y * gw + x] =
           1e-3 + edge / (Math.min(photo.width, photo.height) / 2);
-        bilinear(photo, sx, sy, color);
-        light[k][y * gw + x] =
-          0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2];
+        meanColor(photo, sx, sy, radius, color);
+        colors[k].set(color, (y * gw + x) * 3);
       });
     }
   }
 }
 
-/** The seams' blend weights, each photo's gain and the box kept: what `stitchRows` makes the panorama with. */
+/** The seams' blend weights, each photo's gain, what is broad of the picture, and the box kept: what `stitchRows` makes the panorama with. */
 export type StitchSeams = {
+  /** How much each shot counts of its fine detail. */
   masks: Float32Array[];
+  /** The shots that count round each cell and the ones after it, `NEAR` a cell; -1: no more. */
+  near: Int16Array;
   gains: number[];
+  /**
+   * Each shot without its fine detail, and the panorama without any: its
+   * broader bands, each by its own blend. Null: cut sharp at the seams.
+   */
+  broad: { soft: Float32Array[]; base: Float32Array } | null;
   box: { x: number; y: number; width: number; height: number };
 };
 
+/** The most shots a place's fine detail comes from. */
+const NEAR = 4;
+
 /**
- * The seams from where each photo reaches (`gridRows`): each cell to the
- * photo furthest from its own edge there, blended across or cut sharp;
- * exposures evened out; and the box kept, the largest the photos fill
- * when cropped.
+ * How far each band of detail is blended, in shares of the grid's longer
+ * side. The broadest, no more than light, goes from shot to shot over all
+ * they share: each as much as a place is inside it.
+ */
+const BANDS = [0.006, 0.02, 0.04];
+/** A shot's say fades over this share of the way in from its own edge. */
+const EDGE = 0.06;
+
+/** `values` (`channels` a cell) blurred over `radius` cells: a wide blur on a smaller copy, where it is as smooth. */
+function blurred(
+  values: Float32Array,
+  channels: number,
+  gw: number,
+  gh: number,
+  radius: number,
+): Float32Array {
+  const by = Math.floor(radius / 4);
+  if (by < 2) {
+    boxBlur(values, gw, gh, radius, channels);
+    return values;
+  }
+  const w = Math.ceil(gw / by);
+  const h = Math.ceil(gh / by);
+  const small = new Float32Array(w * h * channels);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const x1 = Math.min(gw, (x + 1) * by);
+      const y1 = Math.min(gh, (y + 1) * by);
+      const count = (x1 - x * by) * (y1 - y * by);
+      for (let c = 0; c < channels; c++) {
+        let sum = 0;
+        for (let j = y * by; j < y1; j++) {
+          for (let i = x * by; i < x1; i++) {
+            sum += values[(j * gw + i) * channels + c];
+          }
+        }
+        small[(y * w + x) * channels + c] = sum / count;
+      }
+    }
+  }
+  boxBlur(small, w, h, radius / by, channels);
+  const out = new Float32Array(values.length);
+  // Cells of the copy lie `by` apart whatever its last ones hold.
+  for (let y = 0; y < gh; y++) {
+    const fy = Math.max(0, Math.min(h - 1, (y + 0.5) / by - 0.5));
+    const y0 = Math.floor(fy);
+    const below = Math.min(h - 1, y0 + 1) * w;
+    const ty = fy - y0;
+    for (let x = 0; x < gw; x++) {
+      const fx = Math.max(0, Math.min(w - 1, (x + 0.5) / by - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(w - 1, x0 + 1);
+      const tx = fx - x0;
+      for (let c = 0; c < channels; c++) {
+        const top =
+          small[(y0 * w + x0) * channels + c] * (1 - tx) +
+          small[(y0 * w + x1) * channels + c] * tx;
+        const bottom =
+          small[(below + x0) * channels + c] * (1 - tx) +
+          small[(below + x1) * channels + c] * tx;
+        out[(y * gw + x) * channels + c] = top + (bottom - top) * ty;
+      }
+    }
+  }
+  return out;
+}
+
+/** Colors smoothed over `radius` cells from the cells `on` alone, into the clear round them too. */
+function smoothed(
+  colors: Float32Array,
+  on: Float32Array,
+  gw: number,
+  gh: number,
+  radius: number,
+): Float32Array {
+  const share = blurred(on.slice(), 1, gw, gh, radius);
+  // Colors are nothing where the shot isn't (`gridRows`).
+  const held = colors.slice();
+  const out = blurred(held, 3, gw, gh, radius);
+  for (let p = 0; p < share.length; p++) {
+    const by = share[p] > 1e-4 ? 1 / share[p] : 0;
+    for (let c = 0; c < 3; c++) out[p * 3 + c] *= by;
+  }
+  return out;
+}
+
+/** Each cell's weights made to add up to one, where any shot is. */
+function evenly(weights: Float32Array[]) {
+  for (let p = 0; p < weights[0].length; p++) {
+    let sum = 0;
+    for (const w of weights) sum += w[p];
+    if (sum > 1e-9) for (const w of weights) w[p] /= sum;
+  }
+}
+
+/** Colors carried a few cells into the clear round the picture, for what lies between its last cells and them. */
+function spread(
+  base: Float32Array,
+  on: Float32Array[],
+  gw: number,
+  gh: number,
+) {
+  const known = new Uint8Array(gw * gh);
+  for (const each of on) {
+    for (let p = 0; p < known.length; p++) if (each[p]) known[p] = 1;
+  }
+  for (let round = 0; round < 2; round++) {
+    const next = Uint8Array.from(known);
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++) {
+        const p = y * gw + x;
+        if (known[p]) continue;
+        let count = 0;
+        for (const q of [
+          x > 0 ? p - 1 : p,
+          x < gw - 1 ? p + 1 : p,
+          y > 0 ? p - gw : p,
+          y < gh - 1 ? p + gw : p,
+        ]) {
+          if (!known[q]) continue;
+          count++;
+          for (let c = 0; c < 3; c++) {
+            base[p * 3 + c] += (base[q * 3 + c] - base[p * 3 + c]) / count;
+          }
+        }
+        if (count) next[p] = 1;
+      }
+    }
+    known.set(next);
+  }
+}
+
+/** Which shots count in each cell or the ones right of and below it, the most first (`StitchSeams.near`). */
+function nearest(masks: Float32Array[], gw: number, gh: number): Int16Array {
+  const out = new Int16Array(gw * gh * NEAR).fill(-1);
+  const said = new Float32Array(NEAR);
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      const p = y * gw + x;
+      const right = x < gw - 1 ? 1 : 0;
+      const below = y < gh - 1 ? gw : 0;
+      said.fill(0);
+      for (let k = 0; k < masks.length; k++) {
+        const m = masks[k];
+        const most = Math.max(
+          m[p],
+          m[p + right],
+          m[p + below],
+          m[p + below + right],
+        );
+        if (most <= 0) continue;
+        let at = NEAR;
+        while (at > 0 && said[at - 1] < most) at--;
+        for (let j = NEAR - 1; j > at; j--) {
+          said[j] = said[j - 1];
+          out[p * NEAR + j] = out[p * NEAR + j - 1];
+        }
+        if (at < NEAR) {
+          said[at] = most;
+          out[p * NEAR + at] = k;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The seams from where each photo reaches and what it shows (`gridRows`):
+ * round what moved (`seams.ts`), blended across or cut sharp; exposures
+ * evened out; and the box kept, the largest the photos fill when cropped.
  */
 export function stitchSeams(
   layout: StitchLayout,
   plan: PanoramaPlan,
   reach: Float32Array[],
-  light: Float32Array[],
+  colors: Float32Array[],
   { blend = true, crop = false } = {},
 ): StitchSeams {
   const { g, gw, gh, width: fullWidth, height: fullHeight } = layout;
   const count = plan.placed.length;
-  // Each cell to the photo furthest from its own edge there: the seams.
-  const masks = plan.placed.map(() => new Float32Array(gw * gh));
-  for (let p = 0; p < gw * gh; p++) {
-    let best = -1;
-    for (let k = 0; k < count; k++) {
-      if (reach[k][p] > 0 && (best < 0 || reach[k][p] > reach[best][p]))
-        best = k;
-    }
-    if (best >= 0) masks[best][p] = 1;
-  }
-  if (blend) {
-    const feather = Math.max(1, Math.min(gw, gh) * 0.03);
-    for (let k = 0; k < count; k++) {
-      boxBlur(masks[k], gw, gh, feather, 1);
-      for (let p = 0; p < gw * gh; p++) if (!reach[k][p]) masks[k][p] = 0;
-    }
-  }
+  const cells = gw * gh;
   // Evened out, this photo (the first) kept as it is: the others come to it.
-  const even = blend ? evenOut(light, reach) : new Array(count).fill(1);
-  const anchor = Math.max(
-    0,
-    plan.placed.findIndex((placed) => placed.index === 0),
+  let gains: number[] = new Array(count).fill(1);
+  if (blend) {
+    const light = colors.map((color) => {
+      const out = new Float32Array(cells);
+      for (let p = 0; p < cells; p++) {
+        out[p] =
+          0.299 * color[p * 3] +
+          0.587 * color[p * 3 + 1] +
+          0.114 * color[p * 3 + 2];
+      }
+      return out;
+    });
+    const even = evenOut(light, reach);
+    const anchor = Math.max(
+      0,
+      plan.placed.findIndex((placed) => placed.index === 0),
+    );
+    gains = even.map((gain) => gain / (even[anchor] || 1));
+  }
+  const on = reach.map((r) => r.map((v) => (v > 0 ? 1 : 0)));
+  const radiusOf = (share: number) =>
+    Math.max(1, Math.round((Math.max(gw, gh) * share) / 2));
+  const soft = colors.map((color, k) =>
+    smoothed(color, on[k], gw, gh, radiusOf(BANDS[0])),
   );
-  const gains = even.map((gain) => gain / (even[anchor] || 1));
+  const labels = seamLabels(
+    { gw, gh },
+    reach,
+    differences({ gw, gh }, reach, colors, soft, gains),
+  );
+  const masks = plan.placed.map((_, k) => {
+    const mask = new Float32Array(cells);
+    for (let p = 0; p < cells; p++) if (labels[p] === k) mask[p] = 1;
+    return mask;
+  });
+  let broad: StitchSeams['broad'] = null;
+  if (blend) {
+    const base = new Float32Array(cells * 3);
+    let before: Float32Array[] | null = null;
+    for (const [b, share] of BANDS.entries()) {
+      const radius = radiusOf(share);
+      const weights = masks.map((mask, k) => {
+        if (b === BANDS.length - 1) return reach[k].slice();
+        const weight = blurred(mask.slice(), 1, gw, gh, radius);
+        for (let p = 0; p < cells; p++) {
+          weight[p] *= Math.min(1, reach[k][p] / EDGE);
+        }
+        return weight;
+      });
+      evenly(weights);
+      // What this band adds: its blend in place of the finer one's.
+      weights.forEach((weight, k) => {
+        const smooth = b ? smoothed(colors[k], on[k], gw, gh, radius) : soft[k];
+        const finer = before?.[k];
+        for (let p = 0; p < cells; p++) {
+          const by = (weight[p] - (finer?.[p] ?? 0)) * gains[k];
+          if (!by) continue;
+          for (let c = 0; c < 3; c++) base[p * 3 + c] += smooth[p * 3 + c] * by;
+        }
+      });
+      before = weights;
+    }
+    spread(base, on, gw, gh);
+    for (const mask of masks) boxBlur(mask, gw, gh, 1, 1);
+    masks.forEach((mask, k) => {
+      for (let p = 0; p < cells; p++) if (!reach[k][p]) mask[p] = 0;
+    });
+    evenly(masks);
+    broad = { soft, base };
+  }
 
   let box = { x: 0, y: 0, width: fullWidth, height: fullHeight };
   if (crop) {
     // Cells every photo-covered neighbor of which is covered too.
-    const on = new Uint8Array(gw * gh);
+    const on = new Uint8Array(cells);
     for (let y = 1; y < gh - 1; y++) {
       for (let x = 1; x < gw - 1; x++) {
         let all = true;
@@ -633,94 +982,178 @@ export function stitchSeams(
         on[y * gw + x] = all ? 1 : 0;
       }
     }
-    const cells = largestBox(on, gw, gh);
-    if (cells.width && cells.height) {
-      const x = Math.ceil(cells.x / g);
-      const y = Math.ceil(cells.y / g);
+    const largest = largestBox(on, gw, gh);
+    if (largest.width && largest.height) {
+      const x = Math.ceil(largest.x / g);
+      const y = Math.ceil(largest.y / g);
       box = {
         x,
         y,
         width: Math.max(
           1,
-          Math.min(fullWidth - x, Math.floor(cells.width / g)),
+          Math.min(fullWidth - x, Math.floor(largest.width / g)),
         ),
         height: Math.max(
           1,
-          Math.min(fullHeight - y, Math.floor(cells.height / g)),
+          Math.min(fullHeight - y, Math.floor(largest.height / g)),
         ),
       };
     }
   }
-  return { masks, gains, box };
+  return { masks, near: nearest(masks, gw, gh), gains, broad, box };
 }
 
 /**
- * The part `part` (in the kept box's pixels) of the panorama, row by row
- * into `out` (`part`'s size, RGBA): each pixel the blend of the photos
- * over it by the seams, or the first photo over it where the seams give
- * none, clear where no photo is.
+ * Where a panorama's pixels land in a shot is worked out this many pixels
+ * apart and followed straight between: a hundredth of a pixel off at most.
+ */
+const BLOCK = 16;
+
+/**
+ * The part `part` (in the kept box's pixels) of the panorama into `out`
+ * (`part`'s size, RGBA), a block at a time: the shots' fine detail by the
+ * seams over what is broad, already blended; the first photo over a place
+ * where the seams give none, clear where no photo is. A pixel comes out
+ * the same whatever part it is in: blocks lie on the box's own grid.
  */
 export function stitchRows(
   layout: StitchLayout,
   shots: ShotPart[],
-  { masks, gains, box }: StitchSeams,
+  { masks, near, gains, broad, box }: StitchSeams,
   part: { x: number; y: number; width: number; height: number },
   out: { [index: number]: number },
 ) {
   const { g, gw, gh, maps } = layout;
-  const count = shots.length;
+  const count = BLOCK * BLOCK;
   const color = new Float64Array(3);
-  const sum = new Float64Array(3);
-  for (let y = part.y; y < part.y + part.height; y++) {
-    for (let x = part.x; x < part.x + part.width; x++) {
-      const ox = box.x + x;
-      const oy = box.y + y;
-      const [px, py] = toPanorama(layout, ox, oy);
-      const gx = ox * g - 0.5;
-      const gy = oy * g - 0.5;
-      sum.fill(0);
-      let total = 0;
-      let fallback = -1;
-      let fx = 0;
-      let fy = 0;
-      for (let k = 0; k < count; k++) {
-        const at = maps[k](px, py);
-        if (!at) continue;
-        const photo = shots[k];
-        const [sx, sy] = at;
-        if (
-          sx < -0.5 ||
-          sy < -0.5 ||
-          sx > photo.width - 0.5 ||
-          sy > photo.height - 0.5
-        )
-          continue;
-        const weight = sampleGrid(masks[k], gw, gh, gx, gy);
-        if (fallback < 0) {
-          fallback = k;
-          fx = sx;
-          fy = sy;
+  const sums = new Float64Array(count * 3);
+  const totals = new Float64Array(count);
+  // Of each pixel of a block: its cell, the ones right of and below it, and how far between.
+  const cells = new Int32Array(count);
+  const tx = new Float64Array(count);
+  const ty = new Float64Array(count);
+  const between = (
+    grid: Float32Array,
+    channels: number,
+    c: number,
+    n: number,
+  ) => {
+    const p = cells[n];
+    const right = p % gw < gw - 1 ? 1 : 0;
+    const below = p < gw * (gh - 1) ? gw : 0;
+    const a = grid[p * channels + c];
+    const b = grid[(p + right) * channels + c];
+    const d = grid[(p + below) * channels + c];
+    const e = grid[(p + below + right) * channels + c];
+    const top = a + (b - a) * tx[n];
+    return top + (d + (e - d) * tx[n] - top) * ty[n];
+  };
+  const right = part.x + part.width;
+  const bottom = part.y + part.height;
+  const from = (v: number) => Math.floor(v / BLOCK) * BLOCK;
+  const who: number[] = [];
+  for (let by = from(part.y); by < bottom; by += BLOCK) {
+    const y0 = Math.max(part.y, by);
+    const y1 = Math.min(bottom, by + BLOCK);
+    for (let bx = from(part.x); bx < right; bx += BLOCK) {
+      const x0 = Math.max(part.x, bx);
+      const x1 = Math.min(right, bx + BLOCK);
+      sums.fill(0);
+      totals.fill(0);
+      who.length = 0;
+      for (let y = y0; y < y1; y++) {
+        const gy = Math.max(0, Math.min(gh - 1, (box.y + y + 0.5) * g - 0.5));
+        const row = Math.floor(gy);
+        for (let x = x0; x < x1; x++) {
+          const gx = Math.max(0, Math.min(gw - 1, (box.x + x + 0.5) * g - 0.5));
+          const column = Math.floor(gx);
+          const n = (y - by) * BLOCK + x - bx;
+          cells[n] = row * gw + column;
+          tx[n] = gx - column;
+          ty[n] = gy - row;
+          for (let j = cells[n] * NEAR; j < (cells[n] + 1) * NEAR; j++) {
+            if (near[j] < 0) break;
+            if (!who.includes(near[j])) who.push(near[j]);
+          }
         }
-        if (weight <= 1e-4) continue;
-        bilinear(photo, sx, sy, color);
-        const w = weight * gains[k];
-        sum[0] += color[0] * w;
-        sum[1] += color[1] * w;
-        sum[2] += color[2] * w;
-        total += weight;
       }
-      const at = ((y - part.y) * part.width + (x - part.x)) * 4;
-      if (total > 0) {
-        out[at] = sum[0] / total;
-        out[at + 1] = sum[1] / total;
-        out[at + 2] = sum[2] / total;
-        out[at + 3] = 255;
-      } else if (fallback >= 0) {
-        bilinear(shots[fallback], fx, fy, color);
-        out[at] = color[0] * gains[fallback];
-        out[at + 1] = color[1] * gains[fallback];
-        out[at + 2] = color[2] * gains[fallback];
-        out[at + 3] = 255;
+      /** Adds shot `k` to the block's pixels by `weightOf` each; those outside it get none. */
+      const add = (k: number, weightOf: (n: number) => number) => {
+        const shot = shots[k];
+        const soft = broad?.soft[k];
+        const gain = gains[k];
+        const at = (x: number, y: number) =>
+          maps[k](...toPanorama(layout, box.x + x, box.y + y));
+        const corners = [
+          at(bx, by),
+          at(bx + BLOCK, by),
+          at(bx, by + BLOCK),
+          at(bx + BLOCK, by + BLOCK),
+        ];
+        const [a, b, c, d] = corners;
+        for (let y = y0; y < y1; y++) {
+          const v = (y - by) / BLOCK;
+          for (let x = x0; x < x1; x++) {
+            const n = (y - by) * BLOCK + x - bx;
+            const weight = weightOf(n);
+            if (weight <= 1e-4) continue;
+            let sx: number;
+            let sy: number;
+            if (a && b && c && d) {
+              const u = (x - bx) / BLOCK;
+              const ax = a[0] + (b[0] - a[0]) * u;
+              const ay = a[1] + (b[1] - a[1]) * u;
+              sx = ax + (c[0] + (d[0] - c[0]) * u - ax) * v;
+              sy = ay + (c[1] + (d[1] - c[1]) * u - ay) * v;
+            } else {
+              const place = at(x, y);
+              if (!place) continue;
+              [sx, sy] = place;
+            }
+            if (
+              sx < -0.5 ||
+              sy < -0.5 ||
+              sx > shot.width - 0.5 ||
+              sy > shot.height - 0.5
+            )
+              continue;
+            colorAt(shot, sx, sy, color);
+            const w = weight * gain;
+            for (let ch = 0; ch < 3; ch++) {
+              sums[n * 3 + ch] += soft
+                ? (color[ch] - between(soft, 3, ch, n)) * w
+                : color[ch] * w;
+            }
+            totals[n] += weight;
+          }
+        }
+      };
+      for (const k of who) add(k, (n) => between(masks[k], 1, 0, n));
+      // Between the last cell a shot has and its edge: whichever is there.
+      const isBare = () => {
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            if (totals[(y - by) * BLOCK + x - bx] === 0) return true;
+          }
+        }
+        return false;
+      };
+      for (let k = 0; k < shots.length && isBare(); k++) {
+        const bare = totals.map((total) => (total === 0 ? 1 : 0));
+        add(k, (n) => bare[n]);
+      }
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const n = (y - by) * BLOCK + x - bx;
+          if (totals[n] === 0) continue;
+          const to = ((y - part.y) * part.width + (x - part.x)) * 4;
+          for (let c = 0; c < 3; c++) {
+            out[to + c] =
+              sums[n * 3 + c] / totals[n] +
+              (broad ? between(broad.base, 3, c, n) : 0);
+          }
+          out[to + 3] = 255;
+        }
       }
     }
   }
@@ -742,9 +1175,9 @@ export function stitch<T extends StitchPixels>(
   const layout = stitchLayout(plan, scale);
   const shots = plan.placed.map((placed) => wholeShot(photos[placed.index]));
   const reach = shots.map(() => new Float32Array(layout.gw * layout.gh));
-  const light = shots.map(() => new Float32Array(layout.gw * layout.gh));
-  gridRows(layout, shots, reach, light, 0, layout.gh);
-  const seams = stitchSeams(layout, plan, reach, light, { blend, crop });
+  const colors = shots.map(() => new Float32Array(layout.gw * layout.gh * 3));
+  gridRows(layout, shots, reach, colors, 0, layout.gh);
+  const seams = stitchSeams(layout, plan, reach, colors, { blend, crop });
   const { width, height } = seams.box;
   const out = likeData(photos[0], width * height * 4);
   stitchRows(layout, shots, seams, { x: 0, y: 0, width, height }, out);
