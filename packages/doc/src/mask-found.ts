@@ -10,6 +10,7 @@ import {
   changeLooks,
   isAreaKept,
   isFindable,
+  isOfPhoto,
   normalizeAreaShape,
   type Sampled,
   stableStringify,
@@ -27,6 +28,7 @@ import {
 } from './area';
 import { areaBox } from './area-box';
 import { drawnArea, drawnAs, isDrawn } from './area-drawn';
+import { covers, extended } from './area-kept';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
 import { isPicture, isThing, takesFringe } from './draws';
@@ -72,7 +74,8 @@ import { stepLayers } from './step-layers';
 export type UnderMask = PhotoDocument & { below: string };
 
 export const underMask = (photo: PhotoDocument, stepId: string): UnderMask => {
-  const { area: _, ...rest } = photo;
+  // What the selection came to is of what that looked at.
+  const { area: _, drawn: __, ...rest } = photo;
   return { ...rest, below: stepId };
 };
 
@@ -726,6 +729,91 @@ const looseArea = (photo: PhotoDocument, id: string) => {
   const mask = openMask(photo, id);
   return (mask && looseEdge(mask)?.shape) ?? null;
 };
+
+/* ---------- a mask on a photo that shows more ---------- */
+
+/** What a row was found as, when the picture there is now reaches past it: a crop let out since. */
+function shortOf(row: MaskRow): AreaShape | null {
+  const { role, shape } = row;
+  if (role === 'edge') {
+    return shape.kind === 'area' &&
+      shape.drawn &&
+      isDrawn(shape) &&
+      !covers(shape.drawn.shape)
+      ? shape.drawn.shape
+      : null;
+  }
+  return !covers(shape) && askedOfRow(row) ? shape : null;
+}
+
+/** Whether what was found for a layer's mask is not of all there is of the picture now. */
+export const isMaskShort = (photo: PhotoDocument, id: string): boolean => {
+  const mask = openMask(photo, id);
+  return !!mask && maskRows(mask).some(shortOf);
+};
+
+/** The questions such a mask is found by. */
+export const askedOfShort = (photo: PhotoDocument, id: string): AreaShape[] => {
+  const mask = openMask(photo, id);
+  return mask
+    ? maskRows(mask).flatMap((row) =>
+        shortOf(row) ? (askedOfRow(row) ?? []) : [],
+      )
+    : [];
+};
+
+/**
+ * What was found for a layer's mask, found on what of the picture came to
+ * light since as well, there alone: where it was, it is what it was.
+ */
+export async function coverMaskFlow(
+  photo: PhotoDocument,
+  id: string,
+  ports: Drawing,
+): Promise<Flow<string>> {
+  const mask = openMask(photo, id);
+  if (!mask) return { problem: 'nothing' };
+  const doc = underMask(photo, mask.stepId);
+  const assets: string[] = [];
+  let next: MaskNow = mask;
+  for (const row of maskRows(mask)) {
+    const was = shortOf(row);
+    const now = was && rowAt(next, row);
+    if (!was || !now) continue;
+    const asked = row.role === 'edge' ? null : askedOfRow(row);
+    // An edge on parts that were just found further, themselves.
+    const live = now.shape.kind === 'area' ? now.shape.area : null;
+    const area = asked ? alone(asked) : live;
+    const pixels = area && (await pixelsOf(doc, extended(area, was), ports));
+    if (!area || !pixels) continue;
+    assets.push(pixels.asset);
+    next =
+      withRow(next, row, {
+        shape: asked
+          ? {
+              ...pixels,
+              found: asked,
+              ...(isOfPhoto(row.shape) ? { stays: true as const } : {}),
+            }
+          : withDrawn(area, pixels),
+      }) ?? next;
+  }
+  if (next === mask) return { problem: 'nothing' };
+  return guarded(
+    photo,
+    {
+      also: (now) => {
+        const then = openMask(now, id);
+        return [
+          then && maskArea(then),
+          readsOf(mask.stepId, { kind: 'sky' })(now),
+        ];
+      },
+    },
+    (now) => maskEdit(now, next, 'Find mask again'),
+    assets,
+  );
+}
 
 /** A mask with an edge's row as another shape. */
 const withEdge = (mask: MaskNow, row: MaskRow, shape: AreaShape) =>

@@ -11,7 +11,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import type { Again } from './again';
-
+import { drawnOf, type KeptPicture } from './area-kept';
 import type {
   DocumentLayout,
   DocumentLibrary,
@@ -57,6 +57,8 @@ export type Edit<Result = undefined> = {
   area?: Area | null;
   /** The saved selections after it: left out, they stay. */
   channels?: SavedChannel[];
+  /** What the selections come to that is known after it: left out, what was known. Of any but those it leaves, it goes. */
+  drawn?: KeptPicture[];
   /** The swatches and named styles after it: left out, they stay. */
   library?: DocumentLibrary;
   /** The guides, grid, units and resolution after it: left out, they stay. */
@@ -175,8 +177,13 @@ export function settle(
         groups,
         selection: validSelection(edit.selection, steps, groups),
         ...(area ? { area } : {}),
-        ...keptOf(
-          Object.fromEntries(KEPT.map((key) => [key, edit[key] ?? photo[key]])),
+        ...withPictures(
+          area ?? undefined,
+          keptOf(
+            Object.fromEntries(
+              KEPT.map((key) => [key, edit[key] ?? photo[key]]),
+            ),
+          ),
         ),
       }),
     ),
@@ -235,6 +242,7 @@ export function chained(
  */
 export const KEPT = [
   'channels',
+  'drawn',
   'library',
   'layout',
   'comps',
@@ -262,6 +270,7 @@ export function keptOf(document: Partial<Kept>): Kept {
 export function allKept(document: Partial<Kept>): Required<Kept> {
   return {
     channels: document.channels ?? [],
+    drawn: document.drawn ?? [],
     library: document.library ?? {},
     layout: document.layout ?? {},
     comps: document.comps ?? [],
@@ -269,9 +278,21 @@ export function allKept(document: Partial<Kept>): Required<Kept> {
   };
 }
 
-/** Whether two documents keep the same beside their layers. */
-export const sameKept = (a: Partial<Kept>, b: Partial<Kept>) =>
-  stableStringify(keptOf(a)) === stableStringify(keptOf(b));
+/** Whether two documents keep the same beside their layers; what a selection came to says nothing they don't. */
+export const sameKept = (a: Partial<Kept>, b: Partial<Kept>) => {
+  const said = (all: Partial<Kept>) => {
+    const { drawn: _, ...kept } = keptOf(all);
+    return stableStringify(kept);
+  };
+  return said(a) === said(b);
+};
+
+/** What is kept with only the pictures that are of the selection there is, or of a saved one. */
+function withPictures(area: Area | undefined, kept: Kept): Kept {
+  const { drawn: all, ...rest } = kept;
+  const drawn = all ? drawnOf({ area, ...rest }, all) : [];
+  return drawn.length ? { ...rest, drawn } : rest;
+}
 
 /** Whether two documents have the same area selection. */
 export const sameArea = (

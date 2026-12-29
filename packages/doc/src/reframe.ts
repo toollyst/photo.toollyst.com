@@ -48,6 +48,7 @@ import { getTool } from '@photo/engine-tools';
 
 import { wholeAreaBox } from './area-box';
 import { drawnAs } from './area-drawn';
+import { drawnOf, type KeptPicture, picturesMoved } from './area-kept';
 import { canvasChange } from './canvas-change';
 import { onlyScales } from './canvas-map';
 import {
@@ -1127,7 +1128,12 @@ export function settleOn(
   const steps = keepFrame(photo, left, source);
   const settled = steps === left.steps ? left : { ...left, steps };
   const how = canvasChange(photo, settled, source);
-  if (!how || how === 'lost') return settled;
+  if (!how) return settled;
+  if (how === 'lost') {
+    // Where things went can't be told: what was selected is found there again.
+    const { drawn: _, ...rest } = settled;
+    return settled.drawn ? rest : settled;
+  }
   // A light the whole document has turns with the layers it shines on.
   return withGlobalLight(settled, {
     ...settled,
@@ -1136,13 +1142,37 @@ export function settleOn(
   });
 }
 
+/**
+ * What `before` had selected came to (`made`), as pictures of what `now`
+ * has: the same once crops moved the photo under it, or nothing did. None
+ * where it can't be told, or something else is selected.
+ */
+export function picturesNow(
+  before: Pick<PhotoDocument, 'steps' | 'groups' | 'area' | 'channels'>,
+  now: Pick<PhotoDocument, 'steps' | 'groups' | 'area' | 'channels'>,
+  source: Size,
+  made: readonly KeptPicture[],
+): KeptPicture[] {
+  const how = canvasChange(before, now, source);
+  if (how === 'lost') return [];
+  return drawnOf(
+    now,
+    how
+      ? picturesMoved({ ...before, drawn: made }, now, (shape) =>
+          reframeShape(shape, how),
+        )
+      : made,
+  );
+}
+
 /** The selection and the saved ones on their pixels, but for those an edit set itself. */
 export function reframeSelections(
-  { area, channels }: Pick<PhotoDocument, 'area' | 'channels'>,
+  photo: Pick<PhotoDocument, 'area' | 'channels' | 'drawn'>,
   how: Reframe,
   set: Pick<Edit<unknown>, 'area' | 'channels'> = {},
-): Pick<PhotoDocument, 'area' | 'channels'> {
-  return {
+): Pick<PhotoDocument, 'area' | 'channels' | 'drawn'> {
+  const { area, channels } = photo;
+  const moved = {
     ...(area && set.area === undefined ? { area: reframeArea(area, how) } : {}),
     ...(channels?.length && !set.channels
       ? {
@@ -1153,4 +1183,9 @@ export function reframeSelections(
         }
       : {}),
   };
+  if (!photo.drawn) return moved;
+  const drawn = picturesMoved(photo, { ...photo, ...moved }, (shape) =>
+    reframeShape(shape, how),
+  );
+  return { ...moved, drawn: drawn.length ? drawn : undefined };
 }

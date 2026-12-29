@@ -13,6 +13,7 @@ import type {
   Unit,
 } from '@photo/engine';
 
+import type { KeptPicture } from './area-kept';
 import type { CustomShape } from './custom-shapes';
 import type { ScreenScale } from './export-settings';
 import type { LiveBlend } from './live-blend';
@@ -121,6 +122,8 @@ export type PhotoDocument = {
    * document and loaded back as the selection. Not part of the output.
    */
   channels?: SavedChannel[];
+  /** What those came to where the picture tells them, so nothing is found again (`area-kept.ts`). */
+  drawn?: KeptPicture[];
   /** Swatches and named text styles the layers can follow. */
   library?: DocumentLibrary;
   /** Guides, the grid, units and resolution: how the canvas is measured. */

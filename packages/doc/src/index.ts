@@ -96,12 +96,14 @@ export {
   type AreaChange,
   type AreaFill,
   type AreaMask,
+  areaAsKept,
   areaAsMade,
   areaFillFor,
   areaJob,
   areaLooks,
   areaMaskFor,
   areaPath,
+  areaSeen,
   askNow,
   type Combine,
   clearArea,
@@ -142,6 +144,8 @@ export {
   isEdgeReshaped,
   paintEdge,
 } from './area-edge';
+export { drawPieces, piecesToDraw } from './area-keep';
+export { drawnOf, type KeptPicture, underEdge } from './area-kept';
 export { USUAL_MARGIN } from './area-margin';
 export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {
@@ -978,13 +982,16 @@ export {
 } from './making';
 export {
   askedOfRow,
+  askedOfShort,
   askedWith,
   askMask,
   changeMaskFlow,
+  coverMaskFlow,
   cutoutName,
   cutoutStart,
   foundMaskFor,
   hasLooseEdge,
+  isMaskShort,
   keepEdgesFlow,
   keptSelection,
   type LookIn,
@@ -1401,6 +1408,7 @@ export {
   cropFrame,
   hasPlacedLayers,
   keepLayers,
+  picturesNow,
   pixelMap,
   type Reframe,
   reframeArea,

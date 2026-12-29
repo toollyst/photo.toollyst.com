@@ -1,15 +1,20 @@
 import {
+  type Area,
+  type AreaShape,
   type Brush,
   CHARACTER_KEYS,
   colorSettingsOf,
+  isAreaKept,
   isUnit,
   normalizeArea,
+  normalizeAreaShape,
   normalizeBrush,
   PARAGRAPH_KEYS,
   type Placement,
   perspectiveGridOf,
   runStyle,
 } from '@photo/engine';
+import type { KeptPicture } from './area-kept';
 import { type CustomShape, readCustomShape } from './custom-shapes';
 import type {
   CountGroup,
@@ -453,6 +458,24 @@ function channelsOf(kept: unknown): SavedChannel[] {
   });
 }
 
+/** What the selections came to, as kept: pixels, or those moved since. */
+function picturesOf(kept: unknown): KeptPicture[] {
+  if (!Array.isArray(kept)) return [];
+  return kept.flatMap((each) => {
+    if (!isObject(each) || typeof each.of !== 'string') return [];
+    const shape = normalizeAreaShape(each.shape);
+    if (!shape || !isAreaKept(areaOf(shape))) return [];
+    const { of, saw } = each;
+    return [{ of, shape, ...(typeof saw === 'string' ? { saw } : {}) }];
+  });
+}
+
+const areaOf = (shape: AreaShape): Area => ({
+  parts: [{ op: 'add', shape }],
+  feather: 0,
+  invert: false,
+});
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -526,6 +549,7 @@ export function readDocument(kept: unknown): PhotoDocument {
     ...(area ? { area } : {}),
     ...keptOf({
       channels: channelsOf(document.channels),
+      drawn: picturesOf(document.drawn),
       library: libraryOf(document.library),
       layout: layoutOf(document.layout),
       comps: compsOf(document.comps),

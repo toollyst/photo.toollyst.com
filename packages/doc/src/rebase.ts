@@ -1,7 +1,8 @@
 import { stableStringify } from '@photo/engine';
 
+import { drawnOf } from './area-kept';
 import type { PhotoDocument } from './document';
-import { KEPT, keptOf, sameSteps } from './edit';
+import { KEPT, type KeptKey, keptOf, sameSteps } from './edit';
 
 /*
  * A draft (an agent's proposal) is made on the document as it was; the
@@ -10,8 +11,11 @@ import { KEPT, keptOf, sameSteps } from './edit';
  * accepted without undoing anything (RT-111).
  */
 
-/** The parts of a document beside its layers a draft may change. */
-const PARTS = ['area', ...KEPT] as const;
+/** The parts of a document beside its layers a draft may change; the pictures of its selections go by those (`drawn`). */
+const PARTS = ['area', ...KEPT.filter((key) => key !== 'drawn')] as readonly (
+  | 'area'
+  | Exclude<KeptKey, 'drawn'>
+)[];
 type Part = (typeof PARTS)[number];
 
 /** A part as compared: one that holds nothing is none. */
@@ -51,5 +55,8 @@ export function rebaseDraft(
   merged.selection = same(draft.selection, base.selection)
     ? now.selection
     : draft.selection;
-  return merged as PhotoDocument;
+  const made = merged as PhotoDocument;
+  const { drawn: _, ...rest } = made;
+  const drawn = drawnOf(made, [...(draft.drawn ?? []), ...(now.drawn ?? [])]);
+  return drawn.length ? { ...rest, drawn } : rest;
 }

@@ -1,4 +1,6 @@
 import {
+  type Area,
+  type AreaShape,
   hashString,
   type ModelAnswer,
   type StepAnswer,
@@ -47,6 +49,12 @@ export type PhotoAnswers = {
   document: StepAnswers;
   /** Each snapshot's, by its id. */
   snapshots: Readonly<Record<string, StepAnswers>>;
+  /**
+   * What was found for no layer: for the selection, the saved ones, and to
+   * be put in masks, the last found last. Known by their pixels, so a value
+   * changed of one, or a shape added to it, asks no model again.
+   */
+  asked?: readonly ModelAnswer[];
 };
 
 export const NO_ANSWERS: PhotoAnswers = { document: {}, snapshots: {} };
@@ -111,16 +119,85 @@ function ofSteps<T extends StepAnswer>(
   );
 }
 
+/** What a shape that a model finds is kept as (the first word of `ModelAnswer.ask`). */
+const ASKED_AS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
+  subject: ['subject'],
+  sky: ['sky'],
+  depth: ['depth'],
+  people: ['people'],
+  // At a point or under a stroke, and in a box.
+  object: ['thing', 'object'],
+};
+/** Of the things pressed and brushed over, this many are kept, the last ones; of each other kind, those of two pictures. */
+const THINGS_KEPT = 8;
+const PICTURES_KEPT = 2;
+
+/** The kinds of answers a selection is found by, or what is kept of it was. */
+function askedIn(area: Area | null | undefined, kinds: Set<string>) {
+  const of = (shape: AreaShape): void => {
+    switch (shape.kind) {
+      case 'area':
+      case 'moved':
+        askedIn(shape.area, kinds);
+        break;
+      case 'calc':
+        askedIn(shape.source, kinds);
+        askedIn(shape.onto, kinds);
+        break;
+      case 'pixels':
+        if (shape.found) of(shape.found);
+        break;
+      default:
+        for (const kind of ASKED_AS[shape.kind] ?? []) kinds.add(kind);
+    }
+  };
+  for (const { shape } of area?.parts ?? []) of(shape);
+}
+
+/** What was found for no layer that the photo's selections, and masks, are found by still. */
+function askedStill(
+  {
+    steps,
+    area,
+    channels = [],
+  }: Steps & Partial<Pick<PhotoDocument, 'area' | 'channels'>>,
+  asked: PhotoAnswers['asked'] = [],
+): ModelAnswer[] {
+  if (!asked.length) return [];
+  const kinds = new Set<string>();
+  askedIn(area, kinds);
+  for (const channel of channels) askedIn(channel.area, kinds);
+  for (const { values } of steps) {
+    if (values.mask === 'area') askedIn(values.maskSelection as Area, kinds);
+    askedIn(values.keep as Area | null | undefined, kinds);
+  }
+  const left = new Map<string, number>();
+  const last = [...asked].reverse().filter(({ ask }) => {
+    const [kind] = ask.split(' ', 1);
+    const count =
+      left.get(kind) ??
+      (ASKED_AS.object?.includes(kind) ? THINGS_KEPT : PICTURES_KEPT);
+    left.set(kind, count - 1);
+    return kinds.has(kind) && count > 0;
+  });
+  return last.reverse();
+}
+
 /** The list with only what the photo still has: its steps, its snapshots and theirs. */
 export function answersIn(
-  photo: Steps & { snapshots?: readonly Snapshot[] },
+  photo: Steps &
+    Partial<Pick<PhotoDocument, 'area' | 'channels'>> & {
+      snapshots?: readonly Snapshot[];
+    },
   answers: PhotoAnswers,
 ): PhotoAnswers {
   const left = (list: StepAnswers, of: Steps) =>
     listed(ofSteps(answersOn(list), of));
   // Snapshots not read yet are as they were kept.
   const { snapshots } = photo;
+  const asked = askedStill(photo, answers.asked);
   return {
+    ...(asked.length ? { asked } : {}),
     document: left(answers.document, photo),
     snapshots: snapshots
       ? Object.fromEntries(
@@ -189,21 +266,27 @@ export function answersAfter<T extends StepAnswer>(
 }
 
 /** Every answer on the list, once, by its key. */
-export const answerKeys = ({ document, snapshots }: PhotoAnswers): string[] => [
+export const answerKeys = ({
+  document,
+  snapshots,
+  asked = [],
+}: PhotoAnswers): string[] => [
   ...new Set(
-    [document, ...Object.values(snapshots)]
-      .flatMap(answersOn)
-      .map(({ key }) => key),
+    [
+      ...[document, ...Object.values(snapshots)].flatMap(answersOn),
+      ...asked,
+    ].map(({ key }) => key),
   ),
 ];
 
 /** The list with each answer as `change` has it. */
 function eachAnswer(
-  { document, snapshots }: PhotoAnswers,
+  { document, snapshots, ...rest }: PhotoAnswers,
   change: (answer: ListedFor) => ListedFor,
 ): PhotoAnswers {
   const changed = (list: StepAnswers) => listed(answersOn(list).map(change));
   return {
+    ...rest,
     document: changed(document),
     snapshots: Object.fromEntries(
       Object.entries(snapshots).map(([id, list]) => [id, changed(list)]),
@@ -317,7 +400,9 @@ function readSteps(raw: unknown): StepAnswers {
 /** A list as it was kept; what of it doesn't read is left out. */
 export function readAnswers(raw: unknown): PhotoAnswers {
   if (!isObject(raw)) return NO_ANSWERS;
+  const asked = Array.isArray(raw.asked) ? raw.asked.flatMap(readAnswer) : [];
   return {
+    ...(asked.length ? { asked } : {}),
     document: readSteps(raw.document),
     snapshots: isObject(raw.snapshots)
       ? Object.fromEntries(

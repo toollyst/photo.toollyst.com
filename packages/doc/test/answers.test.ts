@@ -8,6 +8,7 @@ import {
   answersUnsaid,
   listed,
   NO_ANSWERS,
+  type PhotoDocument,
   readAnswers,
   retargetAnswers,
   type Step,
@@ -231,5 +232,80 @@ describe('what models answered for a photo', () => {
     });
     expect(document).toEqual(listed([answer('a', 'f1')]));
     expect(snapshots).toEqual({ s: document });
+  });
+});
+
+describe('what was found for no layer', () => {
+  const answer = (ask: string, key: string) => ({
+    key,
+    ask,
+    size: 'full' as const,
+    on: [100, 80] as const,
+    look: { saw: 'apart' as const },
+  });
+  const selecting = (kind: 'sky' | 'subject'): PhotoDocument => ({
+    steps: [],
+    groups: {},
+    selection: { kind: 'output' },
+    area: {
+      parts: [{ op: 'add', shape: { kind, upTo: 'photo' } }],
+      feather: 0,
+      invert: false,
+    },
+  });
+  const list = (asked: ReturnType<typeof answer>[]) => ({
+    ...NO_ANSWERS,
+    asked,
+  });
+
+  it('is kept while something selected is found by it, those of the last pictures', () => {
+    const all = list([
+      answer('sky', 'sky-1'),
+      answer('subject', 'subject-1'),
+      answer('sky', 'sky-2'),
+      answer('sky', 'sky-3'),
+    ]);
+    expect(
+      answersIn(selecting('sky'), all).asked?.map(({ key }) => key),
+    ).toEqual(['sky-2', 'sky-3']);
+    expect(answerKeys(answersIn(selecting('subject'), all))).toEqual([
+      'subject-1',
+    ]);
+    const { area: _, ...nothing } = selecting('sky');
+    expect(answersIn(nothing, all)).toEqual(NO_ANSWERS);
+    // Of a mask's own, to be found again with other values.
+    const masked: PhotoDocument = {
+      ...nothing,
+      steps: [
+        {
+          id: 'a',
+          toolId: 'layer:adjust',
+          enabled: true,
+          values: {
+            mask: 'area',
+            maskSelection: {
+              parts: [
+                {
+                  op: 'add',
+                  shape: {
+                    kind: 'pixels',
+                    asset: 'x',
+                    found: { kind: 'subject' },
+                  },
+                },
+              ],
+              feather: 0,
+              invert: false,
+            },
+          },
+        },
+      ],
+    };
+    expect(answerKeys(answersIn(masked, all))).toEqual(['subject-1']);
+  });
+
+  it('is read as it was written', () => {
+    const all = list([answer('thing abc', 'thing-1')]);
+    expect(readAnswers(JSON.parse(JSON.stringify(all)))).toEqual(all);
   });
 });

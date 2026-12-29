@@ -6,22 +6,27 @@ import type {
   AreaModify,
   AreaShape,
   FormValues,
+  Rect,
 } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
   type AreaUses,
   areaUses,
+  askedOfShort,
   autoEdgeOf,
   changeEdge,
   changeMask,
   clearEdge,
+  coverMaskFlow,
   cutoutName,
   cutoutStart,
   type EdgeNow,
   edgeNow,
   type Flow,
+  insertStep,
   isFlowProblem,
+  isMaskShort,
   jobsOf,
   keepEdgesFlow,
   layHereFlow,
@@ -40,7 +45,9 @@ import {
   type Step,
   selectArea,
   selectMask,
+  settleOn,
   transformSteps,
+  updateStepValues,
   withStroke,
 } from '../src';
 import { isDrawn } from '../src/area-drawn';
@@ -521,6 +528,63 @@ describe('an edge refined on a mask', () => {
     });
     // Kept already: nothing more to draw.
     expect(await keepEdgesFlow(kept, photo.id, window().ports)).toEqual({
+      problem: 'nothing',
+    });
+  });
+});
+
+describe('a mask on a photo that shows more than it was found on', () => {
+  const crop = (photo: PhotoDocument, area: Rect) => {
+    const step = photo.steps.find(({ toolId }) => toolId === 'layer:crop');
+    const edit = step
+      ? updateStepValues(photo, step.id, { area })
+      : insertStep(photo, {
+          toolId: 'layer:crop',
+          index: 0,
+          values: { area } as never,
+          others: [],
+        });
+    if (!edit) throw new Error('no crop');
+    return settleOn(photo, edit, FRAME);
+  };
+  const PART = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+  const WHOLE = { x: 0, y: 0, width: 1, height: 1 };
+
+  it('is found where the crop was let out, alone; its edge after it', async () => {
+    const [{ id }] = lit.steps;
+    let photo = crop(lit, PART);
+    const part = { id, op: 'replace' as const, lookIn: 'under' as const };
+    photo = await done(
+      photo,
+      maskPartFlow(photo, { ...part, shape: { kind: 'sky' } }, window().ports),
+    );
+    photo = after(
+      photo,
+      refineMask(photo, { id }, (now) => changeEdge(now, { radius: 1 })),
+    );
+    photo = await done(photo, keepEdgesFlow(photo, id, window().ports));
+    // Cropped closer, all of it is there.
+    expect(isMaskShort(crop(photo, { ...PART, width: 0.2 }), id)).toBe(false);
+
+    const wide = crop(photo, WHOLE);
+    expect(isMaskShort(wide, id)).toBe(true);
+    expect(askedOfShort(wide, id)).toEqual([{ kind: 'sky' }]);
+    const { masks, ports } = window();
+    const all = await done(wide, coverMaskFlow(wide, id, ports));
+    expect(masks).toHaveLength(2);
+    for (const job of masks) {
+      expect(job.parts.map(({ op }) => op)).toEqual(['add', 'subtract', 'add']);
+    }
+    expect(isMaskShort(all, id)).toBe(false);
+    const rows = maskRows(maskNow(all, id) as MaskNow);
+    expect(rows.map(({ role }) => role)).toEqual(['part', 'edge']);
+    expect(rows[0].shape).toMatchObject({
+      kind: 'pixels',
+      found: { kind: 'sky' },
+    });
+    const edge = rows[1].shape as Extract<AreaShape, { kind: 'area' }>;
+    expect(isDrawn(edge)).toBe(true);
+    expect(await coverMaskFlow(all, id, window().ports)).toEqual({
       problem: 'nothing',
     });
   });

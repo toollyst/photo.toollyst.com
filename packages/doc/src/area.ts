@@ -8,12 +8,14 @@ import {
   type AreaModify,
   type AreaModifyJob,
   type AreaOp,
+  type AreaPart,
   type AreaShape,
   type AreaShapeJob,
   type AreaTransform,
   AS_OPENED,
   changeLooks,
   type FormValues,
+  hashString,
   isAreaKept,
   isVectorArea,
   MASK_PROPS,
@@ -33,12 +35,14 @@ import {
   type Stroke,
   shapeLooks,
   shapePath,
+  stableStringify,
   transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { areaBox } from './area-box';
 import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
+import { asKept, type KeptPicture, piecesOf } from './area-kept';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument, Step } from './document';
@@ -105,7 +109,9 @@ export const areaEdit = (
  * shows, or, with `below`, the mask of that step taken for its selection
  * (`mask-doc.ts`), which looks at what shows under the step.
  */
-type Looked = Pick<PhotoDocument, 'steps' | 'groups'> & { below?: string };
+type Looked = Pick<PhotoDocument, 'steps' | 'groups' | 'drawn'> & {
+  below?: string;
+};
 
 /** How many of the photo's steps, from its first, make the picture an area is on: all that shows, before export settings, or all under the layer whose mask it is. */
 export function shownEnd({
@@ -289,7 +295,40 @@ export function selectArea(
     // What color it loses is the whole's, whatever is added to it.
     decontaminate: change === 'replace' ? 0 : now?.decontaminate,
   });
-  return area ? areaEdit(photo, CHANGE_LABELS[change], area) : null;
+  if (!area) return null;
+  const drawn = foundStill(photo, normal);
+  return {
+    ...areaEdit(photo, CHANGE_LABELS[change], area),
+    ...(drawn === photo.drawn ? {} : { drawn }),
+  };
+}
+
+/**
+ * What a piece of a selection looks at, by name: what a picture of it is
+ * kept with (`KeptPicture.saw`).
+ */
+export const pieceSees = (photo: Looked, piece: Area): string =>
+  hashString(stableStringify(areaLooks(photo, piece).at));
+
+/** The pictures kept, but for those of what `shape` asks for again on a picture that is another by now. */
+function foundStill(
+  photo: PhotoDocument,
+  shape: AreaShape,
+): KeptPicture[] | undefined {
+  const { drawn } = photo;
+  if (!drawn?.length) return drawn;
+  const asked = new Map(
+    piecesOf({
+      parts: [{ op: 'add', shape }],
+      feather: 0,
+      invert: false,
+    }).map(({ name, area }) => [name, area]),
+  );
+  const left = drawn.filter(({ of, saw }) => {
+    const piece = asked.get(of);
+    return !piece || saw === undefined || pieceSees(photo, piece) === saw;
+  });
+  return left.length === drawn.length ? drawn : left;
 }
 
 /** A selection kept whole inside another, which has the color it loses. */
@@ -546,7 +585,7 @@ function modifyJob(photo: Looked, change: AreaModify): AreaModifyJob {
 }
 
 const drawOf = (photo: Looked, as: Area): AreaDraw => {
-  const area = drawnArea(as) ?? WHOLE_AREA;
+  const area = asKept(drawnArea(as) ?? WHOLE_AREA, photo.drawn);
   return {
     parts: area.parts.map(({ op, shape }) => ({
       op,
@@ -630,6 +669,46 @@ export function areaLooks(
   visit(area);
   return { area, at };
 }
+
+/** An area with the pictures there are of it in place of what they are of (`area-kept.ts`), at any depth. */
+export function areaAsKept(
+  photo: Pick<PhotoDocument, 'drawn'>,
+  as: Area,
+): Area {
+  const { drawn } = photo;
+  if (!drawn?.length) return as;
+  const area = asKept(drawnArea(as) ?? WHOLE_AREA, drawn);
+  let same = true;
+  const within = (each: Area) => {
+    const kept = areaAsKept(photo, each);
+    if (kept !== each) same = false;
+    return kept;
+  };
+  const parts = area.parts.map((part): AreaPart => {
+    const { shape } = part;
+    switch (shape.kind) {
+      case 'area':
+      case 'moved':
+        return { ...part, shape: { ...shape, area: within(shape.area) } };
+      case 'calc':
+        return {
+          ...part,
+          shape: {
+            ...shape,
+            source: within(shape.source),
+            onto: within(shape.onto),
+          },
+        };
+      default:
+        return part;
+    }
+  });
+  return same ? area : { ...area, parts };
+}
+
+/** `areaLooks` of what is drawn of it now: what there is a picture of looks at nothing any more. */
+export const areaSeen = (photo: Looked, area: Area) =>
+  areaLooks(photo, areaAsKept(photo, area));
 
 /*
  * What a flow that uses an area read, for its guard (`guarded`): the

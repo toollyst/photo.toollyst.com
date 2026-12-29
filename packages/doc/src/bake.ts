@@ -138,14 +138,23 @@ export function libraryAssets(library: DocumentLibrary): string[] {
  */
 export function documentAssets(
   photo: Pick<PhotoDocument, 'steps'> &
-    Partial<Pick<PhotoDocument, 'area' | 'channels' | 'library' | 'comps'>>,
+    Partial<
+      Pick<PhotoDocument, 'area' | 'channels' | 'drawn' | 'library' | 'comps'>
+    >,
 ): string[] {
-  const { library, comps } = photo;
+  const { library, comps, drawn = [] } = photo;
   return [
     ...new Set([
       ...stepAssets(photo.steps),
       ...areaAssets(photo.area),
       ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),
+      ...drawn.flatMap(({ shape }) =>
+        areaAssets({
+          parts: [{ op: 'add', shape }],
+          feather: 0,
+          invert: false,
+        }),
+      ),
       ...(library?.fonts ?? []).map((font) => font.id),
       ...libraryAssets(library ?? {}),
       ...(comps ?? []).flatMap((comp) =>
