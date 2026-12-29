@@ -306,6 +306,9 @@ export type FillProps = {
   /** The colors between the two: none for a two-color gradient. */
   fillStops?: readonly ColorStop[];
   fillAngle: number;
+  /** Where along its line a linear gradient starts and ends, %: 0 and 100 when not said. */
+  fillFrom?: number;
+  fillTo?: number;
   /** A gradient fill's type: noise reads its settings under `fillGradient` (`core/noise-gradient`). */
   fillGradientType?: string;
   /** A radial fill's middle (% of the box), size (% of the ellipse) and focal point (% toward the edge). */
@@ -333,18 +336,25 @@ export type FillProps = {
 /**
  * The line a gradient runs along, across a w×h box centred on 0,0 at
  * `angle` degrees (0: left to right): far enough each way to reach the
- * box's corners.
+ * box's corners, or from one share of that to another (`from`, `to`, 0–1).
  */
-export function gradientLine(w: number, h: number, angle: number) {
+export function gradientLine(
+  w: number,
+  h: number,
+  angle: number,
+  from = 0,
+  to = 1,
+) {
   const rad = (angle * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   const reach = Math.abs((w / 2) * cos) + Math.abs((h / 2) * sin);
+  const [start, end] = [from * 2 - 1, to * 2 - 1];
   return {
-    x1: -reach * cos,
-    y1: -reach * sin,
-    x2: reach * cos,
-    y2: reach * sin,
+    x1: start * reach * cos,
+    y1: start * reach * sin,
+    x2: end * reach * cos,
+    y2: end * reach * sin,
   };
 }
 
@@ -388,7 +398,13 @@ export function fillOf(
     return {
       type: 'linear',
       stops: stops(),
-      ...gradientLine(w, h, props.fillAngle),
+      ...gradientLine(
+        w,
+        h,
+        props.fillAngle,
+        (props.fillFrom ?? 0) / 100,
+        (props.fillTo ?? 100) / 100,
+      ),
     };
   }
   if (props.fillStyle === 'freeform') {

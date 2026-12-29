@@ -6,6 +6,8 @@ import {
   fillMeshFloats,
   fillMeshTriangles,
   flatColorMesh,
+  meshLines,
+  meshPlaceAt,
   meshTriangles,
   normalizeColorMesh,
 } from '../../src/core/gradient-mesh';
@@ -103,5 +105,28 @@ describe('a gradient mesh', () => {
     ]);
     expect(addMeshLine(more, 'column', 0.5)).toBe(more);
     expect(addMeshLine(more, 'row', 0.25).rows).toBe(3);
+  });
+
+  it('finds the place of it that is pressed, however it is bent', () => {
+    const mesh = flatColorMesh(3, 4, '#336699');
+    // Its middle column pulled to the right.
+    mesh.points[4 * 2] = 0.7;
+    const place = colorMeshAt(mesh, 0.4, 0.55);
+    const found = meshPlaceAt(mesh, place);
+    expect(found.s).toBeCloseTo(0.4, 2);
+    expect(found.t).toBeCloseTo(0.55, 2);
+    expect(found.away).toBeLessThan(1e-3);
+    // Off it, the nearest of its edge.
+    expect(meshPlaceAt(mesh, { x: -0.5, y: 0 })).toMatchObject({ s: 0, t: 0 });
+    expect(meshPlaceAt(mesh, { x: -0.5, y: 0 }).away).toBeCloseTo(0.5);
+  });
+
+  it('has a line down each column and across each row, through its points', () => {
+    const mesh = flatColorMesh(3, 2, '#336699');
+    const lines = meshLines(mesh, 4);
+    expect(lines).toHaveLength(5);
+    expect(lines[1][0]).toEqual({ x: 0.5, y: 0 });
+    expect(lines[1].at(-1)).toEqual({ x: 0.5, y: 1 });
+    expect(lines[4]).toHaveLength(9);
   });
 });

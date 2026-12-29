@@ -328,7 +328,11 @@ export {
 } from './core/frames';
 export {
   type FreeformPoint,
+  freeformAt,
   freeformField,
+  freeformReach,
+  freeformSources,
+  freeformSpread,
   normalizeFreeformPoints,
 } from './core/freeform-gradient';
 export {
@@ -349,6 +353,8 @@ export {
   colorMeshAt,
   flatColorMesh,
   MIN_MESH_LINES,
+  meshLines,
+  meshPlaceAt,
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
@@ -980,6 +986,13 @@ export {
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export {
+  fillHandles,
+  fillHandleValues,
+  type GradientHandles,
+  layerHandles,
+  layerHandleValues,
+} from './layers/gradient-handles';
 export {
   apartOnScreen,
   draggedTo,

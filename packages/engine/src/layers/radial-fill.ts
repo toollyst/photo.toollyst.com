@@ -2,17 +2,19 @@ import { freeformIsSlow } from '../core/freeform-gradient';
 import { prop } from '../schema';
 
 /*
- * Illustrator's freeform gradient (its points) and radial gradient on a
- * shape or path. The radial: where its middle is in
- * the box, how far it reaches (a share of the ellipse touching the box's
- * sides) and its focal point (where the first color is, toward the edge),
- * as the gradient annotator drags them.
+ * Illustrator's gradients on a shape or path, as its gradient annotator
+ * drags them. A linear one's ends along its line; the freeform's points;
+ * the radial's middle in the box, how far it reaches (a share of the
+ * ellipse touching the box's sides) and its focal point (where the first
+ * color is, toward the edge).
  */
 
 type Values = Record<string, unknown>;
 
-/** The values a radial or freeform fill adds, in order. */
+/** The values a linear, radial or freeform fill adds, in order. */
 export const RADIAL_FILL_KEYS = [
+  'fillFrom',
+  'fillTo',
   'fillPoints',
   'fillCenterX',
   'fillCenterY',
@@ -39,7 +41,7 @@ export function sayIfFreeformSlow(
     status('Blending the gradient…');
 }
 
-/** The settings a radial fill adds, shown when `shows` and the fill is radial. */
+/** The settings a linear, a radial and a freeform fill add, each shown when `shows` and the fill is one. */
 export function radialFillProps(
   shows: (values: Values) => boolean = () => true,
 ) {
@@ -67,7 +69,30 @@ export function radialFillProps(
       slider: true,
       visible,
     });
+  const end = (label: string, hint: string, start: number) =>
+    prop.number({
+      label,
+      hint,
+      default: start,
+      min: -1000,
+      max: 1000,
+      sliderMin: 0,
+      sliderMax: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => shows(values) && values.fillStyle === 'gradient',
+    });
   return {
+    fillFrom: end(
+      'Gradient starts at',
+      'Where along its line the first color is: 0 is one side of the box.',
+      0,
+    ),
+    fillTo: end(
+      'Gradient ends at',
+      'Where along its line the last color is: 100 is the other side of the box.',
+      100,
+    ),
     fillPoints: prop.colorPoints({
       label: 'Gradient points',
       hint: 'A freeform gradient’s colors, each at a place in the box and reaching as far as its spread; between them they blend. None: the fill and the gradient end, corner to corner.',

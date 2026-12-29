@@ -676,6 +676,15 @@ export {
   withGlobalLight,
 } from './global-light';
 export {
+  type GradientColor,
+  type GradientIn,
+  gradientColors,
+  setGradientColors,
+  turnedGradient,
+  withGradientColor,
+  withoutGradientColor,
+} from './gradient-colors';
+export {
   addMeshLines,
   changeMeshPoint,
   createGradientMesh,

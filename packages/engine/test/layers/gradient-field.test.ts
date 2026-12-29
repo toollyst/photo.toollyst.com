@@ -17,6 +17,11 @@ describe('the gradient layer’s field', () => {
     expect(fieldAt(field, 325, 20)).toBeCloseTo(1);
   });
 
+  it('moves the middle of a linear one by shares of the shorter side', () => {
+    const field = gradientLayerField({ ...values, moveX: 10, moveY: -5 }, W, H);
+    expect(field).toMatchObject({ cx: 230, cy: 135 });
+  });
+
   it('turns with the angle as the canvas does, from the top at 0°', () => {
     const field = gradientLayerField({ ...values, angle: 0 }, W, H);
     expect(field.direction).toBeCloseTo(-Math.PI / 2);

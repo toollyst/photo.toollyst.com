@@ -303,13 +303,11 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
     (v.fillRadius ?? 100) === 100;
   const filled = !clear(v.fill);
   let fill: PsdVectorContent;
+  const linear = v.fillStyle === 'gradient';
   if (v.fillStyle === 'solid' || !filled) {
     if (filled && !opaque(v.fill)) return null;
     fill = { type: 'color', color: rgbOf(String(v.fill ?? '#000000')) };
-  } else if (
-    v.fillStyle === 'gradient' ||
-    (v.fillStyle === 'radial' && centred)
-  ) {
+  } else if (linear || (v.fillStyle === 'radial' && centred)) {
     const stops = [
       { at: 0, color: String(v.fill) },
       ...(Array.isArray(v.fillStops)
@@ -318,6 +316,11 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
       { at: 100, color: String(v.fillEnd) },
     ].sort((a, b) => a.at - b.at);
     if (!stops.every((stop) => opaque(stop.color))) return null;
+    // Photoshop's runs across the whole box: one that starts or ends
+    // elsewhere has its colors there, when it is within it.
+    const from = linear ? Number(v.fillFrom ?? 0) : 0;
+    const to = linear ? Number(v.fillTo ?? 100) : 100;
+    if (from < 0 || to > 100 || from >= to) return null;
     fill = {
       type: 'solid',
       name: 'Gradient',
@@ -325,7 +328,7 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
       angle: (360 - Number(v.fillAngle ?? 90)) % 360,
       colorStops: stops.map((stop) => ({
         color: rgbOf(stop.color),
-        location: stop.at / 100,
+        location: (from + (stop.at * (to - from)) / 100) / 100,
         midpoint: 50,
       })),
       opacityStops: [

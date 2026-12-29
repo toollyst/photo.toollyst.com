@@ -31,6 +31,21 @@ export type FreeformPoint = {
 /** How far a point reaches with no spread, and with all of it, as a share of the box's diagonal. */
 const REACH = { least: 0.05, most: 1 };
 
+/** How far a point with this spread (0–100) reaches in a box this long corner to corner. */
+export const freeformReach = (spread: number, diagonal: number) =>
+  diagonal * (REACH.least + ((REACH.most - REACH.least) * spread) / 100);
+
+/** The spread that reaches this far there, 0–100. */
+export const freeformSpread = (reach: number, diagonal: number) =>
+  Math.min(
+    100,
+    Math.max(
+      0,
+      ((reach / (diagonal || 1) - REACH.least) / (REACH.most - REACH.least)) *
+        100,
+    ),
+  );
+
 /** `#rrggbb` or `#rrggbbaa` as 0–255 channels and alpha; anything else is clear. */
 function rgbaOf(color: string): [number, number, number, number] {
   if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(color)) return [0, 0, 0, 0];
@@ -135,9 +150,7 @@ export function freeformSources(
       x: point.x * width,
       y: point.y * height,
       c: [(r / 255) * alpha, (g / 255) * alpha, (b / 255) * alpha, alpha],
-      reach:
-        diagonal *
-        (REACH.least + ((REACH.most - REACH.least) * point.spread) / 100),
+      reach: freeformReach(point.spread, diagonal),
       line: point.line,
     };
   });

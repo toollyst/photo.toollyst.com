@@ -231,6 +231,81 @@ export function colorMeshAt(
   };
 }
 
+/** Samples to a cell, each way, where a place on a mesh is looked for. */
+const LOOK = 6;
+/** Rounds of looking nearer to the best of them. */
+const NEARER = 12;
+
+/**
+ * Where on the mesh (s, t: 0–1 along its columns and rows) the place `at`
+ * (0–1 of the box) is, and how far off the nearest of it is when it isn't
+ * on it: what a press on the mesh is on.
+ */
+export function meshPlaceAt(
+  mesh: ColorMesh,
+  at: { x: number; y: number },
+): { s: number; t: number; away: number } {
+  const values = valuesOf(mesh);
+  const out = new Float64Array(CHANNELS);
+  const awayAt = (s: number, t: number) => {
+    surfaceAt(values, mesh.columns, mesh.rows, s, t, out);
+    return Math.hypot(out[0] - at.x, out[1] - at.y);
+  };
+  let best = { s: 0, t: 0, away: Infinity };
+  const look = (s: number, t: number) => {
+    const [u, v] = [clamp(s, 0, 1), clamp(t, 0, 1)];
+    const away = awayAt(u, v);
+    if (away < best.away) best = { s: u, t: v, away };
+  };
+  const across = (mesh.columns - 1) * LOOK;
+  const down = (mesh.rows - 1) * LOOK;
+  for (let j = 0; j <= down; j++) {
+    for (let i = 0; i <= across; i++) look(i / across, j / down);
+  }
+  let [ds, dt] = [1 / across, 1 / down];
+  for (let round = 0; round < NEARER; round++) {
+    const { s, t } = best;
+    for (const [i, j] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+    ]) {
+      look(s + i * ds, t + j * dt);
+    }
+    ds /= 2;
+    dt /= 2;
+  }
+  return best;
+}
+
+/** The mesh's lines, each through its points as it is drawn: columns down, then rows across (0–1 of the box). */
+export function meshLines(
+  mesh: ColorMesh,
+  steps = 8,
+): { x: number; y: number }[][] {
+  const values = valuesOf(mesh);
+  const out = new Float64Array(CHANNELS);
+  const at = (s: number, t: number) => {
+    surfaceAt(values, mesh.columns, mesh.rows, s, t, out);
+    return { x: out[0], y: out[1] };
+  };
+  const run = (count: number, place: (k: number) => { x: number; y: number }) =>
+    Array.from({ length: count + 1 }, (_, k) => place(k / count));
+  return [
+    ...linesAlong(mesh.columns).map((s) =>
+      run((mesh.rows - 1) * steps, (t) => at(s, t)),
+    ),
+    ...linesAlong(mesh.rows).map((t) =>
+      run((mesh.columns - 1) * steps, (s) => at(s, t)),
+    ),
+  ];
+}
+
 /** Where the lines of a mesh are along one way, as 0–1 of it. */
 const linesAlong = (count: number) =>
   Array.from({ length: count }, (_, k) => k / (count - 1));
