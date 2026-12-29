@@ -5,12 +5,20 @@ import type { Size } from '@photo/engine';
 import { type Ink, useInk } from '../model/ink';
 import { OnPicture } from './drawn-line';
 
+/** How much of a fill shows that goes under what is there. */
+export const UNDER = 0.6;
+
 /** A line under the hand, or let go of, as what it becomes looks. */
-const Drawn = ({ ink: { d, fill, stroke, width, takes } }: { ink: Ink }) => (
+const Drawn = ({
+  ink: { d, fill, stroke, width, takes, under },
+}: {
+  ink: Ink;
+}) => (
   <path
     d={d}
     // The person's own colors, not the app's.
     fill={fill ?? 'none'}
+    fillOpacity={under ? UNDER : undefined}
     stroke={takes ? undefined : (stroke ?? 'none')}
     strokeWidth={width}
     strokeLinecap="round"

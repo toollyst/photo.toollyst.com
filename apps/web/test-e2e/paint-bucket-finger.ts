@@ -11,7 +11,15 @@ import {
   ui,
   wrappedLabels,
 } from './fixtures';
-import { BARE, kinds, lit, share, spaces, withLines } from './paint-bucket';
+import {
+  BARE,
+  kinds,
+  lit,
+  rgb,
+  share,
+  spaces,
+  withLines,
+} from './paint-bucket';
 import { own, SIZE, takeOther } from './pen-finger';
 import { expectFingerSized } from './polish';
 
@@ -20,6 +28,8 @@ import { expectFingerSized } from './polish';
  * phone's tests (docs/build/items/S-55.md): the canvas is half as large as
  * a mouse's.
  */
+
+const ORANGE = '#ff8800';
 
 export function bucketByFinger() {
   test('a finger paints the spaces it goes across, and a line', async ({
@@ -46,7 +56,11 @@ export function bucketByFinger() {
     await expectFingerSized({
       options: own(page).locator('button:visible:not([style])'),
     });
-    await on(own(page).getByRole('button', { name: 'Black', exact: true }));
+    // The color comes first in a phone's row; on a gray canvas it is no gray.
+    await expect(own(page).locator('[data-color]').first()).toHaveAttribute(
+      'data-color',
+      ORANGE,
+    );
     await touch('touchStart', [await spot(200, 150)]);
     for (let i = 1; i <= 5; i++) {
       await touch('touchMove', [await spot(200 + i * 40, 150)]);
@@ -60,7 +74,7 @@ export function bucketByFinger() {
     ]);
     await expect
       .poll(() => colorsAt(page, at))
-      .toEqual([[0, 0, 0], [0, 0, 0], BARE]);
+      .toEqual([rgb(ORANGE), rgb(ORANGE), BARE]);
     expect(await kinds(page)).toEqual(['live-paint']);
     // Within a finger's reach of the line, not on it.
     await on(own(page).locator('[data-way="line"]'));

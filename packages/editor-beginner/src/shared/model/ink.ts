@@ -15,6 +15,8 @@ export type Ink = {
   stroke?: string;
   /** How thick the line is, in the photo's pixels. */
   width?: number;
+  /** What is under it shows through: it is drawn under lines that are there. */
+  under?: true;
   /** See-through: it takes away what is under it. */
   takes?: true;
 };

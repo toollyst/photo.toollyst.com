@@ -10,7 +10,7 @@ import { LANDS, pressAt, REACH } from '../../../shared/lib/reach';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
-import { InkOver } from '../../../shared/ui/ink';
+import { InkOver, UNDER } from '../../../shared/ui/ink';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
 import { type BucketWay, useBucket } from '../model/bucket';
 import { type Seen, useCanvas } from '../model/canvas';
@@ -115,13 +115,6 @@ export function BucketStage({ photoId }: { photoId: string }) {
     >
       <OnPicture frame={frame}>
         <g data-bucket={seen ? seen.layout.graph.faces.length : 'working'}>
-          {seen?.gapsD ? (
-            <path
-              d={seen.gapsD}
-              data-gaps={seen.layout.graph.gaps.length}
-              className="fill-none stroke-brand stroke-3 [vector-effect:non-scaling-stroke] [stroke-dasharray:3_3]"
-            />
-          ) : null}
           {d ? (
             <g data-lit={lit}>
               {way === 'line' || over?.alt ? (
@@ -131,10 +124,20 @@ export function BucketStage({ photoId }: { photoId: string }) {
               ) : (
                 <>
                   {/* The person's own color, not the app's. */}
-                  <path d={d} fill={color} fillOpacity={0.6} />
+                  <path d={d} fill={color} fillOpacity={UNDER} />
                   <DrawnLine d={d} />
                 </>
               )}
+            </g>
+          ) : null}
+          {seen?.gapsD ? (
+            // A short bar over each, as thick at any zoom.
+            <g
+              data-gaps={seen.layout.graph.gaps.length}
+              className="fill-none [stroke-linecap:round] *:[vector-effect:non-scaling-stroke]"
+            >
+              <path d={seen.gapsD} className="stroke-white stroke-10" />
+              <path d={seen.gapsD} className="stroke-brand stroke-6" />
             </g>
           ) : null}
         </g>

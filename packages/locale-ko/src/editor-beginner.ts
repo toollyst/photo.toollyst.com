@@ -1464,8 +1464,10 @@ export const editorBeginner: Messages = {
   // features/paint-bucket
   'Paint bucket': '페인트 통',
   Spaces: '칸',
-  'Press a space the lines close off, or drag across several, and they are painted. Hold ⌥ to pick up the color there.':
-    '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다. ⌥를 누르고 누르면 그 자리의 색을 집습니다.',
+  'Press a space the lines close off, or drag across several, and they are painted.':
+    '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다.',
+  'Hold ⌥ and press to pick up the color there.':
+    '⌥를 누르고 누르면 그 자리의 색을 집습니다.',
   'Press a line, or drag across several, and each is painted from crossing to crossing. A width of 0 hides it.':
     '선을 누르거나 여러 선을 끌어 지나가면 만나는 곳 사이마다 칠해집니다. 굵기가 0이면 숨깁니다.',
   'Press a painted space, or drag across several, to empty them.':
@@ -1475,10 +1477,10 @@ export const editorBeginner: Messages = {
     '먼저 선을 그리거나, 서로 만나는 도형과 패스를 고르세요.',
   'Gaps closed': '메운 틈',
   'Medium {{gap}}': '보통',
-  'One gap is closed, where the dashes are.':
-    '점선이 있는 곳, 틈 하나를 메웠습니다.',
-  '{count} gaps are closed, where the dashes are.':
-    '점선이 있는 곳, 틈 {count}개를 메웠습니다.',
+  'One gap is closed, marked on the photo.':
+    '틈 하나를 메우고 사진에 표시했습니다.',
+  '{count} gaps are closed, marked on the photo.':
+    '틈 {count}개를 메우고 사진에 표시했습니다.',
   'No gap is closed.': '메운 틈이 없습니다.',
   'Keep the lines as they are': '선은 그대로 두기',
   'The paint goes on a layer of its own under them.':

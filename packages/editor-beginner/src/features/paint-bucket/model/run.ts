@@ -43,7 +43,11 @@ export function painter(photoId: string, seen: Seen) {
           );
     const ink =
       way === 'space'
-        ? leaveInk(photoId, { d: seen.spaceD(index), fill: color })
+        ? leaveInk(photoId, {
+            d: seen.spaceD(index),
+            fill: color,
+            under: true,
+          })
         : null;
     // Seen at the size of the screen first, and one after another as they come.
     const seenFirst = <T>(made: Edit<T> | null) =>

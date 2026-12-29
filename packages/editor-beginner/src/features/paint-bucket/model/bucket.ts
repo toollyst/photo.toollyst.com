@@ -36,7 +36,7 @@ export const BUCKET_WAYS: readonly WayOf<BucketWay>[] = [
     name: msg('Spaces'),
     icon: PaintBucketIcon,
     says: msg(
-      'Press a space the lines close off, or drag across several, and they are painted. Hold ⌥ to pick up the color there.',
+      'Press a space the lines close off, or drag across several, and they are painted.',
     ),
   },
   {

@@ -1,6 +1,12 @@
 'use client';
 
-import { layerFrame, msg, usePhotoStore, useT } from '@photo/editor';
+import {
+  ColorButton,
+  layerFrame,
+  msg,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { LIVE_PAINT_GAPS } from '@photo/engine';
 import { useId } from 'react';
 
@@ -79,6 +85,11 @@ export function BucketOptions({ photoId }: { photoId: string }) {
       </div>
       <Says>{t(says)}</Says>
       {way === 'clear' ? null : (
+        <div className="pointer-coarse:hidden">
+          <Says>{t('Hold ⌥ and press to pick up the color there.')}</Says>
+        </div>
+      )}
+      {way === 'clear' ? null : (
         <div className="flex flex-wrap items-center gap-y-1.5">
           <Colors photoId={photoId} />
         </div>
@@ -118,8 +129,8 @@ export function BucketOptions({ photoId }: { photoId: string }) {
         <Says>
           {gaps
             ? gaps === 1
-              ? t('One gap is closed, where the dashes are.')
-              : t('{count} gaps are closed, where the dashes are.', {
+              ? t('One gap is closed, marked on the photo.')
+              : t('{count} gaps are closed, marked on the photo.', {
                   count: gaps,
                 })
             : t('No gap is closed.')}
@@ -150,12 +161,17 @@ export function BucketOptions({ photoId }: { photoId: string }) {
   );
 }
 
-/** The ways and the colors, in a phone's row. */
+/** The color and the ways, in a phone's row. */
 export function BucketRow({ photoId }: { photoId: string }) {
+  const t = useT();
   return (
     <>
+      <ColorButton
+        label={t('Paint color')}
+        value={useBucketColor(photoId)}
+        onChange={(color) => useBucket.setState({ color })}
+      />
       <BucketWays />
-      <Colors photoId={photoId} />
     </>
   );
 }
