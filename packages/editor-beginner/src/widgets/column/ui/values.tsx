@@ -35,6 +35,7 @@ import { BendButtons } from '../../../features/bend-tools';
 import { CombinePart } from '../../../features/combine-part';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
+import { LOOK_KEYS, LookPart } from '../../../features/look-part';
 import { OnlyBelow } from '../../../features/only-below';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
@@ -323,12 +324,19 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
           <own.Part photo={photo} step={step} />
         </div>
       ) : null}
+      <div className="pr-6 pointer-coarse:pr-11">
+        <LookPart key={step.id} photo={photo} step={step} />
+      </div>
       <ToolForm
         key={step.id}
         photo={photo}
         step={step}
         idPrefix="column"
-        omit={[...(omittedOf(step, own) ?? []), ...maskKeys(step)]}
+        omit={[
+          ...(omittedOf(step, own) ?? []),
+          ...LOOK_KEYS,
+          ...maskKeys(step),
+        ]}
       />
     </section>
   );

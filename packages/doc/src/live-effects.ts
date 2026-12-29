@@ -132,6 +132,23 @@ const EFFECT_LABELS: Record<EffectsChange['action'], string> = {
   clear: 'Clear effects',
 };
 
+/** A list of effects after `change`, an outline's or those of one fill or outline of an appearance, and the place it touched; null when there is no such place. */
+export const changedEffects = (
+  list: readonly VectorEffect[],
+  change: EffectsChange,
+) =>
+  changeList<VectorEffect, VectorEffect>(list, change, {
+    make: (values, over) => {
+      const made = givenEffect({ ...over, ...values });
+      // What isn't given stays what it is, larger than any given or not.
+      const kept = Object.entries(over ?? {}).filter(
+        ([key]) => !(key in values),
+      );
+      return made && ({ ...made, ...Object.fromEntries(kept) } as VectorEffect);
+    },
+    full: (effect) => effect,
+  });
+
 /**
  * Changes a shape's or path's live effects (`change`), applied first to
  * last. One undo, except changes to one effect close together (a value
@@ -150,17 +167,7 @@ export function editEffects(
   const list = normalizeEffects(
     Array.isArray(found.layer.props.effects) ? found.layer.props.effects : [],
   );
-  const made = changeList(list, change, {
-    make: (values, over) => {
-      const made = givenEffect({ ...over, ...values });
-      // What isn't given stays what it is, larger than any given or not.
-      const kept = Object.entries(over ?? {}).filter(
-        ([key]) => !(key in values),
-      );
-      return made && { ...made, ...Object.fromEntries(kept) };
-    },
-    full: (effect) => effect,
-  });
+  const made = changedEffects(list, change);
   if (!made || JSON.stringify(made.list) === JSON.stringify(list)) return null;
   const { tool, layer } = found;
   const next = {

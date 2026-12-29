@@ -87,9 +87,12 @@ export {
 } from './align';
 export {
   type AppearanceChange,
+  type AppearanceRow,
   appearanceOf,
+  appearanceRows,
   editAppearance,
   fillsOnly,
+  moveAppearanceRow,
   takesAppearance,
 } from './appearance';
 export {
@@ -938,6 +941,7 @@ export {
   makeLiveBlend,
 } from './live-blend';
 export {
+  changedEffects,
   type EffectsChange,
   editEffects,
   envelopeDistort,

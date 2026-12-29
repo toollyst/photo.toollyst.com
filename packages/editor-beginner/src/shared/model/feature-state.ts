@@ -167,8 +167,9 @@ export const FEATURE_STATE = {
   'simplify-path': 'screen',
   'stroke-path': 'screen',
 
-  appearance: 'S-54',
-  'live-effects': 'S-54',
+  // Lists in the column of a shape, a path or a text.
+  appearance: 'screen',
+  'live-effects': 'screen',
   'graphic-style': 'S-54',
   'color-guide': 'S-54',
 

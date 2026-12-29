@@ -52,13 +52,13 @@ const MOST = 100;
 type Glyph = { value: string; name: string; d: string; filled?: boolean };
 
 /** Small pictures of what each does to a line, 20 × 20. */
-const STYLES: readonly Glyph[] = [
+export const STYLES: readonly Glyph[] = [
   { value: 'solid', name: msg('Solid'), d: 'M2 10h16' },
   { value: 'dashed', name: msg('Dashed'), d: 'M2 10h4M8 10h4M14 10h4' },
   { value: 'dotted', name: msg('Dotted'), d: 'M3 10h0M8 10h0M13 10h0M18 10h0' },
   { value: 'custom', name: msg('Custom dashes'), d: 'M2 10h7M12 10h1M16 10h2' },
 ];
-const ENDS: readonly Glyph[] = [
+export const ENDS: readonly Glyph[] = [
   { value: 'butt', name: msg('Flat ends'), d: 'M10 4v12M10 6h8M10 14h8' },
   {
     value: 'round',
@@ -72,7 +72,7 @@ export const CORNERS: readonly Glyph[] = [
   { value: 'round', name: msg('Round corners'), d: 'M4 17v-6a7 7 0 0 1 7-7h6' },
   { value: 'bevel', name: msg('Beveled corners'), d: 'M4 17v-7l6-6h7' },
 ];
-const PLACES: readonly Glyph[] = [
+export const PLACES: readonly Glyph[] = [
   {
     value: 'center',
     name: msg('Over the edge'),
@@ -89,7 +89,7 @@ const PLACES: readonly Glyph[] = [
     d: 'M2 2h16v16H2zM7 7h6v6H7z',
   },
 ];
-const PROFILES: readonly Glyph[] = [
+export const PROFILES: readonly Glyph[] = [
   { value: 'uniform', name: msg('Uniform'), d: 'M2 8h16v4H2z', filled: true },
   {
     value: 'lens',

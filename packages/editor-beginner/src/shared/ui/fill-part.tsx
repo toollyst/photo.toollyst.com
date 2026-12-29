@@ -1,7 +1,14 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import { ColorButton, msg, type Photo, toolOf, useT } from '@photo/editor';
+import {
+  ColorButton,
+  msg,
+  type Photo,
+  setGroupsOpen,
+  toolOf,
+  useT,
+} from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { type CSSProperties, useId } from 'react';
 
@@ -48,8 +55,10 @@ export const FILL_KEYS = [
 const DOTS =
   'radial-gradient(circle at 25% 25%, currentColor 1.5px, transparent 2px), radial-gradient(circle at 75% 75%, currentColor 1.5px, transparent 2px)';
 
+type Kind = { kind: string; name: string; look: CSSProperties };
+
 /** The ways to fill, each a small picture of itself in the words' color. */
-const KINDS: readonly { kind: string; name: string; look: CSSProperties }[] = [
+const KINDS: readonly Kind[] = [
   {
     kind: 'none',
     name: msg('No fill'),
@@ -86,6 +95,45 @@ const KINDS: readonly { kind: string; name: string; look: CSSProperties }[] = [
   { kind: 'pattern', name: msg('Pattern'), look: { background: DOTS } },
 ];
 
+/** One color, or colors along a line or out from a middle. */
+export const PAINT_KINDS: readonly Kind[] = KINDS.filter(({ kind }) =>
+  ['solid', 'gradient', 'radial'].includes(kind),
+);
+
+/** A row of ways to fill, one of them picked. */
+export function FillKinds({
+  kinds,
+  value,
+  onPick,
+}: {
+  kinds: readonly Kind[];
+  value: string;
+  onPick: (kind: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div role="toolbar" aria-label={t('Fill type')} className="flex">
+      {kinds.map((each) => (
+        <BarTile
+          key={each.kind}
+          data-kind={each.kind}
+          label={t(each.name)}
+          pressed={each.kind === value}
+          onClick={() => onPick(each.kind)}
+          icon={
+            <span
+              aria-hidden="true"
+              className="size-4.5 rounded-[5px] ring-[1.5px] ring-current ring-inset"
+              style={each.look}
+            />
+          }
+          className="size-9 shrink-0 pointer-coarse:size-11"
+        />
+      ))}
+    </div>
+  );
+}
+
 const GRADED = ['gradient', 'radial'];
 
 /**
@@ -100,7 +148,11 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
   const color = String(values.fill);
   const none = values.fillStyle === 'solid' && color === 'transparent';
   const kind = none ? 'none' : String(values.fillStyle);
-  const pick = (next: string) =>
+  const pick = (next: string) => {
+    // Which pattern, and how it is laid, are in the form's own group.
+    if (next === 'pattern') {
+      setGroupsOpen(step.toolId.slice('layer:'.length), ['Fill'], true);
+    }
     set(
       next === 'none'
         ? { fillStyle: 'solid', fill: 'transparent' }
@@ -110,6 +162,7 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
             ...(color === 'transparent' ? { fill: '#ffffff' } : {}),
           },
     );
+  };
   const quick = fillIn(values);
   return (
     <section
@@ -117,25 +170,7 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
       data-fill={kind}
       className="grid grid-cols-1 gap-2"
     >
-      <div role="toolbar" aria-label={t('Fill type')} className="flex">
-        {KINDS.map((each) => (
-          <BarTile
-            key={each.kind}
-            data-kind={each.kind}
-            label={t(each.name)}
-            pressed={each.kind === kind}
-            onClick={() => pick(each.kind)}
-            icon={
-              <span
-                aria-hidden="true"
-                className="size-4.5 rounded-[5px] ring-[1.5px] ring-current ring-inset"
-                style={each.look}
-              />
-            }
-            className="size-9 shrink-0 pointer-coarse:size-11"
-          />
-        ))}
-      </div>
+      <FillKinds kinds={KINDS} value={kind} onPick={pick} />
       {kind === 'solid' || kind === 'none' ? (
         <div className="flex items-center">
           {FILLS.map((each) => (

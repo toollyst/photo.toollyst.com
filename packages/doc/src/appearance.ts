@@ -110,6 +110,59 @@ export function editAppearance(
   };
 }
 
+/** A row of an appearance as it is shown: an entry, by its place in the list, or the object's own fill and outline. */
+export type AppearanceRow = number | 'own';
+
+/** The rows of an appearance as they are drawn, the top one first: the object's own look lies among its entries, over those `behind`. */
+export function appearanceRows(
+  entries: readonly Pick<AppearanceEntry, 'behind'>[],
+): AppearanceRow[] {
+  const places = entries.map((_, index) => index);
+  return [
+    ...places.filter((index) => !entries[index].behind),
+    'own',
+    ...places.filter((index) => entries[index].behind),
+  ];
+}
+
+/**
+ * Moves a row of an appearance to another's place among them
+ * (`appearanceRows`), an entry over or under the object's own look, or
+ * that look itself over or under entries: what is drawn is in the order of
+ * the rows. The result is the place in the list of the entry moved (−1 for
+ * the look's own).
+ */
+export function moveAppearanceRow(
+  photo: PhotoDocument,
+  stepId: string,
+  from: number,
+  to: number,
+): Edit<number> | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  const found = appearanceLayer(step);
+  const entries = appearanceOf(photo, stepId);
+  if (!step || !found || !entries) return null;
+  const rows = appearanceRows(entries);
+  if (from === to || !(from in rows) || !(to in rows)) return null;
+  const [moved] = rows.splice(from, 1);
+  rows.splice(to, 0, moved);
+  const own = rows.indexOf('own');
+  const list = rows.flatMap((row, at) =>
+    row === 'own' ? [] : (kept({ ...entries[row], behind: at > own }) ?? []),
+  );
+  const { tool, layer } = found;
+  const next = {
+    ...step,
+    ...editRequest(tool, step, `${layer.id}.appearance`, list),
+  };
+  return {
+    label: LABELS.move,
+    steps: photo.steps.map((each) => (each.id === stepId ? next : each)),
+    selection: photo.selection,
+    result: moved === 'own' ? -1 : to - (to > own ? 1 : 0),
+  };
+}
+
 /**
  * An appearance with what a Pathfinder piece keeps: its fills only, when
  * the strokes go (Trim, Merge, Crop take outlines away).

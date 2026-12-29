@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   appearanceOf,
+  appearanceRows,
   convertTextToPath,
   editAppearance,
   type Flow,
   featuresFor,
   isFlowProblem,
+  moveAppearanceRow,
   outlineStrokeFlow,
   type PhotoDocument,
   pathfinderFlow,
@@ -308,5 +310,57 @@ describe('appearance through other edits', () => {
       { type: 'stroke', width: 2, x: 1 },
       { type: 'fill', color: '#ff0000', behind: true },
     ]);
+  });
+});
+
+describe('moveAppearanceRow', () => {
+  const entries = [
+    { type: 'stroke', color: '#00aa00' },
+    { type: 'fill', color: '#0000aa', behind: true },
+    { type: 'fill', color: '#aa0000' },
+  ];
+  /** What is drawn, the top one first. */
+  const drawn = (photo: PhotoDocument, id: string) => {
+    const list = appearanceOf(photo, id) ?? [];
+    return appearanceRows(list).map((row) =>
+      row === 'own' ? row : list[row].color,
+    );
+  };
+
+  it('moves an entry over and under the shape’s own look, as the rows show it', () => {
+    const { photo, id } = shape(EMPTY, { appearance: entries });
+    expect(drawn(photo, id)).toEqual(['#00aa00', '#aa0000', 'own', '#0000aa']);
+    const under = moveAppearanceRow(photo, id, 0, 3);
+    expect(under?.label).toBe('Move in appearance');
+    const one = after(photo, under);
+    expect(drawn(one, id)).toEqual(['#aa0000', 'own', '#0000aa', '#00aa00']);
+    expect(appearanceOf(one, id)?.[under?.result ?? -1].color).toBe('#00aa00');
+    const over = moveAppearanceRow(one, id, 2, 0);
+    const two = after(one, over);
+    expect(drawn(two, id)).toEqual(['#0000aa', '#aa0000', 'own', '#00aa00']);
+    expect(over?.result).toBe(0);
+    const beside = moveAppearanceRow(two, id, 0, 1);
+    expect(drawn(after(two, beside), id)).toEqual([
+      '#aa0000',
+      '#0000aa',
+      'own',
+      '#00aa00',
+    ]);
+    expect(beside?.result).toBe(1);
+  });
+
+  it('moves the shape’s own look too, and nothing where there is no such row', () => {
+    const { photo, id } = shape(EMPTY, { appearance: entries });
+    const top = moveAppearanceRow(photo, id, 2, 0);
+    expect(top?.result).toBe(-1);
+    expect(drawn(after(photo, top), id)).toEqual([
+      'own',
+      '#00aa00',
+      '#aa0000',
+      '#0000aa',
+    ]);
+    expect(moveAppearanceRow(photo, id, 0, 4)).toBeNull();
+    expect(moveAppearanceRow(photo, id, 1, 1)).toBeNull();
+    expect(moveAppearanceRow(EMPTY, 'none', 0, 1)).toBeNull();
   });
 });
