@@ -28,6 +28,7 @@ import {
   SpotsOver,
   useSpotsShown,
 } from '../../../features/retouch-tools';
+import { typeInSelected } from '../../../features/text-tool';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/compare';
 import { lookAt } from '../../../shared/model/looking';
@@ -37,6 +38,7 @@ import {
 } from '../../../shared/model/pattern-edit';
 import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
+import { useTyping } from '../../../shared/model/typing';
 import { ColorDropper } from '../../../shared/ui/color-dropper';
 import { MadeOver } from '../../../shared/ui/made-over';
 import { useGround } from '../lib/use-ground';
@@ -95,6 +97,8 @@ export function BeginnerStage({
   // A long layer says itself how far it is, off the photo (`LongLayerPill`).
   const long = usePhotoStore((s) => photo.id in s.progress);
   const slow = useDelayed(computing);
+  // Each letter is seen as it comes: nothing over them says there is more to draw.
+  const typing = useTyping(photo.id) !== null;
   const compared = useComparing(photo.id) !== null;
   useWatchedPattern(photo.id);
   const pattern = useEditedPattern(photo.id)?.swatch ?? null;
@@ -239,8 +243,10 @@ export function BeginnerStage({
               // biome-ignore lint/a11y/noStaticElementInteractions: a hand's way to what the tool's key and button do
               <div
                 className="contents"
-                // Twice on a path or a shape: its points.
-                onDoubleClick={() => editPoints(photo.id)}
+                // Twice on a path or a shape: its points; on a text: its letters.
+                onDoubleClick={(event) => {
+                  if (!typeInSelected(photo.id, event)) editPoints(photo.id);
+                }}
                 // A handle of the layer selected: it is what is worked on, though
                 // a part of the picture is selected too.
                 onPointerDownCapture={({ target }) => {
@@ -270,7 +276,7 @@ export function BeginnerStage({
             pictureClassName="absolute inset-0"
           />
           {/* Over the photo, out of the flow: nothing moves when it shows. */}
-          {slow && !long ? (
+          {slow && !long && !typing ? (
             <p
               role="status"
               className={cn(

@@ -123,12 +123,12 @@ export function showPhotoValues(photoId: string) {
 }
 
 /** New text in the middle of the photo, on a layer of its own, selected. */
-export function addTextInMiddle(photoId: string): string | null {
+export function addTextInMiddle(photoId: string, key?: string): string | null {
   const store = usePhotoStore.getState();
   const photo = store.photos[photoId];
   if (!photo) return null;
   // Not onto the selected layer: each text is a layer people can move.
   store.select(photoId, { kind: 'output' });
   const now = usePhotoStore.getState().photos[photoId];
-  return now ? placeText(now, { x: 0.5, y: 0.5 }, layerFrame(now)) : null;
+  return now ? placeText(now, { x: 0.5, y: 0.5 }, layerFrame(now), key) : null;
 }

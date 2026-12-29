@@ -76,6 +76,7 @@ export function PhotoSurface({
   waits,
   words,
   tellsKeys = false,
+  typed,
   children,
 }: {
   photoId: string;
@@ -95,12 +96,14 @@ export function PhotoSurface({
   words?: { label: string; about: string };
   /** ⇧, ⌥ and ⌘ pressed or let go of over the photo are told too, the mouse at rest. */
   tellsKeys?: boolean;
+  /** Something on the photo is typed in now: a press leaves the keyboard there. */
+  typed?: () => boolean;
   children?: ReactNode;
 }) {
   const t = useT();
   const surface = useRef<HTMLButtonElement>(null);
   const mouse = useRef<Mouse | null>(null);
-  useStageFocus(surface);
+  useStageFocus(surface, typed);
   const { cross, drop, onKeyDown, mark } = useKeyCross({
     photoId,
     frame,
@@ -166,9 +169,12 @@ export function PhotoSurface({
         className="absolute -inset-[100vmax] touch-none appearance-none bg-transparent outline-none select-none"
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return;
-          event.currentTarget.focus({ preventScroll: true });
+          if (!typed?.()) event.currentTarget.focus({ preventScroll: true });
           drop();
           onPress(event);
+        }}
+        onMouseDown={(event) => {
+          if (typed?.()) event.preventDefault();
         }}
         onPointerMove={at}
         onPointerUp={at}

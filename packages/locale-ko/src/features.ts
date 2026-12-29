@@ -243,7 +243,7 @@ export const features: Messages = {
   'Touch Type': '문자 손질',
   'Moves, scales or turns one letter as if it were a shape, the letters after it staying where they are; the text stays text.':
     '글자 하나를 도형처럼 옮기고 키우고 돌립니다. 뒤의 글자는 제자리에 있고 글자 레이어 그대로입니다.',
-  'Tab stops': '탭 정지',
+  'Tab stops': '탭 자리',
   Words: '낱말',
   'Find and replace': '찾기 및 바꾸기',
   'Finds words in all the photo’s text and replaces them everywhere at once, in any case or matching it, whole words or anywhere, as Illustrator’s and Photoshop’s Find and Replace.':
@@ -258,7 +258,7 @@ export const features: Messages = {
   'The text’s box cut into rows and columns with a gutter between, inset from its edges, its lines flowing down each column or across each row, set from each box’s top, middle or bottom or spread to fill it, the first baseline where it should be, as Illustrator’s Area Type Options.':
     '글자 상자를 행과 열로 나누고 그 사이에 간격을 두며, 가장자리에서 안쪽으로 띄웁니다. 줄은 열마다 아래로, 또는 행마다 옆으로 흐르고, 각 상자의 위·가운데·아래에 두거나 채우도록 벌리며, 첫 기준선을 정합니다(일러스트레이터의 영역 문자 옵션처럼).',
   'Where a tab in the text takes the letters after it, as Illustrator’s Tabs panel: left, center, right and decimal stops, and a leader filling the room before one, on the text or some of its paragraphs.':
-    '글자 안의 탭이 그 뒤 글자를 어디로 보낼지 정합니다(일러스트레이터의 탭 패널처럼). 왼쪽·가운데·오른쪽·소수점 탭 정지와 그 앞을 채우는 탭 리더를 글자 전체나 일부 단락에 둡니다.',
+    '글자 안의 탭이 그 뒤 글자를 어디로 보낼지 정합니다(일러스트레이터의 탭 패널처럼). 왼쪽·가운데·오른쪽·소수점 탭 자리와 그 앞을 채우는 탭 리더를 글자 전체나 일부 단락에 둡니다.',
   'Variable font': '가변 글꼴',
   'Sets a variable font’s axes on the text or some of its letters, as Photoshop’s and Illustrator’s sliders do: weight, width, slant, optical size and the font’s own, in a font file or an installed font that varies.':
     '가변 글꼴의 축을 글자 전체나 일부 글자에 정합니다(포토샵·일러스트레이터의 슬라이더처럼). 굵기, 너비, 기울기, 광학 크기와 그 글꼴의 축이 있고, 가변 글꼴 파일이나 설치된 가변 글꼴에서 됩니다.',

@@ -1697,4 +1697,50 @@ export const editorBeginner: Messages = {
   'Drag to turn it. Arrow keys turn it too.':
     '끌어서 돌립니다. 방향키로도 돌립니다.',
   'Spin it': '제자리에서 돌리기',
+
+  // text typed on the photo
+  'Letters one by one': '글자 하나씩',
+  'Press a letter of the text, then drag it, turn it or resize it.':
+    '글자 하나를 누른 뒤 끌어서 옮기고, 돌리고, 크기를 바꿉니다.',
+  'The letter “{letter}”': '글자 “{letter}”',
+  Up: '위로',
+  'Letters of the text': '텍스트의 글자',
+  'Enter takes the first letter, Tab the next. The arrows move it, with Alt they turn it and change its size.':
+    'Enter로 첫 글자를, Tab으로 다음 글자를 고릅니다. 방향키로 옮기고 Alt와 함께 누르면 돌리고 크기를 바꿉니다.',
+  'Size of the letter': '글자 크기 바꾸기',
+  'Turn the letter': '글자 돌리기',
+  'Letter {letter}, turned {angle}°, {scale}%':
+    '글자 {letter}, {angle}° 돌림, {scale}%',
+  Slant: '기울기',
+  'Optical size': '광학 크기',
+  'Shape of the font': '글꼴의 모양',
+  'Your own': '직접 정함',
+  'Letters start at the stop': '탭 자리에서 글자 시작',
+  'Letters stand around the stop': '탭 자리에 가운데 맞춤',
+  'Letters end at the stop': '탭 자리에서 글자 끝',
+  'Decimal points line up on the stop': '탭 자리에 소수점 맞춤',
+  'Add a tab stop': '탭 자리 더하기',
+  'Remove the tab stop': '탭 자리 지우기',
+  'Where the stop is, % of the size': '탭 자리, 글자 크기의 %',
+  'What fills the room before it': '탭 앞을 채우는 글자',
+  'Fill: . – _': '채움: . – _',
+  'Press a stop on the ruler to change it.':
+    '눈금자의 탭 자리를 누르면 바꿀 수 있습니다.',
+  'Press the ruler over the text to put a stop there.':
+    '글자 위의 눈금자를 누르면 그곳에 탭 자리가 생깁니다.',
+  'For what you type next': '다음에 쓰는 글자',
+  'For all of the text': '텍스트 전체',
+  'For the letter picked': '고른 글자',
+  'For the {count} letters picked': '고른 글자 {count}개',
+  Superscript: '위 첨자',
+  Subscript: '아래 첨자',
+  'Tab ruler': '탭 눈금자',
+  'Move letters one by one': '글자 하나씩 움직이기',
+  'Press to put a tab stop': '눌러서 탭 자리 놓기',
+  'Tab stop at {at}%': '{at}%의 탭 자리',
+  'Type on the photo': '사진 위에 글자 쓰기',
+  'Enter types in the text selected, or in a new one in the middle.':
+    'Enter를 누르면 고른 텍스트에, 없으면 가운데에 새로 씁니다.',
+  'Text on the photo': '사진 위의 글자',
+  'Escape ends typing.': 'Esc를 누르면 쓰기를 마칩니다.',
 };

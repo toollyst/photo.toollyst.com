@@ -617,7 +617,7 @@ export const site: Messages = {
     '이름은 Playfair Display로 크게, 옅은 하늘을 배경으로 짙은 남색으로 씁니다. 그 위에 넓게 띄운 작은 윗글을, 사진 아래에는 Montserrat 대문자로 날짜와 시간, 장소를 넣고 짧은 앰버색 선을 긋습니다.',
   'The story in two columns': '두 단의 본문',
   'The copy as one story in Lora: it fills the left column and runs on into the right one (threaded text). The line-up sits on a tab stop, so the acts line up after their bold times and a line that wraps hangs under its act.':
-    '본문은 Lora로 쓴 하나의 이야기로, 왼쪽 단을 채우고 오른쪽 단으로 이어집니다(연결된 텍스트). 출연진은 탭 정지에 맞춰 굵은 시간 뒤에 공연 이름이 한 줄로 서고, 줄이 넘치면 그 공연 이름 아래로 들어갑니다.',
+    '본문은 Lora로 쓴 하나의 이야기로, 왼쪽 단을 채우고 오른쪽 단으로 이어집니다(연결된 텍스트). 출연진은 탭 자리에 맞춰 굵은 시간 뒤에 공연 이름이 한 줄로 서고, 줄이 넘치면 그 공연 이름 아래로 들어갑니다.',
   'The badge': '배지',
   "A round amber 'Free entry' badge on the photo, in the open water left of the pier, tilted a little like a sticker, so it leaves the type alone.":
     "둥근 앰버색 'Free entry' 배지를 사진 위, 방파제 왼쪽의 빈 바다에 스티커처럼 살짝 기울여 둡니다. 그래서 글자를 가리지 않습니다.",

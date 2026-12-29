@@ -110,6 +110,13 @@ export const FEATURE_STATE = {
   'release-clip': 'button',
   'opacity-mask': 'button',
 
+  // A text's own: its fonts and their axes in its values, the ruler over it, a tool.
+  'installed-fonts': 'screen',
+  'font-files': 'screen',
+  'variable-font': 'screen',
+  'tab-stops': 'screen',
+  'touch-type': 'screen',
+
   // Tools of their own, taken with a picture's values; and one of the planes' options.
   perspective: 'screen',
   warp: 'screen',
@@ -202,12 +209,6 @@ export const FEATURE_STATE = {
   // What they ask for first, the shapes it gives seen on the photo.
   trace: 'screen',
   'trace-picture': 'screen',
-
-  'variable-font': 'S-60',
-  'installed-fonts': 'S-60',
-  'font-files': 'S-60',
-  'tab-stops': 'S-60',
-  'touch-type': 'S-60',
 
   'text-on-path': 'S-61',
   'area-type': 'S-61',

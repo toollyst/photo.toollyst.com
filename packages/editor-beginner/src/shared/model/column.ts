@@ -111,7 +111,8 @@ const clamp = (value: number, min: number, max: number) =>
 export const startsFolded = (layout: Layout, windowWidth: number) =>
   layout === 'wide' && windowWidth < 800;
 
-const windowLayout = () => layoutOf(window.innerWidth, window.innerHeight);
+export const windowLayout = () =>
+  layoutOf(window.innerWidth, window.innerHeight);
 
 /** How wide the column is in a window: as dragged, the photo's least room first. */
 export const columnWidth = (kept: number | null, windowWidth: number) =>

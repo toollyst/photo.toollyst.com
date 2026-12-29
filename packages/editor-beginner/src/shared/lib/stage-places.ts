@@ -1,4 +1,9 @@
-import { type KeyboardEvent, type RefObject, useEffect } from 'react';
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+} from 'react';
 
 /*
  * Places on the photo for a tool that takes one: where a pointer is, the
@@ -45,12 +50,19 @@ export function placeByKey(event: KeyboardEvent, at: Place | null) {
   };
 }
 
-/** The keyboard goes to the photo with the tool, and back to what it was on after. */
-export function useStageFocus(stage: RefObject<HTMLElement | null>) {
+/**
+ * The keyboard goes to the photo with the tool, and back to what it was on
+ * after; not while something on the photo is typed in (`typed`).
+ */
+export function useStageFocus(
+  stage: RefObject<HTMLElement | null>,
+  typed?: () => boolean,
+) {
+  const isTyped = useEffectEvent(() => typed?.() ?? false);
   useEffect(() => {
     const before = document.activeElement;
     const own = stage.current;
-    own?.focus({ preventScroll: true });
+    if (!isTyped()) own?.focus({ preventScroll: true });
     return () => {
       const lost =
         document.activeElement === own ||
