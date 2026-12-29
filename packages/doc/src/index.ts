@@ -307,6 +307,16 @@ export {
   releaseClip,
   unitLayer,
 } from './clip';
+export {
+  COLLAGE_LAYOUTS,
+  COLLAGE_SHAPES,
+  type CollagePage,
+  type CollageSettings,
+  collagePages,
+  collageRoom,
+  DEFAULT_COLLAGE,
+  normalizeCollage,
+} from './collage';
 export { type ColorChange, colorSettings, setColorSettings } from './color';
 export {
   applyComp,
@@ -1031,6 +1041,19 @@ export {
   removeCount,
   straightenAlong,
 } from './measure';
+export {
+  DEFAULT_MERGE,
+  MERGE_KINDS,
+  type Merged,
+  type MergeKind,
+  type MergeSettings,
+  mergedName,
+  mergeStep,
+  normalizeMerge,
+  readMerged,
+  referenceOf,
+  stopsOf,
+} from './merge';
 export {
   type MetadataPreset,
   presetChange,
