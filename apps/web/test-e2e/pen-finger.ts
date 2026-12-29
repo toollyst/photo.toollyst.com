@@ -21,10 +21,24 @@ import { expectFingerSized } from './polish';
  * points moved, with buttons for what ⇧ and ⌥ say.
  */
 
-const SIZE: XY = [600, 400];
+export const SIZE: XY = [600, 400];
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 640;
 /** What the tool in hand has, in a phone's row or in the column. */
-const own = (page: Page) => ui(page).editor.locator('[data-bar]').last();
+export const own = (page: Page) => ui(page).editor.locator('[data-bar]').last();
+
+/** Another tool of the same group, from the one in hand. */
+export async function takeOther(
+  page: Page,
+  { on }: Awaited<ReturnType<typeof hand>>,
+  name: string,
+) {
+  if (isPhone(page)) {
+    await on(ui(page).editor.getByRole('button', { name: /^Tool: / }));
+    await on(page.getByRole('menuitem', { name, exact: true }));
+  } else await on(own(page).getByRole('button', { name, exact: true }));
+  await expect(areaStage(page)).toBeVisible();
+  await settle(page);
+}
 
 export function penByFinger() {
   test.beforeEach(async ({ page }) => {
@@ -37,17 +51,6 @@ export function penByFinger() {
     await settle(page);
   });
 
-  const take = async (page: Page, name: string, on: (at: never) => void) => {
-    const { editor } = ui(page);
-    const tap = on as unknown as Awaited<ReturnType<typeof hand>>['on'];
-    if (isPhone(page)) {
-      await tap(editor.getByRole('button', { name: /^Tool: / }));
-      await tap(page.getByRole('menuitem', { name, exact: true }));
-    } else await tap(own(page).getByRole('button', { name, exact: true }));
-    await expect(areaStage(page)).toBeVisible();
-    await settle(page);
-  };
-
   test('a finger draws a line, closes it, and moves its points', async ({
     page,
   }) => {
@@ -56,7 +59,7 @@ export function penByFinger() {
     await on(
       ui(page).editor.getByRole('button', { name: 'Brush', exact: true }),
     );
-    await take(page, 'Pen', on as never);
+    await takeOther(page, finger, 'Pen');
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page);
     expect(await wrappedLabels(page)).toEqual([]);
@@ -82,7 +85,7 @@ export function penByFinger() {
     expect(drawn.points).toHaveLength(3);
     expect(drawn.points[2].out?.y).toBeCloseTo(320, -1);
 
-    await take(page, 'Edit points', on as never);
+    await takeOther(page, finger, 'Edit points');
     await expectNoHorizontalOverflow(page);
     await expectNoCutText(page);
     expect(await wrappedLabels(page)).toEqual([]);
