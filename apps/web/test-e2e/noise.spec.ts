@@ -391,7 +391,8 @@ test.describe('at work on 24 MP', () => {
     // A hand still for a second has let go for now: a slow machine may keep
     // this one waiting that long, and a tile goes in each time.
     let still = 0;
-    let last = Date.now();
+    const began = Date.now();
+    let last = began;
     for (let i = 0; i < 12; i++) {
       await page.mouse.move(
         track.x + track.width * (i % 2 ? 0.6 : 0.7),
@@ -401,7 +402,13 @@ test.describe('at work on 24 MP', () => {
       if (Date.now() - last > 900) still += 1;
       last = Date.now();
     }
-    expect(model.tiles.length - there).toBeLessThanOrEqual(still);
+    // One so slow that these moves take two seconds draws a picture in one:
+    // what follows the hand is told of no sooner, and a tile may slip in
+    // between two. All three that could come back would without the wait.
+    const slow = last - began > 2000;
+    expect(model.tiles.length - there).toBeLessThanOrEqual(
+      slow ? Math.max(still, 2) : still,
+    );
     await page.mouse.up();
     await expect.poll(() => model.tiles.length).toBeGreaterThan(there);
 
