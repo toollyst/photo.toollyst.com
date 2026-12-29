@@ -312,6 +312,13 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **둘러 흐르기**(`ui/wrap-part.tsx`): 줄이 바뀌는 글이 있는 사진의 도형·그림·선에 나옵니다. 레이어의 차례와 상관없습니다. 상자 하나뿐인 글은 돌아 흐르느라 길어져도 상자 아래로 이어지므로(엔진 `isEndless`) 글자를 잃지 않습니다. 좁은 틈에 들어가지 않는 낱말은 쪼개지 않고 그 상자 안에서 들어갈 자리로 넘어갑니다(`flowCursor`의 `wants`).
 - 시험: `text-layout.spec.ts`와 `text-layout.{mobile,tablet}.spec.ts`(손가락은 `text-layout-finger.ts`).
 
+## 글 찾기와 스타일(S-62)
+
+- **글 찾기와 맞춤법**(⌘F, `features/find-words`, 상태는 `shared/model/words.ts`): 사진의 모든 글을 보는 도구 하나에 셋. **찾기**는 쓰는 대로 사진 위에 밝아지고(선 위의 글, 돌린 글, 여러 단도), Enter·⇧Enter나 누르기로 오가고, 화면 밖이면 그리로 갑니다(`panStage`). 글자를 고른 채 ⌘F면 그 말을 찾습니다. **맞춤법**은 물결 밑줄과 권하는 말(지금 것만 물음), 여기서는 맞음, 내 사전에 넣기. **글꼴**은 사진이 쓴 글꼴을 하나씩 다른 것으로. 잠기거나 숨긴 글은 보지 않습니다. 셈은 `doc`의 `find-text.ts`(바꾸기는 `replacePlaces` 하나)와 `type-menu.ts`이고, 창의 `frame`을 주면 글자의 크기가 그대로입니다.
+- **글 고치기**(글의 값의 Aa 단추, `text-part/ui/words-menu.tsx`): 대소문자 넷과 문장 부호. 고른 글자에만, 없으면 그 글 전체.
+- **스타일**(`text-part/ui/styles.tsx`): 글 전체에서 만들면 단락 스타일, 고른 글자에서 만들면 글자 스타일(그 글과 다른 것만 지님). 스타일은 크기를 사진의 짧은 변의 %(`size`)로 지녀 어느 글에 걸어도 같은 크기입니다: 걸 때 그 글의 크기에 대한 `scale`로 바뀝니다(`doc`의 `styleOnText`). 손으로 바꾼 것은 `textStyleHere`의 `differs`가 말하고, "스타일을 이렇게 고치기"와 "스타일대로 되돌리기"는 Undo 하나씩입니다.
+- 시험: `find-words.spec.ts`·`text-styles.spec.ts`와 폰·태블릿(`find-words-finger.ts`), 사전의 대역은 `spelling.ts`.
+
 ## 그래프와 치수(S-59)
 
 - **그래프**(`features/graph-part`): 추가 시트의 모양 탭에서 넣습니다(흰 바탕, 표의 예시가 든 채로). 기둥의 맨 앞에 종류 아홉 가지가 지금 표의 숫자로 그린 작은 그림으로 있고(`ui/type-tiles.tsx`), 그 아래가 표입니다.
