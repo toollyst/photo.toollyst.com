@@ -797,7 +797,7 @@ export const site: Messages = {
   'Gradient maps': '그라데이션 맵',
   Denoise: '노이즈 제거',
   'SVG out': 'SVG 내보내기',
-  'Shape builder': '셰이프 빌더',
+  'Shape builder': '모양 만들기',
   'Print and books': '인쇄와 포토북',
   'Vector to the last point.': '마지막 점까지 벡터로.',
   'across every shot.': '하나의 톤으로.',

@@ -2,7 +2,6 @@ import { msg } from '@photo/editor';
 import {
   EraserIcon,
   LinkIcon,
-  type LucideIcon,
   MagnetIcon,
   PaintBucketIcon,
   PencilLineIcon,
@@ -12,6 +11,7 @@ import {
 import { create } from 'zustand';
 
 import { beginBrushAt } from '../../../shared/model/px-brush';
+import type { WayOf } from '../../../shared/ui/ways';
 
 /** The tools' ids. */
 export const PENCIL = 'pencil';
@@ -44,9 +44,6 @@ export const useHandPaths = create<Hand>(() => ({
 
 export const setHandPaths = (change: Partial<Hand>) =>
   useHandPaths.setState(change);
-
-/** One of a tool's ways: its name, and what it does in a sentence. */
-export type WayOf<W> = { way: W; name: string; icon: LucideIcon; says: string };
 
 export const PENCIL_WAYS: readonly WayOf<PencilWay>[] = [
   {

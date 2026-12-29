@@ -1,11 +1,11 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { PencilIcon, ScissorsLineDashedIcon } from 'lucide-react';
 
+import { OptionsTile } from '../../../shared/ui/ways';
 import { HandStage } from '../ui/hand-stage';
 import {
   EraserOptions,
   EraserRow,
-  HandRowEnd,
   PencilOptions,
   PencilRow,
 } from '../ui/options';
@@ -23,7 +23,7 @@ export const HAND_PATH_TOOLS: readonly HeldTool[] = [
     on: 'photo',
     Options: PencilOptions,
     Row: PencilRow,
-    RowEnd: HandRowEnd,
+    RowEnd: OptionsTile,
     Stage: ({ photoId }) => <HandStage photoId={photoId} tool={PENCIL} />,
   },
   {
@@ -36,7 +36,7 @@ export const HAND_PATH_TOOLS: readonly HeldTool[] = [
     on: 'selected',
     Options: EraserOptions,
     Row: EraserRow,
-    RowEnd: HandRowEnd,
+    RowEnd: OptionsTile,
     Stage: ({ photoId }) => <HandStage photoId={photoId} tool={PATH_ERASER} />,
   },
 ];

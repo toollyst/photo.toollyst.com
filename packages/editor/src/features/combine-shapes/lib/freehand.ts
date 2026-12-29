@@ -8,7 +8,6 @@ import {
   eraseShapesFlow,
   type Flow,
   type Freehand,
-  intertwineFlow,
   knifeFlow,
   type MagneticPenInput,
   magneticPenFlow,
@@ -17,7 +16,6 @@ import {
   type ShaperInput,
   shaperFlow,
 } from '@photo/doc';
-import type { PathXY } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -33,16 +31,17 @@ import { loadPaper } from '../../../shared/lib/paper';
 /*
  * Illustrator's freehand tools, for the pencil and the path eraser and the
  * agent's paint: the Pencil, the Curvature tool, the Shaper, the Blob
- * Brush, the Erasers and the Knife, and Intertwine's click. paper.js loads
+ * Brush, the Erasers and the Knife. paper.js loads
  * the first time; the edits are doc's flows, one undo a stroke.
  */
 
-async function runFreehand<R>(
+/** Makes a flow's edit; what came of it, undefined when nothing did. */
+async function resultOf<R>(
   photoId: string,
   flow: (photo: Photo) => Promise<Flow<R>>,
-): Promise<boolean> {
+): Promise<R | undefined> {
   const photo = usePhotoStore.getState().photos[photoId];
-  if (!photo) return false;
+  if (!photo) return undefined;
   let made: Flow<R>;
   try {
     // Loads paper.js the first time.
@@ -55,12 +54,17 @@ async function runFreehand<R>(
         'The shape tools did not load. Check the connection and try again.',
       ),
     });
-    return false;
+    return undefined;
   }
   const outcome = commitFlow(photoId, made, { live: true });
   toldChanged(outcome);
-  return outcome.done;
+  return outcome.done ? outcome.result : undefined;
 }
+
+const runFreehand = async <R>(
+  photoId: string,
+  flow: (photo: Photo) => Promise<Flow<R>>,
+): Promise<boolean> => (await resultOf(photoId, flow)) !== undefined;
 
 /** The Pencil: a hand-drawn line as a path fitted to smooth curves. */
 export const drawPencil = (photoId: string, input: PencilInput) =>
@@ -111,21 +115,11 @@ export const shapeToolsHere = (): Promise<boolean> =>
     () => false,
   );
 
-/** The Knife: the filled shapes `ids` (all shown ones when none) cut along a hand-drawn line into their pieces. */
+/** The Knife: the filled shapes `ids` (all shown ones when none) cut along a hand-drawn line; the pieces, undefined when it cut none. */
 export const knifeShapes = (
   photoId: string,
   input: Freehand & { ids?: readonly string[] },
 ) =>
-  runFreehand(photoId, (photo) =>
+  resultOf(photoId, (photo) =>
     knifeFlow(photo, input.ids ?? null, input.points, photoPorts(photoId)),
-  );
-
-/** Intertwine: where two of the shapes `ids` (all shown ones when none) cross at `at` (0–1), the one under in front; again there, back. */
-export const intertwineShapes = (
-  photoId: string,
-  at: PathXY,
-  ids?: readonly string[],
-) =>
-  runFreehand(photoId, (photo) =>
-    intertwineFlow(photo, at, photoPorts(photoId), ids ?? null),
   );

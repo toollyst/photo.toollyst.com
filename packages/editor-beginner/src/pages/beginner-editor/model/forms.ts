@@ -4,6 +4,7 @@ import {
   fillForm,
   strokeForm,
 } from '../../../features/area-work';
+import { gridSplitForm } from '../../../features/grid-split';
 import {
   featureForms,
   registerFeatureForms,
@@ -11,7 +12,7 @@ import {
 import { fillWays, registerFillWays } from '../../../shared/lib/fill-ways';
 
 /** The features that ask for something, or have a value of their own. */
-export const EDITOR_FORMS = [fringeScreen, fillForm, strokeForm];
+export const EDITOR_FORMS = [fringeScreen, fillForm, strokeForm, gridSplitForm];
 
 // These, unless the distribution registered its own first.
 if (!featureForms().length) registerFeatureForms(EDITOR_FORMS);

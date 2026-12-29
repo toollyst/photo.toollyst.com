@@ -9,6 +9,7 @@ import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { HAND_PATH_TOOLS } from '../../../features/hand-paths';
 import { historyBrushTool } from '../../../features/history-brush';
+import { lineShapesTool } from '../../../features/line-shapes';
 import { LINE_TOOLS } from '../../../features/line-tools';
 import { lutBrowser } from '../../../features/lut-browser';
 import { PATH_TOOLS } from '../../../features/path-tools';
@@ -18,6 +19,7 @@ import { handTool, selectTool } from '../../../features/point-tools';
 import { profileBrowser } from '../../../features/profile-browser';
 import { RESHAPE_TOOLS } from '../../../features/reshape-tools';
 import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
+import { shapeBuilderTool } from '../../../features/shape-builder';
 import { textTool } from '../../../features/text-tool';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
@@ -32,6 +34,8 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   historyBrushTool,
   ...PATH_TOOLS,
   ...HAND_PATH_TOOLS,
+  shapeBuilderTool,
+  lineShapesTool,
   textTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,

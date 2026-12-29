@@ -1273,4 +1273,65 @@ export const editorBeginner: Messages = {
   'It works on what is selected alone': '고른 것에만 합니다',
   'What you rubbed over is another layer.': '문지른 곳은 다른 레이어입니다.',
   'Do it there': '거기에 하기',
+
+  // Shapes put together and cut, lines and grids (S-52).
+  'Add together': '모두 더하기',
+  'Cut out the front': '앞 모양 빼기',
+  'Only the overlap': '겹친 곳만',
+  'Without the overlap': '겹친 곳 빼기',
+  'Cut out the back': '뒤 모양 빼기',
+  'Into pieces': '조각으로',
+  'Hide what is covered': '가린 곳 지우기',
+  'Join the same colors': '같은 색끼리 합치기',
+  'Crop to the front': '앞 모양으로 자르기',
+  'Only the edges': '테두리만',
+  'Space between': '사이 간격',
+  'Guides at the edges': '가장자리에 안내선',
+  'Lines and grids': '선과 격자',
+  'Drag from one end to the other.': '한쪽 끝에서 다른 끝까지 끌어 그립니다.',
+  'Drag from the middle out.': '가운데에서 바깥으로 끌어 그립니다.',
+  'Drag a box. Hold ⇧ for a square, ⌥ from its middle.':
+    '상자를 끌어 그립니다. ⇧를 누르면 정사각형, ⌥를 누르면 가운데부터입니다.',
+  'Round grid': '둥근 격자',
+  'Drag a box. Hold ⇧ for a circle, ⌥ from its middle.':
+    '상자를 끌어 그립니다. ⇧를 누르면 원, ⌥를 누르면 가운데부터입니다.',
+  'Draw lines on the photo': '사진에 선 그리기',
+  'Enter puts a cross on the photo and the arrows move it. Enter at one place and at another is a drag between them.':
+    'Enter를 누르면 사진에 십자가 놓이고 방향키로 옮깁니다. 두 곳에서 Enter를 누르면 그 사이를 끈 것과 같습니다.',
+  'Arc line': '호',
+  'How bent': '휜 정도',
+  'Closed, as a slice': '닫힌 조각으로',
+  'Bend the other way': '반대로 휘기',
+  'Quarter turns': '4분의 1바퀴 수',
+  Tightness: '촘촘함',
+  Clockwise: '시계 방향',
+  'Lines across': '가로선',
+  'Lines down': '세로선',
+  'Closer at the top': '위로 모으기',
+  'Closer at the left': '왼쪽으로 모으기',
+  Rings: '고리',
+  Spokes: '살',
+  'Closer in the middle': '가운데로 모으기',
+  'What a drag draws': '끌어서 그릴 것',
+  'The line cut nothing': '선이 자른 것이 없습니다',
+  'Draw it right across a filled shape.':
+    '채운 모양을 끝까지 가로질러 그으세요.',
+  'Select a layer first': '먼저 레이어를 고르세요',
+  'Then draw round the part of it to show in front.':
+    '그런 다음 앞에 보일 부분을 둘러 그리세요.',
+  'Join parts': '조각 합치기',
+  'Drag across the parts that overlapping shapes make, and they become one. Hold ⌥ to take away.':
+    '겹친 모양이 만든 조각들을 끌어 지나가면 하나가 됩니다. ⌥를 누르면 빼기입니다.',
+  'Take away': '빼기',
+  'Press a part, or drag across several, and they go. Hold ⌥ to join.':
+    '조각을 누르거나 여럿을 끌어 지나가면 없어집니다. ⌥를 누르면 합치기입니다.',
+  Cut: '자르기',
+  'Draw a line across shapes, and each comes apart along it. Hold ⇧ for a straight cut.':
+    '모양을 가로질러 그으면 그 선에서 갈라집니다. ⇧를 누르면 곧게 자릅니다.',
+  'Select a layer, then draw round the part of it to show in front of everything. That is how two rings are linked.':
+    '레이어를 고르고 맨 앞에 보일 부분을 둘러 그리세요. 두 고리를 엮을 때 씁니다.',
+  'Build with the shapes on the photo': '사진 위의 모양으로 만들기',
+  'The layer selected comes in front.': '고른 레이어가 앞으로 나옵니다.',
+  'On the {count} shapes selected.': '고른 모양 {count}개에 합니다.',
+  'On every shape that shows.': '보이는 모든 모양에 합니다.',
 };

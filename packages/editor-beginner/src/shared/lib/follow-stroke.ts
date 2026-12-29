@@ -1,7 +1,7 @@
 import type { Size } from '@photo/engine';
 
 import { fingerGone, showUnder } from '../ui/finger-loupe';
-import { dragOnStage, type Moved, type XY } from './drag-on-stage';
+import { dragOnStage, type Held, type Moved, type XY } from './drag-on-stage';
 import { goOn, type Way } from './hand-stroke';
 
 /** A hand moves this far on the screen, in CSS px, for a point of its way. */
@@ -32,7 +32,7 @@ export function followStroke(
     /** Pixels of the picture to one CSS px. */
     scale: number;
     marked?: boolean;
-    go: (way: Way, at: XY) => void;
+    go: (way: Way, at: XY, keys: Held) => void;
     end: (done: boolean, way: Way | null) => void;
   },
 ): boolean {
@@ -60,7 +60,7 @@ export function followStroke(
       before = { trail: [] };
       const gap = way.points.length ? GAP * scale : 0;
       if (!goOn(way, trail.length ? trail : [at], pressed ?? null, gap)) return;
-      go(way, at);
+      go(way, at, moved.keys);
       if (!finger) return;
       const r = px / 2;
       showUnder(

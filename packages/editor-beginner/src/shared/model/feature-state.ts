@@ -155,11 +155,13 @@ export const FEATURE_STATE = {
   'smooth-tool': 'screen',
   'join-tool': 'screen',
 
-  combine: 'S-52',
-  knife: 'S-52',
-  intertwine: 'S-52',
-  'split-into-grid': 'S-52',
-  'line-tools': 'S-52',
+  // Buttons over several shapes; the ways of the shape builder; a tool of its own; a form.
+  combine: 'button',
+  'shape-builder': 'screen',
+  knife: 'screen',
+  'part-in-front': 'screen',
+  'line-tools': 'screen',
+  'split-into-grid': 'screen',
 
   'stroke-path': 'S-53',
   'offset-path': 'S-53',

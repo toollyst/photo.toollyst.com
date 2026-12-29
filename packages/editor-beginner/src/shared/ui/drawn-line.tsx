@@ -43,3 +43,15 @@ export const DrawnLine = ({ d }: { d: string }) => (
     <path d={d} className={LINE_OVER} />
   </>
 );
+
+/** What a hand is on, or what would come of it: lit, its edge seen on any picture; `goes`: it would go. */
+export const LitPart = ({ d, goes = false }: { d: string; goes?: boolean }) => (
+  <>
+    <path
+      d={d}
+      fillRule="evenodd"
+      className={goes ? 'fill-destructive/50' : 'fill-white/35'}
+    />
+    <DrawnLine d={d} />
+  </>
+);

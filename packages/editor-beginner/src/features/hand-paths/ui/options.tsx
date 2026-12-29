@@ -2,16 +2,14 @@
 
 import { type Photo, usePhotoStore, useT } from '@photo/editor';
 import { Switch } from '@photo/ui/components/switch';
-import { SlidersHorizontalIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { useFrame } from '../../../shared/lib/use-frame';
-import { openOptions } from '../../../shared/model/column';
-import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { PaintColors } from '../../../shared/ui/paint-colors';
 import { LineWidth, LookChips } from '../../../shared/ui/path-look';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { Says, Ways } from '../../../shared/ui/ways';
 import { eraserOn } from '../model/run';
 import {
   ERASER_WAYS,
@@ -20,33 +18,7 @@ import {
   PENCIL_WAYS,
   setHandPaths,
   useHandPaths,
-  type WayOf,
 } from '../model/ways';
-
-/** The ways of a tool side by side. */
-function Ways<W extends string>({
-  ways,
-  now,
-  onPick,
-}: {
-  ways: readonly WayOf<W>[];
-  now: W;
-  onPick: (way: W) => void;
-}) {
-  const t = useT();
-  return ways.map(({ way, name, icon: Icon }) => (
-    <BarChip
-      key={way}
-      data-way={way}
-      pressed={way === now}
-      onClick={() => onPick(way)}
-      className="shrink-0"
-    >
-      <Icon className="size-4" />
-      {t(name)}
-    </BarChip>
-  ));
-}
 
 const PencilWays = () => (
   <Ways
@@ -62,12 +34,6 @@ const EraserWays = () => (
     now={useHandPaths((s) => s.eraser)}
     onPick={(eraser) => setHandPaths({ eraser })}
   />
-);
-
-const Says = ({ children }: { children: string }) => (
-  <p className="m-0 min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-    {children}
-  </p>
 );
 
 function Smoothness() {
@@ -171,18 +137,6 @@ export function PencilOptions({ photoId }: { photoId: string }) {
   );
 }
 
-const More = ({ photoId }: { photoId: string }) => {
-  const t = useT();
-  return (
-    <BarTile
-      label={t('Options')}
-      onClick={() => openOptions(photoId)}
-      icon={<SlidersHorizontalIcon className="size-4" />}
-      className="shrink-0 pointer-coarse:size-11"
-    />
-  );
-};
-
 /** The same in a phone's row, the numbers in the sheet. */
 export function PencilRow({ photoId }: { photoId: string }) {
   const t = useT();
@@ -241,5 +195,3 @@ export function EraserRow({ photoId }: { photoId: string }) {
     </>
   );
 }
-
-export const HandRowEnd = More;

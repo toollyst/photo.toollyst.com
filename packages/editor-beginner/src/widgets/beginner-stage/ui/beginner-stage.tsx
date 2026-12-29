@@ -21,6 +21,7 @@ import type { CSSProperties } from 'react';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
+import { CombineOver } from '../../../features/combine-part';
 import { useStageCompare, useStageLook } from '../../../features/compare';
 import { editPoints } from '../../../features/path-tools';
 import {
@@ -190,6 +191,7 @@ export function BeginnerStage({
               painting={tool?.group === 'retouch'}
               plain={spots}
             />
+            {still || away ? null : <CombineOver photo={photo} />}
             <BentOver
               photo={photo}
               image={stage.image}

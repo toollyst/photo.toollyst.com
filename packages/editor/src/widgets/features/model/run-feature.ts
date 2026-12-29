@@ -132,6 +132,7 @@ import {
   PRINT_TEMPLATES,
   type PuppetPin,
   paintFace,
+  partInFront,
   placeCustomShape,
   putOnPath,
   putTextInShape,
@@ -303,6 +304,7 @@ import {
   addAnchorPointsTo,
   averagePathPoints,
   bendWithEnvelope,
+  buildShapes,
   changeEffects,
   cleanUpPhoto,
   combineShapes,
@@ -317,7 +319,6 @@ import {
   erasePathLayers,
   eraseShapes,
   expandShape,
-  intertwineShapes,
   joinWithScrub,
   knifeShapes,
   type LiveBlendInput,
@@ -842,7 +843,9 @@ export type FeatureInputs = {
   /** Cuts the shapes `ids` (all shown ones when none) along the line. */
   knife: Freehand & { ids?: string[] };
   /** Where two of the shapes `ids` (all shown ones when none) cross at `at`. */
-  intertwine: { at: PathXY; ids?: string[] };
+  'shape-builder': { merge?: PathXY[][]; erase?: PathXY[]; ids?: string[] };
+  /** Where, 0–1 of the photo. */
+  'part-in-front': { around: PathXY[] };
   /** A color, or a pattern (a pattern fill's values), with its mode and opacity. */
   'fill-area': AreaFill;
   /** A band `width` pixels wide along the selection's edge (Edit › Stroke). */
@@ -1627,8 +1630,11 @@ const RUNNERS: Runners = {
     symbolismStroke(context.photo.id, layerOf(context), tool, input),
   'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
-  knife: ({ photo }, input) => knifeShapes(photo.id, input),
-  intertwine: ({ photo }, { at, ids }) => intertwineShapes(photo.id, at, ids),
+  knife: async ({ photo }, input) => !!(await knifeShapes(photo.id, input)),
+  'shape-builder': ({ photo }, { ids, ...strokes }) =>
+    buildShapes(photo.id, ids ?? photo.steps.map(({ id }) => id), strokes),
+  'part-in-front': (context, { around }) =>
+    edit(context.photo.id, (now) => partInFront(now, layerOf(context), around)),
   'fill-area': ({ photo }, input) => fillSelection(photo.id, input),
   'stroke-area': ({ photo }, input) => strokeSelection(photo.id, input),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),

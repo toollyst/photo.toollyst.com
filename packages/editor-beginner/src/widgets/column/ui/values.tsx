@@ -14,6 +14,7 @@ import {
   useEscape,
   useKeyLabels,
   useMaskHeld,
+  usePicked,
   useT,
 } from '@photo/editor';
 import { getLayerSpec, layerKindOf, layerSchema } from '@photo/engine';
@@ -31,6 +32,7 @@ import {
 } from '../../../features/area-tools';
 import { AreaWork } from '../../../features/area-work';
 import { BendButtons } from '../../../features/bend-tools';
+import { CombinePart } from '../../../features/combine-part';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { OnlyBelow } from '../../../features/only-below';
@@ -42,7 +44,7 @@ import { useColumn } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
 import { pressedValue } from '../../../shared/model/value-press';
-import { BarChip } from '../../../shared/ui/glass';
+import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   AllFeatures,
@@ -73,10 +75,10 @@ const ELSEWHERE: readonly HeldTool['group'][] = [
 export const hasGroupTools = ({ group }: HeldTool) =>
   !ELSEWHERE.includes(group) && toolsIn(group).length > 1;
 
-/** More of a group's tools than this don't fit a phone's title by their names. */
+/** More of a group's tools than this are not told apart by a row of their names, nor fit a phone's title. */
 export const MOST_NAMED = 3;
 
-/** The tools of the one in hand's group, to take another of them; nothing when it is alone. */
+/** The tools of the one in hand's group, to take another of them, by their names or, when they are many, their pictures; nothing when it is alone. */
 export function GroupTools({
   photoId,
   tool,
@@ -85,8 +87,24 @@ export function GroupTools({
   tool: HeldTool;
 }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   if (!hasGroupTools(tool)) return null;
-  return toolsIn(tool.group).map((each) => (
+  const all = toolsIn(tool.group);
+  if (all.length > MOST_NAMED) {
+    return all.map(({ id, name, icon: Icon }) => (
+      <BarTile
+        key={id}
+        data-group-tool={id}
+        label={t(name)}
+        shortcut={keyOf(toolCommand(id))}
+        pressed={id === tool.id}
+        onClick={() => id !== tool.id && pressTool(photoId, id)}
+        icon={<Icon className="size-4" />}
+        className="size-9 shrink-0 pointer-coarse:size-11"
+      />
+    ));
+  }
+  return all.map((each) => (
     <BarChip
       key={each.id}
       pressed={each.id === tool.id}
@@ -262,6 +280,7 @@ function TargetValues({ photo }: { photo: Photo }) {
       </div>
     );
   }
+  if (target.kind === 'many') return <CombineMany photo={photo} />;
   if (target.kind !== 'step') return null;
   return (
     <>
@@ -271,6 +290,12 @@ function TargetValues({ photo }: { photo: Photo }) {
       <OnlyBelow photo={photo} step={target.step} />
     </>
   );
+}
+
+/** What several picked together can be made: one shape of them. */
+function CombineMany({ photo }: { photo: Photo }) {
+  const ids = usePicked((s) => s.ids);
+  return <CombinePart photo={photo} ids={ids} />;
 }
 
 /** What a layer's form leaves out: its mask, where that has a tool of its own, as where a retouching layer works has. */

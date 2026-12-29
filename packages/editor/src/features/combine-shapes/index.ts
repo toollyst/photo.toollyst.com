@@ -1,6 +1,9 @@
 export {
   buildShapes,
+  buildWith,
+  combinedOutlines,
   combineShapes,
+  shapeParts,
 } from './lib/combine';
 export {
   drawBlob,
@@ -10,7 +13,6 @@ export {
   drawShaper,
   eraseDrawn,
   eraseShapes,
-  intertwineShapes,
   knifeShapes,
   shapeToolsHere,
 } from './lib/freehand';
