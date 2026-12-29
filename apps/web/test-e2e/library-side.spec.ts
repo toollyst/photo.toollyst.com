@@ -35,6 +35,15 @@ const sideOf = (page: Page) => {
   };
 };
 
+/** The collections as the device has them. */
+const keptCollections = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle('library');
+    const file = await folder.getFileHandle('collections.json');
+    return (await file.getFile()).text();
+  });
+
 const name = async (page: Page, text: string, press: string) => {
   const dialog = page.locator('[data-slot="dialog-content"]');
   await dialog.getByLabel('Name', { exact: true }).fill(text);
@@ -89,7 +98,8 @@ test('photos go in a collection and out of it, and one deleted comes back', asyn
   await expect(row('Mina and Jun')).toHaveCount(0);
   await undo(page);
   await expect(row('Mina and Jun')).toBeVisible();
-  // As it is the next time too, the side as it was left.
+  // As it is the next time too, once it is written, the side as it was left.
+  await expect.poll(() => keptCollections(page)).toContain('Mina and Jun');
   await page.reload();
   await expect(
     sideOf(page).row('Mina and Jun').getByText('2', { exact: true }),

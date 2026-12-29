@@ -7,7 +7,7 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { type Exported, keepModels, start } from './engine/agent';
+import { type Exported, keepModels, modelsKept, start } from './engine/agent';
 import { rgbPng } from './engine/noise';
 
 /*
@@ -122,4 +122,5 @@ export async function startWithPeople(
   );
   if (items.length) await keepModels(page, items.flatMap(keptItem));
   await start(page, path);
+  await modelsKept(page);
 }
