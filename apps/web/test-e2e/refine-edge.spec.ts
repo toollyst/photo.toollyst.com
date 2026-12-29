@@ -157,7 +157,7 @@ test.describe('the views', () => {
     await expect(viewOf(page)).not.toHaveAttribute('data-live', /.*/);
   });
 
-  test('F goes to the next, P shows the edge before refining while held; the document knows nothing of them', async ({
+  test('F goes to the next, ⇧F shows the edge before refining while held; the document knows nothing of them', async ({
     page,
   }) => {
     await hairy(page);
@@ -206,9 +206,11 @@ test.describe('the views', () => {
     await setEdge(page, 'Move edge', 40);
     await expect.poll(lit).toBe(255);
     await areaStage(page).focus();
-    await page.keyboard.down('p');
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('F');
     await expect.poll(lit).toBe(0);
-    await page.keyboard.up('p');
+    await page.keyboard.up('Shift');
+    await page.keyboard.up('F');
     await expect.poll(lit).toBe(255);
 
     // Put down, it is the photo and its line; taken again, the view there was.
