@@ -23,6 +23,11 @@ import {
   LookSaid,
   useCompareKeys,
 } from '../../../features/compare';
+import {
+  GraphSheetLarge,
+  LARGE_SHEET,
+  useLargeSheetOf,
+} from '../../../features/graph-part';
 import { ImageSizeDialog } from '../../../features/image-size';
 import { PatternBar } from '../../../features/patterns';
 import {
@@ -154,10 +159,9 @@ export function BeginnerEditor({
   const strip = useStripShown();
   const sheet = useSheetShown(photoId) && phone;
   const [sheetHeight, setSheetHeight] = useState(0);
+  const numbers = !!useLargeSheetOf(photo);
   const floor = !phone
-    ? strip
-      ? STRIP
-      : 0
+    ? (strip ? STRIP : 0) + (numbers ? LARGE_SHEET : 0)
     : sheet
       ? sheetHeight + OVER_SHEET
       : PHONE_FLOOR;
@@ -309,6 +313,10 @@ export function BeginnerEditor({
                 />
               )}
               <AddSheet photoId={photoId} />
+              <GraphSheetLarge
+                photo={photo}
+                className={strip ? 'bottom-41' : 'bottom-23'}
+              />
             </div>
             {!column ? null : layout === 'wide' ? (
               <Column

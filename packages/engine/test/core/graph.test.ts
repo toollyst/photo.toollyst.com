@@ -14,7 +14,10 @@ import {
   stepDecimals,
 } from '../../src/core/graph-data';
 import {
+  estimateWidth,
+  GRAPH_TYPES,
   type GraphItem,
+  type GraphLabel,
   type GraphOptions,
   graphLayout,
 } from '../../src/core/graph-layout';
@@ -28,6 +31,7 @@ const OPTIONS: GraphOptions = {
   values: false,
   prefix: '',
   suffix: '',
+  thousands: false,
   axis: { auto: true, min: 0, max: 100, divisions: 5 },
   grid: true,
   columnWidth: 100,
@@ -512,5 +516,95 @@ describe('an empty sheet', () => {
     );
     expect(layout.items.map((item) => item.role)).toEqual(['background']);
     expect(layout.labels).toEqual([]);
+  });
+});
+
+describe('words that stay clear', () => {
+  const size = { width: 620, height: 400 };
+  const boxOf = ({ text, x, y, px, align, valign }: GraphLabel) => {
+    const width = estimateWidth(text, px);
+    return {
+      left: x - (align === 'left' ? 0 : align === 'right' ? width : width / 2),
+      right: x + (align === 'right' ? 0 : align === 'left' ? width : width / 2),
+      // As far as letters reach, an eighth in from the line they stand in.
+      top:
+        y - (valign === 'top' ? 0 : valign === 'bottom' ? px : px / 2) + px / 8,
+      bottom:
+        y + (valign === 'bottom' ? 0 : valign === 'top' ? px : px / 2) - px / 8,
+    };
+  };
+  const over = (a: GraphLabel, b: GraphLabel) => {
+    const [p, q] = [boxOf(a), boxOf(b)];
+    return (
+      Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 &&
+      Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5
+    );
+  };
+  const SHEETS = {
+    few: ',Coffee,Tea\nJan,1200,850\nFeb,1810,930\nMar,1450,1240\nApr,2260,1380',
+    many: `,A,B,C\n${Array.from({ length: 40 }, (_, i) => `Day ${i},${1000 + ((i * 37) % 90)},${900 + ((i * 53) % 70)},${1100 + i}`).join('\n')}`,
+    korean:
+      ',커피와 음료,간단한 식사,선물\n일월,45,25,3\n이월,50,18,2\n삼월,38,40,1',
+  };
+  for (const [name, sheet] of Object.entries(SHEETS)) {
+    for (const type of GRAPH_TYPES) {
+      if (type === 'scatter' || (type === 'pie' && name === 'many')) continue;
+      it(`${type}, ${name}: none over another, none past the edge`, () => {
+        const { labels } = graphLayout(
+          parseGraphData(sheet),
+          {
+            ...OPTIONS,
+            type,
+            values: true,
+            thousands: true,
+            legend: 'ends',
+            background: '#ffffff',
+            fontPx: 16,
+            lineWidth: 3,
+          },
+          size,
+        );
+        for (const label of labels) {
+          const { left, right, top, bottom } = boxOf(label);
+          expect([left > 0, right < 620, top > 0, bottom < 400]).toEqual([
+            true,
+            true,
+            true,
+            true,
+          ]);
+        }
+        // A radar's numbers stand on its spokes, where its lines cross.
+        const apart = labels.filter(
+          ({ role }) => type !== 'radar' || role !== 'value',
+        );
+        const crossed = apart.flatMap((a, i) =>
+          apart
+            .slice(i + 1)
+            .filter((b) => over(a, b))
+            .map((b) => `${a.text}/${b.text}`),
+        );
+        expect(crossed).toEqual([]);
+      });
+    }
+  }
+
+  it('writes thousands apart, and decimals as they are', () => {
+    expect(formatGraphNumber(1234567.5, 1, true)).toBe('1,234,567.5');
+    expect(formatGraphNumber(-1200, undefined, true)).toBe('-1,200');
+    expect(formatGraphNumber(999, undefined, true)).toBe('999');
+  });
+
+  it('names lines at their ends in their colors, apart', () => {
+    const { labels } = graphLayout(
+      parseGraphData(',A,B,C\n1,5,6,7\n2,10,10.1,10.2'),
+      { ...OPTIONS, type: 'line', legend: 'ends', fontPx: 16 },
+      size,
+    );
+    const names = labels.filter(({ role }) => role === 'legend');
+    expect(names.map(({ text }) => text)).toEqual(['C', 'B', 'A']);
+    expect(names.map(({ color }) => color)).toEqual(
+      graphColors('', 3).reverse(),
+    );
+    expect(names[1].y - names[0].y).toBeGreaterThan(16);
   });
 });

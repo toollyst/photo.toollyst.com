@@ -40,6 +40,7 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import {
   BrushIcon,
+  ChartColumnIcon,
   ClipboardPasteIcon,
   FrameIcon,
   ImageIcon,
@@ -281,6 +282,38 @@ const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
       at,
     ),
 }));
+
+/** A graph's box: as wide as it is easy to read, whatever the photo's shape. */
+function graphBox(photo: Photo): Placement {
+  const { width, height } = layerFrame(photo);
+  const wide = Math.min(width * 0.6, height * 1.05);
+  const w = wide / width;
+  const h = wide / 1.5 / height;
+  return { x: (1 - w) / 2, y: (1 - h) / 2, width: w, height: h, rotation: 0 };
+}
+
+const graphItem: AddItem = {
+  id: 'shape:graph',
+  kind: 'graph',
+  name: msg('Graph'),
+  words: WORDS.graph,
+  icon: ChartColumnIcon,
+  draggable: true,
+  on: 'placed',
+  options: optionsOf('graph'),
+  add: (photoId, at) =>
+    addPlaced(
+      photoId,
+      {
+        toolId: 'layer:graph',
+        name: msg('Graph'),
+        // Its words need something to be read on, whatever is under it.
+        values: { background: '#ffffff' },
+      },
+      graphBox,
+      at,
+    ),
+};
 
 /** The menu's groups the sheet takes as they are: Fill, Adjustment, Effect. */
 const menuItems = (group: string): LayerChoice[] =>
@@ -766,7 +799,7 @@ const aiNoiseItem: AddItem = {
 /** The Add sheet's tabs. */
 export const ADD_TABS: AddTab[] = [
   { id: 'text', name: msg('Text'), items: textItems },
-  { id: 'shapes', name: msg('Shapes'), items: shapeItems },
+  { id: 'shapes', name: msg('Shapes'), items: [...shapeItems, graphItem] },
   { id: 'images', name: msg('Images'), items: imageItems },
   {
     id: 'adjustments',

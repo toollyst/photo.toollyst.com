@@ -9,6 +9,7 @@ import {
   pointPart,
 } from '../../../features/color-parts';
 import { gradientPart, meshPart } from '../../../features/gradient-tool';
+import { graphPart } from '../../../features/graph-part';
 import { lensPart } from '../../../features/lens-part';
 import { copyPart } from '../../../features/linked-copy';
 import { matchPart } from '../../../features/match-part';
@@ -41,6 +42,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   pathPart,
   gradientPart,
   meshPart,
+  graphPart,
   livePaintPart,
   copyPart,
   symbolsPart,

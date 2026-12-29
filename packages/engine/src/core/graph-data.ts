@@ -99,12 +99,16 @@ export function parseTable(text: string): string[][] {
   return lines.map((line) => cellsOf(line, separator).map((cell) => cell.text));
 }
 
-/** The table a data sheet's text holds. */
-export function parseGraphData(text: string): GraphTable {
+/**
+ * A sheet's text as its cells: which of them are names (`header`: the first
+ * row's; `skip`: how many columns before the numbers), and how many columns
+ * of numbers there are.
+ */
+function readSheet(text: string) {
   const lines = String(text)
     .split(/\r\n|\r|\n/)
     .filter((line) => line.trim());
-  if (!lines.length) return { series: [], labels: [], values: [] };
+  if (!lines.length) return null;
   const separator = separatorOf(lines[0]);
   const rows = lines.map((line) => cellsOf(line, separator));
   const isNumber = (cell: Cell | undefined) =>
@@ -127,7 +131,14 @@ export function parseGraphData(text: string): GraphTable {
   // not a spread, so a long sheet doesn't overflow the call stack.
   let width = 0;
   for (const row of rows) width = Math.max(width, row.length - skip);
-  const kept = body;
+  return { separator, first, header, body, named, skip, width };
+}
+
+/** The table a data sheet's text holds. */
+export function parseGraphData(text: string): GraphTable {
+  const sheet = readSheet(text);
+  if (!sheet) return { series: [], labels: [], values: [] };
+  const { separator, first, header, body: kept, named, skip, width } = sheet;
   const numberCell = (row: Cell[], i: number) => {
     const cell = row[i + skip];
     return cell && !cell.quoted && cellNumber(cell.text, separator) !== null
@@ -237,11 +248,19 @@ export function stepDecimals(step: number): number {
   return 8;
 }
 
-/** A number as a graph writes it: `decimals` places, else as short as it is. */
-export function formatGraphNumber(value: number, decimals?: number): string {
+/** A number as a graph writes it: `decimals` places, else as short as it is; 1,200 for 1200 by `thousands`. */
+export function formatGraphNumber(
+  value: number,
+  decimals?: number,
+  thousands = false,
+): string {
   const text =
     decimals === undefined ? String(tidy(value)) : value.toFixed(decimals);
-  return text === '-0' ? '0' : text.replace(/^-0(\.0+)?$/, '0$1');
+  const plain = text === '-0' ? '0' : text.replace(/^-0(\.0+)?$/, '0$1');
+  if (!thousands || /e/i.test(plain)) return plain;
+  const [whole, part] = plain.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',');
+  return part === undefined ? grouped : `${grouped}.${part}`;
 }
 
 /** Colors a graph's series take in turn when none are given. */
@@ -271,3 +290,217 @@ export function graphColors(text: string, count: number): string[] {
     : GRAPH_PALETTE;
   return Array.from({ length: count }, (_, i) => list[i % list.length]);
 }
+
+/* The sheet as a hand edits it */
+
+/** A graph's data as a sheet's cells, as typed: a name for each series and row, and what is in each cell. */
+export type GraphSheet = {
+  series: string[];
+  rows: { name: string; cells: string[] }[];
+};
+
+/** A graph's data as cells; one series and one row at the least. */
+export function graphSheetOf(text: string): GraphSheet {
+  const sheet = readSheet(text);
+  if (!sheet?.width) {
+    return { series: [''], rows: [{ name: '', cells: [''] }] };
+  }
+  const { separator, first, header, body, named, skip, width } = sheet;
+  const cells = (row: readonly Cell[] | null) =>
+    Array.from({ length: width }, (_, i) => row?.[i + skip]?.text ?? '');
+  // A number with a comma in it, where commas part cells, was no number: as
+  // the sheet is written again it stays none.
+  const plain = (text: string) =>
+    separator === ',' && text.includes(',') ? text.replace(/,/g, ' ') : text;
+  const rows = body.map((row) => ({
+    name: named ? (row[0]?.text ?? '') : '',
+    cells: cells(row).map(plain),
+  }));
+  return {
+    series: cells(header ? first : null),
+    rows: rows.length ? rows : [{ name: '', cells: cells(null) }],
+  };
+}
+
+/** A name as a sheet's text has it: quoted where it would be read as a number, or is told apart by nothing. */
+const nameCell = (name: string, empty = false) =>
+  empty || cellNumber(name, '\t') !== null || /^\s*"|\s$|^\s/.test(name)
+    ? `"${name.replace(/"/g, '""')}"`
+    : name;
+
+const noTabs = (text: string) => text.replace(/[\t\r\n]+/g, ' ');
+
+/** Cells as a graph's data: names stay names, though they are years, and empty rows stay. */
+export function graphSheetText({ series, rows }: GraphSheet): string {
+  const line = (name: string, cells: readonly string[]) =>
+    [name, ...cells].join('\t');
+  return [
+    line(
+      '',
+      series.map((name, i) =>
+        // Of all without a name one is quoted: the line is there still.
+        nameCell(noTabs(name), !i && series.every((each) => !each.trim())),
+      ),
+    ),
+    ...rows.map(({ name, cells }) =>
+      line(
+        nameCell(noTabs(name), !name && cells.every((cell) => !cell.trim())),
+        cells.map(noTabs),
+      ),
+    ),
+  ].join('\n');
+}
+
+/** A cell of a sheet: row −1 has the series' names, column −1 the rows'. */
+export type SheetPlace = { row: number; column: number };
+
+export const sheetCell = (sheet: GraphSheet, { row, column }: SheetPlace) =>
+  row < 0
+    ? (sheet.series[column] ?? '')
+    : column < 0
+      ? (sheet.rows[row]?.name ?? '')
+      : (sheet.rows[row]?.cells[column] ?? '');
+
+/** Puts a block of cells in a sheet from a place on, as many rows and series more as it takes. */
+export function withCells(
+  sheet: GraphSheet,
+  { row, column }: SheetPlace,
+  block: readonly (readonly string[])[],
+): GraphSheet {
+  let wide = sheet.series.length;
+  for (const cells of block) wide = Math.max(wide, column + cells.length);
+  const long = Math.max(sheet.rows.length, row + block.length);
+  const put = (at: number, now: readonly string[], first: number) =>
+    now.map((cell, i) => block[at - row]?.[first + i - column] ?? cell);
+  const pad = (cells: readonly string[]) => [
+    ...cells,
+    ...Array<string>(wide - cells.length).fill(''),
+  ];
+  return {
+    series: put(-1, pad(sheet.series), 0),
+    rows: Array.from({ length: long }, (_, at) => {
+      const now = sheet.rows[at] ?? { name: '', cells: [] };
+      if (at < row || at >= row + block.length) {
+        return now.cells.length === wide
+          ? now
+          : { ...now, cells: pad(now.cells) };
+      }
+      const [name] = put(at, [now.name], -1);
+      return { name, cells: put(at, pad(now.cells), 0) };
+    }),
+  };
+}
+
+/** `list` with `count` of `from` on taken out and put before what was at `to`. */
+const movedIn = <T>(
+  list: readonly T[],
+  from: number,
+  to: number,
+  count = 1,
+) => {
+  const rest = [...list.slice(0, from), ...list.slice(from + count)];
+  const at = to > from ? to - count : to;
+  return [
+    ...rest.slice(0, at),
+    ...list.slice(from, from + count),
+    ...rest.slice(at),
+  ];
+};
+
+/** An empty row before the one at `at`. */
+export const withRow = (sheet: GraphSheet, at: number): GraphSheet => ({
+  ...sheet,
+  rows: [
+    ...sheet.rows.slice(0, at),
+    { name: '', cells: sheet.series.map(() => '') },
+    ...sheet.rows.slice(at),
+  ],
+});
+
+/** Without a row; one stays. */
+export const withoutRow = (sheet: GraphSheet, at: number): GraphSheet =>
+  sheet.rows.length < 2
+    ? sheet
+    : { ...sheet, rows: sheet.rows.filter((_, i) => i !== at) };
+
+/** A row put before the one at `to`. */
+export const withRowAt = (
+  sheet: GraphSheet,
+  from: number,
+  to: number,
+): GraphSheet => ({ ...sheet, rows: movedIn(sheet.rows, from, to) });
+
+/**
+ * A sheet's series changed, each with its color: `colors` is one for each
+ * series, or for each two of a scatter (`per` 2, whose series are pairs).
+ */
+export type Colored = { sheet: GraphSheet; colors: string[] };
+
+const acrossAll = (
+  sheet: GraphSheet,
+  change: (cells: readonly string[]) => string[],
+): GraphSheet => ({
+  series: change(sheet.series),
+  rows: sheet.rows.map((row) => ({ ...row, cells: change(row.cells) })),
+});
+
+/** An empty series (or pair) before the one at `at`, in a color no other has. */
+export function withSeries(
+  { sheet, colors }: Colored,
+  at: number,
+  per = 1,
+): Colored {
+  const color =
+    GRAPH_PALETTE.find((each) => !colors.includes(each)) ??
+    GRAPH_PALETTE[colors.length % GRAPH_PALETTE.length];
+  const empty = Array<string>(per).fill('');
+  return {
+    sheet: acrossAll(sheet, (cells) => [
+      ...cells.slice(0, at * per),
+      ...empty,
+      ...cells.slice(at * per),
+    ]),
+    colors: [...colors.slice(0, at), color, ...colors.slice(at)],
+  };
+}
+
+/** Without a series (or pair), its color gone with it; one stays. */
+export function withoutSeries(now: Colored, at: number, per = 1): Colored {
+  if (now.sheet.series.length <= per) return now;
+  return {
+    sheet: acrossAll(now.sheet, (cells) =>
+      cells.filter((_, i) => i < at * per || i >= (at + 1) * per),
+    ),
+    colors: now.colors.filter((_, i) => i !== at),
+  };
+}
+
+/** A series (or pair) put before the one at `to`, in its color still. */
+export const withSeriesAt = (
+  { sheet, colors }: Colored,
+  from: number,
+  to: number,
+  per = 1,
+): Colored => ({
+  sheet: acrossAll(sheet, (cells) => movedIn(cells, from * per, to * per, per)),
+  colors: movedIn(colors, from, to),
+});
+
+/** Rows as series and series as rows. */
+export const turnedSheet = ({ series, rows }: GraphSheet): GraphSheet => ({
+  series: rows.map(({ name }) => name),
+  rows: series.map((name, i) => ({ name, cells: rows.map((r) => r.cells[i]) })),
+});
+
+/** Colors as a graph's `colors` holds them: none where they are the palette's own, in turn. */
+export const colorsText = (colors: readonly string[]): string =>
+  colors.every((color, i) => color === GRAPH_PALETTE[i % GRAPH_PALETTE.length])
+    ? ''
+    : colors.join(' ');
+
+/** Whether a block of cells is a whole table: its first row names what is under it. */
+export const isWholeSheet = (block: readonly (readonly string[])[]) =>
+  block.length > 1 &&
+  (block[0]?.length ?? 0) > 1 &&
+  (block[0][0].trim() === '' ||
+    block[0].some((cell) => cell.trim() && cellNumber(cell, '\t') === null));

@@ -318,6 +318,8 @@ export const history: Messages = {
   'Take back red eyes': '적목 모두 되돌리기',
   'Done with pattern': '패턴 고치기 끝',
   'Turn in 3D': '3D로 돌리기',
+  'Graph data': '그래프의 표',
+  'Series color': '계열 색',
   'Put on the 3D object': '3D에 레이어 붙이기',
   'Take off the 3D object': '3D에서 레이어 떼기',
 };

@@ -40,7 +40,8 @@ export type GraphOptions = {
   type: GraphType;
   /** The series' colors, as `graphColors` reads them (hex colors, any separators). */
   colors: string;
-  legend: 'none' | 'right' | 'left' | 'top' | 'bottom';
+  /** Where the series are named: beside the graph, or each at its line's end (`ends`; beside it where it has none). */
+  legend: 'none' | 'right' | 'left' | 'top' | 'bottom' | 'ends';
   /** Write the categories' names (and the pies' names). */
   labels: boolean;
   /** Write each value at its column, point or wedge (a pie's as a percentage). */
@@ -48,6 +49,8 @@ export type GraphOptions = {
   /** Written before and after the numbers on the value axis and the values. */
   prefix: string;
   suffix: string;
+  /** 1,200 for 1200. */
+  thousands: boolean;
   /** The value axis: calculated, or `min` to `max` in `divisions` steps. */
   axis: { auto: boolean; min: number; max: number; divisions: number };
   /** Lines across the plot at each mark of the value axis (rings on a radar). */
@@ -57,7 +60,7 @@ export type GraphOptions = {
   clusterWidth: number;
   /** Lines' width, in pixels. */
   lineWidth: number;
-  /** Squares at the data points of lines and radars. */
+  /** Dots at the data points of lines and radars. */
   markers: boolean;
   /** Lines between the data points of lines and radars. */
   connect: boolean;
@@ -126,9 +129,23 @@ export type GraphLayout = {
 
 type Box = { x: number; y: number; width: number; height: number };
 
+/** Letters as wide as they are tall: Hangul, kana, Chinese. */
+const WIDE =
+  /[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\uff00-\uff60\u{20000}-\u{3ffff}]/u;
+
 /** About how wide `text` is at `px`: room is kept by it, never drawn by it. */
-export const estimateWidth = (text: string, px: number) =>
-  [...text].length * px * 0.58;
+export function estimateWidth(text: string, px: number) {
+  let ems = 0;
+  for (const letter of text) ems += WIDE.test(letter) ? 0.95 : 0.58;
+  return ems * px;
+}
+
+/** The widest of `texts` at `px`; a loop, so any number of them. */
+function widestOf(texts: Iterable<string>, px: number) {
+  let most = 0;
+  for (const text of texts) most = Math.max(most, estimateWidth(text, px));
+  return most;
+}
 
 /* Paths */
 
@@ -198,8 +215,8 @@ export function wedgePath(
   return [{ closed: true, points: [{ x: cx, y: cy }, ...points] }];
 }
 
-const square = (x: number, y: number, size: number) =>
-  rectPath(x - size / 2, y - size / 2, size, size);
+const dot = (x: number, y: number, size: number) =>
+  wedgePath(x, y, size / 2, 0, Math.PI * 2);
 
 const clampTo = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
@@ -216,7 +233,7 @@ function setup(table: GraphTable, options: GraphOptions, box: Box) {
       ? { color: options.outline, width: options.outlineWidth }
       : undefined;
   const number = (value: number, decimals?: number) =>
-    `${options.prefix}${formatGraphNumber(value, decimals)}${options.suffix}`;
+    `${options.prefix}${formatGraphNumber(value, decimals, options.thousands)}${options.suffix}`;
   /** A series' value, written with the places typed in it. */
   const value = (v: number, series: number) =>
     number(v, table.decimals?.[series]);
@@ -245,6 +262,20 @@ export function readableOn(fill: string, text: string): string {
   return contrast(fill, '#ffffff') >= contrast(fill, '#000000')
     ? '#ffffff'
     : '#000000';
+}
+
+/** `color`, as far toward `text` as it takes to read (3:1) on `fill`. */
+function towardReading(fill: string, color: string, text: string): string {
+  if (![fill, color, text].every((hex) => /^#[0-9a-f]{6}$/i.test(hex))) {
+    return color;
+  }
+  const [from, to] = [rgbOfHex(color), rgbOfHex(text)];
+  for (let by = 0; by <= 1; by += 0.05) {
+    const mixed = from.map((byte, i) => byte + (to[i] - byte) * by);
+    const hex = `#${mixed.map((byte) => Math.round(byte).toString(16).padStart(2, '0')).join('')}`;
+    if (contrast(fill, hex) >= 3) return hex;
+  }
+  return readableOn(fill, text);
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -283,11 +314,11 @@ function legend(
       role: 'legend',
     });
   };
-  if (options.legend === 'left' || options.legend === 'right') {
+  if (['left', 'right', 'ends'].includes(options.legend)) {
     const width = Math.min(box.width / 2, Math.max(...widths) + pad);
     const top = box.y + Math.max(0, (box.height - names.length * line) / 2);
     const x =
-      options.legend === 'right' ? box.x + box.width - width + pad : box.x;
+      options.legend === 'left' ? box.x : box.x + box.width - width + pad;
     names.forEach((_, i) => {
       place(x, top + line * (i + 0.5), i);
     });
@@ -330,6 +361,17 @@ function legend(
   };
 }
 
+/** The least and the most of `values`; 0 and 1 of none. */
+function rangeOf(values: readonly number[]): [number, number] {
+  if (!values.length) return [0, 1];
+  let [low, high] = [Infinity, -Infinity];
+  for (const value of values) {
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  return [low, high];
+}
+
 /** The value axis over `low`–`high`: as set by hand, or calculated. */
 function valueAxis(
   s: Setup,
@@ -360,10 +402,7 @@ const isValue = (value: number | null | undefined): value is number =>
 
 /** Every n-th category's name, so names wider than their room don't run together. */
 function thinned(s: Setup, room: number) {
-  const widest = Math.max(
-    0,
-    ...s.table.labels.map((label) => estimateWidth(label, s.px)),
-  );
+  const widest = widestOf(s.table.labels, s.px);
   return Math.max(1, Math.ceil((widest + s.pad) / Math.max(1, room)));
 }
 
@@ -374,7 +413,11 @@ function upright(s: Setup, out: GraphLayout) {
   const n = table.labels.length;
   const count = table.series.length;
   const colors = graphColors(options.colors, count);
-  const area = legend(s, table.series, colors, out.items, out.labels);
+  const ends =
+    options.legend === 'ends' && (type === 'line' || type === 'area');
+  const area = ends
+    ? s.box
+    : legend(s, table.series, colors, out.items, out.labels);
   let low = Infinity;
   let high = -Infinity;
   const running: number[][] = [];
@@ -410,15 +453,22 @@ function upright(s: Setup, out: GraphLayout) {
   const axis = valueAxis(s, low, high);
   const ticks = ticksOf(s, axis);
   const tick = px * 0.3;
-  const tickWidth = Math.max(0, ...ticks.map((t) => estimateWidth(t.text, px)));
+  const tickWidth = widestOf(
+    ticks.map((t) => t.text),
+    px,
+  );
   const lastName = table.labels[n - 1] ?? '';
   const left = area.x + tickWidth + tick + pad * 0.6;
+  const beyond = ends ? widestOf(table.series, px) + pad * 1.2 : 0;
   const right =
     area.x +
     area.width -
-    (type === 'area' && options.labels
-      ? Math.max(pad, estimateWidth(lastName, px) / 2)
-      : pad);
+    Math.max(
+      pad,
+      type === 'area' && options.labels ? estimateWidth(lastName, px) / 2 : 0,
+      // No more than half of the room for their names.
+      Math.min(beyond, area.width / 2),
+    );
   const top = area.y + (options.values ? px * 1.4 : px * 0.6);
   const bottom = area.y + area.height - (options.labels ? px * 1.6 : pad);
   const plot = {
@@ -496,13 +546,14 @@ function upright(s: Setup, out: GraphLayout) {
     y: number,
     valign: GraphLabel['valign'],
     on?: string,
+    size = px,
   ) => {
-    if (options.values) {
+    if (options.values && size > 0) {
       out.labels.push({
         text,
         x,
         y,
-        px,
+        px: size,
         align: 'center',
         valign,
         ...(on ? { color: s.on(on) } : {}),
@@ -513,6 +564,18 @@ function upright(s: Setup, out: GraphLayout) {
   if (type === 'column' || type === 'stacked-column') {
     const cluster = (slot * clampTo(options.clusterWidth, 1, 100)) / 100;
     const share = clampTo(options.columnWidth, 1, 100) / 100;
+    // Values as wide as their columns stand, or the size that fits there.
+    const written = options.values
+      ? widestOf(
+          table.values.flatMap((row) =>
+            row.map((v, series) => (isValue(v) ? value(v, series) : '')),
+          ),
+          px,
+        )
+      : 0;
+    const apart =
+      type === 'column' ? (count > 1 ? cluster / count : slot) : slot;
+    const size = fitting(written, apart, px);
     table.values.forEach((row, i) => {
       const start = plot.x + slot * i + (slot - cluster) / 2;
       if (type === 'column') {
@@ -535,6 +598,8 @@ function upright(s: Setup, out: GraphLayout) {
             x + width / 2,
             v >= 0 ? y - px * 0.2 : y + px * 0.2,
             v >= 0 ? 'bottom' : 'top',
+            undefined,
+            size,
           );
         });
         return;
@@ -565,6 +630,8 @@ function upright(s: Setup, out: GraphLayout) {
           (y0 + y1) / 2,
           'middle',
           colors[series],
+          // Not where its block is lower than its letters.
+          Math.abs(y1 - y0) >= size ? size : 0,
         );
       });
     });
@@ -595,37 +662,65 @@ function upright(s: Setup, out: GraphLayout) {
         series,
       });
     }
+    const every = options.values
+      ? Math.ceil((widestValue(s) * 1.5 + pad) / Math.max(1, room))
+      : 1;
     running.forEach((sums, i) => {
+      if (i % every) return;
       table.values[i].forEach((v, series) => {
         if (!isValue(v)) return;
         const y0 = series ? yOf(sums[series - 1]) : base;
+        const y1 = yOf(sums[series]);
+        const text = value(v, series);
+        // At an edge, inside the area it is written on.
+        const half = estimateWidth(text, px) / 2 + pad * 0.4;
         valueLabel(
-          value(v, series),
-          across(i),
-          (y0 + yOf(sums[series])) / 2,
+          text,
+          n > 1
+            ? clampTo(across(i), plot.x + half, plot.x + plot.width - half)
+            : across(i),
+          (y0 + y1) / 2,
           'middle',
           colors[series],
+          Math.abs(y1 - y0) >= px ? px : 0,
         );
       });
     });
+    if (ends) {
+      const last = running[n - 1] ?? [];
+      nameEnds(
+        s,
+        out,
+        colors,
+        last.map((sum, series) => ({
+          x: plot.x + plot.width,
+          y: (yOf(sum) + (series ? yOf(last[series - 1]) : base)) / 2,
+        })),
+      );
+    }
   } else {
-    lines(s, out, colors, (series) =>
+    const points = table.series.map((_, series) =>
       table.values.map((row, i) =>
         isValue(row[series]) ? { x: across(i), y: yOf(row[series]) } : null,
       ),
     );
-    table.values.forEach((row, i) => {
-      row.forEach((v, series) => {
-        if (isValue(v)) {
-          valueLabel(
-            value(v, series),
-            across(i),
-            yOf(v) - markerSize(s) / 2 - px * 0.15,
-            'bottom',
-          );
-        }
-      });
+    lines(s, out, colors, (series) => points[series], {
+      markers: options.markers && slot >= markerSize(s) * 1.4,
     });
+    if (options.values) {
+      const every = Math.ceil((widestValue(s) + pad) / Math.max(1, slot));
+      valuesByLines(s, out, points, every);
+    }
+    if (ends) {
+      nameEnds(
+        s,
+        out,
+        colors,
+        points.map(
+          (line) => line.filter((point) => point !== null).at(-1) ?? null,
+        ),
+      );
+    }
   }
   // The axes over what they hold.
   out.items.push(
@@ -648,22 +743,200 @@ function upright(s: Setup, out: GraphLayout) {
   );
 }
 
+/** The size words `wide` at `px` take to fit in `room`; 0 when they would be too small to read. */
+function fitting(wide: number, room: number, px: number) {
+  const by = wide ? room / wide : 1;
+  return by >= 1 ? px : by >= 0.6 ? px * by : 0;
+}
+
+/** The widest of the values as they are written. */
+function widestValue(s: Setup) {
+  let most = 0;
+  for (const row of s.table.values) {
+    row.forEach((v, series) => {
+      if (isValue(v)) {
+        most = Math.max(most, estimateWidth(s.value(v, series), s.px));
+      }
+    });
+  }
+  return most;
+}
+
+type Point = { x: number; y: number };
+
+const meets = (a: Box, b: Box) =>
+  Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) &&
+  Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
+
+/** Where a word's letters are: no lower or higher than they reach. */
+function lettersOf(label: GraphLabel): Box {
+  const { text, x, y, px, align, valign } = label;
+  const width = estimateWidth(text, px);
+  const high = px * 0.75;
+  return {
+    x: x - (align === 'left' ? 0 : align === 'right' ? width : width / 2),
+    y: y - (valign === 'top' ? 0 : valign === 'bottom' ? px : px / 2) + px / 8,
+    width,
+    height: high,
+  };
+}
+
+/** How much of a segment runs through a box, in pixels. */
+function through(a: Point, b: Point, box: Box): number {
+  let [t0, t1] = [0, 1];
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  for (const [p, q] of [
+    [-dx, a.x - box.x],
+    [dx, box.x + box.width - a.x],
+    [-dy, a.y - box.y],
+    [dy, box.y + box.height - a.y],
+  ]) {
+    if (p === 0) {
+      if (q < 0) return 0;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+  }
+  return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
+}
+
+/**
+ * The lines' values, each over its point or under it, wherever less runs
+ * through it: the lines there, and the values already written.
+ */
+function valuesByLines(
+  s: Setup,
+  out: GraphLayout,
+  points: (Point | null)[][],
+  every: number,
+) {
+  const { table, px, pad } = s;
+  const dots = markerSize(s) / 2;
+  const off = dots + px * 0.15;
+  table.values.forEach((row, i) => {
+    if (i % every) return;
+    const written: Box[] = [];
+    // From the top down, so of two close values the upper goes over.
+    const order = row
+      .map((_, series) => series)
+      .filter((series) => points[series][i])
+      .sort((a, b) => (points[a][i]?.y ?? 0) - (points[b][i]?.y ?? 0));
+    for (const series of order) {
+      const at = points[series][i];
+      const v = row[series];
+      if (!at || !isValue(v)) continue;
+      const text = s.value(v, series);
+      const width = estimateWidth(text, px);
+      const boxOf = (over: boolean): Box => ({
+        x: at.x - width / 2,
+        y: over ? at.y - off - px : at.y + off,
+        width,
+        height: px,
+      });
+      const cost = (box: Box) => {
+        let sum = 0;
+        for (const line of points) {
+          for (const k of [i - 1, i]) {
+            const [a, b] = [line[k], line[k + 1]];
+            if (a && b) sum += through(a, b, box);
+          }
+          const other = line[i];
+          if (
+            other &&
+            other !== at &&
+            other.y > box.y - off &&
+            other.y < box.y + box.height + off
+          ) {
+            sum += px * 3;
+          }
+        }
+        for (const each of written) {
+          const high =
+            Math.min(box.y + box.height, each.y + each.height) -
+            Math.max(box.y, each.y);
+          if (high > 0) sum += high * 4;
+        }
+        const { y, height } = out.plot;
+        return sum + (box.y + box.height > y + height ? px * 4 : 0);
+      };
+      const over = cost(boxOf(true)) <= cost(boxOf(false)) + pad * 0.2;
+      // No room over or under: left out, not written over another.
+      if (written.some((each) => meets(each, boxOf(over)))) continue;
+      written.push(boxOf(over));
+      out.labels.push({
+        text,
+        x: at.x,
+        y: over ? at.y - off : at.y + off,
+        px,
+        align: 'center',
+        valign: over ? 'bottom' : 'top',
+        role: 'value',
+      });
+    }
+  });
+}
+
+/** Each series' name where its line ends, in its color, none over another. */
+function nameEnds(
+  s: Setup,
+  out: GraphLayout,
+  colors: string[],
+  ends: (Point | null)[],
+) {
+  const { px, pad, options, table } = s;
+  const line = px * 1.15;
+  const { y, height } = out.plot;
+  const names = ends
+    .flatMap((end, series) => (end ? [{ ...end, series }] : []))
+    .sort((a, b) => a.y - b.y);
+  // Down from the top, then up from the foot: apart, and as near as they go.
+  names.forEach((name, i) => {
+    if (i) name.y = Math.max(name.y, names[i - 1].y + line);
+  });
+  for (let i = names.length - 1; i >= 0; i--) {
+    const most = i + 1 < names.length ? names[i + 1].y - line : y + height;
+    names[i].y = Math.min(names[i].y, most);
+  }
+  const back = options.background;
+  for (const { series, y } of names) {
+    out.labels.push({
+      text: table.series[series],
+      x: out.plot.x + out.plot.width + pad * 1.2,
+      y,
+      px,
+      align: 'left',
+      valign: 'middle',
+      role: 'legend',
+      color:
+        back === 'transparent'
+          ? colors[series]
+          : towardReading(back, colors[series], options.textColor),
+    });
+  }
+}
+
 const markerSize = (s: Setup) =>
   Math.max(s.options.lineWidth * 2.5, s.px * 0.45);
 
 /**
  * Each series' line through its points (broken where one is missing)
- * and the squares that mark them.
+ * and the dots that mark them.
  */
 function lines(
   s: Setup,
   out: GraphLayout,
   colors: string[],
-  pointsOf: (series: number) => ({ x: number; y: number } | null)[],
-  closed = false,
-  count = s.table.series.length,
-  connect = s.options.connect,
-  markers = s.options.markers,
+  pointsOf: (series: number) => (Point | null)[],
+  {
+    closed = false,
+    count = s.table.series.length,
+    connect = s.options.connect,
+    markers = s.options.markers,
+  }: {
+    closed?: boolean;
+    count?: number;
+    connect?: boolean;
+    markers?: boolean;
+  } = {},
 ) {
   const size = markerSize(s);
   for (let series = 0; series < count; series++) {
@@ -698,7 +971,7 @@ function lines(
     points.forEach((point, row) => {
       if (!point) return;
       out.items.push({
-        path: square(point.x, point.y, size),
+        path: dot(point.x, point.y, size),
         fill: colors[series],
         role: 'marker',
         series,
@@ -739,20 +1012,8 @@ function sideways(s: Setup, out: GraphLayout) {
   const axis = valueAxis(s, low, high);
   const ticks = ticksOf(s, axis);
   const tick = px * 0.3;
-  const names = options.labels
-    ? Math.max(0, ...table.labels.map((label) => estimateWidth(label, px)))
-    : 0;
-  const values =
-    options.values && !stacked
-      ? Math.max(
-          0,
-          ...table.values.flatMap((row) =>
-            row.map((v, series) =>
-              isValue(v) ? estimateWidth(s.value(v, series), px) : 0,
-            ),
-          ),
-        )
-      : 0;
+  const names = options.labels ? widestOf(table.labels, px) : 0;
+  const values = options.values && !stacked ? widestValue(s) : 0;
   const lastTick = estimateWidth(ticks[ticks.length - 1]?.text ?? '', px) / 2;
   const left = area.x + (names ? names + pad : pad);
   const right = area.x + area.width - Math.max(pad, lastTick, values + pad);
@@ -825,6 +1086,7 @@ function sideways(s: Setup, out: GraphLayout) {
     if (!stacked) {
       const each = cluster / Math.max(1, count);
       const height = each * share;
+      const size = fitting(px, count > 1 ? each : slot, px);
       row.forEach((v, series) => {
         if (!isValue(v)) return;
         const y = start + series * each + (each - height) / 2;
@@ -837,12 +1099,12 @@ function sideways(s: Setup, out: GraphLayout) {
           series,
           row: i,
         });
-        if (options.values) {
+        if (options.values && size) {
           out.labels.push({
             text: s.value(v, series),
             x: v >= 0 ? x + px * 0.3 : x - px * 0.3,
             y: y + height / 2,
-            px,
+            px: size,
             align: v >= 0 ? 'left' : 'right',
             valign: 'middle',
             role: 'value',
@@ -871,12 +1133,17 @@ function sideways(s: Setup, out: GraphLayout) {
         series,
         row: i,
       });
-      if (options.values) {
+      const text = s.value(v, series);
+      const size = Math.min(
+        fitting(px, slot, px),
+        fitting(estimateWidth(text, px) + pad * 0.4, Math.abs(x1 - x0), px),
+      );
+      if (options.values && size) {
         out.labels.push({
-          text: s.value(v, series),
+          text,
           x: (x0 + x1) / 2,
           y: y + height / 2,
-          px,
+          px: size,
           align: 'center',
           valign: 'middle',
           role: 'value',
@@ -906,7 +1173,7 @@ function sideways(s: Setup, out: GraphLayout) {
 }
 
 /**
- * Scatter: each series two columns, x then y, a square at each row's
+ * Scatter: each series two columns, x then y, a dot at each row's
  * point; both axes from the data (the value axis as set, when set).
  */
 function scatter(s: Setup, out: GraphLayout) {
@@ -929,29 +1196,22 @@ function scatter(s: Setup, out: GraphLayout) {
     table.values.map((row, i) => pointOf(row, i, series)),
   );
   const all = points.flat().filter((p) => p !== null);
-  const xs = all.map((p) => p.x);
-  const ys = all.map((p) => p.y);
-  const xAxis = niceAxis(
-    xs.length ? Math.min(...xs) : 0,
-    xs.length ? Math.max(...xs) : 1,
-    options.axis.divisions,
-    false,
-  );
-  const yAxis = valueAxis(
-    s,
-    ys.length ? Math.min(...ys) : 0,
-    ys.length ? Math.max(...ys) : 1,
-    false,
-  );
+  const [x0, x1] = rangeOf(all.map((p) => p.x));
+  const [y0, y1] = rangeOf(all.map((p) => p.y));
+  const xAxis = niceAxis(x0, x1, options.axis.divisions, false);
+  const yAxis = valueAxis(s, y0, y1, false);
   const xTicks = ticksOf(
-    { ...s, number: (v, d) => formatGraphNumber(v, d) },
+    {
+      ...s,
+      number: (v, d) => formatGraphNumber(v, d, options.thousands),
+    },
     xAxis,
   );
   const yTicks = ticksOf(s, yAxis);
   const tick = px * 0.3;
-  const tickWidth = Math.max(
-    0,
-    ...yTicks.map((t) => estimateWidth(t.text, px)),
+  const tickWidth = widestOf(
+    yTicks.map((t) => t.text),
+    px,
   );
   const lastX = estimateWidth(xTicks[xTicks.length - 1]?.text ?? '', px) / 2;
   const plot = {
@@ -1026,10 +1286,7 @@ function scatter(s: Setup, out: GraphLayout) {
     colors,
     (series) =>
       points[series].map((p) => (p ? { x: xOf(p.x), y: yOf(p.y) } : null)),
-    false,
-    count,
-    false,
-    true,
+    { count, connect: false, markers: true },
   );
   if (options.values) {
     points.forEach((list) => {
@@ -1074,6 +1331,9 @@ function pies(s: Setup, out: GraphLayout) {
   if (!rows.length) return;
   const named = options.labels && rows.some(({ i }) => table.labels[i]);
   const under = named ? px * 1.6 : 0;
+  /** A share too thin to write in: written beside the pie. */
+  const thin = (share: number, r: number) =>
+    share < 0.5 && 2 * r * 0.62 * Math.sin(share * Math.PI) < px * 1.15;
   // As many across as makes the pies biggest.
   let best = { across: 1, down: rows.length, r: 0 };
   for (let across = 1; across <= rows.length; across++) {
@@ -1082,7 +1342,17 @@ function pies(s: Setup, out: GraphLayout) {
       Math.min(area.width / across, area.height / down - under) / 2 - pad * 0.5;
     if (r > best.r) best = { across, down, r };
   }
-  const r = Math.max(1, best.r);
+  // Smaller where a share is written beside it.
+  const beside =
+    (options.values || options.wedgeNames) &&
+    rows.some(({ row }) => {
+      const total = row.reduce<number>(
+        (sum, v) => sum + (isValue(v) && v > 0 ? v : 0),
+        0,
+      );
+      return row.some((v) => isValue(v) && v > 0 && thin(v / total, best.r));
+    });
+  const r = Math.max(1, best.r - (beside ? px * 1.4 : 0));
   const cellW = area.width / best.across;
   const cellH = area.height / best.down;
   const firstOrder = (() => {
@@ -1123,8 +1393,19 @@ function pies(s: Setup, out: GraphLayout) {
       });
       const middle = angle + sweep / 2;
       const at = sweep >= Math.PI * 2 - 1e-9 ? 0 : r * 0.62;
-      const x = cx + at * Math.cos(middle);
-      const y = cy + at * Math.sin(middle);
+      const beside = thin(v / total, r);
+      const cos = Math.cos(middle);
+      const x = cx + (beside ? r + pad * 0.6 : at) * cos;
+      const y =
+        cy + (beside ? r + pad * 0.6 + px * 0.5 : at) * Math.sin(middle);
+      const align = !beside
+        ? ('center' as const)
+        : cos > 0.2
+          ? ('left' as const)
+          : cos < -0.2
+            ? ('right' as const)
+            : ('center' as const);
+      const color = beside ? options.textColor : s.on(colors[series]);
       const percent = `${formatGraphNumber(Math.round((v / total) * 100))}%`;
       const both = options.wedgeNames && options.values;
       if (options.wedgeNames) {
@@ -1133,10 +1414,10 @@ function pies(s: Setup, out: GraphLayout) {
           x,
           y: both ? y - px * 0.05 : y,
           px,
-          align: 'center',
+          align,
           valign: both ? 'bottom' : 'middle',
           role: 'wedge',
-          color: s.on(colors[series]),
+          color,
         });
       }
       if (options.values) {
@@ -1145,10 +1426,10 @@ function pies(s: Setup, out: GraphLayout) {
           x,
           y: both ? y + px * 0.05 : y,
           px,
-          align: 'center',
+          align,
           valign: both ? 'top' : 'middle',
           role: 'value',
-          color: s.on(colors[series]),
+          color,
         });
       }
       angle += sweep;
@@ -1175,19 +1456,13 @@ function radar(s: Setup, out: GraphLayout) {
   const colors = graphColors(options.colors, count);
   const area = legend(s, table.series, colors, out.items, out.labels);
   const values = table.values.flat().filter(isValue);
-  const axis = valueAxis(
-    s,
-    values.length ? Math.min(...values) : 0,
-    values.length ? Math.max(...values) : 1,
-  );
-  const names = options.labels
-    ? Math.max(0, ...table.labels.map((label) => estimateWidth(label, px)))
-    : 0;
+  const axis = valueAxis(s, ...rangeOf(values));
+  const names = options.labels ? widestOf(table.labels, px) : 0;
   const r = Math.max(
     1,
     Math.min(
       (area.width - 2 * (names + pad)) / 2,
-      (area.height - 2 * (options.labels ? px * 1.4 : pad)) / 2,
+      (area.height - 2 * (options.labels ? px * 1.8 : pad)) / 2,
     ),
   );
   const cx = area.x + area.width / 2;
@@ -1241,7 +1516,7 @@ function radar(s: Setup, out: GraphLayout) {
     const cos = Math.cos(angleOf(i));
     const sin = Math.sin(angleOf(i));
     const p = at(i, r + pad);
-    out.labels.push({
+    const name: GraphLabel = {
       text: label,
       x: p.x,
       y: p.y,
@@ -1249,7 +1524,12 @@ function radar(s: Setup, out: GraphLayout) {
       align: cos > 0.3 ? 'left' : cos < -0.3 ? 'right' : 'center',
       valign: sin < -0.3 ? 'bottom' : sin > 0.3 ? 'top' : 'middle',
       role: 'category',
-    });
+    };
+    // Of more names than there is room for, those that stand clear.
+    const letters = lettersOf(name);
+    if (!out.labels.some((other) => meets(lettersOf(other), letters))) {
+      out.labels.push(name);
+    }
   }
   lines(
     s,
@@ -1259,7 +1539,7 @@ function radar(s: Setup, out: GraphLayout) {
       table.values.map((row, i) =>
         at(i, reach(isValue(row[series]) ? (row[series] as number) : axis.min)),
       ),
-    true,
+    { closed: true },
   );
   if (options.values) {
     table.values.forEach((row, i) => {
@@ -1286,7 +1566,20 @@ export function graphLayout(
   options: GraphOptions,
   size: { width: number; height: number },
 ): GraphLayout {
-  const box = { x: 0, y: 0, width: size.width, height: size.height };
+  // On a background of its own, nothing runs up to its edge.
+  const inset =
+    options.background === 'transparent'
+      ? 0
+      : Math.min(
+          Math.max(1, options.fontPx) * 1.1,
+          Math.min(size.width, size.height) / 8,
+        );
+  const box = {
+    x: inset,
+    y: inset,
+    width: size.width - 2 * inset,
+    height: size.height - 2 * inset,
+  };
   const s = setup(table, options, box);
   const out: GraphLayout = {
     items: [],
@@ -1296,7 +1589,7 @@ export function graphLayout(
   };
   if (options.background !== 'transparent') {
     out.items.push({
-      path: rectPath(0, 0, box.width, box.height),
+      path: rectPath(0, 0, size.width, size.height),
       fill: options.background,
       role: 'background',
     });

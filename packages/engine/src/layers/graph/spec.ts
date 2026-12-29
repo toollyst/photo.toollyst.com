@@ -30,6 +30,7 @@ export const GRAPH_LEGENDS = [
   { value: 'left', label: 'Left' },
   { value: 'top', label: 'Top' },
   { value: 'bottom', label: 'Bottom' },
+  { value: 'ends', label: 'At the lines' },
 ] as const;
 
 export const graph = defineLayer({
@@ -78,6 +79,7 @@ export const graph = defineLayer({
     }),
     legend: prop.select({
       label: 'Legend',
+      hint: 'Where the series are named. At the lines: each where its line or area ends, in its color.',
       default: 'right',
       options: GRAPH_LEGENDS,
     }),
@@ -102,6 +104,12 @@ export const graph = defineLayer({
       hint: 'Written after the numbers of the value axis and the values, e.g. %.',
       default: '',
       maxLength: Number.POSITIVE_INFINITY,
+      visible: (values) => values.graph !== 'pie',
+    }),
+    thousands: prop.boolean({
+      label: 'Thousands separator',
+      hint: 'Writes 1,200 for 1200.',
+      default: true,
       visible: (values) => values.graph !== 'pie',
     }),
     axisAuto: prop.boolean({

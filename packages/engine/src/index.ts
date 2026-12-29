@@ -360,7 +360,28 @@ export {
   meshPlaceAt,
   normalizeColorMesh,
 } from './core/gradient-mesh';
-export { parseTable } from './core/graph-data';
+export {
+  colorsText,
+  GRAPH_PALETTE,
+  type GraphSheet,
+  graphColors,
+  graphSheetOf,
+  graphSheetText,
+  isWholeSheet,
+  parseGraphData,
+  parseTable,
+  type SheetPlace,
+  sheetCell,
+  turnedSheet,
+  withCells,
+  withoutRow,
+  withoutSeries,
+  withRow,
+  withRowAt,
+  withSeries,
+  withSeriesAt,
+} from './core/graph-data';
+export { type GraphType, graphLayout } from './core/graph-layout';
 export { hashString, sameData, stableStringify } from './core/hash';
 export {
   type ClipView,

@@ -13,6 +13,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   image: msg('picture, photo'),
   cutout: msg('remove background, person, subject'),
   fill: msg('solid color, background color'),
+  graph: msg('chart, table, data, columns, pie, statistics'),
   gradient: msg('fade, two colors'),
   pattern: msg('texture, tile, wallpaper'),
   paint: msg('draw, pen, pencil'),

@@ -26,7 +26,7 @@ export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
   'S-54': ['gradient-mesh'],
   'S-55': ['live-paint'],
   'S-56': ['instance', 'symbols', 'repeat'],
-  'S-59': ['graph', 'dimension'],
+  'S-59': ['dimension'],
   'S-70': ['bitmap'],
   'S-80': ['canvas', 'artboards'],
   'N-11': ['animation', 'timeline'],

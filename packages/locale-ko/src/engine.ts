@@ -1273,6 +1273,11 @@ export const engine: Messages = {
   'Hex colors for the series in turn, e.g. #3b6fd4 #e8833a. Empty: the graph’s own colors.':
     '계열마다 차례로 쓸 16진수 색입니다(예: #3b6fd4 #e8833a). 비워 두면 그래프의 기본 색을 씁니다.',
   Legend: '범례',
+  'Where the series are named. At the lines: each where its line or area ends, in its color.':
+    '계열의 이름을 쓰는 자리입니다. 선 끝에: 선이나 영역이 끝나는 곳에 그 색으로 씁니다.',
+  'At the lines': '선 끝에',
+  'Thousands separator': '천 단위 쉼표',
+  'Writes 1,200 for 1200.': '1200을 1,200으로 씁니다.',
   'Category names': '항목 이름',
   'Show values': '값 표시',
   'Writes each number at its column, point or wedge; a pie’s as a percentage.':

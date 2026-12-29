@@ -37,6 +37,7 @@ export function layoutOf(
     values: props.values === true,
     prefix: String(props.prefix ?? ''),
     suffix: String(props.suffix ?? ''),
+    thousands: props.thousands !== false,
     axis: {
       auto: props.axisAuto !== false,
       min: Number(props.axisMin),

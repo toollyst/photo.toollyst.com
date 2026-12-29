@@ -346,6 +346,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
         keys: [
           'prefix',
           'suffix',
+          'thousands',
           'axisAuto',
           'axisMin',
           'axisMax',
