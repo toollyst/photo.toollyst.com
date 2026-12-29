@@ -15,21 +15,15 @@ import {
   editStepProp,
   editStepProps,
   goneTo,
-  groupIntoBoard,
   type History,
   insertStep,
   KEPT,
   keepOpened,
   keptOf,
   type LeftEdits,
-  moveGroup,
-  moveGroupTo,
   moveIntoBoard,
-  moveStep,
   picturesStill,
-  removeGroup,
   removeStep,
-  renameGroup,
   replayChange,
   sameArea,
   sameKept,
@@ -37,14 +31,12 @@ import {
   settleOn,
   snapshotAssets,
   stepRefs,
-  toggleGroup,
   toggleLock,
-  toggleStep,
-  ungroup,
   updateStepValues,
   validSelection,
   waitsForModel,
   withEdit,
+  withFolds,
 } from '@photo/doc';
 import {
   type DocumentReport,
@@ -203,6 +195,8 @@ type PhotoActions = {
   closeTab: (photoId: string) => void;
   showStart: () => void;
   select: (photoId: string, selection: Selection) => void;
+  /** Folds layers in the list, or opens them, by id: how it is looked at, no edit. */
+  foldLayers: (photoId: string, folded: Record<string, boolean>) => void;
   /** `into` puts it on that group (a board) wherever `index` is. */
   insertStep: (
     photoId: string,
@@ -233,24 +227,6 @@ type PhotoActions = {
   copySteps: (fromId: string, toIds: string[]) => string[];
   /** Resolves once the photo's output is up to date, running its steps if needed. */
   computePhoto: (photoId: string) => Promise<void>;
-  /** Bypasses or turns on every step of a group. */
-  toggleGroup: (photoId: string, groupId: string) => void;
-  /** Names a group, e.g. a layer. Typing in a row merges into one undo. */
-  renameGroup: (photoId: string, groupId: string, name: string) => void;
-  /** Removes a group and all its steps. */
-  removeGroup: (photoId: string, groupId: string) => void;
-  /**
-   * Keeps the steps and drops the group around them, one level. A layer's
-   * things, and the layers in it, go where the layer was, in the layer it
-   * was in; its own step goes.
-   */
-  ungroup: (photoId: string, groupId: string) => void;
-  /**
-   * Puts steps and layers (group ids) together on a new layer, where the
-   * topmost of them was, in the layer that one was in (⌘G), in their order.
-   * Steps already on a layer leave it; a layer goes in as a layer in it.
-   */
-  groupIntoBoard: (photoId: string, ids: string[], name: string) => void;
   /**
    * Moves a step or a whole layer into layer `into`, on top of what is on
    * it, or out of every layer onto the top of the stack (`into` null).
@@ -263,10 +239,6 @@ type PhotoActions = {
   cloneGroup: (fromId: string, groupId: string, toId: string) => void;
   /** A copy of a step, or of a whole group, right above it (⌘J). */
   duplicate: (photoId: string, selection: Selection) => void;
-  /** Moves a whole group one row up (-1) or down (1). */
-  moveGroup: (photoId: string, groupId: string, direction: -1 | 1) => void;
-  /** Moves a whole group so it starts at step index `at` (as before the move). */
-  moveGroupTo: (photoId: string, groupId: string, at: number) => void;
   /** Replaces a step's form values, as the tool form edits them. */
   updateStepValues: (
     photoId: string,
@@ -293,9 +265,7 @@ type PhotoActions = {
     stepId: string,
     edits: [path: string, value: unknown][],
   ) => void;
-  moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
-  toggleStep: (photoId: string, index: number) => void;
   /** Locks or unlocks a step, or a whole group (a layer). */
   toggleLock: (
     photoId: string,
@@ -663,7 +633,13 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     // the photo has it stays the photo's own, and what was worked out of it
     // (a step's layers) is known still.
     const steps = share(snapshot.steps, photo.steps);
-    const groups = share(snapshot.groups ?? {}, photo.groups);
+    // The list stays as it is folded: that is no edit to take back.
+    const groups = share(
+      withFolds(snapshot.groups ?? {}, (id) =>
+        photo.groups[id] ? !!photo.groups[id].folded : undefined,
+      ),
+      photo.groups,
+    );
     // What the same selection came to since goes on being that, on the same crops.
     const drawn =
       photo.drawn && !canvasChange(photo, snapshot, photo.source)
@@ -978,6 +954,16 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
+    foldLayers: (photoId, folded) =>
+      set((state) => {
+        const photo = state.photos[photoId];
+        if (!photo) return {};
+        const groups = withFolds(photo.groups, (id) => folded[id]);
+        return groups === photo.groups
+          ? {}
+          : { photos: { ...state.photos, [photoId]: { ...photo, groups } } };
+      }),
+
     insertStep: (photoId, toolId, index, values, into) =>
       edit(photoId, (photo) =>
         insertStep(photo, {
@@ -1015,14 +1001,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     computePhoto: (photoId) => computeWithRefs(photoId, new Set()),
 
-    renameGroup: (photoId, groupId, name) => {
-      edit(photoId, (photo) => renameGroup(photo, groupId, name));
-    },
-
-    groupIntoBoard: (photoId, ids, name) => {
-      edit(photoId, (photo) => groupIntoBoard(photo, ids, name));
-    },
-
     moveIntoBoard: (photoId, id, into) => {
       edit(photoId, (photo) => moveIntoBoard(photo, id, into));
     },
@@ -1035,26 +1013,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     duplicate: (photoId, selection) => {
       edit(photoId, (photo) => duplicate(photo, selection));
-    },
-
-    toggleGroup: (photoId, groupId) => {
-      edit(photoId, (photo) => toggleGroup(photo, groupId));
-    },
-
-    removeGroup: (photoId, groupId) => {
-      edit(photoId, (photo) => removeGroup(photo, groupId));
-    },
-
-    ungroup: (photoId, groupId) => {
-      edit(photoId, (photo) => ungroup(photo, groupId));
-    },
-
-    moveGroup: (photoId, groupId, direction) => {
-      edit(photoId, (photo) => moveGroup(photo, groupId, direction));
-    },
-
-    moveGroupTo: (photoId, groupId, at) => {
-      edit(photoId, (photo) => moveGroupTo(photo, groupId, at));
     },
 
     updateStepValues: (photoId, stepId, values) => {
@@ -1071,16 +1029,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       edit(photoId, (photo) => editStepProps(photo, stepId, edits));
     },
 
-    moveStep: (photoId, from, to) => {
-      edit(photoId, (photo) => moveStep(photo, from, to));
-    },
-
     removeStep: (photoId, index) => {
       edit(photoId, (photo) => removeStep(photo, index));
-    },
-
-    toggleStep: (photoId, index) => {
-      edit(photoId, (photo) => toggleStep(photo, index));
     },
 
     toggleLock: (photoId, target) => {

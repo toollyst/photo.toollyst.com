@@ -330,7 +330,13 @@ async function saveWork(
     assets: [...used, ...Object.keys(linked)].filter((id) => !shown.has(id)),
     answers: [...historyAnswers(history)].filter((key) => !now.has(key)),
   };
-  const selection = JSON.stringify(photo.selection);
+  // How it is looked at is kept with it: what is selected, and what is folded.
+  const selection = JSON.stringify([
+    photo.selection,
+    Object.values(photo.groups).flatMap(({ id, folded }) =>
+      folded ? [id] : [],
+    ),
+  ]);
   const documentChanged =
     !last ||
     last.updatedAt !== photo.updatedAt ||
@@ -651,6 +657,7 @@ export function startWorkSync(): () => void {
         before.updatedAt !== photo.updatedAt ||
         before.name !== photo.name ||
         before.selection !== photo.selection ||
+        before.groups !== photo.groups ||
         before.info !== photo.info ||
         before.snapshots !== photo.snapshots ||
         // Only its history: a word of an agent's, or it was let go.

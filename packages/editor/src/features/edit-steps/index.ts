@@ -1,8 +1,18 @@
-export { bakeLayers } from './lib/bake-layers';
+export { bakeLayers, mergeLayers } from './lib/bake-layers';
 export {
   LAYER_KEYS,
+  type LayerAction,
   runLayerAction,
+  selectedLayerIds,
   useLayerShortcuts,
 } from './lib/use-layer-shortcuts';
+export {
+  foldRows,
+  type ListedLayer,
+  listedRows,
+  showAlone,
+  treeOf as layerTreeOf,
+  useOpenedRuns,
+} from './model/layer-list';
 export { pickSame } from './model/pick-same';
 export { selectOne, usePicked } from './model/picked';

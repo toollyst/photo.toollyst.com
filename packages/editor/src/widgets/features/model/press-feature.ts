@@ -1,8 +1,9 @@
-import { getFeature } from '@photo/doc';
+import { getFeature, isLayerLocked } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { failureSaid, usePhotoStore } from '../../../entities/photo';
 import { findArea } from '../../../features/area-selection';
+import { selectedLayerIds } from '../../../features/edit-steps';
 import type { ExposureMatch } from '../../../features/sync-settings';
 import { translate } from '../../../shared/i18n';
 import {
@@ -66,6 +67,21 @@ const FOUND: Partial<Record<FeatureId, 'subject' | 'sky'>> = {
   'select-sky': 'sky',
 };
 
+/** What of a layer changes nothing of it, so it can be done to a locked one. */
+const LEAVES_IT: ReadonlySet<string> = new Set(['select-same', 'linked-copy']);
+
+/** Whether a feature is for the layers selected, and all of them are locked. */
+function heldByLock(photoId: string, id: FeatureId): boolean {
+  const on = getFeature(id)?.on;
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo || !on || LEAVES_IT.has(id)) return false;
+  if (!['layer', 'picture', 'text', 'shape', 'several'].includes(on)) {
+    return false;
+  }
+  const ids = selectedLayerIds(photo);
+  return ids.length > 0 && ids.every((each) => isLayerLocked(photo, each));
+}
+
 /**
  * Runs feature `id` for the person who pressed it, and says how it went: it
  * is working (when that takes a while), there was nothing to change, what
@@ -78,6 +94,10 @@ export async function pressFeature<Id extends FeatureId>(
   id: Id,
   input?: FeatureInput<Id>,
 ): Promise<boolean> {
+  if (heldByLock(photoId, id)) {
+    toast.add({ type: 'info', title: translate('The layer is locked.') });
+    return false;
+  }
   // A model may be wanted first, and it says for itself what it is doing.
   const thing = FOUND[id];
   if (thing) return (await findArea(photoId, thing, { kind: thing })) !== null;

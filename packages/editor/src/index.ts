@@ -411,11 +411,19 @@ export {
 } from './features/download-image';
 export {
   bakeLayers,
+  foldRows,
   LAYER_KEYS,
+  type LayerAction,
+  type ListedLayer,
+  layerTreeOf,
+  listedRows,
+  mergeLayers,
   pickSame,
   runLayerAction,
   selectOne,
+  showAlone,
   useLayerShortcuts,
+  useOpenedRuns,
   usePicked,
 } from './features/edit-steps';
 // Find and Replace, Check Spelling, Change Case, Smart Punctuation and

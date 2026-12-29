@@ -66,6 +66,9 @@ import { outputSettingsOf } from './save-for';
  * file holds 0–1 a sample: what is past it is cut, and said so.
  */
 
+/** The color a layer is marked with, for Photoshop's Layers panel. */
+const marked = ({ mark }: PsdExportLayer) => (mark ? { layerColor: mark } : {});
+
 /** Bits a channel a Photoshop file holds. */
 type PsdBits = 8 | 16 | 32;
 
@@ -226,6 +229,8 @@ export async function psdFile(
       if (layer.children) {
         written.push({
           name: layer.name,
+          ...marked(layer),
+          opened: !layer.folded,
           opacity: layer.opacity / 100,
           blendMode: blendToPsd(layer.blend),
           hidden: layer.hidden,
@@ -237,6 +242,7 @@ export async function psdFile(
         // Photoshop draws it from what is under it: no pixels of its own.
         written.push({
           name: layer.name,
+          ...marked(layer),
           opacity: layer.opacity / 100,
           blendMode: blendToPsd(layer.blend),
           hidden: layer.hidden,
@@ -263,6 +269,7 @@ export async function psdFile(
       }
       written.push({
         name: layer.name,
+        ...marked(layer),
         ...(id === undefined ? {} : { id }),
         ...boxOf(report),
         opacity: layer.opacity / 100,

@@ -1,7 +1,7 @@
 import {
   BOARD_TOOL,
   editStepProps,
-  moveStep,
+  moveLayers,
   type PhotoDocument,
   type Step,
   type StepGroup,
@@ -151,7 +151,12 @@ describe('a document of 30,000 layers', () => {
     await expectLinear((n) => {
       const id = open(n);
       return () => {
-        store().edit(id, (doc) => moveStep(doc, 1, doc.steps.length - 1));
+        store().edit(id, (doc) =>
+          moveLayers(doc, [doc.steps[1].id], {
+            at: 'over',
+            id: doc.steps.at(-1)?.id ?? '',
+          }),
+        );
         store().undo(id);
       };
     });

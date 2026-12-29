@@ -1,4 +1,4 @@
-import { groupSpan, type StepRow } from '@photo/doc';
+import { groupSpan, type Step, type StepRow } from '@photo/doc';
 import { soFarName } from '@photo/engine';
 import type { ImageAsset } from '../../../shared/lib/image';
 
@@ -84,7 +84,11 @@ export function rowThumbUrl(
 export function rowThumbs(
   photo: Photo,
   results: PhotoResults | undefined,
-): (row: StepRow) => string {
+): (
+  row:
+    | { kind: 'step'; step: Step; index: number }
+    | { kind: 'group'; end: number },
+) => string {
   // `reaching[i]`: the thumbnail of `inputAt(photo, results, i)`, which
   // is the closest step before with a result (its preview or not).
   const reaching: string[] = [photo.source.thumbUrl];

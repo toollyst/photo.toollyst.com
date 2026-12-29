@@ -68,6 +68,14 @@
   --orb-blend: source-over;
   --water-quiet: oklch(0.4 0.02 285);
   --water-strength: 1.15;
+  /* The colors a layer's row is marked with: the same in both themes. */
+  --layer-red: oklch(0.64 0.2 25);
+  --layer-orange: oklch(0.72 0.17 55);
+  --layer-yellow: oklch(0.82 0.16 90);
+  --layer-green: oklch(0.68 0.16 150);
+  --layer-blue: oklch(0.62 0.18 255);
+  --layer-violet: oklch(0.6 0.2 300);
+  --layer-gray: oklch(0.62 0.01 260);
   /* Type sizes with no T-shirt name (see @theme below). */
   --text-ui: 0.8125rem; /* 13 px: the studio's controls */
   --text-title: 1.0625rem; /* 17 px: a dialog's title */
@@ -185,6 +193,13 @@
   --color-mark-2: var(--mark-2);
   --color-mark-3: var(--mark-3);
   --color-mark-4: var(--mark-4);
+  --color-mark-red: var(--layer-red);
+  --color-mark-orange: var(--layer-orange);
+  --color-mark-yellow: var(--layer-yellow);
+  --color-mark-green: var(--layer-green);
+  --color-mark-blue: var(--layer-blue);
+  --color-mark-violet: var(--layer-violet);
+  --color-mark-gray: var(--layer-gray);
   --shadow-panel: var(--elevation-panel);
   --shadow-float: var(--elevation-float);
   --shadow-card: var(--elevation-card);
