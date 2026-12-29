@@ -542,7 +542,12 @@ export {
   walkLine,
   walkPath,
 } from './core/path-walk';
-export { PATTERNS, type PatternName } from './core/pattern';
+export { PATTERNS, type PatternName, patternTile } from './core/pattern';
+export {
+  LEAST_CELL,
+  patternTilingOf,
+  tilingRepeat,
+} from './core/pattern-tiling';
 export {
   normalizePenSamples,
   PEN_INPUTS,

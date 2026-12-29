@@ -114,8 +114,10 @@ export function patternFillProps(
       default: 5,
       // A tile of a few pixels on a 16384 px side (RT-180; was 0.5%).
       min: 0.01,
-      max: 100,
+      // Artwork of a banner, as wide as it was drawn.
+      max: 1000,
       sliderMin: 0.5,
+      sliderMax: 100,
       step: 0.1,
       unit: '%',
       slider: true,

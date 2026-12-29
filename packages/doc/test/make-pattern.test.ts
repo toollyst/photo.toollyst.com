@@ -9,7 +9,9 @@ import {
   groupSteps,
   jobsOf,
   makePattern,
+  patternSurround,
   patternsMade,
+  showPattern,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -199,5 +201,85 @@ describe('fillWithPattern', () => {
     const swatch = edit?.result as string;
     expect(fillWithPattern(made, [swatch], swatch)).toBeNull();
     expect(fillWithPattern(made, [star], 'missing')).toBeNull();
+  });
+});
+
+describe('changing a pattern where it repeats', () => {
+  /** The poster with its star made a pattern. */
+  function patterned() {
+    const { photo, star, square } = poster();
+    const edit = makePattern(photo, [star]);
+    return { photo: after(photo, edit), swatch: edit?.result ?? '', square };
+  }
+
+  it('shows its layer to work on, and hides it again', () => {
+    const { photo, swatch, square } = patterned();
+    const shown = after(
+      photo,
+      showPattern(photo, swatch, true, { kind: 'group', groupId: swatch }),
+    );
+    expect(shown.groups[swatch].enabled).toBe(true);
+    expect(shown.selection).toEqual({ kind: 'group', groupId: swatch });
+    expect(showPattern(shown, swatch, true)).toBeNull();
+    const done = after(
+      shown,
+      showPattern(shown, swatch, false, { kind: 'step', stepId: square }),
+    );
+    expect(done.groups[swatch].enabled).toBe(false);
+    expect(done.selection).toEqual({ kind: 'step', stepId: square });
+    expect(showPattern(photo, square, true)).toBeNull();
+  });
+
+  const FRAME = { width: 1000, height: 800 };
+  const bounds = { x: 330, y: 210, width: 60, height: 50 };
+  /** The corner of what is filled with it all round, in pixels. */
+  const cornerOf = (made: ReturnType<typeof patternSurround>) => {
+    const around = made.steps.find(
+      ({ values }) => values.fillStyle === 'pattern',
+    );
+    const values = around?.values ?? {};
+    const { x, y } = values.placement as { x: number; y: number };
+    return { x: x * FRAME.width, y: y * FRAME.height, values };
+  };
+
+  it('puts it all round, whole repeats from where it lies, and nothing else', () => {
+    const { photo, swatch } = patterned();
+    const made = patternSurround(photo, swatch, { bounds, frame: FRAME });
+    const { x, y, values } = cornerOf(made);
+    expect(values).toMatchObject({
+      fillPattern: 'art',
+      fillPatternArt: swatch,
+      fillPatternSize: 7.5,
+    });
+    expect([x <= 0, y <= 0]).toEqual([true, true]);
+    expect((330 - x) / 60).toBeCloseTo(6, 6);
+    expect((210 - y) / 50).toBeCloseTo(5, 6);
+    const own = groupSteps(made, swatch).map(({ id }) => id);
+    const shown = made.steps.filter(({ enabled }) => enabled);
+    expect(shown).toHaveLength(own.length + 2);
+    expect(shown.slice(2).map(({ id }) => id)).toEqual(own);
+    expect(made.groups[swatch].enabled).toBe(true);
+    // Another picture to look at: the photo is as it was.
+    expect(photo.groups[swatch].enabled).toBe(false);
+  });
+
+  it('goes by the room its fill leaves, in whole pixels of what is drawn', () => {
+    const { photo, swatch } = patterned();
+    const made = patternSurround(photo, swatch, {
+      bounds,
+      frame: FRAME,
+      laid: { fillPatternGapX: 50, fillPatternTile: 'brick-row' },
+      scale: 0.36,
+    });
+    const { x, y, values } = cornerOf(made);
+    expect(values).toMatchObject({
+      fillPatternGapX: 50,
+      fillPatternTile: 'brick-row',
+    });
+    // 90 px across is 32.4 there: 32, and its half gap goes with it.
+    const wide = 32 / 0.36;
+    expect((330 - 15 * (32 / 32.4) - x) / wide).toBeCloseTo(4, 6);
+    // Two rows a repeat, 100 px: 36 there.
+    expect((210 - y) / 100).toBeCloseTo(3, 6);
   });
 });

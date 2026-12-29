@@ -1,7 +1,16 @@
-import { getLayerSpec, layerKindOf } from '@photo/engine';
+import {
+  getLayerSpec,
+  LEAST_CELL,
+  layerKindOf,
+  patternTilingOf,
+  type Rect,
+  type Size,
+  tilingRepeat,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { type Edit, settle } from './edit';
+import { type Edit, settle, toolStep } from './edit';
 import { duplicate, groupIntoBoard } from './edits';
 import { BOARD_TOOL, groupSteps, isStepLocked } from './read';
 
@@ -201,3 +210,123 @@ export function fillWithPattern(
     result: [...set],
   };
 }
+
+/**
+ * A pattern's own layer shown, to be changed where it is, or hidden again,
+ * with `then` selected. One undo; null when it is no pattern, or is so
+ * already.
+ */
+export function showPattern(
+  photo: PhotoDocument,
+  id: string,
+  shown: boolean,
+  then: PhotoDocument['selection'] = photo.selection,
+): Edit | null {
+  const group = photo.groups[id];
+  if (!group?.board || group.enabled === shown) return null;
+  return {
+    label: shown ? 'Edit pattern' : 'Done with pattern',
+    steps: photo.steps,
+    groups: { ...photo.groups, [id]: { ...group, enabled: shown } },
+    selection: then,
+    result: undefined,
+  };
+}
+
+/** The values that say how a fill repeats its pattern. */
+const LAID = [
+  'fillPatternTile',
+  'fillPatternOffset',
+  'fillPatternGapX',
+  'fillPatternGapY',
+  'fillPatternBackground',
+] as const;
+
+/**
+ * The photo while its pattern `swatch` is changed: nothing but the pattern,
+ * over all of it, its own layer among the copies where it is (`bounds`,
+ * where that layer draws, in pixels of `frame`). `laid` repeats it as that
+ * layer's fill does; a plain grid when left out. Drawn at `scale` its
+ * repeat is whole pixels there, so the copies stay in line with it across
+ * the picture. Another picture to look at, no edit.
+ */
+export function patternSurround(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  swatch: string,
+  {
+    bounds,
+    frame,
+    laid = {},
+    scale = 1,
+  }: {
+    bounds: Rect;
+    frame: Size;
+    laid?: Readonly<Record<string, unknown>>;
+    scale?: number;
+  },
+): Pick<PhotoDocument, 'steps' | 'groups'> {
+  const own = new Set(groupSteps(photo, swatch).map(({ id }) => id));
+  const tiling = patternTilingOf(laid);
+  const repeat = tilingRepeat(tiling, bounds.width, bounds.height);
+  const whole = (side: number) => Math.max(1, Math.round(side * scale)) / scale;
+  const [width, height] = [whole(repeat.width), whole(repeat.height)];
+  // The artwork, in the middle of the first cell of a repeat.
+  const share = (gap: number) => Math.max(LEAST_CELL, 1 + gap) - 1;
+  const x =
+    bounds.x -
+    ((share(tiling.gapX) * bounds.width) / 2) * (width / repeat.width);
+  const y =
+    bounds.y -
+    ((share(tiling.gapY) * bounds.height) / 2) * (height / repeat.height);
+  const left = x - Math.max(0, Math.ceil(x / width)) * width;
+  const top = y - Math.max(0, Math.ceil(y / height)) * height;
+  const placement = {
+    x: left / frame.width,
+    y: top / frame.height,
+    width: 1 - left / frame.width,
+    height: 1 - top / frame.height,
+    rotation: 0,
+  };
+  const tool = getTool('layer:shape');
+  const over = (fill: Record<string, unknown>): Step[] =>
+    tool
+      ? [
+          toolStep(
+            tool,
+            { shape: 'rect', strokeWidth: 0, placement, ...fill },
+            [],
+          ),
+        ]
+      : [];
+  const ground = [
+    ...over({ fillStyle: 'solid', fill: '#ffffff' }),
+    ...over({
+      fillStyle: 'pattern',
+      fillPattern: 'art',
+      fillPatternArt: swatch,
+      fillPatternSize:
+        (100 * bounds.width) / Math.min(frame.width, frame.height),
+      ...Object.fromEntries(
+        LAID.flatMap((key) =>
+          laid[key] === undefined ? [] : [[key, laid[key]]],
+        ),
+      ),
+    }),
+  ];
+  const steps = photo.steps.map((step) =>
+    own.has(step.id) || isCanvasStep(step) ? step : { ...step, enabled: false },
+  );
+  const first = photo.steps.findIndex(({ id }) => own.has(id));
+  steps.splice(Math.max(0, first), 0, ...ground);
+  const group = photo.groups[swatch];
+  return {
+    steps,
+    groups: { ...photo.groups, [swatch]: { ...group, enabled: true } },
+  };
+}
+
+/** Whether a step says what the canvas is, not what is on it. */
+const isCanvasStep = ({ toolId }: Step) => {
+  const kind = layerKindOf(toolId);
+  return !!kind && getLayerSpec(kind)?.role === 'geometry';
+};

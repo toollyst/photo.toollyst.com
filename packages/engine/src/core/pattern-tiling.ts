@@ -34,7 +34,7 @@ export type TilingRepeat = {
 };
 
 /** The least a copy's cell may be, as a share of the artwork: overlap stops short of stacking. */
-const LEAST = 0.05;
+export const LEAST_CELL = 0.05;
 
 /**
  * Where artwork `w` × `h` goes in the repeat of a tiling: each copy's cell
@@ -47,8 +47,8 @@ export function tilingRepeat(
   w: number,
   h: number,
 ): TilingRepeat {
-  const cellW = w * Math.max(LEAST, 1 + tiling.gapX);
-  const cellH = h * Math.max(LEAST, 1 + tiling.gapY);
+  const cellW = w * Math.max(LEAST_CELL, 1 + tiling.gapX);
+  const cellH = h * Math.max(LEAST_CELL, 1 + tiling.gapY);
   // Bricks come round again after so many rows: 1/3 moves three times.
   const rows = Math.max(
     1,
