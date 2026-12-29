@@ -24,7 +24,12 @@ export type Camera = {
   r: Rotation;
   /** How its lens bends lines: a pixel `d` focal lengths from the middle is seen `1 + bend × d²` times further. */
   bend: number;
+  /** Where its lens looks: focal lengths right and down of the picture's middle (a lens never sits exactly there, a cropped shot far from it). */
+  aside: [number, number];
 };
+
+/** What of a camera says which pixel sees which ray. */
+type Lens = Pick<Camera, 'focal' | 'bend' | 'aside'>;
 
 type Size = { width: number; height: number };
 
@@ -115,10 +120,10 @@ export function rayOf(
   x: number,
   y: number,
   size: Size,
-  { focal, bend }: Pick<Camera, 'focal' | 'bend'>,
+  { focal, bend, aside }: Lens,
 ): Vector {
-  const a = x - size.width / 2;
-  const b = y - size.height / 2;
+  const a = x - size.width / 2 - aside[0] * focal;
+  const b = y - size.height / 2 - aside[1] * focal;
   const further = 1 + (bend * (a * a + b * b)) / (focal * focal);
   return unit([a * further, b * further, focal]);
 }
@@ -128,7 +133,7 @@ export function pixelOf(
   a: number,
   b: number,
   size: Size,
-  { focal, bend }: Pick<Camera, 'focal' | 'bend'>,
+  { focal, bend, aside }: Lens,
 ): [number, number] {
   let by = 1;
   if (bend) {
@@ -143,7 +148,10 @@ export function pixelOf(
     }
     by = seen > 0 ? d / seen : 1;
   }
-  return [a * by * focal + size.width / 2, b * by * focal + size.height / 2];
+  return [
+    (a * by + aside[0]) * focal + size.width / 2,
+    (b * by + aside[1]) * focal + size.height / 2,
+  ];
 }
 
 /** How camera j is turned from camera i by the homography of their pixels, both `focal`. */
@@ -189,7 +197,7 @@ function chained(
   focal: number,
 ): (Camera | null)[] {
   const out: (Camera | null)[] = new Array(count).fill(null);
-  out[0] = { focal, r: [1, 0, 0, 0, 1, 0, 0, 0, 1], bend: 0 };
+  out[0] = { focal, r: [1, 0, 0, 0, 1, 0, 0, 0, 1], bend: 0, aside: [0, 0] };
   const pairs = [...shared].sort((a, b) => b.inliers.length - a.inliers.length);
   for (;;) {
     const next = pairs.find(({ i, j }) => !!out[i] !== !!out[j]);
@@ -199,9 +207,20 @@ function chained(
     if (!turn) continue;
     const from = out[next.i];
     const to = out[next.j];
-    if (from) out[next.j] = { focal, r: multiplyH(turn, from.r), bend: 0 };
+    if (from)
+      out[next.j] = {
+        focal,
+        r: multiplyH(turn, from.r),
+        bend: 0,
+        aside: [0, 0],
+      };
     else if (to) {
-      out[next.i] = { focal, r: multiplyH(transpose(turn), to.r), bend: 0 };
+      out[next.i] = {
+        focal,
+        r: multiplyH(transpose(turn), to.r),
+        bend: 0,
+        aside: [0, 0],
+      };
     }
   }
 }
@@ -254,11 +273,12 @@ const nudged = (
   camera: Camera,
   by: ArrayLike<number>,
   at: number,
-  bend: number,
+  lens: readonly number[],
 ): Camera => ({
   r: multiplyH(rotationOf([by[at], by[at + 1], by[at + 2]]), camera.r),
   focal: camera.focal * Math.exp(by[at + 3]),
-  bend: camera.bend + bend,
+  bend: camera.bend + lens[0],
+  aside: [camera.aside[0] + lens[1], camera.aside[1] + lens[2]],
 });
 
 /** What is known of each camera: three angles and its focal length. */
@@ -267,6 +287,12 @@ const KNOWNS = 4;
 const SAME_LENS = 60;
 /** How strongly a lens is held to bending nothing: only what many points say moves it. */
 const STRAIGHT = 400;
+/** How strongly a lens is held to the picture's middle. */
+const MIDDLE = 200;
+/** What the lens all shots share is held to, by what is known of it: its bend, how far aside it looks. */
+const HELD = [STRAIGHT, MIDDLE, MIDDLE];
+const UNMOVED = [0, 0, 0];
+const lensOf = ({ bend, aside }: Camera) => [bend, ...aside];
 
 /** Moves every camera together until the shared points' rays agree (Levenberg–Marquardt). */
 function together(
@@ -275,26 +301,26 @@ function together(
   sizes: Size[],
 ): { cameras: Camera[]; error: number } {
   let cameras = start;
-  // Each camera's own, and last the bend of the lens they share.
+  // Each camera's own, and last the lens they share.
   const own = cameras.length * KNOWNS;
-  const n = own + 1;
+  const n = own + HELD.length;
   let e = errors(points, cameras, sizes);
-  const lens = (all: Camera[]) => {
+  const apart = (all: Camera[]) => {
     const mean =
       all.reduce((sum, { focal }) => sum + Math.log(focal), 0) / all.length;
     return all.map(({ focal }) => SAME_LENS * (Math.log(focal) - mean));
   };
   const costWith = (all: Camera[], found: Float64Array) =>
     costOf(found) +
-    lens(all).reduce((sum, v) => sum + v * v, 0) +
-    (STRAIGHT * all[0].bend) ** 2;
+    apart(all).reduce((sum, v) => sum + v * v, 0) +
+    lensOf(all[0]).reduce((sum, v, k) => sum + (HELD[k] * v) ** 2, 0);
   let cost = costWith(cameras, e);
   let damp = 1e-3;
   for (let round = 0; round < 60; round++) {
     const h = Array.from({ length: n }, () => new Array(n).fill(0));
     const g = new Array(n).fill(0);
     const small = 1e-6;
-    // Each point is seen by two cameras: its slopes by their eight knowns.
+    // Each point is seen by two cameras: its slopes by their knowns.
     points.forEach((point, k) => {
       const weight = weightOf(e, k);
       const columns: { at: number; slope: Vector }[] = [];
@@ -316,18 +342,17 @@ function together(
           const by = [0, 0, 0, 0];
           by[v] = small;
           column(which * KNOWNS + v, {
-            [which]: nudged(cameras[which], by, 0, 0),
+            [which]: nudged(cameras[which], by, 0, UNMOVED),
           });
         }
       }
-      const bent = (camera: Camera) => ({
-        ...camera,
-        bend: camera.bend + small,
-      });
-      column(own, {
-        [point.i]: bent(cameras[point.i]),
-        [point.j]: bent(cameras[point.j]),
-      });
+      for (let v = 0; v < HELD.length; v++) {
+        const by = HELD.map((_, k) => (k === v ? small : 0));
+        column(own + v, {
+          [point.i]: nudged(cameras[point.i], [0, 0, 0, 0], 0, by),
+          [point.j]: nudged(cameras[point.j], [0, 0, 0, 0], 0, by),
+        });
+      }
       for (const { at, slope } of columns) {
         g[at] -=
           weight *
@@ -339,13 +364,15 @@ function together(
         }
       }
     });
-    lens(cameras).forEach((off, k) => {
+    apart(cameras).forEach((off, k) => {
       const at = k * KNOWNS + 3;
       h[at][at] += SAME_LENS * SAME_LENS;
       g[at] -= SAME_LENS * off;
     });
-    h[own][own] += STRAIGHT * STRAIGHT;
-    g[own] -= STRAIGHT * STRAIGHT * cameras[0].bend;
+    lensOf(cameras[0]).forEach((v, k) => {
+      h[own + k][own + k] += HELD[k] * HELD[k];
+      g[own + k] -= HELD[k] * HELD[k] * v;
+    });
     // The first camera stays: the rest are as they stand to it.
     for (let v = 0; v < 3; v++) h[v][v] += 1e12;
     let better = false;
@@ -356,7 +383,7 @@ function together(
       const by = solve(m, g);
       if (by) {
         const next = cameras.map((camera, k) =>
-          nudged(camera, by, k * KNOWNS, by[own]),
+          nudged(camera, by, k * KNOWNS, by.slice(own)),
         );
         const found = errors(points, next, sizes);
         const now = costWith(next, found);

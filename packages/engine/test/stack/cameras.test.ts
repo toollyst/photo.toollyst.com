@@ -44,8 +44,15 @@ const looking = (yaw: number, pitch = 0, roll = 0): Rotation => {
   );
 };
 
-/** What two cameras share: a grid of `i`'s points where `j` sees them, `off` px wrong at most. */
-function sharedBy(rs: Rotation[], off: number, f = FOCAL): Shared[] {
+/** What two cameras share: a grid of `i`'s points where `j` sees them, `off` px wrong at most, their lens looking at `aside` pixels from the middle. */
+function sharedBy(
+  rs: Rotation[],
+  off: number,
+  f = FOCAL,
+  aside = [0, 0],
+): Shared[] {
+  const cx = SIZE.width / 2 + aside[0];
+  const cy = SIZE.height / 2 + aside[1];
   const out: Shared[] = [];
   for (let i = 0; i < rs.length; i++) {
     for (let j = i + 1; j < rs.length; j++) {
@@ -53,14 +60,10 @@ function sharedBy(rs: Rotation[], off: number, f = FOCAL): Shared[] {
       const matches: Match[] = [];
       for (let y = 20; y < SIZE.height; y += 40) {
         for (let x = 20; x < SIZE.width; x += 40) {
-          const [a, b, c] = turned(turn, [
-            x - SIZE.width / 2,
-            y - SIZE.height / 2,
-            f,
-          ]);
+          const [a, b, c] = turned(turn, [x - cx, y - cy, f]);
           if (c <= 0) continue;
-          const bx = (a / c) * f + SIZE.width / 2;
-          const by = (b / c) * f + SIZE.height / 2;
+          const bx = (a / c) * f + cx;
+          const by = (b / c) * f + cy;
           if (bx < 0 || by < 0 || bx > SIZE.width || by > SIZE.height) continue;
           matches.push({
             ax: x,
@@ -108,6 +111,23 @@ describe('the cameras of a panorama', () => {
     toFirst(found).forEach((r, k) => {
       expect(angle(r, want[k])).toBeLessThan(0.1);
     });
+  });
+
+  it('finds where a lens looks when it is not the middle, as in cropped shots', () => {
+    const rs = Array.from({ length: 12 }, (_, k) =>
+      looking(k * 30, 4 * Math.sin(k), 2 * Math.cos(k * 2)),
+    );
+    const { cameras, error } = camerasOf(
+      12,
+      sharedBy(rs, 0.2, FOCAL, [9, -14]),
+      rs.map(() => SIZE),
+      FOCAL,
+    );
+    const [{ aside, focal }] = cameras as Camera[];
+    expect(error).toBeLessThan(0.3);
+    expect(Math.abs(focal / FOCAL - 1)).toBeLessThan(0.005);
+    expect(Math.abs(aside[0] * focal - 9)).toBeLessThan(1);
+    expect(Math.abs(aside[1] * focal + 14)).toBeLessThan(1);
   });
 
   it('stands a sweep level that began tilted, its middle ahead', () => {

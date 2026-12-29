@@ -154,11 +154,15 @@ export function features(gray: Gray, max = 600): Feature[] {
   });
 }
 
-const distance = (a: Float32Array, b: Float32Array) => {
+/** How far apart two descriptions are, squared; once past `most`, only that they are. */
+const distance = (a: Float32Array, b: Float32Array, most: number) => {
   let sum = 0;
-  for (let k = 0; k < a.length; k++) {
-    const d = a[k] - b[k];
-    sum += d * d;
+  for (let k = 0; k < a.length; k += GRID) {
+    for (let j = k; j < k + GRID; j++) {
+      const d = a[j] - b[j];
+      sum += d * d;
+    }
+    if (sum > most) return sum;
   }
   return sum;
 };
@@ -168,7 +172,7 @@ function nearest(from: Feature, to: Feature[]) {
   let first = Number.POSITIVE_INFINITY;
   let second = Number.POSITIVE_INFINITY;
   for (let k = 0; k < to.length; k++) {
-    const d = distance(from.descriptor, to[k].descriptor);
+    const d = distance(from.descriptor, to[k].descriptor, second);
     if (d < first) {
       second = first;
       first = d;
@@ -189,12 +193,16 @@ export function matchFeatures(
 ): Match[] {
   const out: Match[] = [];
   const square = ratio * ratio;
+  const nearerTo = (other: Feature, than: Feature, by: number) =>
+    a.some(
+      (each) =>
+        each !== than && distance(each.descriptor, other.descriptor, by) < by,
+    );
   for (const feature of a) {
     const there = nearest(feature, b);
     if (there.best < 0 || there.first > square * there.second) continue;
-    const back = nearest(b[there.best], a);
-    if (a[back.best] !== feature) continue;
     const other = b[there.best];
+    if (nearerTo(other, feature, there.first)) continue;
     out.push({ ax: feature.x, ay: feature.y, bx: other.x, by: other.y });
   }
   return out;
