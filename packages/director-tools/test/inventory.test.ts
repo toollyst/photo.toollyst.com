@@ -141,7 +141,11 @@ const CAPABILITIES: {
   },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
-  { what: 'move up and down', tool: 'move', names: ['"up"', '"down"'] },
+  {
+    what: 'move up and down, or to a place',
+    tool: 'move',
+    names: ['"up"', '"down"', '"over"', '"under"', '"in"', 'of'],
+  },
   {
     what: 'put steps on one layer',
     tool: 'group_into_layer',
@@ -166,6 +170,7 @@ const CAPABILITIES: {
       '"duplicate"',
       '"ungroup"',
       '"rename"',
+      '"mark"',
       '"to_path"',
       '"on_path"',
       '"in_shape"',

@@ -154,6 +154,8 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   return {
     stepId: step.id,
     toolId: step.toolId,
+    ...(step.name ? { name: step.name } : {}),
+    ...(step.mark ? { mark: step.mark } : {}),
     ...(tool
       ? {
           summary: tool.summarize(valuesOf(tool, step), plainText),
@@ -200,6 +202,7 @@ const groupLine = (group: StepGroup): JsonObject => ({
   name: group.name,
   ...(group.enabled ? {} : { hidden: true }),
   ...(group.locked ? { locked: true } : {}),
+  ...(group.mark ? { mark: group.mark } : {}),
 });
 
 function describeRow(
@@ -395,9 +398,15 @@ function problemsOf(
   document: PhotoDocument,
   errors: Record<string, string> | undefined,
 ): JsonObject {
-  const failed = document.steps.flatMap((step) => {
+  const failed = document.steps.flatMap((step): JsonObject[] => {
     const error = errors?.[step.id];
-    return error ? [{ stepId: step.id, error }] : [];
+    if (!error) return [];
+    // A layer's own step has no line of its own: it is that layer.
+    return [
+      step.toolId === BOARD_TOOL && step.groupId
+        ? { layerId: step.groupId, error }
+        : { stepId: step.id, error },
+    ];
   });
   return failed.length ? { failed } : {};
 }
@@ -455,6 +464,9 @@ export function describeDiff(
             }
           : {}),
         ...(change.regrouped ? { in: step.groupId ?? null } : {}),
+        ...(change.said
+          ? { name: step.name ?? null, mark: step.mark ?? null }
+          : {}),
       };
     }),
   ];

@@ -20,9 +20,9 @@ import {
   groupIntoBoard,
   type LeftBehind,
   leftBehind,
-  moveGroup,
   moveIntoBoard,
-  moveStep,
+  moveLayers,
+  moveLayersBy,
   type PhotoDocument,
   removeGroup,
   removeStep,
@@ -393,7 +393,7 @@ export function changeTools(
       name: 'move',
       title: 'Move a layer up or down',
       description:
-        'Moves a step or a group one place up (drawn later, over what was above it) or down in the layers. A step on a layer moves within its layer or onto the next one, as when dragged. Canvas and export steps keep their place.',
+        'Moves a step or a layer one place up (drawn later, over the next one, whatever that is) or down; past the end of the layer it is in, out of it. over, under, in: right over or under the layer `of`, in the layer that one is in, or in it on top (as dragging it there). Canvas and export steps keep their place.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -401,17 +401,25 @@ export function changeTools(
           photoId: PhotoId,
           id: z.string().min(1).describe('stepId or groupId, from get_photo.'),
           direction: z
-            .enum(['up', 'down'])
+            .enum(['up', 'down', 'over', 'under', 'in'])
             .describe('Up: over the next one. Down: under the one below.'),
+          of: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('For over, under and in: that stepId or groupId.'),
         })
         .describe('What to move, and which way.'),
-      run: async ({ photoId, id, direction }, context) =>
+      run: async ({ photoId, id, direction, of }, context) =>
         edit(context, photoId, (photo) => {
-          const found = find(photo, id);
-          const by = direction === 'up' ? 1 : -1;
-          return found.kind === 'group'
-            ? moveGroup(photo, found.group.id, by)
-            : moveStep(photo, found.index, found.index + by);
+          find(photo, id);
+          if (direction === 'up' || direction === 'down') {
+            return moveLayersBy(photo, [id], direction === 'up' ? 1 : -1);
+          }
+          if (!of)
+            throw new Error(`Say which layer (of) it goes ${direction}.`);
+          find(photo, of);
+          return moveLayers(photo, [id], { at: direction, id: of });
         }),
     }),
     tool({

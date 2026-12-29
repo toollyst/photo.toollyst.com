@@ -524,8 +524,14 @@ describe('the rest of what a layer’s menu does', () => {
       action: 'rename',
       name: 'x',
     });
-    expect(onStep.result.isError).toBe(true);
-    expect(onStep.text).toContain('works on a layer');
+    // A thing among others is named too, not only a layer.
+    expect(onStep.data.edited).toMatchObject([{ name: 'x' }]);
+    const marked = await act({
+      id: copy.copyId,
+      action: 'mark',
+      name: 'pink',
+    });
+    expect(marked.result.isError).toBe(true);
   });
 
   test('merges layers, rasterizes one and stamps the photo into Pixels layers', async () => {
