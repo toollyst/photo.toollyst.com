@@ -11,7 +11,7 @@ import type {
   LayerScene,
   RenderContext,
 } from '../layers/define';
-import { isMaskable, layerSchema } from '../layers/define';
+import { isMaskable, layerSchema, type Shots } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
 import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
@@ -31,6 +31,7 @@ import {
   letGoOf,
   pin,
   reading,
+  restSource,
   retire,
   scheduleSweep,
   unpin,
@@ -393,8 +394,10 @@ async function drawnWith(
   under: ImageBitmap | null,
 ) {
   if (!work.live()) throw STALE;
-  const refs = step.enabled ? photoRefs(step.layers) : [];
+  const isApart = step.layers.every(({ kind }) => getLayerSpec(kind)?.oneByOne);
+  const refs = step.enabled && !isApart ? photoRefs(step.layers) : [];
   const others = new Map<string, ImageBitmap | null>();
+  const shots = isApart ? shotsFor(work.restoring) : null;
   try {
     try {
       for (const id of refs) {
@@ -428,14 +431,44 @@ async function drawnWith(
       maskSources(input.bitmap, step, work, scale),
       under,
       undefined,
-      looksOf(step, work, scale),
+      { ...looksOf(step, work, scale), ...(shots ? { shots } : {}) },
     );
   } finally {
     unpin([...others.values()]);
+    shots?.end();
   }
 }
 
-type Looks = Pick<RenderContext, 'scene' | 'uncropped' | 'beyond'>;
+/** A step's photos read while they are wanted (`Shots`); `end` lets go of those still held. */
+function shotsFor(through?: ReadonlySet<string>): Shots & { end: () => void } {
+  const held = new Map<string, ImageBitmap>();
+  const done = (id: string) => {
+    const bitmap = held.get(id);
+    if (!bitmap) return;
+    held.delete(id);
+    unpin([bitmap]);
+    // One made for this alone is written to the disk rather than kept.
+    const photo = photos.get(id);
+    if (photo?.drawn) restSource(photo);
+  };
+  return {
+    async take(id) {
+      const there = held.get(id);
+      if (there) return there;
+      const bitmap = await shownPixels(id, through);
+      if (!bitmap) return null;
+      pin([bitmap]);
+      held.set(id, bitmap);
+      return bitmap;
+    },
+    done,
+    end: () => {
+      for (const id of [...held.keys()]) done(id);
+    },
+  };
+}
+
+type Looks = Pick<RenderContext, 'scene' | 'uncropped' | 'beyond' | 'shots'>;
 
 /** The photo's own picture as `step` sees it on what it is drawn on (`scene`, `uncropped`, `beyond`); null when that may show something else. */
 function looksOf(step: StepJob, { scene }: Work, scale: number): Looks {

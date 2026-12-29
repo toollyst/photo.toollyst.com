@@ -1,3 +1,4 @@
+import { boxBlur } from '../core/box-blur';
 import { gaussianPyramid, type Layer, levelsFor } from './pyramid';
 
 /*
@@ -63,7 +64,7 @@ export const apply = (w: Warp, x: number, y: number): [number, number] => [
 ];
 
 /** `a` after `b`: x → a(b(x)). */
-const compose = (a: Warp, b: Warp): Warp => [
+export const compose = (a: Warp, b: Warp): Warp => [
   a[0] * b[0] + a[2] * b[1],
   a[1] * b[0] + a[3] * b[1],
   a[0] * b[2] + a[2] * b[3],
@@ -72,7 +73,8 @@ const compose = (a: Warp, b: Warp): Warp => [
   a[1] * b[4] + a[3] * b[5] + a[5],
 ];
 
-function invert(w: Warp): Warp {
+/** The way back: from the moving picture's pixels to the reference's. */
+export function invertWarp(w: Warp): Warp {
   const det = w[0] * w[3] - w[1] * w[2];
   const a = w[3] / det;
   const b = -w[1] / det;
@@ -145,7 +147,7 @@ function refine(
     const d: Warp = translationOnly
       ? [1, 0, 0, 1, delta[0], delta[1]]
       : [1 + delta[0], delta[1], delta[2], 1 + delta[3], delta[4], delta[5]];
-    warp = compose(warp, invert(d));
+    warp = compose(warp, invertWarp(d));
     if (delta.every((v) => Math.abs(v) < 1e-4)) break;
   }
   return warp;
@@ -156,21 +158,22 @@ function refine(
  * in the moving picture (both gray, `width` × `height`): coarse to fine, a
  * shift first, then the full affine.
  */
-export function alignAffine(
+export const alignAffine = (
   reference: Float32Array,
   moving: Float32Array,
   width: number,
   height: number,
-): Warp {
-  const levels = levelsFor(width, height, 24);
-  const one = (gray: Float32Array): Layer => ({
-    width,
-    height,
-    channels: 1,
-    data: edgesOf(gray, width, height),
-  });
-  const refs = gaussianPyramid(one(reference), levels);
-  const moves = gaussianPyramid(one(moving), levels);
+): Warp =>
+  aligned(
+    { width, height, channels: 1, data: edgesOf(reference, width, height) },
+    { width, height, channels: 1, data: edgesOf(moving, width, height) },
+  );
+
+/** `alignAffine` of what the shots are told by: their edges, or their light. */
+function aligned(reference: Layer, moving: Layer): Warp {
+  const levels = levelsFor(reference.width, reference.height, 24);
+  const refs = gaussianPyramid(reference, levels);
+  const moves = gaussianPyramid(moving, levels);
   let warp: Warp = IDENTITY;
   for (let level = levels - 1; level >= 0; level--) {
     if (level < levels - 1) {
@@ -267,4 +270,94 @@ export function warpLayer(
     covered,
   );
   return { image: { ...image, data: out }, covered };
+}
+
+/** What shots of a run are told by, to line them up: `edges` when their exposure differs, `light` when their focus may. */
+export type LinedUpBy = 'edges' | 'light';
+
+/** How far light is smoothed before shots are lined up by it: past it, focus changes nothing. */
+const SOFT = 5;
+
+/**
+ * A shot's broad light over its mean and spread: where a shot is in focus
+ * its edges are elsewhere than in the next, but its light is not.
+ */
+function lightOf(gray: Float32Array, width: number, height: number) {
+  const out = gray.slice();
+  boxBlur(out, width, height, SOFT, 1);
+  let sum = 0;
+  let squares = 0;
+  for (const v of out) {
+    sum += v;
+    squares += v * v;
+  }
+  const mean = sum / out.length;
+  const spread = Math.sqrt(Math.max(1e-12, squares / out.length - mean * mean));
+  for (let p = 0; p < out.length; p++) out[p] = (out[p] - mean) / spread;
+  return out;
+}
+
+/** How unlike two shots are with `warp` between them, over what both show; more than anything when they share too little. */
+function unlike(reference: Layer, moving: Layer, warp: Warp): number {
+  const { width, height, data } = reference;
+  let sum = 0;
+  let count = 0;
+  for (let y = 1; y < height - 1; y += 2) {
+    for (let x = 1; x < width - 1; x += 2) {
+      const value = sample(moving, ...apply(warp, x, y));
+      if (Number.isNaN(value)) continue;
+      // Past a strong edge, stronger says no more: one pole must not decide.
+      sum += Math.abs(Math.min(4, value) - Math.min(4, data[y * width + x]));
+      count++;
+    }
+  }
+  const all = ((width - 2) * (height - 2)) / 4;
+  return count > all / 3 ? sum / count : Number.POSITIVE_INFINITY;
+}
+
+/** Two shots one after another of one scene differ in size by no more than this: a lens breathes, nobody walks. */
+const BREATH = 0.06;
+
+/** Lined up, two shots are this much less unlike, or they lay right already: light that moves alone gains less. */
+const CLEARLY = 0.85;
+
+const isLikely = ([a, b, c, d]: Warp) =>
+  Math.abs(Math.hypot(a, b) - 1) < BREATH &&
+  Math.abs(Math.hypot(c, d) - 1) < BREATH &&
+  Math.abs(a * c + b * d) < BREATH;
+
+/**
+ * How each of a run of shots (gray, `width` × `height`) lies to shot
+ * `reference`: where its pixels are in that shot. Each is lined up with the
+ * one beside it in the run, the most like it (its exposure, its focus),
+ * and through those with the reference; where that makes two shots no more
+ * alike than they were, they are taken as they are.
+ */
+export function lineUp(
+  grays: Float32Array[],
+  reference: number,
+  width: number,
+  height: number,
+  by: LinedUpBy = 'edges',
+): Warp[] {
+  const out: Warp[] = grays.map(() => IDENTITY);
+  const told = grays.map(
+    (gray): Layer => ({
+      width,
+      height,
+      channels: 1,
+      data: (by === 'edges' ? edgesOf : lightOf)(gray, width, height),
+    }),
+  );
+  const step = (k: number, beside: number) => {
+    const found = aligned(told[beside], told[k]);
+    const isBetter =
+      isLikely(found) &&
+      unlike(told[beside], told[k], found) <
+        unlike(told[beside], told[k], IDENTITY) * CLEARLY;
+    out[k] = isBetter ? compose(found, out[beside]) : out[beside];
+  };
+  for (let k = reference - 1; k >= 0; k--) step(k, k + 1);
+  for (let k = reference + 1; k < grays.length; k++) step(k, k - 1);
+  return out;
 }

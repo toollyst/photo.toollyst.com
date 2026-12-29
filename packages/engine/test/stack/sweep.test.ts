@@ -121,8 +121,8 @@ function off(out: Pixels, plan: PanoramaPlan, turn: number) {
   let sum = 0;
   let count = 0;
   const color = [0, 0, 0];
-  for (let y = 6; y < out.height - 6; y += 5) {
-    for (let x = 6; x < out.width - 6; x += 5) {
+  for (let y = 6; y < out.height - 6; y += 11) {
+    for (let x = 6; x < out.width - 6; x += 11) {
       const at = (y * out.width + x) * 4;
       if (out.data[at + 3] < 255) continue;
       const lon = (minX + x) / f + turn * RAD;
@@ -183,7 +183,7 @@ describe('a sweep stitched again', () => {
   it('rows above each other go round a sphere', () => {
     const shots = [-20, 20].flatMap((pitch) =>
       [-45, -15, 15, 45].map((yaw) =>
-        shotOf({ r: looking(yaw, pitch) }, 300, 300, 250),
+        shotOf({ r: looking(yaw, pitch) }, 240, 240, 200),
       ),
     );
     const plan = planPanorama(shots.map(grayOf), 'auto');

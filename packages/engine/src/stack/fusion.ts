@@ -28,11 +28,10 @@ export type Fusion = {
   width: number;
   height: number;
   count: number;
-  /** Shot `k` in hand; asked for one after another, twice. */
-  shot: (k: number) => FusionShot;
-  /** After each shot gone through, of `2 × count`: throws to stop. */
-  onShot?: (done: number) => void;
 };
+
+/** Which shot is wanted next, given as it is asked for: whoever goes through it reads them, and may stop between two. */
+export type Fusing = Generator<number, Float32Array, FusionShot>;
 
 /** `shot`'s gray (Rec. 601), 0–1. */
 function grayOf(shot: FusionShot, count: number, out: Float32Array) {
@@ -114,9 +113,12 @@ function weigh(
   }
 }
 
-/** The shots as one picture: red, green, blue floats 0–1 (or as far past it as they go). */
-export function fuse(fusion: Fusion): Float32Array {
-  const { width, height, count, shot, onShot } = fusion;
+/**
+ * The shots as one picture: red, green, blue floats 0–1 (or as far past it
+ * as they go). Asks for each shot twice, one after another.
+ */
+export function* fusing(fusion: Fusion): Fusing {
+  const { width, height, count } = fusion;
   const pixels = width * height;
   const levels = levelsFor(width, height);
   const total = new Float32Array(pixels);
@@ -125,7 +127,7 @@ export function fuse(fusion: Fusion): Float32Array {
   let least = 0;
   let most = 1;
   for (let k = 0; k < count; k++) {
-    const held = shot(k);
+    const held = yield k;
     weigh(fusion, held, gray, weight);
     for (let p = 0; p < pixels; p++) total[p] += weight[p];
     if (!(held.data instanceof Uint8ClampedArray)) {
@@ -137,7 +139,6 @@ export function fuse(fusion: Fusion): Float32Array {
         }
       }
     }
-    onShot?.(k + 1);
   }
   const sizes = [{ width, height }];
   for (let l = 1; l < levels; l++) {
@@ -148,7 +149,13 @@ export function fuse(fusion: Fusion): Float32Array {
     (size) => new Float32Array(size.width * size.height * 3),
   );
   for (let k = 0; k < count; k++) {
-    const { data, channels, white } = weighed(fusion, k, gray, weight, total);
+    const { data, channels, white } = weighed(
+      fusion,
+      yield k,
+      gray,
+      weight,
+      total,
+    );
     // A weight for every level, then each color's detail by them.
     const shares = [weight];
     for (let l = 1; l < levels; l++) {
@@ -205,20 +212,18 @@ export function fuse(fusion: Fusion): Float32Array {
         now = next;
       }
     }
-    onShot?.(count + k + 1);
   }
   return collapsed(sum, sizes, least, most);
 }
 
-/** Shot `k` in hand again, `weight` its share of each pixel: they add up to one. */
+/** `held`, and in `weight` its share of each pixel: they add up to one. */
 function weighed(
   fusion: Fusion,
-  k: number,
+  held: FusionShot,
   gray: Float32Array,
   weight: Float32Array,
   total: Float32Array,
 ): FusionShot {
-  const held = fusion.shot(k);
   weigh(fusion, held, gray, weight);
   for (let p = 0; p < weight.length; p++) {
     weight[p] = total[p] > 0 ? weight[p] / total[p] : 1 / fusion.count;
@@ -260,4 +265,52 @@ function collapsed(
     out[i] = Math.max(least, Math.min(most, out[i]));
   }
   return out;
+}
+
+/** `fusing` with every shot at hand. */
+export function fuse(
+  fusion: Fusion,
+  shot: (k: number) => FusionShot,
+): Float32Array {
+  const work = fusing(fusion);
+  let next = work.next();
+  while (!next.done) next = work.next(shot(next.value));
+  return next.value;
+}
+
+/**
+ * What a shot hasn't got (`covered` 0) filled in its pixels (one number
+ * each) from beside it, along its rows and then from the rows by them: a
+ * pyramid reads round every place, and nothing there would come in from
+ * the sides as dark.
+ */
+export function fillSides(
+  pixels: Uint32Array,
+  covered: ArrayLike<number>,
+  width: number,
+  height: number,
+) {
+  let from = -1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let first = -1;
+    let last = -1;
+    for (let x = 0; x < width; x++) {
+      if (!covered[row + x]) continue;
+      if (first < 0) first = x;
+      last = x;
+    }
+    if (first < 0) continue;
+    pixels.fill(pixels[row + first], row, row + first);
+    pixels.fill(pixels[row + last], row + last + 1, row + width);
+    // The rows above the first with any are its.
+    for (let above = from + 1; above < y; above++) {
+      pixels.copyWithin(above * width, row, row + width);
+    }
+    from = y;
+  }
+  if (from < 0) return;
+  for (let y = from + 1; y < height; y++) {
+    pixels.copyWithin(y * width, from * width, (from + 1) * width);
+  }
 }

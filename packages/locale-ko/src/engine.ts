@@ -1683,6 +1683,7 @@ export const engine: Messages = {
   'The reference photo can’t be found.': '기준 사진을 찾을 수 없습니다.',
   'The photo these strokes were copied from can’t be found.':
     '이 획을 복사해 온 사진을 찾을 수 없습니다.',
+  'A photo to merge is gone.': '합칠 사진이 없어졌습니다.',
   'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.':
     '겹치는 부분이 적어 사진을 이어 붙일 수 없습니다. 장면이 3분의 1쯤 겹치는 사진을 고르세요.',
   'This pattern has no picture.': '이 패턴에 넣은 그림이 없습니다.',
@@ -2533,9 +2534,18 @@ export const engine: Messages = {
   'Crops off the clear edges the shots leave.':
     '사진들이 남기는 빈 가장자리를 잘라 냅니다.',
   Cylindrical: '원통형',
+  'Tilts the horizon, which is made level by itself.':
+    '수평을 기울입니다. 수평은 스스로 맞춥니다.',
+  'Remove ghosts': '움직인 것 지우기',
+  'HDR: what moved between the shots shows once, as it is in this photo.':
+    'HDR: 찍는 사이 움직인 것은 이 사진의 모습으로 한 번만 보입니다.',
+  'Show what is removed': '지운 자리 보기',
+  'Red where only this photo shows, to look at while choosing.':
+    '이 사진만 보이는 곳을 빨갛게 보입니다. 고르는 동안 보는 것입니다.',
+  Spherical: '구면형',
   Reposition: '위치 변경',
-  'Perspective keeps straight lines straight, for a few shots. Cylindrical wraps a wide sweep so its ends don’t stretch. Reposition only moves the shots. Auto picks perspective unless the sweep is too wide for it.':
-    '원근은 곧은 선을 곧게 지켜 몇 장을 이을 때 좋습니다. 원통형은 넓게 돌려 찍은 사진의 끝이 늘어나지 않게 감쌉니다. 위치 변경은 사진을 옮기기만 합니다. 자동은 너무 넓지 않으면 원근을 고릅니다.',
+  'Perspective keeps straight lines straight, for a few shots. Cylindrical wraps a wide sweep so its ends don’t stretch, spherical rows of shots above each other. Reposition only moves the shots. Auto picks by how far they reach.':
+    '원근은 직선을 그대로 두어 사진 몇 장에 맞습니다. 원통형은 넓게 돌려 찍은 사진의 양 끝이 늘어나지 않게 감고, 구면형은 위아래로 여러 줄 찍은 사진에 맞습니다. 위치 변경은 사진을 옮기기만 합니다. 자동은 얼마나 넓은지 보고 고릅니다.',
   'Finding where the photos meet…': '사진이 만나는 곳을 찾는 중…',
   'Stitching…': '잇는 중…',
   Trim: '재단',

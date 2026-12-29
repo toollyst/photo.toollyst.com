@@ -22,6 +22,7 @@ import {
   planPanorama,
   scalePlan,
   stitch,
+  tilted,
 } from '../../stack/panorama';
 import {
   boundaryWarpSpilled,
@@ -155,7 +156,7 @@ export async function panoramaTiles(
       'These photos don’t overlap enough to stitch. Pick shots that share about a third of the scene.',
     );
   }
-  const full = scalePlan(plan, 1 / small);
+  const full = tilted(scalePlan(plan, 1 / small), props.turn);
   const warp = props.boundaryWarp / 100;
   // Its own size, never shrunk; past the memory budget, a band at a time
   // on the disk's scratch, and said so before any shot is read at full

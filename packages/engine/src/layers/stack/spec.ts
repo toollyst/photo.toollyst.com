@@ -1,6 +1,9 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
+/** The most shots merged with one: no more than a phone's burst or a deep focus stack holds. */
+export const MOST_SHOTS = 199;
+
 export const stack = defineLayer({
   kind: 'stack',
   label: 'Merge photos',
@@ -8,12 +11,13 @@ export const stack = defineLayer({
     'Merges this photo with other shots of the same scene, lined up first: HDR from a bracket of exposures, focus stacking, or a stack that clears passers-by (median), smooths noise or makes a long exposure (mean), or keeps the lights (lighten) or the shadows (darken).',
   role: 'pixel',
   heavy: true,
+  oneByOne: true,
   props: {
     photos: prop.photos({
       label: 'Other shots',
       hint: 'This photo is the reference the others line up to. Pick the other open shots of the same scene.',
       default: [],
-      max: 15,
+      max: MOST_SHOTS,
     }),
     mode: prop.select({
       label: 'Merge',
@@ -31,6 +35,22 @@ export const stack = defineLayer({
       label: 'Align',
       hint: 'Lines the shots up first, for photos taken by hand.',
       default: true,
+    }),
+    ghosts: prop.select({
+      label: 'Remove ghosts',
+      hint: 'HDR: what moved between the shots shows once, as it is in this photo.',
+      default: 'off',
+      options: [
+        { value: 'off', label: 'Off' },
+        { value: 'low', label: 'Low' },
+        { value: 'medium', label: 'Medium' },
+        { value: 'high', label: 'High' },
+      ],
+    }),
+    showGhosts: prop.boolean({
+      label: 'Show what is removed',
+      hint: 'Red where only this photo shows, to look at while choosing.',
+      default: false,
     }),
   },
 });

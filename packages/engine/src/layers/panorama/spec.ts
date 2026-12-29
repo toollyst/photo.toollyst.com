@@ -8,12 +8,13 @@ export const panorama = defineLayer({
     'Stitches this photo and other overlapping shots into one wide picture: finds where they meet, lines them up, blends the seams and evens out their exposure.',
   role: 'geometry',
   heavy: true,
+  oneByOne: true,
   props: {
     photos: prop.photos({
       label: 'Other shots',
       hint: 'This photo is the reference the others line up to. Pick the other open shots of the same scene.',
       default: [],
-      max: 9,
+      max: 199,
     }),
     layout: prop.select({
       label: 'Layout',
@@ -22,9 +23,19 @@ export const panorama = defineLayer({
         { value: 'auto', label: 'Auto' },
         { value: 'perspective', label: 'Perspective' },
         { value: 'cylindrical', label: 'Cylindrical' },
+        { value: 'spherical', label: 'Spherical' },
         { value: 'reposition', label: 'Reposition' },
       ],
-      hint: 'Perspective keeps straight lines straight, for a few shots. Cylindrical wraps a wide sweep so its ends don’t stretch. Reposition only moves the shots. Auto picks perspective unless the sweep is too wide for it.',
+      hint: 'Perspective keeps straight lines straight, for a few shots. Cylindrical wraps a wide sweep so its ends don’t stretch, spherical rows of shots above each other. Reposition only moves the shots. Auto picks by how far they reach.',
+    }),
+    turn: prop.number({
+      label: 'Straighten',
+      hint: 'Tilts the horizon, which is made level by itself.',
+      unit: '°',
+      min: -45,
+      max: 45,
+      step: 0.1,
+      default: 0,
     }),
     blend: prop.boolean({
       label: 'Blend images together',

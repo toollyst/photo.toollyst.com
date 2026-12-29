@@ -153,6 +153,11 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * function when only some of its values do (a blur by depth).
    */
   heavy?: boolean | ((props: Record<string, unknown>) => boolean);
+  /**
+   * It goes through its photos a few at a time (`RenderContext.shots`), so
+   * none is read before it asks: a hundred take no more memory than a few.
+   */
+  oneByOne?: boolean;
 
   /*
    * Capabilities: what the kind can do beyond drawing, said here once
@@ -299,6 +304,14 @@ export type PdfSettings = {
   ppi?: number;
 };
 
+/** Other photos read only while they are wanted. */
+export type Shots = {
+  /** Reads a photo's latest result and holds it till `done`; null when it isn't open. */
+  take: (photoId: string) => Promise<ImageBitmap | null>;
+  /** It is not wanted for now. */
+  done: (photoId: string) => void;
+};
+
 export type RenderContext = {
   /** Set by `output` layers. The last one wins. */
   output: OutputSettings | null;
@@ -316,6 +329,8 @@ export type RenderContext = {
    * it has no steps yet. Draw it right away: it may be replaced after an await.
    */
   photo: (photoId: string) => ImageBitmap | null;
+  /** The photos of a layer that goes through them a few at a time (`oneByOne`); left out for the others. */
+  shots?: Shots;
   /**
    * Where another photo's own picture lies on that result: places (0–1) on
    * the one to places on the other, and how large that is. Null when only

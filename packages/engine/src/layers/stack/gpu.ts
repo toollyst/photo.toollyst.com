@@ -16,7 +16,7 @@ import { sizedPicture } from '../../render/gpu/resample-filter';
 import { planeOfPicture } from '../../render/gpu/tiles';
 import { memoryBudget } from '../../render/memory-budget';
 import { scratchFree, spilling } from '../../render/spill-work';
-import { alignAffine, IDENTITY, type Warp } from '../../stack/align';
+import { IDENTITY, lineUp, type Warp } from '../../stack/align';
 import { stackWork } from '../../stack/budget';
 import { ALIGN_SIDE, scaled } from './align-size';
 import { type GpuShot, mergeOn } from './merge-gpu';
@@ -25,10 +25,11 @@ import type { stack } from './spec';
 /*
  * Worker only. Stacking photos on the GPU engine (`render.ts`): each photo
  * at this photo's size as the 8-bit layer's canvas draws it (Photoshop's
- * bicubic), lined up by an affine warp found on small copies on the CPU
- * (`stack/align.ts`), then lined up and merged on the GPU (`merge-gpu.ts`:
+ * bicubic), lined up by affine warps found on small copies on the CPU
+ * (`stack/align.ts`'s `lineUp`), then lined up and merged on the GPU (`merge-gpu.ts`:
  * exposure fusion, focus stacking, median, mean, lighten, darken), in
- * floats, light past white kept. At this photo's size (one texture holds
+ * floats, light past white kept (what moved between exposures is not taken
+ * out here yet: E-05). At this photo's size (one texture holds
  * it, and so each photo sized to it); what the merge holds meanwhile is
  * weighed against the engine's memory budget first (`stack/budget.ts`):
  * within it, whole on the GPU; past it, a band at a time with the rest on
@@ -81,19 +82,29 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
   const small = Math.min(1, ALIGN_SIDE / Math.max(width, height));
   const sw = Math.max(8, Math.round(width * small));
   const sh = Math.max(8, Math.round(height * small));
-  const reference = props.align ? await grayAt(device, input, sw, sh) : null;
-  /** The warp that lines `other` up with this photo, found on small copies (none: as it is). */
-  const warpOf = async (other: Picture): Promise<Warp | null> => {
-    if (!reference) return null;
-    const warp = alignAffine(
-      reference,
-      await grayAt(device, other, sw, sh),
+  const warps: (Warp | null)[] = others.map(() => null);
+  if (props.align) {
+    const grays: Float32Array[] = [];
+    for (const shot of [input, ...others]) {
+      grays.push(await grayAt(device, shot, sw, sh));
+    }
+    // As the 8-bit layer goes from shot to shot (`render.ts`).
+    const mean = grays.map((gray) => gray.reduce((sum, v) => sum + v, 0));
+    const order = grays.map((_, k) => k);
+    if (mode === 'hdr') order.sort((a, b) => mean[a] - mean[b]);
+    lineUp(
+      order.map((k) => grays[k]),
+      order.indexOf(0),
       sw,
       sh,
-    );
-    // Found on copies of the same size, so it scales up whole.
-    return warp === IDENTITY ? null : scaled(warp, width / sw);
-  };
+      mode === 'hdr' ? 'edges' : 'light',
+    ).forEach((warp, n) => {
+      // Found on copies of the same size, so it scales up whole.
+      if (order[n] && warp !== IDENTITY) {
+        warps[order[n] - 1] = scaled(warp, width / sw);
+      }
+    });
+  }
   const output = newPicture(device, width, height);
   try {
     if (spill) {
@@ -103,7 +114,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
         const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
         const planes: Grid[] = [];
         try {
-          for (const other of others) {
+          for (const [k, other] of others.entries()) {
             // A shot of another size is sized in parts, into the pool.
             let image = gridOfPicture(other);
             if (other.width !== width || other.height !== height) {
@@ -114,7 +125,7 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
               );
               planes.push(image);
             }
-            shots.push({ image, warp: await warpOf(other) });
+            shots.push({ image, warp: warps[k] });
           }
           await mergeOn(rows, shots, mode, gridOfPicture(output));
         } finally {
@@ -126,10 +137,10 @@ export const gpuStack: GpuRenderer<typeof stack.props> = async (
     const sized: Picture[] = [];
     try {
       const shots: GpuShot[] = [{ image: gridOfPicture(input), warp: null }];
-      for (const other of others) {
+      for (const [k, other] of others.entries()) {
         const image = sizedPicture(device, other, width, height);
         if (image !== other) sized.push(image);
-        shots.push({ image: gridOfPicture(image), warp: await warpOf(other) });
+        shots.push({ image: gridOfPicture(image), warp: warps[k] });
       }
       await mergeOn(rowsInMemory(device), shots, mode, gridOfPicture(output));
     } finally {

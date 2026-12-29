@@ -372,6 +372,18 @@ export function trim() {
 const isStep = (entry: { bitmap: ImageBitmap | null }): entry is Entry =>
   'report' in entry;
 
+/** A photo's source let go of now, once it is on the scratch; kept without one, or while something reads it. */
+export function restSource(photo: PhotoState) {
+  const { source } = photo;
+  if (!source) return;
+  photo.sourceSpill ??= spill(source);
+  void photo.sourceSpill?.name.then((name) => {
+    if (!name || photo.source !== source || pins.has(source)) return;
+    photo.source = null;
+    retire([source]);
+  });
+}
+
 /**
  * A photo's source and steps written to the scratch as it is let go, each
  * picture once (a step that passed its input through shares its pixels)

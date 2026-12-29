@@ -116,23 +116,31 @@ function union(a: Box | null, b: Box | null): Box | null {
   };
 }
 
+/** A shot read a part at a time: RGBA, row by row. */
+export type ShotSource = {
+  width: number;
+  height: number;
+  read: (box: Box) => Promise<ArrayLike<number>> | ArrayLike<number>;
+};
+
 /**
- * Runs `kernel` on the parts `boxes` of `planes` (RGBA; null: none),
- * each a `ShotPart` that notes what the kernel asks of it past it. When
- * it asked for a pixel outside a part, the parts are read again to hold
- * that too and it runs again: what it writes is the same either way.
+ * Runs `kernel` on the parts `boxes` of `shots` (null: none), each a
+ * `ShotPart` that notes what the kernel asks of it past it; `done` with
+ * what was read. When it asked for a pixel outside a part, the parts are
+ * read again to hold that too and it runs again: what it writes is the
+ * same either way.
  */
-export async function onShots(
-  pool: SpillPool,
-  planes: Plane[],
+export async function onParts(
+  shots: ShotSource[],
   boxes: (Box | null)[],
   kernel: (parts: ShotPart[]) => void,
+  done: (data: ArrayLike<number>[]) => void = () => {},
 ) {
   let asked = boxes;
   for (let round = 0; ; round++) {
     const parts: ShotPart[] = [];
     try {
-      for (const [k, plane] of planes.entries()) {
+      for (const [k, plane] of shots.entries()) {
         const box = asked[k];
         parts.push({
           data: box ? await plane.read(box) : new Float32Array(0),
@@ -147,7 +155,7 @@ export async function onShots(
       }
       kernel(parts);
     } finally {
-      pool.done(...parts.map((part) => part.data as Values));
+      done(parts.map((part) => part.data));
     }
     if (!parts.some((part) => part.seen?.out)) return;
     if (round > 1) throw new Error('A part of a shot moved while it was read.');
@@ -165,15 +173,23 @@ export async function onShots(
   }
 }
 
+/** `onParts` of planes of `pool`'s. */
+export const onShots = (
+  pool: SpillPool,
+  planes: Plane[],
+  boxes: (Box | null)[],
+  kernel: (parts: ShotPart[]) => void,
+) => onParts(planes, boxes, kernel, (data) => pool.done(...(data as Values[])));
+
 /**
  * The part of each placed shot the output pixels on `box`'s edge (as
  * `pixel` places them) read, and two pixels round: a part of a
  * perspective or cylindrical panorama reads no further than its edge does
  * (`onShots` reads more when it does).
  */
-function shotBoxes(
+export function shotBoxes(
   layout: StitchLayout,
-  shots: Plane[],
+  shots: Pick<ShotSource, 'width' | 'height'>[],
   box: Box,
   pixel: (x: number, y: number) => [number, number],
 ): (Box | null)[] {

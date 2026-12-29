@@ -5,6 +5,7 @@ import {
   camerasOf,
   pixelOf,
   rayOf,
+  rotationOf,
   type Shared,
   turned,
 } from './cameras';
@@ -289,6 +290,32 @@ export function scalePlan(plan: PanoramaPlan, factor: number): PanoramaPlan {
       ...(h ? { h: multiplyH(k, multiplyH(h, back)) } : {}),
       ...(camera
         ? { camera: { ...camera, focal: camera.focal * factor } }
+        : {}),
+    })),
+  };
+}
+
+/** A plan with its horizon turned by `degrees`, clockwise. */
+export function tilted(plan: PanoramaPlan, degrees: number): PanoramaPlan {
+  if (!degrees) return plan;
+  const angle = (degrees * Math.PI) / 180;
+  const back = rotationOf([0, 0, -angle]);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return {
+    ...plan,
+    placed: plan.placed.map((placed) => ({
+      ...placed,
+      ...(placed.camera
+        ? {
+            camera: {
+              ...placed.camera,
+              r: multiplyH(placed.camera.r, back),
+            },
+          }
+        : {}),
+      ...(placed.h
+        ? { h: multiplyH([c, -s, 0, s, c, 0, 0, 0, 1], placed.h) }
         : {}),
     })),
   };
