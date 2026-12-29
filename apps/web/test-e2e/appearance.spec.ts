@@ -107,7 +107,7 @@ test('a line and a gradient are added, set, hidden, copied and taken away', asyn
   page,
 }) => {
   const id = await withBox(page, { fill: '#223344' });
-  await look(page).locator('[data-add="stroke"]').click();
+  await look(page).locator('[data-add-look="stroke"]').click();
   await expect.poll(() => rows(page)).toEqual(['own', 'stroke']);
   const width = look(page).getByRole('spinbutton', { name: 'Outline width' });
   await width.fill('40');
@@ -121,7 +121,7 @@ test('a line and a gradient are added, set, hidden, copied and taken away', asyn
   expect(outside).toEqual([255, 255, 255]);
   expect(inside).toEqual([0x22, 0x33, 0x44]);
 
-  await look(page).locator('[data-add="fill"]').click();
+  await look(page).locator('[data-add-look="fill"]').click();
   await look(page).getByRole('button', { name: 'Linear gradient' }).click();
   const bar = look(page).locator('[data-gradient]');
   await expect(bar).toBeVisible();
@@ -194,7 +194,7 @@ test('an outline goes through its effects in order, each set by hand', async ({
   await expect.poll(kinds).toEqual(['transform', 'offset']);
 
   // One of its fills alone, too.
-  await look(page).locator('[data-add="fill"]').click();
+  await look(page).locator('[data-add-look="fill"]').click();
   await look(page).getByRole('button', { name: 'Add effect' }).click();
   await page.getByRole('menuitem', { name: 'Roughen' }).click();
   const tried = async () =>

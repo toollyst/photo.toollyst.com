@@ -120,12 +120,12 @@ export function gradientByFinger() {
     const column = await openValues(page);
     const look = column.locator('[data-appearance]');
     const { touch, lift } = await hand(page);
-    await look.locator('[data-add="stroke"]').click();
+    await look.locator('[data-add-look="stroke"]').click();
     await fits(page, 'outline');
     await expectFingerSized({
       outline: look.locator('button:visible:not([style])'),
     });
-    await look.locator('[data-add="fill"]').click();
+    await look.locator('[data-add-look="fill"]').click();
     await fits(page, 'fill');
     await look.locator('[aria-expanded="true"]').click();
     const from = await look.locator('[data-grip]').nth(0).boundingBox();

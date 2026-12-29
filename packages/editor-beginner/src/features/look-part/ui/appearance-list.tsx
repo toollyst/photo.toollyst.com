@@ -115,14 +115,16 @@ export function AppearanceList({
       ) : null}
       <div className="flex flex-wrap gap-1">
         <BarChip
-          data-add="fill"
+          data-add-look="fill"
+          aria-label={t('Add fill')}
           onClick={() => add({ type: 'fill', color: '#ffffff', opacity: 50 })}
         >
           <PlusIcon className="size-4" />
           {t('Fill')}
         </BarChip>
         <BarChip
-          data-add="stroke"
+          data-add-look="stroke"
+          aria-label={t('Add outline')}
           // Round the one it has, so both are seen.
           onClick={() =>
             add({

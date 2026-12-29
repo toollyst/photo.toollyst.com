@@ -1396,6 +1396,8 @@ export const editorBeginner: Messages = {
   'How light': '밝은 정도',
 
   // features/look-part, shared/ui/order-list
+  'Add fill': '채우기 추가',
+  'Add outline': '윤곽선 추가',
   'More fills and outlines': '채우기와 윤곽선 더하기',
   'Its own fill and outline': '원래 채우기와 윤곽선',
   'Drag to move, or ↑ and ↓': '끌거나 ↑, ↓로 옮기기',
