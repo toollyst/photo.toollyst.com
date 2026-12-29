@@ -74,4 +74,13 @@ describe('Every-line Composer', () => {
     ]);
     expect(lines(words(3, 12, 3))).toBeNull();
   });
+
+  it('takes about as long for each word, however many there are', () => {
+    // Every way to break 6,000 words weighed on its own takes minutes.
+    const many = words(...Array.from({ length: 6000 }, (_, i) => 1 + (i % 7)));
+    const start = performance.now();
+    const made = lines(many, 60);
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(made?.at(-1)?.[1]).toBe(many.length);
+  });
 });

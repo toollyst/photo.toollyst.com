@@ -36,7 +36,21 @@ const HYPHEN = 3;
 /** A justified line closed up below its wanted spacing costs this much more than one opened. */
 const SQUEEZED = 2;
 
-type Best = { cost: number; from: string | null; line: ComposedLine | null };
+/**
+ * How many ways to a place are followed on from it, the cheapest first. Where
+ * all lines are as long the cheapest is enough; where some are shorter, one on
+ * another line there may do better, one far dearer never does.
+ */
+const FOLLOWED = 12;
+
+/** A way to a place in the text: lines so far, those in a row before it ending with a hyphen, and the way before. */
+type Way = {
+  cost: number;
+  line: number;
+  hyphens: number;
+  set: ComposedLine | null;
+  from: Way | null;
+};
 
 /**
  * The lines `items` break into, each no longer at its tightest than its
@@ -60,14 +74,16 @@ export function composeParagraph(
   const tight = sum('tight');
   const wanted = sum('wanted');
   const size = Math.max(1e-6, em);
-  // Each start: its states by line number and hyphens in a row before it.
-  const states = Array.from({ length: n + 1 }, () => new Map<string, Best>());
-  states[0].set('0:0', { cost: 0, from: null, line: null });
-  let done: { key: string; best: Best } | null = null;
+  const rooms: number[] = [];
+  const ways = Array.from({ length: n + 1 }, (): Way[] => []);
+  ways[0].push({ cost: 0, line: 0, hyphens: 0, set: null, from: null });
+  let done: Way | null = null;
   for (let start = 0; start < n; start++) {
-    for (const [key, best] of states[start]) {
-      const [line, hyphens] = key.split(':').map(Number);
-      const room = roomAt(line);
+    const here = ways[start].sort((a, b) => a.cost - b.cost).slice(0, FOLLOWED);
+    for (const from of here) {
+      const { line, hyphens } = from;
+      rooms[line] ??= roomAt(line);
+      const room = rooms[line];
       for (let end = start + 1; end <= n; end++) {
         const last = end === n;
         const item = items[end - 1];
@@ -86,36 +102,32 @@ export function composeParagraph(
           (hyphen ? (item.hyphen?.wanted ?? 0) : 0);
         const short = (room - length) / size;
         const counted = !last || (justified && lastCounts);
-        const cost =
-          best.cost +
-          (counted ? short * short * (short < 0 ? SQUEEZED : 1) : 0) +
-          (hyphen ? HYPHEN : 0);
+        const way: Way = {
+          cost:
+            from.cost +
+            (counted ? short * short * (short < 0 ? SQUEEZED : 1) : 0) +
+            (hyphen ? HYPHEN : 0),
+          line: line + 1,
+          hyphens: hyphen ? hyphens + 1 : 0,
+          set: { start, end, hyphen },
+          from,
+        };
         // The next line starts after the space it broke at.
         const next = atSpace ? end + 1 : end;
-        const nextKey = `${line + 1}:${hyphen ? hyphens + 1 : 0}`;
-        const placed: Best = {
-          cost,
-          from: `${start}|${key}`,
-          line: { start, end, hyphen },
-        };
         if (next >= n) {
-          if (!done || cost < done.best.cost)
-            done = { key: `${n}|${nextKey}`, best: placed };
+          if (!done || way.cost < done.cost) done = way;
           continue;
         }
-        const known = states[next].get(nextKey);
-        if (!known || cost < known.cost) states[next].set(nextKey, placed);
+        const known = ways[next].findIndex(
+          (each) => each.line === way.line && each.hyphens === way.hyphens,
+        );
+        if (known < 0) ways[next].push(way);
+        else if (way.cost < ways[next][known].cost) ways[next][known] = way;
       }
     }
   }
   if (!done) return null;
   const lines: ComposedLine[] = [];
-  let at: Best | undefined = done.best;
-  while (at?.line) {
-    lines.unshift(at.line);
-    if (!at.from) break;
-    const [from, key]: string[] = at.from.split('|');
-    at = states[Number(from)].get(key);
-  }
-  return lines;
+  for (let at: Way | null = done; at?.set; at = at.from) lines.push(at.set);
+  return lines.reverse();
 }
