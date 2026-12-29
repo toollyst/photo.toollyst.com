@@ -7,12 +7,13 @@ import type {
   AreaAsk,
 } from '../selection/answers';
 import { type DepthMap, depthOn } from '../selection/depth';
-import { type Asker, answeringOf, askerFor } from './answering';
+import { type Asker, answeringOf, askerFor, selecting } from './answering';
 import { noiseIn } from './area-edge';
 import { onUnder, underOf } from './bake';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth, depthSize } from './depth';
+import { pixelsHash } from './model-pictures';
 import { noiseSeen } from './noise';
 import {
   cachedObjectAt,
@@ -89,18 +90,21 @@ async function answered(
       return {
         kind: 'object',
         answers: ask.under
-          ? await cachedObjectUnder(picture, ask.under, status)
-          : await (passing ? passedObjectAt : cachedObjectAt)(
-              picture,
-              ask.at,
-              status,
-            ),
+          ? await cachedObjectUnder(picture, ask.under, status, asker)
+          : passing
+            ? await passedObjectAt(picture, ask.at, status)
+            : await cachedObjectAt(picture, ask.at, status, asker),
       };
     case 'things':
       await lookedAtForThings(picture, status);
+      // What is pressed next is kept by the picture's name: known by then.
+      await pixelsHash(picture);
       return { kind: 'things' };
     case 'people':
-      return { kind: 'people', ...(await cachedPeople(picture, status)) };
+      return {
+        kind: 'people',
+        ...(await cachedPeople(picture, status, asker)),
+      };
     case 'depth':
       return { kind: 'depth', map: await cachedDepth(picture, status, asker) };
     case 'pixels':
@@ -167,8 +171,8 @@ export async function areaAnswer(
   const asker =
     ask.kind === 'depth' && (ask.scene || ask.step)
       ? askerFor(photo, ask.step ?? '')
-      : undefined;
-  if (ask.kind === 'depth' && ask.scene && asker && !look.jobs) {
+      : selecting(photo);
+  if (ask.kind === 'depth' && ask.scene && !look.jobs) {
     const map = await sceneDepth(photo, look.under ?? shown, work, asker);
     if (map) return { kind: 'depth', map };
   }

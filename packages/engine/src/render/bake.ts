@@ -4,7 +4,7 @@ import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
 import type { Laid } from '../selection/spread/lay';
-import { askerFor } from './answering';
+import { askerFor, selecting } from './answering';
 import {
   type AreaSources,
   areaAlpha,
@@ -254,6 +254,7 @@ async function onArea<T>(
     return await reading([picture], () =>
       use(picture, {
         live: work.live,
+        asker: selecting(photo, work.answers?.keptOnly),
         ...asked,
         status: work.status,
         askerFor: (step) => askerFor(photo, step),

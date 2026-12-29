@@ -74,6 +74,30 @@ export const askerFor = (
   step: string,
 ): Asker => ({ answers: answeringOf(photo), step, look: UNDER });
 
+/** What is asked for no layer goes by: what is selected, and looked for to be. */
+export const SELECTED = '';
+
+/**
+ * Who asks for what is selected on a photo, or looked for there: its
+ * answers are found by their pixels, and told as they are used
+ * (`PhotoState.told`), to be kept beside those of its layers.
+ */
+export const selecting = (
+  photo: {
+    known?: KnownAnswers;
+    told?: (answer: StepAnswer) => void;
+  },
+  keptOnly?: Answering['keptOnly'],
+): Asker => ({
+  answers: {
+    ...answeringOf(photo),
+    used: (answer) => photo.told?.(answer),
+    ...(keptOnly ? { keptOnly } : {}),
+  },
+  step: SELECTED,
+  look: APART,
+});
+
 /** The same one, asking about something else. */
 export const lookingAt = (
   asker: Asker | undefined,

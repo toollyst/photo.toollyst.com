@@ -505,6 +505,10 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     connectMergePorts();
     return;
   }
+  if (data.type === 'asked') {
+    hearAsked(data.photoId, data.answer);
+    return;
+  }
   if (data.type === 'progress') {
     pending.get(data.id)?.progress?.(data.message, data);
     return;
@@ -579,6 +583,7 @@ function post(request: WorkerRequest, transfer: Transferable[] = []) {
   connect().postMessage(request, transfer);
 }
 
+let hearAsked: (photoId: string, answer: StepAnswer) => void = () => undefined;
 let knownOf: (photoId: string) => KnownAnswers | undefined = () => undefined;
 
 /** What a photo asked about before its first run knows of answers it had: a run brings it from then on. */
@@ -639,6 +644,11 @@ export const renderEngine = {
   /** Tells the engine how to find what an open photo knows of the models' answers it had before (`KnownAnswers`). */
   provideKnown(source: (photoId: string) => KnownAnswers | undefined) {
     knownOf = source;
+  },
+
+  /** Tells `heard` of each model's answer used for what is selected on a photo, or looked for there: of no layer (`StepAnswer.step` ''). */
+  whenAsked(heard: (photoId: string, answer: StepAnswer) => void) {
+    hearAsked = heard;
   },
 
   /**

@@ -861,6 +861,8 @@ export type WorkerMessage =
       revision: number;
       answers: StepAnswer[];
     }
+  /** A model's answer used for what is selected on a photo, or looked for there (`selecting`). */
+  | { type: 'asked'; photoId: string; answer: StepAnswer }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /** What a slow request (a trace's picture) is doing, before its reply. */
   | ({ type: 'progress'; id: number } & HowFar)

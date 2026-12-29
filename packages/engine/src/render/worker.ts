@@ -169,6 +169,9 @@ scope.onmessage = ({ data }) => {
     case 'open': {
       const info = openPhoto(data.photoId, data.blob);
       info.then(scheduleSweep, () => undefined);
+      const { photoId } = data;
+      photoFor(photoId).told = (answer) =>
+        scope.postMessage({ type: 'asked', photoId, answer });
       if (data.id !== undefined) void reply(data.id, () => info);
       break;
     }

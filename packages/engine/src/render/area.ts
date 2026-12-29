@@ -41,7 +41,7 @@ import { refineEdge } from '../selection/refine';
 import { type Laid, laidUnder } from '../selection/spread/lay';
 import { changeWithin } from '../selection/within';
 import type { Alpha } from '../style/alpha';
-import { APART, type Asker, lookingAt } from './answering';
+import { APART, type Asker, lookingAt, SELECTED } from './answering';
 import {
   type EdgeJob,
   edgeName,
@@ -115,7 +115,7 @@ export type AreaSources = {
    * it (`MaskSources.clip`): the caller's to close; null when it is missing.
    */
   clip?(id: string): Promise<ImageBitmap | null>;
-  /** In a layer's live mask, who asks a model of what its shapes look at (`answering.ts`). */
+  /** Who asks a model of what its shapes look at (`answering.ts`): the layer whose live mask it is, or none (`selecting`). */
   asker?: Asker;
   /** Who asks for a layer of the photo (`CutBy`). */
   askerFor?(step: string): Asker;
@@ -160,7 +160,9 @@ async function sampled<T>(
   if (shape.own && sources.own) {
     return use(sources.own, asker && lookingAt(asker, asker.own ?? APART));
   }
-  if (shape.under) return sources.under(shape.under, use);
+  if (shape.under) {
+    return sources.under(shape.under, (pixels) => use(pixels, asker));
+  }
   const alone = shape.clip
     ? await clipped(sources, shape.clip)
     : shape.jobs
@@ -448,7 +450,10 @@ async function shapeCanvas(
         const mask = await cachedSubjectMask(
           pixels,
           sources.status,
-          asker ?? (cut && sources.askerFor?.(cut.step)),
+          // A cutout's own is asked for its layer.
+          cut && (!asker || asker.step === SELECTED)
+            ? sources.askerFor?.(cut.step)
+            : asker,
         );
         return cut
           ? subjectAlpha(mask, pixels, cut).canvas

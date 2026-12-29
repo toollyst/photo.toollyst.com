@@ -120,6 +120,8 @@ export type PhotoState = {
   drew?: Map<string, readonly StepAnswer[]>;
   /** What of the answers it had before the last run may go by. */
   known?: KnownAnswers;
+  /** Hears each answer used for what is selected on it (`selecting`). */
+  told?: (answer: StepAnswer) => void;
   blob: Blob;
   sourceType: string;
   /** Its source drawn, where it isn't a file's but another photo's pixels. */
