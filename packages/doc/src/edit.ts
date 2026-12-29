@@ -12,6 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import type { Again } from './again';
 import { drawnOf, type KeptPicture } from './area-kept';
+import { withCopies } from './copies';
 import type {
   DocumentLayout,
   DocumentLibrary,
@@ -168,26 +169,22 @@ export function settle(
   const steps = boardsFirst(together(ordered, next), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
-  return withObjectsOnPath(
+  const now = withLiveBlends(
     photo,
-    withLiveBlends(
-      photo,
-      withGlobalLight(photo, {
-        steps,
-        groups,
-        selection: validSelection(edit.selection, steps, groups),
-        ...(area ? { area } : {}),
-        ...withPictures(
-          area ?? undefined,
-          keptOf(
-            Object.fromEntries(
-              KEPT.map((key) => [key, edit[key] ?? photo[key]]),
-            ),
-          ),
+    withGlobalLight(photo, {
+      steps,
+      groups,
+      selection: validSelection(edit.selection, steps, groups),
+      ...(area ? { area } : {}),
+      ...withPictures(
+        area ?? undefined,
+        keptOf(
+          Object.fromEntries(KEPT.map((key) => [key, edit[key] ?? photo[key]])),
         ),
-      }),
-    ),
+      ),
+    }),
   );
+  return withObjectsOnPath(photo, withCopies(photo, now));
 }
 
 /** Each layer's steps together, in the zone of layers (`boardsTogether`). */

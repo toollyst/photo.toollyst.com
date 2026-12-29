@@ -11,6 +11,7 @@ import { aside } from './light-line';
 import { PathPlaces } from './path-places';
 import { PinHandles } from './pin-handles';
 import { PointHandles } from './point-handles';
+import { AxisHandles, SpacingHandles } from './repeat-handles';
 import { TurnHandles, WayHandles } from './way-handles';
 import { ZoneHandles } from './zone-handles';
 
@@ -32,7 +33,8 @@ export type Holding = {
 
 /**
  * What a layer's values draw on the photo, dragged there: places, a sharp
- * zone, a way, a turn, pins, a path (`StagePlace`). Each is drawn and moved
+ * zone, a way, a turn, a line across, the room between copies, pins, a path
+ * (`StagePlace`). Each is drawn and moved
  * by what it is, whatever the layer. One past the stage's edge stands at it,
  * to be pulled back. What isn't in hand dims while something is dragged, so
  * the result shows.
@@ -81,7 +83,10 @@ export function PlaceHandles({
   const holding = { held, hold, set: onChange };
 
   const middles = places.flatMap((place) =>
-    place.type === 'point' || place.type === 'zone' || place.type === 'turn'
+    place.type === 'point' ||
+    place.type === 'zone' ||
+    place.type === 'turn' ||
+    place.type === 'axis'
       ? [
           {
             id: place.paths.join(),
@@ -138,6 +143,24 @@ export function PlaceHandles({
                   <TurnHandles
                     key={place.label}
                     turn={place}
+                    at={at}
+                    {...holding}
+                  />
+                );
+              case 'axis':
+                return (
+                  <AxisHandles
+                    key={place.label}
+                    axis={place}
+                    at={at}
+                    {...holding}
+                  />
+                );
+              case 'spacing':
+                return (
+                  <SpacingHandles
+                    key={place.label}
+                    spacing={place}
                     at={at}
                     {...holding}
                   />

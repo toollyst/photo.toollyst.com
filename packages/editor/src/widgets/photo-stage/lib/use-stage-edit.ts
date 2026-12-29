@@ -1,5 +1,6 @@
 import {
   artboardsOf,
+  artworkBox,
   type GroupTransform,
   inGroup,
   MATCH_TOOL,
@@ -126,7 +127,19 @@ export function useStageEdit(
   // handles; not while several picked move as one.
   const places =
     live && !preview && picked.length < 2 && node.kind === 'step'
-      ? stepPlaces(node.step)
+      ? stepPlaces(node.step, () => {
+          const { groupId } = node.step;
+          const { frame } = node;
+          const box = groupId && frame && artworkBox(photo, groupId, frame);
+          return box
+            ? {
+                x: box.x / frame.width,
+                y: box.y / frame.height,
+                width: box.width / frame.width,
+                height: box.height / frame.height,
+              }
+            : null;
+        })
       : NO_PLACES;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
   const mask =

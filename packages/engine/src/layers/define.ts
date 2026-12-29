@@ -68,6 +68,16 @@ export type StagePlace = Shown & {
     | { type: 'way'; angle: string; length: string }
     /** A turn round `x`, `y` through `turn` degrees. */
     | { type: 'turn'; x: string; y: string; turn: string }
+    /** A line through `x`, `y` across the whole picture, `angle` degrees clockwise from across. */
+    | { type: 'axis'; x: string; y: string; angle: string }
+    /** The room between the copies of what is on its layer, across and down (% of the shorter side). */
+    | {
+        type: 'spacing';
+        across: string;
+        down: string;
+        columns: string;
+        rows: string;
+      }
     /** A `pins` prop: places, each with how much, 0–100. */
     | { type: 'pins'; prop: string }
     /** A `path` prop over the whole picture; `oneWay`: which way its lines go is seen. */

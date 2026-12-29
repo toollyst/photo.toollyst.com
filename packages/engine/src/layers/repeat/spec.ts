@@ -13,6 +13,32 @@ export const repeat = defineLayer({
   description:
     'Repeats what is on its layer, as Illustrator’s Repeat does: copies around a circle, in a grid, or mirrored across a line. The copies follow the artwork as it changes.',
   role: 'pixel',
+  places: [
+    {
+      type: 'point',
+      label: 'Middle of the circle',
+      x: 'x',
+      y: 'y',
+      visible: is('radial'),
+    },
+    {
+      type: 'axis',
+      label: 'Mirror line',
+      x: 'x',
+      y: 'y',
+      angle: 'axis',
+      visible: is('mirror'),
+    },
+    {
+      type: 'spacing',
+      label: 'Next copy',
+      across: 'gapX',
+      down: 'gapY',
+      columns: 'columns',
+      rows: 'rows',
+      visible: is('grid'),
+    },
+  ],
   props: {
     mode: prop.select({
       label: 'Repeat',

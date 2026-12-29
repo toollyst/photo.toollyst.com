@@ -389,8 +389,8 @@ const LOOKS: Partial<Record<string, Look>> = {
   'color-balance': { name: 'Color balance', icon: ScaleIcon },
   'photo-filter': { name: 'Photo filter', icon: ApertureIcon },
   'channel-mixer': { name: 'Channel mixer', icon: CombineIcon },
-  instance: { name: 'Instance', icon: Link2Icon },
-  symbols: { name: 'Symbol set', icon: SparklesIcon },
+  instance: { name: 'Linked copy', icon: Link2Icon },
+  symbols: { name: 'Sprayed copies', icon: SparklesIcon },
   repeat: {
     name: 'Repeat',
     icon: Repeat2Icon,

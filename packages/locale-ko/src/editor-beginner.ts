@@ -1461,6 +1461,58 @@ export const editorBeginner: Messages = {
   'All of them together': '모두 함께',
   'As they were': '처음 색으로',
 
+  // features/linked-copy
+  'Original: {name}': '원본: {name}',
+  'Its original is gone.': '원본이 없습니다.',
+  'Colors of this copy': '이 사본의 색',
+  'Outline color': '윤곽선 색',
+  'Follow the original again: {name}': '다시 원본을 따르기: {name}',
+  'Keep the corners as it is sized': '크기를 바꿔도 모서리 그대로',
+
+  // features/repeat-part
+  'Drag the middle of the circle on the photo.':
+    '사진 위에서 원의 가운데를 끄세요.',
+  'Drag the next copy on the photo: every one goes as far.':
+    '사진 위에서 옆 사본을 끄세요. 모두 같은 간격이 됩니다.',
+  'Drag the line on the photo, or an end of it to turn it.':
+    '사진 위에서 선을 끌거나, 끝을 끌어 돌리세요.',
+
+  // features/symbol-sprayer
+  'Spray copies': '사본 뿌리기',
+  Spray: '뿌리기',
+  'Drag to lay copies along the way.': '끌어 지나간 길에 사본을 놓습니다.',
+  'Drag to push the copies along.': '끌어서 사본을 밉니다.',
+  Gather: '모으기',
+  'Drag to pull the copies together. With ⌥ they spread.':
+    '끌어서 사본을 모읍니다. ⌥를 누르면 흩어집니다.',
+  Turn: '돌리기',
+  'Drag to make the copies larger. With ⌥ smaller.':
+    '끌어서 사본을 키웁니다. ⌥를 누르면 줄입니다.',
+  'Drag to turn the copies the way the hand goes.':
+    '끄는 쪽으로 사본을 돌립니다.',
+  'Drag to tint the copies. With ⌥ the tint goes.':
+    '끌어서 사본을 물들입니다. ⌥를 누르면 빠집니다.',
+  'Drag to make the copies see-through. With ⌥ they come back.':
+    '끌어서 사본을 옅게 합니다. ⌥를 누르면 돌아옵니다.',
+  'Drag over copies to take them away.': '사본 위를 끌어 지웁니다.',
+  'Spray copies on the photo': '사진 위에 사본 뿌리기',
+  'Enter puts a cross on the photo and sprays there. The arrow keys move it.':
+    'Enter를 누르면 사진에 십자가 놓이고 그 자리에 뿌립니다. 화살표 키로 십자를 옮깁니다.',
+  'Select a layer first: what is on it is sprayed.':
+    '먼저 레이어를 고르세요. 그 레이어에 있는 것을 뿌립니다.',
+  'Spray copies first, then change them.': '먼저 뿌린 다음 바꾸세요.',
+  'Sprays “{name}”: change it and every copy changes.':
+    '“{name}”을(를) 뿌립니다. 원본을 고치면 사본이 모두 바뀝니다.',
+  'What a stroke does': '획이 하는 일',
+  'How many': '얼마나 많이',
+  'Copy size': '사본 크기',
+  'Sizes differ': '크기 차이',
+  'Turns differ': '각도 차이',
+  'Turn with the stroke': '획을 따라 돌리기',
+  'Tint color': '물들일 색',
+  'One copy.': '사본 1개',
+  '{count} copies.': '사본 {count}개',
+
   // features/paint-bucket
   'Paint bucket': '페인트 통',
   Spaces: '칸',

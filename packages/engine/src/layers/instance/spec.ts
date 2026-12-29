@@ -19,6 +19,7 @@ export const instance = defineLayer({
   role: 'pixel',
   content: true,
   overlay: true,
+  handles: { type: 'transform', prop: 'placement' },
   props: {
     of: prop.text({
       label: 'Original',
@@ -29,8 +30,22 @@ export const instance = defineLayer({
     }),
     placement: prop.transform({
       label: 'Placement',
-      hint: 'Where the copy goes: the whole picture is where the original is.',
+      hint: 'Where the copy goes: what is in `source` lands in it.',
       default: FULL_PLACEMENT,
+    }),
+    source: prop.transform({
+      label: 'Original’s box',
+      hint: 'Where the original is: what is there lands in the placement. The whole picture: the placement moves the whole picture the original is on.',
+      default: FULL_PLACEMENT,
+      visible: () => false,
+    }),
+    aspect: prop.number({
+      label: 'Shape of the picture',
+      hint: 'Width over height of the picture its boxes were measured on; 0 when it has no original’s box.',
+      default: 0,
+      min: 0,
+      max: Number.POSITIVE_INFINITY,
+      visible: () => false,
     }),
     nineSlice: prop.boolean({
       label: '9-slice scaling',

@@ -133,6 +133,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'trim-marks': 'path_ops',
   'replace-contents': 'layer',
   'symbol-overrides': 'set_values',
+  'linked-copy': 'add_layer',
+  'repeat-layer': 'add_layer',
   'break-instance': 'layer',
   'nine-slice': 'set_values',
   'straighten-warp': 'reshape',

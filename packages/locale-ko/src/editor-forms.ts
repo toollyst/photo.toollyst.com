@@ -142,6 +142,8 @@ export const editorForms: Messages = {
   '{label} {number}': '{label} {number}',
   '{name}: blur': '{name}: 흐림',
   '{name}: center': '{name}: 가운데',
+  '{name}: room across': '{name}: 가로 간격',
+  '{name}: room down': '{name}: 세로 간격',
   '{name}: turn': '{name}: 회전',
   '{name}: sharp to': '{name}: 선명한 끝',
   '{name}: sharp across': '{name}: 선명한 너비',

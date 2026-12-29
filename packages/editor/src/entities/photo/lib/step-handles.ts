@@ -125,12 +125,32 @@ export type StepPlace = { /** What is there, in English. */ label: string } & (
       y: number;
       turn: number;
     }
+  | {
+      type: 'axis';
+      paths: Across;
+      prop: string;
+      x: number;
+      y: number;
+      /** Degrees clockwise from across. */
+      angle: number;
+    }
+  | {
+      type: 'spacing';
+      /** What is repeated, 0–1 of the picture. */
+      box: Rect;
+      /** Across and down, each when there is more than one that way. */
+      ways: readonly { way: 'x' | 'y'; prop: string; gap: number }[];
+    }
   | { type: 'pins'; prop: string; pins: readonly FieldPin[] }
   | { type: 'path'; prop: string; path: PathData; oneWay: boolean }
 );
 
 /** What a step lets be dragged on the picture besides its box, frame and mask, as its values have it. */
-export function stepPlaces(step: ToolRequest): StepPlace[] {
+export function stepPlaces(
+  step: ToolRequest,
+  /** Where what is on its layer shows, 0–1 of the picture, for the copies made of it. */
+  artwork?: () => Rect | null,
+): StepPlace[] {
   const tool = getTool(step.toolId);
   const found = tool ? toolPlaces(tool) : null;
   if (!tool || !found) return [];
@@ -143,7 +163,7 @@ export function stepPlaces(step: ToolRequest): StepPlace[] {
     x: number(x) / 100,
     y: number(y) / 100,
   });
-  const read = (place: StagePlace): StepPlace => {
+  const read = (place: StagePlace): StepPlace | null => {
     const { label } = place;
     switch (place.type) {
       case 'point': {
@@ -193,6 +213,43 @@ export function stepPlaces(step: ToolRequest): StepPlace[] {
           prop: path(place.turn),
           turn: number(place.turn),
         };
+      case 'axis':
+        return {
+          type: 'axis',
+          label,
+          ...at(place),
+          prop: path(place.angle),
+          angle: number(place.angle),
+        };
+      case 'spacing': {
+        const box = artwork?.();
+        if (!box) return null;
+        return {
+          type: 'spacing',
+          label,
+          box,
+          ways: [
+            ...(number(place.columns) > 1
+              ? [
+                  {
+                    way: 'x' as const,
+                    prop: path(place.across),
+                    gap: number(place.across),
+                  },
+                ]
+              : []),
+            ...(number(place.rows) > 1
+              ? [
+                  {
+                    way: 'y' as const,
+                    prop: path(place.down),
+                    gap: number(place.down),
+                  },
+                ]
+              : []),
+          ],
+        };
+      }
       case 'pins':
         return {
           type: 'pins',
@@ -212,7 +269,7 @@ export function stepPlaces(step: ToolRequest): StepPlace[] {
   };
   return found.places
     .filter(({ visible }) => visible?.(props) ?? true)
-    .map(read);
+    .flatMap((place) => read(place) ?? []);
 }
 
 /**

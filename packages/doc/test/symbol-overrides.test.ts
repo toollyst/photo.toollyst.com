@@ -32,6 +32,8 @@ const shapeIn = (
   star: string,
 ) => job.clips?.[groupId]?.find((each) => each.id === star)?.layers[0]?.props;
 
+const FRAME = { width: 1000, height: 1000 };
+
 describe('overrideInstance', () => {
   it('recolors a part in that instance alone; the rest follows the original', () => {
     const { photo, star, groupId, instance } = starAndInstance();
@@ -112,7 +114,7 @@ describe('resetInstance and breakInstance', () => {
       reset.steps.find((s) => s.id === instance)?.values.overrides,
     ).toEqual([]);
     expect(resetInstance(reset, instance)).toBeNull();
-    const broken = after(made, breakInstance(made, instance));
+    const broken = after(made, breakInstance(made, instance, FRAME));
     const copies = broken.steps.filter(
       (s) => s.toolId === 'layer:shape' && s.id !== star,
     );

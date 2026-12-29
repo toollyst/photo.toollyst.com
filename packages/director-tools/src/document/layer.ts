@@ -263,6 +263,7 @@ export function layerTools(
             return made;
           });
         }
+        const { frame } = photoOf(deps, context, photoId).photo;
         return edit(
           context,
           photoId,
@@ -316,7 +317,7 @@ export function layerTools(
                 );
               }
               case 'break': {
-                const made = breakInstance(photo, id);
+                const made = breakInstance(photo, id, frame);
                 if (!made) {
                   throw new Error(
                     `break works on an instance step; ${id} is not one.`,

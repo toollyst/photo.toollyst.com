@@ -36,8 +36,15 @@ import { takesMatting } from './matting';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
-import { BOARD_TOOL, boardOf, onlyThingOn, selectedThing } from './read';
+import {
+  BOARD_TOOL,
+  boardOf,
+  groupSteps,
+  onlyThingOn,
+  selectedThing,
+} from './read';
 import { colorsUsed } from './recolor';
+import { repeatOn } from './repeat';
 import { SYMBOLS_TOOL } from './symbols';
 import { textStepProps } from './text-path';
 
@@ -136,6 +143,19 @@ export const FEATURE_GROUPS: readonly {
   { id: 'library', label: 'Library', on: 'photo' },
   { id: 'automate', label: 'Automate', on: 'photo' },
 ];
+
+/** Whether a layer has something of its own to draw, not a change to the photo alone. */
+const holdsContent = (
+  photo: PhotoDocument,
+  layer: NonNullable<FeatureTargets['layer']>,
+) =>
+  (layer.groupId
+    ? groupSteps(photo, layer.groupId)
+    : photo.steps.filter(({ id }) => id === layer.stepId)
+  ).some(({ toolId }) => {
+    const kind = layerKindOf(toolId);
+    return !!kind && getLayerSpec(kind)?.content === true;
+  });
 
 /** Layers that change the photo's colors and light, not an effect over it. */
 const ADJUSTMENTS = new Set([
@@ -913,6 +933,33 @@ const EDITS: readonly Feature[] = [
     group: 'reshape',
     use: 'stage',
     applies: (photo, { picture }) => !!picture && isBendable(photo, picture),
+  },
+  {
+    id: 'linked-copy',
+    name: 'Linked copy',
+    description:
+      'A copy that follows it: change the original and every linked copy changes, each with its own place, size and colors.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer &&
+      holdsContent(photo, layer) &&
+      stepOf(photo, layer.stepId)?.toolId !== INSTANCE_TOOL,
+  },
+  {
+    id: 'repeat-layer',
+    name: 'Repeat',
+    description:
+      'What is on it drawn again around a circle, in a grid or mirrored, following it as it changes.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer &&
+      holdsContent(photo, layer) &&
+      !!boardOf(photo, stepOf(photo, layer.stepId)) &&
+      !repeatOn(photo, layer.stepId),
   },
   {
     id: 'symbol-overrides',

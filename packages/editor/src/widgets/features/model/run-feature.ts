@@ -48,6 +48,7 @@ import {
   clearCounts,
   clippedIds,
   convertToPath,
+  copyLinked,
   createGradientMesh,
   createTrimMarks,
   decontaminateColors,
@@ -153,6 +154,7 @@ import {
   removeSlices,
   removeVariable,
   renameVariable,
+  repeatLayer,
   replaceSky,
   resetInstance,
   resizeCanvas,
@@ -238,6 +240,7 @@ import {
   type PersonPart,
   type PuppetMode,
   type Rect,
+  type RepeatMode,
   type SnapGrid,
   type Stroke,
   type SymbolismTool,
@@ -743,6 +746,9 @@ export type FeatureInputs = {
   'symbol-overrides':
     | { part?: string; values: Record<string, unknown> }
     | { reset: true; part?: string };
+  'linked-copy': undefined;
+  /** Around a circle when left out. */
+  'repeat-layer': { mode: RepeatMode } | undefined;
   'break-instance': undefined;
   /** The selected instance's 9-slice guides (0–1 of what it draws; left out: the last ones), or null to turn them off. */
   'nine-slice': { guides?: Rect | null };
@@ -1381,10 +1387,27 @@ const RUNNERS: Runners = {
       file,
       name ?? (file instanceof File ? file.name : 'Picture'),
     ),
+  'linked-copy': (context) => {
+    const { layer } = context.targets;
+    const of = layer?.groupId ?? layer?.stepId;
+    if (!of) throw new Error('Select a layer first.');
+    return edit(context.photo.id, (now) =>
+      copyLinked(now, of, layerFrame(now)),
+    );
+  },
+  'repeat-layer': (context, input) => {
+    const { layer } = context.targets;
+    if (!layer) throw new Error('Select a layer first.');
+    return edit(context.photo.id, (now) =>
+      repeatLayer(now, layer.stepId, input?.mode ?? 'radial', layerFrame(now)),
+    );
+  },
   'break-instance': (context) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select an instance first.');
-    return edit(context.photo.id, (now) => breakInstance(now, step));
+    return edit(context.photo.id, (now) =>
+      breakInstance(now, step, layerFrame(now)),
+    );
   },
   'nine-slice': (context, { guides }) => {
     const step = context.targets.layer?.stepId;

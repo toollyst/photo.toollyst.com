@@ -2842,8 +2842,17 @@ export const engine: Messages = {
     '일러스트레이터의 심볼 인스턴스나 포토샵의 연결된 고급 개체처럼 다른 레이어를 다시 그립니다. 원본을 바꾸면 모든 인스턴스가 바뀝니다. 배치로 사본을 옮기고 크기를 바꾸고 돌리고 휩니다.',
   'The stepId or layer id of the layer it draws again.':
     '다시 그릴 레이어의 stepId나 레이어 id입니다.',
-  'Where the copy goes: the whole picture is where the original is.':
-    '사본이 놓일 곳입니다. 그림 전체면 원본 자리입니다.',
+  'Where the copy goes: what is in `source` lands in it.':
+    '사본이 놓이는 자리입니다. `source`에 있는 것이 여기에 놓입니다.',
+  'Middle of the circle': '원의 가운데',
+  'Mirror line': '거울 선',
+  'Next copy': '옆 사본',
+  'Original’s box': '원본의 상자',
+  'Where the original is: what is there lands in the placement. The whole picture: the placement moves the whole picture the original is on.':
+    '원본이 있는 자리입니다. 거기 있는 것이 사본의 자리에 놓입니다. 그림 전체이면 원본이 그려진 그림을 통째로 옮깁니다.',
+  'Shape of the picture': '그림의 비율',
+  'Width over height of the picture its boxes were measured on; 0 when it has no original’s box.':
+    '상자를 잰 그림의 가로 ÷ 세로입니다. 원본의 상자가 없으면 0입니다.',
   Overrides: '재정의',
   'What this instance draws differently (Illustrator’s dynamic symbols): a part of the original (its stepId) and the values it takes here, its fill, stroke, opacity and look; the rest follows the original.':
     '이 인스턴스만 다르게 그리는 것입니다(일러스트레이터의 동적 심볼). 원본의 부분(stepId)과 여기서 쓸 칠, 획, 불투명도, 모양새 값이고, 나머지는 원본을 따릅니다.',

@@ -96,6 +96,11 @@ export const features: Messages = {
   'Text wrap': '텍스트 감싸기',
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
+  'What is on it drawn again around a circle, in a grid or mirrored, following it as it changes.':
+    '올려놓은 것을 원을 따라, 격자로, 또는 거울처럼 다시 그립니다. 원본을 고치면 따라 바뀝니다.',
+  'Linked copy': '이어진 사본',
+  'A copy that follows it: change the original and every linked copy changes, each with its own place, size and colors.':
+    '원본을 따라가는 사본입니다. 원본을 고치면 이어진 사본이 모두 바뀌고, 자리·크기·색은 저마다 따로 둡니다.',
   'Break link': '연결 끊기',
   '9-slice scaling': '9분할 비율 조정',
   'Guides that keep an instance’s corners their size when it is scaled: the edges stretch one way and the middle both.':

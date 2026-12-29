@@ -278,6 +278,7 @@ export {
   rgbOfHsb,
   rgbOfLab,
 } from './core/color-space';
+export { copiedBox } from './core/copy-box';
 export { type CurvaturePoint, curvaturePath } from './core/curvature';
 export {
   CURVE_CHANNELS,
@@ -626,6 +627,7 @@ export {
   unpackRawPixels,
   whiteBalanceGains,
 } from './core/raw-develop';
+export { REPEAT_MODES, type RepeatMode } from './core/repeat';
 export {
   atOnce,
   type BuiltShapes,

@@ -335,6 +335,7 @@ export {
   removeComp,
   saveComp,
 } from './comps';
+export { artworkBox, originalBox } from './copies';
 export {
   type CropFrame,
   cropOf,
@@ -780,6 +781,7 @@ export {
 export {
   addInstance,
   breakInstance,
+  copyLinked,
   INSTANCE_TOOL,
   setNineSlice,
 } from './instance';
@@ -1447,6 +1449,7 @@ export {
   reframeValue,
   settleOn,
 } from './reframe';
+export { REPEAT_TOOL, repeatLayer, repeatOn } from './repeat';
 export { replaceContents } from './replace-contents';
 export { replayChange } from './replay';
 export {

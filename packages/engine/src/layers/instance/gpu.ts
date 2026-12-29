@@ -1,7 +1,14 @@
+import {
+  AROUND,
+  copiedBox,
+  slicedBox,
+  slicedScale,
+  uprightBox,
+} from '../../core/copy-box';
 import { placementBox } from '../../core/geometry';
 import { nineSliceCells, nineSliceCuts } from '../../core/nine-slice';
-import { isWholeFrame } from '../../core/placement';
-import type { Rect } from '../../core/types';
+import { isDistorted, isWholeFrame } from '../../core/placement';
+import type { Placement, Rect, Size } from '../../core/types';
 import { drawnBoxOf } from '../../render/gpu/bounds';
 import { emptyPicture } from '../../render/gpu/empty';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
@@ -112,6 +119,55 @@ export async function slicedPicture(
   return runPixelPass(device, SLICED, drawn, values, { width, height });
 }
 
+/** `render.ts`'s `slicedCopy`. */
+async function slicedCopy(
+  device: GPUDevice,
+  drawn: Picture,
+  { placement, source, slices }: Copy,
+  image: Size,
+): Promise<Picture | null> {
+  const upright = uprightBox(source, image, AROUND);
+  if (!upright) return null;
+  const picture = placedPicture(device, drawn, upright.box, upright.size);
+  try {
+    const part = await drawnBoxOf(device, picture);
+    if (!part) return null;
+    const scale = slicedScale(part, upright, placement, image);
+    const made = await slicedPicture(device, picture, slices, {
+      width: picture.width * scale.x,
+      height: picture.height * scale.y,
+    });
+    if (!made) return null;
+    const box = isDistorted(placement)
+      ? placement
+      : slicedBox(part, scale, upright, placement, image);
+    const placed = box && placedPicture(device, made, box, image);
+    closePicture(device, made);
+    return placed;
+  } finally {
+    closePicture(device, picture);
+  }
+}
+
+type Copy = { placement: Placement; source: Placement; slices: Rect };
+
+/** `render.ts`'s `placedCopy`. */
+function placedCopy(
+  device: GPUDevice,
+  drawn: Picture,
+  copy: Copy,
+  image: Size,
+): Picture | null {
+  const whole = copiedBox(copy.placement, copy.source, image);
+  if (whole) return placedPicture(device, drawn, whole, image);
+  const upright = uprightBox(copy.source, image);
+  if (!upright) return null;
+  const picture = placedPicture(device, drawn, upright.box, upright.size);
+  const placed = placedPicture(device, picture, copy.placement, image);
+  closePicture(device, picture);
+  return placed;
+}
+
 export const gpuInstance: GpuRenderer<typeof instance.props> = async (
   input,
   props,
@@ -120,20 +176,21 @@ export const gpuInstance: GpuRenderer<typeof instance.props> = async (
   if (!props.of) throw new Error('This instance draws no layer.');
   const drawn = layer ? await layer(props.of) : null;
   if (!drawn) throw new Error('The layer this instance draws is gone.');
-  if (isWholeFrame(props.placement)) return drawn;
+  if (isWholeFrame(props.placement) && isWholeFrame(props.source)) return drawn;
   try {
-    const picture = props.nineSlice
-      ? await slicedPicture(
-          device,
-          drawn,
-          props.slices,
-          placementBox(props.placement, input),
-        )
-      : drawn;
-    if (!picture) return emptyPicture(device, input.width, input.height);
-    const placed = placedPicture(device, picture, props.placement, input);
-    if (picture !== drawn) closePicture(device, picture);
-    return placed;
+    let made: Picture | null;
+    if (!props.nineSlice) made = placedCopy(device, drawn, props, input);
+    else if (isWholeFrame(props.source)) {
+      const picture = await slicedPicture(
+        device,
+        drawn,
+        props.slices,
+        placementBox(props.placement, input),
+      );
+      made = picture && placedPicture(device, picture, props.placement, input);
+      if (picture) closePicture(device, picture);
+    } else made = await slicedCopy(device, drawn, props, input);
+    return made ?? emptyPicture(device, input.width, input.height);
   } finally {
     closePicture(device, drawn);
   }

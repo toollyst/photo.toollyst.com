@@ -1,14 +1,18 @@
 import {
+  copiedBox,
   FULL_PLACEMENT,
   NINE_SLICE_GUIDES,
   type Placement,
   type Rect,
+  type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { originalBox } from './copies';
 import type { PhotoDocument } from './document';
 import { type Edit, mixValues, toolStep } from './edit';
 import { copiesOf, renamedGroups } from './edits';
+import { layerName } from './layer-name';
 import { addLayer } from './layers';
 import { BOARD_TOOL, groupSteps } from './read';
 import { overriddenSteps, overridesOf } from './symbol-overrides';
@@ -26,9 +30,7 @@ export function addInstance(
   of: string,
   placement?: Placement,
 ): Edit<string> | null {
-  const exists =
-    photo.steps.some((step) => step.id === of) || !!photo.groups[of];
-  if (!exists) return null;
+  if (!isThere(photo, of)) return null;
   return addLayer(
     { ...photo, selection: { kind: 'output' } },
     {
@@ -40,18 +42,63 @@ export function addInstance(
   );
 }
 
+const isThere = (photo: PhotoDocument, of: string) =>
+  photo.steps.some((step) => step.id === of) || !!photo.groups[of];
+
+/** How far a new copy lies from its original each way, a share of the shorter side. */
+const BESIDE = 0.04;
+
+/**
+ * A linked copy of the layer `of` (a step or a layer's id) as a hand makes
+ * one: its box is its original's, a little off it, so it is there to be
+ * taken; on top. `frame` is the picture the layers draw on, in pixels. One
+ * undo; the copy's step id. Null when there is no such layer.
+ */
+export function copyLinked(
+  photo: PhotoDocument,
+  of: string,
+  frame: Size,
+): Edit<string> | null {
+  const source = isThere(photo, of) ? originalBox(photo, of, frame) : null;
+  if (!source) return null;
+  const short = Math.min(frame.width, frame.height) * BESIDE;
+  const own = photo.groups[of]?.name;
+  const step = photo.steps.find(({ id }) => id === of);
+  return addLayer(
+    { ...photo, selection: { kind: 'output' } },
+    {
+      toolId: INSTANCE_TOOL,
+      values: {
+        of,
+        source,
+        placement: {
+          ...source,
+          x: source.x + short / frame.width,
+          y: source.y + short / frame.height,
+        },
+        aspect: frame.width / frame.height,
+      },
+      name: own ?? (step ? layerName(photo, step) : 'Instance'),
+    },
+    [],
+  );
+}
+
 /**
  * Illustrator's Break Link to Symbol (and a smart object's contents taken
  * out): the instance `stepId` replaced by a copy of what it drew, on a
  * layer of its own in its place carrying the instance's placement,
  * opacity, blend and mask, so nothing moves. The copy is shown (an
  * instance draws its original hidden or not) and no longer follows the
- * original. One undo; the new layer's id. Null when it is no instance, its
- * original is gone or it scales by 9-slice guides (rasterize it instead).
+ * original. `frame` is the picture the layers draw on, in pixels. One undo;
+ * the new layer's id. Null when it is no instance, its original is gone, it
+ * scales by 9-slice guides or is bent out of its original's box (rasterize
+ * it instead).
  */
 export function breakInstance(
   photo: PhotoDocument,
   stepId: string,
+  frame: Size,
 ): Edit<string> | null {
   const index = photo.steps.findIndex((step) => step.id === stepId);
   const instance = photo.steps[index];
@@ -83,8 +130,10 @@ export function breakInstance(
       parent: boardId,
     };
   }
-  const placement =
-    (instance.values.placement as Placement | undefined) ?? FULL_PLACEMENT;
+  const boxOf = (key: 'placement' | 'source') =>
+    (instance.values[key] as Placement | undefined) ?? FULL_PLACEMENT;
+  const placement = copiedBox(boxOf('placement'), boxOf('source'), frame);
+  if (!placement) return null;
   const own = toolStep(
     board,
     { ...mixValues(instance.values), placement },

@@ -9,6 +9,8 @@ import {
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
+const FRAME = { width: 1000, height: 1000 };
+
 describe('addInstance', () => {
   it('draws a layer again on top, carrying the original’s jobs, hidden or not', () => {
     const star = layered(EMPTY, 'layer:shape', { values: { shape: 'star' } });
@@ -54,7 +56,7 @@ describe('breakInstance', () => {
     let made = after(hidden, added);
     const instance = added?.result as string;
     made = after(made, editStepProps(made, instance, [['layer.opacity', 50]]));
-    const broken = breakInstance(made, instance);
+    const broken = breakInstance(made, instance, FRAME);
     const done = after(made, broken);
     expect(done.steps.some((s) => s.toolId === 'layer:instance')).toBe(false);
     const board = done.groups[broken?.result as string];
@@ -75,7 +77,7 @@ describe('breakInstance', () => {
     expect(copied.every((s) => s.id !== star.id)).toBe(true);
     // The original stays, hidden.
     expect(done.groups[groupId].enabled).toBe(false);
-    expect(breakInstance(done, star.id)).toBeNull();
+    expect(breakInstance(done, star.id, FRAME)).toBeNull();
   });
 });
 
@@ -104,10 +106,10 @@ describe('setNineSlice', () => {
     expect(
       setNineSlice(on, instance, { x: 0.5, y: 0, width: 0.6, height: 1 }),
     ).toBeNull();
-    expect(breakInstance(moved, instance)).toBeNull();
+    expect(breakInstance(moved, instance, FRAME)).toBeNull();
     const off = after(moved, setNineSlice(moved, instance, null));
     expect(values(off)?.nineSlice).toBe(false);
     expect(setNineSlice(off, instance, null)).toBeNull();
-    expect(breakInstance(off, instance)).not.toBeNull();
+    expect(breakInstance(off, instance, FRAME)).not.toBeNull();
   });
 });

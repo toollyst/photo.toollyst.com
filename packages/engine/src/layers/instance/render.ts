@@ -1,8 +1,15 @@
+import {
+  AROUND,
+  copiedBox,
+  slicedBox,
+  slicedScale,
+  uprightBox,
+} from '../../core/copy-box';
 import { placementBox } from '../../core/geometry';
 import { nineSliceCells, type SliceCell } from '../../core/nine-slice';
-import { isWholeFrame } from '../../core/placement';
+import { isDistorted, isWholeFrame } from '../../core/placement';
 import { trimBox } from '../../core/trim';
-import type { Rect } from '../../core/types';
+import type { Placement, Rect, Size } from '../../core/types';
 import { letGoOf } from '../../render/cache';
 import { createCanvas, toBitmap } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';
@@ -14,7 +21,7 @@ import type { instance } from './spec';
  * placed at that size it scales no more, so its corners keep theirs.
  */
 function sliced(
-  drawn: ImageBitmap,
+  drawn: ImageBitmap | OffscreenCanvas,
   guides: Rect,
   size: { width: number; height: number },
 ): OffscreenCanvas | null {
@@ -54,6 +61,59 @@ function sliced(
   return out;
 }
 
+/** The same of a copy that has its original's box: only what is there is stretched, its outline and shadow past the box as they were. */
+function slicedCopy(
+  drawn: ImageBitmap,
+  { placement, source, slices }: Copy,
+  image: Size,
+): OffscreenCanvas | null {
+  const upright = uprightBox(source, image, AROUND);
+  if (!upright) return null;
+  const picture = drawPlaced(drawn, upright.box, upright.size);
+  const { width, height } = picture;
+  const part = trimBox(
+    (
+      picture.getContext('2d') as OffscreenCanvasRenderingContext2D
+    ).getImageData(0, 0, width, height).data,
+    width,
+    height,
+    'clear',
+    { top: true, bottom: true, left: true, right: true },
+  );
+  if (!part) return null;
+  const scale = slicedScale(part, upright, placement, image);
+  const made = sliced(picture, slices, {
+    width: width * scale.x,
+    height: height * scale.y,
+  });
+  if (!made) return null;
+  const box = isDistorted(placement)
+    ? placement
+    : slicedBox(part, scale, upright, placement, image);
+  return box && drawPlaced(made, box, image);
+}
+
+type Copy = { placement: Placement; source: Placement; slices: Rect };
+
+/** A copy's picture in its box; null for nothing. */
+function placedCopy(
+  drawn: ImageBitmap,
+  copy: Copy,
+  image: Size,
+): OffscreenCanvas | null {
+  const whole = copiedBox(copy.placement, copy.source, image);
+  if (whole) return drawPlaced(drawn, whole, image);
+  const upright = uprightBox(copy.source, image);
+  return (
+    upright &&
+    drawPlaced(
+      drawPlaced(drawn, upright.box, upright.size),
+      copy.placement,
+      image,
+    )
+  );
+}
+
 export const renderInstance: LayerRenderer<typeof instance.props> = async (
   input,
   props,
@@ -62,13 +122,19 @@ export const renderInstance: LayerRenderer<typeof instance.props> = async (
   if (!props.of) throw new Error('This instance draws no layer.');
   const drawn = await context.layer(props.of);
   if (!drawn) throw new Error('The layer this instance draws is gone.');
-  if (isWholeFrame(props.placement)) return drawn;
+  if (isWholeFrame(props.placement) && isWholeFrame(props.source)) return drawn;
   try {
-    const picture = props.nineSlice
-      ? sliced(drawn, props.slices, placementBox(props.placement, input))
-      : drawn;
-    if (!picture) return toBitmap(createCanvas(input.width, input.height)[0]);
-    return toBitmap(drawPlaced(picture, props.placement, input));
+    let made: OffscreenCanvas | null;
+    if (!props.nineSlice) made = placedCopy(drawn, props, input);
+    else if (isWholeFrame(props.source)) {
+      const picture = sliced(
+        drawn,
+        props.slices,
+        placementBox(props.placement, input),
+      );
+      made = picture && drawPlaced(picture, props.placement, input);
+    } else made = slicedCopy(drawn, props, input);
+    return toBitmap(made ?? createCanvas(input.width, input.height)[0]);
   } finally {
     letGoOf(drawn);
   }

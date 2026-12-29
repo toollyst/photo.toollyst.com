@@ -119,7 +119,7 @@ export function sprayLayerSymbols(
       {
         toolId: SYMBOLS_TOOL,
         values: { brushType: 'scatter', brushArt: of, instances },
-        name: 'Symbol set',
+        name: 'Sprayed copies',
       },
       others,
     );

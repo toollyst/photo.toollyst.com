@@ -88,6 +88,8 @@ export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'custom.kernel',
   'svg-filter.filter',
   'instance.of',
+  'instance.source',
+  'instance.aspect',
   'maskLayer',
   'brushArt',
   'fillPatternArt',
@@ -186,6 +188,8 @@ function turnsOnly(
 ): boolean {
   // Grown to hold what is bent: its place and size say nothing.
   if (box.corners || box.warp) return true;
+  // A linked copy of something in a box has no place of its own to go back to.
+  if (Number(step.values.aspect) > 0) return true;
   const start = BOX_STARTS[layerKindOf(step.toolId) ?? ''] ?? 'turn';
   if (start === 'turn') return true;
   if (start === 'layer') {
