@@ -13,7 +13,8 @@ import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
-import { snapPlacement } from '../lib/snap';
+import { goesFree, snapMove, snapPlacement } from '../lib/snap';
+import { groupBounds } from './group-handles';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
 
 type CanvasPickerProps = {
@@ -29,12 +30,15 @@ type CanvasPickerProps = {
   /**
    * What a dragged thing lands on, in the picture's pixels (doc's
    * `snapSceneOf`, given the steps that move); left out or null, nothing.
+   * ⌘ held lands on nothing.
    */
-  snapFor?: (stepId: string) => SnapScene | null;
+  snapFor?: (stepIds: readonly string[]) => SnapScene | null;
   /** A click where nothing is: the selection goes. */
   onEmpty?: () => void;
   /** Steps picked together (⇧-click), outlined. */
   picked?: string[];
+  /** Those the others line up to, staying put: outlined stronger. */
+  still?: readonly string[];
   /**
    * Steps that move as one (the picked ones, or a layer's): dragging any of
    * them calls `onDragTogether` with how far, in 0–1 units, since the press.
@@ -74,6 +78,7 @@ export function CanvasPicker({
   snapFor,
   onEmpty,
   picked = [],
+  still = [],
   together = [],
   onDragTogether,
   onMarquee,
@@ -98,7 +103,7 @@ export function CanvasPicker({
   const pull = (
     event: React.PointerEvent<HTMLDivElement>,
     of: readonly string[],
-    move: (dx: number, dy: number) => void,
+    move: (dx: number, dy: number, event: PointerEvent) => void,
     end: (done: boolean, moved: boolean) => void,
   ) => {
     const start = { x: event.clientX, y: event.clientY };
@@ -107,7 +112,7 @@ export function CanvasPicker({
       slop: CLICK,
       move: (e) => {
         setHovered(null);
-        move(e.clientX - start.x, e.clientY - start.y);
+        move(e.clientX - start.x, e.clientY - start.y, e);
       },
       end,
     });
@@ -185,17 +190,34 @@ export function CanvasPicker({
         if (onDragTogether && together.includes(hit.stepId)) {
           // One of several that go together: they all move; a click picks it alone.
           let first = true;
+          const scene = snapFor?.(together) ?? null;
+          const box = groupBounds(
+            items
+              .filter((item) => together.includes(item.stepId))
+              .map((item) => item.placement),
+            image,
+          );
           pull(
             event,
             together,
-            (dx, dy) => {
-              onDragTogether(
-                { x: dx / bounds.width, y: dy / bounds.height },
-                first,
-              );
+            (dx, dy, e) => {
+              const by = { x: dx / bounds.width, y: dy / bounds.height };
+              if (scene && !goesFree(e)) {
+                const landed = snapMove(
+                  { ...box, x: box.x + by.x, y: box.y + by.y },
+                  scene,
+                  image,
+                  bounds.width / image.width,
+                );
+                by.x += landed.dx;
+                by.y += landed.dy;
+                setMarks(landed.marks);
+              } else setMarks(null);
+              onDragTogether(by, first);
               first = false;
             },
             (done, moved) => {
+              setMarks(null);
               if (done && !moved) onPick(hit.stepId);
             },
           );
@@ -204,17 +226,18 @@ export function CanvasPicker({
         if (hit.stepId !== selectedId) onPick(hit.stepId);
         if (!onDrag) return;
         // Picked and moved in one go, like an image editor's auto-select.
-        const scene = snapFor?.(hit.stepId) ?? null;
+        const scene = snapFor?.([hit.stepId]) ?? null;
         pull(
           event,
           [hit.stepId],
-          (dx, dy) => {
+          (dx, dy, e) => {
             const moved = {
               ...hit.placement,
               x: hit.placement.x + dx / bounds.width,
               y: hit.placement.y + dy / bounds.height,
             };
-            if (!scene) {
+            if (!scene || goesFree(e)) {
+              setMarks(null);
               onDrag(hit.stepId, moved);
               return;
             }
@@ -232,12 +255,20 @@ export function CanvasPicker({
       }}
     >
       {items
-        .filter((item) => picked.includes(item.stepId))
+        .filter(
+          (item) => picked.includes(item.stepId) || still.includes(item.stepId),
+        )
         .map((item) => (
           <span
             key={item.stepId}
             data-testid="picked-outline"
-            className="pointer-events-none absolute outline-2 outline-brand outline-dashed"
+            data-still={still.includes(item.stepId) || undefined}
+            className={cn(
+              'pointer-events-none absolute outline-brand',
+              still.includes(item.stepId)
+                ? 'outline-4 outline-solid'
+                : 'outline-2 outline-dashed',
+            )}
             style={{
               left: `${item.placement.x * 100}%`,
               top: `${item.placement.y * 100}%`,

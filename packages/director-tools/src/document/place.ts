@@ -27,7 +27,7 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
       name: 'align',
       title: 'Align or distribute',
       description:
-        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move. "content" (Auto-Align Layers): images, Pixels or layers of one scene moved and bent onto the bottom one (or `to`) by what they show (returns stepIds); "blend-stack" and "blend-panorama" (Auto-Blend Layers) mask each so every part shows from the one sharpest there, or furthest inside (returns stepIds).',
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas, an artboard or a key item (it stays). It goes by what shows, turned or slanted too, and moves a layer with all on it as one item. "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. Text in a fixed spot (bottom right …) does not move. "content" (Auto-Align Layers): images, Pixels or layers of one scene moved and bent onto the bottom one (or `to`) by what they show (returns stepIds); "blend-stack" and "blend-panorama" (Auto-Blend Layers) mask each so every part shows from the one sharpest there, or furthest inside (returns stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -69,7 +69,7 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
             .nullable()
             .optional()
             .describe(
-              '"canvas", or the id of a key item to line up to; null: each other.',
+              '"canvas", "artboard" (the one they are on), an artboard’s name, or the id of a key item; null: each other.',
             ),
           spacing: z
             .number()
@@ -404,6 +404,7 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
               : undefined,
             gap: gap ?? undefined,
             size: photo.frame,
+            pictureAspect: pictureAspectIn(deps.photos(context).photos),
           }),
         );
       },

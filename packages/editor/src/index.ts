@@ -427,6 +427,7 @@ export {
   layerTreeOf,
   listedRows,
   mergeLayers,
+  pickOf,
   pickSame,
   runLayerAction,
   selectOne,

@@ -1797,7 +1797,11 @@ const RUNNERS: Runners = {
   arrange: (context, { how, options }) => {
     const ids = severalOf(context);
     return edit(context.photo.id, (now) =>
-      arrangeSteps(now, ids, how, options),
+      arrangeSteps(now, ids, how, {
+        size: layerFrame(context.photo),
+        pictureAspect,
+        ...options,
+      }),
     );
   },
   'objects-on-path': (context, input) => {

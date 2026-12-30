@@ -6,6 +6,7 @@ import { fitAspect, type Placement, type Stroke } from '@photo/engine';
 import {
   inputAt,
   type Photo,
+  pictureAspect,
   stepHandles,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -19,13 +20,15 @@ import {
   RectHandles,
   TransformHandles,
 } from '../../../features/canvas-handles';
-import { selectOne, usePicked } from '../../../features/edit-steps';
+import { pickOf, selectOne, usePicked } from '../../../features/edit-steps';
 import { msg, useT } from '../../../shared/i18n';
 
 import type { StageEdit } from '../lib/use-stage-edit';
 import { ArtboardFrames } from './artboard-frames';
 import { GuideLines } from './guide-lines';
 import { StepPlaces } from './step-places';
+
+const NONE: string[] = [];
 
 type StageHandlesProps = {
   photo: Photo;
@@ -94,6 +97,12 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     moveTogether,
     startTogether,
   } = edit;
+  const stays = usePicked((s) => (s.photoId === photo.id ? s.still : null));
+  const still = stays
+    ? pickable.flatMap(({ stepId }) =>
+        pickOf(photo, [stays], stepId) ? [stepId] : [],
+      )
+    : NONE;
   const name = t(tool?.name ?? msg('Layer'));
   const step = node.kind === 'step' ? node.step : null;
   const editProp = (path: string, value: unknown, separate = false) => {
@@ -125,6 +134,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           picked={picked}
           image={shownFrame}
           selectedId={editing && step ? step.id : undefined}
+          still={still}
           together={group?.ids}
           onDragTogether={(offset, first) =>
             moveTogether(
@@ -166,12 +176,18 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
                 );
               return;
             }
+            // While one of them stays put, a press says which.
+            const other = still.length > 0 && pickOf(photo, picked, stepId);
+            if (other) {
+              usePicked.setState({ still: other });
+              return;
+            }
             selectOne(photo.id, { kind: 'step', stepId });
           }}
           onDrag={(stepId, placement) =>
             placeStep(photo.id, stepId, lab, placement)
           }
-          snapFor={(stepId) => snapSceneOf(photo, shownFrame, [stepId])}
+          snapFor={(ids) => snapSceneOf(photo, shownFrame, ids, pictureAspect)}
           // Off a selected text, shape or image (or several): let go of it.
           onEmpty={
             onEmpty ??
@@ -189,6 +205,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           items={group.items.map((item) => item.placement)}
           ids={group.ids}
           image={shownFrame}
+          snap={() => snapSceneOf(photo, shownFrame, group.ids, pictureAspect)}
           onStart={startTogether}
           onChange={(change) => moveTogether(change, false)}
         />
@@ -255,7 +272,9 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           aspect={shapeAspect || handles.measured}
           image={node.frame}
           bends={handles.bends}
-          snap={snapSceneOf(photo, node.frame, [node.step.id])}
+          snap={() =>
+            snapSceneOf(photo, node.frame, [node.step.id], pictureAspect)
+          }
           label={t('{name} box', { name: t(tool?.name ?? msg('Overlay')) })}
           onChange={(placement) => {
             const store = usePhotoStore.getState();

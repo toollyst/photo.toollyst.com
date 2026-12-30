@@ -1,3 +1,4 @@
+import { BOARD_TOOL, inGroup, type PhotoDocument, stepOf } from '@photo/doc';
 import { create } from 'zustand';
 
 import { type Selection, usePhotoStore } from '../../../entities/photo';
@@ -9,6 +10,8 @@ import { type Selection, usePhotoStore } from '../../../entities/photo';
 type PickedState = {
   photoId: string | null;
   ids: string[];
+  /** The one of them the others line up to, which stays put; null: none is. Gone as other things are picked. */
+  still: string | null;
   /** The last thing a person selected alone, said each time: what is selected already may be pressed again. */
   pressed: { photoId: string; selection: Selection } | null;
   /** Adds or takes away a step; the one selected before comes along. */
@@ -21,6 +24,7 @@ type PickedState = {
 export const usePicked = create<PickedState>((set, get) => ({
   photoId: null,
   ids: [],
+  still: null,
   pressed: null,
   toggle: (photoId, id, selected) => {
     const state = get();
@@ -33,11 +37,11 @@ export const usePicked = create<PickedState>((set, get) => ({
     const ids = start.includes(id)
       ? start.filter((other) => other !== id)
       : [...start, id];
-    set({ photoId, ids });
+    set({ photoId, ids, still: null });
   },
-  pick: (photoId, ids) => set({ photoId, ids: [...new Set(ids)] }),
+  pick: (photoId, ids) => set({ photoId, ids: [...new Set(ids)], still: null }),
   clear: () => {
-    if (get().ids.length) set({ photoId: null, ids: [] });
+    if (get().ids.length) set({ photoId: null, ids: [], still: null });
   },
 }));
 
@@ -63,7 +67,9 @@ usePhotoStore.subscribe(({ activeId, photos }, before) => {
       (id) => photo.groups[id] || photo.steps.some((step) => step.id === id),
     );
   usePicked.setState(
-    same ? { photoId: photo.id, ids: back.ids } : { photoId: null, ids: [] },
+    same
+      ? { photoId: photo.id, ids: back.ids, still: null }
+      : { photoId: null, ids: [], still: null },
   );
 });
 
@@ -71,6 +77,21 @@ usePhotoStore.subscribe(({ activeId, photos }, before) => {
 export const pickedOn = (photoId: string) => {
   const { photoId: on, ids } = usePicked.getState();
   return on === photoId && ids.length > 1 ? ids : null;
+};
+
+/** Which of the things picked a step is one of: itself, or the layer it is on. */
+export const pickOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  ids: readonly string[],
+  stepId: string,
+): string | undefined => {
+  const step = stepOf(photo, stepId);
+  return ids.find((id) => {
+    if (id === stepId) return true;
+    const own = stepOf(photo, id);
+    const layer = own?.toolId === BOARD_TOOL ? own.groupId : id;
+    return !!layer && inGroup(photo, step, layer);
+  });
 };
 
 /**

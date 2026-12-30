@@ -15,4 +15,4 @@ export {
   useOpenedRuns,
 } from './model/layer-list';
 export { pickSame } from './model/pick-same';
-export { selectOne, usePicked } from './model/picked';
+export { pickOf, selectOne, usePicked } from './model/picked';

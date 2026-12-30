@@ -13,7 +13,8 @@ export type SnapMarksState = {
 
 /**
  * The lines a moved box landed on (guides, edges, middles) and the equal
- * spaces it keeps, as Illustrator's smart guides show them while it moves.
+ * spaces it keeps, with how wide they are in the picture's pixels, while it
+ * moves.
  */
 export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
   if (!marks) return null;
@@ -55,7 +56,7 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
           aria-hidden="true"
           data-snap="spacing"
           className={cn(
-            'pointer-events-none absolute bg-brand/70',
+            'pointer-events-none absolute grid place-items-center bg-brand/70',
             gap.axis === 'x' ? 'h-px' : 'w-px',
           )}
           style={
@@ -71,7 +72,11 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
                   height: share(gap.to - gap.from, 'y'),
                 }
           }
-        />
+        >
+          <span className="rounded bg-brand px-1 font-mono text-2xs whitespace-nowrap text-brand-foreground tabular-nums">
+            {Math.round(gap.to - gap.from)}
+          </span>
+        </span>
       ))}
     </>
   );

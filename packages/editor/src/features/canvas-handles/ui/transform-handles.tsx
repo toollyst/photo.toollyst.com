@@ -17,7 +17,7 @@ import { useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
-import { snapPlacement } from '../lib/snap';
+import { goesFree, snapPlacement, snapSize } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -183,7 +183,7 @@ function resize(
 
 /**
  * Moves the box, landing it on what `scene` holds (in the image's pixels,
- * `image` big, shown `area` big); a turned box lands by its middle.
+ * `image` big, shown `area` big).
  */
 function move(
   start: Box,
@@ -225,17 +225,17 @@ type TransformHandlesProps = {
    */
   bends?: boolean;
   /**
-   * What a moved box lands on, in the image's pixels (doc's `snapSceneOf`):
-   * guides, other layers, artboards, the grid. Left out, the image's middle
-   * and edges; null, nothing.
+   * What a box moved or sized lands on, in the image's pixels (doc's
+   * `snapSceneOf`), read once as a drag begins: guides, other layers,
+   * artboards, the grid. Left out, the image's middle and edges; null,
+   * nothing. ⌘ held lands on nothing.
    */
-  snap?: SnapScene | null;
+  snap?: (() => SnapScene | null) | null;
   label: string;
   onChange: (placement: Placement) => void;
   /**
-   * It is the edge of what is selected, not a layer: ⌥ sizes it from its
-   * middle, ⇧ moves it level, upright or at 45°, and the arrow keys go by a
-   * pixel, with ⇧ by ten.
+   * It is the edge of what is selected, not a layer: ⇧ moves it level,
+   * upright or at 45°, and the arrow keys go by a pixel, with ⇧ by ten.
    */
   edge?: boolean;
   /** A drag began, or ended (`done` false: called off). */
@@ -253,7 +253,7 @@ function straight(dx: number, dy: number): [number, number] {
  * A box to move, resize and turn an overlay on the canvas, drawn over the
  * result. Arrow keys move it, Alt with arrow keys resizes it, [ and ] turn it.
  * A slanted or mirrored box keeps its slant and mirror; a picture's corners
- * are ⌘-dragged into perspective.
+ * are ⌘-dragged into perspective. ⌥ sizes it from its middle.
  */
 export function TransformHandles({
   placement: stored,
@@ -286,6 +286,8 @@ export function TransformHandles({
     ...extras
   } = placement;
   const areaRef = useRef<HTMLDivElement>(null);
+  /** What the drag there is lands on. */
+  const scene = useRef<SnapScene | null>(null);
   const [guides, setGuides] = useState<SnapMarksState | null>(null);
   const [readout, setReadout] = useState<Readout | null>(null);
 
@@ -321,6 +323,8 @@ export function TransformHandles({
         setReadout({ gesture, placement, at: point });
         onChange(placement);
       };
+      scene.current =
+        snap === undefined ? { canvas: image ?? area } : (snap?.() ?? null);
       onDrag?.(true, false);
       follow(event, {
         of: edge ? [] : undefined,
@@ -349,21 +353,31 @@ export function TransformHandles({
       dy,
       shown,
       size,
-      edge && e.shiftKey ? null : snap === undefined ? { canvas: size } : snap,
+      (edge && e.shiftKey) || goesFree(e) ? null : scene.current,
       extras,
     );
   });
   const startResize = (handle: Resize) =>
-    drag('resize', (start, point, _origin, e) =>
-      resize(
-        handle,
-        start,
-        point,
-        !keepShape && e.shiftKey,
-        extras,
-        edge && e.altKey,
-      ),
-    );
+    drag('resize', (start, point, _origin, e) => {
+      const free = !keepShape && e.shiftKey;
+      const box = resize(handle, start, point, free, extras, e.altKey);
+      // A side of a turned or slanted box is not upright: none to land.
+      const upright =
+        placement.rotation % 360 === 0 && !extras.skewX && !extras.skewY;
+      if (!scene.current || !upright || goesFree(e)) return box;
+      const shown = area();
+      const size = image ?? shown;
+      const { rect, marks } = snapSize(
+        fromBox(box, shown, {}),
+        SIGNS[handle],
+        { keep: !free, centered: e.altKey },
+        scene.current,
+        size,
+        shown.width / size.width,
+      );
+      const landed = toBox({ ...rect, rotation: 0 }, shown);
+      return { box: { ...landed, angle: box.angle }, guides: marks };
+    });
 
   /**
    * Drags the picture's corner `index` (0 top left, clockwise) to the

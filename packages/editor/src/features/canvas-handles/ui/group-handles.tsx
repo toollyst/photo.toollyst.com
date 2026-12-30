@@ -1,11 +1,13 @@
 'use client';
 
-import type { Placement, Rect, Size } from '@photo/engine';
+import type { Placement, Rect, Size, SnapScene } from '@photo/engine';
 import { useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
 import { cn } from '../../../shared/lib/utils';
 
 import { boundsOf } from '../lib/placed-items';
+import { goesFree, snapSize } from '../lib/snap';
+import { SnapMarks, type SnapMarksState } from './snap-marks';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -98,6 +100,8 @@ type GroupHandlesProps = {
   /** Their steps. */
   ids: readonly string[];
   image: Size;
+  /** What a pulled side lands on, read as a drag begins (`TransformHandles`' own). */
+  snap?: () => SnapScene | null;
   /** A drag begins: what it changes is measured from here. */
   onStart: () => void;
   onChange: (change: GroupChange) => void;
@@ -113,10 +117,13 @@ export function GroupHandles({
   items,
   ids,
   image,
+  snap,
   onStart,
   onChange,
 }: GroupHandlesProps) {
   const areaRef = useRef<HTMLDivElement>(null);
+  const scene = useRef<SnapScene | null>(null);
+  const [marks, setMarks] = useState<SnapMarksState | null>(null);
   /** While turning: the box as it was, and how far it has turned. */
   const [turning, setTurning] = useState<{ box: Rect; angle: number } | null>(
     null,
@@ -146,6 +153,7 @@ export function GroupHandles({
         w: bounds.width * size.width,
         h: bounds.height * size.height,
       };
+      scene.current = turns ? null : (snap?.() ?? null);
       onStart();
       const move = (e: PointerEvent) => {
         const change = update(
@@ -156,7 +164,14 @@ export function GroupHandles({
         if (turns) setTurning({ box: bounds, angle: change.rotation });
         onChange(change);
       };
-      follow(event, { of: ids, move, end: () => setTurning(null) });
+      follow(event, {
+        of: ids,
+        move,
+        end: () => {
+          setTurning(null);
+          setMarks(null);
+        },
+      });
     };
 
   const toUnits = (box: Box, size: Size): Rect => ({
@@ -173,11 +188,25 @@ export function GroupHandles({
   const startScale = (handle: Resize) =>
     drag((start, point, e) => {
       const size = areaSize();
-      return {
-        from: toUnits(start, size),
-        to: toUnits(scaled(handle, start, point, e.shiftKey, e.altKey), size),
-        rotation: 0,
-      };
+      const from = toUnits(start, size);
+      const to = toUnits(
+        scaled(handle, start, point, e.shiftKey, e.altKey),
+        size,
+      );
+      if (!scene.current || goesFree(e)) {
+        setMarks(null);
+        return { from, to, rotation: 0 };
+      }
+      const landed = snapSize(
+        to,
+        SIGNS[handle],
+        { keep: !e.shiftKey, centered: e.altKey },
+        scene.current,
+        image,
+        size.width / image.width,
+      );
+      setMarks(landed.marks);
+      return { from, to: landed.rect, rotation: 0 };
     });
 
   const startTurn = drag((start, point, e) => {
@@ -197,6 +226,7 @@ export function GroupHandles({
       ref={areaRef}
       className="pointer-events-none absolute inset-0 touch-none select-none"
     >
+      <SnapMarks marks={marks} />
       <div
         aria-hidden="true"
         data-testid="group-box"
