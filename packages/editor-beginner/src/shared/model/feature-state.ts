@@ -203,6 +203,9 @@ export const FEATURE_STATE = {
   'graphic-style': 'screen',
   // Kept in their own screen, the guide a part of the swatches'.
   swatches: 'screen',
+  // In the brush's list, and among the shapes to add.
+  'brush-presets': 'screen',
+  'custom-shapes': 'screen',
   'color-guide': 'screen',
   recolor: 'screen',
 
@@ -245,9 +248,6 @@ export const FEATURE_STATE = {
   align: 'button',
   'transform-each': 'screen',
   arrange: 'screen',
-
-  'brush-presets': 'S-74',
-  'custom-shapes': 'S-74',
 
   'canvas-size': 'S-80',
   'change-artboard': 'S-80',

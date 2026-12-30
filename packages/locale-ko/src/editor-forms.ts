@@ -248,4 +248,22 @@ export const editorForms: Messages = {
   'Add a font file…': '글꼴 파일 더하기…',
   'Font file': '글꼴 파일',
   Several: '여러 값',
+  'Harder brush': '브러시 또렷하게',
+  'Softer brush': '브러시 부드럽게',
+  'Bristles that bend are a round tip here.':
+    '휘는 강모는 둥근 팁으로 바꿨습니다.',
+  'A texture that isn’t in the file is left out.':
+    '파일에 없는 질감은 빠졌습니다.',
+  'Smudging is told by its own brush here: it paints instead.':
+    '문지르기는 문지르기 브러시로 합니다. 이 브러시는 칠합니다.',
+  'How many dabs there are doesn’t vary.': '찍는 개수는 달라지지 않습니다.',
+  'A wheel or a turning pen changes nothing here.':
+    '휠과 도는 펜은 아무것도 바꾸지 않습니다.',
+  'Reading brushes…': '브러시를 읽는 중…',
+  'It has no brushes that can be read.': '읽을 수 있는 브러시가 없습니다.',
+  '1 brush added': '브러시 1개를 넣었습니다',
+  '{count} brushes added': '브러시 {count}개를 넣었습니다',
+  'They are among your brushes, for every photo.':
+    '내 브러시에 있습니다. 어느 사진에서나 쓸 수 있습니다.',
+  'The brushes couldn’t be kept': '브러시를 저장하지 못했습니다',
 };

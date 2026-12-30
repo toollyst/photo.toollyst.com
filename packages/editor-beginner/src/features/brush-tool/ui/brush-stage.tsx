@@ -19,8 +19,10 @@ import type { XY } from '../../../shared/lib/drag-on-stage';
 import { followStroke } from '../../../shared/lib/follow-stroke';
 import type { Way } from '../../../shared/lib/hand-stroke';
 import { SteadyHand } from '../../../shared/lib/steady-hand';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
 import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
 import { useFrame } from '../../../shared/lib/use-frame';
+import { insideFor, watchSelection } from '../../../shared/model/inside';
 import { usePaint } from '../../../shared/model/paint';
 import { pxBrush } from '../../../shared/model/px-brush';
 import { paintLive, strokesPlaced } from '../../../shared/model/strokes';
@@ -31,12 +33,17 @@ import {
   PhotoSurface,
 } from '../../../shared/ui/photo-surface';
 import { allOver, forgetAllOver } from '../model/all-over';
-import { BRUSH, strokeOfWay, useBrushInHand } from '../model/brush';
+import {
+  BRUSH,
+  changeBrush,
+  strokeOfWay,
+  useBrushInHand,
+  useBrushScreen,
+} from '../model/brush';
 import { LivePaint } from '../model/live';
 import { canPaint, putStroke } from '../model/paint';
-
-/** Where the last stroke on a photo ended, for one that goes on from it. */
-const ends = new Map<string, XY>();
+import { forgetWet, wetReady } from '../model/wet';
+import { SymmetryLines } from './symmetry-lines';
 
 /** Paint, over the photo. */
 export function BrushStage({ photoId }: ToolStageProps) {
@@ -57,8 +64,23 @@ function Painting({ photo }: { photo: Photo }) {
   useBrushKeys(BRUSH, short, {
     turn: () => {},
     swap: () => useBrushInHand.setState((s) => ({ erase: !s.erase })),
+    soft: {
+      get: () => 100 - (useBrushInHand.getState().brush.hardness ?? 100),
+      set: (soft) => changeBrush({ hardness: 100 - soft }),
+    },
+    strength: {
+      get: () => useBrushInHand.getState().brush.opacity ?? 100,
+      set: (opacity) => changeBrush({ opacity }),
+    },
   });
   useEffect(() => renderEngine.brush.ready(), []);
+  // What is selected is drawn before the first stroke.
+  const { area } = photo;
+  useEffect(() => {
+    if (!area) return;
+    void Promise.resolve(insideFor(photoId, area)).catch(() => {});
+    return watchSelection(photoId, area);
+  }, [photoId, area]);
   // What the next stroke shows, drawn before it is painted.
   // biome-ignore lint/correctness/useExhaustiveDependencies: of the photo as it is now, as large as it is seen
   useEffect(() => {
@@ -69,12 +91,23 @@ function Painting({ photo }: { photo: Photo }) {
         frame.width * placed.scaleX,
         frame.height * placed.scaleY,
       );
+      if (brush.mixer && !erase) {
+        if (!brush.sampleAll) wetReady(photoId, long);
+        return;
+      }
       const way: Way = { points: [{ x: 0, y: 0 }], pressed: null };
       allOver(photoId, strokeOfWay(way, 1, frame, color), long);
     }, 150);
     return () => clearTimeout(timer);
   }, [photo.steps, photo.groups, photo.selection, brush, erase, color, view]);
-  useEffect(() => () => forgetAllOver(photoId), [photoId]);
+  useEffect(
+    () => () => {
+      forgetAllOver(photoId);
+      forgetWet(photoId);
+    },
+    [photoId],
+  );
+  useEffect(() => () => useBrushScreen.setState({ screen: 'brush' }), []);
   useLayoutEffect(() => () => paintLive(photoId, null), [photoId]);
 
   const hover = (now: Over | null) =>
@@ -86,7 +119,7 @@ function Painting({ photo }: { photo: Photo }) {
     const px = pxBrush(BRUSH, short);
     const hand = new SteadyHand(useBrushInHand.getState().steady, first.px);
     const live = new LivePaint(photoId, frame);
-    const from = first.shift ? ends.get(photoId) : undefined;
+    const from = first.shift ? strokeEnd(BRUSH, photoId) : null;
     let made: Stroke | null = null;
     /** ⇧: from where the last one ended, straight to where this one begins. */
     const joined = (way: Way): Way =>
@@ -118,7 +151,7 @@ function Painting({ photo }: { photo: Photo }) {
         made = strokeOf(hand.follow(way, true));
         live.go(made);
         const last = way.points.at(-1);
-        if (last) ends.set(photoId, last);
+        if (last) strokeEnded(BRUSH, photoId, last);
         putStroke(photoId, made, live);
       },
     });
@@ -136,7 +169,7 @@ function Painting({ photo }: { photo: Photo }) {
       color,
     );
     live.go(stroke);
-    ends.set(photoId, at);
+    strokeEnded(BRUSH, photoId, at);
     putStroke(photoId, stroke, live);
   };
 
@@ -155,6 +188,7 @@ function Painting({ photo }: { photo: Photo }) {
         ),
       }}
     >
+      <SymmetryLines photoId={photoId} frame={frame} />
       <BrushRing ref={ring} tool={BRUSH} frame={frame} back={erase} />
     </PhotoSurface>
   );

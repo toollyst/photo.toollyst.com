@@ -76,6 +76,8 @@ export function BrushHandles({
 }: BrushHandlesProps) {
   const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
+  /** Where the last stroke ended. */
+  const ended = useRef<number[] | null>(null);
   const { erase, size } = useBrush(tool);
   const [live, setLive] = useState<Stroke | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -88,19 +90,18 @@ export function BrushHandles({
     swap: keyOf(BRUSH_KEYS.swap.id),
   };
 
-  // As in photo editors: [ and ] resize the brush (⇧ by 5), X swaps paint
+  // As in photo editors: [ and ] resize the brush, X swaps paint
   // and erase; the keys are the keymap's.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // On its size's slider too: only a text is typed in.
       if (isTypingTarget(event.target)) return;
       const brush = brushOf(tool);
-      const step = event.shiftKey ? 5 : 1;
       const id = keyCommand(event);
       if (id === BRUSH_KEYS.smaller.id) {
-        setBrush(tool, { size: brush.size - step });
+        setBrush(tool, { size: brush.size - 1 });
       } else if (id === BRUSH_KEYS.larger.id) {
-        setBrush(tool, { size: brush.size + step });
+        setBrush(tool, { size: brush.size + 1 });
       } else if (id === BRUSH_KEYS.swap.id) {
         setBrush(tool, { erase: !brush.erase });
       } else return;
@@ -127,7 +128,9 @@ export function BrushHandles({
     event.stopPropagation();
     if (onPress && !onPress()) return;
     const { altKey: alt } = event;
-    const points = [round(p.x), round(p.y)];
+    // ⇧: on from where the last one ended, straight.
+    const from = event.shiftKey ? ended.current : null;
+    const points = [...(from ?? []), round(p.x), round(p.y)];
     const stroke: Stroke = { erase, size, points };
     setLive({ ...stroke });
     const move = (e: PointerEvent) => {
@@ -149,7 +152,9 @@ export function BrushHandles({
       move,
       end: (done) => {
         setLive(null);
-        if (done) onStroke({ ...stroke, points: [...points] }, { alt });
+        if (!done) return;
+        ended.current = points.slice(-2);
+        onStroke({ ...stroke, points: [...points] }, { alt });
       },
     });
   };

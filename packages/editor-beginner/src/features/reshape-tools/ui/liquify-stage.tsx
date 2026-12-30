@@ -228,6 +228,7 @@ function Pushing({ photo }: { photo: Photo }) {
       frame,
       px,
       scale: now.px,
+      joins: LIQUIFY,
       go: (next, at) => {
         way = next;
         setPushes(true);

@@ -2,10 +2,13 @@
 
 import { cn, useT } from '@photo/editor';
 import { fontFamilyOf } from '@photo/engine';
+import { IconButton } from '@photo/ui-fields';
+import { XIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { ADD_DRAG_TYPE, type AddItem } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
+import { removeShape } from '../../../shared/model/own-shapes';
 import { TilePicture } from '../../../shared/ui/tile-picture';
 
 /** A text's own words in its font, at a tile's size. */
@@ -29,7 +32,7 @@ function FontLook({ font }: { font: NonNullable<AddItem['font']> }) {
 
 /**
  * One thing to add: what it looks like over its name, 92 px high whatever
- * it shows, so a picture coming in moves nothing. When it can't be added
+ * it shows (taller only for a long name of the person's own), so a picture coming in moves nothing. When it can't be added
  * now it is dimmed and says why; it still takes the focus, to say so.
  */
 export function Tile({
@@ -62,7 +65,8 @@ export function Tile({
       className={cn('size-6 text-foreground', reason && 'size-5 opacity-50')}
     />
   ) : null;
-  return (
+  const { own } = item;
+  const tile = (
     <button
       type="button"
       {...(option && {
@@ -88,7 +92,9 @@ export function Tile({
       }}
       onClick={onAdd}
       className={cn(
-        'relative flex h-[92px] min-w-0 flex-col items-center rounded-xl bg-accent/50 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'relative flex min-w-0 flex-col items-center rounded-xl bg-accent/50 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        // A name someone gave is whole, however long.
+        own ? 'min-h-[92px] w-full' : 'h-[92px]',
         reason ? 'cursor-default' : 'hover:bg-accent hover:text-foreground',
         option?.selected && 'bg-accent text-foreground ring-2 ring-ring',
       )}
@@ -125,11 +131,29 @@ export function Tile({
               {icon}
             </span>
           )}
-          <span className="text-xs leading-7 whitespace-nowrap">
-            {t(item.name)}
-          </span>
+          {own ? (
+            <span className="px-1.5 py-1.5 text-center text-xs leading-4 [overflow-wrap:anywhere]">
+              {own.name}
+            </span>
+          ) : (
+            <span className="text-xs leading-7 whitespace-nowrap">
+              {t(item.name)}
+            </span>
+          )}
         </>
       )}
     </button>
+  );
+  if (!own || option) return tile;
+  return (
+    <div className="group relative min-w-0">
+      {tile}
+      <IconButton
+        label={t('Remove {name}', { name: own.name })}
+        icon={<XIcon className="size-3.5" />}
+        onClick={() => void removeShape(own)}
+        className="absolute top-1 right-1 size-6 rounded-md opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100"
+      />
+    </div>
   );
 }

@@ -34,6 +34,8 @@ import {
   keysOf,
   type Moved,
 } from '../../../shared/lib/drag-on-stage';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
+import { pxSize, useBrushHand } from '../../../shared/lib/use-brush-hand';
 import { useFrame } from '../../../shared/lib/use-frame';
 import { nextCoverColor, OVERLAY_KEYS } from '../../../shared/model/mask-cover';
 import {
@@ -130,6 +132,17 @@ function MaskBrush({
 }) {
   const [keys] = useState(() => new KeysHeld());
   const size = usePxBrush(MASK_TOOL, short);
+  useBrushHand({
+    size: pxSize(MASK_TOOL, short),
+    soft: {
+      get: () => useMaskBrush.getState().soft,
+      set: (soft) => useMaskBrush.setState({ soft }),
+    },
+    strength: {
+      get: () => useMaskBrush.getState().cover,
+      set: (cover) => useMaskBrush.setState({ cover }),
+    },
+  });
   const ring = useRef<HTMLSpanElement>(null);
   const way = useRef<Way | null>(null);
   const brush = useMaskBrush();
@@ -144,7 +157,7 @@ function MaskBrush({
     element.style.left = `${(100 * at.x) / frame.width}%`;
     element.style.top = `${(100 * at.y) / frame.height}%`;
   };
-  const begin = (at: XY, alt: boolean) => {
+  const begin = (at: XY, alt: boolean, joins = false) => {
     const { hide, soft, cover } = useMaskBrush.getState();
     way.current = {
       points: [],
@@ -157,7 +170,8 @@ function MaskBrush({
       },
     };
     touchMask();
-    go([at], 0);
+    const from = joins ? strokeEnd(MASK_TOOL, photoId) : null;
+    go(from ? [from, at] : [at], 0);
   };
   /** On through these, those nearer than `gap` pixels to the last left out. */
   const go = (points: readonly XY[], gap: number) => {
@@ -186,20 +200,22 @@ function MaskBrush({
     const now = way.current;
     way.current = null;
     if (!now) return;
+    const last = now.points.at(-1);
+    if (done && last) strokeEnded(MASK_TOOL, photoId, last);
     if (done) void strokeMask(photoId, now.stroke);
     else useMaskStrokes.setState({ live: null });
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const finger = event.pointerType === 'touch';
-    const { alt } = keysOf(event);
+    const { alt, shift } = keysOf(event);
     let begun = false;
     const picture =
       event.currentTarget.closest('[data-photo-shown]') ?? event.currentTarget;
     const draw = ({ at, trail, client, keys: held }: Moved) => {
       if (!begun) {
         begun = true;
-        begin(at, alt);
+        begin(at, alt, shift);
       }
       const box = picture.getBoundingClientRect().width / frame.width;
       go(trail.length ? trail : [at], GAP / box);

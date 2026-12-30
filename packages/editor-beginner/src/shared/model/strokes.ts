@@ -7,6 +7,7 @@ import {
 } from '@photo/editor';
 import type {
   BoxesOnScreen,
+  Rect,
   SceneOnScreen,
   StrokeOnScreen,
 } from '@photo/engine';
@@ -62,6 +63,24 @@ export function placeStrokes(photoId: string, where: () => PaintedView | null) {
 /** Where a photo is on the stage now; null when it isn't. */
 export const strokesPlaced = (photoId: string) =>
   places.get(photoId)?.() ?? null;
+
+/** What the stage shows of a photo, with what is laid on it, in a part of it (0–1); by photo. */
+const seen = new Map<string, (part: Rect) => ImageBitmap | null>();
+
+/** The stage says what it shows of its photo. */
+export function showStrokes(
+  photoId: string,
+  what: (part: Rect) => ImageBitmap | null,
+) {
+  seen.set(photoId, what);
+  return () => {
+    if (seen.get(photoId) === what) seen.delete(photoId);
+  };
+}
+
+/** What shows of a photo now, in a part of it: new pixels, the caller's. */
+export const shownPart = (photoId: string, part: Rect) =>
+  seen.get(photoId)?.(part) ?? null;
 
 /** The stroke under the hand; null once it is let go of. */
 export const paintLive = (photoId: string, live: StrokeOnScreen | null) =>

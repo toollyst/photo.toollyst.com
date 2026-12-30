@@ -12,10 +12,12 @@ import {
   type Translate,
 } from '@photo/engine';
 import {
+  BRUSH_GROUPS,
   getTool,
   layerMenu,
   layerTools,
   layerVariants,
+  OUR_BRUSHES,
   textPresets,
 } from '@photo/engine-tools';
 import { ko } from '@photo/locale-ko';
@@ -206,6 +208,19 @@ describe('the Korean of the layers people add', () => {
           saidBy(`text preset ${preset.id}`, [preset.name]),
         ),
       ),
+    ).toEqual([]);
+  });
+
+  it('names every brush', () => {
+    expect(
+      missing([
+        ...BRUSH_GROUPS.flatMap((group) =>
+          saidBy(`brush group ${group.id}`, [group.name]),
+        ),
+        ...OUR_BRUSHES.flatMap((brush) =>
+          saidBy(`brush ${brush.id}`, [brush.name]),
+        ),
+      ]),
     ).toEqual([]);
   });
 

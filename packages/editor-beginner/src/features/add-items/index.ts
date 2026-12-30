@@ -8,6 +8,7 @@ export {
   addItem,
   addItemById,
   itemById,
+  ownShapeItems,
   recentItems,
 } from './model/items';
 export { recentIds } from './model/recent';

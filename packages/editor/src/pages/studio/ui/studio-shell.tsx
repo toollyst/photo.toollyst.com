@@ -12,6 +12,7 @@ import { downloadSvg } from '../../../features/download-image';
 import { startMoveNotices } from '../../../features/move-notice';
 import {
   FileDropArea,
+  handleBrushFiles,
   handleLutFiles,
   handleManyPhotos,
   handleSwatchFiles,
@@ -38,6 +39,7 @@ import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
+import { openBrushFiles } from '../../../widgets/brushes';
 import { ExportDialog, PagesDialog } from '../../../widgets/export-photos';
 import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
@@ -79,6 +81,8 @@ export function StudioShell({
   useHistoryKeys();
   // LUTs dropped, pasted or opened: on the photo shown, or among those kept.
   useEffect(() => handleLutFiles(openLutFiles), []);
+  // Photoshop brushes: among the person's own.
+  useEffect(() => handleBrushFiles(openBrushFiles), []);
   // A folder dropped, or a great many photos: looked over, then brought in.
   useEffect(() => handleManyPhotos(askToImport), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);

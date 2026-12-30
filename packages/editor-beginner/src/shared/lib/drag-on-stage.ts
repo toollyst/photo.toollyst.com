@@ -34,11 +34,24 @@ export const keysOf = (event: {
 
 /** Which way a pen leans on the photo, and how far: 0 upright, 1 flat. */
 export function leanOf(event: PointerEvent | React.PointerEvent): XY {
-  const { altitudeAngle, azimuthAngle } = event as PointerEvent;
-  if (!Number.isFinite(altitudeAngle)) return { x: 0, y: 0 };
-  const lean = 1 - altitudeAngle / (Math.PI / 2);
-  return { x: lean * Math.cos(azimuthAngle), y: lean * Math.sin(azimuthAngle) };
+  const { altitudeAngle, azimuthAngle, tiltX, tiltY } = event as PointerEvent;
+  if (Number.isFinite(altitudeAngle) && altitudeAngle < UPRIGHT) {
+    const lean = 1 - altitudeAngle / UPRIGHT;
+    return {
+      x: lean * Math.cos(azimuthAngle),
+      y: lean * Math.sin(azimuthAngle),
+    };
+  }
+  // Some pens and browsers say it by its two tilts alone.
+  if (!tiltX && !tiltY) return { x: 0, y: 0 };
+  const [x, y] = [tiltX, tiltY].map((tilt) =>
+    Math.tan((Math.max(-89, Math.min(89, tilt || 0)) * Math.PI) / 180),
+  );
+  const far = Math.hypot(x, y);
+  const lean = Math.atan(far) / UPRIGHT;
+  return { x: (lean * x) / far, y: (lean * y) / far };
 }
+const UPRIGHT = Math.PI / 2;
 
 /** The pixel of a picture `frame` big, shown in `box`, under a point of the screen. */
 export const pixelAt = (box: DOMRect, frame: Size, { x, y }: XY): XY => ({

@@ -2,7 +2,13 @@ import { isTypingTarget, type KeyCommand, msg } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
 
 import { useBrushKeys as useKeysOfBrush } from '../../../shared/lib/use-brush-keys';
-import { type BrushTool, useRetouch } from '../model/settings';
+import {
+  type BrushTool,
+  isPaintTool,
+  type PaintTool,
+  setBrushing,
+  useRetouch,
+} from '../model/settings';
 
 /** The keys of the retouching tools besides those that take them. */
 export const RETOUCH_KEYS = {
@@ -18,7 +24,15 @@ export const useBrushKeys = (tool: BrushTool, short: number) =>
   useKeysOfBrush(tool, short, {
     turn: (turned) => useRetouch.setState({ turned }),
     swap: () => useRetouch.setState(({ back }) => ({ back: !back })),
+    ...(isPaintTool(tool)
+      ? { soft: sharesOf(tool, 'soft'), strength: sharesOf(tool, 'cover') }
+      : {}),
   });
+
+const sharesOf = (tool: PaintTool, of: 'soft' | 'cover') => ({
+  get: () => useRetouch.getState().brushes[tool][of],
+  set: (value: number) => setBrushing(tool, { [of]: value }),
+});
 
 /** Hears the keys of the marks on the photo before the layers do: `heard` says whether one was theirs. */
 export function useMarkKeys(

@@ -231,6 +231,7 @@ function Painting({ photo, tool }: { photo: Photo; tool: PaintTool }) {
       px,
       scale: first.px,
       marked: !!dot,
+      joins: tool,
       go: (way, at) => {
         if (!made) {
           const [start] = way.points;

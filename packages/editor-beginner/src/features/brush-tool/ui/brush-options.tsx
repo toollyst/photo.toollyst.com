@@ -1,15 +1,29 @@
 'use client';
 
-import { useT } from '@photo/editor';
+import { usePhotoStore, useT } from '@photo/editor';
+import { stableStringify } from '@photo/engine';
+import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import { useFrame } from '../../../shared/lib/use-frame';
-import { BarChip } from '../../../shared/ui/glass';
+import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { InsideSwitch } from '../../../shared/ui/inside-switch';
 import { PaintColors } from '../../../shared/ui/paint-colors';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
-import { BRUSH, changeBrush, useBrushInHand } from '../model/brush';
+import {
+  BRUSH,
+  changeBrush,
+  useBrushInHand,
+  useBrushScreen,
+} from '../model/brush';
+import { BrushEditor, useBrushName } from './brush-editor';
+import { BrushList } from './brush-list';
+import { StrokePicture } from './brush-tile';
+import { SymmetryOptions } from './symmetry-options';
 
+const show = (screen: 'brush' | 'list' | 'edit') =>
+  useBrushScreen.setState({ screen });
 const setErase = (erase: boolean) => useBrushInHand.setState({ erase });
 
 /** A share, 0–100 %. */
@@ -50,7 +64,7 @@ function PaintOrErase({ children }: { children?: ReactNode }) {
       className="m-0 flex min-w-0 shrink-0 gap-1 border-0 p-0"
     >
       <BarChip pressed={!erase} onClick={() => setErase(false)}>
-        {t('Paint')}
+        {t('Paint', undefined, 'what a brush does')}
       </BarChip>
       <BarChip pressed={erase} onClick={() => setErase(true)}>
         {t('Eraser')}
@@ -60,13 +74,65 @@ function PaintOrErase({ children }: { children?: ReactNode }) {
   );
 }
 
+/** The brush in hand by what it paints: pressed, all there are are there to pick from. */
+function InHand({
+  photoId,
+  onList,
+  onEdit,
+}: {
+  photoId: string;
+  onList: () => void;
+  onEdit: () => void;
+}) {
+  const t = useT();
+  const { brush, files } = useBrushInHand();
+  const name = useBrushName(photoId);
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <button
+        type="button"
+        data-brush-in-hand
+        aria-label={t('{name}: pick another brush', { name })}
+        onClick={onList}
+        className="flex min-h-13 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left ring-1 ring-border outline-none ring-inset hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <StrokePicture
+          load={async () => ({ brush, files })}
+          of={stableStringify(brush)}
+          className="w-24 shrink-0"
+        />
+        <span className="min-w-0 flex-1 text-(length:--text-ui) [overflow-wrap:anywhere]">
+          {name}
+        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      <BarTile
+        label={t('Change this brush')}
+        icon={<SlidersHorizontalIcon className="size-4" />}
+        onClick={onEdit}
+        className="shrink-0 pointer-coarse:size-11"
+      />
+    </div>
+  );
+}
+
 /** The brush's options: its color, and what is changed of it all the time. */
 export function BrushOptions({ photoId }: { photoId: string }) {
   const t = useT();
   const frame = useFrame(photoId);
   const { brush, steady } = useBrushInHand();
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const screen = useBrushScreen((s) => s.screen);
+  const back = () => show('brush');
+  if (screen === 'list') return <BrushList photoId={photoId} onBack={back} />;
+  if (screen === 'edit') return <BrushEditor photoId={photoId} onBack={back} />;
   return (
     <div className="grid grid-cols-1 gap-3">
+      <InHand
+        photoId={photoId}
+        onList={() => show('list')}
+        onEdit={() => show('edit')}
+      />
       <PaintOrErase />
       <div className="flex flex-wrap items-center gap-y-1.5">
         <PaintColors
@@ -100,6 +166,8 @@ export function BrushOptions({ photoId }: { photoId: string }) {
           onChange={(next) => useBrushInHand.setState({ steady: next })}
         />
       </div>
+      <SymmetryOptions />
+      {photo ? <InsideSwitch photo={photo} /> : null}
     </div>
   );
 }

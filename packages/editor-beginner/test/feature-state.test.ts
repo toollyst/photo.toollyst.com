@@ -111,6 +111,8 @@ describe('which features the editor offers', () => {
       'live-effects',
       'graphic-style',
       'swatches',
+      'brush-presets',
+      'custom-shapes',
       'color-guide',
       'recolor',
       'trace',

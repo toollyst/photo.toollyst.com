@@ -118,6 +118,14 @@ export function RubStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
       name={away ? 'take' : 'add'}
       on={selected || masked || !away}
       busy={spreads && reading?.state === 'reading'}
+      soft={
+        spreads
+          ? undefined
+          : {
+              get: () => useRub.getState().soft,
+              set: (soft) => useRub.setState({ soft }),
+            }
+      }
       strokes={{
         over: (at) => {
           near.current = at;

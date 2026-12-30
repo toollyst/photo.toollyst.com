@@ -346,4 +346,6 @@ export const history: Messages = {
   'Name the rows': '줄 이름 짓기',
   'Change a cell': '칸 고치기',
   'Remove the sheet': '표 지우기',
+  'Put on the line': '선에 그림 입히기',
+  'Take off the line': '선에서 그림 떼기',
 };

@@ -1,6 +1,7 @@
 import { paintedOn, strokesOn } from '@photo/doc';
 import { usePhotoStore } from '@photo/editor';
 import {
+  type Area,
   type PaintedStroke,
   renderEngine,
   type Size,
@@ -9,11 +10,18 @@ import {
 } from '@photo/engine';
 
 import {
+  type Inside,
+  insideFor,
+  insideNow,
+} from '../../../shared/model/inside';
+import {
   type PaintedView,
   paintLive,
+  shownPart,
   strokesPlaced,
 } from '../../../shared/model/strokes';
 import { allOver, onAllOver } from './all-over';
+import { mixes, wetIn } from './wet';
 
 /*
  * The stroke under the hand as the photo will have it: painted by the
@@ -53,6 +61,10 @@ export class LivePaint {
   private picture: ReturnType<typeof allOver>;
   private readonly unhear: () => void;
   private readonly seed: number;
+  /** What was selected as it began, for the stroke to stay inside of. */
+  readonly selected: Area | null;
+  /** That, once it is drawn: undefined until then. */
+  private inside: Inside | undefined;
 
   constructor(
     private readonly photoId: string,
@@ -60,6 +72,18 @@ export class LivePaint {
   ) {
     const photo = usePhotoStore.getState().photos[photoId];
     this.seed = photo ? strokesOn(paintedOn(photo)).length + 1 : 1;
+    this.selected = insideNow(photo?.area);
+    const inside = this.selected && insideFor(photoId, this.selected);
+    if (inside && 'inside' in inside) this.inside = inside.inside;
+    else if (inside) {
+      inside.then(
+        (made) => {
+          this.inside = made;
+          if (!this.over) this.show();
+        },
+        () => {},
+      );
+    }
     this.unhear = onAllOver((id) => {
       if (id !== photoId || this.over) return;
       this.look();
@@ -69,7 +93,8 @@ export class LivePaint {
 
   private look() {
     const { stroke, view, frame } = this;
-    if (!stroke || !view) return;
+    // What a mixer brush lays is its own color by the time it is there.
+    if (!stroke || !view || mixes(stroke)) return;
     const long = Math.max(
       frame.width * view.scaleX,
       frame.height * view.scaleY,
@@ -87,6 +112,18 @@ export class LivePaint {
       grew: () => {
         if (!this.over && made === this.painted) this.show();
       },
+      ...(stroke.symmetry ? { symmetry: stroke.symmetry } : {}),
+      ...(mixes(stroke)
+        ? {
+            mixer: {
+              dirty: !!stroke.brush?.dirty,
+              shown: (part) =>
+                stroke.brush?.sampleAll
+                  ? shownPart(this.photoId, part)
+                  : wetIn(this.photoId, part),
+            },
+          }
+        : {}),
     });
     return made;
   }
@@ -127,19 +164,21 @@ export class LivePaint {
 
   /** What it shows by now; null while nothing is painted. */
   shown(): StrokeOnScreen | null {
-    const { painted, stroke, picture } = this;
+    const { painted, stroke, picture, selected, inside } = this;
     if (!painted || !stroke) return null;
     const { canvas, box } = painted;
     const changed = () => painted.takeChanged();
     return {
       stroke,
       cover: { canvas, box },
-      look: picture
-        ? { kind: 'picture', picture, changed }
-        : stroke.erase
-          ? // Where it goes, until what is under it is drawn.
-            { kind: 'tint' }
-          : { kind: 'paint', changed },
+      ...(selected && inside ? { within: inside.cover } : {}),
+      // Where it goes alone, until what it is to show is drawn.
+      look:
+        (selected && !inside) || (stroke.erase && !picture)
+          ? { kind: 'tint' }
+          : picture
+            ? { kind: 'picture', picture, changed }
+            : { kind: 'paint', changed },
     };
   }
 

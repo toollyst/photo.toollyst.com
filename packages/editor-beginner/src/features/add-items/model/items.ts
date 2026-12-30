@@ -1,5 +1,6 @@
 import {
   BLUR_TOOL,
+  type CustomShapePreset,
   DENOISE_TOOL,
   LENS_TOOL,
   MATCH_TOOL,
@@ -69,10 +70,18 @@ import { isBlankBottom } from '../../../shared/model/counted-picture';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
+import { useOwnShapes } from '../../../shared/model/own-shapes';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { addOver, addOverEdit, addOwn, lutTarget } from './over';
 import { addOwnPicture } from './own-picture';
+import {
+  SHAPE_ID,
+  shapeBox,
+  shapeIcon,
+  shapesFor,
+  shapeValues,
+} from './own-shapes';
 import { noteRecent, recentIds } from './recent';
 import { sampleOf } from './samples';
 import { startValues } from './starts';
@@ -115,6 +124,8 @@ export type AddItem = {
   preview?: Preview;
   /** The same where it is another on each photo. */
   previewOn?: (photoId: string) => Promise<Preview>;
+  /** The shape of the person's own it is. */
+  own?: CustomShapePreset;
   /** Opens a screen of its own: there are no values to show for it yet. */
   screen?: boolean;
   /**
@@ -282,6 +293,29 @@ const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
       at,
     ),
 }));
+
+/** A shape the person kept. */
+const ownShapeItem = (shape: CustomShapePreset): AddItem => ({
+  id: `${SHAPE_ID}${shape.id}`,
+  kind: 'path',
+  name: shape.name,
+  own: shape,
+  words: WORDS.shape,
+  icon: shapeIcon(shape),
+  draggable: true,
+  on: 'placed',
+  add: (photoId, at) =>
+    addPlaced(
+      photoId,
+      { toolId: 'layer:path', name: shape.name, values: shapeValues(shape) },
+      (photo) => shapeBox(photo, shape),
+      at,
+    ),
+});
+
+/** Those of this device and the photo's own. */
+export const ownShapeItems = (...of: Parameters<typeof shapesFor>): AddItem[] =>
+  shapesFor(...of).map(ownShapeItem);
 
 /** A graph's box: as wide as it is easy to read, whatever the photo's shape. */
 function graphBox(photo: Photo): Placement {
@@ -836,6 +870,14 @@ const byId = new Map(ADD_ITEMS.map((item) => [item.id, item]));
  * what its layer starts as.
  */
 export function itemById(id: string): AddItem | undefined {
+  if (id.startsWith(SHAPE_ID)) {
+    const { photos, activeId } = usePhotoStore.getState();
+    const { library } = photos[activeId ?? ''] ?? {};
+    const shape = shapesFor(useOwnShapes.getState().shapes, library).find(
+      (each) => `${SHAPE_ID}${each.id}` === id,
+    );
+    return shape && ownShapeItem(shape);
+  }
   const kind = id.split(':')[1];
   return (
     byId.get(id) ?? (kind ? byId.get(`${id}:${startVariant(kind)}`) : undefined)
@@ -844,7 +886,12 @@ export function itemById(id: string): AddItem | undefined {
 
 /** What was added last, the newest first, each once. */
 export const recentItems = (): AddItem[] => [
-  ...new Set(recentIds().flatMap((id) => itemById(id) ?? [])),
+  ...new Map(
+    recentIds().flatMap((id) => {
+      const item = itemById(id);
+      return item ? [[item.id, item] as const] : [];
+    }),
+  ).values(),
 ];
 
 /** Adds an item, `here`: only on what is selected, where it can be; notes it as the last one used when something came of it. */

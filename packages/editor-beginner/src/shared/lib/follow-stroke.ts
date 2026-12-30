@@ -3,6 +3,7 @@ import type { Size } from '@photo/engine';
 import { fingerGone, showUnder } from '../ui/finger-loupe';
 import { dragOnStage, type Held, type Moved, type XY } from './drag-on-stage';
 import { goOn, type Way } from './hand-stroke';
+import { strokeEnd, strokeEnded } from './stroke-ends';
 
 /** A hand moves this far on the screen, in CSS px, for a point of its way. */
 const GAP = 0.75;
@@ -22,6 +23,7 @@ export function followStroke(
     px,
     scale,
     marked = false,
+    joins,
     go,
     end,
   }: {
@@ -32,6 +34,8 @@ export function followStroke(
     /** Pixels of the picture to one CSS px. */
     scale: number;
     marked?: boolean;
+    /** The brush whose last stroke ⇧ goes on from, straight. */
+    joins?: string;
     go: (way: Way, at: XY, keys: Held) => void;
     end: (done: boolean, way: Way | null) => void;
   },
@@ -42,6 +46,8 @@ export function followStroke(
     pressed: event.pointerType === 'pen' ? [] : null,
     leans: event.pointerType === 'pen' ? [] : null,
   };
+  const from = joins && event.shiftKey ? strokeEnd(joins, photoId) : null;
+  if (from) goOn(way, [from], null, 0);
   /** Where it went before it was a drag. */
   let before: Pick<Moved, 'trail' | 'pressed' | 'leans'> = { trail: [] };
   return dragOnStage(event, {
@@ -60,7 +66,7 @@ export function followStroke(
         return;
       }
       before = { trail: [] };
-      const gap = way.points.length ? GAP * scale : 0;
+      const gap = way.points.length > (from ? 1 : 0) ? GAP * scale : 0;
       const next = trail.length ? trail : [at];
       if (!goOn(way, next, pressed ?? null, gap, leans)) return;
       go(way, at, moved.keys);
@@ -74,6 +80,8 @@ export function followStroke(
     },
     end: (done) => {
       if (finger) fingerGone();
+      const last = way.points.at(-1);
+      if (joins && done && last) strokeEnded(joins, photoId, last);
       end(done, way.points.length ? way : null);
     },
   });

@@ -75,6 +75,8 @@ export const BEGINNER_KEYS: KeyGroup[] = [
     keys: [
       BRUSH_KEYS.smaller,
       BRUSH_KEYS.larger,
+      BRUSH_KEYS.softer,
+      BRUSH_KEYS.harder,
       BRUSH_KEYS.swap,
       RETOUCH_KEYS.other,
     ],

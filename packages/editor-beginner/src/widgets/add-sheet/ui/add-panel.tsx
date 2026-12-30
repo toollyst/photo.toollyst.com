@@ -25,6 +25,7 @@ import {
   useEffectEvent,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -36,11 +37,13 @@ import {
   addItem,
   findItems,
   moveIn,
+  ownShapeItems,
   recentItems,
 } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
 import { isOnArea } from '../../../shared/model/area-work';
 import { useBeginner } from '../../../shared/model/beginner';
+import { readOwnShapes, useOwnShapes } from '../../../shared/model/own-shapes';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
 import { OnWhat } from './on-what';
@@ -122,9 +125,23 @@ export function AddPanel({
       : []),
     ...ADD_TABS,
   ];
+  const library = usePhotoStore((s) => s.photos[photoId]?.library);
+  const kept = useOwnShapes((s) => s.shapes);
+  const ownShapes = useMemo(
+    () => ownShapeItems(kept, library),
+    [kept, library],
+  );
+  // Read again as the sheet opens.
+  useEffect(() => {
+    void readOwnShapes().catch((error) => console.warn(error));
+  }, []);
   const finding = typed.trim() !== '';
   const shown = tabs.find((each) => each.id === tab);
-  const items = finding ? findItems(ADD_ITEMS, typed, t) : (shown?.items ?? []);
+  const items = finding
+    ? findItems([...ADD_ITEMS, ...ownShapes], typed, t)
+    : tab === 'shapes'
+      ? [...(shown?.items ?? []), ...ownShapes]
+      : (shown?.items ?? []);
   const groups = finding ? undefined : shown?.groups;
 
   // The texts' fonts load when the sheet opens, so each tile shows its face.

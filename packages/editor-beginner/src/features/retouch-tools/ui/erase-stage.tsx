@@ -75,6 +75,7 @@ function Erasing({ photo }: { photo: Photo }) {
       frame,
       px,
       scale: first.px,
+      joins: ERASE,
       go: (way, at) => {
         const pen = usePen.getState();
         made = strokeOf(way, px, frame, WHOLE, {

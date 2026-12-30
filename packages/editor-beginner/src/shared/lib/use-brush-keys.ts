@@ -1,14 +1,22 @@
 import { BRUSH_KEYS, isTypingTarget, keyCommand } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
-
 import { brushStep, pxBrush, setPxBrush } from '../model/px-brush';
+import { type BrushHand, pxSize, useBrushHand } from './use-brush-hand';
 
-/** Hears the keys of a brush on the picture: its size, whether it takes back (`swap`), and ⌥ while it is held (`turn`). */
+/** Hears the keys of a brush on the picture: its size, whether it takes back (`swap`), ⌥ while it is held (`turn`), and what every brush has (`use-brush-hand.ts`). */
 export function useBrushKeys(
   tool: string,
   short: number,
-  on: { turn: (turned: boolean) => void; swap: () => void },
+  on: {
+    turn: (turned: boolean) => void;
+    swap: () => void;
+  } & Pick<BrushHand, 'soft' | 'strength'>,
 ) {
+  useBrushHand({
+    size: pxSize(tool, short),
+    soft: on.soft,
+    strength: on.strength,
+  });
   const hear = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'Alt') on.turn(event.type === 'keydown');
     if (event.type !== 'keydown' || isTypingTarget(event.target)) return;

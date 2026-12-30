@@ -25,6 +25,8 @@ export type AskedWith = {
   side?: number;
   /** Nothing of the photo as it is shows in it: it is drawn on while the photo is calculated. */
   apart?: boolean;
+  /** Not it but these (`aloneJobs`), drawn on a clear picture where it is. */
+  alone?: StepJob[];
   /** Stops it: what is left of it isn't drawn, and it rejects. */
   signal?: AbortSignal;
 };
@@ -55,7 +57,7 @@ export const pictureWithPart = (
   photoId: string,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   seen: Rect,
-  asked?: Omit<AskedWith, 'full'>,
+  asked?: Omit<AskedWith, 'full' | 'alone'>,
 ): Promise<PartPicture | null> =>
   askedWith(photoId, document, asked, (steps, { full: _full, ...how }) =>
     renderEngine.lookPart(photoId, steps, seen, how),

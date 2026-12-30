@@ -62,6 +62,23 @@ async function openLuts(files: File[]) {
   if (files.length) await lutHandler?.(files);
 }
 
+let brushHandler: ((files: File[]) => unknown) | null = null;
+
+/**
+ * What Photoshop brush files (.abr) opened do, set by the workspace: their
+ * brushes come among the person's own. Returns a function that stops
+ * handling them.
+ */
+export function handleBrushFiles(handler: (files: File[]) => unknown) {
+  brushHandler = handler;
+  return () => {
+    if (brushHandler === handler) brushHandler = null;
+  };
+}
+
+/** A Photoshop brush file. */
+export const isBrushFile = (file: File) => /\.abr$/i.test(file.name);
+
 let manyHandler: ((files: File[]) => void) | null = null;
 
 /**
@@ -289,6 +306,8 @@ export async function openBeside(files: Iterable<File>): Promise<string[]> {
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
   const luts = all.filter(isLutFile);
+  const brushFiles = all.filter(isBrushFile);
+  if (brushFiles.length) await brushHandler?.(brushFiles);
   const swatchFiles = all.filter(isSwatchFile);
   const projects = all.filter(isProjectFile);
   const svgs = all.filter(isSvgFile);
@@ -300,6 +319,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
+      !isBrushFile(file) &&
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
       !isSvgFile(file) &&

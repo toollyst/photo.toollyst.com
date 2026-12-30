@@ -860,6 +860,19 @@ export { PhoneSheet } from './shared/ui/phone-sheet';
 export { SplitDialog } from './shared/ui/split-dialog';
 // Photos made into files with settings.
 export {
+  type BroughtBrushes,
+  type BrushWhole,
+  changeOwnBrush,
+  keepOwnBrush,
+  openBrushFiles,
+  ownBrush,
+  pickBrushFiles,
+  pictureAsTip,
+  readOwnBrushes,
+  removeOwnBrush,
+  useOwnBrushes,
+} from './widgets/brushes';
+export {
   askExport,
   askPages,
   collagePhotos,

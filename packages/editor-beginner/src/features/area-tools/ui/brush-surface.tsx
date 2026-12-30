@@ -17,6 +17,12 @@ import {
   keysOf,
   type Moved,
 } from '../../../shared/lib/drag-on-stage';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
+import {
+  type BrushHand,
+  pxSize,
+  useBrushHand,
+} from '../../../shared/lib/use-brush-hand';
 import {
   brushStep,
   pxBrush,
@@ -170,6 +176,7 @@ export function BrushSurface({
   name,
   on = true,
   busy = false,
+  soft,
   strokes,
   children,
 }: {
@@ -184,6 +191,8 @@ export function BrushSurface({
   on?: boolean;
   /** What it goes by isn't there yet. */
   busy?: boolean;
+  /** How soft its edge is, where that is its own. */
+  soft?: BrushHand['soft'];
   strokes: Strokes;
   children?: ReactNode;
 }) {
@@ -193,19 +202,23 @@ export function BrushSurface({
   const way = useRef<{ way: Way; px: number } | null>(null);
   const { put, drawn } = useBrushRing(frame, size, sign);
   useBrushSizeKeys(tool, short);
+  useBrushHand({ size: pxSize(tool, short), soft }, on);
 
   const go = (points: readonly XY[], gap: number) => {
     const now = way.current;
     if (!now?.way.on(points, gap)) return;
     strokes.go(now.way.shares(frame), (100 * now.px) / short);
   };
-  const begin = (at: XY, alt: boolean) => {
+  const begin = (at: XY, alt: boolean, joins = false) => {
     way.current = { way: new Way(), px: pxBrush(tool, short) };
     strokes.begin(alt);
-    go([at], 0);
+    const from = joins ? strokeEnd(tool, photoId) : null;
+    go(from ? [from, at] : [at], 0);
   };
   const end = (done: boolean) => {
     if (!way.current) return;
+    const last = way.current.way.points.at(-1);
+    if (done && last) strokeEnded(tool, photoId, last);
     way.current = null;
     strokes.end(done);
   };
@@ -213,7 +226,7 @@ export function BrushSurface({
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     if (!on) return;
     const finger = event.pointerType === 'touch';
-    const { alt } = keysOf(event);
+    const { alt, shift } = keysOf(event);
     const picture =
       event.currentTarget.closest('[data-photo-shown]') ?? event.currentTarget;
     let begun = false;
@@ -224,7 +237,7 @@ export function BrushSurface({
       move: (now) => {
         if (!begun) {
           begun = true;
-          begin(now.at, alt);
+          begin(now.at, alt, shift);
         }
         // ⇧ held from the press on goes straight.
         go(now.trail.length ? now.trail : [now.at], gapOf(picture, frame));

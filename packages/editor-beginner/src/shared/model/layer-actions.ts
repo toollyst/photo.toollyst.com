@@ -23,6 +23,7 @@ import {
   type Photo,
   pickSame,
   runLayerAction,
+  translate,
   usePhotoStore,
 } from '@photo/editor';
 import {
@@ -39,11 +40,13 @@ import {
   LockOpenIcon,
   MergeIcon,
   PencilLineIcon,
+  ShapesIcon,
   Trash2Icon,
   UngroupIcon,
 } from 'lucide-react';
 
 import { nameLayerInList } from './layer-list';
+import { isShapely, keepShape } from './own-shapes';
 
 /*
  * What can be done with the layers selected, in one list: the menu of a
@@ -163,6 +166,22 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
               icon: PencilLineIcon,
               key: 'layer.rename',
               run: () => nameLayerInList(photo.id, listed),
+            },
+          ]
+        : []),
+      ...(isShapely(photo, ids)
+        ? [
+            {
+              id: 'keep-shape',
+              label: msg('Keep as my shape'),
+              icon: ShapesIcon,
+              run: () =>
+                void keepShape(
+                  photo,
+                  ids,
+                  layers.find((layer) => layer?.name)?.name ??
+                    translate('Shape'),
+                ),
             },
           ]
         : []),

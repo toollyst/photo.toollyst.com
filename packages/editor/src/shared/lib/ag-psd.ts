@@ -1,4 +1,4 @@
-import type { PsdFile } from '@photo/doc';
+import type { AbrFile, PsdFile } from '@photo/doc';
 
 import { importCode } from '@photo/engine';
 
@@ -25,6 +25,8 @@ export type AgPsd = {
     /** `psb`: the large document format, which a side past 30,000 px needs. */
     options?: { psb?: boolean },
   ): Uint8Array;
+  /** The brushes of a Photoshop brush file (.abr). */
+  readAbr(bytes: Uint8Array): AbrFile;
 };
 
 let library: Promise<AgPsd> | null = null;

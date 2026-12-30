@@ -1,6 +1,6 @@
 'use client';
 
-import { type ArtPlace, artworkFor, layArt, type Step } from '@photo/doc';
+import { type ArtPlace, layArt, type Step } from '@photo/doc';
 import {
   ColorButton,
   cn,
@@ -11,17 +11,9 @@ import {
   useT,
 } from '@photo/editor';
 import { extrudedSides, getLayerSpec, layerKindOf } from '@photo/engine';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@photo/ui/components/dropdown-menu';
 import { Switch } from '@photo/ui/components/switch';
 import { IconButton } from '@photo/ui-fields';
-import { ChevronDownIcon, SquareDashedIcon, XIcon } from 'lucide-react';
+import { SquareDashedIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import {
@@ -29,6 +21,7 @@ import {
   selectedLayer,
 } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
+import { LayerPick } from '../../../shared/ui/layer-pick';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says } from '../../../shared/ui/ways';
 import { DIRECTIONS, sameTurn } from '../model/directions';
@@ -254,73 +247,25 @@ function ArtLine({
   step: Step;
   place: ArtPlace;
 }) {
-  const t = useT();
-  const now = String(
-    step.values[place === 'front' ? 'threeDArt' : 'threeDSideArt'] ?? '',
-  );
-  const layers = artworkFor(photo, step.id);
-  const name = layers.find(({ id }) => id === now)?.name;
-  const put = (id: string | null) =>
-    usePhotoStore
-      .getState()
-      .edit(photo.id, (doc) => layArt(doc, step.id, place, id));
-  const where =
-    place === 'front' && kindOf(step) === 'revolve'
-      ? msg('Round it')
-      : ART_NAMES[place];
   return (
-    <div className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
-      <span className="min-w-24 shrink-0 text-(length:--text-ui) whitespace-nowrap">
-        {t(where)}
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          data-art-at={place}
-          aria-label={`${t(where)}, ${now ? t(name ?? 'Layer') : t('Nothing')}`}
-          className="flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-left text-(length:--text-ui) outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
-        >
-          <span
-            className={cn(
-              'min-w-0 flex-1 [overflow-wrap:anywhere]',
-              !now && 'text-muted-foreground',
-            )}
-          >
-            {now ? t(name ?? 'Layer') : t('Pick a layer')}
-          </span>
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-80 w-56">
-          {layers.length ? (
-            <DropdownMenuRadioGroup value={now} onValueChange={put}>
-              {layers.map((each) => (
-                <DropdownMenuRadioItem
-                  key={each.id}
-                  value={each.id}
-                  closeOnClick
-                  className="[overflow-wrap:anywhere] pointer-coarse:min-h-11"
-                >
-                  {t(each.name)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          ) : (
-            <DropdownMenuItem disabled className="whitespace-normal">
-              {t('Nothing else on the photo: add a picture or a text first.')}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <IconButton
-        label={t('Take it off: {name}', { name: t(where) })}
-        disabled={!now}
-        onClick={() => put(null)}
-        icon={<XIcon className="size-4" />}
-        className={cn(
-          'size-7 shrink-0 pointer-coarse:size-11',
-          !now && 'invisible',
-        )}
-      />
-    </div>
+    <LayerPick
+      photo={photo}
+      step={step}
+      at={place}
+      name={
+        place === 'front' && kindOf(step) === 'revolve'
+          ? msg('Round it')
+          : ART_NAMES[place]
+      }
+      now={String(
+        step.values[place === 'front' ? 'threeDArt' : 'threeDSideArt'] ?? '',
+      )}
+      onPick={(id) =>
+        usePhotoStore
+          .getState()
+          .edit(photo.id, (doc) => layArt(doc, step.id, place, id))
+      }
+    />
   );
 }
 

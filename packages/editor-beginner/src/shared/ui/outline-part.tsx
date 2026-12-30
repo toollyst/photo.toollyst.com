@@ -22,6 +22,7 @@ import { pressTool } from '../lib/photo-layers';
 import { useSteady } from '../lib/use-steady';
 import { selectedLayer } from '../model/layer-values';
 import { BarChip, BarTile } from './glass';
+import { LineBrush } from './line-brush';
 import { ColorPicks } from './paint-colors';
 import { ValueLine } from './px-slider';
 import { Says } from './ways';
@@ -43,6 +44,7 @@ export const OUTLINE_KEYS = [
   'arrowEnd',
   'arrowSize',
   'arrowEndSize',
+  'brushType',
 ] as const;
 
 /** An outline as it is first put on, seen on most photos: % of the shorter side. */
@@ -430,6 +432,7 @@ export function OutlinePart({ photo, step }: { photo: Photo; step: Step }) {
               {t('A line whose width changes is solid, and over the edge.')}
             </Says>
           ) : null}
+          <LineBrush photo={photo} step={step} layer={layer} />
           {by ? (
             <Button
               variant="outline"
