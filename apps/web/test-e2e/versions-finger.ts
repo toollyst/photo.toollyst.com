@@ -48,6 +48,8 @@ export function versionsWithFinger() {
     await tapFeature(page, 'layer-comps');
     const comps = ui(page).column.getByRole('region', { name: 'Layer comps' });
     await comps.getByRole('button', { name: 'Keep as it is now' }).tap();
+    // Typed once it is there to be typed in, not as keys of the editor.
+    await expect(comps.getByRole('textbox', { name: 'Name' })).toBeFocused();
     await page.keyboard.type('Second');
     await page.keyboard.press('Enter');
     await expect(comps.locator('[data-comp]')).toHaveCount(2);

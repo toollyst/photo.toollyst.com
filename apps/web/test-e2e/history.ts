@@ -22,9 +22,10 @@ export const tabOf = (page: Page, name: 'layers' | 'history') =>
 /** The history, in view: on a phone, from the button of its layers. */
 export async function openHistory(page: Page) {
   if ((page.viewportSize()?.width ?? 0) < 640) {
-    const button = ui(page).editor.getByRole('button', {
-      name: /^(Layers|레이어)/,
-    });
+    // Not what else has layers in its name: the one that opens the sheet.
+    const button = ui(page)
+      .editor.getByRole('button', { name: /^(Layers|레이어)/ })
+      .and(page.locator('[aria-haspopup="dialog"]'));
     if (!(await page.getByRole('dialog').isVisible())) await button.click();
   }
   await tabOf(page, 'history').click();

@@ -165,6 +165,9 @@ export function Row({
               'block overflow-y-auto leading-4 [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
               row.mix || row.grayed ? 'max-h-4.5' : 'max-h-9 py-0.5',
               hidden && 'line-through',
+              // Beside an upright tablet's values: the longest name of ours
+              // is on one line there.
+              'pointer-coarse:@max-[15rem]/layers:text-2xs pointer-coarse:@max-[15rem]/layers:leading-4',
             )}
           >
             {name}

@@ -31,8 +31,9 @@ export function StackTabs({
   );
 }
 
+// Beside an upright tablet's values the two buttons after them are whole too.
 const TAB =
-  'h-full flex-none rounded-md px-2 text-(length:--text-ui) font-normal data-active:font-normal pointer-coarse:px-3';
+  'h-full flex-none rounded-md px-2 text-(length:--text-ui) font-normal data-active:font-normal pointer-coarse:px-3 pointer-coarse:@max-[15rem]/top:px-2';
 
 /** The two names, `h-8` high, a finger's 44 px. */
 export function StackTabsList({ className }: { className?: string }) {

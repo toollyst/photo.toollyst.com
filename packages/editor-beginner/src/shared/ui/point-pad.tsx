@@ -37,7 +37,7 @@ export function PointPad({
     const next: PlacePoint = [at(x + by[0]), at(y + by[1])];
     onChange(next);
     event.currentTarget
-      .querySelector<HTMLElement>(`[data-point="${next.join(' ')}"]`)
+      .querySelector<HTMLElement>(`[data-of-nine="${next.join(' ')}"]`)
       ?.focus();
   };
   return (
@@ -60,7 +60,7 @@ export function PointPad({
               aria-label={t(NAMES[row][column])}
               title={t(NAMES[row][column])}
               tabIndex={on ? 0 : -1}
-              data-point={`${across} ${down}`}
+              data-of-nine={`${across} ${down}`}
               onClick={() => onChange([across, down])}
               className="grid size-6 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
             >
