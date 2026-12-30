@@ -196,6 +196,15 @@ export {
   readingOrder,
 } from './arrange';
 export {
+  copyArtboards,
+  holdArtboards,
+  layOutArtboards,
+  moveArtboards,
+  onArtboards,
+  orderArtboard,
+  sizeArtboards,
+} from './artboard-moves';
+export {
   ARTBOARD_GAP,
   ARTBOARDS_TOOL,
   addArtboard,

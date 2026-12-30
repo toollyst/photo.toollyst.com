@@ -111,6 +111,10 @@ export const history: Messages = {
   'Remove perspective': '원근 삭제',
   'Remove warp': '뒤틀기 삭제',
   'Remove artboards': '아트보드 모두 삭제',
+  'Move artboard': '아트보드 옮기기',
+  'Copy artboard': '아트보드 복제',
+  'Lay out artboards': '아트보드 가지런히',
+  'Reorder artboards': '아트보드 순서',
 
   // Selections, channels and masks
   'Add to selection': '선택에 더하기',
