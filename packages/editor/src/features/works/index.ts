@@ -26,6 +26,7 @@ export {
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
+  copyInRecent,
   createCollection,
   editCaptureTime,
   findPhotos,

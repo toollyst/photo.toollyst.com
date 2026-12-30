@@ -29,7 +29,8 @@ import { openForm } from '../../../shared/model/opened-view';
  */
 
 /** What is with the values of the layer selected: brought into view, by what marks it there. */
-type Beside = { beside: string };
+/** `one`: only one layer has it, not several picked together. */
+type Beside = { beside: string; one?: true };
 
 export type Where =
   /** What it asks for opens in place of the values (`registerFeatureForms`). */
@@ -116,10 +117,10 @@ export const WHERE: Record<Own, Where> = {
   'release-clip': { beside: '[data-only-below]' },
   'opacity-mask': { beside: '[data-only-below]' },
 
-  'installed-fonts': { beside: '[data-text-font]' },
-  'font-files': { beside: '[data-text-font]' },
-  'variable-font': { beside: '[data-font-axes]' },
-  'tab-stops': { beside: '[data-text-tabs]' },
+  'installed-fonts': { beside: '[data-text-font]', one: true },
+  'font-files': { beside: '[data-text-font]', one: true },
+  'variable-font': { beside: '[data-font-axes]', one: true },
+  'tab-stops': { beside: '[data-text-tabs]', one: true },
   'touch-type': { tool: 'one-letter' },
 
   perspective: { tool: 'corners' },
@@ -195,10 +196,10 @@ export const WHERE: Record<Own, Where> = {
   'spray-symbols': { tool: 'symbol-sprayer' },
   symbolism: { tool: 'symbol-sprayer' },
 
-  'symbol-overrides': { beside: '[data-original]' },
-  'nine-slice': { beside: '[data-original]' },
+  'symbol-overrides': { beside: '[data-original]', one: true },
+  'nine-slice': { beside: '[data-original]', one: true },
 
-  appearance: { beside: '[data-appearance]' },
+  appearance: { beside: '[data-appearance]', one: true },
   'live-effects': EFFECTS,
   'graphic-style': { beside: '[data-styles]' },
   swatches: 'form',
@@ -212,9 +213,9 @@ export const WHERE: Record<Own, Where> = {
 
   'text-on-path': { tool: 'text-onto' },
   'area-type': { tool: 'text-onto' },
-  'area-type-options': { beside: '[data-text-layout]' },
+  'area-type-options': { beside: '[data-text-layout]', one: true },
   'thread-text': { tool: 'next-text-box' },
-  'text-wrap': { beside: '[data-text-wrap]' },
+  'text-wrap': { beside: '[data-text-wrap]', one: true },
   'text-effects': EFFECTS,
   'change-case': { menu: 'case' },
 

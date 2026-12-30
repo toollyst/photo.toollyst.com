@@ -91,6 +91,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'view.print': msg('soft proof, CMYK, ink, gamut warning'),
   'view.beside': msg('compare, original'),
   'app:export': msg('download, save as, JPEG, PNG, PDF, PSD'),
+  'app:duplicate': msg('virtual copy, another version'),
   'app:home': msg('start, recent, library'),
   'settings:keys': msg('keyboard, shortcuts, hotkeys'),
   'settings:device': msg('AI models, download, storage'),

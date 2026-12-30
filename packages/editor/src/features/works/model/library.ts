@@ -64,13 +64,13 @@ import {
   writeWorkAnswer,
 } from '../../../entities/work';
 import { eachOf } from '../../../shared/lib/each-of';
-import { rewriteWork } from './sync';
+import { rewriteWork, worksWritten } from './sync';
 
 /*
  * Lightroom's library over the works (docs/roadmap.md F14): stars, flags,
  * color labels, keywords and IPTC text on a photo, what its file says,
  * finding photos by them, collections and smart collections, and virtual
- * copies. No screen offers them yet; the agent's tools call these. A photo
+ * copies. Home's library and the agent's tools both call these. A photo
  * is its work (the same id): open ones keep what is said on the photo and
  * their work writes it, closed ones have their record changed.
  */
@@ -377,7 +377,21 @@ export async function collectionPhotos(
  * pixels and what was said about it, found in Recent. Returns the copy's id.
  */
 export async function virtualCopy(id: string): Promise<string> {
-  if (usePhotoStore.getState().photos[id]) return duplicatePhoto(id);
+  return usePhotoStore.getState().photos[id]
+    ? duplicatePhoto(id)
+    : copyWork(id);
+}
+
+/** Virtual copies put in Recent alone, as Home makes them: none of them opens. Returns their ids. */
+export async function copyInRecent(ids: readonly string[]): Promise<string[]> {
+  // An open one's as it is now.
+  await worksWritten();
+  const copies: string[] = [];
+  for (const id of ids) copies.push(await copyWork(id));
+  return copies;
+}
+
+async function copyWork(id: string): Promise<string> {
   const record = await readWorkRecordOf(id);
   if (!record) throw new Error(`There is no photo ${id}.`);
   const document = (await readWorkDocument(id)) as SavedDocument | null;

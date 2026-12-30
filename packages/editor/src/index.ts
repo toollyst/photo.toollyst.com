@@ -711,6 +711,7 @@ export {
   clearHistory,
   collectionPhotos,
   collectPhotos,
+  copyInRecent,
   createCollection,
   cullLibraryPhotos,
   developPreset,

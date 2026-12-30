@@ -161,6 +161,10 @@ export const editorHome: Messages = {
   'Subfolders too': '하위 폴더 포함',
   'trip, paris': '여행, 파리',
   '{chosen} of {total} selected': '{total}장 중 {chosen}장 선택',
+  'Photo duplicated': '사진을 복제했습니다',
+  '{count} photos duplicated': '사진 {count}장을 복제했습니다',
+  'The photo’s file stays one. Only the edits are apart.':
+    '사진 파일은 그대로 하나이고 편집만 따로입니다.',
   'No stars': '별 없음',
   '1 star': '별 1개',
   '2 stars': '별 2개',

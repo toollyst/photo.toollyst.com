@@ -6,6 +6,7 @@ import {
   featuresFor,
   GRAY_TOOL,
   getFeature,
+  isCombinable,
   ownStep,
   selectedThing,
 } from '@photo/doc';
@@ -14,6 +15,7 @@ import {
   canBeClear,
   changeTextCase,
   combineShapes,
+  duplicatePhoto,
   type FeatureId,
   goHome,
   heldTool,
@@ -50,6 +52,7 @@ import {
   ClipboardIcon,
   CopyCheckIcon,
   CopyIcon,
+  CopyPlusIcon,
   DownloadIcon,
   EyeIcon,
   HouseIcon,
@@ -77,6 +80,7 @@ import { featureFormOf } from '../../../shared/lib/feature-forms';
 import { pressFeatureNamed } from '../../../shared/lib/feature-press';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
+import { say } from '../../../shared/lib/say';
 import { toolsInOrder } from '../../../shared/lib/tool-order';
 import { isOnArea } from '../../../shared/model/area-work';
 import { useBeginner } from '../../../shared/model/beginner';
@@ -197,7 +201,7 @@ function showBeside(photoId: string, find: Find, other?: Find) {
   leaveViews();
   lookAt(photoId, { kind: 'step' });
   showColumnForLayer();
-  reveal(find, { other });
+  reveal(find, { other, missed: () => say(NOT_HERE) });
 }
 
 function goTo(photoId: string, id: FeatureId | null, where: Where) {
@@ -256,6 +260,14 @@ const layersOf = (where: (at: Where) => boolean) =>
   Object.entries(LAYER_WHERE).flatMap(([kind, at]) =>
     where(at) ? [`layer:${kind}`] : [],
   );
+
+/** The layers a feature lays, found under its name and theirs. */
+const layersLaidBy = (id: string): Feature[] => {
+  const kinds = layersOf(
+    (at) => typeof at === 'object' && 'does' in at && at.does === id,
+  );
+  return FEATURES.filter((feature) => kinds.includes(feature.id));
+};
 
 /** Whether a finger has another way for it. */
 const forMouse = (tool: Tool) => tool.kind === 'held' && !!tool.mouseOnly;
@@ -365,7 +377,13 @@ type WhyNot = (feature: Feature) => string | undefined;
 /** What can be done with several things picked together. */
 function togetherCommands(photo: Photo, picked: readonly string[]): Command[] {
   const several = picked.length > 1;
-  const why = several ? undefined : FIRST.several;
+  const why = !several
+    ? FIRST.several
+    : photo.steps.filter(
+          (step) => picked.includes(step.id) && isCombinable(step),
+        ).length < 2
+      ? msg('Select two or more shapes first.')
+      : undefined;
   const ids = [...picked];
   return [
     ...COMBINE_WAYS.map(({ op, name, icon }) => ({
@@ -385,7 +403,11 @@ function togetherCommands(photo: Photo, picked: readonly string[]): Command[] {
       name: name,
       of: 'Align',
       icon,
-      why: alignable(photo, ids) ? undefined : FIRST.layer,
+      why: !alignable(photo, ids)
+        ? FIRST.layer
+        : how.startsWith('distribute') && ids.length < 3
+          ? msg('Select three or more layers first.')
+          : undefined,
       features: ['align'],
       run: () =>
         lineUp(photo, alignable(photo, ids) ?? [], how, {
@@ -412,7 +434,9 @@ function caseCommands(photo: Photo): Command[] {
     icon: CaseSensitiveIcon,
     why: ids.length ? undefined : msg('Add a text first.'),
     features: ['change-case'],
-    run: () => changeTextCase(photo.id, to, ids),
+    run: () =>
+      changeTextCase(photo.id, to, ids) ||
+      say(name, msg('There was nothing to change.')),
   }));
 }
 
@@ -467,13 +491,14 @@ function layerMenuCommands(photo: Photo, ids: string[]): Command[] {
       // Found with Cut and Paste.
       .filter(({ id }) => id !== 'copy')
       .map(
-        ({ id, label, icon, key, run }): Command => ({
+        ({ id, label, icon, key, why, run }): Command => ({
           id: `layer:${id}`,
           kind: 'do',
           name: label,
           icon,
           key,
           features: id.startsWith('flip') ? ['flip'] : undefined,
+          why,
           run,
         }),
       ),
@@ -503,27 +528,40 @@ function featureCommands(
   photo: Photo,
   whyNot: WhyNot,
   has: ReadonlySet<string>,
+  several: boolean,
 ): Command[] {
   return IN_ORDER.flatMap((feature): Command[] => {
     const id = feature.id as FeatureId;
     if (has.has(id)) return [];
     const where = whereIs(id);
-    const layer = LAYER_WHERE[id.slice('layer:'.length)];
-    if (id.startsWith('layer:') && !layer && !isOn(id)) return [];
+    const isLayer = id.startsWith('layer:');
+    const layer = isLayer ? LAYER_WHERE[id.slice('layer:'.length)] : undefined;
+    if (isLayer && !layer && !isOn(id)) return [];
     const at = where ?? layer;
     if (!at && !isOn(id)) return [];
-    // Found with the key it is.
-    if (typeof at === 'object' && 'key' in at) return [];
+    // Found with the key it is, or as the feature it is.
+    if (typeof at === 'object' && ('key' in at || 'does' in at)) return [];
+    const lays = layersLaidBy(id);
     return [
       {
         id: `do:${id}`,
         kind: 'do',
         name: feature.name,
-        words: words(id),
+        words: [words(id) ?? '', ...lays.map(({ name }) => name)],
         icon: feature.on === 'area' ? BoxSelectIcon : WandSparklesIcon,
         key: FEATURE_KEYS[id],
-        why: layer ? undefined : whyNot(feature),
-        features: [id],
+        // What its menu has of it was listed: there is none of it here.
+        why: layer
+          ? undefined
+          : (whyNot(feature) ??
+            (typeof at !== 'object'
+              ? undefined
+              : 'menu' in at
+                ? NOT_HERE
+                : several && 'one' in at
+                  ? msg('Select one layer alone first.')
+                  : undefined)),
+        features: [id, ...lays.map((each) => each.id)],
         run: () =>
           featureFormOf(id)
             ? goTo(photo.id, id, 'form')
@@ -613,9 +651,12 @@ const app = (
   run: () => unknown,
 ): Command => ({ id, kind: 'app', name, words: words(id), icon, run });
 
-const appCommands = (): Command[] => [
+const appCommands = (photoId: string): Command[] => [
   app('app:export', msg('Export'), DownloadIcon, () =>
     useBeginner.getState().setSheet('export'),
+  ),
+  app('app:duplicate', msg('Duplicate the photo'), CopyPlusIcon, () =>
+    duplicatePhoto(photoId),
   ),
   app('app:home', msg('Home'), HouseIcon, () => goHome()),
   ...settingsSections().map(({ id, title, icon }) => ({
@@ -657,7 +698,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
       ({ features }) => features ?? [],
     ),
   );
-  const features = featureCommands(photo, whyNot, has);
+  const features = featureCommands(photo, whyNot, has, picked.length > 1);
   const keyed = new Set(
     [...tools, ...menu, ...features].flatMap(({ key }) => key ?? []),
   );
@@ -669,7 +710,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
     ...keyCommands(keyed, ids.length > 0, photos),
     // What another screen lays, after what is done.
     ...features.filter(({ id }) => isLayer(id)),
-    ...appCommands(),
+    ...appCommands(photo.id),
     ...added,
   ];
 }

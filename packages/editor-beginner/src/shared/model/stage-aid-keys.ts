@@ -8,6 +8,8 @@ import {
 } from '@photo/editor';
 import { DEFAULT_PPI, toPixels, type Unit } from '@photo/engine';
 
+import { say } from '../lib/say';
+
 /** What is shown to line up by, on and off. */
 export const STAGE_AID_KEYS = {
   rulers: { id: 'view.rulers', what: msg('Rulers'), keys: ['shift+r'] },
@@ -50,18 +52,23 @@ const FLIP: Record<
 > = {
   'view.rulers': () =>
     setStageAids({ rulers: !useStageAids.getState().rulers }),
-  'view.guides': () =>
-    setStageAids({ guides: !useStageAids.getState().guides }),
+  'view.guides': (photoId) => {
+    const guides = !useStageAids.getState().guides;
+    setStageAids({ guides });
+    // With none on the photo yet, nothing is seen to come or go.
+    if (usePhotoStore.getState().photos[photoId]?.layout?.guides?.length)
+      return;
+    say(guides ? msg('Guides are shown') : msg('Guides are hidden'));
+  },
   'view.grid': (photoId) => {
     const photo = usePhotoStore.getState().photos[photoId];
     showGrid(photoId, !photo?.layout?.grid?.visible);
   },
   'view.snap': (photoId) => {
-    usePhotoStore
-      .getState()
-      .edit(photoId, (photo) =>
-        setMeasure(photo, { snap: photo.layout?.snap === false }),
-      );
+    const { photos, edit } = usePhotoStore.getState();
+    const snap = photos[photoId]?.layout?.snap === false;
+    edit(photoId, (photo) => setMeasure(photo, { snap }));
+    say(snap ? msg('Snapping is on') : msg('Snapping is off'));
   },
 };
 

@@ -1,5 +1,17 @@
-import { addLayer, FEATURES, type PhotoDocument, settle } from '@photo/doc';
-import { definePanel, msg, type Photo, registerPanels } from '@photo/editor';
+import {
+  addLayer,
+  clipTo,
+  FEATURES,
+  type PhotoDocument,
+  settle,
+} from '@photo/doc';
+import {
+  definePanel,
+  msg,
+  type Photo,
+  registerPanels,
+  usePhotoStore,
+} from '@photo/editor';
 import { registerPlatform } from '@photo/editor/platform';
 import { plainText, type Translate } from '@photo/engine';
 import { SearchIcon } from 'lucide-react';
@@ -102,11 +114,117 @@ describe('finding a command by its name', () => {
     expect(why('combine:unite')).toBe('Select two or more layers first.');
     expect(why('add:image:photo')).toBe('Open another photo too.');
     expect(why('tool:crop')).toBeUndefined();
+    expect(why('do:break-instance')).toBe('Select a layer first.');
+    expect(why('do:linked-copy')).toBe('Select a layer first.');
     const text = holding('layer:text');
     expect(why('align:left', text)).toBeUndefined();
     expect(why('case:upper', text)).toBeUndefined();
     expect(why('case:upper')).toBe('Add a text first.');
     expect(why('do:variable-font')).toBe('Select a text first.');
+  });
+
+  test('each can be done somewhere: on a photo, a thing of each kind, several, a selection', () => {
+    type Added = string | [toolId: string, values: Record<string, unknown>];
+    const many = (...added: Added[]) => {
+      let doc = EMPTY;
+      for (const each of added) {
+        const [toolId, values] = typeof each === 'string' ? [each] : each;
+        const edit = addLayer(doc, { toolId, name: 'Layer', values }, []);
+        if (!edit) throw new Error('nothing added');
+        doc = settle(doc, edit);
+      }
+      return asPhoto(doc);
+    };
+    const selected: Photo = {
+      ...asPhoto(EMPTY),
+      area: {
+        parts: [
+          {
+            op: 'add',
+            shape: {
+              kind: 'rect',
+              rect: { x: 0, y: 0, width: 0.5, height: 1 },
+            },
+          },
+        ],
+        feather: 0,
+        invert: false,
+      },
+    };
+    const ring = (from: number) => ({
+      closed: true,
+      points: [from, 1 - from].flatMap((x) =>
+        (x === from ? [from, 1 - from] : [1 - from, from]).map((y) => ({
+          x,
+          y,
+        })),
+      ),
+    });
+    const two = many('layer:shape', 'layer:shape');
+    const [under, over] = two.steps.filter(
+      ({ toolId }) => toolId === 'layer:shape',
+    );
+    const clip = clipTo(two, { ids: [over.id], by: under.id });
+    const clipped = clip ? asPhoto(settle(two, clip)) : two;
+    const all = commandsFor(asPhoto(EMPTY));
+    const done = new Set<string>();
+    for (const photo of [
+      asPhoto(EMPTY),
+      selected,
+      ...[
+        'shape',
+        'path',
+        'bitmap',
+        'image',
+        'instance',
+        'repeat',
+        'live-paint',
+        'symbols',
+        'graph',
+        'blur',
+        'gradient-mesh',
+        'wide-angle',
+      ].map((kind) => holding(`layer:${kind}`)),
+      many('layer:shape', 'layer:text'),
+      many(['layer:text', { position: 'free', fit: 'wrap' }], 'layer:shape'),
+      many(['layer:shape', { mask: 'linear' }]),
+      many(['layer:shape', { styleShadow: true, styleShadowGlobal: true }]),
+      many(['layer:path', { path: [ring(0.1), ring(0.3)] }]),
+      { ...holding('layer:shape'), area: selected.area },
+      clipped,
+      many(['layer:shape', { strokeWidth: 4, threeD: 'extrude' }]),
+      ...['radial', 'depth', 'path', 'field', 'tilt'].map((method) =>
+        many(['layer:blur', { method }]),
+      ),
+      many('layer:shape', 'layer:shape', 'layer:shape'),
+      many('layer:bitmap', 'layer:bitmap'),
+    ]) {
+      usePhotoStore.setState({ photos: { p: photo }, tabs: ['p'] });
+      const ids = photo.steps.flatMap(({ id, toolId }) =>
+        toolId === 'layer:board' ? [] : [id],
+      );
+      for (const picked of [[], ids]) {
+        for (const each of commandsFor(photo, { photos: 3, picked })) {
+          if (each.why) continue;
+          // With something selected its menu has it, by the same key or as the same feature.
+          for (const as of [each.id, each.key, ...(each.features ?? [])]) {
+            if (as) done.add(as);
+          }
+        }
+      }
+    }
+    expect(
+      all.flatMap(({ id, key, features }) =>
+        done.has(id) ||
+        (key && done.has(key)) ||
+        features?.some((feature) => done.has(feature)) ||
+        // Once something is copied, and over a RAW file.
+        id === 'copy:paste' ||
+        id === 'add:adjustment:raw'
+          ? []
+          : [id],
+      ),
+    ).toEqual([]);
   });
 
   test('the values of what is selected, by the layer they are of', () => {

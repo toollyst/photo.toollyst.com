@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import {
+  callTool,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  openWithPicker,
+  photo,
   test,
   ui,
 } from './fixtures';
@@ -255,6 +258,53 @@ test('a stack shows as one photo and how many, opens and closes', async ({
   await press('IMG_0011.jpg').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Unstack' }).click();
   await expect(cells).toHaveCount(12);
+});
+
+test('a photo is duplicated with its edits, on Home and from the editor', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('beach.png', 300, 200)]);
+  const home = ui(page).topBar.getByRole('button', { name: 'Toollyst Photo' });
+  await expect(home).toBeVisible();
+  const add = await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:adjust',
+      values: { exposure: 1 },
+      layerId: null,
+    },
+    'auto',
+  );
+  expect(add.isError ?? false).toBe(false);
+  await home.click();
+  const { cells, press } = libraryOf(page);
+  await expect(cells).toHaveCount(1);
+  await press('beach.png').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  // The copy stands beside it, and Home stays.
+  await expect(cells).toHaveCount(2);
+  await expect(page.getByText('Photo duplicated')).toBeVisible();
+  expect((await names(page)).sort()).toEqual(['beach copy.png', 'beach.png']);
+
+  // It asks for the one file both are of: this browser has no way back to it.
+  await press('beach copy.png').click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Pick the photo' }).click();
+  await (await chooser).setFiles([photo('beach.png', 300, 200)]);
+  const stepsOf = async () => {
+    const { text } = await callTool(page, 'get_photo', { photoId: null });
+    return text;
+  };
+  await expect.poll(stepsOf).toContain('beach copy.png');
+  expect(await stepsOf()).toContain('layer:adjust');
+  // From the editor: the copy opens beside the photo.
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Duplicate the photo');
+  await page.keyboard.press('Enter');
+  await expect.poll(stepsOf).toContain('beach copy copy.png');
 });
 
 test('nothing is cut or spills on Home, narrow and in Korean', async ({

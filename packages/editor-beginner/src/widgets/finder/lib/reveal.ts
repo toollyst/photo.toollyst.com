@@ -1,5 +1,6 @@
-/** Frames a part may take to be drawn, its column or a phone's sheet opening for it. */
-const FRAMES = 90;
+/** How long (ms) a part may take to be drawn, its column or a phone's sheet opening for it; `other` is taken after the first of it. */
+const LONGEST = 1500;
+const OTHER_AFTER = 300;
 const FINGER = '(pointer: coarse)';
 
 /** Something with a hand in it: a number before the slider beside it. */
@@ -20,17 +21,27 @@ let asked = 0;
  */
 export function reveal(
   find: Find,
-  { other, focus = true }: { other?: Find; focus?: boolean } = {},
+  {
+    other,
+    focus = true,
+    missed,
+  }: {
+    other?: Find;
+    focus?: boolean;
+    /** It never came. */
+    missed?: () => void;
+  } = {},
 ) {
   asked += 1;
   const mine = asked;
-  let left = FRAMES;
+  const since = performance.now();
   const look = () => {
     if (mine !== asked) return;
-    const found = find() || (left < FRAMES - 20 ? other?.() : null);
+    const waited = performance.now() - since;
+    const found = find() || (waited > OTHER_AFTER ? other?.() : null);
     if (!(found instanceof HTMLElement)) {
-      left -= 1;
-      if (left) requestAnimationFrame(look);
+      if (waited < LONGEST) requestAnimationFrame(look);
+      else missed?.();
       return;
     }
     found.scrollIntoView({ block: 'center' });

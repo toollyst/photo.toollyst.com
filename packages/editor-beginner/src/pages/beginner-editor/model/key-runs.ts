@@ -4,6 +4,7 @@ import {
   askPages,
   askPaste,
   copyEdits,
+  msg,
   pressFeature,
   RESELECT_KEY,
   reselect,
@@ -14,8 +15,13 @@ import {
 import { pressWork } from '../../../features/area-work';
 import { turnGray } from '../../../features/develop';
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { say } from '../../../shared/lib/say';
 import { NEXT_TOOL_KEY, nextToolOf } from '../../../shared/lib/tool-order';
-import { CLIPPING_KEY, flipClipping } from '../../../shared/model/clipping';
+import {
+  CLIPPING_KEY,
+  flipClipping,
+  useClipping,
+} from '../../../shared/model/clipping';
 import {
   showColumnForLayer,
   showTab,
@@ -49,7 +55,16 @@ export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
     [PHOTO_ONLY_KEYS.white.id]: (id) =>
       pressFeature(id, 'auto-settings', { parts: ['white-balance'] }),
     [PHOTO_ONLY_KEYS.gray.id]: turnGray,
-    [CLIPPING_KEY.id]: flipClipping,
+    [CLIPPING_KEY.id]: () => {
+      flipClipping();
+      // With nothing lost, or a layer’s values shown, nothing else tells.
+      const { shadows } = useClipping.getState();
+      say(
+        shadows
+          ? msg('Lost shadows and highlights are marked')
+          : msg('Lost shadows and highlights are not marked'),
+      );
+    },
     [PHOTO_ONLY_KEYS.save.id]: (id) => saveProject(id),
     [PHOTO_ONLY_KEYS.saveAs.id]: (id) => saveProject(id, { as: true }),
     [RESELECT_KEY.id]: reselect,

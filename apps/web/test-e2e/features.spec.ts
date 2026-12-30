@@ -229,6 +229,7 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
   // What uses an area comes with its own item; what finds one is the photo's.
   await column(page).getByRole('button', { name: 'All features' }).click();
   expect(await listed(page)).toEqual([
+    'modify-selection',
     'save-selection',
     'invert-area',
     'deselect',

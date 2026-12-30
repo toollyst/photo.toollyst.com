@@ -14,6 +14,7 @@ export const editorFinder: Messages = {
   'Select a picture on a layer first.': '레이어의 이미지를 먼저 고르세요.',
   'Select two or more layers first.': '레이어를 둘 이상 먼저 고르세요.',
   'Select two or more shapes first.': '도형을 둘 이상 먼저 고르세요.',
+  'Select one layer alone first.': '레이어를 하나만 먼저 고르세요.',
   'Select three or more layers first.': '레이어를 셋 이상 먼저 고르세요.',
   'It is on top already.': '이미 맨 위에 있습니다.',
   'There is no layer under it.': '아래에 다른 레이어가 없습니다.',
@@ -183,6 +184,8 @@ export const editorFinder: Messages = {
   'download, save as, JPEG, PNG, PDF, PSD':
     '저장, 다운로드, 다른 이름으로 저장, JPEG, PNG, PDF, PSD',
   'start, recent, library': '시작, 최근, 라이브러리',
+  'Duplicate the photo': '사진 복제',
+  'virtual copy, another version': '가상 사본, 다른 버전, 복사본',
   'keyboard, shortcuts, hotkeys': '키보드, 단축키',
   'AI models, download, storage': 'AI 모델, 다운로드, 저장 공간',
 };

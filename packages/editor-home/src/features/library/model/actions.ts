@@ -1,11 +1,14 @@
 import {
+  copyInRecent,
   expandPhotoStack,
   openWork,
   openWorks,
   removeFromRecent,
   stackPhotos,
+  translate,
   unstackPhotos,
 } from '@photo/editor';
+import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
 import { startLook } from '../../../shared/model/look';
@@ -43,6 +46,25 @@ export async function openPicked(ids: readonly string[]) {
     useOpening.setState({ id: null });
   }
 }
+
+/**
+ * Puts a copy of each in Recent, to be edited another way: the same file
+ * underneath, the edits its own.
+ */
+export const duplicatePicked = (ids: readonly string[]) =>
+  kept(
+    copyInRecent(ids).then((copies) => {
+      toast.add({
+        title:
+          copies.length > 1
+            ? translate('{count} photos duplicated', { count: copies.length })
+            : translate('Photo duplicated'),
+        description: translate(
+          'The photo’s file stays one. Only the edits are apart.',
+        ),
+      });
+    }),
+  );
 
 /** The stacks these photos are in. */
 const stacksOf = (ids: readonly string[]) => [

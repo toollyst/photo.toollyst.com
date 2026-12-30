@@ -19,6 +19,7 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
     menu: 'file',
     lines: [
       keys('edits.save', 'edits.save-as'),
+      ids('app:duplicate'),
       [{ id: 'app:export' }, ...keys('edits.export', 'edits.pages')],
     ],
   },

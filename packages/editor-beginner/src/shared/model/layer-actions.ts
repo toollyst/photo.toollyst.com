@@ -11,6 +11,7 @@ import {
   isTurned,
   type LayerNode,
   listedAs,
+  moveLayersBy,
   nodePath,
   onlyThingOn,
   placedBox,
@@ -85,6 +86,8 @@ export type LayerCommand = {
   /** The system's own key for it, which isn't bound again. */
   shown?: string;
   destructive?: boolean;
+  /** Why it can't be done now, in English. */
+  why?: string;
   /** In a menu, behind one line with those of the same: its words. */
   behind?: string;
   run: () => void;
@@ -239,8 +242,18 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
       );
   return [
     [
-      act('up', msg('Bring forward'), ArrowUpIcon),
-      act('down', msg('Send backward'), ArrowDownIcon),
+      {
+        ...act('up', msg('Bring forward'), ArrowUpIcon),
+        why: moveLayersBy(photo, ids, 1)
+          ? undefined
+          : msg('It is on top already.'),
+      },
+      {
+        ...act('down', msg('Send backward'), ArrowDownIcon),
+        why: moveLayersBy(photo, ids, -1)
+          ? undefined
+          : msg('There is no layer under it.'),
+      },
     ],
     [
       act('duplicate', msg('Duplicate'), CopyPlusIcon),
