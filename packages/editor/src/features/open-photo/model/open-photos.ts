@@ -62,6 +62,41 @@ async function openLuts(files: File[]) {
   if (files.length) await lutHandler?.(files);
 }
 
+let pressHandler: ((file: File) => unknown) | null = null;
+
+/**
+ * What a printer's profile (.icc, .icm) opened does, set by the editor's
+ * screen: the photo shown is for that printer. Returns a function that
+ * stops handling them.
+ */
+export function handlePressFiles(handler: (file: File) => unknown) {
+  pressHandler = handler;
+  return () => {
+    if (pressHandler === handler) pressHandler = null;
+  };
+}
+
+/** A printer's profile. */
+export const isPressFile = (file: File) => /\.(icc|icm)$/i.test(file.name);
+
+/** Gives a printer's profile, the last of them, to the screen once the photos are open. */
+async function openPresses(files: File[]) {
+  const file = files.at(-1);
+  if (!file) return;
+  if (pressHandler) {
+    await pressHandler(file);
+    return;
+  }
+  toast.add({
+    type: 'info',
+    title: translate('Open a photo first'),
+    description: translate(
+      'Then drop {name} again to see the photo as that printer prints it.',
+      { name: shortenMiddle(file.name) },
+    ),
+  });
+}
+
 let brushHandler: ((files: File[]) => unknown) | null = null;
 
 /**
@@ -309,6 +344,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const brushFiles = all.filter(isBrushFile);
   if (brushFiles.length) await brushHandler?.(brushFiles);
   const swatchFiles = all.filter(isSwatchFile);
+  const presses = all.filter(isPressFile);
   const projects = all.filter(isProjectFile);
   const svgs = all.filter(isSvgFile);
   const psds = all.filter(isPsdFile);
@@ -319,6 +355,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
+      !isPressFile(file) &&
       !isBrushFile(file) &&
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
@@ -338,6 +375,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   ];
   if (!list.length) {
     await openLuts(luts);
+    await openPresses(presses);
     await openSwatches(swatchFiles);
     await openAudioFiles(sounds);
     await openFontFiles(fonts);
@@ -347,6 +385,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   usePhotoStore.getState().addPhotos(photos);
   tellOpenedSmaller(scaled);
   await openLuts(luts);
+  await openPresses(presses);
   await openSwatches(swatchFiles);
   await openAudioFiles(sounds);
   await openFontFiles(fonts);

@@ -42,6 +42,7 @@ export {
   bakePhoto,
   type CameraData,
   canBake,
+  colorView,
   commitFlow,
   compDocument,
   cropGroundOf,
@@ -92,6 +93,7 @@ export {
   pictureWith,
   pictureWithPart,
   pictureWithSoon,
+  pressHere,
   projectFile,
   type RenderTelling,
   readCameraDataAgain,
@@ -122,6 +124,7 @@ export {
   useOriginalSize,
   useOwnPicture,
   usePhotoStore,
+  useSeenThrough,
   useSheetFiles,
   useStageAids,
   useStepPicture,
@@ -344,8 +347,17 @@ export {
   usePickedPin,
   usePickedPoint,
 } from './features/canvas-handles';
-// Proof Colors and the gamut warning: a view's color table; no screen yet.
-export { proofStep, setPrinterProfile } from './features/color-proof';
+// How it prints: a view's color table, and the printer it is for.
+export {
+  forgetPress,
+  type KeptPress,
+  keptPresses,
+  proofStep,
+  seeThrough,
+  setKeptPress,
+  setPrinterProfile,
+  useKeptPresses,
+} from './features/color-proof';
 export {
   addAnchorPointsTo,
   averagePathPoints,
@@ -500,6 +512,7 @@ export {
   type CanvasSpec,
   canvasLayout,
   canvasProblem,
+  handlePressFiles,
   isPdfFile,
   isPhotoFile,
   isPsdFile,

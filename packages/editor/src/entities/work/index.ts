@@ -22,6 +22,7 @@ export {
   writeWorkPeople,
   writeWorkStacks,
 } from './lib/repository';
+export { keepTable, letTableGo, readTable } from './lib/tables';
 export { THUMB_BOX, workThumbnail } from './lib/thumbnail';
 export {
   editedText,

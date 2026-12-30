@@ -21,6 +21,7 @@ export {
   handleBrushFiles,
   handleLutFiles,
   handleManyPhotos,
+  handlePressFiles,
   handleSwatchFiles,
   isPhotoFile,
   openBeside,

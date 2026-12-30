@@ -13,6 +13,7 @@ export {
   type BakeOutcome,
   bakePhoto,
 } from './lib/bake';
+export { colorView, pressHere } from './lib/color-view';
 export {
   type CreatePhotoOptions,
   createPhoto,
@@ -209,6 +210,7 @@ export {
   openWithPast,
   pastAssets,
 } from './model/past';
+export { useSeenThrough } from './model/seen-through';
 export {
   inputAt,
   nodeOf,

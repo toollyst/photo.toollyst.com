@@ -12,6 +12,7 @@ import {
 import {
   forgetPart,
   type ShownPart,
+  useSeenThrough,
   useShownPart,
 } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
@@ -370,14 +371,17 @@ function FrameCanvas({
   last: LastDrawn;
 }) {
   const { size, clip, ratio, hidden = false } = shown;
+  // As it prints, say: the worker gives it so, the photo itself is as it was.
+  const through = useSeenThrough((s) => (beside ? undefined : s[photoId]));
   const ask = useCallback(
     async (side: number) => ({
       bitmap: await renderEngine.frame(photoId, frameKey, {
         maxSide: side,
         preview,
+        through,
       }),
     }),
-    [photoId, frameKey, preview],
+    [photoId, frameKey, preview, through],
   );
   const frame = usePixels(ask, frameSide(size, ratio, full), version);
   // What is on the stage in the photo's own pixels, ahead of its full-size
@@ -432,6 +436,7 @@ function FrameCanvas({
             },
             room: { width: part.width, height: part.height },
             shows: under?.photoId === photoId ? under.chain : null,
+            through,
           }
         : null,
     );
@@ -442,6 +447,7 @@ function FrameCanvas({
     chain,
     last,
     pixelForPixel,
+    through,
     size.width,
     size.height,
     part.x,

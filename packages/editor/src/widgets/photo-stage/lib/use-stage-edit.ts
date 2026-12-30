@@ -28,6 +28,7 @@ import {
   stepPlaces,
   stepZone,
   usePhotoStore,
+  useSeenThrough,
 } from '../../../entities/photo';
 import {
   boundsOf,
@@ -109,6 +110,7 @@ export function useStageEdit(
   }: StageEditOptions,
 ) {
   const results = usePhotoStore((s) => s.results[photo.id]);
+  const through = useSeenThrough((s) => s[photo.id]);
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NO_IDS));
   const node = nodeOf(photo, results);
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
@@ -317,7 +319,7 @@ export function useStageEdit(
 
   // The output is its saved file, unless the whole picture is always shown
   // from the worker (it follows every drag, without waiting for encoding).
-  const image: StageImage = firstLook
+  const asItIs: StageImage = firstLook
     ? { width: firstLook.width, height: firstLook.height, url: firstLook.url }
     : node.kind === 'output'
       ? whole
@@ -336,6 +338,17 @@ export function useStageEdit(
               ? shownFrame
               : node.frame,
         );
+  // Seen as it prints, say, the photo as it was opened is the worker's too,
+  // which its file alone isn't.
+  const image: StageImage =
+    through && !firstLook && !photo.steps.length
+      ? {
+          width: asItIs.width,
+          height: asItIs.height,
+          thumbUrl: asItIs.thumbUrl,
+          frame: { photoId: photo.id, key: 'source', version: 'source' },
+        }
+      : asItIs;
 
   return {
     results,

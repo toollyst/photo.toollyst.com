@@ -14,7 +14,7 @@ import {
   type SavedSnapshot,
   type Snapshot,
 } from '@photo/doc';
-import { FLOAT_TIFF_TYPE, isFloatTiff, isLutAsset } from '@photo/engine';
+import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
 import { eachOf } from '../../../shared/lib/each-of';
 import { files } from '../../../shared/platform';
@@ -28,7 +28,13 @@ import {
   readListFile,
 } from './list-file';
 import { byEdited, readWorkRecord } from './record';
-import { keepTable, letTableGo, readTable, tableShare } from './tables';
+import {
+  isTable,
+  keepTable,
+  letTableGo,
+  readTable,
+  tableShare,
+} from './tables';
 
 /*
  * Works in the device's file store (the platform's FileStore):
@@ -146,7 +152,7 @@ export async function readWorkAsset(
   assetId: string,
 ): Promise<Blob | null> {
   const file = await files().read(`${dirOf(id)}/assets/${assetId}`);
-  if (!file) return isLutAsset(assetId) ? readTable(assetId) : null;
+  if (!file) return isTable(assetId) ? readTable(assetId) : null;
   // The files keep no type: the pixels the app made are float TIFFs.
   const type = (await isFloatTiff(file)) ? FLOAT_TIFF_TYPE : 'image/png';
   return new Blob([file], { type });
@@ -183,7 +189,7 @@ export async function writeWork({
   for (const id of record.assets) {
     const blob = assets.get(id);
     if (blob && !kept.includes(id)) {
-      if (isLutAsset(id)) await keepTable(id, blob, record.id);
+      if (isTable(id)) await keepTable(id, blob, record.id);
       else await files().write(`${dir}/assets/${id}`, blob);
     }
   }
@@ -205,7 +211,7 @@ export async function writeWork({
   for (const id of kept) {
     if (!record.assets.includes(id)) {
       await files().remove(`${dir}/assets/${id}`);
-      if (isLutAsset(id)) await letTableGo(id, record.id);
+      if (isTable(id)) await letTableGo(id, record.id);
     }
   }
   for (const name of keptLog) {
@@ -253,13 +259,13 @@ export const removeWorkAnswer = (id: string, key: string) =>
 
 /** Pixels of a work's go from the device; a LUT's table, that others may have too, stays. */
 export const removeWorkAsset = async (id: string, assetId: string) => {
-  if (!isLutAsset(assetId)) {
+  if (!isTable(assetId)) {
     await files().remove(`${dirOf(id)}/assets/${assetId}`);
   }
 };
 
 export async function removeWorkFiles(id: string) {
-  const tables = (await readWorkRecordOf(id))?.assets.filter(isLutAsset) ?? [];
+  const tables = (await readWorkRecordOf(id))?.assets.filter(isTable) ?? [];
   await files().remove(dirOf(id));
   for (const table of tables) await letTableGo(table, id);
 }

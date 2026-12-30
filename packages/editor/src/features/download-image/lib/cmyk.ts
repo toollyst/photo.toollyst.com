@@ -2,11 +2,10 @@ import {
   encodeCmykTiff,
   pdfxFor,
   renderEngine,
-  separatePixels,
   writeCmykPdf,
 } from '@photo/engine';
 
-import type { Photo } from '../../../entities/photo';
+import { colorView, type Photo } from '../../../entities/photo';
 import { fileFor, type SaveFor } from './save-for';
 
 /*
@@ -18,9 +17,9 @@ import { fileFor, type SaveFor } from './save-for';
  */
 
 /**
- * The finished image as the press's ink, and how much `saveFor` scaled
- * it. `flat` lays it on white first, for files that keep nothing
- * see-through.
+ * The finished image as the press's ink, worked out by the render worker,
+ * and how much `saveFor` scaled it. `flat` lays it on white first, for
+ * files that keep nothing see-through.
  */
 async function separated(
   photo: Photo,
@@ -29,33 +28,15 @@ async function separated(
   flat = false,
 ) {
   const png = await fileFor(photo, output, saveFor, 'image/png');
-  const bitmap = await createImageBitmap(png, {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-  });
-  const { width, height } = bitmap;
+  const view = await colorView(photo.layout?.color, 'colors');
+  const made = await renderEngine.separate(view, png, flat);
   let scale = 1;
   if (saveFor !== 'original') {
     const full = await createImageBitmap(output);
-    scale = width / full.width;
+    scale = made.width / full.width;
     full.close();
   }
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('This device can’t draw a canvas.');
-  if (flat) {
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, width, height);
-  }
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const { data } = context.getImageData(0, 0, width, height);
-  return {
-    ...separatePixels(data, photo.layout?.color),
-    width,
-    height,
-    scale,
-  };
+  return { ...made, scale };
 }
 
 export async function cmykFile(
