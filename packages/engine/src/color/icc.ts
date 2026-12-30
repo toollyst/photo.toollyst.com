@@ -46,7 +46,15 @@ export type Clut = {
   grid: number[];
   outputs: number;
   data: Float32Array;
+  /** Works out the point at an index of `data`, where it isn't yet: a table made as it is read. Read whole, it is `wholeClut`. */
+  work?: (index: number) => void;
 };
+
+/** All of a table's points, those not read yet too. */
+export function wholeClut({ data, outputs, work }: Clut): Float32Array {
+  if (work) for (let i = 0; i < data.length; i += outputs) work(i);
+  return data;
+}
 
 /**
  * One table of a profile, as ICC's lutAtoB / lutBtoA run it: AToB is
@@ -160,7 +168,7 @@ export function inverseCurve(curve: Curve): Curve {
 /** A CLUT's outputs at `input` (0–1 each), multilinear between the points around it. */
 export function clutAt(clut: Clut, input: ArrayLike<number>): number[] {
   const n = clut.grid.length;
-  const { outputs, data } = clut;
+  const { outputs, data, work } = clut;
   const base: number[] = [];
   const frac: number[] = [];
   const stride: number[] = new Array(n);
@@ -185,6 +193,7 @@ export function clutAt(clut: Clut, input: ArrayLike<number>): number[] {
       index += (base[i] + (clut.grid[i] > 1 ? up : 0)) * stride[i];
     }
     if (!weight) continue;
+    work?.(index);
     for (let o = 0; o < outputs; o++) out[o] += weight * data[index + o];
   }
   return out;

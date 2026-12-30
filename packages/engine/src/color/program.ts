@@ -6,6 +6,7 @@ import {
   inverseCurve,
   type Pipe,
   tableFor,
+  wholeClut,
   XYZ_TOP,
 } from './icc';
 import { srgbProfile } from './profiles';
@@ -132,7 +133,8 @@ export function colorProgram(
   const pipe = (p: Pipe) => {
     const clut = () => {
       if (!p.clut) return;
-      const { grid, outputs: out, data } = p.clut;
+      const { grid, outputs: out } = p.clut;
+      const data = wholeClut(p.clut);
       if (grid.length > 4) {
         throw new Error('A color table of more than four inputs.');
       }

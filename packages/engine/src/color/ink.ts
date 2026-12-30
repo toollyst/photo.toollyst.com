@@ -391,13 +391,19 @@ export function cmykSpec(setup: CmykSetup): ProfileSpec {
         }
   const n3 = FROM_PCS_GRID;
   const fromPcs = new Float32Array(n3 ** 3 * 4);
-  for (let point = 0; point < n3 ** 3; point++) {
+  // Solving for the ink is what takes time, and a photo's colors are a part
+  // of all there are: each point as it is first read.
+  const solved = new Uint8Array(n3 ** 3);
+  const work = (index: number) => {
+    const point = index / 4;
+    if (solved[point]) return;
+    solved[point] = 1;
     const place = [n3 * n3, n3, 1].map(
       (stride) => (Math.floor(point / stride) % n3) / (n3 - 1),
     );
     const lab = labOfXyz(pcsOfCoded('Lab', 'legacy', place));
-    fromPcs.set(separate(setup, lab), point * 4);
-  }
+    fromPcs.set(separate(setup, lab), index);
+  };
   const paper = model.paper;
   return {
     name: `Custom CMYK (${setup.inks}, ${setup.separation.toUpperCase()} ${NAMES[setup.blackGeneration]}, ${setup.dotGain}% dot gain, ${setup.totalLimit}% ink)`,
@@ -417,7 +423,7 @@ export function cmykSpec(setup: CmykSetup): ProfileSpec {
       B2A0: {
         direction: 'BToA',
         m: identity(3),
-        clut: { grid: [n3, n3, n3], outputs: 4, data: fromPcs },
+        clut: { grid: [n3, n3, n3], outputs: 4, data: fromPcs, work },
         a: identity(4),
         pcsCoding: 'legacy',
       },

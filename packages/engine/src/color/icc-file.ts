@@ -8,6 +8,7 @@ import {
   type Pipe,
   type ProfileSpec,
   type TableTag,
+  wholeClut,
 } from './icc';
 
 /*
@@ -424,7 +425,7 @@ function writeLut16(w: Writer, pipe: Pipe) {
   w.u16(inSize);
   w.u16(outSize);
   for (const e of ins) for (const v of resample(e, inSize)) w.u16(v);
-  for (const v of clut.data) w.u16(toU16(v));
+  for (const v of wholeClut(clut)) w.u16(toU16(v));
   for (const e of outs) for (const v of resample(e, outSize)) w.u16(v);
 }
 
