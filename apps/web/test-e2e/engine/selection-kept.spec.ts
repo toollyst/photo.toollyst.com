@@ -24,7 +24,7 @@ import {
 } from './agent';
 import { startWithEveryModel } from './every-model';
 import { drawn, idle, isSaved, reopened, savedProject } from './kept';
-import { keptText } from './on-disk';
+import { keptOf, keptText } from './on-disk';
 
 /*
  * What is selected, and what was saved of it, keep what they came to
@@ -306,17 +306,111 @@ test('an edge refined with two hundred strokes is not found again when its work 
   await expect(ui(page).stage).toBeVisible();
 });
 
+/** How many strokes on an edge the workers found since the page was opened. */
+const strokesFound = async (page: Page) =>
+  (
+    await Promise.all(
+      page
+        .workers()
+        .map((worker) =>
+          worker.evaluate(
+            () => performance.getEntriesByName('photo:edge-stroke').length,
+          ),
+        ),
+    )
+  ).reduce((sum, count) => sum + count, 0);
+
+test('opened again, or on another device, an edge goes on from its strokes: a value changed finds none again, one more is found alone', async ({
+  page,
+}) => {
+  const strokes = STROKES.slice(0, 60);
+  const refine = (values: Record<string, unknown>) =>
+    useSelection(page, { action: 'refine', refine: values });
+  await standInLaunchQueue(page);
+  const model = await startWithEveryModel(page);
+  const { photoId } = await drawn(page, model, SIZE, async (page) => {
+    await selectArea(page, FOUND.sky);
+    await useSelection(page, {
+      action: 'refine',
+      refine: { radius: 1, strokes },
+    });
+  });
+  await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there', {
+    timeout: 20_000,
+  });
+  const first = await selected(page);
+  const found = strokes.filter(({ brush }) => brush === 'find').length;
+  expect(await strokesFound(page)).toBeGreaterThanOrEqual(found);
+  // What each change gives, never closed.
+  await refine({ radius: 2.5 });
+  const wider = await selected(page);
+  const more = { ...STROKES[61], brush: 'find' };
+  await refine({ strokes: [more] });
+  const painted = await selected(page);
+  expect(new Set([first, wider, painted].map((a) => a?.digest)).size).toBe(3);
+  await undo(page);
+  await undo(page);
+  expect((await selected(page))?.digest).toBe(first?.digest);
+  const kept = () =>
+    keptOf(page, photoId)
+      .then((files) =>
+        Object.keys(files).filter((name) => name.includes('strokes-')),
+      )
+      .catch(() => []);
+  await expect.poll(kept, { timeout: 30_000 }).not.toEqual([]);
+  await expect.poll(() => isSaved(page), { timeout: 20_000 }).toBe(true);
+  const project = await savedProject(page);
+
+  const goesOn = async () => {
+    expect((await selected(page))?.digest).toBe(first?.digest);
+    await refine({ radius: 2.5 });
+    expect((await selected(page))?.digest).toBe(wider?.digest);
+    expect(await strokesFound(page)).toBe(0);
+    await refine({ strokes: [more] });
+    expect((await selected(page))?.digest).toBe(painted?.digest);
+    expect(await strokesFound(page)).toBe(1);
+  };
+  await reopened(page);
+  await goesOn();
+  await model.without();
+  await page.evaluate(() => localStorage.setItem('toollyst:works', 'off'));
+  await start(page);
+  await launchFile(page, project);
+  await idle(page);
+  await goesOn();
+});
+
 test('a mask’s edge refined with two hundred strokes is opened as the pixels it came to', async ({
   page,
 }) => {
   const model = await startWithEveryModel(page);
+  let layer = '';
   const { photoId, bytes } = await drawn(page, model, SIZE, async (page) => {
     const { stepId } = await addLayer(page, 'layer:adjust', { exposure: -60 });
     await selectArea(page, { ...FOUND.sky, mask: stepId, how: 'add' });
-    await agentOnMask(page, stepId as string, 'refine', {
+    layer = stepId as string;
+    await agentOnMask(page, layer, 'refine', {
       refine: { radius: 1, strokes: STROKES },
     });
   });
+  // Another radius, never closed; and back.
+  const wider = async () => {
+    await agentOnMask(page, layer, 'refine', { refine: { radius: 2.5 } });
+    await idle(page);
+    return (await exported(page, { photoId })).bytes;
+  };
+  const whole = await wider();
+  expect(Buffer.compare(whole, bytes)).not.toBe(0);
+  await undo(page);
+  await expect
+    .poll(
+      async () =>
+        Object.keys(await keptOf(page, photoId).catch(() => ({}))).some(
+          (name) => name.includes('strokes-'),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await expect.poll(() => isSaved(page), { timeout: 20_000 }).toBe(true);
   type Shape = { area?: { modify?: unknown[] }; drawn?: { shape: unknown } };
   const { steps } = JSON.parse(
@@ -336,5 +430,7 @@ test('a mask’s edge refined with two hundred strokes is opened as the pixels i
   expect(Buffer.compare((await exported(page, { photoId })).bytes, bytes)).toBe(
     0,
   );
+  expect(Buffer.compare(await wider(), whole)).toBe(0);
+  expect(await strokesFound(page)).toBe(0);
   expect(model.runs).toEqual(runs);
 });

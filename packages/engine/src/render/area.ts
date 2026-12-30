@@ -59,6 +59,7 @@ import { taken } from './breath';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { cachedDepth } from './depth';
+import { keepStrokes, strokesKept } from './edge-strokes';
 import { maskBytes } from './mask-bytes';
 import {
   fillBox,
@@ -627,6 +628,36 @@ const partOf = ({ data, width, height }: Mask): MaskPart => ({
   of: { width, height },
 });
 
+/** Runs `use` with the work looking at the picture its edge is found again in. */
+const seenBy = <T>(
+  work: EdgeWork,
+  job: EdgeJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  use: (
+    asker: Asker | undefined,
+    on: Parameters<typeof strokesKept>[1],
+  ) => Promise<T>,
+): Promise<T> =>
+  sampled(job, picture, sources, async (pixels, asker) => {
+    const { size } = work;
+    const noise = noiseTable(
+      await (sources.noise?.(job, pixels) ?? noiseIn(pixels)),
+      size.width / pixels.width,
+    );
+    work.looksAt(
+      lookName(job, sources.picture),
+      laidReader(pixels, size, work.at),
+      noise,
+    );
+    return use(asker, {
+      work,
+      settings: edgeInPixels(job, size),
+      pixels,
+      noise,
+    });
+  });
+
 /** An edge worked on: what it was, refined, before its soft edge. */
 async function refined(
   work: EdgeWork,
@@ -636,19 +667,20 @@ async function refined(
 ): Promise<Mask> {
   const { size } = work;
   const settings = edgeInPixels(job, size);
+  const finding = (found: number, of: number) => {
+    if (found) performance.mark(STROKE_FOUND);
+    sources.finding?.(found, of);
+  };
   const done = async () => ({
     ...size,
-    data: await taken(work.refined(settings, sources.finding), sources.live),
+    data: await taken(work.refined(settings, finding), sources.live),
   });
   const made = changeLooks(job as AreaEdge)
-    ? await sampled(job, picture, sources, async (pixels) => {
-        const noise = await (sources.noise?.(job, pixels) ?? noiseIn(pixels));
-        work.looksAt(
-          lookName(job, sources.picture),
-          laidReader(pixels, size, work.at),
-          noiseTable(noise, size.width / pixels.width),
-        );
-        return done();
+    ? await seenBy(work, job, picture, sources, async (asker, on) => {
+        await strokesKept(asker, on);
+        const made = await done();
+        keepStrokes(asker, on);
+        return made;
       })
     : await done();
   if (!job.within) return made;
@@ -756,11 +788,17 @@ export async function areaEdge(
       (await areaAlpha(first, picture, unkept(sources))).data,
       own ?? {},
     );
-  const use = async (work: EdgeWork) => ({
-    ...paintedOf(work, name, known),
-    width,
-    height,
-  });
+  const use = async (work: EdgeWork) => {
+    // Opened again: its strokes are here as they were kept, none for the hand to wait for.
+    if (own && !work.painted && changeLooks(own as AreaEdge)) {
+      await seenBy(work, own, picture, sources, async (asker, on) => {
+        if (await strokesKept(asker, on)) {
+          await taken(work.found(on.settings), sources.live);
+        }
+      });
+    }
+    return { ...paintedOf(work, name, known), width, height };
+  };
   return sources.picture ? edges.on(name, make, use) : use(await make());
 }
 
@@ -1090,6 +1128,8 @@ async function plainCanvas(
 
 /** The mark each area drawn leaves in the worker's timeline: a profile, and the tests, tell by it that none is drawn again for what doesn't change it. */
 const AREA_DRAWN = 'photo:area-mask';
+/** Marks each stroke on an edge found, for tests: one kept is not. */
+const STROKE_FOUND = 'photo:edge-stroke';
 
 /** An area's parts and what they were changed by, before its soft edge and inversion. */
 async function bareCanvas(

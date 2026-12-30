@@ -7,7 +7,11 @@ import type {
 import { EdgeWork, laidSize } from '../../../src/selection/edging/edged';
 import { onlyIn, PixelBlocks } from '../../../src/selection/edging/pixels';
 import { finish } from '../../../src/selection/edging/plane';
-import { laidOver, Strokes } from '../../../src/selection/edging/strokes';
+import {
+  copied,
+  laidOver,
+  Strokes,
+} from '../../../src/selection/edging/strokes';
 import { distanceToShape, invert } from '../../../src/style/alpha';
 import {
   errorOver,
@@ -314,5 +318,97 @@ describe('a refined edge on a photo cropped', () => {
       }
     }
     expect(most).toBeLessThanOrEqual(1);
+  });
+
+  describe('gone on from', () => {
+    const size = { width: W, height: H };
+    const scene = hair(GROUNDS[0]);
+    const mask = hairless();
+    const all = [
+      arc('find', 14, 6, 0.1, 0.4),
+      arc('add', 5, -20, 0.2, 0.3),
+      arc('find', 12, 8, 0.35, 0.7),
+      arc('find', 10, 4, 0.72, 0.9),
+    ];
+    const settings = (strokes: EdgeStroke[], radius = 0) => ({
+      specks: 0,
+      even: 0,
+      radius,
+      contrast: 0,
+      move: 0,
+      strokes,
+    });
+    /** A work on the hair, and how many strokes were found on it so far. */
+    const work = () => {
+      const made = new EdgeWork(
+        size,
+        mask,
+        new PixelBlocks(size, readerOf(scene)),
+      );
+      made.looksAt('hair', readerOf(scene));
+      let found = 0;
+      const refined = (strokes: EdgeStroke[], radius?: number) =>
+        finish(
+          made.refined(settings(strokes, radius), (_, of) => {
+            found = Math.max(found, of);
+          }),
+        );
+      const taken = () => {
+        const now = found;
+        found = 0;
+        return now;
+      };
+      return { made, refined, taken };
+    };
+    const kept = (strokes: EdgeStroke[]) => {
+      const first = work();
+      first.refined(strokes);
+      return {
+        count: strokes.length,
+        tiles: new Map(
+          [...(first.made.painted ?? [])].map(([number, tile]) => [
+            number,
+            copied(tile),
+          ]),
+        ),
+      };
+    };
+
+    it('finds none again, whatever value comes after them', () => {
+      const whole = work();
+      const again = work();
+      again.made.goesOn(kept(all));
+      for (const radius of [0, 6, 11]) {
+        expect(again.refined(all, radius)).toEqual(whole.refined(all, radius));
+      }
+      expect(whole.taken()).toBe(3);
+      expect(again.taken()).toBe(0);
+    });
+
+    it('finds the stroke added alone, and it undone and drawn anew', () => {
+      const whole = work();
+      const again = work();
+      again.made.goesOn(kept(all.slice(0, 3)));
+      expect(again.refined(all)).toEqual(whole.refined(all));
+      expect(again.taken()).toBe(1);
+      expect(again.refined(all.slice(0, 3))).toEqual(
+        whole.refined(all.slice(0, 3)),
+      );
+      expect(again.taken()).toBe(0);
+      const other = [...all.slice(0, 3), arc('find', 16, 2, 0.5, 0.8)];
+      expect(again.refined(other)).toEqual(work().refined(other));
+      expect(again.taken()).toBe(1);
+    });
+
+    it('is none of other strokes, nor of one taken from among them', () => {
+      const other = work();
+      other.made.goesOn(kept(all));
+      const fewer = [all[0], all[2], all[3]];
+      expect(other.refined(fewer)).toEqual(work().refined(fewer));
+      const after = work();
+      after.made.goesOn(kept(all));
+      after.refined(all);
+      expect(after.refined(fewer)).toEqual(work().refined(fewer));
+    });
   });
 });

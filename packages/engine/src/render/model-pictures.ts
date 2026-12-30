@@ -400,6 +400,12 @@ export function letGoOfPictures(photo: object) {
   onKept();
 }
 
+/** A photo has one no more: another took its place. */
+export function letGoOfPicture(key: string, photo: object) {
+  pictures.get(key)?.photos.delete(photo);
+  onKept();
+}
+
 /* ---------- memory ---------- */
 
 const keptIn = (picture: ModelPicture): Kept[] => [

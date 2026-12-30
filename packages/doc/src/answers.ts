@@ -131,6 +131,12 @@ const ASKED_AS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
 /** Of the things pressed and brushed over, this many are kept, the last ones; of each other kind, those of two pictures. */
 const THINGS_KEPT = 8;
 const PICTURES_KEPT = 2;
+/** What strokes on an edge found (the engine's `edge-strokes.ts`): one for each edge painted on, so of as many. */
+const STROKES = 'strokes';
+const MANY: ReadonlySet<string> = new Set([
+  ...(ASKED_AS.object ?? []),
+  STROKES,
+]);
 
 /** The kinds of answers a selection is found by, or what is kept of it was. */
 function askedIn(area: Area | null | undefined, kinds: Set<string>) {
@@ -152,6 +158,14 @@ function askedIn(area: Area | null | undefined, kinds: Set<string>) {
     }
   };
   for (const { shape } of area?.parts ?? []) of(shape);
+  for (const change of area?.modify ?? []) {
+    if (
+      change.kind === 'edge' &&
+      change.strokes?.some(({ brush }) => brush === 'find')
+    ) {
+      kinds.add(STROKES);
+    }
+  }
 }
 
 /** What was found for no layer that the photo's selections, and masks, are found by still. */
@@ -175,8 +189,7 @@ function askedStill(
   const last = [...asked].reverse().filter(({ ask }) => {
     const [kind] = ask.split(' ', 1);
     const count =
-      left.get(kind) ??
-      (ASKED_AS.object?.includes(kind) ? THINGS_KEPT : PICTURES_KEPT);
+      left.get(kind) ?? (MANY.has(kind) ? THINGS_KEPT : PICTURES_KEPT);
     left.set(kind, count - 1);
     return kinds.has(kind) && count > 0;
   });

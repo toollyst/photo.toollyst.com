@@ -9,7 +9,7 @@ import type { PixelBlocks } from './pixels';
 import type { MaskPart, ReadPixels, Steps } from './plane';
 import { foundAgain } from './radius';
 import { inWhole, Specks } from './specks';
-import { type Laying, laidOver, Strokes } from './strokes';
+import { type LaidBefore, type Laying, laidOver, Strokes } from './strokes';
 
 /*
  * A selection's edge refined, in the one order it is always done in: specks
@@ -54,6 +54,8 @@ export class EdgeWork {
   private readonly specks: Specks;
   private readonly made = new Map<string, Made>();
   private strokes: Strokes | null = null;
+  /** What strokes left before this was worked on, to go on from. */
+  private before: LaidBefore | null = null;
   /** What picture it was last found again in, by name, and the noise in it. */
   private seen: string | null = null;
   private noise: NoiseTable | null = null;
@@ -80,6 +82,7 @@ export class EdgeWork {
       this.pixels.clear();
       this.made.delete('radius');
       this.strokes = null;
+      this.before = null;
     }
     this.seen = name;
     this.noise = noise;
@@ -89,6 +92,11 @@ export class EdgeWork {
   /** What is painted on it, by tile. */
   get painted() {
     return this.strokes?.tiles ?? null;
+  }
+
+  /** Has what the first strokes left kept from before: taken when they are laid next, none being here. */
+  goesOn(before: LaidBefore) {
+    if (!this.strokes) this.before = before;
   }
 
   /** How many strokes that is, from the first. */
@@ -128,18 +136,29 @@ export class EdgeWork {
     return data;
   }
 
-  /** The mask up to where strokes are painted on it, and with them. */
-  *found(
-    { specks, even, radius, strokes }: EdgeSettings,
-    done?: (found: number, of: number) => void,
-  ): Steps<Uint8Array> {
+  /** The mask strokes are painted on: its specks cleared, evened. */
+  *smooth({
+    specks,
+    even,
+  }: Pick<EdgeSettings, 'specks' | 'even'>): Steps<
+    Uint8Array | Uint8ClampedArray
+  > {
     const clean = yield* this.step('specks', specks, this.first, () =>
       this.cleared(specks),
     );
     yield;
-    const smooth = yield* this.step('even', even, clean, () =>
+    return yield* this.step('even', even, clean, () =>
       evened(this.part(clean), even),
     );
+  }
+
+  /** The mask up to where strokes are painted on it, and with them. */
+  *found(
+    settings: EdgeSettings,
+    done?: (found: number, of: number) => void,
+  ): Steps<Uint8Array> {
+    const { radius, strokes } = settings;
+    const smooth = yield* this.smooth(settings);
     yield;
     const again = yield* this.step('radius', radius, smooth, () =>
       foundAgain(this.part(smooth), this.pixels, radius, this.noise),
@@ -152,7 +171,9 @@ export class EdgeWork {
         smooth,
         this.at,
         this.noise,
+        this.before,
       );
+      this.before = null;
       yield* this.strokes.lays(strokes, smooth, done);
       if (!strokes.length) this.strokes = null;
     }

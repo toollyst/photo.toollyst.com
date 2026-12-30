@@ -45,6 +45,19 @@ export const blankTile = (): PaintedTile => {
   return { held: blank(), over: blank(), back: blank(), times: blank() };
 };
 
+/** A tile of its own with the same on it. */
+export const copied = ({
+  held,
+  over,
+  back,
+  times,
+}: PaintedTile): PaintedTile => ({
+  held: held.slice(),
+  over: over.slice(),
+  back: back.slice(),
+  times: times.slice(),
+});
+
 /** The box of a tile, by its number along the rows. */
 export function tileBox(tile: number, { width, height }: Size) {
   const across = Math.ceil(width / PAINTED);
@@ -247,6 +260,19 @@ type Kept = PaintedTile & {
   name: number;
 };
 
+/** What some strokes left, all together, as it is kept to go on from: which ones, by how many from the first. */
+export type LaidBefore = {
+  count: number;
+  tiles: ReadonlyMap<number, PaintedTile>;
+};
+
+/** The same once the strokes there are are told to be those. */
+type Base = LaidBefore & {
+  /** What each stroke is called, and each tile once they are all on it. */
+  strokes: readonly number[];
+  names: ReadonlyMap<number, number>;
+};
+
 /** The most that is kept of what was found, in bytes. */
 const KEPT = 96 << 20;
 
@@ -270,8 +296,45 @@ export class Strokes {
     private readonly at: Laying = { x: 0, y: 0 },
     /** The picture's. */
     private readonly noise: NoiseTable | null = null,
+    /** What the first of them left before, on this very mask and picture. */
+    private before: LaidBefore | null = null,
   ) {
     this.mask = { data: mask, width: size.width };
+  }
+
+  private base: Base | null = null;
+
+  /** Goes on from what was kept, while the first strokes are the ones it is of: how many of them needn't be laid again. */
+  private from(
+    names: readonly number[],
+    steps: ReadonlyMap<number, readonly { stroke: number; name: number }[]>,
+  ): number {
+    const { before } = this;
+    this.before = null;
+    if (before && names.length >= before.count) {
+      const last = new Map<number, number>();
+      for (const [tile, those] of steps) {
+        const step = [...those]
+          .reverse()
+          .find(({ stroke }) => stroke < before.count);
+        if (step) last.set(tile, step.name);
+      }
+      // One of other strokes covers other tiles.
+      if (
+        last.size === before.tiles.size &&
+        [...last.keys()].every((tile) => before.tiles.has(tile))
+      ) {
+        this.base = {
+          ...before,
+          strokes: names.slice(0, before.count),
+          names: last,
+        };
+      }
+    }
+    if (this.base?.strokes.some((name, i) => names[i] !== name)) {
+      this.base = null;
+    }
+    return this.base?.count ?? 0;
   }
 
   /** The mask where the picture is laid. */
@@ -290,7 +353,8 @@ export class Strokes {
 
   /** Bytes it takes. */
   get bytes(): number {
-    return this.tiles.size * 4 * PAINTED * PAINTED + this.bytesFound;
+    const tiles = this.tiles.size + (this.base?.tiles.size ?? 0);
+    return tiles * 4 * PAINTED * PAINTED + this.bytesFound;
   }
 
   private lay(stroke: EdgeStroke): Laid {
@@ -351,9 +415,12 @@ export class Strokes {
       });
       return own;
     });
+    const known = this.from(names, steps);
     const toFind = names.filter(
       (name, i) =>
-        this.laid[i].stroke.brush === 'find' && !this.found.has(name),
+        i >= known &&
+        this.laid[i].stroke.brush === 'find' &&
+        !this.found.has(name),
     ).length;
     let foundNow = 0;
     if (toFind) done?.(0, toFind);
@@ -367,13 +434,25 @@ export class Strokes {
       const now = this.tiles.get(number);
       let next = 0;
       let tile = now;
+      const upTo = (name: number | undefined) => {
+        const at = those.findIndex((step) => step.name === name);
+        return at >= 0 && those[at].stroke < until ? at + 1 : 0;
+      };
       if (now) {
-        const known = those.findIndex(({ name }) => name === now.name);
-        if (known >= 0 && those[known].stroke < until) next = known + 1;
-        else if (now.name !== this.blank(number)) tile = undefined;
+        next = upTo(now.name);
+        if (!next && now.name !== this.blank(number)) tile = undefined;
+      }
+      // What was kept of the first ones, not laid here.
+      const kept = this.base?.tiles.get(number);
+      const name = this.base?.names.get(number);
+      const after = kept ? upTo(name) : 0;
+      if (kept && name !== undefined && after > next) {
+        next = after;
+        tile = { ...copied(kept), name };
       }
       if (next >= those.length || those[next].stroke >= until) {
-        if (!tile) this.tiles.delete(number);
+        if (tile) this.tiles.set(number, tile);
+        else this.tiles.delete(number);
         return;
       }
       tile ??= { ...blankTile(), name: this.blank(number) };
@@ -395,7 +474,9 @@ export class Strokes {
     };
     for (let i = 0; i < this.laid.length; i++) {
       const { stroke, swath, reads } = this.laid[i];
-      if (stroke.brush !== 'find' || this.found.has(names[i])) continue;
+      if (i < known || stroke.brush !== 'find' || this.found.has(names[i])) {
+        continue;
+      }
       for (const tile of reads) {
         bring(tile, i);
         yield;
