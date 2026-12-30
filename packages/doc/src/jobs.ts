@@ -16,7 +16,8 @@ import {
 import { layersDrawn } from './area-drawn';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
-import { asLaid } from './laid-blend';
+import { asLaid, blendLaid, laidBlends } from './laid-blend';
+import { canGrayOut } from './own-steps';
 import { photoSideRank } from './photo-side';
 import {
   BOARD_TOOL,
@@ -52,11 +53,13 @@ const withResolution = (
   photo: Partial<Pick<PhotoDocument, 'layout'>>,
   layers: LayerData[],
 ): LayerData[] =>
-  layers.map((layer) =>
-    layer.kind === 'pdf'
-      ? { ...layer, props: { ...layer.props, ppi: photo.layout?.ppi ?? 0 } }
-      : layer,
-  );
+  layers.some(({ kind }) => kind === 'pdf')
+    ? layers.map((layer) =>
+        layer.kind === 'pdf'
+          ? { ...layer, props: { ...layer.props, ppi: photo.layout?.ppi ?? 0 } }
+          : layer,
+      )
+    : layers;
 
 /**
  * Whether two documents draw the same: their steps and groups, and what
@@ -244,11 +247,61 @@ export function aloneJobs(
   return [{ ...loose(job), enabled: true }];
 }
 
-/** The photo's steps as the render worker runs them, in order. */
-export const jobsOf = (
+/** A step's job as it was last made, and what it was made of. */
+type Made = {
+  job: StepJob;
+  groups: PhotoDocument['groups'];
+  ppi: number;
+  blend: string | undefined;
+  /** What else says what it is, besides the step and its layers: nothing, where others push its text aside, or any step there is. */
+  round: 'nothing' | 'wraps' | 'any';
+};
+
+const lastMade = new WeakMap<Step, Made>();
+
+/** A hue put out by a gray over it, and a layer that reads another, are as the others are. */
+function roundOf(step: Step, job: StepJob): Made['round'] {
+  if (canGrayOut(step) || job.layers.some((each) => layerReads(each).length)) {
+    return 'any';
+  }
+  return job.layers.some(({ kind }) => kind === 'text') ? 'wraps' : 'nothing';
+}
+
+/**
+ * The photo's steps as the render worker runs them, in order. The job of a
+ * step is the very one it was while nothing of it changes: one of thousands
+ * is dragged, and the rest are neither made nor sent again.
+ */
+export function jobsOf(
   photo: Pick<PhotoDocument, 'steps' | 'groups'> &
     Partial<Pick<PhotoDocument, 'layout'>>,
-) => photo.steps.map((step) => jobOf(photo, step));
+): StepJob[] {
+  const { groups } = photo;
+  const ppi = photo.layout?.ppi ?? 0;
+  const laid = laidBlends(photo);
+  const wraps = photo.steps.some(({ values }) => values.textWrap === true);
+  const same = (round: Made['round']) =>
+    round === 'nothing' || (round === 'wraps' && !wraps);
+  return photo.steps.map((step) => {
+    const blend = blendLaid(laid, step);
+    const before = lastMade.get(step);
+    if (
+      before &&
+      same(before.round) &&
+      before.groups === groups &&
+      before.ppi === ppi &&
+      before.blend === blend
+    ) {
+      return before.job;
+    }
+    const job = jobOf(photo, step);
+    const round = roundOf(step, job);
+    // Pushed aside by one that is gone since, it is not as it would be now.
+    if (same(round)) lastMade.set(step, { job, groups, ppi, blend, round });
+    else lastMade.delete(step);
+    return job;
+  });
+}
 
 /** Paths a Live Paint fills and strokes: vector artwork without one outline. */
 const LIVE_PAINT_KIND = 'live-paint';

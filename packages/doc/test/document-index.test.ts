@@ -14,8 +14,10 @@ import {
   type PhotoDocument,
   type Step,
   savedDocument,
+  settle,
   zoneSpans,
 } from '../src';
+import { keptIndex } from '../src/document-index';
 
 /** Numbers that are the same every time. */
 function dice(seed: number) {
@@ -106,6 +108,36 @@ const read = (photo: PhotoDocument) => ({
 });
 
 describe('what is kept of a document that is shown', () => {
+  it('goes on to the one an edit of values leaves, and reads as made anew', () => {
+    let handed = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const roll = dice(seed);
+      const start = made(seed);
+      let photo = settle(start, start);
+      keepIndex(photo);
+      for (let n = 0; n < 6; n++) {
+        // Values of some, now and then what turns one off or moves it.
+        const steps = photo.steps.map((step) =>
+          roll(5)
+            ? step
+            : {
+                ...step,
+                values: { ...step.values, opacity: roll(100) },
+                enabled: roll(4) > 0,
+              },
+        );
+        if (n === 4) steps.reverse();
+        photo = settle(photo, { ...photo, steps });
+        if (keptIndex(photo.steps)) handed++;
+        expect(read(photo), `document ${seed}, edit ${n}`).toEqual(
+          read({ ...photo, steps: [...photo.steps] }),
+        );
+        keepIndex(photo);
+      }
+    }
+    expect(handed).toBeGreaterThan(20);
+  });
+
   it('reads as it does without', () => {
     let clips = 0;
     for (let seed = 1; seed <= 12; seed++) {

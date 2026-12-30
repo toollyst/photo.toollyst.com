@@ -79,6 +79,10 @@ export function grayStep(photo: Steps): Step | undefined {
     : undefined;
 }
 
+/** Whether a step is of the kinds a gray over them puts out (`isGrayedOut`). */
+export const canGrayOut = ({ toolId }: Step): boolean =>
+  toolId === MIXER_TOOL || toolId === POINT_COLOR_TOOL;
+
 /**
  * Whether a step is one of the photo's own colors (the Color mixer, a Point
  * color) over its own Black & white, which left it none: it isn't drawn,
@@ -87,9 +91,8 @@ export function grayStep(photo: Steps): Step | undefined {
  * gray is made from.
  */
 export function isGrayedOut(photo: Steps, step: Step): boolean {
+  if (!canGrayOut(step) || step.groupId || maskOf(step)) return false;
   const { toolId } = step;
-  if (toolId !== MIXER_TOOL && toolId !== POINT_COLOR_TOOL) return false;
-  if (step.groupId || maskOf(step)) return false;
   const gray = grayStep(photo);
   if (!gray || !ownStepsOf(photo, toolId).some(({ id }) => id === step.id)) {
     return false;

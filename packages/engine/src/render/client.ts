@@ -74,6 +74,7 @@ import type {
 import { Selections } from './selections';
 import { Speller } from './speller';
 import { SpotsView } from './spots-view';
+import { shortened } from './steps-sent';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
@@ -134,6 +135,8 @@ let nextId = 1;
 const pending = new Map<number, Pending>();
 const runs = new Map<string, Run>();
 const revisions = new Map<string, number>();
+/** The steps of each photo's last run, as the worker has them (`steps-sent.ts`). */
+const sent = new Map<string, StepJob[]>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
 /** What is on the screen of each photo shown at 100 % and over (`seen`). */
 const seen = new Map<string, SeenPart>();
@@ -491,6 +494,7 @@ const deviceConfig = (): EngineConfig => ({
 function fail(error: Error) {
   worker?.terminate();
   worker = null;
+  sent.clear();
   for (const request of pending.values()) request.reject(error);
   pending.clear();
   for (const run of runs.values()) run.reject(error);
@@ -1100,7 +1104,16 @@ export const renderEngine = {
     return new Promise<RunResult>((resolve, reject) => {
       runs.set(photoId, { revision, handlers, resolve, reject });
       connect();
-      post({ type: 'run', photoId, revision, steps, settle, preview, known });
+      post({
+        type: 'run',
+        photoId,
+        revision,
+        steps: shortened(steps, sent.get(photoId)),
+        settle,
+        preview,
+        known,
+      });
+      sent.set(photoId, steps);
     });
   },
 
@@ -1538,6 +1551,7 @@ export const renderEngine = {
     seen.delete(photoId);
     given.delete(photoId);
     revisions.delete(photoId);
+    sent.delete(photoId);
     runs.get(photoId)?.resolve('stale');
     runs.delete(photoId);
     if (worker) post({ type: 'drop', photoId });

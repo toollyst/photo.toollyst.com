@@ -70,9 +70,18 @@ const usersOf = (step: Step) => [
   ),
 ];
 
+/** Of each step's values, looked at once: every step is asked at each move of a drag. */
+const uses = new WeakMap<Values, boolean>();
+
 /** Whether an effect of a step uses the document's light. */
-export const usesGlobalLight = (step: Step) =>
-  usersOf(step).some(({ on, values }) => values[on] === true);
+export function usesGlobalLight(step: Step): boolean {
+  let found = uses.get(step.values);
+  if (found === undefined) {
+    found = usersOf(step).some(({ on, values }) => values[on] === true);
+    uses.set(step.values, found);
+  }
+  return found;
+}
 
 /** Values with the light in each effect of theirs that uses it; the same when it is. */
 function lit<V extends Values>(values: V, light: GlobalLight, of?: string): V {

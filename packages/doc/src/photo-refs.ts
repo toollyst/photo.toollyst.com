@@ -1,4 +1,4 @@
-import { getLayerSpec, layerKindOf, layerSchema } from '@photo/engine';
+import { layerKindOf, photoPropsOf } from '@photo/engine';
 
 import type { PhotoDocument, Step } from './document';
 
@@ -10,13 +10,9 @@ import type { PhotoDocument, Step } from './document';
  */
 
 /** The settings of a step's layer that name other photos. */
-function photoKeys(step: Step): string[] {
+function photoKeys(step: Step): readonly string[] {
   const kind = layerKindOf(step.toolId);
-  const spec = kind ? getLayerSpec(kind) : undefined;
-  if (!spec) return [];
-  return Object.entries(layerSchema(spec))
-    .filter(([, prop]) => prop.type === 'photos')
-    .map(([key]) => key);
+  return kind ? photoPropsOf(kind) : [];
 }
 
 const idsIn = (value: unknown): string[] =>

@@ -101,12 +101,16 @@ function missingFrom(
     const photo = photos[photoId];
     if (!photo || seen.has(photoId)) return [];
     seen.add(photoId);
-    const own = undrawnOf(photo, failureIn(results[photoId])).map((each) => ({
-      ...each,
-      photoId,
-      photo: photo.name,
-    }));
-    // Those that read a photo, of thousands: whether they are on is asked of few.
+    const failed = results[photoId]?.undrawn;
+    const own = failed
+      ? undrawnOf(photo, (id) => failed[id]).map((each) => ({
+          ...each,
+          photoId,
+          photo: photo.name,
+        }))
+      : [];
+    // Most photos read no other: then none of thousands is asked whether it is on.
+    if (!stepRefs(photo.steps).length) return own;
     const on = photo.steps.filter(
       (step) => stepRefs([step]).length && isStepOn(photo, step),
     );

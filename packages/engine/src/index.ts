@@ -1101,6 +1101,7 @@ export {
   isHeavyLayer,
   jobRunsAgain,
   layerReads,
+  photoPropsOf,
   photoRefs,
   runsAgain,
 } from './layers/refs';

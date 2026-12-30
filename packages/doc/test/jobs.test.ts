@@ -4,6 +4,7 @@ import {
   aloneJobs,
   BOARD_TOOL,
   clipTo,
+  jobOf,
   jobsOf,
   type PhotoDocument,
   type Step,
@@ -165,4 +166,79 @@ it('two documents draw the same up to a step, whatever is over it', () => {
   expect(samePictureUpTo(made, hidden, 'b')).toBe(false);
   expect(samePictureUpTo(made, hidden, 'a')).toBe(true);
   expect(samePictureUpTo(made, made, 'gone')).toBe(false);
+});
+
+describe('jobsOf', () => {
+  it('gives a step the very job it had while nothing of it changes', () => {
+    const { photo, textId, layerId } = hiddenText();
+    const before = jobsOf(photo);
+    const again = jobsOf({ ...photo, steps: [...photo.steps] });
+    for (const [i, job] of again.entries()) expect(job).toBe(before[i]);
+    // Its layer shown: every step on it says otherwise.
+    const shown = jobsOf({
+      ...photo,
+      groups: {
+        ...photo.groups,
+        [layerId]: { ...photo.groups[layerId], enabled: true },
+      },
+    });
+    const own = shown.find(({ id }) => id === textId);
+    expect(own?.enabled).toBe(true);
+    expect(before.find(({ id }) => id === textId)?.enabled).toBe(false);
+    // One of its values another: that one alone is a new job.
+    const edited = {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.id === textId
+          ? { ...step, values: { ...step.values, opacity: 50 } }
+          : step,
+      ),
+    };
+    const jobs = jobsOf(edited);
+    expect(
+      props(jobs.find(({ id }) => id === textId) ?? jobs[0]),
+    ).toMatchObject({ opacity: 50 });
+  });
+
+  it('is as if made anew, whatever the others became', () => {
+    // Text, a shape that pushes it aside, a hue and the gray over it, one
+    // that is clipped by another: each says what others are.
+    const text = layered(EMPTY, 'layer:text', {
+      values: { position: 'free', fit: 'wrap' },
+    });
+    const shape = layered(text.photo, 'layer:shape', {});
+    const hue = layered(shape.photo, 'layer:mixer', {});
+    const own = (step: Step): Step =>
+      step.toolId === 'layer:mixer' ? { ...step, groupId: undefined } : step;
+    const steps = hue.photo.steps.map(own);
+    const gray: Step = {
+      id: 'gray',
+      toolId: 'layer:black-white',
+      values: {},
+      enabled: true,
+    };
+    const set = (id: string, values: Step['values']) => (each: Step) =>
+      each.id === id
+        ? { ...each, values: { ...each.values, ...values } }
+        : each;
+    const wrapping = steps.map(set(shape.id, { textWrap: true }));
+    const clipped = steps.map(
+      set(text.id, { mask: 'layer', maskLayer: shape.id }),
+    );
+    for (const now of [
+      steps,
+      wrapping,
+      steps,
+      wrapping.map(set(shape.id, { textWrapOffset: 9 })),
+      steps,
+      [...steps, gray],
+      steps,
+      clipped,
+      clipped.map(set(shape.id, { fill: '#123456' })),
+      steps,
+    ]) {
+      const photo = { ...hue.photo, steps: now };
+      expect(jobsOf(photo)).toEqual(now.map((step) => jobOf(photo, step)));
+    }
+  });
 });

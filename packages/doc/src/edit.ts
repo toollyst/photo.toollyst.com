@@ -24,6 +24,7 @@ import type {
   Step,
   StepGroup,
 } from './document';
+import { handIndex } from './document-index';
 import { withGlobalLight } from './global-light';
 import { withGrownEffects } from './layer-effects';
 import { withLiveBlends } from './live-blend';
@@ -189,7 +190,8 @@ export function settle(
     'steps' | 'groups' | 'selection' | 'area' | 'placed' | 'ordered' | KeptKey
   >,
 ): PhotoDocument {
-  const { steps, groups } = keepsOrder(photo, edit)
+  const same = keepsOrder(photo, edit);
+  const { steps, groups } = same
     ? { steps: edit.steps, groups: photo.groups }
     : ordered(photo, edit);
   const area = edit.area === undefined ? photo.area : edit.area;
@@ -212,6 +214,10 @@ export function settle(
     photo,
     withCopies(photo, withGrownEffects(photo, now)),
   );
+  // What the rest of settling did may have changed more than values.
+  if (same && keepsOrder(photo, settled)) {
+    handIndex(photo.steps, settled.steps);
+  }
   inOrder.set(settled.steps, settled.groups);
   return settled;
 }

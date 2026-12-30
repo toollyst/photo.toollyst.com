@@ -344,6 +344,14 @@ export function aloneThings({
 }: Pick<PhotoDocument, 'steps' | 'groups'>): ReadonlyMap<string, string> {
   const before = alone.get(steps);
   if (before?.groups === groups) return before.found;
+  const index = keptOf({ steps, groups });
+  if (index) {
+    const found = new Map(
+      Array.from(index.alone, ([id, { id: only }]) => [only, id]),
+    );
+    alone.set(steps, { groups, found });
+    return found;
+  }
   type On = { steps: number; thing?: Step; things: number; first?: Step };
   const on = new Map<string, On>();
   const inside = new Map<string, { any: boolean; others: boolean }>();

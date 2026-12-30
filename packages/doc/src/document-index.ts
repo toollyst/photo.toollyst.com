@@ -37,3 +37,24 @@ export const keptOf = ({
 
 export const setIndex = (steps: readonly Step[], index: DocumentIndex): void =>
   void kept.set(steps, index);
+
+/** What `next` kept from what `steps` had, for steps of the same ids, tools and groups in the same order, only their values another. */
+export function handIndex(steps: readonly Step[], next: readonly Step[]): void {
+  const index = kept.get(steps);
+  if (!index || steps === next || kept.has(next)) return;
+  const changed = steps.flatMap((step, i) =>
+    next[i] === step ? [] : [[step, next[i]] as const],
+  );
+  const renewed = (of: ReadonlyMap<string, Step>) => {
+    const own = new Map(of);
+    for (const [was, now] of changed) {
+      if (was.groupId && of.get(was.groupId) === was) own.set(was.groupId, now);
+    }
+    return own;
+  };
+  kept.set(next, {
+    ...index,
+    own: renewed(index.own),
+    alone: renewed(index.alone),
+  });
+}

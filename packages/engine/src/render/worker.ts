@@ -37,6 +37,7 @@ import type {
   EngineConfig,
   MaskBytes,
   PartPicture,
+  StepJob,
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
@@ -45,6 +46,7 @@ import { openScratch, type Scratch } from './scratch';
 import { noteSeen } from './screen';
 import { drop, openPhoto } from './sources';
 import { message, type PhotoState, photos, replaceRuns, STALE } from './state';
+import { inFull } from './steps-sent';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
@@ -139,6 +141,8 @@ function startScratch(config: EngineConfig['scratch']) {
 
 /** Pictures of the photo with other steps that are still waited for, by request. */
 const looks = new Set<number>();
+/** The steps of each photo's last run, as the window sent them (`steps-sent.ts`). */
+const sent = new Map<string, StepJob[]>();
 
 /** Draws one, which hears whether it still is. */
 async function waitedFor<T>(
@@ -191,6 +195,8 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, () => readShots(data.ids, data.stops));
       break;
     case 'run': {
+      const steps = inFull(data.steps, sent.get(data.photoId));
+      sent.set(data.photoId, steps);
       const photo = photos.get(data.photoId);
       if (!photo) break;
       photo.revision = data.revision;
@@ -198,7 +204,7 @@ scope.onmessage = ({ data }) => {
       // The run in progress lets go; what it computes that this one still
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
-      const { photoId, revision, steps, settle = 0, preview = true } = data;
+      const { photoId, revision, settle = 0, preview = true } = data;
       const { known } = data;
       photo.queue = photo.queue
         .then(() =>
@@ -516,6 +522,7 @@ scope.onmessage = ({ data }) => {
     case 'drop': {
       const photo = photos.get(data.photoId);
       photos.delete(data.photoId);
+      sent.delete(data.photoId);
       if (photo) drop(photo);
       break;
     }

@@ -12,6 +12,7 @@ import type { CanvasLimit } from './canvas';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
+import type { SentStep } from './steps-sent';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -476,7 +477,8 @@ export type WorkerRequest =
       type: 'run';
       photoId: string;
       revision: number;
-      steps: StepJob[];
+      /** Each a step, or where it was among the steps of the photo's run before (`steps-sent.ts`). */
+      steps: SentStep[];
       /**
        * Milliseconds to wait after the preview before computing at full
        * size, so a slider drag previews every move and computes once.

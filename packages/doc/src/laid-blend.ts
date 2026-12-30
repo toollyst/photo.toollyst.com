@@ -58,6 +58,10 @@ export function laidBlends({
   return laid;
 }
 
+/** The blend a step takes or gives, of `laidBlends`: a layer's own step's by the layer. */
+export const blendLaid = (laid: ReadonlyMap<string, string>, step: Step) =>
+  laid.get(step.toolId === BOARD_TOOL ? (step.groupId ?? '') : step.id);
+
 /** A step's layers as they are laid: a layer by its only thing's blend, that thing plain on it. */
 export function asLaid<Layer extends { props: Record<string, unknown> }>(
   photo: Layers,
@@ -65,7 +69,7 @@ export function asLaid<Layer extends { props: Record<string, unknown> }>(
   layers: Layer[],
 ): Layer[] {
   const board = step.toolId === BOARD_TOOL;
-  const blend = laidBlends(photo).get(board ? (step.groupId ?? '') : step.id);
+  const blend = blendLaid(laidBlends(photo), step);
   if (!blend) return layers;
   return layers.map((layer) => ({
     ...layer,

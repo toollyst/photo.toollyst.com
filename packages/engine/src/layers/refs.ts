@@ -53,7 +53,7 @@ export const jobRunsAgain = (job: StepJob): boolean =>
 
 /** The props of each kind that name other photos: asked of thousands of layers as one is dragged. */
 const photoProps = new Map<string, readonly string[]>();
-function photoPropsOf(kind: string): readonly string[] {
+export function photoPropsOf(kind: string): readonly string[] {
   let keys = photoProps.get(kind);
   if (!keys) {
     const spec = getLayerSpec(kind);
