@@ -294,10 +294,13 @@ const CHECKS: Record<Place, Check> = {
     await expect(selectionBar).toHaveAttribute('data-bar', 'brush');
     await selectionBar.getByRole('button', { name: 'Black' }).click();
     const size = selectionBar.getByRole('slider');
-    const before = Number(await size.inputValue());
+    const px = (await size.getAttribute('aria-valuetext')) ?? '';
     await size.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(size).toHaveValue(String(before + 1));
+    await expect(size).toHaveAttribute(
+      'aria-valuetext',
+      `${Number.parseInt(px, 10) + 1} px`,
+    );
     await dragOn(page, [0.2, 0.3], [0.5, 0.3]);
     await expect.poll(() => toolIds(page)).toEqual(['layer:paint']);
     const { samples } = await call(page, 'sample', {
@@ -310,11 +313,11 @@ const CHECKS: Record<Place, Check> = {
     expect(JSON.stringify(samples)).toContain('#000000');
     // Its tile again puts it down; the paint is selected, and takes it again.
     await brush.click();
-    await expect(page.getByTestId('brush-handles')).toHaveCount(0);
+    await expect(page.locator('[data-retouch-stage]')).toHaveCount(0);
     const column = await openValues(page);
     await expect(column.locator('[data-bar="paint"]')).toBeVisible();
     await column.getByRole('button', { name: 'Paint on it' }).click();
-    await expect(page.getByTestId('brush-handles')).toBeVisible();
+    await expect(page.locator('[data-retouch-stage]')).toBeVisible();
     // On a phone its options are the row, out from under the sheet.
     if (phone) await expect(column).toHaveCount(0);
     await expect(selectionBar).toHaveAttribute('data-bar', 'brush');

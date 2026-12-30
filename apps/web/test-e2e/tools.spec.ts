@@ -68,6 +68,7 @@ const placeOf = (row: Row | undefined) =>
     ?.placement ?? { x: Number.NaN, y: Number.NaN };
 
 const eraser = (page: Page) => page.locator('[data-retouch-stage]');
+const brushStage = eraser;
 
 /** Erase, from the photo's own bar: what is painted waits for Done. */
 async function erase(page: Page) {
@@ -83,10 +84,19 @@ async function erase(page: Page) {
 }
 
 const painted = (page: Page, count: number) =>
-  expect(page.getByTestId('brush-handles')).toHaveAttribute(
-    'data-strokes',
-    String(count),
-  );
+  expect
+    .poll(async () => {
+      const [paint] = await valuesOf(page, 'layer:paint');
+      const { data } = await callTool(
+        page,
+        'get_photo',
+        { photoId: null, detail: paint?.stepId ?? null },
+        'ask',
+      );
+      return (data as { values?: { strokes?: unknown[] } }).values?.strokes
+        ?.length;
+    })
+    .toBe(count);
 
 /** Strokes painted to erase that wait. */
 const toErase = async (page: Page, count: number) => {
@@ -370,7 +380,7 @@ const KINDS: Kind[] = [
     put: async (page) => {
       await add(page, 'layer:paint', { strokes: [] });
       await page.keyboard.press('b');
-      await expect(page.getByTestId('brush-handles')).toBeVisible();
+      await expect(brushStage(page)).toBeVisible();
     },
     from: [0.3, 0.3],
     to: [
@@ -490,9 +500,9 @@ test('B paints: the first stroke with its layer, one undo; none, nothing left', 
   await openWithPicker(page, [scene()]);
   const before = await written(page);
   await page.keyboard.press('b');
-  await expect(page.getByTestId('brush-handles')).toBeVisible();
+  await expect(brushStage(page)).toBeVisible();
   await page.keyboard.press('v');
-  await expect(page.getByTestId('brush-handles')).toHaveCount(0);
+  await expect(brushStage(page)).toHaveCount(0);
   expect(await written(page)).toBe(before);
 
   await page.keyboard.press('b');
@@ -526,9 +536,7 @@ test('Erase and the brush keep a size each', async ({ page }) => {
   const sized = async () => {
     await stroke(page, [0.2, 0.7], [0.4, 0.8]);
     return page.evaluate(() => {
-      const circle = document.querySelector<HTMLElement>(
-        '[data-testid="brush-handles"] > span[aria-hidden], [data-brush-ring]',
-      );
+      const circle = document.querySelector<HTMLElement>('[data-brush-ring]');
       return Number.parseFloat(circle?.style.width ?? '');
     });
   };

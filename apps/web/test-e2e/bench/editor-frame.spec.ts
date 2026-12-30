@@ -320,9 +320,9 @@ test('a box, a point and a brush on 24 MP, every setting in view', async ({
   await idle(page);
   await openValues(page);
   await page.keyboard.press('b');
-  await expect(page.getByTestId('brush-handles')).toBeVisible();
+  await expect(page.locator('[data-retouch-stage]')).toBeVisible();
   // Where nothing lies over the photo, a stroke's reach round it.
-  const start = await page.getByTestId('brush-handles').evaluate((area) => {
+  const start = await page.locator('[data-retouch-stage]').evaluate((area) => {
     const box = area.getBoundingClientRect();
     const clear = (x: number, y: number) =>
       area.contains(
