@@ -258,7 +258,7 @@ export function KeysPane() {
           {t('Reset all')}
         </Button>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-7 gap-y-5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(21rem,100%),1fr))] gap-x-7 gap-y-5">
         {keyGroups().map((group) => (
           <SettingsGroup key={group.name} title={t(group.name)}>
             <dl className="m-0 flex flex-col">
