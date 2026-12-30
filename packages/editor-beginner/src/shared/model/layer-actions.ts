@@ -15,6 +15,7 @@ import {
 } from '@photo/doc';
 import {
   bakeLayers,
+  copyLayers,
   LAYER_KEYS,
   type LayerAction,
   layerFrame,
@@ -31,6 +32,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CopyIcon,
+  CopyPlusIcon,
   EyeIcon,
   EyeOffIcon,
   FlipHorizontal2Icon,
@@ -66,6 +68,8 @@ export type LayerCommand = {
   icon: typeof CopyIcon;
   /** The command whose key does it. */
   key?: string;
+  /** The system's own key for it, which isn't bound again. */
+  shown?: string;
   destructive?: boolean;
   run: () => void;
 };
@@ -172,7 +176,14 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
       act('down', msg('Send backward'), ArrowDownIcon),
     ],
     [
-      act('duplicate', msg('Duplicate'), CopyIcon),
+      act('duplicate', msg('Duplicate'), CopyPlusIcon),
+      {
+        id: 'copy',
+        label: msg('Copy'),
+        icon: CopyIcon,
+        shown: 'mod+c',
+        run: () => void copyLayers(photo.id, ids),
+      },
       act('group', msg('Group layers'), GroupIcon),
       ...(holdsSeveral(node)
         ? [act('ungroup', msg('Ungroup layers'), UngroupIcon)]

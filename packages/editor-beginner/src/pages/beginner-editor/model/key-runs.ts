@@ -11,6 +11,7 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 
+import { pressWork } from '../../../features/area-work';
 import { turnGray } from '../../../features/develop';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { NEXT_TOOL_KEY, nextToolOf } from '../../../shared/lib/tool-order';
@@ -21,7 +22,11 @@ import {
   useColumn,
   windowLayout,
 } from '../../../shared/model/column';
-import { EDITS_KEYS, PHOTO_ONLY_KEYS } from '../../../shared/model/edits-keys';
+import {
+  EDITS_KEYS,
+  FILL_KEY,
+  PHOTO_ONLY_KEYS,
+} from '../../../shared/model/edits-keys';
 import { FIND_KEY } from '../../../shared/model/layer-list';
 import { openFinding } from '../../../widgets/layer-stack';
 
@@ -48,6 +53,9 @@ export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
     [PHOTO_ONLY_KEYS.save.id]: (id) => saveProject(id),
     [PHOTO_ONLY_KEYS.saveAs.id]: (id) => saveProject(id, { as: true }),
     [RESELECT_KEY.id]: reselect,
+    [FILL_KEY.id]: (id) => {
+      if (usePhotoStore.getState().photos[id]?.area) pressWork(id, 'fill');
+    },
     [NEXT_TOOL_KEY.id]: (id) => {
       const next = nextToolOf(id);
       if (next) pressTool(id, next);

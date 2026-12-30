@@ -26,11 +26,13 @@ import {
   openSettings,
   type Photo,
   pressCommand,
+  selectedLayerIds,
   setGroupsOpen,
   settingsSections,
   shownGroups,
   type Tool,
   toolCommand,
+  useHeldLayers,
   usePhotoStore,
   usePicked,
 } from '@photo/editor';
@@ -45,13 +47,16 @@ import { getTool } from '@photo/engine-tools';
 import {
   BoxSelectIcon,
   CaseSensitiveIcon,
+  ClipboardIcon,
   CopyCheckIcon,
+  CopyIcon,
   DownloadIcon,
   EyeIcon,
   HouseIcon,
   type LucideIcon,
   MessageSquareIcon,
   PlusIcon,
+  ScissorsIcon,
   SlidersHorizontalIcon,
   WandSparklesIcon,
 } from 'lucide-react';
@@ -76,6 +81,7 @@ import { toolsInOrder } from '../../../shared/lib/tool-order';
 import { isOnArea } from '../../../shared/model/area-work';
 import { useBeginner } from '../../../shared/model/beginner';
 import { showColumnForLayer } from '../../../shared/model/column';
+import { copyHere, cutHere, pasteHere } from '../../../shared/model/copying';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { PHOTO_ORDER } from '../../../shared/model/feature-list';
 import { FEATURE_STATE, isOn } from '../../../shared/model/feature-state';
@@ -125,6 +131,8 @@ export type Command = Findable & {
   place?: string;
   /** The command whose key does it. */
   key?: string;
+  /** The system's own key for it, which isn't bound again. */
+  shown?: string;
   /** Why it can't be done now, in English. */
   why?: string;
   /** The features it is, for what lists them all. */
@@ -162,6 +170,7 @@ const FEATURE_KEYS: Partial<Record<FeatureId, string>> = {
   merge: LAYER_KEYS.merge.id,
   stamp: LAYER_KEYS.stamp.id,
   'auto-settings': 'edits.auto',
+  'fill-area': 'area.fill',
 };
 
 const words = (id: string) => FOUND_WORDS[id];
@@ -414,12 +423,49 @@ function alignable(photo: Photo, picked: readonly string[]) {
   return step ? [step.id] : null;
 }
 
+/** Copied, cut and pasted. */
+function copyCommands(photo: Photo): Command[] {
+  const some = !!photo.area || selectedLayerIds(photo).length > 0;
+  const why = some ? undefined : FIRST.layer;
+  return [
+    {
+      id: 'copy:copy',
+      kind: 'do',
+      name: msg('Copy'),
+      icon: CopyIcon,
+      shown: 'mod+c',
+      why,
+      run: () => copyHere(photo.id),
+    },
+    {
+      id: 'copy:cut',
+      kind: 'do',
+      name: msg('Cut to paste'),
+      icon: ScissorsIcon,
+      shown: 'mod+x',
+      why,
+      run: () => cutHere(photo.id),
+    },
+    {
+      id: 'copy:paste',
+      kind: 'do',
+      name: msg('Paste'),
+      icon: ClipboardIcon,
+      shown: 'mod+v',
+      why: useHeldLayers.getState() ? undefined : msg('Copy a layer first.'),
+      run: () => pasteHere(photo.id),
+    },
+  ];
+}
+
 /** What the menu of the layers selected has. */
 function layerMenuCommands(photo: Photo, ids: string[]): Command[] {
   const [one] = ids;
   return [
     ...layerCommands(photo, ids)
       .flat()
+      // Found with Cut and Paste.
+      .filter(({ id }) => id !== 'copy')
       .map(
         ({ id, label, icon, key, run }): Command => ({
           id: `layer:${id}`,
@@ -601,6 +647,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
   const values = [...layerValues(photo), ...ownValues(photo)];
   const menu = [
     ...layerMenuCommands(photo, ids),
+    ...copyCommands(photo),
     ...togetherCommands(photo, picked),
     ...caseCommands(photo),
   ];

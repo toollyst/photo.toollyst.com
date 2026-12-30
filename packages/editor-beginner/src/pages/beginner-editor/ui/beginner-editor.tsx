@@ -76,6 +76,7 @@ import {
   useStripShown,
 } from '../../../widgets/photo-strip';
 import { TopBar } from '../../../widgets/top-bar';
+import { useCopyPaste } from '../lib/use-copy-paste';
 import { useEditorKeys } from '../lib/use-editor-keys';
 import { useSaidRoom, useToolChanges } from '../lib/use-said-room';
 import { useSteadyPhoto } from '../lib/use-steady-photo';
@@ -159,6 +160,7 @@ export function BeginnerEditor({
   const { shown: photoId, coming, drawn } = useSteadyPhoto(current);
   useLayerShortcuts(photoId, true);
   useEditorKeys(photoId);
+  useCopyPaste(photoId);
   useZoomKeys(photoId);
   useCompareKeys(photoId);
   usePrintKeys(photoId);

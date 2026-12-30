@@ -3,6 +3,7 @@
 import {
   behindModal,
   cn,
+  formatKey,
   keyCommand,
   msg,
   PhoneSheet,
@@ -103,8 +104,8 @@ function Row({
 }) {
   const t = useT();
   const keyOf = useKeyLabels();
-  const { icon: Icon, name, kind, place, key, why } = command;
-  const shortcut = key && keyOf(key);
+  const { icon: Icon, name, kind, place, key, shown, why } = command;
+  const shortcut = key ? keyOf(key) : shown && formatKey(shown);
   return (
     <div
       id={id}

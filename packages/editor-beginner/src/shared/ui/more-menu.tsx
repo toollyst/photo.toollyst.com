@@ -12,6 +12,7 @@ import {
 } from '@photo/doc';
 import {
   cn,
+  formatKey,
   layerFrame,
   msg,
   PhoneSheet,
@@ -311,8 +312,8 @@ export function LayerMenuItems({
           <Separator />
         </>
       ) : null}
-      {group.map(({ id, label, icon: Icon, key, destructive, run }) => {
-        const said = key && keyOf(key);
+      {group.map(({ id, label, icon: Icon, key, shown, destructive, run }) => {
+        const said = key ? keyOf(key) : shown && formatKey(shown);
         return (
           <Item
             key={id}

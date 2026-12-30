@@ -16,7 +16,11 @@ import { VIEW_KEYS } from '../../../features/view-zoom';
 import { NEXT_TOOL_KEY } from '../../../shared/lib/tool-order';
 import { CLIPPING_KEY } from '../../../shared/model/clipping';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
-import { EDITS_KEYS, PHOTO_ONLY_KEYS } from '../../../shared/model/edits-keys';
+import {
+  EDITS_KEYS,
+  FILL_KEY,
+  PHOTO_ONLY_KEYS,
+} from '../../../shared/model/edits-keys';
 import { FIND_ANY_KEY } from '../../../shared/model/find-key';
 import { FIND_KEY, RENAME_KEY } from '../../../shared/model/layer-list';
 import { STAGE_AID_KEYS } from '../../../shared/model/stage-aid-keys';
@@ -56,6 +60,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
     keys: [
       ...Object.values(AREA_KEYS),
       RESELECT_KEY,
+      FILL_KEY,
       ...Object.values(REFINE_KEYS),
     ],
   },

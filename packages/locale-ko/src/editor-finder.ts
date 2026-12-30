@@ -27,6 +27,20 @@ export const editorFinder: Messages = {
   'Save project': '프로젝트 저장',
   'Save project as…': '프로젝트 다른 이름으로 저장…',
 
+  // Copying and pasting.
+  'Cut to paste': '오려두기',
+  'Copy a layer first.': '레이어를 먼저 복사하세요.',
+  'Copied the layer': '레이어를 복사했습니다',
+  'Copied {count} layers': '레이어 {count}개를 복사했습니다',
+  'Copied what is selected': '선택한 곳을 복사했습니다',
+  'There is nothing on it to copy.': '복사할 것이 없습니다',
+  'Copying what is selected…': '선택한 곳을 복사하는 중…',
+  'Couldn’t paste it': '붙여넣지 못했습니다',
+  'It can be pasted on its own photo only': '이 사진에만 붙여넣을 수 있습니다',
+  'Paste the layer': '레이어 붙여넣기',
+  'Paste {count} layers': '레이어 {count}개 붙여넣기',
+  'Fill what is selected': '선택한 곳 채우기',
+
   // What people call the tools.
   'move tool, selection tool, pointer, arrow, free transform':
     '이동 도구, 선택 도구, 포인터, 화살표, 자유 변형',

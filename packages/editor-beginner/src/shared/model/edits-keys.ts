@@ -45,3 +45,10 @@ export const EDITS_KEYS = {
     keys: ['shift+mod+m'],
   },
 } as const satisfies Record<string, KeyCommand>;
+
+/** Fills what is selected, Photoshop's key. */
+export const FILL_KEY: KeyCommand = {
+  id: 'area.fill',
+  what: msg('Fill what is selected'),
+  keys: ['shift+backspace'],
+};

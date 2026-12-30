@@ -7,13 +7,11 @@ import {
   finishPieces,
   heldTool,
   invertMask,
-  isSupportedImage,
   isTypingTarget,
   keyCommand,
   LAYER_KEYS,
   MASK_TOOL,
   maskHeld,
-  placePictureFile,
   pressFeature,
   putDown,
   SELECT,
@@ -32,8 +30,9 @@ import { deletePicked } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
 import { pointsGone } from '../../../shared/lib/lent-hand';
 import { isOnArea } from '../../../shared/model/area-work';
-import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
+import { toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
+import { FILL_KEY } from '../../../shared/model/edits-keys';
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import { nameLayerInList, RENAME_KEY } from '../../../shared/model/layer-list';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
@@ -51,11 +50,8 @@ const AREA_FEATURES = new Map(
 );
 
 /**
- * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,
- * WebP) goes on the photo as a layer rather than opening as a photo of its
- * own; anything else (a Photoshop file, a drawing, a HEIC photo, a LUT, a
- * project) is the studio's to open, as on Home. Escape leaves what is
- * going on, one thing a press: what waits to be finished, the tool in hand,
+ * Keys while the editor is open (`useCopyPaste` has ⌘C, ⌘X and ⌘V).
+ * Escape leaves what is going on, one thing a press: what waits to be finished, the tool in hand,
  * then the layer selected; what is selected of the picture stays (⌘D lets
  * it go). Enter finishes what waits. With that, or a tool that selects it,
  * in the column, Delete and ⌘J are never the layer's: Delete takes back the
@@ -97,20 +93,6 @@ export function useEditorKeys(photoId: string) {
   useEffect(() => selectionChanged(photoId), [photoId, selection]);
 
   useEffect(() => {
-    // Before the studio's own paste, which would open it as a new photo.
-    const onPaste = (event: ClipboardEvent) => {
-      if (usePhotoStore.getState().activeId !== photoId) return;
-      const [file] = [...(event.clipboardData?.files ?? [])].filter(
-        isSupportedImage,
-      );
-      if (!file) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const photo = usePhotoStore.getState().photos[photoId];
-      if (!photo) return;
-      void placePictureFile(photo, file, file.name);
-      showColumnForLayer();
-    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (keyCommand(event) === COLUMN_KEY.id && !behindModal()) {
         event.preventDefault();
@@ -170,6 +152,8 @@ export function useEditorKeys(photoId: string) {
     const onAreaKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target) || behindModal()) return;
       const command = keyCommand(event);
+      // ⇧⌫ fills it.
+      if (command === FILL_KEY.id) return;
       const back = event.key === 'Backspace' || event.key === 'Delete';
       const erases = back || command === LAYER_KEYS.delete.id;
       // The part of the mask picked, never its layer, nor what is selected.
@@ -198,11 +182,9 @@ export function useEditorKeys(photoId: string) {
       if (event.repeat || !isOnArea(photoId)) return;
       pressWork(photoId, erases ? 'erase' : 'layer');
     };
-    document.addEventListener('paste', onPaste, true);
     document.addEventListener('keydown', onAreaKey, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('paste', onPaste, true);
       document.removeEventListener('keydown', onAreaKey, true);
       document.removeEventListener('keydown', onKeyDown);
     };

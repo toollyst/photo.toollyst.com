@@ -13,6 +13,7 @@ import {
   PhoneSheet,
   recordAction,
   useActionRecording,
+  useHeldLayers,
   useIsPhone,
   useKeyLabels,
   usePhotoStore,
@@ -30,6 +31,7 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import {
   CircleDotIcon,
+  ClipboardIcon,
   ClipboardPasteIcon,
   CopyIcon,
   EllipsisIcon,
@@ -44,6 +46,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { pasteHere } from '../model/copying';
 import { EDITS_KEYS } from '../model/edits-keys';
 import { togglePrint, usePrint } from '../model/print';
 import { BarTile } from './glass';
@@ -62,6 +65,7 @@ export function PhotoMore({ photoId }: { photoId: string }) {
   const together = useTogether();
   const recording = useActionRecording((s) => s.recording !== null);
   const printing = usePrint((s) => s.on);
+  const held = useHeldLayers();
   const [open, setOpen] = useState(false);
   const others = tabs.filter((id) => id !== photoId);
   const merged = mergedOf(photoId);
@@ -71,6 +75,18 @@ export function PhotoMore({ photoId }: { photoId: string }) {
     command?: KeyCommand;
     run: () => void;
   }[] = [
+    ...(held
+      ? [
+          {
+            label:
+              held.count === 1
+                ? t('Paste the layer')
+                : t('Paste {count} layers', { count: held.count }),
+            icon: ClipboardIcon,
+            run: () => void pasteHere(photoId),
+          },
+        ]
+      : []),
     {
       label: t('Copy edits'),
       icon: CopyIcon,
