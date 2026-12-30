@@ -29,6 +29,7 @@ import type { PdfX } from './export/pdf-file';
 import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
+import { LiveBrush } from './live-brush';
 import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
@@ -410,6 +411,15 @@ const warpWorker = () =>
     name: 'photo-warp',
   });
 
+/** The brush worker: strokes painted while a hand draws them. */
+const brush = new LiveBrush(
+  () =>
+    new Worker(new URL('../brush-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-brush',
+    }),
+);
+
 /** The selection workers: the line round what is selected, and its masks. */
 const selections = new Selections(
   (name) =>
@@ -660,6 +670,8 @@ export const renderEngine = {
   /** The photo as a hand bends it, worked out as the hand goes on: until closed. */
   bending: (onDrawn: (message: WarpWorkerMessage) => void): LiveBending =>
     new LiveBending(warpWorker, onDrawn),
+  /** Strokes painted while a hand draws them, in a worker of their own. */
+  brush,
   /** Tells the engine how to find what an open photo knows of the models' answers it had before (`KnownAnswers`). */
   provideKnown(source: (photoId: string) => KnownAnswers | undefined) {
     knownOf = source;

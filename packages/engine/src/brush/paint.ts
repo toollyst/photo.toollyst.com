@@ -236,6 +236,8 @@ export function brushCover(brush: Brush, stroke: Stroke) {
   const { tip, hardness, aliased } = brushTip(brush, stroke);
   return {
     sampled: tip !== null,
+    hardness,
+    aliased,
     cover: (dx: number, dy: number, dab: Dab) =>
       tip
         ? sampledCover(dx, dy, dab, tip, aliased)
@@ -342,6 +344,9 @@ type Painting = {
   brush: Brush;
   sampled: boolean;
   cover: (dx: number, dy: number, dab: Dab) => number;
+  /** How hard the edge of a round tip is (0–1), and whether it has no smoothing. */
+  hardness: number;
+  aliased: boolean;
   /** The picture's shorter side. */
   side: number;
   texture: ReturnType<typeof brushTexture>;
@@ -397,6 +402,61 @@ const dabIn = (dab: Dab, within: Box, sampled: boolean) => {
   };
 };
 
+/** `layDabs` of a round tip alone (`tipCover`), a large one's thousands of pixels each as few steps as can be. */
+function layRound(
+  data: Float32Array,
+  onto: Box,
+  { hardness, aliased }: Painting,
+  dab: Dab,
+  within: Box,
+) {
+  if (dab.alpha <= 0) return;
+  const { alpha } = dab;
+  const [r, g, b] = dab.color.map((c) => (c / 255) * alpha);
+  const { fromY, toY, fromX, toX } = dabIn(dab, within, false);
+  const radius = dab.size / 2;
+  const narrow = radius * dab.roundness;
+  const cos = Math.cos(dab.angle);
+  const sin = Math.sin(dab.angle);
+  const soft = 1 - hardness;
+  // Within so much of its radius a pixel is covered whole.
+  const solid = aliased ? 1 : Math.min(hardness, 1 - 0.5 / narrow);
+  const inner = solid > 0 ? solid * solid : -1;
+  const outer = aliased ? 1 : (1 + 0.5 / narrow) ** 2;
+  const left = 1 - alpha;
+  for (let y = fromY; y < toY; y++) {
+    const dy = y + 0.5 - dab.y;
+    let at = ((y - onto.y) * onto.width + fromX - onto.x) * 4;
+    for (let x = fromX; x < toX; x++, at += 4) {
+      const dx = x + 0.5 - dab.x;
+      const u = (dx * cos + dy * sin) / radius;
+      const v = (dy * cos - dx * sin) / narrow;
+      const far = u * u + v * v;
+      if (far <= inner) {
+        data[at] = r + data[at] * left;
+        data[at + 1] = g + data[at + 1] * left;
+        data[at + 2] = b + data[at + 2] * left;
+        data[at + 3] = alpha + data[at + 3] * left;
+        continue;
+      }
+      if (far >= outer || aliased) continue;
+      // The edge as `tipCover` has it.
+      const d = Math.sqrt(far);
+      let cover = Math.min(1, (1 - d) * narrow + 0.5);
+      if (soft > 0 && d > hardness) {
+        const t = (d - hardness) / soft;
+        cover = Math.min(cover, 1 - t * t * (3 - 2 * t));
+      }
+      if (cover <= 0) continue;
+      const keep = 1 - cover * alpha;
+      data[at] = r * cover + data[at] * keep;
+      data[at + 1] = g * cover + data[at + 1] * keep;
+      data[at + 2] = b * cover + data[at + 2] * keep;
+      data[at + 3] = alpha * cover + data[at + 3] * keep;
+    }
+  }
+}
+
 /**
  * Lays dabs `from` up to `to` into a stroke's own paint (premultiplied, 0–1,
  * over `onto`), nowhere but in `within`. `dual`: a dual brush's second marks
@@ -405,13 +465,20 @@ const dabIn = (dab: Dab, within: Box, sampled: boolean) => {
 export function layDabs(
   data: Float32Array,
   onto: Box,
-  { brush, sampled, cover: coverOf, texture, mode, depths }: Painting,
+  painting: Painting,
   dabs: readonly Dab[],
   from = 0,
   to = dabs.length,
   within = onto,
   dual: Float32Array | null = null,
 ) {
+  const { brush, sampled, cover: coverOf, texture, mode, depths } = painting;
+  if (!sampled && !brush.noise && !dual && !depths) {
+    for (let index = from; index < to; index++) {
+      layRound(data, onto, painting, dabs[index], within);
+    }
+    return;
+  }
   const meet = DUAL[brush.dualBlend ?? 'multiply'];
   for (let index = from; index < to; index++) {
     const dab = dabs[index];

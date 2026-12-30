@@ -81,6 +81,9 @@ const BRUSH_NUMBERS = {
   angleJitter: [0, 100],
   roundnessJitter: [0, 100],
   fade: [0, 9999],
+  tilt: [0, 100],
+  taperIn: [0, 2000],
+  taperOut: [0, 2000],
   scatter: [0, 1000],
   count: [1, 16],
   hueJitter: [0, 100],
@@ -268,6 +271,7 @@ export function normalizeStroke(
     strength,
     cover,
     pressure,
+    tilt,
     brush,
     autoMask,
     sampleOnce,
@@ -285,6 +289,13 @@ export function normalizeStroke(
     ? pressure
         .slice(0, pairs)
         .map((n) => (Number.isFinite(n) ? round4(clamp(n as number, 0, 1)) : 1))
+    : [];
+  const leans = Array.isArray(tilt)
+    ? tilt
+        .slice(0, pairs * 2)
+        .map((n) =>
+          Number.isFinite(n) ? round4(clamp(n as number, -1, 1)) : 0,
+        )
     : [];
   const tip = normalizeBrush(brush);
   return {
@@ -323,6 +334,7 @@ export function normalizeStroke(
       ? { cover: Math.max(1, cover as number) }
       : {}),
     ...(pressed.length === pairs ? { pressure: pressed } : {}),
+    ...(leans.length === pairs * 2 ? { tilt: leans } : {}),
     ...(tip ? { brush: tip } : {}),
     ...(Number.isFinite(autoMask)
       ? { autoMask: clamp(autoMask as number, 1, 100) }

@@ -1247,6 +1247,7 @@ export {
   type StepAnswer,
   slotOf,
 } from './render/kept-answer';
+export type { BrushView, PaintedStroke } from './render/live-brush';
 export type { LiveBending } from './render/live-warp';
 export { isLutStopped, type ReadLutOptions } from './render/lut-reader';
 export { MEMORY_PERCENT } from './render/memory-budget';

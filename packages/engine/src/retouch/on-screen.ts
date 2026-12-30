@@ -46,10 +46,19 @@ export type StrokeLook =
   | ({ kind: 'heal' } & Copies)
   | { kind: 'tone'; tone: ToneMode; range: ToneRange }
   /** Another picture of the whole photo, through the brush. */
-  | { kind: 'picture'; picture: ImageBitmap | OffscreenCanvas }
+  | {
+      kind: 'picture';
+      picture: ImageBitmap | OffscreenCanvas;
+      changed?: Changed;
+    }
   /** Where it goes only, `margin` (% of the shorter side) more each way paler. */
   | { kind: 'tint'; margin?: number }
+  /** Its `cover`, in its own colors. */
+  | { kind: 'paint'; changed?: Changed }
   | Lifted;
+
+/** What of a cover painted as the hand goes (0–1 of it) is other than when this was last asked. */
+type Changed = () => Rect | null;
 
 /** What is in its `cover`, off the photo and on its way: put down where `go` takes the photo's pixels. */
 export type Lifted = {
@@ -190,7 +199,7 @@ const isBoxes = (each: StrokeOnScreen | BoxesOnScreen): each is BoxesOnScreen =>
 
 /** All but its points: what a stroke under the hand keeps as it goes on. */
 const bare = ({ stroke, look, under, quiet }: StrokeOnScreen) => {
-  const { points, pressure, ...rest } = stroke;
+  const { points, pressure, tilt, ...rest } = stroke;
   return JSON.stringify([rest, look, under, quiet, points.slice(0, 2)]);
 };
 
@@ -425,8 +434,21 @@ export class OnScreen {
 
   /** Where the last points of the stroke under the hand are drawn again, now that more came; all of it without `from`. */
   private tailOf(each: StrokeOnScreen, from = 0): Rect | null {
-    const { stroke, look } = each;
+    const { stroke, look, cover } = each;
     if (look.kind === 'lifted') return this.liftedIn(each, look);
+    if (cover && (look.kind === 'paint' || look.kind === 'picture')) {
+      const part = look.changed?.();
+      if (!from || !look.changed) return this.pixelsOn(this.coverBox(cover));
+      if (!part) return null;
+      const { x, y, width, height } = cover.box;
+      const box = {
+        x: x + part.x * width,
+        y: y + part.y * height,
+        width: part.width * width,
+        height: part.height * height,
+      };
+      return this.pixelsOn(this.coverBox({ ...cover, box }));
+    }
     const points = stroke.points.slice(Math.max(0, from - 2 * TAIL));
     if (points.length < 2) return null;
     const margin = look.kind === 'tint' ? (look.margin ?? 0) : 0;
@@ -439,7 +461,7 @@ export class OnScreen {
 
   /** What a cover is of, the photo's corner being the canvas's. */
   private drawCover(
-    context: OffscreenCanvasRenderingContext2D,
+    context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
     { canvas, box }: Cover,
   ) {
     const { width, height } = this.whole();
@@ -818,7 +840,7 @@ export class OnScreen {
 
   /** A stroke's brush on a canvas, in `part` of it. */
   private paint(
-    context: OffscreenCanvasRenderingContext2D,
+    context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
     { stroke, cover }: Pick<StrokeOnScreen, 'stroke' | 'cover'>,
     part: Rect,
     at: { left: number; top: number } = this.scene.view,
@@ -831,6 +853,10 @@ export class OnScreen {
     context.clip();
     context.translate(at.left, at.top);
     if (cover) {
+      // Its pixels show as the photo's do.
+      const across = (cover.box.width * width) / cover.canvas.width;
+      context.imageSmoothingEnabled = across < SQUARES;
+      context.imageSmoothingQuality = across > 1 ? 'low' : 'high';
       this.drawCover(context, cover);
       context.restore();
       return;
@@ -974,6 +1000,7 @@ export class OnScreen {
     const { look } = each;
     if (look.kind === 'tint') return false;
     if (look.kind === 'picture') return true;
+    if (look.kind === 'paint') return !!each.cover;
     if (look.kind === 'lifted') return !!(look.picture ?? this.scene.base);
     if (!this.scene.base) return false;
     return look.kind === 'tone' || !!this.copyOf(each);
@@ -1018,6 +1045,7 @@ export class OnScreen {
     }
     brush.context.clearRect(x, y, width, height);
     this.paint(brush.context, each, part);
+    if (look.kind === 'paint' && !under?.length) return brush;
     context.save();
     context.beginPath();
     context.rect(x, y, width, height);
@@ -1028,6 +1056,8 @@ export class OnScreen {
       if (toned) context.drawImage(toned.canvas, 0, 0);
     } else if (look.kind === 'picture') {
       this.drawPicture(context, look.picture);
+    } else if (look.kind === 'paint') {
+      context.drawImage(brush.canvas, 0, 0);
     } else this.copyOf(each)?.(context, part);
     context.globalCompositeOperation = 'destination-in';
     context.drawImage(brush.canvas, 0, 0);
@@ -1079,7 +1109,9 @@ export class OnScreen {
     const part =
       each.look.kind === 'lifted'
         ? this.liftedIn(each, each.look)
-        : this.boxOf(each.stroke, 2);
+        : each.cover
+          ? this.pixelsOn(this.coverBox(each.cover))
+          : this.boxOf(each.stroke, 2);
     const on = part && this.onDesk(each, part);
     if (!on) return;
     const { x, y, width, height } = part;
@@ -1170,7 +1202,9 @@ export class OnScreen {
     out.clearRect(x, y, width, height);
     if (this.laid.length) copy(over.canvas);
     const shows = !!live && this.shows(live);
-    if (live && shows) {
+    if (live?.look.kind === 'paint' && shows && !live.under?.length) {
+      this.paint(out, live, part);
+    } else if (live && shows) {
       const drawn = this.onDesk(live, part);
       if (drawn) copy(drawn.canvas);
     }

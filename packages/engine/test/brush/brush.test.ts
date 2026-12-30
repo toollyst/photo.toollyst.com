@@ -500,6 +500,37 @@ describe('Photoshop’s other brush settings', () => {
     expect(Math.min(...pure.color)).toBeLessThan(1);
   });
 
+  it('grows out of nothing and thins into it', () => {
+    const dabs = strokeDabs(line({ taperIn: 200, taperOut: 200 }), S, S);
+    const sizes = dabs.map(({ size }) => size);
+    const middle = sizes[Math.floor(sizes.length / 2)];
+    expect(middle).toBeCloseTo(10);
+    expect(sizes[0]).toBeLessThan(0.01);
+    expect(sizes.at(-1)).toBeLessThan(0.01);
+    const first = sizes.findIndex((size) => size > 9.9);
+    expect(sizes.slice(0, first)).toEqual(
+      [...sizes.slice(0, first)].sort((a, b) => a - b),
+    );
+    const painted = paintedStroke(line({ taperIn: 200 }), S, S);
+    expect(painted?.data.every((v) => v >= 0 && v <= 1)).toBe(true);
+  });
+
+  it('is drawn out the way a pen leans', () => {
+    const tilt = [0, 1, 0, 1];
+    const [flat] = strokeDabs(line({ tilt: 100 }, { tilt }), S, S);
+    expect(flat.size).toBeCloseTo(40);
+    expect(flat.size * flat.roundness).toBeCloseTo(10);
+    expect(flat.angle).toBeCloseTo(Math.PI / 2);
+    const [upright] = strokeDabs(
+      line({ tilt: 100 }, { tilt: [0, 0, 0, 0] }),
+      S,
+      S,
+    );
+    expect(upright).toMatchObject({ size: 10, roundness: 1, angle: 0 });
+    const [without] = strokeDabs(line({}, { tilt }), S, S);
+    expect(without).toMatchObject({ size: 10, roundness: 1, angle: 0 });
+  });
+
   it('keeps only settings it knows', () => {
     const stroke = normalizeStroke(
       line({
@@ -528,3 +559,34 @@ describe('Photoshop’s other brush settings', () => {
 });
 
 type Tex = (x: number, y: number) => number;
+
+describe('a round tip laid many pixels at a time', () => {
+  it('covers each as the tip does', () => {
+    for (const [brush, size] of [
+      [{ hardness: 100 }, 40],
+      [{ hardness: 30, roundness: 40, angle: 25 }, 40],
+      [{ hardness: 0 }, 3],
+      [{ aliased: true, roundness: 60 }, 21],
+      [{ hardness: 70 }, 0.8],
+    ] as [Brush, number][]) {
+      const stroke = line(brush, { size, points: [0.503, 0.497] });
+      const [dab] = strokeDabs(stroke, S, S);
+      const painted = paintedStroke(stroke, S, S);
+      if (!painted) throw new Error('nothing painted');
+      const hardness = (brush.hardness ?? 100) / 100;
+      for (let y = 0; y < painted.height; y++) {
+        for (let x = 0; x < painted.width; x++) {
+          const cover = tipCover(
+            painted.x + x + 0.5 - dab.x,
+            painted.y + y + 0.5 - dab.y,
+            dab,
+            hardness,
+            brush.aliased === true,
+          );
+          const at = (y * painted.width + x) * 4 + 3;
+          expect(painted.data[at]).toBeCloseTo(cover, 5);
+        }
+      }
+    }
+  });
+});

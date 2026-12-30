@@ -89,13 +89,18 @@ function smoothed(points: number[], smoothing: number): number[] {
 /**
  * The line as close points (≤ 1 px apart) through the given ones (a
  * Catmull–Rom curve, so a few points make a smooth arc), each with its
- * pressure and the distance along the line.
+ * pressure, how a pen leans there, and the distance along the line.
  */
-function traced(points: number[], pressure: number[] | undefined) {
+function traced(
+  points: number[],
+  pressure: number[] | undefined,
+  tilt?: number[],
+) {
   const count = points.length / 2;
   const xs: number[] = [points[0]];
   const ys: number[] = [points[1]];
   const ps: number[] = [pressure?.[0] ?? 1];
+  const leans: [number, number][] = [[tilt?.[0] ?? 0, tilt?.[1] ?? 0]];
   /** Which of the close points each given one is. */
   const starts = [0];
   const at = (i: number) => {
@@ -126,6 +131,10 @@ function traced(points: number[], pressure: number[] | undefined) {
       xs.push(curve(x0, x1, x2, x3));
       ys.push(curve(y0, y1, y2, y3));
       ps.push(p1 + (p2 - p1) * t);
+      if (tilt) {
+        const lean = (k: number) => tilt[k] + (tilt[k + 2] - tilt[k]) * t;
+        leans.push([lean(i * 2), lean(i * 2 + 1)]);
+      }
     }
     starts.push(xs.length - 1);
   }
@@ -133,8 +142,21 @@ function traced(points: number[], pressure: number[] | undefined) {
   for (let k = 1; k < xs.length; k++) {
     along.push(along[k - 1] + Math.hypot(xs[k] - xs[k - 1], ys[k] - ys[k - 1]));
   }
-  return { xs, ys, ps, along, starts };
+  return { xs, ys, ps, leans, along, starts };
 }
+
+/** Pens that lean by less than this say nothing of which way. */
+const UPRIGHT = 0.02;
+/** The smallest a dab is, in pixels: none has no size. */
+const LEAST = 0.001;
+/** How much longer a tip is drawn out by a pen lying flat. */
+const DRAWN_OUT = 3;
+
+/** How far a stroke has grown, 0–1, `gone` along a taper of `long` pixels: fast at first, as a hand presses. */
+const grown = (gone: number, long: number) => {
+  const t = clamp01(gone / long);
+  return t * (2 - t);
+};
 
 /** A color made purer (`amount` toward 1) or greyer (toward −1), its brightness kept. */
 function purer(rgb: number[], amount: number): number[] {
@@ -170,7 +192,11 @@ export function dabsSoFar(
   for (let k = 0; k + 1 < stroke.points.length; k += 2) {
     px.push(stroke.points[k] * width, stroke.points[k + 1] * height);
   }
-  const line = traced(smoothed(px, brush.smoothing ?? 0), stroke.pressure);
+  const line = traced(
+    smoothed(px, brush.smoothing ?? 0),
+    stroke.pressure,
+    brush.tilt ? stroke.tilt : undefined,
+  );
   const total = line.along[line.along.length - 1];
 
   const spacing = (brush.spacing ?? 25) / 100;
@@ -187,9 +213,15 @@ export function dabsSoFar(
     amount ? (amount / 100) * (random() * 2 - 1) : 0;
 
   // A curve between two points bends by the ones on each side of them.
-  const firm =
+  const [taperIn, taperOut] = [brush.taperIn ?? 0, brush.taperOut ?? 0].map(
+    (long) => (long / 100) * base,
+  );
+  // Where the stroke thins out isn't known until it ends.
+  const firm = Math.min(
     line.along[line.starts[px.length / 2 - 3 - evenedOver(brush.smoothing)]] ??
-    -1;
+      -1,
+    taperOut ? total - taperOut : total,
+  );
   const dabs: Dab[] = [];
   let settled = 0;
   let k = 0;
@@ -211,14 +243,22 @@ export function dabsSoFar(
     let scale = 1;
     if (brush.pressureSize) scale *= minSize + (1 - minSize) * pressure;
     if (brush.fade) scale *= Math.max(minSize, 1 - index / brush.fade);
+    if (taperIn) scale *= Math.max(minSize, grown(distance, taperIn));
+    if (taperOut) scale *= Math.max(minSize, grown(total - distance, taperOut));
+    // A leaning pen draws the tip out along the way it leans.
+    const leaning = line.leans[line.leans.length > 1 ? k : 0];
+    const lean = Math.min(1, Math.hypot(leaning[0], leaning[1]));
+    const leans = lean > UPRIGHT;
+    const out = leans ? 1 + (DRAWN_OUT * lean * (brush.tilt ?? 0)) / 100 : 1;
     for (let c = 0; c < count; c++) {
       const size =
-        base * Math.max(minSize, scale * (1 - jitter(brush.sizeJitter)));
+        base * out * Math.max(minSize, scale * (1 - jitter(brush.sizeJitter)));
       // Scattered across the line, and along it with Both Axes.
       const strayed = swing(brush.scatter) * size;
       const ahead = brush.scatterBoth ? swing(brush.scatter) * size : 0;
       const turn =
         angle +
+        (leans ? Math.atan2(leaning[1], leaning[0]) : 0) +
         (brush.follow ? heading : 0) +
         swing(brush.angleJitter) * Math.PI;
       // Color: toward the second color, then hue, saturation, brightness.
@@ -239,13 +279,18 @@ export function dabsSoFar(
       let alpha = flow * (1 - jitter(brush.flowJitter));
       alpha *= 1 - jitter(brush.opacityJitter);
       if (brush.pressureOpacity) alpha *= pressure;
+      // Thinned to less than a pixel, it is fainter instead.
+      if (size < Math.min(1, base)) alpha *= size;
       dabs.push({
         x: x - Math.sin(heading) * strayed + Math.cos(heading) * ahead,
         y: y + Math.cos(heading) * strayed + Math.sin(heading) * ahead,
-        size,
+        size: Math.max(LEAST, size),
         angle: turn,
         roundness: clamp01(
-          Math.max(0.01, roundness * (1 - jitter(brush.roundnessJitter))),
+          Math.max(
+            0.01,
+            (roundness * (1 - jitter(brush.roundnessJitter))) / out,
+          ),
         ),
         alpha: clamp01(alpha),
         color: [rgb[0], rgb[1], rgb[2]],

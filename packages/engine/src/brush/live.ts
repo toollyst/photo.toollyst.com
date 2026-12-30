@@ -34,31 +34,44 @@ const round = (a: Box | null, b: Box | null): Box | null => {
   };
 };
 
+/** What of a box is in another. */
+const inside = (a: Box | null, b: Box): Box | null => {
+  if (!a) return null;
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const width = Math.min(a.x + a.width, b.x + b.width) - x;
+  const height = Math.min(a.y + a.height, b.y + b.height) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
+};
+
+/** Puts the part of a piece of paint that is in another's box there. */
+function copyInto(to: Float32Array, box: Box, from: Float32Array, of: Box) {
+  const both = inside(of, box);
+  if (!both) return;
+  const left = both.x - of.x;
+  for (let y = both.y; y < both.y + both.height; y++) {
+    const at = ((y - of.y) * of.width + left) * 4;
+    to.set(
+      from.subarray(at, at + both.width * 4),
+      ((y - box.y) * box.width + both.x - box.x) * 4,
+    );
+  }
+}
+
 /** The rows of `box` out of a wider piece of paint. */
 function cut(from: Float32Array, of: Box, box: Box): Float32Array {
   const out = new Float32Array(box.width * box.height * 4);
-  const left = Math.max(of.x, box.x);
-  const right = Math.min(of.x + of.width, box.x + box.width);
-  if (right <= left) return out;
-  const top = Math.max(of.y, box.y);
-  const bottom = Math.min(of.y + of.height, box.y + box.height);
-  for (let y = top; y < bottom; y++) {
-    const at = ((y - of.y) * of.width + left - of.x) * 4;
-    out.set(
-      from.subarray(at, at + (right - left) * 4),
-      ((y - box.y) * box.width + left - box.x) * 4,
-    );
-  }
+  copyInto(out, box, from, of);
   return out;
 }
 
-/** Room taken ahead round what is painted, so it grows now and then, not at every move. */
-const AHEAD = 256;
+/** What is laid for good is kept in squares this wide, taken as the stroke comes to them. */
+const TILE = 256;
 
 export class LiveStroke {
   /** The dabs laid for good, in `kept`. */
   #laid = 0;
-  #kept: { box: Box; data: Float32Array } | null = null;
+  readonly #kept = new Map<number, { box: Box; data: Float32Array }>();
   /** The dabs past those, as the last piece had them, and the second tip's. */
   #loose: Box | null = null;
   #second = 0;
@@ -68,7 +81,21 @@ export class LiveStroke {
     private readonly height: number,
     /** As `paintedStroke`'s: what varies the dabs' chances. */
     private readonly seed = 1,
+    /** The part of the picture that is wanted: nothing past it is painted. */
+    private readonly within: Box = { x: 0, y: 0, width, height },
   ) {}
+
+  /** The part that is wanted and `by` more each way, on the picture. */
+  #round(by: number, { x, y, width, height } = this.within): Box {
+    const left = Math.max(0, x - by);
+    const top = Math.max(0, y - by);
+    return {
+      x: left,
+      y: top,
+      width: Math.min(this.width, x + width + by) - left,
+      height: Math.min(this.height, y + height + by) - top,
+    };
+  }
 
   /**
    * The stroke with more points to it (all of them so far): the paint of
@@ -78,9 +105,14 @@ export class LiveStroke {
     const { width, height, seed } = this;
     const painting = paintingOf(stroke, width, height, seed);
     const { dabs, settled } = dabsSoFar(stroke, width, height, seed);
+    const reach = workedOver(painting);
+    const room = this.#round(2 * reach);
     const boxOf = (list: readonly Dab[], from: number, to = list.length) =>
       from < to
-        ? dabsBox(list.slice(from, to), width, height, painting.sampled)
+        ? inside(
+            dabsBox(list.slice(from, to), width, height, painting.sampled),
+            room,
+          )
         : null;
     const was = this.#loose;
     let changed = round(was, boxOf(dabs, this.#laid));
@@ -88,11 +120,14 @@ export class LiveStroke {
     if (painting.brush.dual) {
       const second = secondStroke(stroke);
       const marks = dabsSoFar(second, width, height, seed * 31 + 5);
-      const marked = dabsBox(
-        marks.dabs.slice(this.#second),
-        width,
-        height,
-        !!second.brush?.tip,
+      const marked = inside(
+        dabsBox(
+          marks.dabs.slice(this.#second),
+          width,
+          height,
+          !!second.brush?.tip,
+        ),
+        room,
       );
       this.#second = marks.settled;
       this.#laid = settled;
@@ -118,16 +153,20 @@ export class LiveStroke {
     }
     const firm = boxOf(dabs, this.#laid, settled);
     if (firm) {
-      const kept = this.#grown(firm);
-      layDabs(kept.data, kept.box, painting, dabs, this.#laid, settled);
-      this.#laid = settled;
+      for (const { data, box } of this.#tiles(firm, true)) {
+        const part = inside(box, room);
+        if (part) {
+          layDabs(data, box, painting, dabs, this.#laid, settled, part);
+        }
+      }
     }
+    this.#laid = settled;
     if (!changed) return null;
     const pieceOf = (box: Box) => {
-      const kept = this.#kept;
-      const data = kept
-        ? cut(kept.data, kept.box, box)
-        : new Float32Array(box.width * box.height * 4);
+      const data = new Float32Array(box.width * box.height * 4);
+      for (const tile of this.#tiles(box)) {
+        copyInto(data, box, tile.data, tile.box);
+      }
       layDabs(data, box, painting, dabs, settled);
       return data;
     };
@@ -140,54 +179,37 @@ export class LiveStroke {
     box: Box,
     painting: ReturnType<typeof paintingOf>,
     pieceOf: (box: Box) => Float32Array,
-  ): Painted {
+  ): Painted | null {
     const reach = workedOver(painting);
     if (!reach) {
       finishPaint(data, box, painting);
       return { ...box, data };
     }
-    const spread = (by: number): Box => {
-      const x = Math.max(0, box.x - by);
-      const y = Math.max(0, box.y - by);
-      return {
-        x,
-        y,
-        width: Math.min(this.width, box.x + box.width + by) - x,
-        height: Math.min(this.height, box.y + box.height + by) - y,
-      };
-    };
     // What changed changes what is round it too.
-    const [shown, read] = [spread(reach), spread(2 * reach)];
+    const shown = inside(this.#round(reach, box), this.within);
+    if (!shown) return null;
+    const read = this.#round(reach, shown);
     const wide = pieceOf(read);
     finishPaint(wide, read, painting);
     return { ...shown, data: cut(wide, read, shown) };
   }
 
-  #grown(to: Box) {
-    const kept = this.#kept;
-    const holds =
-      kept &&
-      to.x >= kept.box.x &&
-      to.y >= kept.box.y &&
-      to.x + to.width <= kept.box.x + kept.box.width &&
-      to.y + to.height <= kept.box.y + kept.box.height;
-    if (kept && holds) return kept;
-    const all = round(kept?.box ?? null, to) ?? to;
-    const x = Math.max(0, all.x - AHEAD);
-    const y = Math.max(0, all.y - AHEAD);
-    const box = {
-      x,
-      y,
-      width: Math.min(this.width, all.x + all.width + AHEAD) - x,
-      height: Math.min(this.height, all.y + all.height + AHEAD) - y,
-    };
-    const next = {
-      box,
-      data: kept
-        ? cut(kept.data, kept.box, box)
-        : new Float32Array(box.width * box.height * 4),
-    };
-    this.#kept = next;
-    return next;
+  /** The squares a box is on; those not there yet are made with `make`. */
+  *#tiles(on: Box, make = false) {
+    const across = Math.ceil(this.width / TILE);
+    const last = (from: number, long: number) =>
+      Math.floor((from + long - 1) / TILE);
+    for (let j = Math.floor(on.y / TILE); j <= last(on.y, on.height); j++) {
+      for (let i = Math.floor(on.x / TILE); i <= last(on.x, on.width); i++) {
+        const at = j * across + i;
+        let tile = this.#kept.get(at);
+        if (!tile && make) {
+          const box = { x: i * TILE, y: j * TILE, width: TILE, height: TILE };
+          tile = { box, data: new Float32Array(TILE * TILE * 4) };
+          this.#kept.set(at, tile);
+        }
+        if (tile) yield tile;
+      }
+    }
   }
 }

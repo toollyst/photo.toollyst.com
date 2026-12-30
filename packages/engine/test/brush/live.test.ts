@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { LiveStroke } from '../../src/brush/live';
-import { paintedStroke } from '../../src/brush/paint';
+import { type Box, paintedStroke } from '../../src/brush/paint';
 import type { Brush, Stroke } from '../../src/core/types';
 
 const WIDTH = 240;
@@ -22,6 +22,7 @@ const strokeOf = (count: number, brush: Brush): Stroke => ({
   color: '#c04020',
   points: way.slice(0, count).flat(),
   pressure: way.slice(0, count).map((_, i) => 0.4 + 0.6 * Math.sin(i / 7) ** 2),
+  tilt: way.slice(0, count).flatMap((_, i) => [Math.cos(i / 9), i / 60]),
   brush,
 });
 
@@ -53,12 +54,16 @@ const BRUSHES: Record<string, Brush> = {
   'dual tips': { dual: true, dualSize: 40, dualScatter: 80, dualSpacing: 60 },
   pattern: { pattern: 'dots', patternSize: 6 },
   noise: { noise: true, hardness: 20 },
+  'thin at both ends': { taperIn: 150, taperOut: 400, spacing: 8 },
+  'a leaning pen': { tilt: 80, roundness: 70, spacing: 10 },
   'a taper': { fade: 30, minSize: 10, follow: true, roundness: 30 },
 };
 
+const WET: Brush = { wetEdges: true, hardness: 80 };
+
 /** The picture a stroke drawn a few points at a time leaves. */
-function drawn(brush: Brush) {
-  const live = new LiveStroke(WIDTH, HEIGHT, 4);
+function drawn(brush: Brush, within?: Box) {
+  const live = new LiveStroke(WIDTH, HEIGHT, 4, within);
   const picture = new Float32Array(WIDTH * HEIGHT * 4);
   let touched = 0;
   for (let count = 1; count <= way.length; count += count % 4 ? 1 : 3) {
@@ -114,8 +119,25 @@ describe('a stroke painted as it is drawn', () => {
   }
 
   it('is it with wet edges too, to what an eye could tell', () => {
-    const brush = { wetEdges: true, hardness: 80 };
-    expect(furthest(drawn(brush).picture, whole(brush))).toBeLessThan(0.02);
+    expect(furthest(drawn(WET).picture, whole(WET))).toBeLessThan(0.02);
+  });
+
+  it('paints only the part that is wanted, the same there', () => {
+    const within = { x: 60, y: 30, width: 100, height: 90 };
+    for (const brush of [BRUSHES.round, BRUSHES['dual tips'], WET]) {
+      const [part, all] = [drawn(brush, within).picture, whole(brush)];
+      let [most, past] = [0, 0];
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          const a = (y * WIDTH + x) * 4 + 3;
+          const isIn = x >= 60 && x < 160 && y >= 30 && y < 120;
+          if (isIn) most = Math.max(most, Math.abs(part[a] - all[a]));
+          else past = Math.max(past, part[a]);
+        }
+      }
+      expect(past).toBe(0);
+      expect(most).toBeLessThan(brush === WET ? 0.02 : 1e-9);
+    }
   });
 
   it('works over the end of it alone, not all of it at every point', () => {

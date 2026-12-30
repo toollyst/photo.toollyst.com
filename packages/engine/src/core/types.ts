@@ -136,6 +136,11 @@ export type Stroke = {
   /** A pen's pressure at each point, 0–1 (one for each x, y pair). */
   pressure?: number[];
   /**
+   * How a pen leans at each point, x and y for each: toward where, and how
+   * far (0 upright, 1 flat), of the picture's own right and down.
+   */
+  tilt?: number[];
+  /**
    * Paint and brush masks: reaches only what is like the color under the
    * brush (Lightroom's Auto Mask, Photoshop's Background Eraser and Color
    * Replacement), this far apart (ΔE, 1–100).
@@ -210,6 +215,11 @@ export type Brush = {
   /** Pressure makes dabs smaller (size) and lighter (opacity). */
   pressureSize?: boolean;
   pressureOpacity?: boolean;
+  /** How much a leaning pen draws the tip out the way it leans, as a pencil's side does (0–100). */
+  tilt?: number;
+  /** The stroke grows out of nothing, and thins into it, over so much of its length, in % of the tip's size (0–2000). */
+  taperIn?: number;
+  taperOut?: number;
   /** The tip follows the stroke's direction. */
   follow?: boolean;
   /** Scattering: how far dabs stray from the line, in % of their size (0–1000). */
