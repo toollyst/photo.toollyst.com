@@ -573,9 +573,14 @@ const CHECKS: Record<Place, Check> = {
     await expect(stage.getByText('640 × 400')).toBeVisible();
     await put(page, 'layer:vignette');
     if (!phone) await expect(topBar).toContainText('Edited just now');
+    // The narrowest phone has it in Settings › About alone.
+    const narrow = (page.viewportSize()?.width ?? 0) <= 400;
+    await expect(
+      topBar.getByRole('button', { name: 'Send feedback' }),
+    ).toBeVisible({ visible: !narrow });
     for (const [button, dialog] of [
       ['Export', 'Export'],
-      ['Send feedback', /feedback/i],
+      ...(narrow ? [] : [['Send feedback', /feedback/i] as const]),
       ['Settings', 'Settings'],
     ] as const) {
       await topBar.getByRole('button', { name: button }).click();
