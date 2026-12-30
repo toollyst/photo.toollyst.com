@@ -4,7 +4,8 @@ import type { DocumentLayout } from './document';
 
 /*
  * What a layout holds in the canvas's pixels (guides, where the rulers'
- * zero is, the slices' boxes, the counts, the perspective grid, the bleed),
+ * zero is, the slices' boxes, the counts, the
+ * color samples, the perspective grid, the bleed),
  * gone where the picture under it went: the canvas grew, was cropped,
  * turned, mirrored or scaled. The grid's spacing is a measure of its own and
  * stays; so does what was recorded.
@@ -32,6 +33,7 @@ const PLACED = [
   'zero',
   'slices',
   'counts',
+  'samples',
   'perspective',
   'bleed',
   'scale',
@@ -46,8 +48,17 @@ export function mapLayout(
   map: Affine,
   from: Size,
 ): DocumentLayout {
-  const { guides, slants, zero, slices, counts, perspective, bleed, scale } =
-    layout;
+  const {
+    guides,
+    slants,
+    zero,
+    slices,
+    counts,
+    samples,
+    perspective,
+    bleed,
+    scale,
+  } = layout;
   const [a, b, c, d] = map;
   const through = ({ x, y }: XY): XY => {
     const [px, py] = applyAffine(map, x, y);
@@ -120,6 +131,9 @@ export function mapLayout(
             points: group.points.map(move),
           })),
         }
+      : {}),
+    ...(samples?.points.length
+      ? { samples: { ...samples, points: samples.points.map(move) } }
       : {}),
     ...(bleed ? { bleed: tidy(bleed * longer) } : {}),
     ...(scale ? { scale: { ...scale, pixels: scale.pixels * longer } } : {}),

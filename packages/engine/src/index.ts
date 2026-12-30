@@ -414,7 +414,10 @@ export {
   countLevels,
   type LevelCounts,
   lumaOf,
+  type MeanColor,
+  meanColor,
   pickedPixels,
+  squareAt,
 } from './core/histogram';
 export { importCode } from './core/import-code';
 export {
@@ -701,6 +704,19 @@ export {
   rulerStep,
   rulerTicks,
 } from './core/ruler';
+export {
+  chromaOf,
+  countScope,
+  fromSkin,
+  onVectorscope,
+  SCOPE_REACH,
+  type Scope,
+  type ScopeAsk,
+  type ScopeKind,
+  SKIN_ANGLE,
+  SKIN_ASIDE,
+  type Within,
+} from './core/scopes';
 export {
   atOnce,
   type BuiltShapes,

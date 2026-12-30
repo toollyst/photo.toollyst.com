@@ -1,4 +1,5 @@
 import { areaPixels, fitSide } from '../render/copy-sizes';
+import type { Within } from './scopes';
 import type { Rect, Size } from './types';
 
 /*
@@ -35,6 +36,72 @@ const [OF_RED, OF_GREEN, OF_BLUE] = SHARES;
 /** A picture's luminosity as Photoshop's histogram counts it, 0–255, to the nearest level. */
 export const lumaOf = (r: number, g: number, b: number) =>
   Math.floor(OF_RED[r] + OF_GREEN[g] + OF_BLUE[b] + 0.5);
+
+/** Those of a picture's straight RGBA bytes outside a mask made clear, so nothing counts them; the bytes given are changed. */
+export function keepWithin(
+  data: Uint8ClampedArray,
+  { width, height }: Size,
+  within: Within,
+) {
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(((y + 0.5) / height) * within.height) * within.width;
+    for (let x = 0; x < width; x++) {
+      const at = row + Math.floor(((x + 0.5) / width) * within.width);
+      if (within.data[at] < 128) data[(y * width + x) * 4 + 3] = 0;
+    }
+  }
+}
+
+/** A square of a picture's own pixels round a place (0–1), `size` of them on a side, cut off at its edges; `px`: the pixel in its middle. */
+export function squareAt(
+  { x, y }: { x: number; y: number },
+  size: number,
+  frame: Size,
+): { px: [number, number]; box: Rect } {
+  const px = Math.min(
+    frame.width - 1,
+    Math.max(0, Math.floor(x * frame.width)),
+  );
+  const py = Math.min(
+    frame.height - 1,
+    Math.max(0, Math.floor(y * frame.height)),
+  );
+  const half = size >> 1;
+  const left = Math.max(0, px - half);
+  const top = Math.max(0, py - half);
+  return {
+    px: [px, py],
+    box: {
+      x: left,
+      y: top,
+      width: Math.min(frame.width, px + half + 1) - left,
+      height: Math.min(frame.height, py + half + 1) - top,
+    },
+  };
+}
+
+/** A mean color, 0–255, and how opaque it is in all, 0–1. */
+export type MeanColor = { rgb: [number, number, number]; alpha: number };
+
+/** The mean color of straight RGBA bytes, see-through pixels counting by how much they show; null when nothing shows. */
+export function meanColor(
+  data: Uint8ClampedArray | Uint8Array,
+): MeanColor | null {
+  let [r, g, b, weight] = [0, 0, 0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    r += data[i] * a;
+    g += data[i + 1] * a;
+    b += data[i + 2] * a;
+    weight += a;
+  }
+  return weight
+    ? {
+        rgb: [r / weight, g / weight, b / weight],
+        alpha: weight / 255 / (data.length / 4),
+      }
+    : null;
+}
 
 /** The levels of straight RGBA bytes. */
 export function countLevels(data: Uint8ClampedArray | Uint8Array): LevelCounts {

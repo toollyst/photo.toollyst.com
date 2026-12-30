@@ -297,6 +297,8 @@ export type DocumentLayout = {
   zero?: { x: number; y: number };
   /** The Count tool's marks, by group. */
   counts?: CountGroup[];
+  /** Places whose color is read while values change (Photoshop's Color Sampler). */
+  samples?: ColorSamples;
   /** What a length in the picture is for real (Photoshop's measurement scale): what is measured is said in it. */
   scale?: MeasureScale;
   /** What was measured and kept, the first first (Photoshop's Measurement Log). */
@@ -311,6 +313,12 @@ export type DocumentLayout = {
   blends?: LiveBlend[];
   /** Illustrator's Objects on Path: things kept spread along a path. */
   onPath?: ObjectsOnPath[];
+};
+
+/** Places pinned in the canvas's pixels, and how large a square of them each color is the mean of. */
+export type ColorSamples = {
+  points: { id: string; x: number; y: number }[];
+  size: number;
 };
 
 /**

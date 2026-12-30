@@ -687,6 +687,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'color-samples',
+    name: 'Color samples',
+    description:
+      'Places pinned on the photo whose color is read in numbers while values change, never drawn in it.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'slices',
     name: 'Slices',
     description:

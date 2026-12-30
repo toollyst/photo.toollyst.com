@@ -1325,7 +1325,12 @@ const CAPABILITIES: {
   {
     what: 'sample colors at points and read the histogram',
     tool: 'sample',
-    names: ['points', 'size', 'region', 'upTo'],
+    names: ['points', 'size', 'region', 'upTo', 'pinned', 'selected'],
+  },
+  {
+    what: 'places pinned on the photo whose color is read while values change (Color Sampler)',
+    tool: 'color_samples',
+    names: ['"add"', '"remove"', '"size"', '"list"', 'points', 'ids'],
   },
   {
     what: 'find dust and specks to heal (Visualize Spots)',

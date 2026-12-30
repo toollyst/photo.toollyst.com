@@ -82,7 +82,7 @@ const before = (steps: readonly Step[], index: number) =>
   steps[index - 1]?.id ?? 'source';
 
 /** The photo once what it shows is what its document says. */
-async function shownPhoto(photoId: string): Promise<Photo> {
+export async function shownPhoto(photoId: string): Promise<Photo> {
   const store = usePhotoStore.getState;
   if (
     store().computing[photoId] ||
@@ -391,27 +391,6 @@ export const aroundOf = (
     after,
     draft,
   );
-
-/**
- * The levels of an open photo's picture as step `after` leaves it (its id;
- * `source`: the photo as opened), counted from the one the worker has:
- * what the histogram shows once the photo is at rest. What was edited is
- * calculated first, and a preview isn't counted.
- */
-export async function levelsOf(
-  photoId: string,
-  after: string,
-  longestSide: number,
-): Promise<{ frame: Size; levels: LevelCounts }> {
-  await shownPhoto(photoId);
-  const { levels, width, height } = await renderEngine.count(photoId, {
-    key: after,
-    side: longestSide,
-    whole: true,
-  });
-  if (!levels) throw new Error('The photo could not be counted.');
-  return { frame: { width, height }, levels };
-}
 
 /** Read this large on the long side, to tell whether the photo as opened is one color. */
 const OPENED_SIDE = 1024;

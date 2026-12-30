@@ -154,6 +154,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'data-sets': 'variables',
   straighten: 'straighten',
   count: 'count',
+  'color-samples': 'color_samples',
   'record-measurements': 'measurements',
   slices: 'slices',
   swatches: 'swatches',

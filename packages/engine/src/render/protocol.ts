@@ -1,7 +1,8 @@
 import type { PressReading } from '../color/inks';
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area';
-import type { ClipView, LevelCounts } from '../core/histogram';
+import type { ClipView, LevelCounts, MeanColor } from '../core/histogram';
+import type { ScopeAsk, Within } from '../core/scopes';
 import type { LayerData, Rect, Size, Stroke } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
@@ -450,6 +451,16 @@ export type CountAsk = {
   side?: number;
   /** Where it is lost, or a color reaches, as a picture this large on the long side. */
   marks?: { view: MarkedView; side: number };
+  /** Its colors as a colorist's scope shows them, from this many pixels on the long side. */
+  scope?: ScopeAsk & { side: number };
+  /** Levels and scopes count only what lies in this mask of the whole picture. */
+  within?: Within;
+  /** The colors at places of it (0–1), each the mean of a square of `size` pixels of the whole picture, which is `frame` of them wide. */
+  colors?: {
+    at: readonly { x: number; y: number }[];
+    size: number;
+    frame: number;
+  };
   /** Its full size, waited for; else its preview while that is all there is. */
   whole?: boolean;
 };
@@ -464,6 +475,10 @@ export type CountReport = {
   height: number;
   levels?: LevelCounts;
   marks?: ImageBitmap;
+  /** The scope, light on clear, and how many pixels it is of. */
+  scope?: { picture: ImageBitmap; shown: number };
+  /** Null where nothing shows. */
+  colors?: (MeanColor | null)[];
   /** Where in the picture `marks` lie (0–1), when not all over it. */
   box?: Rect;
   /** A better one is on its way: ask again soon. */

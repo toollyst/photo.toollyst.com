@@ -108,6 +108,7 @@ export {
   type Selection,
   type StageAids,
   type StepPlace,
+  selectedWithin,
   setAutoSync,
   setStageAids,
   setTogether,

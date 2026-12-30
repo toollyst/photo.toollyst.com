@@ -6,9 +6,11 @@
 import {
   type ColorSettings,
   cmykOf,
+  fromSkin,
   hsbOf,
   type LevelCounts,
   labOf,
+  meanColor,
 } from '@photo/engine';
 
 import type { Pixels } from './pixels';
@@ -26,9 +28,19 @@ export type ColorReading = {
   lab: [number, number, number];
   /** The ink, in %, by the photo's color settings. */
   cmyk?: [number, number, number, number];
+  /** How far its hue is from the line all skin is near, in degrees, when it is anywhere near: more red below 0, more yellow above. */
+  skin?: number;
   /** How opaque, 0–1, when not wholly. */
   alpha?: number;
 };
+
+/** Further from skin than this, in degrees, a color is something else. */
+const SKIN_LIKE = 45;
+
+function skinOf(r: number, g: number, b: number): { skin?: number } {
+  const far = fromSkin(r, g, b);
+  return far !== null && Math.abs(far) <= SKIN_LIKE ? { skin: whole(far) } : {};
+}
 
 /**
  * The average color of every pixel read (a sampler's square), see-through
@@ -39,19 +51,10 @@ export function averageColor(
   pixels: Pixels,
   color?: ColorSettings,
 ): ColorReading | null {
-  const { data } = pixels;
-  const sum = [0, 0, 0];
-  let weight = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3];
-    sum[0] += data[i] * a;
-    sum[1] += data[i + 1] * a;
-    sum[2] += data[i + 2] * a;
-    weight += a;
-  }
-  if (!weight) return null;
-  const [r, g, b] = sum.map((value) => value / weight);
-  const alpha = weight / 255 / (data.length / 4);
+  const mean = meanColor(pixels.data);
+  if (!mean) return null;
+  const { rgb: seen, alpha } = mean;
+  const [r, g, b] = seen;
   const rgb = [r, g, b].map(whole) as [number, number, number];
   const ink = color ? cmykOf(color, r, g, b) : null;
   return {
@@ -59,6 +62,7 @@ export function averageColor(
     rgb,
     hsb: hsbOf(r, g, b).map(whole) as [number, number, number],
     lab: labOf(r, g, b).map(whole) as [number, number, number],
+    ...skinOf(r, g, b),
     ...(ink ? { cmyk: ink as [number, number, number, number] } : {}),
     ...(alpha < 0.995 ? { alpha: Math.round(alpha * 100) / 100 } : {}),
   };
@@ -76,6 +80,8 @@ export type Histogram = {
   red: ChannelNumbers;
   green: ChannelNumbers;
   blue: ChannelNumbers;
+  /** Its mean color's hue from the line all skin is near, as a sample's is. */
+  skin?: number;
   /** Percent of pixels with a channel at 0 (shadows) or 255 (highlights): lost detail. */
   clipped: { shadows: number; highlights: number };
   /** Luminosity in 16 bins from black to white, percent of the pixels in each. */
@@ -117,12 +123,14 @@ export function histogramOf(counts: LevelCounts): Histogram | null {
     }
     return one((n / shown) * 100);
   });
+  const means = [red, green, blue].map((each) => numbersOf(each, shown));
   return {
     pixels: shown,
     luminosity: numbersOf(luma, shown),
-    red: numbersOf(red, shown),
-    green: numbersOf(green, shown),
-    blue: numbersOf(blue, shown),
+    red: means[0],
+    green: means[1],
+    blue: means[2],
+    ...skinOf(means[0].mean, means[1].mean, means[2].mean),
     clipped: {
       shadows: one((shadows / shown) * 100),
       highlights: one((highlights / shown) * 100),

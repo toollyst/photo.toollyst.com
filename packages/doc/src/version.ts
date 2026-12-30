@@ -15,8 +15,10 @@ import {
   runStyle,
 } from '@photo/engine';
 import type { KeptPicture } from './area-kept';
+import { sampleSizeOf } from './color-samples';
 import { type CustomShape, readCustomShape } from './custom-shapes';
 import type {
+  ColorSamples,
   CountGroup,
   DataSet,
   DocumentLayout,
@@ -249,6 +251,7 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...perspectiveOf(kept.perspective),
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
+    ...samplesKept(kept.samples),
     ...slicesOf(kept.slices, kept.sliceScales),
     ...lightOf(kept.light),
     ...liveBlendsOf(kept.blends),
@@ -465,6 +468,18 @@ function countsOf(kept: unknown): Pick<DocumentLayout, 'counts'> {
       : [],
   }));
   return counts.length ? { counts } : {};
+}
+
+/** Color samples as kept: their places that read, and a size they can be. */
+function samplesKept(kept: unknown): Pick<DocumentLayout, 'samples'> {
+  if (!isObject(kept)) return {};
+  const points = namedOf<ColorSamples['points'][number]>(
+    kept.points,
+    ({ id, x, y }) =>
+      finite(x) && finite(y) ? { id: id as string, x, y } : null,
+  );
+  const size = finite(kept.size) ? sampleSizeOf(kept.size) : 1;
+  return points.length || size !== 1 ? { samples: { points, size } } : {};
 }
 
 /** Color settings as kept, when any read. */

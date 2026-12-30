@@ -20,6 +20,7 @@ import {
   addLiquifyStrokes,
   addMatting,
   addMotion,
+  addSamples,
   addSlice,
   addTransition,
   alignSteps,
@@ -159,6 +160,7 @@ import {
   removeDataSet,
   removeFontFile,
   removeGuides,
+  removeSamples,
   removeSlices,
   removeVariable,
   renameVariable,
@@ -195,6 +197,7 @@ import {
   setNineSlice,
   setPassThrough,
   setPerspectiveGrid,
+  setSampleSize,
   setSliceScales,
   setTabStops,
   setTextWrap,
@@ -492,6 +495,11 @@ export type FeatureInputs = {
   grid: (SnapGrid & { visible?: boolean }) | null;
   /** A line (0–1 of the picture as it shows) the canvas turns to make level or upright. */
   straighten: { from: { x: number; y: number }; to: { x: number; y: number } };
+  /** Places (canvas pixels) pinned for their color to be read, taken away (all with none said), or read from so large a square. */
+  'color-samples':
+    | { add: { x: number; y: number }[] }
+    | { remove?: string[] }
+    | { size: number };
   /**
    * Counts added (canvas pixels) to a group (by id or name; the last, or a
    * new one), one taken away by its number, a group's (or all) cleared, a
@@ -1153,6 +1161,12 @@ const RUNNERS: Runners = {
     edit(photo.id, (now, others) =>
       straightenAlong(now, from, to, layerFrame(now), others),
     ),
+  'color-samples': ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('add' in input) return addSamples(now, input.add);
+      if ('size' in input) return setSampleSize(now, input.size);
+      return removeSamples(now, input.remove);
+    }),
   count: ({ photo }, input) =>
     edit(photo.id, (now) => {
       if ('add' in input) {

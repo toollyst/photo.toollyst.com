@@ -19,6 +19,8 @@ describe('the color sampler', () => {
       rgb: [255, 0, 0],
       hsb: [0, 100, 100],
       lab: [54, 81, 70],
+      // As far from skin as a pure red is.
+      skin: -20,
     });
     // A see-through pixel adds nothing to the color, only to the alpha.
     expect(

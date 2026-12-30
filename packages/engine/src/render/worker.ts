@@ -452,8 +452,8 @@ scope.onmessage = ({ data }) => {
         data.id,
         async () => countedPicture(photoFor(data.photoId), data.ask),
         (value) => {
-          const { marks } = value as CountReport;
-          return marks ? [marks] : [];
+          const { marks, scope } = value as CountReport;
+          return [...(marks ? [marks] : []), ...(scope ? [scope.picture] : [])];
         },
       );
       break;

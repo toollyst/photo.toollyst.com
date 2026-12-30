@@ -1,5 +1,15 @@
-import { clippedPicture, countLevels, pickedPixels } from '../core/histogram';
+import {
+  clippedPicture,
+  countLevels,
+  keepWithin,
+  meanColor,
+  pickedPixels,
+  squareAt,
+} from '../core/histogram';
+import { countScope, scopePicture } from '../core/scopes';
+import type { Rect } from '../core/types';
 import { reading } from './cache';
+import { createCanvas } from './canvas';
 import { edgesPicture } from './edges-picture';
 import { frameOf } from './frames';
 import type { CountAsk, CountReport, EdgesView, MarkedView } from './protocol';
@@ -25,10 +35,20 @@ function nameOf(photo: PhotoState, key: string, picture: ImageBitmap) {
   return { chain: photo.steps.get(key)?.chain ?? 'source', preview: false };
 }
 
+/** A few of the picture's own pixels. */
+function ownPixels(
+  picture: ImageBitmap,
+  { x, y, width, height }: Rect,
+): Uint8ClampedArray {
+  const [, context] = createCanvas(width, height);
+  context.drawImage(picture, -x, -y);
+  return context.getImageData(0, 0, width, height).data;
+}
+
 /** Answers a `count`: from the preview while that is all there is, unless `whole`. */
 export async function countedPicture(
   photo: PhotoState,
-  { key, side, marks, whole = false }: CountAsk,
+  { key, side, marks, scope, within, colors, whole = false }: CountAsk,
 ): Promise<CountReport> {
   const picture = await frameOf(photo, key, !whole);
   return reading([picture], async () => {
@@ -37,7 +57,30 @@ export async function countedPicture(
       width: picture.width,
       height: picture.height,
     };
-    if (side) report.levels = countLevels(pickedPixels(picture, side).data);
+    if (side) {
+      const picked = pickedPixels(picture, side);
+      if (within) keepWithin(picked.data, picked, within);
+      report.levels = countLevels(picked.data);
+    }
+    if (scope) {
+      const picked = pickedPixels(picture, scope.side);
+      const counted = countScope(picked.data, picked, scope, within);
+      const drawn = scopePicture(counted, scope);
+      report.scope = {
+        picture: await createImageBitmap(
+          new ImageData(drawn, counted.width, counted.height),
+        ),
+        shown: counted.shown,
+      };
+    }
+    if (colors) {
+      // A smaller copy's square is as much of the picture as the photo's own.
+      const size = Math.round((colors.size * picture.width) / colors.frame) | 1;
+      report.colors = colors.at.map((place) => {
+        const { box } = squareAt(place, size, picture);
+        return meanColor(ownPixels(picture, box));
+      });
+    }
     if (marks && typeof marks.view === 'object' && 'edges' in marks.view) {
       Object.assign(
         report,

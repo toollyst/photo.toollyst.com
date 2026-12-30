@@ -52,6 +52,14 @@ export {
   sortBlemishes,
 } from './blemishes';
 export {
+  addSamples,
+  moveSample,
+  removeSamples,
+  SAMPLE_SIZES,
+  samplesOf,
+  setSampleSize,
+} from './color-samples';
+export {
   cutToBytes,
   FILE_NAME_BYTES,
   fitFileName,
@@ -508,6 +516,7 @@ export {
   warpStep,
 } from './distort';
 export type {
+  ColorSamples,
   CountGroup,
   DataSet,
   DocumentLayout,

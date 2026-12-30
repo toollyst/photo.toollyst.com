@@ -26,6 +26,7 @@ import {
   placedItems,
   printCheck,
   type Step,
+  samplesOf,
   stepZone,
   turnedBounds,
 } from '@photo/doc';
@@ -38,6 +39,7 @@ import {
   plainText,
   type Rect,
   type Size,
+  squareAt,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -96,12 +98,14 @@ export type CheckDeps = PhotoAccess & {
    * The levels of an open photo (not a proposal), counted once what was
    * edited is calculated, from the picture the window has of it: the one
    * step `after` leaves, or `source`, the photo as opened. The count the
-   * person's histogram shows, and the size of that picture.
+   * person's histogram shows, and the size of that picture; `selected`:
+   * only where the photo's selection is, whose lack is an error.
    */
   levels(
     photoId: string,
     after: string,
     longestSide: number,
+    of?: { selected?: boolean },
   ): Promise<{ frame: Size; levels: LevelCounts }>;
   /**
    * The photo's selection measured (Record Measurements) in its units;
@@ -223,23 +227,17 @@ function pictureUpTo(
 const isWhole = ({ x, y, width, height }: Rect) =>
   x === 0 && y === 0 && width === 1 && height === 1;
 
-/** The square a sampler of `size` pixels reads around a point, on whole pixels. */
-function squareAt(x: number, y: number, size: number, frame: Size) {
-  const px = Math.min(frame.width - 1, Math.floor(x * frame.width));
-  const py = Math.min(frame.height - 1, Math.floor(y * frame.height));
-  const half = size >> 1;
-  const left = Math.max(0, px - half);
-  const top = Math.max(0, py - half);
-  const right = Math.min(frame.width, px + half + 1);
-  const bottom = Math.min(frame.height, py + half + 1);
+/** The square a sampler of `size` pixels reads around a point, as a part of the picture. */
+function samplerAt(place: { x: number; y: number }, size: number, frame: Size) {
+  const { px, box } = squareAt(place, size, frame);
   return {
-    px: [px, py],
+    px,
     part: {
       area: {
-        x: left / frame.width,
-        y: top / frame.height,
-        width: (right - left) / frame.width,
-        height: (bottom - top) / frame.height,
+        x: box.x / frame.width,
+        y: box.y / frame.height,
+        width: box.width / frame.width,
+        height: box.height / frame.height,
       },
       longestSide: size,
     },
@@ -518,8 +516,17 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           .describe(
             'A stepId or groupId: sample that layer and what is below it; "source": the photo as opened; null for everything.',
           ),
+        pinned: z
+          .boolean()
+          .nullish()
+          .describe('True: the points color_samples has pinned, at its size.'),
+        selected: z
+          .boolean()
+          .nullish()
+          .describe('True: the histogram only where the selection is.'),
       }),
-      run: async ({ photoId, points, size, region, upTo }, context) => {
+      run: async (input, context) => {
+        const { photoId, region, upTo, pinned, selected } = input;
         const { photo } = photoOf(deps, context, photoId);
         const document = upTo
           ? drawnUpTo(photo.document, upTo)
@@ -531,18 +538,35 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
         }
         const { frame } = photo;
         // An odd square, so the point is in its middle.
-        const side = (size ?? 1) | 1;
-        const squares = (points ?? []).map(({ x, y }) =>
-          squareAt(x, y, side, frame),
+        const samples = pinned ? samplesOf(photo.document) : null;
+        const points = samples
+          ? samples.points.map(({ x, y }) => ({
+              x: x / frame.width,
+              y: y / frame.height,
+            }))
+          : input.points;
+        const side = (input.size ?? samples?.size ?? 1) | 1;
+        const squares = (points ?? []).map((place) =>
+          samplerAt(place, side, frame),
         );
-        const area = region ?? (points?.length ? null : FULL);
+        const area = region ?? (points?.length && !selected ? null : FULL);
+        if (selected && (region || photo.proposed)) {
+          throw new Error(
+            'Only the whole picture as it is now is read within the selection: no region, no proposal.',
+          );
+        }
         // The whole of a picture the window has already is counted there.
         const drawn =
           area && isWhole(area) && !photo.proposed
             ? pictureUpTo(photo.document, upTo)
             : null;
         const counted = drawn
-          ? await deps.levels(photo.id, drawn, HISTOGRAM_SIDE)
+          ? await deps.levels(
+              photo.id,
+              drawn,
+              HISTOGRAM_SIDE,
+              selected ? { selected } : undefined,
+            )
           : null;
         const parts: PixelPart[] = [
           ...squares.map(({ part }) => part),

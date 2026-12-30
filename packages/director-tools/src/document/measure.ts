@@ -13,6 +13,7 @@ import {
   addCountGroup,
   addCounts,
   addRecords,
+  addSamples,
   areaValues,
   changeCountGroup,
   clearCounts,
@@ -27,9 +28,12 @@ import {
   recordsCsv,
   removeCount,
   removeRecords,
+  removeSamples,
   renameRecord,
+  samplesOf,
   setMeasureScale,
   setPerspective,
+  setSampleSize,
   straightenAlong,
   turnOf,
   turnPhoto,
@@ -43,6 +47,7 @@ import { TOLD, whyNot } from './straight';
 import { PhotoId, photoOf } from './target';
 
 const Point = z.object({ x: z.number(), y: z.number() });
+const shareOf = (at: number, of: number) => Math.round((at / of) * 1e4) / 1e4;
 
 /** What each of these asks to be found for the photo's own Lens correction. */
 const STANDS = { auto: 'auto', upright: 'vertical', full: 'full' } as const;
@@ -136,6 +141,58 @@ export function measureTools(
                 ? (made.result as JsonObject)
                 : {},
           { unchanged: 'Nothing changed: no such group or number.' },
+        );
+      },
+    }),
+    tool({
+      name: 'color_samples',
+      title: 'Color samples',
+      description:
+        'Color samplers: places pinned on the photo whose color the person sees while values change, never drawn in it. "add" `points` (0–1 of the picture); "remove" `ids` (null: all); "size": the square each is the mean of, `size` pixels (1–101); "list". Returns every sample: id and place (0–1). Their colors: sample with `points` null and `pinned`.',
+      scope: 'propose',
+      readOnly: false,
+      input: z.object({
+        photoId: PhotoId,
+        action: z.enum(['add', 'remove', 'size', 'list']),
+        points: z.array(Point).nullish(),
+        ids: z.array(z.string()).nullish(),
+        size: z.number().int().min(1).max(101).nullish(),
+      }),
+      run: async ({ photoId, action, points, ids, size }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const { frame } = photo;
+        const told = (document: Pick<PhotoDocument, 'layout'>): JsonObject => {
+          const samples = samplesOf(document);
+          return {
+            size: samples.size,
+            samples: samples.points.map(({ id, x, y }) => ({
+              id,
+              at: [shareOf(x, frame.width), shareOf(y, frame.height)],
+            })),
+          };
+        };
+        if (action === 'list') return jsonResult(told(photo.document));
+        return edit(
+          context,
+          photo.id,
+          (now): Edit<unknown> | null => {
+            if (action === 'remove')
+              return removeSamples(now, ids ?? undefined);
+            if (action === 'size') {
+              if (!size) throw new Error('size takes `size`.');
+              return setSampleSize(now, size);
+            }
+            if (!points?.length) throw new Error('add takes `points`.');
+            return addSamples(
+              now,
+              points.map(({ x, y }) => ({
+                x: x * frame.width,
+                y: y * frame.height,
+              })),
+            );
+          },
+          (after) => told(after),
+          { unchanged: 'Nothing changed: no such sample.' },
         );
       },
     }),
