@@ -5,7 +5,8 @@ import {
   areaUsesModel,
 } from '../core/area';
 import { patternArtId } from '../core/pattern-tiling';
-import type { LayerData } from '../core/types';
+import type { LayerData, Stroke } from '../core/types';
+import { tipAssets } from '../render/brush-tips';
 import type { StepJob } from '../render/protocol';
 import { brushArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
@@ -80,6 +81,16 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       }
       if (prop.type === 'area') {
         for (const id of areaAssets(value as Area | null)) ids.add(id);
+      }
+      // What strokes were painted with, and kept inside of.
+      if (prop.type === 'strokes' && Array.isArray(value)) {
+        for (const id of tipAssets(value as Stroke[])) ids.add(id);
+        const seen = new Set<Area>();
+        for (const { within } of value as Stroke[]) {
+          if (!within || seen.has(within)) continue;
+          seen.add(within);
+          for (const id of areaAssets(within)) ids.add(id);
+        }
       }
       // A LUT's table.
       if (prop.type === 'lut') {

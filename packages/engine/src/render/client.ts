@@ -29,7 +29,7 @@ import type { PdfX } from './export/pdf-file';
 import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { findLines } from './lines';
-import { LiveBrush } from './live-brush';
+import { BrushPictures, LiveBrush } from './live-brush';
 import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
@@ -412,13 +412,14 @@ const warpWorker = () =>
   });
 
 /** The brush worker: strokes painted while a hand draws them. */
-const brush = new LiveBrush(
-  () =>
-    new Worker(new URL('../brush-worker/worker.ts', import.meta.url), {
-      type: 'module',
-      name: 'photo-brush',
-    }),
-);
+const brushWorker = (name: string) => () =>
+  new Worker(new URL('../brush-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name,
+  });
+const brush = new LiveBrush(brushWorker('photo-brush'));
+/** The same, for pictures of brushes. */
+const brushPictures = new BrushPictures(brushWorker('photo-brush-pictures'));
 
 /** The selection workers: the line round what is selected, and its masks. */
 const selections = new Selections(
@@ -672,6 +673,8 @@ export const renderEngine = {
     new LiveBending(warpWorker, onDrawn),
   /** Strokes painted while a hand draws them, in a worker of their own. */
   brush,
+  /** Pictures of strokes, for a list of brushes. */
+  brushPictures,
   /** Tells the engine how to find what an open photo knows of the models' answers it had before (`KnownAnswers`). */
   provideKnown(source: (photoId: string) => KnownAnswers | undefined) {
     knownOf = source;

@@ -3,6 +3,8 @@ import type {
   BrushWorkerMessage,
   BrushWorkerRequest,
 } from '../brush-worker/protocol';
+import type { Tip } from '../core/brush-tip';
+import type { Symmetry } from '../core/symmetry';
 import type { Rect, Size, Stroke } from '../core/types';
 
 /*
@@ -31,6 +33,12 @@ export type BrushView = {
   /** The photo's own size: no more than its pixels are painted. */
   own: Size;
 };
+
+/** What a stroke is besides its line: painted again across axes, or mixing with what is there. */
+export type BrushWay = Pick<
+  Extract<BrushWorkerRequest, { type: 'begin' }>,
+  'symmetry' | 'mixer'
+>;
 
 /** The box round two, either of which may be none. */
 const around = (a: Rect | null, b: Rect): Rect => {
@@ -71,12 +79,15 @@ export class PaintedStroke {
     private readonly most: number,
     private readonly ask: (
       request:
-        | { type: 'begin'; size: Size; within: Box }
+        | ({ type: 'begin'; size: Size; within: Box } & BrushWay)
         | { type: 'go'; stroke: Stroke }
         | { type: 'end' },
     ) => void,
     /** More of it is there. */
     private readonly grew: () => void,
+    way: BrushWay = {},
+    /** What shows of the photo, for a mixer brush: drawn as `within` of the picture it is painted on. */
+    shown?: (within: Rect) => ImageBitmap | null,
   ) {
     const { photo, own } = view;
     this.widest = widest / photo.width;
@@ -112,7 +123,17 @@ export class PaintedStroke {
       width: width / this.size.width,
       height: height / this.size.height,
     };
-    ask({ type: 'begin', size: this.size, within: this.within });
+    const { mixer } = way;
+    ask({
+      type: 'begin',
+      size: this.size,
+      within: this.within,
+      ...way,
+      // Of the whole photo, 0–1; the worker takes it to its own pixels.
+      ...(mixer
+        ? { mixer: { ...mixer, under: shown?.(this.box) ?? null } }
+        : {}),
+    });
   }
 
   /** The stroke with more points to it. */
@@ -133,8 +154,7 @@ export class PaintedStroke {
     const { waits } = this;
     this.waits = null;
     if (waits) this.go(waits);
-    if (drawn) {
-      const { box, picture } = drawn;
+    for (const { box, picture } of drawn) {
       const [x, y] = [box.x - this.within.x, box.y - this.within.y];
       this.context?.clearRect(x, y, box.width, box.height);
       this.context?.drawImage(picture, x, y);
@@ -143,7 +163,7 @@ export class PaintedStroke {
       this.painted = around(this.painted, at);
       this.changed = around(this.changed, at);
     }
-    if (drawn) this.grew();
+    if (drawn.length) this.grew();
     if (!this.busy) for (const each of this.settled.splice(0)) each();
   }
 
@@ -223,7 +243,7 @@ export class LiveBrush {
     worker.onmessage = ({ data }: MessageEvent<BrushWorkerMessage>) => {
       const stroke = this.strokes.get(data.id);
       if (stroke) stroke.take(data);
-      else data.drawn?.picture.close();
+      else for (const { picture } of data.drawn) picture.close();
     };
     worker.onerror = (event) => {
       // The photo is still drawn once the hand lets go; the next stroke starts another.
@@ -241,13 +261,36 @@ export class LiveBrush {
     this.started();
   }
 
+  /** Has the brush's tip at hand there, when it is a picture. */
+  tip(assetId: string, tip: Tip) {
+    const worker = this.started();
+    worker.postMessage({
+      type: 'tip',
+      assetId,
+      tip,
+    } satisfies BrushWorkerRequest);
+  }
+
   /**
    * A stroke that begins, seen in `view`. `seed`: which of its layer's it
    * will be, from 1. `grew` says there is more of it to be seen.
    */
   begin(
     view: BrushView,
-    { widest, seed, grew }: { widest: number; seed: number; grew: () => void },
+    {
+      widest,
+      seed,
+      grew,
+      symmetry,
+      mixer,
+    }: {
+      widest: number;
+      seed: number;
+      grew: () => void;
+      symmetry?: Symmetry;
+      /** What shows in a part of the photo (0–1), for a mixer brush to pick up from. */
+      mixer?: { shown?: (part: Rect) => ImageBitmap | null; dirty: boolean };
+    },
   ): PaintedStroke {
     const id = this.nextId++;
     const worker = this.started();
@@ -260,14 +303,101 @@ export class LiveBrush {
           request.type === 'begin'
             ? { ...request, id, seed }
             : { ...request, id };
-        worker.postMessage(told);
+        const under = told.type === 'begin' && told.mixer?.under;
+        worker.postMessage(told, under ? [under] : []);
         if (request.type !== 'end') return;
         this.most = stroke.pace();
         this.strokes.delete(id);
       },
       grew,
+      {
+        ...(symmetry ? { symmetry } : {}),
+        ...(mixer ? { mixer: { under: null, dirty: mixer.dirty } } : {}),
+      },
+      mixer?.shown,
     );
     this.strokes.set(id, stroke);
     return stroke;
+  }
+}
+
+/** How long pictures of brushes are asked for no more before their worker goes, in ms. */
+const IDLE_MS = 20_000;
+
+type Asked = {
+  stroke: Stroke;
+  size: Size;
+  resolve: (picture: ImageBitmap | null) => void;
+};
+
+/**
+ * Pictures of strokes, for a list of brushes: painted as any stroke is, by
+ * a worker of their own, so a hand that paints never waits for them.
+ */
+export class BrushPictures {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private readonly asked = new Map<number, Asked>();
+  private idle: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly start: () => Worker) {}
+
+  private started(): Worker {
+    clearTimeout(this.idle);
+    if (this.worker) return this.worker;
+    const worker = this.start();
+    worker.onmessage = ({ data }: MessageEvent<BrushWorkerMessage>) => {
+      const asked = this.asked.get(data.id);
+      this.asked.delete(data.id);
+      worker.postMessage({
+        type: 'end',
+        id: data.id,
+      } satisfies BrushWorkerRequest);
+      if (!this.asked.size) this.idle = setTimeout(() => this.stop(), IDLE_MS);
+      const [drawn] = data.drawn;
+      if (!asked || !drawn) {
+        asked?.resolve(null);
+        return;
+      }
+      // Where it lies on the picture that was asked for.
+      const canvas = new OffscreenCanvas(asked.size.width, asked.size.height);
+      const context = canvas.getContext('2d');
+      context?.drawImage(drawn.picture, drawn.box.x, drawn.box.y);
+      drawn.picture.close();
+      asked.resolve(canvas.transferToImageBitmap());
+    };
+    worker.onerror = (event) => {
+      console.warn(event.message);
+      this.stop();
+    };
+    this.worker = worker;
+    return worker;
+  }
+
+  private stop() {
+    this.worker?.terminate();
+    this.worker = null;
+    for (const { resolve } of this.asked.values()) resolve(null);
+    this.asked.clear();
+  }
+
+  /** A stroke on a clear picture so large, its tips that are pictures with it; null when there is nothing to see. */
+  draw(
+    stroke: Stroke,
+    size: Size,
+    tips: Readonly<Record<string, Tip>> = {},
+  ): Promise<ImageBitmap | null> {
+    const worker = this.started();
+    const tell = (request: BrushWorkerRequest) => worker.postMessage(request);
+    for (const [assetId, tip] of Object.entries(tips)) {
+      tell({ type: 'tip', assetId, tip });
+    }
+    const id = this.nextId++;
+    const within = { x: 0, y: 0, ...size };
+    return new Promise((resolve) => {
+      this.asked.set(id, { stroke, size, resolve });
+      tell({ type: 'begin', id, size, within, seed: 1 });
+      tell({ type: 'go', id, stroke });
+    });
   }
 }

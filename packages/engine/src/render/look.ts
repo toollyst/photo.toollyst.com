@@ -7,6 +7,7 @@ import {
   chainsOf,
   computePhotoBoard,
   computeWith,
+  drawOnClear,
   failuresOf,
   floorOf,
   pixelsAt,
@@ -64,6 +65,8 @@ export type LookAsk = {
   side?: number;
   /** Nothing of the photo as it is shows in it (a pattern all over it): a run that starts meanwhile doesn't stop it. */
   apart?: boolean;
+  /** Not it but these, drawn on a clear picture where it is: what a layer on it has by itself. */
+  alone?: StepJob[];
   /** Whether anyone still waits for it. */
   wanted?: () => boolean;
 };
@@ -78,6 +81,7 @@ export async function lookOf(
     full = false,
     side,
     apart,
+    alone,
     wanted = () => true,
   }: LookAsk = {},
 ): Promise<ImageBitmap> {
@@ -86,26 +90,34 @@ export async function lookOf(
   const live = () =>
     (apart || photo.revision === revision) && !photo.dropped && wanted();
   const scale = full ? 1 : previewScale(photo);
-  const { bitmap } = await pictureOf(
-    photo,
-    steps,
-    {
-      live,
-      rest: breather(),
-      status: () => {},
-      check: () => {
-        if (!live()) throw STALE;
-      },
-      answers: {
-        photo,
-        size: scale < 1 ? 'copy' : 'full',
-        known: () => known,
-        used: () => {},
-        ...(keptOnly ? { keptOnly: {} } : {}),
-      },
+  const work: Work = {
+    live,
+    rest: breather(),
+    status: () => {},
+    check: () => {
+      if (!live()) throw STALE;
     },
-    scale,
-  );
+    answers: {
+      photo,
+      size: scale < 1 ? 'copy' : 'full',
+      known: () => known,
+      used: () => {},
+      ...(keptOnly ? { keptOnly: {} } : {}),
+    },
+  };
+  let { bitmap } = await pictureOf(photo, steps, work, scale);
+  if (alone) {
+    const under = bitmap;
+    try {
+      bitmap = await drawOnClear(alone, under, work, scale);
+    } finally {
+      under.close();
+    }
+    if (!live()) {
+      bitmap.close();
+      throw STALE;
+    }
+  }
   if (!side || Math.max(bitmap.width, bitmap.height) <= side) return bitmap;
   const small = await copyOf(bitmap, side);
   bitmap.close();

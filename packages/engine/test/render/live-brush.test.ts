@@ -41,7 +41,7 @@ function brush() {
     onerror: null as ((event: { message: string }) => void) | null,
   };
   const live = new LiveBrush(() => worker as unknown as Worker);
-  const answer = (id: number, took = 1, drawn: unknown = null) =>
+  const answer = (id: number, took = 1, drawn: unknown[] = []) =>
     worker.onmessage?.({ data: { id, drawn, took } });
   return { live, told, worker, answer };
 }
@@ -110,7 +110,7 @@ describe('LiveBrush', () => {
     made.go(stroke(1));
     const picture = { close: vi.fn() };
     const box = { x: 400, y: 300, width: 80, height: 60 };
-    answer(1, 1, { box, picture });
+    answer(1, 1, [{ box, picture }]);
     expect(grew).toHaveBeenCalledOnce();
     expect(picture.close).toHaveBeenCalledOnce();
     const changed = made.takeChanged();

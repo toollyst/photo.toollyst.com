@@ -2,6 +2,13 @@ import { type AnyTool, layerKindOf, layerSpecs } from '@photo/engine';
 import { manualLayerTool } from './layers';
 
 export {
+  BRUSH_GROUPS,
+  type BrushGroup,
+  OUR_BRUSHES,
+  type OurBrush,
+  ourBrush,
+} from './brushes';
+export {
   groupedKinds,
   hiddenSettings,
   type SettingGroup,

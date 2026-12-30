@@ -1,4 +1,6 @@
 import type { Box } from '../brush/paint';
+import type { Tip } from '../core/brush-tip';
+import type { Symmetry } from '../core/symmetry';
 import type { Size, Stroke } from '../core/types';
 
 /*
@@ -9,8 +11,20 @@ import type { Size, Stroke } from '../core/types';
  */
 
 export type BrushWorkerRequest =
+  /** A tip that is a picture, before the first stroke painted with it. */
+  | { type: 'tip'; assetId: string; tip: Tip }
   /** Another stroke, on a picture so many pixels large; `within`: the part of it that is seen. */
-  | { type: 'begin'; id: number; size: Size; within: Box; seed: number }
+  | {
+      type: 'begin';
+      id: number;
+      size: Size;
+      within: Box;
+      seed: number;
+      /** It is painted again across these. */
+      symmetry?: Symmetry;
+      /** A mixer brush: what it picks up from besides what it lays (handed over, `within` of the picture), and whether it keeps what the last had on it. */
+      mixer?: { under: ImageBitmap | null; dirty: boolean };
+    }
   /** It as it is by now. */
   | { type: 'go'; id: number; stroke: Stroke }
   /** Nothing more is asked of it. */
@@ -18,8 +32,8 @@ export type BrushWorkerRequest =
 
 export type BrushWorkerMessage = {
   id: number;
-  /** The paint there is now in one box, in place of what there was; null: none changed. Handed over. */
-  drawn: { box: Box; picture: ImageBitmap } | null;
+  /** The paint there is now in some boxes, in place of what there was: none where none changed. Handed over. */
+  drawn: { box: Box; picture: ImageBitmap }[];
   /** How long it took, in ms. */
   took: number;
 };

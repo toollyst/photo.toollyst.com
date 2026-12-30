@@ -332,7 +332,8 @@ export class GpuDrawing implements DrawSink {
     const { device, width, height } = this;
     const brush = stroke.brush ?? {};
     const blend = brush.blend ?? 'normal';
-    const tip = brushTip(brush, stroke);
+    const side = Math.min(width, height);
+    const tip = brushTip(brush, stroke, (stroke.size / 100) * side);
     const dabs = strokeDabs(stroke, width, height, seed);
     const box = dabsBox(dabs, width, height, tip.tip !== null);
     if (!box) return;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { LiveStroke } from '../../src/brush/live';
+import { strokeDabs } from '../../src/brush/dabs';
+import { LiveMix, LiveStroke } from '../../src/brush/live';
+import { mixDabs } from '../../src/brush/mixer';
 import { type Box, paintedStroke } from '../../src/brush/paint';
 import type { Brush, Stroke } from '../../src/core/types';
 
@@ -143,5 +145,40 @@ describe('a stroke painted as it is drawn', () => {
   it('works over the end of it alone, not all of it at every point', () => {
     const { touched } = drawn({ hardness: 60 });
     expect(touched).toBeLessThan(WIDTH * HEIGHT * 6);
+  });
+});
+
+describe('a mixer brush as it is drawn', () => {
+  const brush: Brush = { mixer: true, wet: 70, load: 40, mix: 60, spacing: 15 };
+  const all = { x: 0, y: 0, width: WIDTH, height: HEIGHT };
+  /** Red to the left, blue to the right. */
+  const under = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+  for (let i = 0; i < WIDTH * HEIGHT; i++) {
+    under.set(i % WIDTH < 120 ? [220, 30, 30, 255] : [20, 40, 230, 255], i * 4);
+  }
+
+  it('lays what it lays painted at once, and carries as much on', () => {
+    const live = new LiveMix(WIDTH, HEIGHT, 2, all, under);
+    const drawn = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+    for (let count = 1; count <= way.length; count += 2) {
+      const piece = live.next(strokeOf(count, brush));
+      if (!piece) continue;
+      for (let y = 0; y < piece.height; y++) {
+        const at = y * piece.width * 4;
+        drawn.set(
+          (piece.data as Uint8ClampedArray).subarray(at, at + piece.width * 4),
+          ((piece.y + y) * WIDTH + piece.x) * 4,
+        );
+      }
+    }
+    const whole = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+    const stroke = strokeOf(39, brush);
+    const picked = mixDabs(
+      { ...all, side: HEIGHT, layer: whole, under },
+      strokeDabs(stroke, WIDTH, HEIGHT, 2),
+      stroke,
+    );
+    expect(drawn).toEqual(whole);
+    expect(live.carries).toEqual(picked);
   });
 });

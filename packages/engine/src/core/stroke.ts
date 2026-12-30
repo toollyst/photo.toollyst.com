@@ -1,4 +1,4 @@
-import { isTip } from './brush-tip';
+import { isTip, tipAsset } from './brush-tip';
 import { clamp } from './geometry';
 import { PATTERNS, type PatternName } from './pattern';
 import type {
@@ -109,6 +109,8 @@ const BRUSH_NUMBERS = {
   dualSpacing: [1, 1000],
   dualScatter: [0, 1000],
   dualCount: [1, 16],
+  madeSize: [1, 5000],
+  grainWide: [1, 50_000],
 } as const satisfies Partial<Record<keyof Brush, readonly [number, number]>>;
 
 const BRUSH_FLAGS = [
@@ -204,7 +206,10 @@ export function normalizeBrush(value: unknown): Brush | null {
         out[key] = color;
     }
   }
-  if (BRUSH_TEXTURES.includes(given.texture as BrushTexture))
+  if (
+    BRUSH_TEXTURES.includes(given.texture as BrushTexture) ||
+    (typeof given.texture === 'string' && tipAsset(given.texture))
+  )
     out.texture = given.texture;
   if (
     TEXTURE_MODES.includes(given.textureMode as TextureMode) &&

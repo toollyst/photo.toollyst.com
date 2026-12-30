@@ -86,6 +86,8 @@ export type StrokeOnScreen = {
   look: StrokeLook;
   /** Where something laid on the photo is over it, in the photo's pixels: only where it goes shows there. */
   under?: readonly PixelBox[];
+  /** Only as much of it shows as this covers there; nothing past it. */
+  within?: Cover;
   /** The picture there is on its way another way: not even where it goes shows. */
   quiet?: boolean;
 };
@@ -198,9 +200,10 @@ const isBoxes = (each: StrokeOnScreen | BoxesOnScreen): each is BoxesOnScreen =>
   'boxes' in each;
 
 /** All but its points: what a stroke under the hand keeps as it goes on. */
-const bare = ({ stroke, look, under, quiet }: StrokeOnScreen) => {
+const bare = ({ stroke, look, under, quiet, within }: StrokeOnScreen) => {
   const { points, pressure, tilt, ...rest } = stroke;
-  return JSON.stringify([rest, look, under, quiet, points.slice(0, 2)]);
+  const first = points.slice(0, 2);
+  return JSON.stringify([rest, look, under, quiet, within?.box, first]);
 };
 
 /** Nothing is drawn. */
@@ -868,6 +871,23 @@ export class OnScreen {
     context.restore();
   }
 
+  /** What a canvas has in `part`, only as much of it as something covers there. */
+  private cutTo(
+    context: OffscreenCanvasRenderingContext2D,
+    cover: Cover,
+    { x, y, width, height }: Rect,
+  ) {
+    const { view } = this.scene;
+    context.save();
+    context.beginPath();
+    context.rect(x, y, width, height);
+    context.clip();
+    context.globalCompositeOperation = 'destination-in';
+    context.translate(view.left, view.top);
+    this.drawCover(context, cover);
+    context.restore();
+  }
+
   /**
    * Draws what a stroke copies where it goes, on a canvas whose corner is
    * the stage's: straight across the photo, made larger or turned, from
@@ -1045,6 +1065,7 @@ export class OnScreen {
     }
     brush.context.clearRect(x, y, width, height);
     this.paint(brush.context, each, part);
+    if (each.within) this.cutTo(brush.context, each.within, part);
     if (look.kind === 'paint' && !under?.length) return brush;
     context.save();
     context.beginPath();
@@ -1202,7 +1223,12 @@ export class OnScreen {
     out.clearRect(x, y, width, height);
     if (this.laid.length) copy(over.canvas);
     const shows = !!live && this.shows(live);
-    if (live?.look.kind === 'paint' && shows && !live.under?.length) {
+    if (
+      live?.look.kind === 'paint' &&
+      shows &&
+      !live.under?.length &&
+      !live.within
+    ) {
       this.paint(out, live, part);
     } else if (live && shows) {
       const drawn = this.onDesk(live, part);
@@ -1242,6 +1268,7 @@ export class OnScreen {
             })
           : [part];
         for (const each of parts) this.paint(context, drawn, each);
+        if (live.within) this.cutTo(context, live.within, part);
       }
       context.save();
       context.globalCompositeOperation = 'source-in';

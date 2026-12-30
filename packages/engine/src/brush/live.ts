@@ -1,5 +1,6 @@
 import type { Stroke } from '../core/types';
 import { type Dab, dabsSoFar } from './dabs';
+import { type MixState, mixFrom, mixOn, type Pickup } from './mixer';
 import {
   type Box,
   dabsBox,
@@ -65,10 +66,19 @@ function cut(from: Float32Array, of: Box, box: Box): Float32Array {
   return out;
 }
 
+/** A brush on its way: what of its paint is another by now. */
+export type Live = {
+  /** The stroke with more points to it (all of them so far): the paint of the box that changed; null when none did. */
+  next(stroke: Stroke): LivePiece | null;
+};
+
+/** Paint of a box of the picture: premultiplied shares, or straight bytes. */
+export type LivePiece = Box & { data: Float32Array | Uint8ClampedArray };
+
 /** What is laid for good is kept in squares this wide, taken as the stroke comes to them. */
 const TILE = 256;
 
-export class LiveStroke {
+export class LiveStroke implements Live {
   /** The dabs laid for good, in `kept`. */
   #laid = 0;
   readonly #kept = new Map<number, { box: Box; data: Float32Array }>();
@@ -211,5 +221,92 @@ export class LiveStroke {
         if (tile) yield tile;
       }
     }
+  }
+}
+
+/** The rows of a box out of straight bytes `width` pixels wide whose corner is `from`'s. */
+function rowsOf(bytes: Uint8ClampedArray, from: Box, box: Box) {
+  const out = new Uint8ClampedArray(box.width * box.height * 4);
+  for (let y = 0; y < box.height; y++) {
+    const at = ((box.y + y - from.y) * from.width + box.x - from.x) * 4;
+    out.set(bytes.subarray(at, at + box.width * 4), y * box.width * 4);
+  }
+  return out;
+}
+
+/**
+ * A mixer brush's stroke as it is drawn: its dabs read what is there wet, so
+ * those that stay are mixed once, in turn, on what they left, and the few
+ * past them on a copy of that. What it lays is told alone, over what it
+ * reads.
+ */
+export class LiveMix implements Live {
+  private readonly layer: Uint8ClampedArray;
+  private laid = 0;
+  private loose: Box | null = null;
+  private state: MixState;
+  /** As it is after the last of them, those that may move yet with it. */
+  private ends: MixState;
+
+  constructor(
+    private readonly width: number,
+    private readonly height: number,
+    private readonly seed: number,
+    private readonly within: Box,
+    /** What it picks up from: what shows of the picture in `within`, straight bytes; null for only what it lays. */
+    private readonly under: Uint8ClampedArray | null,
+    carried: Pickup | null = null,
+  ) {
+    this.layer = new Uint8ClampedArray(within.width * within.height * 4);
+    this.state = mixFrom(carried);
+    this.ends = this.state;
+  }
+
+  /** What it has on it by now, for the next stroke of one that isn't cleaned. */
+  get carries(): Pickup | null {
+    return this.ends.pickup;
+  }
+
+  next(stroke: Stroke): LivePiece | null {
+    const { width, height, seed, within, layer, under } = this;
+    const { dabs, settled } = dabsSoFar(stroke, width, height, seed);
+    const sampled = !!stroke.brush?.tip;
+    const boxOf = (from: number, to = dabs.length) =>
+      from < to
+        ? inside(dabsBox(dabs.slice(from, to), width, height, sampled), within)
+        : null;
+    const side = Math.min(width, height);
+    const changed = round(this.loose, boxOf(this.laid));
+    this.loose = boxOf(settled);
+    if (settled > this.laid) {
+      const target = { ...within, side, layer, under };
+      const some = dabs.slice(this.laid, settled);
+      this.state = mixOn(target, some, stroke, this.state);
+      this.laid = settled;
+    }
+    if (!changed) return null;
+    const { loose } = this;
+    if (!loose) {
+      this.ends = this.state;
+      return { ...changed, data: rowsOf(layer, within, changed) };
+    }
+    const wet = rowsOf(layer, within, loose);
+    const target = {
+      ...loose,
+      side,
+      layer: wet,
+      under: under && rowsOf(under, within, loose),
+    };
+    this.ends = mixOn(target, dabs.slice(settled), stroke, this.state);
+    const data = rowsOf(layer, within, changed);
+    for (let y = 0; y < loose.height; y++) {
+      const at =
+        ((loose.y + y - changed.y) * changed.width + loose.x - changed.x) * 4;
+      data.set(
+        wet.subarray(y * loose.width * 4, (y + 1) * loose.width * 4),
+        at,
+      );
+    }
+    return { ...changed, data };
   }
 }

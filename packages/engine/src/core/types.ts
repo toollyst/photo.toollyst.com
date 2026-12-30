@@ -1,4 +1,6 @@
+import type { Area } from './area';
 import type { PatternName } from './pattern';
+import type { Symmetry } from './symmetry';
 import type { WarpStyle } from './warp-styles';
 /** Width and height in pixels. */
 export type Size = { width: number; height: number };
@@ -150,6 +152,10 @@ export type Stroke = {
   sampleOnce?: boolean;
   /** With `autoMask`: only what joins the stroke's path (Photoshop's Limits: Contiguous). */
   contiguous?: boolean;
+  /** Paint only: painted again across these, in place of its layer's own symmetry. */
+  symmetry?: Symmetry;
+  /** Paint only: what was selected as it was painted, its own shapes and pixels. Nothing of it is past that. */
+  within?: Area;
   /**
    * Paint only: the brush, as Photoshop's Brush Settings. Left out, a plain
    * round brush draws the stroke as one line.
@@ -159,6 +165,8 @@ export type Stroke = {
 
 /** A brush stroke's texture: grain, canvas weave, rough paper, or a pattern's. */
 export type BrushTexture = 'noise' | 'canvas' | 'paper' | PatternName;
+/** Or a picture that repeats, kept as an asset as a tip is: as light as that has paint. */
+export type BrushGrain = BrushTexture | `asset:${string}`;
 
 /** How a texture meets the paint, as Photoshop's texture modes. */
 export type TextureMode =
@@ -240,7 +248,7 @@ export type Brush = {
   /** Transfer. */
   opacityJitter?: number;
   flowJitter?: number;
-  texture?: BrushTexture;
+  texture?: BrushGrain;
   /** The texture's size, in % of the picture's shorter side (0.1–100). */
   textureScale?: number;
   /** How deep the texture cuts into the paint. */
@@ -317,6 +325,12 @@ export type Brush = {
   dualCount?: number;
   /** How the second tip's marks meet the first's (multiply by default). */
   dualBlend?: DualBlend;
+  /**
+   * What a brush that is kept was made for, not a stroke's: how wide it is
+   * at first, and how wide one of its texture is, in pixels of a picture.
+   */
+  madeSize?: number;
+  grainWide?: number;
 };
 
 /** How a dual brush's second tip meets the first, as Photoshop's modes. */

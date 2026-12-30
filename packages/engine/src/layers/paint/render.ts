@@ -10,10 +10,16 @@ import type { Pixels } from '../../core/palette';
 import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
 import type { Stroke } from '../../core/types';
 import { paintAutoStroke, weighPainted } from '../../render/auto-mask';
+import { tipsHere } from '../../render/brush-tips';
 import { createCanvas } from '../../render/canvas';
 import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
 import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
+import {
+  cutToWithin,
+  mixWithin,
+  strokesWithin,
+} from '../../render/stroke-within';
 import type { LayerRenderer } from '../define';
 import { paintKeys } from './keys';
 import type { paint } from './spec';
@@ -30,6 +36,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
   context,
 ) => {
   const { width, height } = input;
+  await tipsHere(props.strokes, context.asset);
   const keys = paintKeys('8-bit', props, input, input, context.under);
   const start = resumedCanvas<Pickup | null>(keys, width, height);
   const { canvas, context: ctx } = start;
@@ -74,7 +81,12 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
   let carried: Pickup | null = start.state;
   // Plain strokes as lines, a run at a time; brush strokes dab by dab.
   let run: Stroke[] = [];
-  const lay = (stroke: Stroke, index: number) => {
+  const inside = strokesWithin(input);
+  const lay = async (given: Stroke, index: number) => {
+    // One kept inside a selection is laid by its pixels.
+    const stroke =
+      given.within && !given.brush ? { ...given, brush: {} } : given;
+    const within = stroke.within && (await inside(stroke.within));
     if (!stroke.brush && stroke.autoMask === undefined) {
       run.push(stroke);
       return;
@@ -96,9 +108,11 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
       );
       if (!box) return;
       const image = ctx.getImageData(box.x, box.y, box.width, box.height);
+      const was = within && image.data.slice();
       const picked = mixDabs(
         {
           ...box,
+          side: Math.min(width, height),
           layer: image.data,
           under: brush.sampleAll
             ? under().getImageData(box.x, box.y, box.width, box.height).data
@@ -109,6 +123,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
         brush.dirty ? carried : null,
       );
       carried = picked ?? carried;
+      if (within && was) mixWithin(image.data, was, within(box));
       ctx.putImageData(image, box.x, box.y);
       return;
     }
@@ -117,6 +132,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
     if (stroke.autoMask !== undefined) {
       weighPainted(painted, stroke, width, height, seen());
     }
+    if (within) cutToWithin(painted, within);
     const image = ctx.getImageData(
       painted.x,
       painted.y,
@@ -132,9 +148,9 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
     );
     ctx.putImageData(image, painted.x, painted.y);
   };
-  copies.forEach((each, index) => {
-    for (const stroke of each) lay(stroke, start.done + index);
-  });
+  for (const [index, each] of copies.entries()) {
+    for (const stroke of each) await lay(stroke, start.done + index);
+  }
   if (run.length) paintStrokes(ctx, run, width, height);
   await keepCanvas(keys, start.from, canvas, carried);
   return canvas;

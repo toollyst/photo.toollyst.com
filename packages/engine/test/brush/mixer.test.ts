@@ -33,7 +33,7 @@ function mixed(
   carried: Pickup | null = null,
 ) {
   const picked = mixDabs(
-    { x: 0, y: 0, width: S, height: S, layer, under },
+    { x: 0, y: 0, width: S, height: S, side: S, layer, under },
     strokeDabs(stroke, S, S),
     stroke,
     carried,

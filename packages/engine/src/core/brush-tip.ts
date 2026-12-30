@@ -1,12 +1,18 @@
+import { madeTip, madeTipName } from '../brush/made-tips';
+
 /*
- * A sampled brush tip (Photoshop's Define Brush Preset): a small grayscale
- * picture of how much paint each spot of the tip lays, kept in the brush's
- * value as text ("<width>x<height>:<base64>"), so a stroke draws the same
- * on any device and with Undo. Pure.
+ * A sampled brush tip (Photoshop's Define Brush Preset): a grayscale
+ * picture of how much paint each spot of the tip lays. A small one is kept
+ * in the brush's value as text ("<width>x<height>:<base64>"); a larger one
+ * as an asset of the photo ("asset:<id>"), its paint the picture's alpha,
+ * which each thread is given (`giveTip`) before a stroke is painted with
+ * it. Either way a stroke draws the same on any device and with Undo.
  */
 
-/** The longest side a sampled tip keeps. */
+/** The longest side a tip kept as text has. */
 export const TIP_SIDE = 128;
+/** The longest side of one kept as an asset: as large as a brush gets. */
+export const TIP_MOST = 5000;
 
 export type Tip = { width: number; height: number; data: Uint8Array };
 
@@ -32,10 +38,81 @@ function base64Of(bytes: Uint8Array): string {
 export const encodeTip = ({ width, height, data }: Tip) =>
   `${width}x${height}:${base64Of(data)}`;
 
+const REF = /^asset:([\w-]+)$/;
+
+/** A tip kept as an asset, as a brush says it. */
+export const tipOfAsset = (assetId: string) => `asset:${assetId}`;
+
+/** The asset a tip is kept as; null for one kept as text. */
+export const tipAsset = (text: string | undefined): string | null =>
+  (text && REF.exec(text)?.[1]) || null;
+
+/** The tips of assets this thread was given, the last used last. */
+const given = new Map<string, Tip>();
+/** What they may take together, in bytes, but for those just given. */
+const MOST_GIVEN = 64 * 2 ** 20;
+
+/** Has a tip kept as an asset at hand in this thread, from now until many others are. */
+export function giveTip(assetId: string, tip: Tip) {
+  given.delete(assetId);
+  given.set(assetId, tip);
+  let held = 0;
+  for (const { data } of given.values()) held += data.length;
+  for (const [id, { data }] of given) {
+    if (held <= MOST_GIVEN || id === assetId) break;
+    given.delete(id);
+    held -= data.length;
+  }
+}
+
+export const hasTip = (assetId: string) => given.has(assetId);
+
+const smaller = new WeakMap<Tip, Tip>();
+
+/** A tip half as large each way, each of its pixels the mean of those it covers. */
+function halved(tip: Tip): Tip {
+  const known = smaller.get(tip);
+  if (known) return known;
+  const width = Math.ceil(tip.width / 2);
+  const height = Math.ceil(tip.height / 2);
+  const data = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const top = 2 * y * tip.width;
+    const under = 2 * y + 1 < tip.height ? top + tip.width : top;
+    for (let x = 0; x < width; x++) {
+      const left = 2 * x;
+      const right = left + 1 < tip.width ? left + 1 : left;
+      data[y * width + x] = Math.round(
+        (tip.data[top + left] +
+          tip.data[top + right] +
+          tip.data[under + left] +
+          tip.data[under + right]) /
+          4,
+      );
+    }
+  }
+  const made = { width, height, data };
+  smaller.set(tip, made);
+  return made;
+}
+
+/** A tip no larger than it has to be to be laid `size` pixels wide: read between its pixels, a larger one would leave some of them out. */
+export function tipFor(tip: Tip, size: number): Tip {
+  let now = tip;
+  while (Math.max(now.width, now.height) >= 2 * Math.max(1, size)) {
+    now = halved(now);
+  }
+  return now;
+}
+
 const decoded = new Map<string, Tip | null>();
 
 /** The tip kept as `text`, or null when it isn't one. */
 export function decodeTip(text: string): Tip | null {
+  const asset = tipAsset(text);
+  if (asset) return given.get(asset) ?? null;
+  const name = madeTipName(text);
+  if (name) return madeTip(name);
   const known = decoded.get(text);
   if (known !== undefined) return known;
   const tip = readTip(text);
@@ -69,7 +146,8 @@ function readTip(text: string): Tip | null {
 
 /** Whether `text` is a kept tip. */
 export const isTip = (text: unknown): text is string =>
-  typeof text === 'string' && decodeTip(text) !== null;
+  typeof text === 'string' &&
+  (tipAsset(text) !== null || decodeTip(text) !== null);
 
 /**
  * How much paint a tip lays at a spot of it (pixels from its top left,
@@ -98,17 +176,17 @@ export function tipAt(tip: Tip, x: number, y: number): number {
 /**
  * A tip made of a picture (RGBA bytes), as Photoshop makes one: put on
  * white, the darker the more paint; cut to what it draws and made no
- * bigger than TIP_SIDE. Null when it is all white or clear.
+ * bigger than `most`. Null when it is all white or clear.
  */
-export function tipFromPixels({
-  data,
-  width,
-  height,
-}: {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
-}): Tip | null {
+export function tipFromPixels(
+  {
+    data,
+    width,
+    height,
+  }: { data: Uint8ClampedArray; width: number; height: number },
+  /** The longest side it may have. */
+  most = TIP_SIDE,
+): Tip | null {
   const paint = new Float32Array(width * height);
   let x0 = width;
   let y0 = height;
@@ -131,7 +209,7 @@ export function tipFromPixels({
   if (x1 < 0) return null;
   const w = x1 - x0 + 1;
   const h = y1 - y0 + 1;
-  const scale = Math.min(1, TIP_SIDE / Math.max(w, h));
+  const scale = Math.min(1, most / Math.max(w, h));
   const tw = Math.max(1, Math.round(w * scale));
   const th = Math.max(1, Math.round(h * scale));
   const out = new Uint8Array(tw * th);

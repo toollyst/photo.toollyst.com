@@ -1,5 +1,5 @@
 import { normalizeAppearance, type StoredEntry } from '../core/appearance';
-import { type Area, normalizeArea } from '../core/area';
+import { type Area, isAreaKept, normalizeArea } from '../core/area';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import {
@@ -26,6 +26,7 @@ import { type FieldPin, normalizePins } from '../core/pins';
 import { normalizeWarp } from '../core/placement';
 import { normalizeStroke } from '../core/stroke';
 import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
+import { normalizeSymmetry } from '../core/symmetry';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
 import { normalizeTracks, type TimelineTrack } from '../core/timeline';
 import type {
@@ -824,7 +825,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value)
         ? value
             .map((stroke) =>
-              normalizeStroke(stroke, spec.inBox ? BOX_REACH : undefined),
+              keptWithin(
+                normalizeStroke(stroke, spec.inBox ? BOX_REACH : undefined),
+                stroke,
+              ),
             )
             .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
@@ -955,6 +959,29 @@ export const givenProps = (
       schema[key] ? [[key, givenValue(schema[key], value)]] : [],
     ),
   );
+
+/** What strokes are kept inside, each made valid once: many of them have the one that was selected then. */
+const withins = new WeakMap<object, Area | null>();
+
+/** A stroke made valid with what it was kept inside of, and painted across (`Stroke.within`, `symmetry`). */
+function keptWithin(made: Stroke | null, given: unknown): Stroke | null {
+  if (!made) return null;
+  const { within, symmetry } = given as {
+    within?: unknown;
+    symmetry?: unknown;
+  };
+  const across = symmetry ? normalizeSymmetry(symmetry) : null;
+  const stroke = across ? { ...made, symmetry: across } : made;
+  if (typeof within !== 'object' || !within) return stroke;
+  let area = withins.get(within);
+  if (area === undefined) {
+    const made = normalizeArea(within);
+    area = made && isAreaKept(made) ? made : null;
+    withins.set(within, area);
+    if (area) withins.set(area, area);
+  }
+  return area ? { ...stroke, within: area } : stroke;
+}
 
 export function normalizeProps<S extends PropSchema>(
   schema: S,

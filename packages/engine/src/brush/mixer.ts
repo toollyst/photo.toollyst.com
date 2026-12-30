@@ -27,6 +27,8 @@ export type MixTarget = {
   y: number;
   width: number;
   height: number;
+  /** The picture's shorter side. */
+  side: number;
   /** The layer's own pixels in the box: read and painted. */
   layer: Uint8ClampedArray | Float32Array;
   /** What is under the layer in the box, read with `sampleAll`; null to read the layer alone. */
@@ -42,6 +44,20 @@ const HALF_LIFE = 1;
 /** Tips the loaded paint lasts per load: 50 thins out over ten tips, 100 never runs out. */
 const LOAD_REACH = 20;
 
+/** How far a mixer brush has come: what it carries, how many tips it went and where it was. */
+export type MixState = {
+  pickup: Pickup | null;
+  travelled: number;
+  last: Pick<Dab, 'x' | 'y'> | null;
+};
+
+/** A mixer brush before its first dab, with `carried` on it or clean. */
+export const mixFrom = (carried: Pickup | null = null): MixState => ({
+  pickup: carried,
+  travelled: 0,
+  last: null,
+});
+
 /**
  * Lays `dabs` of `stroke` (from `strokeDabs`) with the mixer brush on
  * `target`, the brush starting with `carried` on it (a dirty brush) or
@@ -53,13 +69,27 @@ export function mixDabs(
   stroke: Stroke,
   carried: Pickup | null = null,
 ): Pickup | null {
+  return mixOn(target, dabs, stroke, mixFrom(carried)).pickup;
+}
+
+/** `mixDabs` of the dabs that come after those that left the brush as `from` says; as it is after these. */
+export function mixOn(
+  target: MixTarget,
+  dabs: readonly Dab[],
+  stroke: Stroke,
+  from: MixState,
+): MixState {
   const brush = stroke.brush ?? {};
   const wet = (brush.wet ?? 50) / 100;
   const load = (brush.load ?? 50) / 100;
   // The canvas's share: none from a dry brush, whatever mix says.
   const mix = ((brush.mix ?? 50) / 100) * (wet > 0 ? 1 : 0);
   const life = load >= 1 ? Number.POSITIVE_INFINITY : 0.05 + LOAD_REACH * load;
-  const { sampled, cover: coverOf } = brushCover(brush, stroke);
+  const { sampled, cover: coverOf } = brushCover(
+    brush,
+    stroke,
+    (stroke.size / 100) * target.side,
+  );
   const opacity = (brush.opacity ?? 100) / 100;
   const { layer, under, width } = target;
   const full = fullOf(layer);
@@ -67,11 +97,11 @@ export function mixDabs(
   // Bytes are rounded as they are written; floats are kept as they are.
   const put =
     full === 255 ? (v: number) => Math.round(v * 255) : (v: number) => v;
-  let pickup = carried
-    ? { color: [...carried.color] as Pickup['color'], amount: carried.amount }
-    : null;
-  let travelled = 0;
-  let last: Dab | null = null;
+  let pickup = from.pickup && {
+    color: [...from.pickup.color] as Pickup['color'],
+    amount: from.pickup.amount,
+  };
+  let { travelled, last } = from;
   for (const dab of dabs) {
     // How far the brush moved since the last dab, in tips.
     const step = last
@@ -164,5 +194,5 @@ export function mixDabs(
       }
     }
   }
-  return pickup;
+  return { pickup, travelled, last: last && { x: last.x, y: last.y } };
 }

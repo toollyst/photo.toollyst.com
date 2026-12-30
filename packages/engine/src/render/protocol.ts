@@ -710,6 +710,7 @@ export type WorkerRequest =
         keptOnly?: boolean;
         full?: boolean;
         side?: number;
+        alone?: StepJob[];
       };
     }
   /** What is `seen` of that picture, in its own pixels (`part.ts`): replies with it (`PartPicture`), or null where the smaller one is all there is. */

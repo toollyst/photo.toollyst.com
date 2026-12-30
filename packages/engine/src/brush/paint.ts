@@ -1,7 +1,13 @@
 import { channelBlend } from '../core/blend-modes';
 import { boxBlur } from '../core/box-blur';
-import { decodeTip, type Tip, tipAt } from '../core/brush-tip';
-import { patternTile } from '../core/pattern';
+import {
+  decodeTip,
+  type Tip,
+  tipAsset,
+  tipAt,
+  tipFor,
+} from '../core/brush-tip';
+import { type PatternName, patternTile } from '../core/pattern';
 import { STROKE_SIZE } from '../core/stroke';
 import type {
   Brush,
@@ -98,6 +104,22 @@ export function textureAt(
   return sum / weight;
 }
 
+/** How light a picture that repeats is at a spot of it, between its pixels, 0–1. */
+function grainAt({ width, height, data }: Tip, x: number, y: number): number {
+  const fx = x - 0.5;
+  const fy = y - 0.5;
+  const tx = fract(fx);
+  const ty = fract(fy);
+  const at = (value: number, size: number) => ((value % size) + size) % size;
+  const x0 = at(Math.floor(fx), width);
+  const y0 = at(Math.floor(fy), height) * width;
+  const x1 = x0 + 1 < width ? x0 + 1 : 0;
+  const y1 = y0 + width < data.length ? y0 + width : 0;
+  const above = data[y0 + x0] + (data[y0 + x1] - data[y0 + x0]) * tx;
+  const under = data[y1 + x0] + (data[y1 + x1] - data[y1 + x0]) * tx;
+  return (above + (under - above) * ty) / 255;
+}
+
 const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
 
 /**
@@ -114,10 +136,17 @@ export function brushTexture(
   if (!kind) return null;
   const scale = Math.max(1, ((brush.textureScale ?? 2) / 100) * side);
   let raw: (x: number, y: number) => number;
-  if (kind === 'noise' || kind === 'canvas' || kind === 'paper') {
+  if (tipAsset(kind)) {
+    // A picture's own grain, one of it `scale` wide, read between its pixels.
+    const whole = decodeTip(kind);
+    if (!whole) return null;
+    const tile = tipFor(whole, scale);
+    const across = tile.width / scale;
+    raw = (x, y) => grainAt(tile, x * across, y * across);
+  } else if (kind === 'noise' || kind === 'canvas' || kind === 'paper') {
     raw = (x, y) => textureAt(kind, x, y, scale);
   } else {
-    const tile = patternTile(kind, scale, '#000000', '#ffffff');
+    const tile = patternTile(kind as PatternName, scale, '#000000', '#ffffff');
     raw = (x, y) => {
       const tx = ((Math.floor(x) % tile.width) + tile.width) % tile.width;
       const ty = ((Math.floor(y) % tile.height) + tile.height) % tile.height;
@@ -211,10 +240,19 @@ export const dabReach = (dab: Pick<Dab, 'size'>, sampled = false) =>
 /** A brush's tip: a sampled one (null for round), how hard its edge is (0–1), and whether it is hard-edged. */
 export type BrushTip = { tip: Tip | null; hardness: number; aliased: boolean };
 
-/** The brush's tip as `stroke` paints with it. */
-export function brushTip(brush: Brush, stroke: Stroke): BrushTip {
+/** How wide a stroke is, in pixels of a picture. */
+const widthOf = (stroke: Stroke, width: number, height: number) =>
+  (stroke.size / 100) * Math.min(width, height);
+
+/** The brush's tip as `stroke` paints with it, `size` pixels wide. */
+export function brushTip(
+  brush: Brush,
+  stroke: Stroke,
+  size = Number.POSITIVE_INFINITY,
+): BrushTip {
+  const tip = brush.tip ? decodeTip(brush.tip) : null;
   return {
-    tip: brush.tip ? decodeTip(brush.tip) : null,
+    tip: tip && tipFor(tip, size),
     hardness: (brush.hardness ?? 100 - (stroke.soft ?? 0)) / 100,
     aliased: brush.aliased === true,
   };
@@ -232,10 +270,11 @@ export const dabsAlone = (brush: Brush) =>
   !brush.wetEdges;
 
 /** How much of the brush's tip, round or sampled, covers a pixel from a dab's middle. */
-export function brushCover(brush: Brush, stroke: Stroke) {
-  const { tip, hardness, aliased } = brushTip(brush, stroke);
+export function brushCover(brush: Brush, stroke: Stroke, size?: number) {
+  const { tip, hardness, aliased } = brushTip(brush, stroke, size);
   return {
     sampled: tip !== null,
+    tip,
     hardness,
     aliased,
     cover: (dx: number, dy: number, dab: Dab) =>
@@ -315,7 +354,11 @@ export function dualMarks(
 ): Float32Array {
   const second = secondStroke(stroke);
   const dabs = strokeDabs(second, width, height, seed * 31 + 5);
-  const { sampled, cover } = brushCover(second.brush ?? {}, second);
+  const { sampled, cover } = brushCover(
+    second.brush ?? {},
+    second,
+    widthOf(second, width, height),
+  );
   const out = new Float32Array(box.width * box.height);
   for (const dab of dabs) {
     const r = dabReach(dab, sampled);
@@ -347,6 +390,8 @@ type Painting = {
   /** How hard the edge of a round tip is (0–1), and whether it has no smoothing. */
   hardness: number;
   aliased: boolean;
+  /** The picture that is its tip, when one is. */
+  tip: Tip | null;
   /** The picture's shorter side. */
   side: number;
   texture: ReturnType<typeof brushTexture>;
@@ -375,7 +420,7 @@ export function paintingOf(
   return {
     stroke,
     brush,
-    ...brushCover(brush, stroke),
+    ...brushCover(brush, stroke, widthOf(stroke, width, height)),
     side,
     texture,
     depth,
@@ -457,6 +502,62 @@ function layRound(
   }
 }
 
+/** `layDabs` of a tip that is a picture alone (`sampledCover`), as few steps a pixel as can be. */
+function laySampled(
+  data: Float32Array,
+  onto: Box,
+  { tip, aliased }: Painting,
+  dab: Dab,
+  within: Box,
+) {
+  if (dab.alpha <= 0 || !tip) return;
+  const { alpha } = dab;
+  const [r, g, b] = dab.color.map((c) => (c / 255) * alpha);
+  const { fromY, toY, fromX, toX } = dabIn(dab, within, true);
+  const { width: tw, height: th, data: texels } = tip;
+  const scale = Math.max(tw, th) / dab.size;
+  // A pixel to the right, and one down, on the tip.
+  const cos = Math.cos(dab.angle) * scale * (dab.flipX ? -1 : 1);
+  const sin = Math.sin(dab.angle) * scale * (dab.flipX ? -1 : 1);
+  const down = (scale / dab.roundness) * (dab.flipY ? -1 : 1);
+  const [vx, vy] = [-Math.sin(dab.angle) * down, Math.cos(dab.angle) * down];
+  for (let y = fromY; y < toY; y++) {
+    const dy = y + 0.5 - dab.y;
+    const dx = fromX + 0.5 - dab.x;
+    // Where the texels it lies between have their middles.
+    let fx = dx * cos + dy * sin + tw / 2 - 0.5;
+    let fy = dx * vx + dy * vy + th / 2 - 0.5;
+    let at = ((y - onto.y) * onto.width + fromX - onto.x) * 4;
+    for (let x = fromX; x < toX; x++, at += 4, fx += cos, fy += vx) {
+      if (fx <= -1 || fy <= -1 || fx >= tw || fy >= th) continue;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const row = y0 * tw + x0;
+      const west = x0 >= 0;
+      const east = x0 + 1 < tw;
+      let sum = 0;
+      if (y0 >= 0) {
+        if (west) sum += texels[row] * (1 - tx) * (1 - ty);
+        if (east) sum += texels[row + 1] * tx * (1 - ty);
+      }
+      if (y0 + 1 < th) {
+        if (west) sum += texels[row + tw] * (1 - tx) * ty;
+        if (east) sum += texels[row + tw + 1] * tx * ty;
+      }
+      if (sum <= 0) continue;
+      const cover = aliased ? (sum >= 127.5 ? 1 : 0) : sum / 255;
+      if (!cover) continue;
+      const keep = 1 - cover * alpha;
+      data[at] = r * cover + data[at] * keep;
+      data[at + 1] = g * cover + data[at + 1] * keep;
+      data[at + 2] = b * cover + data[at + 2] * keep;
+      data[at + 3] = alpha * cover + data[at + 3] * keep;
+    }
+  }
+}
+
 /**
  * Lays dabs `from` up to `to` into a stroke's own paint (premultiplied, 0–1,
  * over `onto`), nowhere but in `within`. `dual`: a dual brush's second marks
@@ -473,9 +574,10 @@ export function layDabs(
   dual: Float32Array | null = null,
 ) {
   const { brush, sampled, cover: coverOf, texture, mode, depths } = painting;
-  if (!sampled && !brush.noise && !dual && !depths) {
+  if (!brush.noise && !dual && !depths) {
+    const lay = painting.tip ? laySampled : layRound;
     for (let index = from; index < to; index++) {
-      layRound(data, onto, painting, dabs[index], within);
+      lay(data, onto, painting, dabs[index], within);
     }
     return;
   }

@@ -50,6 +50,30 @@ export type Symmetry = {
   size: number;
 };
 
+/** A symmetry as it is kept, made valid; null for none. */
+export function normalizeSymmetry(value: unknown): Symmetry | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const given = value as Record<string, unknown>;
+  const kind = SYMMETRY_KINDS.find((each) => each === given.kind);
+  if (!kind || kind === 'none') return null;
+  const number = (key: string, usual: number, least: number, most: number) => {
+    const n = given[key];
+    return typeof n === 'number' && Number.isFinite(n)
+      ? Math.min(most, Math.max(least, n))
+      : usual;
+  };
+  // Its middle goes where a crop leaves it, past the picture too.
+  const [least, most] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+  return {
+    kind,
+    x: number('x', 0.5, least, most),
+    y: number('y', 0.5, least, most),
+    angle: number('angle', 0, -180, 180),
+    segments: Math.round(number('segments', 6, MIN_SEGMENTS, MAX_SEGMENTS)),
+    size: number('size', 0.25, 0.01, most),
+  };
+}
+
 /**
  * One copy: turned by `turn` degrees, mirrored across the axis at `mirror`
  * degrees (clockwise from across), or across the symmetry's curve (which
@@ -233,8 +257,8 @@ function curveMirrors(
 
 /**
  * Each of `strokes` with its copies (itself first), on a `width` ×
- * `height` picture: the copies are made in pixels, so a mirror is true
- * on a picture that is not square.
+ * `height` picture: across its own symmetry, or its layer's. The copies are
+ * made in pixels, so a mirror is true on a picture that is not square.
  */
 export function symmetricStrokes(
   strokes: readonly Stroke[],
@@ -242,6 +266,21 @@ export function symmetricStrokes(
   width: number,
   height: number,
 ): Stroke[][] {
+  const by = new Map<Symmetry, (stroke: Stroke) => Stroke[]>();
+  return strokes.map((stroke) => {
+    const across = stroke.symmetry ?? symmetry;
+    const copy = by.get(across) ?? copier(across, width, height);
+    by.set(across, copy);
+    return copy(stroke);
+  });
+}
+
+/** What copies a stroke across a symmetry on a picture. */
+function copier(
+  symmetry: Symmetry,
+  width: number,
+  height: number,
+): (stroke: Stroke) => Stroke[] {
   const copies = copiesOf(symmetry);
   const cx = symmetry.x * width;
   const cy = symmetry.y * height;
@@ -255,7 +294,7 @@ export function symmetricStrokes(
     const t = (2 * copy.mirror * Math.PI) / 180;
     return [Math.cos(t), Math.sin(t), Math.sin(t), -Math.cos(t)];
   });
-  return strokes.map((stroke) =>
+  return (stroke) =>
     copies.map((copy, index) => {
       if (index === 0 && 'turn' in copy && copy.turn === 0) return stroke;
       if ('curve' in copy) {
@@ -286,11 +325,108 @@ export function symmetricStrokes(
         points[i] = (cx + a * dx + b * dy) / width;
         points[i + 1] = (cy + c * dx + d * dy) / height;
       }
+      const tilt = stroke.tilt?.slice();
+      for (let i = 0; tilt && i + 1 < tilt.length; i += 2) {
+        const [x, y] = [tilt[i], tilt[i + 1]];
+        tilt[i] = a * x + b * y;
+        tilt[i + 1] = c * x + d * y;
+      }
       return {
         ...stroke,
         points,
+        ...(tilt ? { tilt } : {}),
         ...(stroke.brush ? { brush: brushOf(stroke.brush, copy) } : {}),
       };
-    }),
+    });
+}
+
+/** How finely a curve is told, per turn or wave. */
+const STEPS = 48;
+
+/**
+ * Where a symmetry's axes, spokes or curves run on a `width` × `height`
+ * picture, each a line of points in its pixels, past its edges: to show
+ * them on it.
+ */
+export function symmetryLines(
+  symmetry: Symmetry,
+  width: number,
+  height: number,
+): [number, number][][] {
+  const { kind, x, y, angle, segments, size } = symmetry;
+  const [cx, cy] = [x * width, y * height];
+  const short = Math.min(width, height);
+  const scale = Math.max(1, size * short);
+  // From its middle to past the farthest corner.
+  const far = Math.max(
+    ...[0, width].flatMap((px) =>
+      [0, height].map((py) => Math.hypot(px - cx, py - cy)),
+    ),
   );
+  const turned = (degrees: number) => {
+    const t = (degrees * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(t), Math.sin(t)];
+    return (u: number, v: number): [number, number] => [
+      cx + cos * u - sin * v,
+      cy + sin * u + cos * v,
+    ];
+  };
+  const axis = (degrees: number, aside = 0) => {
+    const at = turned(degrees);
+    return [at(-far, aside), at(far, aside)];
+  };
+  const n = Math.min(MAX_SEGMENTS, Math.max(MIN_SEGMENTS, segments));
+  switch (kind) {
+    case 'vertical':
+      return [axis(90 + angle)];
+    case 'horizontal':
+      return [axis(angle)];
+    case 'dual':
+      return [axis(90 + angle), axis(angle)];
+    case 'diagonal':
+      return [axis(angle - 45)];
+    case 'parallel':
+      return [axis(90 + angle, scale / 2), axis(90 + angle, -scale / 2)];
+    case 'mandala':
+      return Array.from({ length: n }, (_, k) =>
+        axis(90 + angle + (k * 180) / n),
+      );
+    case 'radial':
+      return Array.from({ length: n }, (_, k) => [
+        [cx, cy],
+        turned(angle - 90 + (k * 360) / n)(far, 0),
+      ]);
+    case 'circle': {
+      const at = turned(angle);
+      return [
+        Array.from({ length: 2 * STEPS + 1 }, (_, i) => {
+          const t = (Math.PI * i) / STEPS;
+          return at(scale * Math.cos(t), scale * Math.sin(t));
+        }),
+      ];
+    }
+    case 'wavy': {
+      const at = turned(90 + angle);
+      const waves = Math.ceil(far / scale);
+      return [
+        Array.from({ length: 2 * waves * STEPS + 1 }, (_, i) => {
+          const u = (i / STEPS - waves) * scale;
+          return at(u, (scale / 4) * Math.sin((2 * Math.PI * u) / scale));
+        }),
+      ];
+    }
+    case 'spiral': {
+      const at = turned(angle);
+      const b = scale / (2 * Math.PI);
+      const turns = Math.ceil(far / scale);
+      return [
+        Array.from({ length: turns * STEPS + 1 }, (_, i) => {
+          const q = (2 * Math.PI * i) / STEPS;
+          return at(b * q * Math.cos(q), b * q * Math.sin(q));
+        }),
+      ];
+    }
+    default:
+      return [];
+  }
 }

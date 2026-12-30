@@ -5,11 +5,13 @@ import { IDENTITY_AFFINE } from '../../core/affine';
 import type { Pixels } from '../../core/palette';
 import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
 import type { Size, Stroke } from '../../core/types';
+import { assetPixels } from '../../render/assets';
 import {
   autoStrokeBox,
   drawAutoStroke,
   weighPainted,
 } from '../../render/auto-mask';
+import { tipsHere } from '../../render/brush-tips';
 import {
   type Box,
   CoverCanvas,
@@ -29,6 +31,11 @@ import {
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { paintStrokes } from '../../render/mask-shapes';
 import { drawnSoFar, keepDrawn } from '../../render/stroke-cache';
+import {
+  cutToWithin,
+  mixWithin,
+  strokesWithin,
+} from '../../render/stroke-within';
 import type { PropsOf } from '../../schema';
 import { paintKeys } from './keys';
 import type { paint } from './spec';
@@ -205,8 +212,13 @@ export function paintingFrom(
     };
     // A dirty mixer brush carries its paint from stroke to stroke.
     let carried: Pickup | null = from.carried;
+    const inside = strokesWithin(image);
     for (const [at, each] of copies.entries()) {
-      for (const stroke of each) {
+      for (const given of each) {
+        // One kept inside a selection is laid by its pixels.
+        const stroke =
+          given.within && !given.brush ? { ...given, brush: {} } : given;
+        const within = stroke.within && (await inside(stroke.within));
         const seed = from.done + at + 1;
         if (!stroke.brush) {
           if (stroke.autoMask === undefined) {
@@ -221,9 +233,11 @@ export function paintingFrom(
           const box = dabsBox(dabs, width, height, sampled);
           if (!box) continue;
           const layer = await sink.read(box);
+          const was = within && layer.slice();
           const picked = mixDabs(
             {
               ...box,
+              side: Math.min(width, height),
               layer,
               under: brush.sampleAll ? partOf(await read(), width, box) : null,
             },
@@ -232,10 +246,11 @@ export function paintingFrom(
             brush.dirty ? carried : null,
           );
           carried = picked ?? carried;
+          if (within && was) mixWithin(layer, was, within(box));
           sink.write(box, layer);
           continue;
         }
-        if (stroke.autoMask === undefined && dabsAlone(brush)) {
+        if (!within && stroke.autoMask === undefined && dabsAlone(brush)) {
           sink.stroke(stroke, seed);
           continue;
         }
@@ -244,6 +259,7 @@ export function paintingFrom(
         if (stroke.autoMask !== undefined) {
           weighPainted(painted, stroke, width, height, await seen());
         }
+        if (within) cutToWithin(painted, within);
         sink.painted(painted, brush.blend ?? 'normal', stroke.erase);
       }
     }
@@ -258,6 +274,7 @@ export const gpuPaint: GpuRenderer<typeof paint.props> = async (
 ) => {
   const { device } = context;
   const { width, height } = input;
+  await tipsHere(props.strokes, assetPixels);
   // What the strokes read under the layer: the input, with what is under
   // a layer (board) when there is one.
   const under = async () => {

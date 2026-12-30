@@ -13,9 +13,14 @@ import {
 import {
   decodeTip,
   encodeTip,
+  giveTip,
+  isTip,
   TIP_SIDE,
   type Tip,
+  tipAsset,
+  tipFor,
   tipFromPixels,
+  tipOfAsset,
 } from '../../src/core/brush-tip';
 import { normalizeStroke } from '../../src/core/stroke';
 import type { Brush, Stroke } from '../../src/core/types';
@@ -559,6 +564,71 @@ describe('Photoshop’s other brush settings', () => {
 });
 
 type Tex = (x: number, y: number) => number;
+
+describe('a tip kept as a picture of its own', () => {
+  const wide = 300;
+  const tip: Tip = {
+    width: wide,
+    height: 200,
+    data: Uint8Array.from({ length: wide * 200 }, (_, i) =>
+      (i % wide) % 2 ? 255 : 0,
+    ),
+  };
+  const text = tipOfAsset('tip-stripes');
+
+  it('is told by its asset, and painted with once it is given', () => {
+    expect(tipAsset(text)).toBe('tip-stripes');
+    expect(tipAsset('1x1:/w==')).toBeNull();
+    expect(isTip(text)).toBe(true);
+    expect(decodeTip(text)).toBeNull();
+    giveTip('tip-stripes', tip);
+    expect(decodeTip(text)).toBe(tip);
+    expect(normalizeStroke(line({ tip: text }))?.brush?.tip).toBe(text);
+  });
+
+  it('is as dark small as it is large: none of it is left out', () => {
+    expect(tipFor(tip, 300)).toBe(tip);
+    expect(tipFor(tip, 151)).toBe(tip);
+    expect(tipFor(tip, 30)).toMatchObject({ width: 38, height: 25 });
+    const small = tipFor(tip, 30).data;
+    expect(Math.min(...small)).toBeGreaterThan(126);
+    expect(Math.max(...small)).toBeLessThan(130);
+  });
+
+  it('covers each pixel as the tip does, turned, flat and flipped', () => {
+    giveTip('tip-stripes', tip);
+    for (const brush of [
+      {},
+      { angle: 33, roundness: 40 },
+      { flipX: true, flipY: true, angle: -10 },
+      { aliased: true },
+    ] as Brush[]) {
+      const stroke = line(
+        { ...brush, tip: text },
+        {
+          size: 60,
+          points: [0.5, 0.5],
+        },
+      );
+      const [dab] = strokeDabs(stroke, S, S);
+      const painted = paintedStroke(stroke, S, S);
+      if (!painted) throw new Error('nothing painted');
+      for (let y = 0; y < painted.height; y += 3) {
+        for (let x = 0; x < painted.width; x++) {
+          const cover = sampledCover(
+            painted.x + x + 0.5 - dab.x,
+            painted.y + y + 0.5 - dab.y,
+            dab,
+            tipFor(tip, 60),
+            brush.aliased === true,
+          );
+          const at = (y * painted.width + x) * 4 + 3;
+          expect(painted.data[at]).toBeCloseTo(cover, 4);
+        }
+      }
+    }
+  });
+});
 
 describe('a round tip laid many pixels at a time', () => {
   it('covers each as the tip does', () => {

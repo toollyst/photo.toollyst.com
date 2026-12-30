@@ -49,7 +49,7 @@ describe('the mixer brush on floats', () => {
       const bytes = picture();
       const floats = Float32Array.from(bytes, (v) => v / 255);
       const under = new Uint8ClampedArray(S * S * 4).fill(255);
-      const box = { x: 0, y: 0, width: S, height: S };
+      const box = { x: 0, y: 0, width: S, height: S, side: S };
       const pickedBytes = mixDabs(
         { ...box, layer: bytes, under },
         dabs,
@@ -84,7 +84,7 @@ describe('the mixer brush on floats', () => {
     const layer = new Float32Array(S * S * 4);
     for (let i = 0; i < layer.length; i += 4) layer.set([2, 1.5, -0.25, 1], i);
     mixDabs(
-      { x: 0, y: 0, width: S, height: S, layer, under: null },
+      { x: 0, y: 0, width: S, height: S, side: S, layer, under: null },
       strokeDabs(stroke, S, S),
       stroke,
     );

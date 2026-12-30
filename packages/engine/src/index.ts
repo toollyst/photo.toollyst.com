@@ -18,6 +18,7 @@ export {
 export { tintOffsets } from './adjust/color-grading';
 export { clipRange } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
+export { MADE_TIPS, type MadeTip } from './brush/made-tips';
 export { encodeApng } from './codecs/apng';
 export { avifHeadLength, avifSaying } from './codecs/avif-file';
 export { densityOf, withDensity } from './codecs/density';
@@ -253,10 +254,16 @@ export {
 export {
   decodeTip,
   encodeTip,
+  giveTip,
+  hasTip,
   isTip,
+  TIP_MOST,
   TIP_SIDE,
   type Tip,
+  tipAsset,
+  tipFor,
   tipFromPixels,
+  tipOfAsset,
 } from './core/brush-tip';
 export { carriedAlong } from './core/carried';
 export {
@@ -500,6 +507,7 @@ export {
   type BrushColorize,
   calligraphicStroke,
   colorizeRgb,
+  isAutoCorner,
   PATH_BRUSHES,
   PATTERN_TILES,
   type PathBrush,
@@ -733,10 +741,12 @@ export {
 export {
   MAX_SEGMENTS,
   MIN_SEGMENTS,
+  normalizeSymmetry,
   SYMMETRY_KINDS,
   type Symmetry,
   type SymmetryKind,
   symmetricStrokes,
+  symmetryLines,
 } from './core/symmetry';
 export {
   MOST_TAB_STOPS,
@@ -1219,6 +1229,7 @@ export {
   onWebgpu,
   U2NETP,
 } from './models';
+export { readTipFile, tipAssets, tipFile } from './render/brush-tips';
 export { scaledCopy } from './render/canvas';
 export {
   type EngineMachine,
