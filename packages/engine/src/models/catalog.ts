@@ -467,6 +467,38 @@ export const SFACE: ModelEntry = {
   ],
 };
 
+/**
+ * PP-OCR (PaddlePaddle, Apache-2.0): v6's small text finder, which knows no
+ * language, and v5's Korean reader (Hangul, Latin, numbers, signs), which v6
+ * has none of. The reader's letters are `reading/alphabet.ts`.
+ */
+export const PP_OCR_KOREAN: ModelEntry = {
+  id: 'pp-ocr-v6-small-v5-korean-1',
+  item: 'words',
+  model: 'PP-OCRv6 small, PP-OCRv5 Korean',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/blob/5c6f574b8e2230adf4287b33e736d71b9fabd28e/README.md',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'find.onnx',
+      url: 'https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx',
+      sha256:
+        'd73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e',
+      bytes: 9_880_512,
+    },
+    {
+      name: 'read-korean.onnx',
+      url: 'https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx',
+      sha256:
+        '92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08',
+      bytes: 13_418_787,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -552,6 +584,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Select what is near or far',
     features: ['Depth Range', 'Blur by depth'],
     models: [DEPTH_ANYTHING_V2_SMALL],
+  },
+  {
+    id: 'words',
+    name: 'Text',
+    does: 'Read the text in a photo and write it anew',
+    features: ['Convert to text layers', 'Match Font'],
+    models: [PP_OCR_KOREAN],
   },
 ];
 

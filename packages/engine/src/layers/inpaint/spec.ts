@@ -21,10 +21,11 @@ export const inpaint = defineLayer({
   props: {
     fill: prop.select({
       label: 'Fill with',
-      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it.',
+      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once.',
       options: [
         { value: 'texture', label: 'Texture around it' },
         { value: 'model', label: 'Remove model' },
+        { value: 'smooth', label: 'Smooth from its edges' },
       ],
       // Fills made before the model keep theirs.
       default: 'texture',
@@ -56,6 +57,7 @@ export const inpaint = defineLayer({
       step: 0.5,
       unit: '×',
       slider: true,
+      visible: (values) => values.fill !== 'smooth',
     }),
     sampling: prop.select({
       label: 'Sampling area',
@@ -66,14 +68,14 @@ export const inpaint = defineLayer({
         { value: 'exclude', label: 'Not where painted' },
       ],
       default: 'auto',
-      visible: (values) => values.fill !== 'model',
+      visible: (values) => values.fill === 'texture',
     }),
     samplingStrokes: prop.strokes({
       label: 'Sampling strokes',
       hint: 'Paint on the photo where the fill takes texture from, or where it must not.',
       default: [],
       visible: (values) =>
-        values.fill !== 'model' && values.sampling !== 'auto',
+        values.fill === 'texture' && values.sampling !== 'auto',
     }),
     seed: prop.number({
       label: 'Variation',
@@ -82,7 +84,7 @@ export const inpaint = defineLayer({
       min: 1,
       max: 99,
       step: 1,
-      visible: (values) => values.fill !== 'model',
+      visible: (values) => values.fill === 'texture',
     }),
     sample: SAMPLE_PROP,
   },

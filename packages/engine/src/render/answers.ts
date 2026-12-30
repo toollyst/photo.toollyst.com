@@ -28,6 +28,7 @@ import { photoSideOf, sceneUnder } from './scene';
 import { colorAt } from './select-color';
 import { sourceOf } from './sources';
 import type { PhotoState, Work } from './state';
+import { cachedWords, lineStrip } from './words';
 
 /*
  * Worker only. What a picture says of a place on it before anything is
@@ -111,6 +112,18 @@ async function answered(
       return pixelsOf(picture);
     case 'noise':
       return { kind: 'noise', noise: await noiseIn(picture) };
+    case 'words':
+      return {
+        kind: 'words',
+        width: picture.width,
+        height: picture.height,
+        lines: await cachedWords(picture, status),
+      };
+    case 'strip':
+      return {
+        kind: 'strip',
+        strip: lineStrip(picture, ask.line, ask.high, ask.most),
+      };
     case 'color': {
       const { width, height } = picture;
       const x = Math.min(width - 1, Math.max(0, Math.floor(ask.x * width)));

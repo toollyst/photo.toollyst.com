@@ -38,6 +38,15 @@ export function modelLooks(
   };
 }
 
+/** What the smooth fill reads of the picture round a part: its edge, and the grain near it. */
+export const smoothLooks = (box: PixelBox): PixelBox => ({
+  x: box.x - SMOOTH_ROOM,
+  y: box.y - SMOOTH_ROOM,
+  width: box.width + 2 * SMOOTH_ROOM,
+  height: box.height + 2 * SMOOTH_ROOM,
+});
+const SMOOTH_ROOM = 12;
+
 /** Where the texture fill takes texture from for a part, `around` times its longer side each way. */
 export function textureLooks(box: PixelBox, around: number): PixelBox {
   const room = Math.ceil(Math.max(box.width, box.height) * around);

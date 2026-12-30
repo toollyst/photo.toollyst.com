@@ -43,6 +43,8 @@ export {
   hueColor,
   rgbOfHcl,
 } from '../src/layers/hue/color';
+/** What the text model says a letter by: its place in this, from 1. */
+export { KOREAN_LETTERS } from '../src/reading/alphabet';
 /** G3's goldens: an 8-bit result's fingerprint, kept as text, and how far another is from it. */
 export {
   bytesHash,

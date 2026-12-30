@@ -1273,6 +1273,9 @@ export {
   onWebgpu,
   U2NETP,
 } from './models';
+export type { TextBox } from './reading/lines';
+export type { FontMatch } from './reading/match';
+export type { WordLine, Words } from './reading/words';
 export { readTipFile, tipAssets, tipFile } from './render/brush-tips';
 export { scaledCopy } from './render/canvas';
 export {
@@ -1581,6 +1584,11 @@ export {
 } from './trace/settings';
 export type { TracedShape } from './trace/shapes';
 export type { TracedPicture } from './trace/trace';
+export type {
+  InstalledFace,
+  LineSet,
+  TypeRequest,
+} from './type-worker/protocol';
 export { vectorArt } from './vector/drawing';
 export {
   type BrushPiece,

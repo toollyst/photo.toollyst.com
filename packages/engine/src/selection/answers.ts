@@ -1,5 +1,8 @@
 import type { ObjectTake, PersonPart } from '../core/area';
 import type { Size, Stroke } from '../core/types';
+import type { TextBox } from '../reading/lines';
+import type { Strip } from '../reading/strip';
+import type { Words } from '../reading/words';
 import type { NoiseJob, SampledJob, StepJob } from '../render/protocol';
 import type { DepthMap } from './depth';
 import type { DepthFocus, DepthSpan } from './depth-focus';
@@ -40,6 +43,10 @@ export type AreaAsk =
   | { kind: 'pixels' }
   /** How much of it is only noise; `from`: read from another than what is looked at. */
   | { kind: 'noise'; from?: NoiseJob }
+  /** The lines of text in it, and what they say. */
+  | { kind: 'words' }
+  /** A line of it, level: `high` pixels tall, at most `most` wide. */
+  | { kind: 'strip'; line: TextBox; high: number; most: number }
   /** The color of the pixel at a point (0–1). */
   | { kind: 'color'; x: number; y: number };
 
@@ -55,6 +62,8 @@ export type AreaAnswer =
       data: Uint8ClampedArray<ArrayBuffer>;
     }
   | { kind: 'noise'; noise: PhotoNoise }
+  | ({ kind: 'words' } & Words)
+  | { kind: 'strip'; strip: Strip }
   | { kind: 'color'; color: string };
 
 /** The answer to an ask, by its kind. */

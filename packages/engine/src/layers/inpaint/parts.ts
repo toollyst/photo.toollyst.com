@@ -4,7 +4,7 @@ import { longPieces } from '../../retouch/long-pieces';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import type { PropsOf } from '../../schema';
-import { modelLooks, textureLooks } from './looks';
+import { modelLooks, smoothLooks, textureLooks } from './looks';
 import type { inpaint } from './spec';
 
 /*
@@ -69,7 +69,7 @@ function boundsWithin(
  * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
  * order they are filled: the model fills each separate thing from what is
  * round it, at its own size (a long thin one in `pieces`: `longPieces`);
- * the texture fill fills the whole hole at once. None when there is no
+ * so does the smooth one; the texture fill fills the whole hole at once. None when there is no
  * hole; too large a hole is refused. With `within` (a box every pixel of
  * the hole is in), only it is looked at.
  */
@@ -97,15 +97,23 @@ export function fillParts(
     );
   }
   const byModel = props.fill === 'model';
-  const things = byModel ? holeRegions(hole, width, height) : null;
-  const cut = things && props.pieces ? longPieces(things, width, height) : null;
+  const things =
+    byModel || props.fill === 'smooth'
+      ? holeRegions(hole, width, height)
+      : null;
+  const cut =
+    things && byModel && props.pieces
+      ? longPieces(things, width, height)
+      : null;
   const regions = cut ?? things;
   const parts = regions
     ? regions.boxes.map((box, i) => ({ box, label: i + 1 }))
     : [{ box: bounds, label: 0 }];
   // Photoshop's sampling area: where the texture fill may take texture.
   const painted =
-    !byModel && props.sampling !== 'auto' && props.samplingStrokes.length
+    props.fill === 'texture' &&
+    props.sampling !== 'auto' &&
+    props.samplingStrokes.length
       ? paintedArea(props.samplingStrokes, width, height)
       : null;
   const paintedBox = painted && boundsOf(painted, width, height);
@@ -113,7 +121,9 @@ export function fillParts(
   for (const { box, label } of parts) {
     const around = byModel
       ? modelLooks(box, width, height)
-      : textureLooks(box, props.around);
+      : props.fill === 'smooth'
+        ? smoothLooks(box)
+        : textureLooks(box, props.around);
     const area = clipBox(
       // Only where painted: reaching to it, however far.
       props.sampling === 'include' && paintedBox

@@ -24,6 +24,7 @@ import type { PeopleFound } from '../selection/people';
 import type { Laid } from '../selection/spread/lay';
 import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
+import type { LineSet, TypeRequest } from '../type-worker/protocol';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { blemishesOf } from './blemishes';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -32,6 +33,7 @@ import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
+import { LineSetter } from './line-set';
 import { findLines } from './lines';
 import { BrushPictures, LiveBrush } from './live-brush';
 import { LiveBending } from './live-warp';
@@ -420,6 +422,14 @@ const blemishWorker = () =>
     type: 'module',
     name: 'photo-blemishes',
   });
+
+/** The type worker: a line's letters, what is behind them, and its font. */
+const typeWorker = () =>
+  new Worker(new URL('../type-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-type',
+  });
+const lineSetter = new LineSetter(typeWorker);
 
 /** The spots worker, one a view: a photo's dust and specks in black and white. */
 const spotsWorker = () =>
@@ -914,6 +924,10 @@ export const renderEngine = {
   /** Has the faces of a Live Paint's lines at hand, worked out in a worker of its own: `livePaintLayout` of it is then no wait. */
   faces: (drawing: LivePaintDrawing, signal?: AbortSignal): Promise<void> =>
     findFaces(facesWorker, drawing, signal),
+
+  /** A line of text in a picture taken apart (`TypeRequest`): its letters, what is behind them, and the fonts it may be set in. */
+  lineSet: (request: TypeRequest): Promise<LineSet | null> =>
+    lineSetter.set(request),
 
   /** The marks on the skin of some faces, however faint, worked out in a worker of its own. The faces' pixels are handed over. */
   blemishes: (faces: readonly BlemishFace[]): Promise<FaceBlemish[]> =>

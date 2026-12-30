@@ -12,6 +12,7 @@ import { hex, pictureKept } from '../../render/model-pictures';
 import { canvasOf } from '../../render/retouch';
 import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
 import { clipBox, type PixelBox, type Pixels } from '../../retouch/pixels';
+import { smoothFill } from '../../retouch/smooth-fill';
 import type { RenderContext } from '../define';
 import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
@@ -20,8 +21,8 @@ import type { FillPart } from './parts';
 
 /*
  * Worker only. Holes in the picture filled one after another, each from the
- * picture with those before it filled: by the erase model, or from the
- * texture round them. What Content-Aware Fill and Remove do, and what a
+ * picture with those before it filled: by the erase model, from the
+ * texture round them, or smoothly from their edges. What Content-Aware Fill and Remove do, and what a
  * thing moved away leaves (`patch`).
  */
 
@@ -293,18 +294,20 @@ export async function fillHoles(
             check: context.check,
           },
         )
-      : await filledFromAround(
-          cropped,
-          own,
-          { seed, avoid },
-          context,
-          (done) => far((index + done) / parts.length),
-          {
-            holes,
-            which: `${index + 1}/${parts.length}`,
-            on: { width, height },
-          },
-        );
+      : fill === 'smooth'
+        ? smoothFill(cropped, own, seed)
+        : await filledFromAround(
+            cropped,
+            own,
+            { seed, avoid },
+            context,
+            (done) => far((index + done) / parts.length),
+            {
+              holes,
+              which: `${index + 1}/${parts.length}`,
+              on: { width, height },
+            },
+          );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {
       if (!own[i]) filled.data[i * 4 + 3] = 0;
