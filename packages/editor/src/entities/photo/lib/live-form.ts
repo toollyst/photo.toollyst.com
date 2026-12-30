@@ -12,6 +12,10 @@ type Begun = {
   so: Layers;
   has: Layers;
   key: string;
+  /** Whether nobody else changed it since it was found. */
+  alone: boolean;
+  /** The last of the history made by it. */
+  entry?: string;
 };
 
 const layersOf = ({ steps, groups }: Layers): Layers => ({ steps, groups });
@@ -26,17 +30,21 @@ export function liveForm(photoId: string, name: string) {
   let begun: Begun | null = null;
   return (make: (start: PhotoDocument) => Edit<unknown> | null) => {
     const store = usePhotoStore.getState();
-    let next: Omit<Begun, 'has'> | null = null;
+    const stack = store.undoStack[photoId] ?? [];
+    // Undone since, or nothing made yet: from here.
+    const goesOn =
+      begun?.entry !== undefined && stack.some(({ id }) => id === begun?.entry);
+    let next: Omit<Begun, 'has' | 'entry'> | null = null;
     store.edit(photoId, (now) => {
-      // Taken back since, or nothing made yet: from here.
       const from: Begun =
-        begun && begun.has.steps.length === now.steps.length
+        begun && goesOn
           ? begun
           : {
               start: { ...layersOf(now), selection: now.selection },
               so: layersOf(now),
               has: layersOf(now),
               key: `${name}:${crypto.randomUUID()}`,
+              alone: true,
             };
       const { start, so, has, key } = from;
       const made = make(start);
@@ -44,23 +52,32 @@ export function liveForm(photoId: string, name: string) {
         steps: made?.steps ?? start.steps,
         groups: made?.groups ?? start.groups,
       };
-      next = { start, so: to, key };
-      // Nobody else changed it since: as made. Thousands of layers are
-      // gone through twice otherwise, at every move.
-      const alone = has.steps === now.steps && has.groups === now.groups;
+      // Then as made. Thousands of layers are gone through twice otherwise,
+      // at every move.
+      const alone =
+        from.alone && has.steps === now.steps && has.groups === now.groups;
+      next = { start, so: to, key, alone };
       return {
         label: made?.label ?? name,
         key,
+        mergeAnyTime: true,
         live: true,
         selection: now.selection,
         result: undefined,
         ...(alone ? to : replayChange(start, to, replayChange(so, start, now))),
       };
     });
-    const photo = usePhotoStore.getState().photos[photoId];
+    const { photos, undoStack } = usePhotoStore.getState();
+    const photo = photos[photoId];
     // Assigned in the edit above, which runs at once.
-    const kept = next as Omit<Begun, 'has'> | null;
-    if (photo && kept) begun = { ...kept, has: layersOf(photo) };
+    const kept = next as Omit<Begun, 'has' | 'entry'> | null;
+    if (!photo || !kept) return;
+    const last = undoStack[photoId]?.at(-1);
+    begun = {
+      ...kept,
+      has: layersOf(photo),
+      entry: last && last !== stack.at(-1) ? last.id : begun?.entry,
+    };
   };
 }
 
