@@ -1,6 +1,7 @@
 import { type ColorProfile, colorProfile, type Intent } from './icc';
 import { readIcc, writeIcc } from './icc-file';
 import { cmykProfile } from './ink';
+import { pressBytes } from './press';
 import { type RgbSpaceId, rgbProfile, srgbProfile } from './profiles';
 import { colorProgram } from './program';
 import {
@@ -50,6 +51,9 @@ export function convertRgbPixels(
   applyBakedRgb(pixels, table);
 }
 
+/** Points along each axis of a separation's table: files are held to a level of what the press's own tables say. */
+const INK_GRID = 49;
+
 const separations = new Map<string, { table: BakedRgb; icc: Uint8Array }>();
 
 /** The settings' press, which must print inks. */
@@ -63,7 +67,9 @@ function inkPress(settings: ColorSettings | undefined): ColorProfile {
 
 /** The press's ICC profile, to embed with its ink. */
 export const inkProfileOf = (settings?: ColorSettings): Uint8Array =>
-  writeIcc(inkPress(settings).spec);
+  inkPress(settings) && settings?.press
+    ? pressBytes(settings.press)
+    : writeIcc(inkPress(settings).spec);
 
 function separation(settings: ColorSettings | undefined) {
   const resolved = resolveColor(settings);
@@ -75,7 +81,10 @@ function separation(settings: ColorSettings | undefined) {
       intent: resolved.intent,
       blackPoint: resolved.blackPoint,
     });
-    made = { table: bakeRgb(toPress, 4), icc: writeIcc(press.spec) };
+    made = {
+      table: bakeRgb(toPress, 4, INK_GRID),
+      icc: inkProfileOf(settings),
+    };
     separations.set(key, made);
   }
   return made;

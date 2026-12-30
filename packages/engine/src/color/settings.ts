@@ -6,8 +6,11 @@ import {
   CMYK_DEFAULT,
   type CmykSetup,
   cmykProfile,
+  PAPER_SETUPS,
+  PAPERS,
+  type PrintPaper,
 } from './ink';
-import { keptPress, type PressProfile } from './press';
+import { isPressAsset, keptPress, type PressProfile } from './press';
 import { srgbProfile } from './profiles';
 import { colorProgram } from './program';
 import {
@@ -66,6 +69,7 @@ export function colorSettingsOf(kept: unknown): ColorSettings | undefined {
   if (raw.cmyk && typeof raw.cmyk === 'object') {
     const c = raw.cmyk as Record<string, unknown>;
     const cmyk: Partial<CmykSetup> = {};
+    if (PAPERS.includes(c.inks as PrintPaper)) cmyk.inks = c.inks as PrintPaper;
     const dotGain = between(c.dotGain, 0, 40);
     if (dotGain !== undefined) cmyk.dotGain = dotGain;
     if (c.separation === 'gcr' || c.separation === 'ucr')
@@ -79,15 +83,21 @@ export function colorSettingsOf(kept: unknown): ColorSettings | undefined {
     if (Object.keys(cmyk).length) out.cmyk = cmyk;
   }
   const press = raw.press as Record<string, unknown> | undefined;
-  if (
-    press &&
-    typeof press === 'object' &&
-    typeof press.name === 'string' &&
-    typeof press.icc === 'string' &&
-    press.icc.length > 0 &&
-    press.icc.length < MAX_PRESS
-  ) {
-    out.press = { name: press.name, icc: press.icc };
+  if (press && typeof press === 'object' && typeof press.name === 'string') {
+    const { name, asset, model, icc } = press;
+    if (
+      typeof asset === 'string' &&
+      isPressAsset(asset) &&
+      (model === 'cmyk' || model === 'rgb')
+    ) {
+      out.press = { name, model, asset };
+    } else if (
+      typeof icc === 'string' &&
+      icc.length > 0 &&
+      icc.length < MAX_PRESS
+    ) {
+      out.press = { name, icc };
+    }
   }
   if (INTENTS.includes(raw.intent as Intent)) out.intent = raw.intent as Intent;
   if (typeof raw.blackPoint === 'boolean') out.blackPoint = raw.blackPoint;
@@ -105,7 +115,10 @@ export function colorSettingsOf(kept: unknown): ColorSettings | undefined {
 export function resolveColor(settings: ColorSettings = {}): ResolvedColor {
   const paper = settings.proof?.paper ?? false;
   return {
-    cmyk: { ...CMYK_DEFAULT, ...settings.cmyk },
+    cmyk: {
+      ...PAPER_SETUPS[settings.cmyk?.inks ?? CMYK_DEFAULT.inks],
+      ...settings.cmyk,
+    },
     press: settings.press?.name ?? null,
     intent: settings.intent ?? 'relative',
     blackPoint: settings.blackPoint ?? true,
@@ -114,22 +127,31 @@ export function resolveColor(settings: ColorSettings = {}): ResolvedColor {
   };
 }
 
+/** The most ink a printer takes, % of all four together, as far as the settings say: a profile says none, and most sheets take this much. */
+export const inkLimitOf = (settings?: ColorSettings): number =>
+  settings?.press ? 300 : resolveColor(settings).cmyk.totalLimit;
+
 type Made = {
+  /** A color (0–1) to the press's own numbers: its inks, or its RGB. */
   toPress: (rgb: number[]) => number[];
+  /** The press's numbers as the proof shows them. */
+  shown: (device: number[]) => number[];
   proof: (rgb: number[]) => number[];
   distance?: BakedRgb;
 };
 
 const made = new Map<string, Made>();
 
-/** The longest press profile kept, base64 (our small ones are far less). */
+/** The longest press profile kept as base64, from before they were assets. */
 const MAX_PRESS = 4_000_000;
 
 /** A number for each printer profile's bytes, to key what is made from them. */
 const pressIds = new Map<string, number>();
 const pressKey = (settings: ColorSettings | undefined) => {
-  const icc = settings?.press?.icc;
-  if (!icc) return 0;
+  const press = settings?.press;
+  if (!press) return 0;
+  if ('asset' in press) return press.asset;
+  const { icc } = press;
   let id = pressIds.get(icc);
   if (!id) {
     id = pressIds.size + 1;
@@ -162,7 +184,8 @@ function proofWays(settings: ColorSettings | undefined) {
   return { there, back };
 }
 
-function conversions(settings: ColorSettings | undefined): Made {
+/** The settings' conversions, made once. */
+export function conversions(settings: ColorSettings | undefined): Made {
   const key = colorKey(settings);
   let m = made.get(key);
   if (m) return m;
@@ -170,17 +193,60 @@ function conversions(settings: ColorSettings | undefined): Made {
   const screen = srgbProfile();
   const ways = proofWays(settings);
   const toPress = colorTransform(screen, press, ways.there);
-  const back = colorTransform(press, screen, ways.back);
-  m = { toPress, proof: (rgb) => back(toPress(rgb)) };
+  const shown = colorTransform(press, screen, ways.back);
+  m = { toPress, shown, proof: (rgb) => shown(toPress(rgb)) };
   made.set(key, m);
   return m;
 }
 
-/** How the picture prints, shown on screen: a table for the 8-bit LUT layer. */
-export function proofLut(settings?: ColorSettings): LutTable {
-  const { proof } = conversions(settings);
-  return lutFromFunction((r, g, b) => proof([r, g, b]));
+/** Points along each axis of a view's table: twice as fine as a LUT's own, so it is within a level of the proof itself. */
+export const VIEW_GRID = 33;
+
+/** The ink each point of a view's table takes and what it shows as, in the order `lutFromFunction` goes. */
+type Printed = { inks: number; ink: Float32Array; shown: Float32Array };
+const printed = new Map<string, Printed>();
+
+/** Every view of a press starts from the same points on it: worked out once, for the last two. */
+function printedGrid(settings: ColorSettings | undefined): Printed {
+  const key = colorKey(settings);
+  let grid = printed.get(key);
+  if (grid) return grid;
+  const { toPress, shown } = conversions(settings);
+  const inks = toPress([1, 1, 1]).length;
+  const ink = new Float32Array(VIEW_GRID ** 3 * inks);
+  let at = 0;
+  const seen = lutFromFunction((r, g, b) => {
+    const taken = toPress([r, g, b]);
+    ink.set(taken, at);
+    at += inks;
+    return shown(taken);
+  }, VIEW_GRID);
+  grid = { inks, ink, shown: seen.data };
+  if (printed.size >= 2) printed.delete(printed.keys().next().value ?? '');
+  printed.set(key, grid);
+  return grid;
 }
+
+/** A view's table, by each point's color, its ink and what it shows as on paper. */
+export function printedLut(
+  settings: ColorSettings | undefined,
+  color: (rgb: number[], ink: number[], shown: number[]) => readonly number[],
+): LutTable {
+  const { inks, ink, shown } = printedGrid(settings);
+  let i = 0;
+  return lutFromFunction((r, g, b) => {
+    const at = i++;
+    return color(
+      [r, g, b],
+      Array.from({ length: inks }, (_, c) => ink[at * inks + c]),
+      [shown[at * 3], shown[at * 3 + 1], shown[at * 3 + 2]],
+    );
+  }, VIEW_GRID);
+}
+
+/** How the picture prints, shown on screen: a table for the 8-bit LUT layer. */
+export const proofLut = (settings?: ColorSettings): LutTable =>
+  printedLut(settings, (_rgb, _ink, shown) => shown);
 
 /**
  * How the picture prints, shown on screen, as the steps the GPU takes for

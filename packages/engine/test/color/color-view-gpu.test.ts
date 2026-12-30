@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { writeIcc } from '../../src/color/icc-file';
 import { cmykProfile } from '../../src/color/ink';
-import { pressProfileOf } from '../../src/color/press';
+import { pressAsset } from '../../src/color/press';
 import { rgbProfile, SRGB_CURVE, srgbProfile } from '../../src/color/profiles';
 import {
   type ColorSettings,
@@ -25,8 +25,11 @@ import { labOfXyz, type Mat3, transform } from '../../src/core/color-space';
  */
 
 /** The GPU engine's proof and warning, as the CPU mirrors its math. */
+const pressOf = (file: Uint8Array) => pressAsset(file).press;
+
 const onGpu = (settings: ColorSettings, show: 'colors' | 'gamut') => {
   const view = colorViewProgram({ show, settings });
+  if (!view) throw new Error('no program');
   return (r: number, g: number, b: number) => viewedColor(view, [r, g, b]);
 };
 
@@ -89,14 +92,14 @@ function colors(count: number, seed: number, past = false): number[][] {
 }
 
 // An inkjet's RGB profile and a printer's CMYK one, as files hand them over.
-const inkjet = pressProfileOf(
+const inkjet = pressOf(
   writeIcc({
     ...rgbProfile('adobe-rgb').spec,
     deviceClass: 'prtr',
     name: 'Glossy paper',
   }),
 );
-const printer = pressProfileOf(
+const printer = pressOf(
   writeIcc({ ...cmykProfile().spec, name: 'Coated press' }),
 );
 

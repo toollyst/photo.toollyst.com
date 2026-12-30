@@ -19,6 +19,7 @@ import {
   tick,
   type Work,
 } from './state';
+import { throughNow } from './through';
 
 /*
  * Worker only. A run: the photo's steps as the main thread last sent them,
@@ -96,8 +97,13 @@ export async function run(
   photo.known = known;
   photo.tell = (report) => post({ type: 'step', photoId, revision, report });
   const screen = screenOf(photo);
-  screen.tell = (report) =>
+  screen.tell = (made) => {
+    const view = screen.seen?.through;
+    const report = view
+      ? { ...made, picture: throughNow(made.picture, view) }
+      : made;
     post({ type: 'part', photoId, revision, report }, [report.picture]);
+  };
   screen.redraw = (box, all) => cameMore(photo, box, all);
   screen.drew = (answers) =>
     post({ type: 'drew', photoId, revision: photo.revision, answers });

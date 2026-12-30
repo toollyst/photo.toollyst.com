@@ -39,6 +39,10 @@ export async function lutSourceOf(asset: string): Promise<LutSource> {
 
 const viewTables = new Map<string, LutTable>();
 
+/** A color view's table, where it was worked out already. */
+export const lutTableHere = (asset: string): LutTable | undefined =>
+  viewTables.get(asset);
+
 /** The table the 8-bit engine reads for a LUT layer's asset. */
 export async function lutTableOf(asset: string): Promise<LutTable> {
   const source = await lutSourceOf(asset);

@@ -1,3 +1,4 @@
+import type { PressReading } from '../color/inks';
 import type { Affine } from '../core/affine';
 import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area';
 import type { ClipView, LevelCounts } from '../core/histogram';
@@ -338,6 +339,16 @@ export type PartReport = PartPicture & {
   piece?: { of: PixelBox; last: boolean };
 };
 
+/** A picture as a press's ink: four bytes a pixel (0 none, 255 full), its alpha a byte a pixel, and the press's profile. */
+export type Separated = Size & {
+  ink: Uint8Array;
+  alpha: Uint8Array;
+  icc: Uint8Array;
+};
+
+/** What a picture comes to on paper, and where it changes: a selection's pixels, null when nowhere or not asked. */
+export type OnPress = PressReading & { mask: AreaReport | null };
+
 /** What the window shows of a photo at 100 % and over. */
 export type SeenPart = {
   /** The step it is the picture after. */
@@ -351,6 +362,8 @@ export type SeenPart = {
   room: Size;
   /** What the picture that shows there now was made from (a step's chain, or `source`); null when that isn't known: only all of it takes its place. */
   shows: string | null;
+  /** The color view it is seen through (`frame`'s `through`). */
+  through?: string;
 };
 
 /** A part of a picture, in that one's own pixels: where it lies in it, how large that is, and the pixels. */
@@ -505,7 +518,36 @@ export type WorkerRequest =
       preview?: boolean;
       /** Only this part of it, as shares of its size. */
       part?: Rect;
+      /** Seen through this color view (its asset, `colorViewAsset`): for the screen. */
+      through?: string;
     }
+  /** What a picture comes to on paper (`PressReading`), and where it changes as a mask (`AreaReport`), when asked. */
+  | {
+      type: 'press';
+      id: number;
+      photoId: string;
+      key: FrameKey;
+      /** The settings, as a color view's asset. */
+      view: string;
+      /** The most ink there may be together, %. */
+      limit: number;
+      /** Measured on a copy this large at most. */
+      maxSide?: number;
+      mask?: boolean;
+    }
+  /** The ink of colors (0–255 channels), % of each, by a color view's settings; null for an RGB printer. */
+  | { type: 'inks'; id: number; view: string; colors: number[][] }
+  /** The ink at a place (0–1) of the source or a step, as it is there; null where nothing is, or for an RGB printer. */
+  | {
+      type: 'ink-at';
+      id: number;
+      photoId: string;
+      key: FrameKey;
+      view: string;
+      at: { x: number; y: number };
+    }
+  /** A finished picture's file separated for a color view's press (`Separated`); `flat`: laid on white first. */
+  | { type: 'separate'; id: number; view: string; picture: Blob; flat: boolean }
   | {
       type: 'export';
       id: number;

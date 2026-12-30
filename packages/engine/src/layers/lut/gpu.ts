@@ -8,7 +8,7 @@ import {
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { lut } from './spec';
-import { lutSourceOf } from './table';
+import { lutSourceOf, lutTableOf } from './table';
 
 /*
  * Worker only. A LUT on the GPU (`core/lut.ts`'s `sampleLut`, as the
@@ -101,10 +101,11 @@ function curvesOf(table: LutTable): Float32Array {
 const tableOn = (device: GPUDevice, asset: string) =>
   assetTable(device, asset, async () => {
     const source = await lutSourceOf(asset);
-    if (source.view) {
-      // A color view: its program goes up, once per settings (the asset
-      // is named by them), in place of a table.
-      const { program, limit } = colorViewProgram(source.view);
+    // A color view: its program goes up, once per settings (the asset
+    // is named by them), in place of a table, where it has one.
+    const view = source.view && colorViewProgram(source.view);
+    if (view) {
+      const { program, limit } = view;
       return {
         table: program,
         info: {
@@ -113,7 +114,7 @@ const tableOn = (device: GPUDevice, asset: string) =>
         },
       };
     }
-    const { table } = source;
+    const table = await lutTableOf(asset);
     return {
       table: table.dimensions === 3 ? table.data : curvesOf(table),
       info: {

@@ -200,6 +200,8 @@ export function labOfXyz(xyz: readonly number[]): Rgb {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+const D50_OF_RGB = multiply(D50_OF_D65, XYZ_OF_RGB);
+
 /**
  * An sRGB color (0–255 channels) in CIELAB, D50 white, as Photoshop's Info
  * panel and color picker say it: L 0–100, a and b about ±128.
@@ -207,7 +209,7 @@ export function labOfXyz(xyz: readonly number[]): Rgb {
 export function labOf(r: number, g: number, b: number): Rgb {
   return labOfXyz(
     transform(
-      multiply(D50_OF_D65, XYZ_OF_RGB),
+      D50_OF_RGB,
       [r, g, b].map((v) => toLinear(v / 255)),
     ),
   );

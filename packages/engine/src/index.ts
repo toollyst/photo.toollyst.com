@@ -95,12 +95,24 @@ export {
   type CmykSetup,
   cmykProfile,
   cmykSpec,
+  PAPER_SETUPS,
+  PAPERS,
+  type PrintPaper,
 } from './color/ink';
+export {
+  PLATES,
+  type Plate,
+  type PressReading,
+  printsInks,
+} from './color/inks';
 export { pdfxFor } from './color/pdfx';
 export {
-  compactPress,
+  isPressAsset,
+  knowPress,
+  knowsPress,
+  PRESS_FILE_TYPE,
   type PressProfile,
-  pressProfileOf,
+  pressAsset,
 } from './color/press';
 export {
   RGB_SPACE_IDS,
@@ -121,6 +133,7 @@ export {
   GAMUT_LIMIT,
   gamutDistance,
   gamutLut,
+  inkLimitOf,
   pressProfile,
   proofLut,
   type ResolvedColor,
@@ -1295,6 +1308,7 @@ export type {
   MaskBytes,
   NestedBoard,
   NoiseJob,
+  OnPress,
   OutputReport,
   PaintedEdge,
   ParityResult,

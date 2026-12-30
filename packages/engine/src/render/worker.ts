@@ -33,11 +33,13 @@ import { connectMerging, mergePorts, mergingLost } from './merging';
 import { givePicture, pictureFile } from './model-pictures';
 import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { lookPart } from './part';
+import { inkAt, inksOf, onPress, separated } from './press';
 import type {
   CountReport,
   EngineConfig,
   MaskBytes,
   PartPicture,
+  Separated,
   StepJob,
   WorkerMessage,
   WorkerRequest,
@@ -48,6 +50,7 @@ import { noteSeen } from './screen';
 import { drop, openPhoto } from './sources';
 import { message, type PhotoState, photos, replaceRuns, STALE } from './state';
 import { inFull } from './steps-sent';
+import { through } from './through';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
@@ -234,8 +237,9 @@ scope.onmessage = ({ data }) => {
         const copy = await reading([bitmap], () =>
           copyOf(bitmap, data.maxSide, data.part),
         );
+        const seen = data.through ? await through(copy, data.through) : copy;
         if (data.preview) pictureTaken(photo);
-        return copy;
+        return seen;
       });
       break;
     case 'drawn':
@@ -245,6 +249,34 @@ scope.onmessage = ({ data }) => {
         const bitmap = await frameOf(photo, data.key);
         return reading([bitmap], async () => drawnOn(bitmap));
       });
+      break;
+    case 'press':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        await photo.queue;
+        const bitmap = await frameOf(photo, data.key);
+        return reading([bitmap], () => onPress(bitmap, data));
+      });
+      break;
+    case 'inks':
+      void reply(data.id, () => inksOf(data.view, data.colors));
+      break;
+    case 'ink-at':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        const bitmap = await frameOf(photo, data.key, true);
+        return reading([bitmap], () => inkAt(bitmap, data.view, data.at));
+      });
+      break;
+    case 'separate':
+      void reply(
+        data.id,
+        () => separated(data.view, data.picture, data.flat),
+        (value) => {
+          const { ink, alpha, icc } = value as Separated;
+          return [ink.buffer, alpha.buffer, icc.buffer];
+        },
+      );
       break;
     case 'export':
       void reply(data.id, async () => {

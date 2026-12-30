@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
-import { writeIcc } from '../../src/color/icc-file';
+import { readIcc, writeIcc } from '../../src/color/icc-file';
 import { CMYK_DEFAULT, cmykSpec } from '../../src/color/ink';
-import { compactPress, pressProfileOf } from '../../src/color/press';
+import {
+  knowPress,
+  knowsPress,
+  pressAsset,
+  pressBytes,
+} from '../../src/color/press';
 import { rgbProfile } from '../../src/color/profiles';
 import { separatePixels } from '../../src/color/separation';
 import {
@@ -40,22 +45,47 @@ const COLORS = [
 ];
 
 describe('a printer’s own profile', () => {
-  test('is kept as a small profile of our own, not the file', () => {
-    const spec = compactPress(pressFile);
-    expect(spec).toMatchObject({
-      name: 'Newsprint',
-      model: 'cmyk',
-      deviceClass: 'prtr',
-      pcs: 'Lab',
-    });
-    const kept = pressProfileOf(pressFile);
-    expect(kept.name).toBe('Newsprint');
-    // A few hundred kilobytes at most, as base64.
-    expect(kept.icc.length).toBeLessThan(400_000);
+  test('keeps its tables as they are, to the last bit, named by what they hold', async () => {
+    const { press, blob } = pressAsset(pressFile);
+    expect(press).toMatchObject({ name: 'Newsprint', model: 'cmyk' });
+    expect(press.asset).toMatch(/^press-[0-9a-f]{16}$/);
+    expect(pressAsset(pressFile).press).toEqual(press);
+    const kept = new Uint8Array(await blob.arrayBuffer());
+    expect(pressBytes(press)).toEqual(kept);
+    expect(readIcc(kept).tables).toEqual(readIcc(pressFile).tables);
+    // Kept once more, it is the same again.
+    expect(pressAsset(kept).press).toEqual(press);
+  });
+
+  test('converts with nothing in its place until its tables are here', () => {
+    const own = {
+      press: {
+        name: 'Elsewhere',
+        model: 'cmyk' as const,
+        asset: 'press-0000000000000000',
+      },
+    };
+    expect(knowsPress(own.press)).toBe(false);
+    expect(() => cmykOf(own, 200, 40, 30)).toThrow('isn’t here yet');
+    knowPress(own.press.asset, pressFile);
+    expect(knowsPress(own.press)).toBe(true);
+    expect(cmykOf(own, 200, 40, 30)).toEqual(
+      cmykOf({ press: pressAsset(pressFile).press }, 200, 40, 30),
+    );
+  });
+
+  test('one kept as base64, from before, still converts', () => {
+    let text = '';
+    for (const byte of pressFile) text += String.fromCharCode(byte);
+    const older = { press: { name: 'Newsprint', icc: btoa(text) } };
+    expect(colorSettingsOf(older)).toEqual(older);
+    expect(cmykOf(older, 200, 40, 30)).toEqual(
+      cmykOf({ press: pressAsset(pressFile).press }, 200, 40, 30),
+    );
   });
 
   test('separates and proofs as the profile does', () => {
-    const own = { press: pressProfileOf(pressFile) };
+    const own = { press: pressAsset(pressFile).press };
     const same = { cmyk: setup };
     for (const [r, g, b] of COLORS) {
       const ink = cmykOf(own, r, g, b) ?? [];
@@ -82,8 +112,8 @@ describe('a printer’s own profile', () => {
   });
 
   test('an RGB printer proofs and warns, but prints no inks', () => {
-    const own = { press: pressProfileOf(inkjetFile) };
-    expect(compactPress(inkjetFile).model).toBe('rgb');
+    const own = { press: pressAsset(inkjetFile).press };
+    expect(pressAsset(inkjetFile).press.model).toBe('rgb');
     expect(cmykOf(own, 200, 40, 30)).toBeNull();
     expect(() =>
       separatePixels(new Uint8ClampedArray([0, 0, 0, 255]), own),
@@ -94,12 +124,10 @@ describe('a printer’s own profile', () => {
   });
 
   test('is kept in the settings, and a file that isn’t one says so', () => {
-    const press = pressProfileOf(pressFile);
+    const press = pressAsset(pressFile).press;
     expect(colorSettingsOf({ press })).toEqual({ press });
-    expect(
-      colorSettingsOf({ press: { name: 1, icc: press.icc } }),
-    ).toBeUndefined();
-    expect(() => compactPress(new Uint8Array(200))).toThrow(
+    expect(colorSettingsOf({ press: { ...press, name: 1 } })).toBeUndefined();
+    expect(() => pressAsset(new Uint8Array(200))).toThrow(
       'This is not an ICC profile.',
     );
     const gray = writeIcc({
@@ -107,6 +135,6 @@ describe('a printer’s own profile', () => {
       model: 'gray',
       shaper: { curves: [{ kind: 'gamma', gamma: 2.2 }] },
     });
-    expect(() => compactPress(gray)).toThrow('RGB or CMYK');
+    expect(() => pressAsset(gray)).toThrow('RGB or CMYK');
   });
 });

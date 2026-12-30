@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { colorProfile } from '../../src/color/icc';
 import { readIcc, writeIcc } from '../../src/color/icc-file';
 import { CMYK_DEFAULT, cmykProfile } from '../../src/color/ink';
-import { pressProfileOf } from '../../src/color/press';
+import { pressAsset } from '../../src/color/press';
 import { rgbProfile, SRGB_CURVE, srgbProfile } from '../../src/color/profiles';
 import {
   colorProgram,
@@ -34,6 +34,8 @@ import { inverse, type Mat3, transform } from '../../src/core/color-space';
  * read between its points (the 8-bit `separatePixels`), no 17³ × 17 one
  * (`inkToRgb`).
  */
+
+const pressOf = (file: Uint8Array) => pressAsset(file).press;
 
 const SRGB = extendedCurve(SRGB_CURVE);
 const SRGB_PRIMARIES = rgbProfile('srgb').spec.shaper?.primaries ?? [];
@@ -76,10 +78,10 @@ function randoms(count: number, size: number, seed: number, past = false) {
   );
 }
 
-const printer = pressProfileOf(
+const printer = pressOf(
   writeIcc({ ...cmykProfile().spec, name: 'Coated press' }),
 );
-const inkjet = pressProfileOf(
+const inkjet = pressOf(
   writeIcc({
     ...rgbProfile('adobe-rgb').spec,
     deviceClass: 'prtr',

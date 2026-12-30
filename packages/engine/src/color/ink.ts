@@ -1,7 +1,6 @@
-import { D50, labOfXyz, xyzOfLab } from '../core/color-space';
+import { D50, labOfXyz, rgbOfLab, xyzOfLab } from '../core/color-space';
 import {
   type ColorProfile,
-  codedOfPcs,
   colorProfile,
   type ProfileSpec,
   pcsOfCoded,
@@ -9,7 +8,7 @@ import {
 
 /*
  * A CMYK space made from how inks print, as Photoshop's Custom CMYK makes
- * one: the inks' colors on paper (ISO 12647-2's coated paper by default),
+ * one: the inks' colors on its paper (coated by default),
  * dot gain, how black replaces the gray in C, M and Y (GCR or UCR, and how
  * much), and the limits on black and on all ink together. Printing is a
  * Yule–Nielsen Neugebauer model; separating a color is solving that model
@@ -19,10 +18,14 @@ import {
 
 export type BlackGeneration = 'none' | 'light' | 'medium' | 'heavy' | 'maximum';
 
+/** What it is printed on: coated and uncoated sheets, and newsprint. */
+export type PrintPaper = 'coated' | 'uncoated' | 'news';
+export const PAPERS: readonly PrintPaper[] = ['coated', 'uncoated', 'news'];
+
 export type CmykSetup = {
   /** The paper and ink colors, as CIELAB (D50) measured on the paper. */
-  inks: 'coated';
-  /** How much a 50% dot grows on press, in % (0–40). */
+  inks: PrintPaper;
+  /** How much larger a 50% dot looks in print, in % (0–40): what a densitometer reads. */
   dotGain: number;
   /** GCR puts black in for the gray of any color; UCR only near neutrals. */
   separation: 'gcr' | 'ucr';
@@ -33,17 +36,22 @@ export type CmykSetup = {
   totalLimit: number;
 };
 
-/** Photoshop's Custom CMYK, but on ISO coated paper. */
-export const CMYK_DEFAULT: CmykSetup = {
-  inks: 'coated',
-  dotGain: 20,
+const SEPARATED = {
   separation: 'gcr',
   blackGeneration: 'medium',
   blackLimit: 100,
-  totalLimit: 300,
+} as const;
+
+/** How each paper is printed, as Photoshop's Custom CMYK sets it: its dots' gain and the ink it takes. */
+export const PAPER_SETUPS: Record<PrintPaper, CmykSetup> = {
+  coated: { inks: 'coated', dotGain: 17, ...SEPARATED, totalLimit: 300 },
+  uncoated: { inks: 'uncoated', dotGain: 22, ...SEPARATED, totalLimit: 300 },
+  news: { inks: 'news', dotGain: 26, ...SEPARATED, totalLimit: 240 },
 };
 
-/** Solid inks and their overprints on paper, CIELAB D50 (ISO 12647-2 PC1; CMY and K overprints by the model). */
+export const CMYK_DEFAULT: CmykSetup = PAPER_SETUPS.coated;
+
+/** Solid inks and their overprints on paper, CIELAB D50 (ISO 12647-2 and -3; what lies under black by the model). */
 const INKS = {
   coated: {
     paper: [95, 0, -2],
@@ -56,21 +64,46 @@ const INKS = {
     cmy: [23, 0, 0],
     k: [16, 0, 0],
   },
+  uncoated: {
+    paper: [95, 0, -2],
+    c: [60, -26, -44],
+    m: [56, 61, -1],
+    y: [89, -4, 78],
+    my: [54, 55, 27],
+    cy: [54, -44, 14],
+    cm: [38, 8, -31],
+    cmy: [34, -1, -1],
+    k: [31, 1, 1],
+  },
+  news: {
+    paper: [85, 1, 5],
+    c: [59, -24, -27],
+    m: [56, 48, 1],
+    y: [80, -1, 62],
+    my: [54, 45, 26],
+    cy: [55, -34, 17],
+    cm: [42, 7, -23],
+    cmy: [40, 0, 0],
+    k: [37, 1, 4],
+  },
 } as const;
 
 /** The Yule–Nielsen n: how much light spreads in the paper. */
-const N = 2;
+const N = 1.6;
 /** How a primary darkens under black: (primary / paper)^γ × black. */
 const UNDER_BLACK = 0.3;
 
 const clamp01 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
 
 type Model = {
-  setup: CmykSetup;
+  /** How much larger a 50 % dot looks, 0–1. */
+  gain: number;
   paper: number[];
   /** Each of the 8 C/M/Y primaries' XYZ, and under solid black, as v^(1/n). */
   bare: number[][];
   under: number[][];
+  /** The light solid black leaves, of the paper's. */
+  solid: number;
 };
 
 function modelOf(setup: CmykSetup): Model {
@@ -91,8 +124,9 @@ function modelOf(setup: CmykSetup): Model {
   ].map(xyz);
   const root = (v: number[]) => v.map((c) => Math.max(0, c) ** (1 / N));
   return {
-    setup,
+    gain: setup.dotGain / 100,
     paper,
+    solid: black[1] / paper[1],
     bare: primaries.map(root),
     under: primaries.map((p) =>
       root(p.map((c, i) => black[i] * (c / paper[i]) ** UNDER_BLACK)),
@@ -100,33 +134,70 @@ function modelOf(setup: CmykSetup): Model {
   };
 }
 
-/** A dot's printed coverage: `c` plus the gain, the most at 50%. */
-const grown = (c: number, gain: number) => clamp01(c + gain * 4 * c * (1 - c));
+/**
+ * How large a dot looks: `gain` more at 50 %, the most at about 40 %, as
+ * ISO 12647-2's curves have it. It only ever rises, whatever the gain: a
+ * curve that is flat before solid ink leaves the separation nowhere to go.
+ */
+const grown = (c: number, gain: number) => {
+  const by = (2 * gain) / (0.5 - gain);
+  return (c * (1 + by)) / (1 + by * c);
+};
 
-/** Absolute XYZ of an ink mix (0–1 each). */
-function printed(model: Model, cmyk: ArrayLike<number>): number[] {
-  const g = model.setup.dotGain / 100;
-  const [c, m, y, k] = [0, 1, 2, 3].map((i) => grown(clamp01(cmyk[i]), g));
-  const out = [0, 0, 0];
+/**
+ * The dot itself, of how large it looks: part of a gain is light caught in
+ * the paper round it, which the model adds on its own.
+ */
+const covered = (looks: number, solid: number) =>
+  (1 - (1 - looks * (1 - solid)) ** (1 / N)) / (1 - solid ** (1 / N));
+
+/** The eight C, M and Y primaries with `black` (0–1) over them, as v^(1/n), one after another. */
+function primariesUnder(model: Model, black: number): Float64Array {
+  const k = covered(grown(clamp01(black), model.gain), model.solid);
+  const out = new Float64Array(24);
+  for (let p = 0; p < 8; p++)
+    for (let i = 0; i < 3; i++)
+      out[p * 3 + i] = (1 - k) * model.bare[p][i] + k * model.under[p][i];
+  return out;
+}
+
+const mixed = new Float64Array(3);
+
+/** CIELAB's own curve, of a part of the white's light. */
+const part = (t: number) =>
+  t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116;
+
+/** The PCS Lab of C, M and Y (0–1) over a black's primaries, paper-relative as ICC profiles say it, into `out`. */
+function printedLab(
+  model: Model,
+  primaries: Float64Array,
+  cmy: ArrayLike<number>,
+  out: number[],
+) {
+  const c = covered(grown(clamp01(cmy[0]), model.gain), model.solid);
+  const m = covered(grown(clamp01(cmy[1]), model.gain), model.solid);
+  const y = covered(grown(clamp01(cmy[2]), model.gain), model.solid);
+  mixed[0] = mixed[1] = mixed[2] = 0;
   for (let p = 0; p < 8; p++) {
     const w = (p & 1 ? c : 1 - c) * (p & 2 ? m : 1 - m) * (p & 4 ? y : 1 - y);
     if (!w) continue;
-    const bare = model.bare[p];
-    const under = model.under[p];
-    for (let i = 0; i < 3; i++)
-      out[i] += w * ((1 - k) * bare[i] + k * under[i]);
+    for (let i = 0; i < 3; i++) mixed[i] += w * primaries[p * 3 + i];
   }
-  return out.map((v) => v ** N);
+  // The paper is the white.
+  const fx = part(mixed[0] ** N / model.paper[0]);
+  const fy = part(mixed[1] ** N / model.paper[1]);
+  const fz = part(mixed[2] ** N / model.paper[2]);
+  out[0] = 116 * fy - 16;
+  out[1] = 500 * (fx - fy);
+  out[2] = 200 * (fy - fz);
 }
-
-/** Media-relative PCS XYZ: the paper is the white, as ICC profiles say it. */
-const relative = (model: Model, xyz: number[]) =>
-  xyz.map((v, i) => (v * D50[i]) / model.paper[i]);
 
 /** The Lab an ink mix prints as, paper-relative. */
 export function cmykToLab(setup: CmykSetup, cmyk: ArrayLike<number>) {
   const model = modelFor(setup);
-  return labOfXyz(relative(model, printed(model, cmyk)));
+  const out = [0, 0, 0];
+  printedLab(model, primariesUnder(model, cmyk[3]), cmyk, out);
+  return out;
 }
 
 const models = new Map<string, Model>();
@@ -171,6 +242,8 @@ function blackFor(setup: CmykSetup, g: number, chroma: number): number {
 const error = (a: number[], b: number[]) =>
   (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
+const STEPS = 40;
+
 /**
  * C, M and Y for a Lab target with black fixed: damped Gauss–Newton on the
  * model, kept inside 0–1, so a color out of gamut ends at the nearest edge.
@@ -181,13 +254,17 @@ function solveCmy(
   k: number,
   start: number[],
 ): number[] {
-  const labAt = (v: number[]) =>
-    labOfXyz(relative(model, printed(model, [v[0], v[1], v[2], k])));
+  const primaries = primariesUnder(model, k);
+  const labAt = (v: number[]) => {
+    const out = [0, 0, 0];
+    printedLab(model, primaries, v, out);
+    return out;
+  };
   let x = start.slice(0, 3);
   let lab = labAt(x);
   let e = error(lab, target);
   let damping = 1e-3;
-  for (let step = 0; step < 20 && e > 1e-4; step++) {
+  for (let step = 0; step < STEPS && e > 1e-4; step++) {
     const before = e;
     const h = 1e-4;
     const columns = [0, 1, 2].map((j) => {
@@ -206,6 +283,13 @@ function solveCmy(
     const Jtr = [0, 1, 2].map((a) =>
       columns[a].reduce((s, v, i) => s + v * r[i], 0),
     );
+    // An ink at its edge that wants past it is left there, and the others
+    // go on along the edge.
+    for (let a = 0; a < 3; a++) {
+      if (Jtr[a] < 0 ? x[a] > 0 : x[a] < 1) continue;
+      Jtr[a] = 0;
+      for (let b = 0; b < 3; b++) JtJ[a][b] = JtJ[b][a] = a === b ? 1 : 0;
+    }
     let moved = false;
     for (let tries = 0; tries < 6 && !moved; tries++) {
       const A = JtJ.map((row, a) =>
@@ -223,8 +307,7 @@ function solveCmy(
         moved = true;
       } else damping *= 8;
     }
-    // Out of gamut it only creeps along the edge: stop there.
-    if (!moved || before - e < 1e-3 * before) break;
+    if (!moved || before - e < 1e-6 * before) break;
   }
   return x;
 }
@@ -242,12 +325,13 @@ function solve3(A: number[][], b: number[]): number[] {
 }
 
 /** The ink for a Lab color (paper-relative), separated as the setup says. */
-export function separate(
-  setup: CmykSetup,
-  lab: number[],
-  start = [0.5, 0.5, 0.5],
-): number[] {
+export function separate(setup: CmykSetup, lab: number[]): number[] {
   const model = modelFor(setup);
+  // From what a screen's color would take of the inks: near enough that a
+  // color ends at the same ink whatever was worked out before it.
+  const start = rgbOfLab(lab[0], lab[1], lab[2]).map((v) =>
+    Math.min(0.95, Math.max(0.05, 1 - v / 255)),
+  );
   const plain = solveCmy(model, lab, 0, start);
   const chroma = Math.hypot(lab[1], lab[2]);
   const k = blackFor(setup, Math.min(...plain), chroma);
@@ -286,38 +370,37 @@ export function cmykSpec(setup: CmykSetup): ProfileSpec {
   const n4 = TO_PCS_GRID;
   const toPcs = new Float32Array(n4 ** 4 * 3);
   let at = 0;
+  const TOP = 65535 / 65280;
+  const lab = [0, 0, 0];
+  const blacks = Array.from({ length: n4 }, (_, k) =>
+    primariesUnder(model, k / (n4 - 1)),
+  );
   for (let c = 0; c < n4; c++)
     for (let m = 0; m < n4; m++)
       for (let y = 0; y < n4; y++)
         for (let k = 0; k < n4; k++) {
-          const xyz = relative(
+          printedLab(
             model,
-            printed(
-              model,
-              [c, m, y, k].map((v) => v / (n4 - 1)),
-            ),
+            blacks[k],
+            [c, m, y].map((v) => v / (n4 - 1)),
+            lab,
           );
-          for (const v of codedOfPcs('Lab', 'legacy', xyz)) toPcs[at++] = v;
+          toPcs[at++] = clamp01(lab[0] / 100 / TOP);
+          toPcs[at++] = clamp01((lab[1] + 128) / 255 / TOP);
+          toPcs[at++] = clamp01((lab[2] + 128) / 255 / TOP);
         }
   const n3 = FROM_PCS_GRID;
   const fromPcs = new Float32Array(n3 ** 3 * 4);
-  at = 0;
-  let warm = [0.5, 0.5, 0.5];
-  for (let L = 0; L < n3; L++)
-    for (let a = 0; a < n3; a++)
-      for (let b = 0; b < n3; b++) {
-        const xyz = pcsOfCoded('Lab', 'legacy', [
-          L / (n3 - 1),
-          a / (n3 - 1),
-          b / (n3 - 1),
-        ]);
-        const ink = separate(setup, labOfXyz(xyz), warm);
-        warm = ink.slice(0, 3).map((v) => clamp01(v + ink[3]));
-        for (const v of ink) fromPcs[at++] = v;
-      }
+  for (let point = 0; point < n3 ** 3; point++) {
+    const place = [n3 * n3, n3, 1].map(
+      (stride) => (Math.floor(point / stride) % n3) / (n3 - 1),
+    );
+    const lab = labOfXyz(pcsOfCoded('Lab', 'legacy', place));
+    fromPcs.set(separate(setup, lab), point * 4);
+  }
   const paper = model.paper;
   return {
-    name: `Custom CMYK (${setup.separation.toUpperCase()} ${NAMES[setup.blackGeneration]}, ${setup.dotGain}% dot gain, ${setup.totalLimit}% ink)`,
+    name: `Custom CMYK (${setup.inks}, ${setup.separation.toUpperCase()} ${NAMES[setup.blackGeneration]}, ${setup.dotGain}% dot gain, ${setup.totalLimit}% ink)`,
     copyright: 'No copyright, use freely',
     deviceClass: 'prtr',
     model: 'cmyk',

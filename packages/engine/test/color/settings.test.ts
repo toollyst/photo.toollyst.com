@@ -12,7 +12,7 @@ import type { LutTable } from '../../src/core/lut';
 
 /** A table's color at a grid point (17 per axis, red fastest), in levels. */
 const at = (lut: LutTable, r: number, g: number, b: number) => {
-  const i = ((b * 17 + g) * 17 + r) * 3;
+  const i = ((b * lut.size + g) * lut.size + r) * 3;
   return [lut.data[i], lut.data[i + 1], lut.data[i + 2]].map((v) =>
     Math.round(v * 255),
   );
@@ -40,12 +40,12 @@ describe('color settings', () => {
 
   test('a proof keeps printable colors and dulls what the press cannot make', () => {
     const lut = proofLut();
-    const gray = at(lut, 8, 8, 8);
+    const gray = at(lut, 16, 16, 16);
     for (const v of gray) expect(Math.abs(v - 128)).toBeLessThan(10);
-    const blue = at(lut, 0, 0, 16);
+    const blue = at(lut, 0, 0, 32);
     expect(blue[2]).toBeLessThan(230);
     // Simulating paper: white shows as the paper, darker than pure white.
-    const paper = at(proofLut({ proof: { paper: true } }), 16, 16, 16);
+    const paper = at(proofLut({ proof: { paper: true } }), 32, 32, 32);
     expect(Math.max(...paper)).toBeLessThan(250);
   });
 

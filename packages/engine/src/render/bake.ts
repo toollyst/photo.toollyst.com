@@ -349,7 +349,7 @@ export async function areaFile(
 }
 
 /** `areaReportOf` for a mask that is bytes already. */
-async function reportOfBytes({
+export async function reportOfBytes({
   data,
   width,
   height,

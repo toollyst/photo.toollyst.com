@@ -1,4 +1,4 @@
-import { D50 } from '../core/color-space';
+import { D50, inverse, type Mat3, transform } from '../core/color-space';
 import type { ColorProfile, Intent } from './icc';
 
 /*
@@ -15,22 +15,108 @@ export type ConvertOptions = {
   blackPoint?: boolean;
 };
 
-const ZERO = [0, 0, 0, 0];
+/** CIE L* (0–100) of a PCS Y, and back. */
+const lightness = (y: number) =>
+  y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+const luminance = (l: number) =>
+  l > 8 ? ((l + 16) / 116) ** 3 : (27 / 24389) * l;
 
-/** The darkest black a profile makes, as PCS Y (0–1), by the given intent. */
-export function blackOf(profile: ColorProfile, intent: Intent): number {
-  const { model } = profile.spec;
-  if (model === 'lab') return 0;
-  const relative = intent === 'absolute' ? 'relative' : intent;
-  if (model === 'cmyk') {
-    // The ink the profile puts down for black, measured back.
-    const ink = profile.fromPcs(relative)([0, 0, 0]);
-    return Math.max(0, profile.toPcs('relative')(ink)[1]);
+/** A neutral of the PCS by its lightness. */
+const neutral = (l: number) => {
+  const y = luminance(l);
+  return D50.map((d) => d * y);
+};
+
+/** The black version 4 profiles' perceptual tables are made for (PCS Y). */
+const PERCEPTUAL_BLACK = 0.0034731;
+
+const isV4Perceptual = ({ spec }: ColorProfile, intent: Intent) =>
+  spec.version === 4 && (intent === 'perceptual' || intent === 'saturation');
+
+/** No black counts as lighter than this L*. */
+const LIGHTEST_BLACK = 50;
+
+/** The black a profile is read with: PCS Y (0–1) of the darkest its device makes. */
+export function sourceBlack(profile: ColorProfile, intent: Intent): number {
+  const { spec, channels } = profile;
+  if (spec.model === 'lab') return 0;
+  if (isV4Perceptual(profile, intent) && !spec.shaper) return PERCEPTUAL_BLACK;
+  if (spec.model === 'cmyk') {
+    // The ink it puts down for black, as it looks: four full inks are never printed.
+    const ink = profile.fromPcs('perceptual')([0, 0, 0]);
+    const l = lightness(Math.max(0, profile.toPcs('relative')(ink)[1]));
+    return luminance(Math.min(LIGHTEST_BLACK, l));
   }
-  return Math.max(
-    0,
-    profile.toPcs(relative)(ZERO.slice(0, profile.channels))[1],
+  const black = profile.toPcs(intent)(new Array(channels).fill(0))[1];
+  return luminance(Math.min(LIGHTEST_BLACK, lightness(Math.max(0, black))));
+}
+
+const RAMP = 256;
+
+/** Where a parabola through the points (least squares) meets zero, nearest its left end. */
+function parabolaZero(xs: number[], ys: number[]): number {
+  // The normal equations of y = a x² + b x + c.
+  const sums = [0, 1, 2, 3, 4].map((n) =>
+    xs.reduce((sum, x) => sum + x ** n, 0),
   );
+  const [t0, t1, t2] = [0, 1, 2].map((n) =>
+    xs.reduce((sum, x, i) => sum + ys[i] * x ** n, 0),
+  );
+  const m: Mat3 = [
+    ...[sums[4], sums[3], sums[2]],
+    ...[sums[3], sums[2], sums[1]],
+    ...[sums[2], sums[1], sums[0]],
+  ] as unknown as Mat3;
+  const within = (x: number) => Math.min(LIGHTEST_BLACK, Math.max(0, x));
+  const [a, b, c] = transform(inverse(m), [t2, t1, t0]);
+  if (Math.abs(a) < 1e-10) return within(-c / b);
+  const under = b * b - 4 * a * c;
+  if (under <= 0) return 0;
+  return within((-b + Math.sqrt(under)) / (2 * a));
+}
+
+/**
+ * The black a profile is written with (ISO 18619): what its tables make of
+ * a black ramp says where they stop getting darker, as many of them already
+ * bring black up themselves. PCS Y, 0–1.
+ */
+export function destinationBlack(
+  profile: ColorProfile,
+  intent: Intent,
+): number {
+  const { spec } = profile;
+  if (spec.model === 'lab') return 0;
+  if (isV4Perceptual(profile, intent) && !spec.shaper) return PERCEPTUAL_BLACK;
+  const hasTables = !!(spec.tables.B2A0 ?? spec.tables.B2A1);
+  if (!hasTables) return sourceBlack(profile, intent);
+  const colorimetric = intent === 'relative' || intent === 'absolute';
+  const there = profile.fromPcs(intent);
+  const back = profile.toPcs('relative');
+  const ramp = Array.from({ length: RAMP }, (_, i) =>
+    lightness(Math.max(0, back(there(neutral((i / (RAMP - 1)) * 100)))[1])),
+  );
+  for (let i = RAMP - 2; i >= 0; i--) ramp[i] = Math.min(ramp[i], ramp[i + 1]);
+  const [low, high] = [ramp[0], ramp[RAMP - 1]];
+  if (low >= high) return 0;
+  const at = (i: number) => (i / (RAMP - 1)) * 100;
+  if (
+    colorimetric &&
+    ramp.every(
+      (l, i) => at(i) <= low + 0.2 * (high - low) || Math.abs(at(i) - l) < 4,
+    )
+  ) {
+    return sourceBlack(profile, 'relative');
+  }
+  const [from, to] = colorimetric ? [0.1, 0.5] : [0.03, 0.25];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  ramp.forEach((l, i) => {
+    const y = (l - low) / (high - low);
+    if (y < from || y >= to) return;
+    xs.push(at(i));
+    ys.push(y);
+  });
+  return xs.length < 3 ? 0 : luminance(parabolaZero(xs, ys));
 }
 
 /**
@@ -52,8 +138,8 @@ export function pcsMapping(
     };
   }
   if (!blackPoint) return null;
-  const bs = blackOf(from, intent);
-  const bd = blackOf(to, intent);
+  const bs = sourceBlack(from, intent);
+  const bd = destinationBlack(to, intent);
   if (Math.abs(bs - bd) < 1e-4 || bs >= 1) return null;
   const scale = (1 - bd) / (1 - bs);
   return {

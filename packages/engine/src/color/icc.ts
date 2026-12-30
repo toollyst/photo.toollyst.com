@@ -70,6 +70,8 @@ export type TableTag = 'A2B0' | 'A2B1' | 'A2B2' | 'B2A0' | 'B2A1' | 'B2A2';
 export type ProfileSpec = {
   name: string;
   copyright?: string;
+  /** ICC's version when it is 4: its perceptual tables are made for one black of their own. */
+  version?: 4;
   deviceClass: 'mntr' | 'prtr' | 'scnr' | 'spac' | 'abst';
   model: ColorModel;
   pcs: 'XYZ' | 'Lab';

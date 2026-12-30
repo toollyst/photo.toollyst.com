@@ -253,6 +253,7 @@ export function readIcc(bytes: Uint8Array): ProfileSpec {
     tables: {},
     intent: INTENT_OF[r.u32(64) & 3],
   };
+  if (bytes[8] === 4) spec.version = 4;
   const black = xyz('bkpt');
   if (black) spec.black = black;
   const desc = tags.get('desc');
@@ -294,6 +295,43 @@ export function readIcc(bytes: Uint8Array): ProfileSpec {
   if (!spec.shaper && !spec.tables.A2B0 && !spec.tables.A2B1)
     fail('This profile has nothing to convert colors with.');
   return spec;
+}
+
+/** An ICC profile with only the tags named, each as it was to the last bit. */
+export function iccOf(
+  bytes: Uint8Array,
+  wanted: ReadonlySet<string>,
+): Uint8Array {
+  const r = new Reader(bytes);
+  const tags = Array.from({ length: r.u32(128) }, (_, i) => {
+    const p = 132 + i * 12;
+    return { sig: r.sig(p), at: r.u32(p + 4), size: r.u32(p + 8) };
+  }).filter(({ sig }) => wanted.has(sig));
+  let end = 132 + tags.length * 12;
+  // Tags that share their data go on sharing it.
+  const placed = new Map<string, number>();
+  for (const { at, size } of tags) {
+    const key = `${at}:${size}`;
+    if (placed.has(key)) continue;
+    placed.set(key, end);
+    end += Math.ceil(size / 4) * 4;
+  }
+  const out = new Uint8Array(end);
+  const view = new DataView(out.buffer);
+  out.set(bytes.subarray(0, 128));
+  // The size is now another; a profile's own id was of all it held.
+  view.setUint32(0, end);
+  out.fill(0, 84, 100);
+  view.setUint32(128, tags.length);
+  tags.forEach(({ sig, at, size }, i) => {
+    const p = 132 + i * 12;
+    const to = placed.get(`${at}:${size}`) as number;
+    for (let c = 0; c < 4; c++) out[p + c] = sig.charCodeAt(c);
+    view.setUint32(p + 4, to);
+    view.setUint32(p + 8, size);
+    out.set(bytes.subarray(at, at + size), to);
+  });
+  return out;
 }
 
 class Writer {

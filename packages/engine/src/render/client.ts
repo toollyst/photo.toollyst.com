@@ -54,6 +54,7 @@ import type {
   MadeAs,
   MadeInfo,
   MaskBytes,
+  OnPress,
   OutputReport,
   PaintedEdge,
   ParityResult,
@@ -62,6 +63,7 @@ import type {
   PixelBytes,
   PreviewReport,
   SeenPart,
+  Separated,
   SourceAsk,
   SourceFound,
   SourceInfo,
@@ -1152,7 +1154,14 @@ export const renderEngine = {
       maxSide,
       preview,
       part,
-    }: { maxSide?: number; preview?: boolean; part?: Rect } = {},
+      through,
+    }: {
+      maxSide?: number;
+      preview?: boolean;
+      part?: Rect;
+      /** Seen through a color view (`colorViewAsset`), given before with `asset`. */
+      through?: string;
+    } = {},
   ) =>
     ask<ImageBitmap>((id) => ({
       type: 'frame',
@@ -1162,7 +1171,44 @@ export const renderEngine = {
       maxSide,
       preview,
       part,
+      through,
     })),
+
+  /**
+   * What the source's or a step's picture comes to on paper, by the
+   * settings of a color view given before with `asset`: on a copy
+   * `maxSide` large, and where it changes as a selection's pixels when
+   * `mask` is asked.
+   */
+  press: (
+    photoId: string,
+    key: FrameKey,
+    asked: { view: string; limit: number; maxSide?: number; mask?: boolean },
+  ) => ask<OnPress>((id) => ({ type: 'press', id, photoId, key, ...asked })),
+
+  /** The ink of colors (0–255 channels), % of each, by a color view given before; null each for an RGB printer. */
+  inks: (view: string, colors: number[][]) =>
+    ask<(number[] | null)[]>((id) => ({ type: 'inks', id, view, colors })),
+
+  /** The ink at a place (0–1) of the source's or a step's picture, preview or not; null where there is none. */
+  inkAt: (
+    photoId: string,
+    key: FrameKey,
+    view: string,
+    at: { x: number; y: number },
+  ) =>
+    ask<number[] | null>((id) => ({
+      type: 'ink-at',
+      id,
+      photoId,
+      key,
+      view,
+      at,
+    })),
+
+  /** A finished picture's file as the ink of a color view's press; `flat` lays it on white first. */
+  separate: (view: string, picture: Blob, flat = false) =>
+    ask<Separated>((id) => ({ type: 'separate', id, view, picture, flat })),
 
   /** The box round all that is drawn on the source or a step (null: nothing is), and its size. */
   drawn: (photoId: string, key: FrameKey) =>
@@ -1526,7 +1572,10 @@ export const renderEngine = {
     const part = now && { key, ...now };
     if (
       part
-        ? before && sameView(before, part) && before.shows === part.shows
+        ? before &&
+          sameView(before, part) &&
+          before.shows === part.shows &&
+          before.through === part.through
         : before?.key !== key
     ) {
       return;
