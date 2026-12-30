@@ -13,7 +13,7 @@ import { useContext, useState } from 'react';
 import { msg, useT } from '../../i18n';
 import { cn } from '../../lib/utils';
 import { useRecentColors } from './recent';
-import { type ColorPlaceOf, ColorSourcesContext } from './sources';
+import { type ColorPlaceOf, ColorSourcesContext, useFollowed } from './sources';
 import { ColorSwatchButton } from './swatches';
 import { Track } from './track';
 
@@ -103,7 +103,7 @@ export function ColorPicker({
     const hex = hexOf(next);
     if (hex !== value) onChange(hex);
   };
-  const followed = place ? (sources?.followed(place) ?? null) : null;
+  const followed = useFollowed(place);
   const parts = (mode === 'rgb' ? rgbOfHex(hexOf(held)) : held).map(Math.round);
   const swatches = sources?.swatches ?? [];
   return (

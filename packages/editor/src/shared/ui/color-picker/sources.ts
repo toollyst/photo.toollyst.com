@@ -1,4 +1,4 @@
-import { createContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 /** A color kept by name, to pick again; what follows it (`global`) changes with it. */
 export type ColorSwatch = {
@@ -25,10 +25,20 @@ export type ColorSources = {
   keep: ((color: string) => void) | null;
   /** Opens them all, to name, change and take away. */
   manage?: () => void;
-  /** The swatch a color follows. */
+  /** The swatch a color follows now (`useFollowed`); `subscribe` hears when that may be another. */
+  subscribe: (heard: () => void) => () => void;
   followed: (place: ColorPlaceOf) => string | null;
   /** Puts a swatch there, to follow it when it is global. */
   put: (place: ColorPlaceOf, swatchId: string) => void;
 };
 
 export const ColorSourcesContext = createContext<ColorSources | null>(null);
+
+const never = () => () => {};
+
+/** The swatch the color of a place follows: heard of by what draws that color alone, not by every color there is. */
+export function useFollowed(place: ColorPlaceOf | null | undefined) {
+  const sources = useContext(ColorSourcesContext);
+  const now = () => (place && sources?.followed(place)) || null;
+  return useSyncExternalStore(sources?.subscribe ?? never, now, now);
+}

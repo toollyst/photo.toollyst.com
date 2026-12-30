@@ -37,9 +37,8 @@ export function PhotoColors({
         newSwatch(id, { name: color, color });
       },
       manage: () => openForm(id, 'swatches'),
+      subscribe: usePhotoStore.subscribe,
       followed: ({ stepId, at }) => {
-        // As it is, asked for by what draws that layer: a drag of another
-        // is no news to every color there is.
         const step = usePhotoStore
           .getState()
           .photos[id]?.steps.find((each) => each.id === stepId);

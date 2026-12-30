@@ -18,6 +18,7 @@ import {
   ColorPlaceContext,
   type ColorPlaceOf,
   ColorSourcesContext,
+  useFollowed,
 } from './sources';
 
 export type ColorButtonProps = {
@@ -58,7 +59,7 @@ export function ColorButton({
   const [open, setOpen] = useState(false);
   const [below, setBelow] = useState(false);
   const none = value === 'transparent';
-  const followed = place ? sources?.followed(place) : null;
+  const followed = useFollowed(place);
   const swatch = sources?.swatches.find((each) => each.id === followed);
   const change = (next: boolean) => {
     if (next) {
