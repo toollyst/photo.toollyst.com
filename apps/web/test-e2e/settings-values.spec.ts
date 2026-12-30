@@ -475,7 +475,7 @@ test('cropped small, no value is cut in its box', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('several layers picked at once show no one layer’s values', async ({
+test('several layers of a kind picked at once show the values of all of them, and which aren’t the same', async ({
   page,
 }) => {
   const one = await opened(page, 'layer:path');
@@ -485,7 +485,9 @@ test('several layers picked at once show no one layer’s values', async ({
   await expect(column.getByRole('heading', { level: 2 })).toHaveText(
     '2 selected',
   );
-  await expect(selectionBar.getByLabel('Fill type')).toHaveCount(0);
+  const all = selectionBar.locator('[data-many-values]');
+  await expect(all.getByLabel('Fill type')).toHaveCount(1);
+  await expect(all.locator('[data-mixed]')).toContainText('Fill');
   // One of them again: its own.
   await select(page, other.stepId);
   await expect(
