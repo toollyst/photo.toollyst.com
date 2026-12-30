@@ -11,14 +11,14 @@ import {
 import { usePhotoStore, usePicked } from '@photo/editor';
 import {
   EDGE_REACH,
+  faceMarks,
   type LivePaintMark,
   livePaintLayout,
-  paintedFaces,
   strokedEdges,
 } from '@photo/engine';
 
 import { leaveInk } from '../../../shared/model/ink';
-import { type BucketWay, useBucket } from './bucket';
+import { type BucketWay, type Fill, useBucket } from './bucket';
 import type { Canvas, Seen } from './canvas';
 
 /** Whether lines not painted yet stay as they are drawn, by the person or by what they need. */
@@ -30,7 +30,7 @@ export function painter(photoId: string, seen: Seen) {
   let stepId = seen.canvas.stepId ?? null;
   const { edit } = usePhotoStore.getState();
   return (way: BucketWay, index: number, color: string) => {
-    const { width, gap } = useBucket.getState();
+    const { width, gap, fill } = useBucket.getState();
     const at = way === 'line' ? seen.lineIn(index) : seen.spaceIn(index);
     const paint = (now: PhotoDocument, id: string) =>
       way === 'line'
@@ -38,11 +38,11 @@ export function painter(photoId: string, seen: Seen) {
         : paintFace(
             now,
             id,
-            { at, color: way === 'clear' ? null : color },
+            { at, color: way === 'clear' ? null : color, fill },
             seen.frame,
           );
     const ink =
-      way === 'space'
+      way === 'space' && !fill
         ? leaveInk(photoId, {
             d: seen.spaceD(index),
             fill: color,
@@ -71,13 +71,13 @@ export function painter(photoId: string, seen: Seen) {
   };
 }
 
-/** The color a space or a line has, to paint others with; null for none. */
-export function colorAt(
+/** What a space or a line is painted with, to paint others with; null for nothing. */
+export function paintAt(
   photoId: string,
   seen: Seen,
   way: BucketWay,
   index: number,
-) {
+): { color: string; fill?: Fill | null } | null {
   const photo = usePhotoStore.getState().photos[photoId];
   const { stepId } = seen.canvas;
   const props = photo && stepId ? livePaintOf(photo, stepId)?.props : null;
@@ -89,15 +89,15 @@ export function colorAt(
       ...toGraph(mark),
     }));
   if (way !== 'line') {
-    return paintedFaces(graph, marks('fills')).get(index) ?? null;
+    const mark = faceMarks(graph, marks('fills')).get(index);
+    return mark ? { color: mark.color, fill: mark.fill ?? null } : null;
   }
   const plain = {
     color: String(props.edgeColor),
     width: Number(props.edgeWidth) || 0,
   };
-  return (
-    strokedEdges(graph, marks('edges'), plain, EDGE_REACH)[index]?.color ?? null
-  );
+  const line = strokedEdges(graph, marks('edges'), plain, EDGE_REACH)[index];
+  return line ? { color: line.color } : null;
 }
 
 /** The gap closed, of what is painted or is to be. */

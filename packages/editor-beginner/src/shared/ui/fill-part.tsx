@@ -103,6 +103,11 @@ export const PAINT_KINDS: readonly Kind[] = KINDS.filter(({ kind }) =>
   ['solid', 'gradient', 'radial'].includes(kind),
 );
 
+/** What can be poured into a space: the same, or a pattern. */
+export const POUR_KINDS: readonly Kind[] = KINDS.filter(({ kind }) =>
+  ['solid', 'gradient', 'radial', 'pattern'].includes(kind),
+);
+
 type FillKindsProps = {
   kinds: readonly Kind[];
   value: string;

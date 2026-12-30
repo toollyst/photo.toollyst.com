@@ -124,6 +124,77 @@ const optionLabel = (name: string): string => {
 /** What the picker shows of a fill's values, the color with it: the form leaves them out. */
 export const PATTERN_KEYS = ['fillPattern'] as const;
 
+type PatternValues = Record<string, unknown>;
+
+/** Those there are and those made in this photo, one of them picked. */
+export function PatternTiles({
+  photo,
+  values,
+  onPick,
+  children,
+}: {
+  photo: Photo;
+  /** A fill's: `fillPattern`, and which layer's one made here is. */
+  values: PatternValues;
+  onPick: (values: PatternValues) => void;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  const made = usePatternPictures(photo);
+  const now = String(values.fillPattern);
+  const art = now === 'art' ? String(values.fillPatternArt) : null;
+  const pickMade = async (id: string) => {
+    // As large as it was drawn, until it is sized here.
+    const bounds = art === null ? await patternBounds(photo, id) : null;
+    const { width, height } = layerFrame(photo);
+    onPick({
+      fillPattern: 'art',
+      fillPatternArt: id,
+      ...(bounds
+        ? {
+            fillPatternSize:
+              Math.round((1000 * bounds.width) / Math.min(width, height)) / 10,
+          }
+        : {}),
+    });
+  };
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('Pattern')}
+      className="flex flex-wrap gap-1.5 p-1"
+    >
+      {PATTERNS.map((name) => (
+        <Tile
+          key={name}
+          data-pattern={name}
+          label={t(optionLabel(name))}
+          pressed={now === name}
+          onClick={() => onPick({ fillPattern: name })}
+        >
+          <BuiltIn name={name} />
+        </Tile>
+      ))}
+      {made.map(({ id, name, url }) => (
+        <Tile
+          key={id}
+          data-pattern={id}
+          label={t(name)}
+          pressed={art === id}
+          onClick={() => void pickMade(id)}
+        >
+          {url ? <Picture url={url} /> : <ShapesIcon className="size-4" />}
+        </Tile>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+/** Whether a pattern is drawn in the fill's color, as those there are. */
+export const isPatternColored = (values: PatternValues) =>
+  (PATTERNS as readonly unknown[]).includes(values.fillPattern);
+
 /**
  * Which pattern a shape or a path is filled with: those there are, those
  * made in this photo, or a picture file; its color, or the way to change
@@ -145,54 +216,13 @@ export function PatternPicker({
   const art = now === 'art' ? String(values.fillPatternArt) : null;
   const picture = useAssetUrl(String(values.fillPatternImage ?? ''));
   const own = made.find(({ id }) => id === art);
-  const pickMade = async (id: string) => {
-    // As large as it was drawn, until it is sized here.
-    const bounds = art === null ? await patternBounds(photo, id) : null;
-    const { width, height } = layerFrame(photo);
-    set({
-      fillPattern: 'art',
-      fillPatternArt: id,
-      ...(bounds
-        ? {
-            fillPatternSize:
-              Math.round((1000 * bounds.width) / Math.min(width, height)) / 10,
-          }
-        : {}),
-    });
-  };
   const pickFile = async () => {
     const file = await pickPicture();
     if (file) await fillWithPictureFile(photo, [step.id], file, file.name);
   };
   return (
     <div className="grid grid-cols-1 gap-2">
-      <div
-        role="toolbar"
-        aria-label={t('Pattern')}
-        className="flex flex-wrap gap-1.5 p-1"
-      >
-        {PATTERNS.map((name) => (
-          <Tile
-            key={name}
-            data-pattern={name}
-            label={t(optionLabel(name))}
-            pressed={now === name}
-            onClick={() => set({ fillPattern: name })}
-          >
-            <BuiltIn name={name} />
-          </Tile>
-        ))}
-        {made.map(({ id, name, url }) => (
-          <Tile
-            key={id}
-            data-pattern={id}
-            label={t(name)}
-            pressed={art === id}
-            onClick={() => void pickMade(id)}
-          >
-            {url ? <Picture url={url} /> : <ShapesIcon className="size-4" />}
-          </Tile>
-        ))}
+      <PatternTiles photo={photo} values={values} onPick={set}>
         {picture ? (
           <Tile
             data-pattern="image"
@@ -203,7 +233,7 @@ export function PatternPicker({
             <Picture url={picture} />
           </Tile>
         ) : null}
-      </div>
+      </PatternTiles>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
@@ -225,7 +255,7 @@ export function PatternPicker({
             {t('Edit pattern')}
           </Button>
         ) : null}
-        {(PATTERNS as readonly string[]).includes(now) ? (
+        {isPatternColored(values) ? (
           <ColorButton
             label={t('Fill color')}
             value={String(values.fill)}

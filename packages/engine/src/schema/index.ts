@@ -14,6 +14,7 @@ import {
   FULL_RECT,
 } from '../core/geometry';
 import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
+import { sameData } from '../core/hash';
 import {
   type InstanceOverride,
   normalizeInstanceOverrides,
@@ -323,6 +324,8 @@ export type ColorPointsProp = Base<FreeformPoint[]> & {
 export type PaintsProp = Base<LivePaintMark[]> & {
   type: 'paints';
   edges?: boolean;
+  /** What a face's fill may be set to when it is more than a color (`LivePaintMark.fill`): a shape's fill props. */
+  fills?: PropSchema;
 };
 
 /**
@@ -869,7 +872,11 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return normalizeFreeformPoints(value, spec.whole);
     case 'paints':
       return Array.isArray(value)
-        ? normalizeLivePaints(value, !!spec.edges)
+        ? normalizeLivePaints(
+            value,
+            !!spec.edges,
+            spec.fills && ((fill) => keptFill(spec.fills as PropSchema, fill)),
+          )
         : spec.default;
     case 'pins':
       return Array.isArray(value) ? normalizePins(value) : spec.default;
@@ -947,6 +954,20 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             }))
         : spec.default;
   }
+}
+
+/** A face's fill made valid: what its kind uses, not the same as it starts; null for a plain color. */
+export function keptFill(
+  schema: PropSchema,
+  given: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const kept: Record<string, unknown> = {};
+  for (const [key, spec] of Object.entries(schema)) {
+    if (given[key] === undefined) continue;
+    const value = normalizeValue(spec, given[key]);
+    if (!sameData(value, spec.default)) kept[key] = value;
+  }
+  return kept.fillStyle && kept.fillStyle !== 'solid' ? kept : null;
 }
 
 /** Values as a file gives them, each within what it may be (`givenValue`); only those given. */

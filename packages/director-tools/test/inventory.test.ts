@@ -327,7 +327,7 @@ const CAPABILITIES: {
   {
     what: 'the Live Paint Bucket on faces and edges, Expand and Release',
     tool: 'path_ops',
-    names: ['"paint_face"', '"paint_edge"', '"release"', 'width'],
+    names: ['"paint_face"', '"paint_edge"', '"release"', 'width', 'fill'],
   },
   {
     what: 'move, scale and turn several together',

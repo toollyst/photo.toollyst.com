@@ -769,12 +769,14 @@ export type FeatureInputs = {
   'text-wrap': { on: boolean; offset?: number; invert?: boolean };
   /**
    * Where the bucket is clicked (0–1 of the photo): the face there filled
-   * with `fill` (null empties it), or with `stroke` the edge nearest it
+   * with `fill` (null empties it), a gradient or a pattern from it with
+   * `more` (a shape's fill values), or with `stroke` the edge nearest it
    * stroked (a width of 0 hides it).
    */
   'live-paint-bucket': {
     at: PathXY;
     fill?: string | null;
+    more?: Record<string, unknown> | null;
     stroke?: { color?: string; width?: number };
   };
   /** A size, or % of the photo's shorter side. */
@@ -1436,12 +1438,17 @@ const RUNNERS: Runners = {
     if (!step) throw new Error('Select an instance first.');
     return edit(context.photo.id, (now) => setNineSlice(now, step, guides));
   },
-  'live-paint-bucket': (context, { at, fill, stroke }) => {
+  'live-paint-bucket': (context, { at, fill, more, stroke }) => {
     const step = livePaintStepOf(context);
     return edit(context.photo.id, (now) =>
       stroke
         ? strokeEdge(now, step, { at, ...stroke }, layerFrame(now))
-        : paintFace(now, step, { at, color: fill ?? null }, layerFrame(now)),
+        : paintFace(
+            now,
+            step,
+            { at, color: fill ?? null, fill: more },
+            layerFrame(now),
+          ),
     );
   },
   'live-paint-gaps': (context, { gap }) => {

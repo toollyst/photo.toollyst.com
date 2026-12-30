@@ -1,7 +1,8 @@
 'use client';
 
 import { follow, useStageView, useT } from '@photo/editor';
-import { type PointerEvent as ReactPointerEvent, useState } from 'react';
+import { type ColorStop, gradientStops } from '@photo/engine';
+import { type PointerEvent as ReactPointerEvent, useId, useState } from 'react';
 
 import { along } from '../../../shared/lib/along';
 import { crossCursor } from '../../../shared/lib/cross-cursor';
@@ -12,16 +13,51 @@ import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
 import { InkOver, UNDER } from '../../../shared/ui/ink';
 import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
-import { type BucketWay, useBucket } from '../model/bucket';
+import { type BucketWay, FILL_DEFAULTS, useBucket } from '../model/bucket';
 import { type Seen, useCanvas } from '../model/canvas';
 import { useBucketColor } from '../model/color';
-import { colorAt, painter } from '../model/run';
+import { paintAt, painter } from '../model/run';
 
 /** What a way finds at a place: a space, or a line within reach. */
 const finder = (seen: Seen, way: BucketWay, reach: number) => ({
   at: (place: XY) =>
     way === 'line' ? seen.lineAt(place, reach) : seen.spaceAt(place),
 });
+
+/** What a press pours into a space, seen before it does: the person's own colors, not the app's. */
+function Poured({ d, color }: { d: string; color: string }) {
+  const id = useId();
+  const fill = useBucket((s) => s.fill);
+  const isGraded = fill?.fillStyle === 'gradient';
+  const Gradient = isGraded ? 'linearGradient' : 'radialGradient';
+  const stops =
+    fill && (isGraded || fill.fillStyle === 'radial')
+      ? gradientStops(
+          color,
+          fill.fillStops as ColorStop[] | undefined,
+          String(fill.fillEnd ?? FILL_DEFAULTS.fillEnd),
+        )
+      : null;
+  const angle = Number(fill?.fillAngle ?? FILL_DEFAULTS.fillAngle);
+  return (
+    <>
+      {stops ? (
+        <Gradient
+          id={id}
+          {...(isGraded
+            ? { gradientTransform: `rotate(${angle} 0.5 0.5)` }
+            : {})}
+        >
+          {stops.map((stop, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: two may be the same
+            <stop key={i} offset={stop.at} stopColor={stop.color} />
+          ))}
+        </Gradient>
+      ) : null}
+      <path d={d} fill={stops ? `url(#${id})` : color} fillOpacity={UNDER} />
+    </>
+  );
+}
 
 /**
  * The spaces a drawing's lines close off, painted by a press or by a drag
@@ -43,8 +79,8 @@ export function BucketStage({ photoId }: { photoId: string }) {
     const hits = finder(seen, way, reach);
     if (event.altKey) {
       const on = hits.at(at);
-      const there = on >= 0 ? colorAt(photoId, seen, way, on) : null;
-      if (there) useBucket.setState({ color: there });
+      const there = on >= 0 ? paintAt(photoId, seen, way, on) : null;
+      if (there) useBucket.setState(there);
       return;
     }
     const paint = painter(photoId, seen);
@@ -123,8 +159,7 @@ export function BucketStage({ photoId }: { photoId: string }) {
                 <LitPart d={d} goes />
               ) : (
                 <>
-                  {/* The person's own color, not the app's. */}
-                  <path d={d} fill={color} fillOpacity={UNDER} />
+                  <Poured d={d} color={color} />
                   <DrawnLine d={d} />
                 </>
               )}

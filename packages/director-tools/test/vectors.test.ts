@@ -580,6 +580,25 @@ describe('Live Paint', () => {
       color: '#00ff00',
     });
     expect(fills().sort()).toEqual(['#0000ff', '#0000ff', '#00ff00']);
+    const dots = { fillStyle: 'pattern', fillPattern: 'grid' };
+    await bucket({
+      action: 'paint_face',
+      at: { x: 0.2, y: 0.2 },
+      color: '#00ff00',
+      fill: dots,
+    });
+    expect(stepOf(window, id)?.values.fills).toContainEqual(
+      expect.objectContaining({ color: '#00ff00', fill: dots }),
+    );
+    // A value a fill hasn't is said, not left out.
+    await expect(
+      bucket({
+        action: 'paint_face',
+        at: { x: 0.2, y: 0.2 },
+        color: '#00ff00',
+        fill: { fillStyle: 'sparkle' },
+      }),
+    ).rejects.toThrow(/fillStyle/);
     await bucket({ action: 'paint_edge', at: { x: 0.3, y: 0.1 }, width: 1 });
     expect(stepOf(window, id)?.values.edges).toHaveLength(1);
     await expect(

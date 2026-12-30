@@ -1,6 +1,7 @@
 import {
   EDGE_REACH,
   faceAt,
+  faceMarks,
   imageToBox,
   type LivePaintMark,
   livePaintLayout,
@@ -202,6 +203,89 @@ describe('the Live Paint Bucket', () => {
       ),
     };
     expect(shown(moved, id).colors).toEqual(['#0000ff', '#0000ff', '#ff0000']);
+  });
+});
+
+describe('a face filled with a gradient or a pattern', () => {
+  const SUNSET = { fillStyle: 'gradient', fillEnd: '#0000ff', fillAngle: 45 };
+  const at = { x: 0.2, y: 0.2 };
+
+  function made() {
+    const { photo, ids } = squares();
+    const edit = makeLivePaint(photo, ids, FRAME);
+    if (!edit) throw new Error('no live paint');
+    return { photo: after(photo, edit), id: edit.result };
+  }
+  const fillAt = (photo: PhotoDocument, id: string, place = at) => {
+    const props = livePaintOf(photo, id)?.props;
+    if (!props) throw new Error('no live paint');
+    const { graph, toGraph } = livePaintLayout(props, FRAME);
+    const marks = (props.fills as LivePaintMark[]).map((mark) => ({
+      ...mark,
+      ...toGraph(mark),
+    }));
+    const point = toGraph(
+      imageToBox(place, props.placement as Placement, FRAME),
+    );
+    const mark = faceMarks(graph, marks).get(faceAt(graph, point));
+    return mark && { color: mark.color, fill: mark.fill };
+  };
+
+  it('is poured, poured over and emptied, each one undo; the same again is none', () => {
+    const { photo, id } = made();
+    const poured = after(
+      photo,
+      paintFace(photo, id, { at, color: '#ffff00', fill: SUNSET }, FRAME),
+    );
+    expect(fillAt(poured, id)).toEqual({ color: '#ffff00', fill: SUNSET });
+    // The rest as they were.
+    expect(fillAt(poured, id, { x: 0.6, y: 0.6 })).toEqual({
+      color: '#0000ff',
+      fill: undefined,
+    });
+    expect(
+      paintFace(poured, id, { at, color: '#ffff00', fill: SUNSET }, FRAME),
+    ).toBeNull();
+    // The same color, plain: another paint.
+    const plain = after(
+      poured,
+      paintFace(poured, id, { at, color: '#ffff00' }, FRAME),
+    );
+    expect(fillAt(plain, id)).toEqual({ color: '#ffff00', fill: undefined });
+    const empty = after(
+      poured,
+      paintFace(poured, id, { at, color: null }, FRAME),
+    );
+    expect(fillAt(empty, id)).toBeUndefined();
+  });
+
+  it('is a shape’s own when it is made one, and a path’s again when it is taken apart', () => {
+    const dotted = {
+      fillStyle: 'pattern',
+      fillPattern: 'dots',
+      fillPatternBackground: '#112233',
+    };
+    const { photo, id: shape } = layered(EMPTY, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        fill: '#ff0000',
+        ...dotted,
+        placement: box(0.1, 0.1, 0.4),
+      },
+    });
+    const edit = makeLivePaint(photo, [shape], FRAME);
+    if (!edit) throw new Error('no live paint');
+    const live = after(photo, edit);
+    const kept = fillAt(live, edit.result);
+    expect(kept).toMatchObject({
+      color: '#ff0000',
+      fill: { fillStyle: 'pattern' },
+    });
+    const apart = expandLivePaint(live, edit.result, FRAME);
+    const path = after(live, apart).steps.find(
+      ({ id }) => id === apart?.result[0],
+    );
+    expect(path?.values).toMatchObject({ fill: '#ff0000', ...kept?.fill });
   });
 });
 

@@ -11,6 +11,7 @@ import type { StepJob } from '../render/protocol';
 import { brushArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
+import { faceArtIds, facePictureIds } from './live-paint/fills';
 import { MODEL_MASKS } from './mask';
 import { fileFontAsset } from './text/fonts';
 
@@ -105,6 +106,10 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
           for (const id of areaAssets(within)) ids.add(id);
         }
       }
+      // The pictures a Live Paint's faces repeat.
+      if (prop.type === 'paints') {
+        for (const id of facePictureIds(layer.props)) ids.add(id);
+      }
       // A LUT's table.
       if (prop.type === 'lut') {
         const asset = (value as { asset?: unknown } | null)?.asset;
@@ -148,6 +153,7 @@ export function layerReads(layer: LayerData): string[] {
           ...(getLayerSpec(layer.kind)?.props.fillPatternArt
             ? [patternArtId(props)]
             : []),
+          ...(layer.kind === 'live-paint' ? faceArtIds(props) : []),
           ...(getLayerSpec(layer.kind)?.props.threeDArt
             ? threeDArtIds(props)
             : []),

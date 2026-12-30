@@ -9,12 +9,21 @@ import {
 } from '@photo/editor';
 import { LIVE_PAINT_GAPS } from '@photo/engine';
 import { useId } from 'react';
-
+import { FillKinds, POUR_KINDS } from '../../../shared/ui/fill-part';
 import { BarChip } from '../../../shared/ui/glass';
 import { ColorPicks } from '../../../shared/ui/paint-colors';
+import {
+  isPatternColored,
+  PatternTiles,
+} from '../../../shared/ui/pattern-picker';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says, Ways } from '../../../shared/ui/ways';
-import { BUCKET_WAYS, useBucket } from '../model/bucket';
+import {
+  BUCKET_WAYS,
+  FILL_DEFAULTS,
+  type Fill,
+  useBucket,
+} from '../model/bucket';
 import { useCanvas } from '../model/canvas';
 import { useBucketColor } from '../model/color';
 import { gapOf, setGap } from '../model/run';
@@ -36,6 +45,100 @@ const Colors = ({ photoId }: { photoId: string }) => {
       color={useBucketColor(photoId)}
       onPick={(color) => useBucket.setState({ color })}
     />
+  );
+};
+
+/** The widest one repeat of a pattern is dragged to, in % of the photo's shorter side: Pattern size takes more. */
+const LARGEST = 100;
+
+/** What a space is filled with: a color, a gradient from it to another, or a pattern in it. */
+const Paint = ({ photoId }: { photoId: string }) => {
+  const t = useT();
+  const id = useId();
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  const fill = useBucket((s) => s.fill);
+  const color = useBucketColor(photoId);
+  const values = { ...FILL_DEFAULTS, ...fill } as Fill;
+  const kind = String(values.fillStyle);
+  const set = (next: Fill) =>
+    useBucket.setState({ fill: { ...fill, ...next } });
+  const first = (
+    <ColorButton
+      label={t('Paint color')}
+      value={color}
+      onChange={(next) => useBucket.setState({ color: next })}
+    />
+  );
+  return (
+    <>
+      <FillKinds
+        kinds={POUR_KINDS}
+        value={kind}
+        onPick={(next) =>
+          next === 'solid'
+            ? useBucket.setState({ fill: null })
+            : set({ fillStyle: next })
+        }
+      />
+      {kind === 'solid' ? (
+        <div className="flex flex-wrap items-center gap-y-1.5">
+          <Colors photoId={photoId} />
+        </div>
+      ) : null}
+      {kind === 'gradient' || kind === 'radial' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {first}
+          <ColorButton
+            label={t('End color')}
+            value={String(values.fillEnd)}
+            alpha
+            onChange={(fillEnd) => set({ fillEnd })}
+          />
+        </div>
+      ) : null}
+      {kind === 'gradient' ? (
+        <ValueLine
+          id={`${id}-angle`}
+          name={t('Angle')}
+          unit="°"
+          value={Math.round(Number(values.fillAngle))}
+          least={0}
+          most={360}
+          toSlider={(at) => at / 360}
+          fromSlider={(at) => Math.round(at * 360)}
+          onChange={(fillAngle) => set({ fillAngle })}
+        />
+      ) : null}
+      {kind === 'pattern' && photo ? (
+        <>
+          <PatternTiles photo={photo} values={values} onPick={set} />
+          {isPatternColored(values) ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {first}
+              <ColorButton
+                label={t('Pattern background')}
+                value={String(values.fillPatternBackground)}
+                alpha
+                onChange={(fillPatternBackground) =>
+                  set({ fillPatternBackground })
+                }
+              />
+            </div>
+          ) : null}
+          <ValueLine
+            id={`${id}-size`}
+            name={t('Pattern size')}
+            unit="%"
+            value={Number(values.fillPatternSize)}
+            least={0.5}
+            most={LARGEST}
+            toSlider={(at) => Math.sqrt(at / LARGEST)}
+            fromSlider={(at) => Math.round(at * at * LARGEST * 10) / 10}
+            onChange={(fillPatternSize) => set({ fillPatternSize })}
+          />
+        </>
+      ) : null}
+    </>
   );
 };
 
@@ -86,14 +189,15 @@ export function BucketOptions({ photoId }: { photoId: string }) {
       <Says>{t(says)}</Says>
       {way === 'clear' ? null : (
         <div className="pointer-coarse:hidden">
-          <Says>{t('Hold ⌥ and press to pick up the color there.')}</Says>
+          <Says>{t('Hold ⌥ and press to pick up the paint there.')}</Says>
         </div>
       )}
-      {way === 'clear' ? null : (
+      {way === 'space' ? <Paint photoId={photoId} /> : null}
+      {way === 'line' ? (
         <div className="flex flex-wrap items-center gap-y-1.5">
           <Colors photoId={photoId} />
         </div>
-      )}
+      ) : null}
       {way === 'line' ? (
         <ValueLine
           id={`${id}-width`}

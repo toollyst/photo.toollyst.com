@@ -27,7 +27,18 @@ export type LivePaintMark = {
   width?: number;
   /** The global swatch its color follows. */
   swatch?: string;
+  /**
+   * A face filled with more than its color: a gradient or a pattern, by a
+   * shape's fill values (`fillStyle` and what that uses) but `fill`, which
+   * is the color. It runs across the face's own box.
+   */
+  fill?: Record<string, unknown>;
 };
+
+/** What of a face's fill is kept: a shape's fill values, each as those are (`schema` makes them valid). */
+export type FaceFillReader = (
+  given: Record<string, unknown>,
+) => Record<string, unknown> | null;
 
 /**
  * Gap Options' sizes, in % of the picture's shorter side: how far apart
@@ -53,12 +64,13 @@ const round5 = (n: number) => Math.round(n * 100000) / 100000;
 export function normalizeLivePaints(
   value: unknown,
   edges: boolean,
+  readFill?: FaceFillReader,
 ): LivePaintMark[] {
   if (!Array.isArray(value)) return [];
   const out: LivePaintMark[] = [];
   for (const raw of value) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { x, y, color, width, swatch } = raw as Record<string, unknown>;
+    const { x, y, color, width, swatch, fill } = raw as Record<string, unknown>;
     if (typeof x !== 'number' || !Number.isFinite(x)) continue;
     if (typeof y !== 'number' || !Number.isFinite(y)) continue;
     if (typeof color !== 'string' || !HEX.test(color)) continue;
@@ -72,6 +84,10 @@ export function normalizeLivePaints(
     if (edges && typeof width === 'number' && Number.isFinite(width)) {
       // As a crop leaves it: more than any it is given.
       mark.width = Math.round(Math.max(0, width) * 1e6) / 1e6;
+    }
+    if (!edges && readFill && typeof fill === 'object' && fill !== null) {
+      const kept = readFill(fill as Record<string, unknown>);
+      if (kept) mark.fill = kept;
     }
     out.push(mark);
   }
@@ -951,18 +967,27 @@ export function edgeAt(
   return best;
 }
 
-/** Each face's color: the last color kept at a point inside it. */
-export function paintedFaces(
+/** What each face is filled with: the last kept at a point inside it. */
+export function faceMarks(
   graph: LivePaintGraph,
   fills: readonly LivePaintMark[],
-): Map<number, string> {
-  const colors = new Map<number, string>();
+): Map<number, LivePaintMark> {
+  const marks = new Map<number, LivePaintMark>();
   for (const fill of fills) {
     const face = faceAt(graph, fill);
-    if (face >= 0) colors.set(face, fill.color);
+    if (face >= 0) marks.set(face, fill);
   }
-  return colors;
+  return marks;
 }
+
+/** Each face's color: the last kept at a point inside it. */
+export const paintedFaces = (
+  graph: LivePaintGraph,
+  fills: readonly LivePaintMark[],
+): Map<number, string> =>
+  new Map(
+    [...faceMarks(graph, fills)].map(([face, { color }]) => [face, color]),
+  );
 
 /**
  * Each edge's stroke: the last kept at a point within `reach` of it, else

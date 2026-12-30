@@ -5,7 +5,7 @@ import { livePaint } from '../../src/layers/live-paint/spec';
 import { livePaintVector } from '../../src/layers/live-paint/vector';
 import type { VectorTracer } from '../../src/layers/vector';
 import { PdfVectors } from '../../src/pdf/vectors';
-import { defaultsOf } from '../../src/schema';
+import { defaultsOf, normalizeValue } from '../../src/schema';
 import { svgIds, vectorMarkup } from '../../src/svg/vectors';
 import { layerDrawing } from '../../src/vector/drawing';
 
@@ -154,5 +154,57 @@ describe('a Live Paint layer', () => {
     expect(content).toMatch(/ c\n/);
     expect(content).toMatch(/\nf\b/);
     expect(content).toMatch(/\nS\b/);
+  });
+});
+
+describe('faces filled with more than a color', () => {
+  const props = (fills: unknown[]) => materializeProps({ fills, edgeWidth: 0 });
+  const materializeProps = (given: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(livePaint.props).map(([key, each]) => [
+        key,
+        normalizeValue(each, given[key] ?? each.default),
+      ]),
+    ) as Record<string, unknown>;
+
+  it('keeps what a gradient or a pattern uses, and nothing of a plain color', () => {
+    const [plain, graded, dotted] = props([
+      { x: 0.1, y: 0.5, color: '#ff0000', fill: { fillStyle: 'solid' } },
+      {
+        x: 0.5,
+        y: 0.5,
+        color: '#ff0000',
+        fill: { fillStyle: 'gradient', fillEnd: '#0000ff', junk: 1 },
+      },
+      {
+        x: 0.9,
+        y: 0.5,
+        color: '#ff0000',
+        fill: { fillStyle: 'pattern', fillPattern: 'stripes' },
+      },
+    ]).fills as { fill?: Record<string, unknown> }[];
+    expect(plain.fill).toBeUndefined();
+    expect(graded.fill).toEqual({ fillStyle: 'gradient', fillEnd: '#0000ff' });
+    expect(dotted.fill).toMatchObject({ fillStyle: 'pattern' });
+  });
+
+  it('lays each across its own face, wherever the layer’s box is', () => {
+    const { marks } = livePaintVector.draw(
+      props([
+        { x: 0.15, y: 0.5, color: '#ff0000', fill: { fillStyle: 'gradient' } },
+        { x: 0.85, y: 0.5, color: '#00ff00' },
+      ]),
+      { width: 400, height: 400 },
+    );
+    const [plain, graded] = marks;
+    expect(plain.fill).toEqual({ type: 'color', color: '#00ff00' });
+    expect(graded.fill.type).toBe('linear');
+    // Left of the middle of the box, and as wide as the face there is.
+    expect(graded.mix?.dx).toBeLessThan(-20);
+    const { x1, x2, y1, y2 } = graded.fill as Record<string, number> & {
+      type: string;
+    };
+    expect(Math.hypot(x2 - x1, y2 - y1)).toBeGreaterThan(40);
+    expect(Math.hypot(x2 - x1, y2 - y1)).toBeLessThan(200);
   });
 });

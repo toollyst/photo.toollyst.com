@@ -3,6 +3,8 @@ import {
   EDGE_REACH,
   edgeAt,
   faceAt,
+  faceFillOf,
+  faceMarks,
   imageToBox,
   isVariableWidth,
   LIVE_PAINT_GAPS,
@@ -17,9 +19,9 @@ import {
   type PathData,
   type PathXY,
   type Placement,
-  paintedFaces,
   pathHolds,
   type Size,
+  sameData,
   strokedEdges,
   type WidthPoint,
   type WidthProfile,
@@ -94,12 +96,27 @@ function strokeOf(props: Record<string, unknown>): Stroke | null {
   return width > 0 ? { color: String(props.stroke), width } : null;
 }
 
-/** A fill's one color: its own, or a gradient's first. */
-function fillColor(props: Record<string, unknown>): string | null {
+/** What a face is painted with: a color, or a gradient or a pattern that starts from it (`LivePaintMark.fill`). */
+export type FacePaint = Pick<LivePaintMark, 'color' | 'fill'>;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** What a shape is filled with, as a face of a Live Paint has it. */
+function paintIn(props: Record<string, unknown>): FacePaint | null {
   if (!fillShows(props)) return null;
   const color = String(props.fill);
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : null;
+  const plain = { color: HEX.test(color) ? color : '#000000' };
+  const fill = faceFillOf(props);
+  if (fill) return { ...plain, fill };
+  return HEX.test(color) ? plain : null;
 }
+
+/** The mark of a face painted so, at a place inside it. */
+const markOf = (at: PathXY, { color, fill }: FacePaint): LivePaintMark => ({
+  ...at,
+  color,
+  ...(fill ? { fill } : {}),
+});
 
 type Stroke = { color: string; width: number };
 
@@ -108,7 +125,7 @@ type Source = {
   step: Step;
   path: PathData;
   /** The fill it has at a point (pixels), if any. */
-  fillAt(point: PathXY): string | null;
+  fillAt(point: PathXY): FacePaint | null;
   /** The stroke of its line nearest a point (pixels), or none. */
   strokeAt(point: PathXY): Stroke | null;
   /** How far apart ends may be and close a face (a Live Paint's own). */
@@ -120,13 +137,13 @@ function shapeSource(step: Step, frame: Size): Source | null {
   const outline = outlineOf(step, frame);
   if (!outline) return null;
   const path = inFrame(outline.path, outline.box, frame);
-  const color = fillColor(outline.props);
+  const paint = paintIn(outline.props);
   const stroke = strokeOf(outline.props);
   return {
     step,
     path,
     fillAt: (point) =>
-      color && pathHolds(path, point, outline.fillRule) ? color : null,
+      paint && pathHolds(path, point, outline.fillRule) ? paint : null,
     strokeAt: () => stroke,
     gap: 0,
   };
@@ -142,7 +159,7 @@ function livePaintSource(
   const { graph, toGraph } = livePaintLayout(props, frame);
   const inGraph = (marks: LivePaintMark[]) =>
     marks.map((mark) => ({ ...mark, ...toGraph(mark) }));
-  const colors = paintedFaces(graph, inGraph(props.fills as LivePaintMark[]));
+  const paints = faceMarks(graph, inGraph(props.fills as LivePaintMark[]));
   const strokes = strokedEdges(
     graph,
     inGraph(props.edges as LivePaintMark[]),
@@ -160,7 +177,7 @@ function livePaintSource(
   return {
     step,
     path: inFrame(props.path as PathData, placement, frame),
-    fillAt: (point) => colors.get(faceAt(graph, at(point))) ?? null,
+    fillAt: (point) => paints.get(faceAt(graph, at(point))) ?? null,
     strokeAt: (point) => strokes[edgeAt(graph, at(point), EDGE_REACH)] ?? null,
     gap: Number(props.gap) || 0,
   };
@@ -274,12 +291,12 @@ export function makeLivePaint(
   const fills: LivePaintMark[] = [];
   for (const face of graph.faces) {
     const at = toPicture(face.inside);
-    let color: string | null = null;
     for (const source of top) {
-      color = source.fillAt(at);
-      if (color) break;
+      const paint = source.fillAt(at);
+      if (!paint) continue;
+      fills.push(markOf(toBox(face.inside), paint));
+      break;
     }
-    if (color) fills.push({ ...toBox(face.inside), color });
   }
   const strokes = graph.edges.map((edge) => {
     const source = sources[owner[edge.subpath]];
@@ -454,13 +471,23 @@ const holding = (
 
 /**
  * The Live Paint Bucket on a face: the face of Live Paint `stepId` at
- * `at` (0–1 of the picture) filled with `color`, or left empty (null).
- * One undo. Null when no face is there, or nothing changes.
+ * `at` (0–1 of the picture) filled with `color`, or left empty (null);
+ * with `fill` (a shape's fill values: its style and what that uses), with
+ * that gradient or pattern from the color, across the face's own box. One
+ * undo. Null when no face is there, or nothing changes.
  */
 export function paintFace(
   photo: PhotoDocument,
   stepId: string,
-  { at, color }: { at: PathXY; color: string | null },
+  {
+    at,
+    color,
+    fill,
+  }: {
+    at: PathXY;
+    color: string | null;
+    fill?: Record<string, unknown> | null;
+  },
   frame: Size,
 ): Edit<true> | null {
   const found = livePaintOf(photo, stepId);
@@ -470,14 +497,24 @@ export function paintFace(
   if (face < 0) return null;
   const fills = marksOf(found.props, 'fills');
   const held = holding(layout, fills, (point) => faceAt(layout.graph, point));
-  const now = paintedFaces(
-    layout.graph,
-    fills.map((mark) => ({ ...mark, ...layout.toGraph(mark) })),
-  ).get(face);
-  if ((now ?? null) === color) return null;
+  const now = fills.findLast((_, i) => held[i] === face);
+  const paint = color && { color, fill: fill ? faceFillOf(fill) : null };
+  if (
+    paint
+      ? now?.color === color && sameData(now.fill ?? null, paint.fill)
+      : !now
+  ) {
+    return null;
+  }
   const kept = fills.filter((_, i) => held[i] !== face);
-  const next = color
-    ? [...kept, { ...layout.toBox(layout.graph.faces[face].inside), color }]
+  const next = paint
+    ? [
+        ...kept,
+        markOf(layout.toBox(layout.graph.faces[face].inside), {
+          color: paint.color,
+          ...(paint.fill ? { fill: paint.fill } : {}),
+        }),
+      ]
     : kept;
   return withValues(photo, found.step, { fills: next }, 'Live paint bucket');
 }
@@ -584,7 +621,7 @@ export function expandLivePaint(
   const { graph, toBox } = layout;
   const box = (path: PathData) => mapPath(path, toBox);
   const made: Record<string, unknown>[] = [];
-  for (const [face, color] of paintedFaces(
+  for (const [face, { color, fill }] of faceMarks(
     graph,
     marksOf(props, 'fills').map((mark) => ({
       ...mark,
@@ -595,6 +632,7 @@ export function expandLivePaint(
     made.push({
       ...placed,
       fillStyle: 'solid',
+      ...fill,
       fill: color,
       fillRule: 'evenodd',
       strokeWidth: 0,

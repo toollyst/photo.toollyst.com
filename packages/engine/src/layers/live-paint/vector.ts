@@ -1,11 +1,12 @@
 import { placementBox } from '../../core/geometry';
 import {
+  faceMarks,
   type LivePaintMark,
-  paintedFaces,
   strokedEdges,
 } from '../../core/live-paint';
-import { type PathData, tracePath } from '../../core/vector-path';
+import { type PathData, pathExtent, tracePath } from '../../core/vector-path';
 import { NO_FILL, type VectorLayer, type VectorMark } from '../vector';
+import { faceArtIds, faceFill, facePictureIds } from './fills';
 import { EDGE_REACH, livePaintLayout, marksIn } from './graph';
 
 /*
@@ -16,7 +17,10 @@ import { EDGE_REACH, livePaintLayout, marksIn } from './graph';
  */
 
 export const livePaintVector: VectorLayer = {
-  draw(props, image) {
+  can: (props, isVector) =>
+    !facePictureIds(props).length &&
+    faceArtIds(props).every((id) => isVector?.(id) ?? true),
+  draw(props, image, _loaded, art) {
     const box = placementBox(props.placement as never, image);
     const { graph, toGraph, short } = livePaintLayout(props, image);
     const px = (point: { x: number; y: number }) => ({
@@ -25,10 +29,16 @@ export const livePaintVector: VectorLayer = {
     });
     const marks: VectorMark[] = [];
     const byColor = new Map<string, PathData>();
-    for (const [face, color] of paintedFaces(
+    const filled: { path: PathData; mark: LivePaintMark }[] = [];
+    for (const [face, mark] of faceMarks(
       graph,
       marksIn(props.fills as LivePaintMark[], toGraph),
     )) {
+      if (mark.fill) {
+        filled.push({ path: graph.faces[face].path, mark });
+        continue;
+      }
+      const { color } = mark;
       const path = byColor.get(color) ?? [];
       path.push(...graph.faces[face].path);
       byColor.set(color, path);
@@ -38,6 +48,30 @@ export const livePaintVector: VectorLayer = {
         trace: (to) => tracePath(to, path, px),
         fill: { type: 'color', color },
         fillRule: 'nonzero',
+      });
+    }
+    // Each across its own box, whose middle its fill is laid around.
+    for (const { path, mark } of filled) {
+      const bounds = pathExtent(path);
+      const [dx, dy] = [
+        (bounds.x + bounds.width / 2) * short,
+        (bounds.y + bounds.height / 2) * short,
+      ];
+      marks.push({
+        trace: (to) =>
+          tracePath(to, path, (point) => {
+            const at = px(point);
+            return { x: at.x - dx, y: at.y - dy };
+          }),
+        fill: faceFill(
+          mark,
+          bounds.width * short,
+          bounds.height * short,
+          short,
+          art,
+        ),
+        fillRule: 'nonzero',
+        mix: { opacity: 1, blend: 'source-over', dx, dy },
       });
     }
     const strokes = strokedEdges(

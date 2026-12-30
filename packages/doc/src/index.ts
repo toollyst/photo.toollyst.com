@@ -1093,6 +1093,7 @@ export {
 } from './live-mask';
 export {
   expandLivePaint,
+  type FacePaint,
   isLivePaintStep,
   LIVE_PAINT_TOOL,
   livePaintLines,

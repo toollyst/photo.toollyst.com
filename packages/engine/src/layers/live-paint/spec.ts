@@ -1,9 +1,21 @@
 import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { MAX_LIVE_PAINT_GAP } from '../../core/live-paint';
 import type { Subpath } from '../../core/vector-path';
-import { prop } from '../../schema';
+import { keptFill, prop } from '../../schema';
 import { defineLayer } from '../define';
+import { shape } from '../shape/spec';
 import { livePaintVector } from './vector';
+
+/** A shape's fill values, all but the color, which a face keeps by itself. */
+const FACE_FILLS = Object.fromEntries(
+  Object.entries(shape.props).filter(
+    ([key]) => key.startsWith('fill') && key !== 'fill',
+  ),
+);
+
+/** What of a shape's values a face is filled with (`LivePaintMark.fill`); null for a plain color. */
+export const faceFillOf = (values: Record<string, unknown>) =>
+  keptFill(FACE_FILLS, values);
 
 /** A circle in 0–1 of the box: four curves. */
 function circle(cx: number, cy: number, rx: number, ry: number): Subpath {
@@ -70,7 +82,8 @@ export const livePaint = defineLayer({
     }),
     fills: prop.paints({
       label: 'Face colors',
-      hint: 'Each fills the face its point is in.',
+      hint: 'Each fills the face its point is in: with its color, or a gradient or a pattern (`fill`: a shape’s fill values, across the face’s own box; its color is then the first).',
+      fills: FACE_FILLS,
       default: [
         { x: 0.15, y: 0.5, color: '#f59e0b' },
         { x: 0.5, y: 0.5, color: '#ef4444' },

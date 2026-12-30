@@ -454,6 +454,7 @@ export {
 export {
   edgeAt,
   faceAt,
+  faceMarks,
   LIVE_PAINT_GAPS,
   type LivePaintEdge,
   type LivePaintFace,
@@ -1096,6 +1097,7 @@ export {
   livePaintDrawing,
   livePaintLayout,
 } from './layers/live-paint/graph';
+export { faceFillOf } from './layers/live-paint/spec';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
 export {

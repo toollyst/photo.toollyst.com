@@ -22,6 +22,7 @@ import {
   EFFECT_FIELDS,
   type EffectField,
   fieldSpec,
+  getLayerSpec,
   LINE_CAPS,
   LINE_JOINS,
   LIQUIFY_MODES,
@@ -71,6 +72,28 @@ const Keys = z.array(
 );
 
 /** A track's keyframes, by channel. */
+/** A Live Paint face's gradient or pattern: a shape's fill values, checked as they are, named in a few words. */
+export const FaceFillInput = z
+  .record(z.string(), z.unknown())
+  .superRefine((fill, context) => {
+    const props = getLayerSpec('shape')?.props ?? {};
+    const known = z.strictObject(
+      Object.fromEntries(
+        Object.entries(props).flatMap(([key, spec]) => {
+          const input =
+            key.startsWith('fill') && key !== 'fill' ? propInput(spec) : null;
+          return input ? [[key, input.optional()]] : [];
+        }),
+      ),
+    );
+    for (const { message, path } of known.safeParse(fill).error?.issues ?? []) {
+      context.addIssue({ code: 'custom', message, path });
+    }
+  })
+  .describe(
+    'A gradient or a pattern in place of the plain color, from it, across the face’s box: a shape’s fill values (help("layer:shape")), such as { fillStyle: "gradient", fillEnd, fillAngle } or { fillStyle: "pattern", fillPattern }.',
+  );
+
 export const TrackKeysInput = z.object({
   x: Keys.nullable().describe('Moved across, 0–1 of the picture.'),
   y: Keys.nullable().describe('Moved down, 0–1 of the picture.'),
@@ -1394,7 +1417,9 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                     .optional()
                     .describe('% of the shorter side; 0 hides it.'),
                 }
-              : {}),
+              : spec.fills
+                ? { fill: FaceFillInput.optional() }
+                : {}),
           }),
         )
         .describe(

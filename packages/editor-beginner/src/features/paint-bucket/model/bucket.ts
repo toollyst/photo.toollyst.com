@@ -1,4 +1,5 @@
 import { msg } from '@photo/editor';
+import { getLayerSpec } from '@photo/engine';
 import { EraserIcon, PaintBucketIcon, SplineIcon } from 'lucide-react';
 import { create } from 'zustand';
 
@@ -10,10 +11,22 @@ export const BUCKET = 'paint-bucket';
 /** What a press paints: the space lines close off, the line between two crossings, or it takes that paint away. */
 export type BucketWay = 'space' | 'line' | 'clear';
 
+/** `LivePaintMark.fill`: a fill's style and what that uses, but for its color. */
+export type Fill = Record<string, unknown>;
+
+/** A shape's fill as it starts: what a poured one is until it is set. */
+export const FILL_DEFAULTS: Fill = Object.fromEntries(
+  Object.entries(getLayerSpec('shape')?.props ?? {}).flatMap(([key, spec]) =>
+    key.startsWith('fill') ? [[key, spec.default]] : [],
+  ),
+);
+
 type Bucket = {
   way: BucketWay;
   /** #rrggbb; null: none picked yet, the photo's own first. */
   color: string | null;
+  /** What it pours that is more than that color: a gradient or a pattern, as a shape's fill values. */
+  fill: Fill | null;
   /** How wide a line is painted, in % of the photo's shorter side. */
   width: number;
   /** The gap closed on lines not painted yet, in % of the shorter side. */
@@ -25,6 +38,7 @@ type Bucket = {
 export const useBucket = create<Bucket>(() => ({
   way: 'space',
   color: null,
+  fill: null,
   width: 0.5,
   gap: 0.5,
   keep: null,
