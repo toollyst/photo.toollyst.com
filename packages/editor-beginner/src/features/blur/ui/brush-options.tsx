@@ -3,8 +3,7 @@
 import type { Step } from '@photo/doc';
 import { setBrush, useBrush, usePhotoStore, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
-import { Slider } from '@photo/ui/components/slider';
-import { HelpTip } from '@photo/ui-fields';
+import { HelpTip, ValueSlider } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
 
 import { BLUR_BRUSH, placedBlur } from '../../../shared/model/blur';
@@ -57,7 +56,7 @@ function Softness({ id }: { id: string }) {
       <span id={id} className="text-(length:--text-ui) whitespace-nowrap">
         {t('Soft edge')}
       </span>
-      <Slider
+      <ValueSlider
         aria-labelledby={id}
         min={0}
         max={100}

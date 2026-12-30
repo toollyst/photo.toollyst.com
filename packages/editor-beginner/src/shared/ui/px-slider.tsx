@@ -10,8 +10,7 @@ import {
   useT,
   type Without,
 } from '@photo/editor';
-import { Slider } from '@photo/ui/components/slider';
-import { NumberInput } from '@photo/ui-fields';
+import { NumberInput, ValueSlider } from '@photo/ui-fields';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 
 import { useSteady } from '../lib/use-steady';
@@ -188,7 +187,7 @@ function Line({
       >
         {name}
       </label>
-      <Slider
+      <ValueSlider
         aria-label={name}
         disabled={disabled}
         min={both ? -PLACES : 0}

@@ -25,8 +25,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@photo/ui/components/popover';
-import { Slider } from '@photo/ui/components/slider';
-import { IconButton, inputClass } from '@photo/ui-fields';
+import { IconButton, inputClass, ValueSlider } from '@photo/ui-fields';
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -237,7 +236,7 @@ function Size({ height }: { height: number }) {
   return (
     // As wide as this, whatever room there is.
     <div className="w-24 shrink-0 px-1 max-md:hidden">
-      <Slider
+      <ValueSlider
         aria-label={t('Photo size')}
         min={0}
         max={STEPS}

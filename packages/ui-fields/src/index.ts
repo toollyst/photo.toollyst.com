@@ -4,3 +4,4 @@
 export { HelpTip } from './help-tip';
 export { IconButton } from './icon-button';
 export { inputClass, NumberInput } from './number-input';
+export { ValueSlider } from './value-slider';

@@ -1,7 +1,7 @@
 'use client';
 
 import { BRUSH_SIZE, cn, setBrush, useBrush, useT } from '@photo/editor';
-import { Slider } from '@photo/ui/components/slider';
+import { ValueSlider } from '@photo/ui-fields';
 import { type ReactNode, useId } from 'react';
 
 /** The size of a tool's brush: its own, whatever the others' are. `sized`: with its number. */
@@ -26,7 +26,7 @@ export function BrushSlider({
     </span>
   );
   const slider = (
-    <Slider
+    <ValueSlider
       id={id}
       aria-labelledby={nameId}
       min={BRUSH_SIZE.min}

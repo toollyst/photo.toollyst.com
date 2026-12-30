@@ -96,12 +96,14 @@ export function SheetRow({
   icon,
   label,
   destructive,
+  disabled,
   pressed,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
   destructive?: boolean;
+  disabled?: boolean;
   /** Something on or off. */
   pressed?: boolean;
   onClick: () => void;
@@ -110,6 +112,7 @@ export function SheetRow({
     <Button
       variant="ghost"
       aria-pressed={pressed}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
         'h-12 w-full justify-start gap-3 rounded-(--radius-sheet-row) px-3 text-sm font-normal whitespace-nowrap',
@@ -206,12 +209,13 @@ export function LayerSheetRows({
       />
       {layerCommands(photo, ids)
         .flat()
-        .map(({ id, label, icon: Icon, destructive, run }) => (
+        .map(({ id, label, icon: Icon, destructive, why, run }) => (
           <SheetRow
             key={id}
             icon={<Icon />}
             label={t(label)}
             destructive={destructive}
+            disabled={!!why}
             onClick={() => {
               onDone?.();
               run();
@@ -303,6 +307,7 @@ export function LayerMenuItems({
     key,
     shown,
     destructive,
+    why,
     run,
   }: LayerCommand) => {
     const said = key ? keyOf(key) : shown && formatKey(shown);
@@ -311,6 +316,7 @@ export function LayerMenuItems({
         key={id}
         data-command={id}
         variant={destructive ? 'destructive' : 'default'}
+        disabled={!!why}
         onClick={run}
       >
         <Icon />

@@ -8,9 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@photo/ui/components/select';
-import { Slider } from '@photo/ui/components/slider';
 import { Switch } from '@photo/ui/components/switch';
-import { NumberInput } from '@photo/ui-fields';
+import { NumberInput, ValueSlider } from '@photo/ui-fields';
 import { type ReactNode, useId } from 'react';
 
 import { useT } from '../i18n';
@@ -149,7 +148,7 @@ export function SliderRow({
       <Label className="w-22 shrink-0 text-(length:--text-ui) font-normal whitespace-nowrap">
         {label}
       </Label>
-      <Slider
+      <ValueSlider
         aria-label={label}
         min={min}
         max={max}

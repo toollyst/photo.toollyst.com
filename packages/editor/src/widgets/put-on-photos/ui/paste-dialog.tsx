@@ -4,10 +4,9 @@ import { PRESET_PARTS, type SyncPart } from '@photo/doc';
 import { Button } from '@photo/ui/components/button';
 import { Checkbox } from '@photo/ui/components/checkbox';
 import { Label } from '@photo/ui/components/label';
-import { Slider } from '@photo/ui/components/slider';
 import { Spinner } from '@photo/ui/components/spinner';
 import { Switch } from '@photo/ui/components/switch';
-import { NumberInput } from '@photo/ui-fields';
+import { NumberInput, ValueSlider } from '@photo/ui-fields';
 import { useEffect, useId, useMemo, useState } from 'react';
 
 import { useT } from '../../../shared/i18n';
@@ -277,7 +276,7 @@ function PasteScreen({ asked }: { asked: readonly string[] }) {
         <div className="flex flex-col gap-2">
           <Label className="font-normal whitespace-nowrap">{t('Amount')}</Label>
           <div className="flex items-center gap-3">
-            <Slider
+            <ValueSlider
               aria-label={t('Amount')}
               min={0}
               max={200}

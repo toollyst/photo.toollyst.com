@@ -25,6 +25,11 @@ let making: Drag | null = null;
 export const dragOn = (photoId: string): Drag | null =>
   making?.photoId === photoId ? making : null;
 
+/** The edits from here on are the drag's (`null`: no drag's), for one whose changes come from handlers that aren't its own. */
+export const setDragOn = (drag: Drag | null) => {
+  making = drag;
+};
+
 /** Makes a change as part of a drag: the edits in it are the drag's. */
 export function inDrag(drag: Drag, change: () => void) {
   const before = making;

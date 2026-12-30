@@ -2,7 +2,7 @@
 
 import type { Step } from '@photo/doc';
 import { usePhotoStore, useT } from '@photo/editor';
-import { Slider } from '@photo/ui/components/slider';
+import { ValueSlider } from '@photo/ui-fields';
 import {
   CircleIcon,
   LayersIcon,
@@ -71,7 +71,7 @@ function PinTools({ photoId, step }: { photoId: string; step: Step }) {
   const { index, blur, setBlur, remove } = usePin(photoId, step);
   return (
     <>
-      <Slider
+      <ValueSlider
         aria-label={t('Pin blur')}
         min={0}
         max={100}

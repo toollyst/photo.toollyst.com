@@ -15,8 +15,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
-import { Slider } from '@photo/ui/components/slider';
-import { HelpTip } from '@photo/ui-fields';
+import { HelpTip, ValueSlider } from '@photo/ui-fields';
 import {
   BrushIcon,
   ChevronDownIcon,
@@ -127,7 +126,7 @@ function Softness() {
       <span id={id} className="text-(length:--text-ui) whitespace-nowrap">
         {t('Soft edge')}
       </span>
-      <Slider
+      <ValueSlider
         aria-labelledby={id}
         min={0}
         max={100}

@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@photo/ui/components/dialog';
-import { Slider } from '@photo/ui/components/slider';
+import { ValueSlider } from '@photo/ui-fields';
 import { useMemo, useState } from 'react';
 
 import {
@@ -85,7 +85,7 @@ function ByTime({ ids }: { ids: readonly string[] }) {
           <span>{t('At most this long apart')}</span>
           <span className="tabular-nums">{words}</span>
         </div>
-        <Slider
+        <ValueSlider
           aria-label={t('At most this long apart')}
           min={0}
           max={GAPS.length - 1}

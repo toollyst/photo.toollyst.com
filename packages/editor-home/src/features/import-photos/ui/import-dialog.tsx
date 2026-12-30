@@ -30,8 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@photo/ui/components/select';
-import { Slider } from '@photo/ui/components/slider';
 import { Switch } from '@photo/ui/components/switch';
+import { ValueSlider } from '@photo/ui-fields';
 import {
   useCallback,
   useEffect,
@@ -308,7 +308,7 @@ function ImportScreen({ files }: { files: readonly File[] }) {
                 preset === NONE && 'invisible max-sm:hidden',
               )}
             >
-              <Slider
+              <ValueSlider
                 aria-label={t('Amount')}
                 min={0}
                 max={200}

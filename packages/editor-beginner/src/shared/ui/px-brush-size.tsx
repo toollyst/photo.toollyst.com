@@ -2,7 +2,7 @@
 
 import { useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
-import { Slider } from '@photo/ui/components/slider';
+import { ValueSlider } from '@photo/ui-fields';
 import { useId, useLayoutEffect, useRef } from 'react';
 
 import {
@@ -59,7 +59,7 @@ export function BrushSizeRow({ frame, tool }: { frame: Size; tool: string }) {
   });
   return (
     <div ref={root} className="flex min-w-20 flex-1 items-center gap-2 px-1">
-      <Slider
+      <ValueSlider
         aria-label={t('Brush size')}
         min={0}
         max={PLACES}

@@ -53,6 +53,7 @@ export {
   failureSaid,
   follow,
   followingProgress,
+  followSlider,
   forgetAssets,
   frameSettled,
   freeWhereItWas,

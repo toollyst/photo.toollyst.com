@@ -11,8 +11,8 @@ import {
   useT,
 } from '@photo/editor';
 import type { FaceReading } from '@photo/engine';
-import { Slider } from '@photo/ui/components/slider';
 import { Spinner } from '@photo/ui/components/spinner';
+import { ValueSlider } from '@photo/ui-fields';
 import { useLayoutEffect, useRef } from 'react';
 
 import { FACE_SPANS, likeLook, useLookLikes } from '../../../shared/model/look';
@@ -148,7 +148,7 @@ export function LookFaces({ looks, id }: { looks: PhotoLooks; id: string }) {
           {t('Faces')}
         </h3>
         <div className="w-24 px-1">
-          <Slider
+          <ValueSlider
             aria-label={t('How close')}
             min={0}
             max={STEPS}

@@ -34,13 +34,12 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from '@photo/ui/components/native-select';
-import { Slider } from '@photo/ui/components/slider';
 import { Switch } from '@photo/ui/components/switch';
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
-import { HelpTip, NumberInput } from '@photo/ui-fields';
+import { HelpTip, NumberInput, ValueSlider } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { msg, useT } from '../../../shared/i18n';
@@ -103,7 +102,7 @@ function NumberSlider({
   const max = spec.sliderMax ?? spec.max;
   const fill = track ? {} : fromZero(value, min, max);
   return (
-    <Slider
+    <ValueSlider
       aria-label={t(spec.label)}
       // One value in an array: the slider draws a thumb per value. A typed
       // value past the slider's ends keeps it at the end.

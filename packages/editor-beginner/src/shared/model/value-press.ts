@@ -1,3 +1,4 @@
+import { followSlider } from '@photo/editor';
 import { create } from 'zustand';
 
 /**
@@ -35,6 +36,7 @@ export function pressedValue(event: {
     event.target.closest('[data-slot="slider"]');
   if (!slider) return;
   const { pointerId } = event;
+  followSlider(pointerId);
   useValuePress.setState({
     on: slider.closest('[data-moves-reach]') ? 'reach' : 'other',
   });

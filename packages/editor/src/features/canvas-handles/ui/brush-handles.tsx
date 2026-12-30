@@ -1,11 +1,11 @@
 'use client';
 
 import type { Size, Stroke } from '@photo/engine';
-import { Slider } from '@photo/ui/components/slider';
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { ValueSlider } from '@photo/ui-fields';
 import { BrushIcon, EraserIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
@@ -259,7 +259,7 @@ export function BrushHandles({
               {t('Erase')}
             </ToggleGroupItem>
           </ToggleGroup>
-          <Slider
+          <ValueSlider
             aria-label={t('Brush size')}
             title={
               keys.smaller && keys.larger

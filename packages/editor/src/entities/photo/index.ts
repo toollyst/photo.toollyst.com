@@ -36,6 +36,7 @@ export {
   withPage,
 } from './lib/finished';
 export { follow } from './lib/follow';
+export { followSlider } from './lib/follow-slider';
 export {
   cropGroundOf,
   frameSettled,

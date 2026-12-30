@@ -8,7 +8,7 @@ import {
   slideshowLength,
 } from '@photo/doc';
 import { Button } from '@photo/ui/components/button';
-import { Slider } from '@photo/ui/components/slider';
+import { ValueSlider } from '@photo/ui-fields';
 import { MaximizeIcon, PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -269,7 +269,7 @@ export function SlideshowView({
         >
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </Button>
-        <Slider
+        <ValueSlider
           aria-label={t('Moment')}
           min={0}
           max={Math.max(0.1, whole)}
