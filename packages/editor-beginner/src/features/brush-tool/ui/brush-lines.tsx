@@ -104,7 +104,7 @@ function ChoiceLine({
       >
         <SelectTrigger
           aria-label={name}
-          className="h-8 w-40 min-w-0 shrink pointer-coarse:h-11"
+          className="h-8! w-40 min-w-0 shrink pointer-coarse:h-11!"
         >
           <SelectValue />
         </SelectTrigger>

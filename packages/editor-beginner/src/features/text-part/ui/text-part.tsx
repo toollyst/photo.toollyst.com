@@ -267,7 +267,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
             <SelectTrigger
               size="sm"
               aria-label={t('Weight')}
-              className="w-full pointer-coarse:h-11"
+              className="w-full pointer-coarse:h-11!"
             >
               <SelectValue>
                 {() =>

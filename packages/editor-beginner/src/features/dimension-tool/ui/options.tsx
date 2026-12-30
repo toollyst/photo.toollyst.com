@@ -99,7 +99,7 @@ function TrueLength({ photo, step }: { photo: Photo; step: Step }) {
       >
         <SelectTrigger
           aria-label={t('Units')}
-          className="w-17 shrink-0 pointer-coarse:h-11"
+          className="w-17 shrink-0 pointer-coarse:h-11!"
         >
           <SelectValue />
         </SelectTrigger>
