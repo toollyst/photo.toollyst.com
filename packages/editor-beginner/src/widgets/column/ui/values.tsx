@@ -431,7 +431,7 @@ export function Values({
         // sheet on a phone is as tall as its options.
         !tool && '[container-type:size]',
         // What stays on top in it is under the column's own edge.
-        'isolate min-h-0 flex-1 scroll-pt-(--over) overflow-y-auto px-4 pt-1 pr-2 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
+        'finger-tall isolate min-h-0 flex-1 scroll-pt-(--over) overflow-y-auto px-4 pt-1 pr-2 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
         className,
       )}
     >

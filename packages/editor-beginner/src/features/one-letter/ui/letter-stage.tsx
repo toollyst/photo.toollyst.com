@@ -34,7 +34,7 @@ import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
 const OVER = 26;
 const HAIR = 'fill-none [vector-effect:non-scaling-stroke]';
 const KNOB =
-  'absolute size-3 -translate-1/2 touch-none rounded-full border-2 border-white bg-brand shadow-float outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2.5 pointer-coarse:after:-inset-4';
+  'absolute size-3 -translate-1/2 touch-none rounded-full border-2 border-white bg-brand shadow-float outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2.5 pointer-coarse:after:-inset-4.5';
 
 const closed = (points: readonly XY[]) =>
   `M${points.map(([x, y]) => `${x} ${y}`).join('L')}Z`;

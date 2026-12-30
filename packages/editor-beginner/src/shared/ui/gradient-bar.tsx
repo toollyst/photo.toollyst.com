@@ -184,7 +184,7 @@ const Bar = memo(function Bar({
             onKeyDown={(event) => onKeyDown(event, index)}
             style={{ left: `${at}%` }}
             className={cn(
-              'absolute inset-y-[-3px] w-4 -translate-x-1/2 touch-none cursor-ew-resize outline-none pointer-coarse:w-11',
+              'absolute inset-y-[-3px] w-4 -translate-x-1/2 touch-none cursor-ew-resize outline-none pointer-coarse:w-11 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px',
               index === picked ? 'z-10' : undefined,
               'group/color',
             )}

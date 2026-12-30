@@ -91,22 +91,21 @@ export function ColorButton({
             title={`${label}: ${said}`}
             disabled={disabled}
             className={cn(
-              'relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-xl border outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:size-11',
+              'relative size-8 shrink-0 cursor-pointer rounded-xl border outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:size-11',
               none && 'bg-checkerboard',
               className,
             )}
           >
+            {/* The color ends at the button's corners; the room a press has round it does not. */}
             <span
               aria-hidden="true"
-              className="absolute inset-0"
+              className="absolute inset-0 overflow-hidden rounded-[inherit]"
               style={{ background: value }}
-            />
-            {swatch ? (
-              <span
-                aria-hidden="true"
-                className="absolute right-0 bottom-0 size-3 rounded-tl-md border-t border-l border-foreground/40 bg-background"
-              />
-            ) : null}
+            >
+              {swatch ? (
+                <span className="absolute right-0 bottom-0 size-3 rounded-tl-md border-t border-l border-foreground/40 bg-background" />
+              ) : null}
+            </span>
           </button>
         }
       />

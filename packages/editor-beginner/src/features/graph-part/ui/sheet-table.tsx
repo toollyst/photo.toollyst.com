@@ -431,7 +431,7 @@ export function SheetTable({
                       putSeriesColor(photoId, stepId, column / per, color)
                     }
                     // A finger's dot is small, what it takes a press on is not.
-                    className="relative ml-1.5 size-4 shrink-0 rounded-full after:absolute after:-inset-2 pointer-coarse:size-6 pointer-coarse:after:-inset-2.5"
+                    className="relative ml-1.5 size-4 shrink-0 rounded-full after:absolute after:-inset-2 pointer-coarse:size-6 pointer-coarse:after:-inset-2.75"
                   />
                 ) : null}
                 {cell({ row: -1, column }, 'pl-1.5')}

@@ -141,6 +141,35 @@ export const cutValues = (panel: Locator) =>
     return out;
   });
 
+/** What a finger can't be sure to press (44 px high), and handles of sliders with no name. */
+export const hardToPress = (panel: Locator) =>
+  panel.evaluate((root) => {
+    const out: string[] = [];
+    for (const each of root.querySelectorAll('input[type="range"]')) {
+      const by = each.getAttribute('aria-labelledby');
+      if (!each.getAttribute('aria-label') && !by)
+        out.push('a slider has no name');
+    }
+    if (!window.matchMedia('(pointer: coarse)').matches) return out;
+    for (const el of root.querySelectorAll(
+      'button, select, input, [role="switch"]',
+    )) {
+      if (el.matches('[type="range"], [type="color"], [type="file"]')) continue;
+      if (el.getAttribute('aria-hidden') === 'true') continue;
+      const { width, height } = el.getBoundingClientRect();
+      if (width < 2 || height < 2) continue;
+      // Pressed by its label's room, or by more of its own round it.
+      const after = getComputedStyle(el, '::after');
+      const room =
+        after.content === 'none' ? 0 : Number.parseFloat(after.height);
+      const label = el.closest('label')?.getBoundingClientRect().height ?? 0;
+      if (Math.max(height, room || 0, label) >= 43.5) continue;
+      const name = el.getAttribute('aria-label') ?? el.textContent?.trim();
+      out.push(`${name || el.tagName} is ${Math.round(height)} px high`);
+    }
+    return out;
+  });
+
 /** Every kind of layer, as an agent's help lists them. */
 async function kindsOf(page: Page) {
   const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
@@ -206,6 +235,7 @@ export function everyPanel(where: string) {
             const said = [
               ...(await misplaced(panel)),
               ...(await cutValues(panel)),
+              ...(await hardToPress(panel)),
               ...(await wrappedLabels(page)),
             ];
             problems.push(

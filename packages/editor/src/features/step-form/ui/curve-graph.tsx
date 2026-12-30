@@ -326,7 +326,7 @@ export function CurveGraph({
               drag(event, points, index);
             }}
             className={cn(
-              'absolute size-3.5 -translate-x-1/2 translate-y-1/2 cursor-grab rounded-full border-2 border-foreground bg-background outline-none transition-opacity after:absolute after:-inset-2 after:content-[""] focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing pointer-coarse:after:-inset-4',
+              'absolute size-3.5 -translate-x-1/2 translate-y-1/2 cursor-grab rounded-full border-2 border-foreground bg-background outline-none transition-opacity after:absolute after:-inset-2 after:content-[""] focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing pointer-coarse:after:-inset-4.25',
               active === index && 'bg-foreground',
               active === index && leaving && 'opacity-30',
             )}

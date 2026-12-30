@@ -453,6 +453,34 @@
   background-size: 22px 22px;
 }
 
+/*
+ * What is pressed in a form is 44 px tall under a finger, whoever made the
+ * control: the boxes to type in, the lists, the buttons, a switch's room.
+ */
+@utility finger-tall {
+  @media (pointer: coarse) {
+    & [data-slot='button'],
+    & [data-slot='popover-trigger'][role='combobox'],
+    & [data-slot='toggle-group-item'],
+    & [data-slot='native-select'],
+    &
+      input:not(
+        [type='range'],
+        [type='color'],
+        [type='file'],
+        [type='checkbox'],
+        [type='radio'],
+        [aria-hidden='true']
+      ) {
+      min-height: --spacing(11);
+    }
+    /* Its own box is 12 px in its border. */
+    & [role='switch']::after {
+      inset-block: --spacing(-4);
+    }
+  }
+}
+
 /* A slider that goes both ways from 0: filled from there (`shared/lib/from-zero.ts`). */
 @utility fill-from-zero {
   & [data-slot='slider-range'] {
