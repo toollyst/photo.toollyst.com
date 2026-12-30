@@ -74,6 +74,28 @@ export function cutToWithin(painted: Painted, within: Within) {
   }
 }
 
+/**
+ * A box of a paint layer (straight) made ready for a stroke laid only on
+ * what is painted there (`Stroke.onPaint`), and how it is given back how
+ * much of it is covered: each pixel takes the stroke as one covered whole
+ * does. `full`: covered whole.
+ */
+export function paintedOnly(
+  layer: Uint8ClampedArray | Float32Array,
+  full: 255 | 1,
+): (after: Uint8ClampedArray | Float32Array) => void {
+  const covered = new (
+    layer instanceof Float32Array ? Float32Array : Uint8ClampedArray
+  )(layer.length / 4);
+  for (let i = 0; i < covered.length; i++) {
+    covered[i] = layer[i * 4 + 3];
+    if (covered[i]) layer[i * 4 + 3] = full;
+  }
+  return (after) => {
+    for (let i = 0; i < covered.length; i++) after[i * 4 + 3] = covered[i];
+  };
+}
+
 /** What a stroke made of a box of its layer (`now`, straight), only as much of it as a selection covers there, in place of what `was` there. */
 export function mixWithin(
   now: Uint8ClampedArray | Float32Array,

@@ -966,12 +966,20 @@ const withins = new WeakMap<object, Area | null>();
 /** A stroke made valid with what it was kept inside of, and painted across (`Stroke.within`, `symmetry`). */
 function keptWithin(made: Stroke | null, given: unknown): Stroke | null {
   if (!made) return null;
-  const { within, symmetry } = given as {
+  const { within, symmetry, onPaint } = given as {
     within?: unknown;
     symmetry?: unknown;
+    onPaint?: unknown;
   };
   const across = symmetry ? normalizeSymmetry(symmetry) : null;
-  const stroke = across ? { ...made, symmetry: across } : made;
+  const stroke =
+    across || onPaint === true
+      ? {
+          ...made,
+          ...(across ? { symmetry: across } : {}),
+          ...(onPaint === true ? { onPaint } : {}),
+        }
+      : made;
   if (typeof within !== 'object' || !within) return stroke;
   let area = withins.get(within);
   if (area === undefined) {

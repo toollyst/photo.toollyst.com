@@ -18,6 +18,7 @@ import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
 import {
   cutToWithin,
   mixWithin,
+  paintedOnly,
   strokesWithin,
 } from '../../render/stroke-within';
 import type { LayerRenderer } from '../define';
@@ -85,7 +86,9 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
   const lay = async (given: Stroke, index: number) => {
     // One kept inside a selection is laid by its pixels.
     const stroke =
-      given.within && !given.brush ? { ...given, brush: {} } : given;
+      (given.within || given.onPaint) && !given.brush
+        ? { ...given, brush: {} }
+        : given;
     const within = stroke.within && (await inside(stroke.within));
     if (!stroke.brush && stroke.autoMask === undefined) {
       run.push(stroke);
@@ -109,6 +112,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
       if (!box) return;
       const image = ctx.getImageData(box.x, box.y, box.width, box.height);
       const was = within && image.data.slice();
+      const cover = stroke.onPaint ? paintedOnly(image.data, 255) : null;
       const picked = mixDabs(
         {
           ...box,
@@ -123,6 +127,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
         brush.dirty ? carried : null,
       );
       carried = picked ?? carried;
+      cover?.(image.data);
       if (within && was) mixWithin(image.data, was, within(box));
       ctx.putImageData(image, box.x, box.y);
       return;
@@ -139,6 +144,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
       painted.width,
       painted.height,
     );
+    const cover = stroke.onPaint ? paintedOnly(image.data, 255) : null;
     layStroke(
       image.data,
       painted.width,
@@ -146,6 +152,7 @@ export const renderPaint: LayerRenderer<typeof paint.props> = async (
       brush.blend,
       stroke.erase,
     );
+    cover?.(image.data);
     ctx.putImageData(image, painted.x, painted.y);
   };
   for (const [index, each] of copies.entries()) {

@@ -157,6 +157,12 @@ export type Stroke = {
   /** Paint only: what was selected as it was painted, its own shapes and pixels. Nothing of it is past that. */
   within?: Area;
   /**
+   * Paint only: laid with what is clear on its layer locked (Photoshop's
+   * Lock transparent pixels). It colors what is painted there already, no
+   * more nor less of it covered than before.
+   */
+  onPaint?: boolean;
+  /**
    * Paint only: the brush, as Photoshop's Brush Settings. Left out, a plain
    * round brush draws the stroke as one line.
    */

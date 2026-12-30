@@ -34,6 +34,7 @@ import { drawnSoFar, keepDrawn } from '../../render/stroke-cache';
 import {
   cutToWithin,
   mixWithin,
+  paintedOnly,
   strokesWithin,
 } from '../../render/stroke-within';
 import type { PropsOf } from '../../schema';
@@ -217,7 +218,9 @@ export function paintingFrom(
       for (const given of each) {
         // One kept inside a selection is laid by its pixels.
         const stroke =
-          given.within && !given.brush ? { ...given, brush: {} } : given;
+          (given.within || given.onPaint) && !given.brush
+            ? { ...given, brush: {} }
+            : given;
         const within = stroke.within && (await inside(stroke.within));
         const seed = from.done + at + 1;
         if (!stroke.brush) {
@@ -234,6 +237,7 @@ export function paintingFrom(
           if (!box) continue;
           const layer = await sink.read(box);
           const was = within && layer.slice();
+          const covered = stroke.onPaint ? paintedOnly(layer, 1) : null;
           const picked = mixDabs(
             {
               ...box,
@@ -246,11 +250,17 @@ export function paintingFrom(
             brush.dirty ? carried : null,
           );
           carried = picked ?? carried;
+          covered?.(layer);
           if (within && was) mixWithin(layer, was, within(box));
           sink.write(box, layer);
           continue;
         }
-        if (!within && stroke.autoMask === undefined && dabsAlone(brush)) {
+        if (
+          !within &&
+          !stroke.onPaint &&
+          stroke.autoMask === undefined &&
+          dabsAlone(brush)
+        ) {
           sink.stroke(stroke, seed);
           continue;
         }
@@ -260,7 +270,17 @@ export function paintingFrom(
           weighPainted(painted, stroke, width, height, await seen());
         }
         if (within) cutToWithin(painted, within);
+        if (!stroke.onPaint) {
+          sink.painted(painted, brush.blend ?? 'normal', stroke.erase);
+          continue;
+        }
+        const layer = await sink.read(painted);
+        const covered = paintedOnly(layer, 1);
+        sink.write(painted, layer);
         sink.painted(painted, brush.blend ?? 'normal', stroke.erase);
+        const laid = await sink.read(painted);
+        covered(laid);
+        sink.write(painted, laid);
       }
     }
     return { done: props.strokes.length, carried };

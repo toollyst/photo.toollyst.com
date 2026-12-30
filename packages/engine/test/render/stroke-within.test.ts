@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/render/area', () => ({}));
 vi.mock('../../src/render/stroke-canvas', () => ({}));
 
-import { cutToWithin, mixWithin } from '../../src/render/stroke-within';
+import { layStroke } from '../../src/brush/paint';
+import {
+  cutToWithin,
+  mixWithin,
+  paintedOnly,
+} from '../../src/render/stroke-within';
 
 describe('paint kept inside a selection', () => {
   it('goes as far as that covers', () => {
@@ -37,5 +42,33 @@ describe('paint kept inside a selection', () => {
     expect([...now.slice(4, 8)]).toEqual([0, 0, 255, 255]);
     expect([...now.slice(8, 12)]).toEqual([255, 0, 0, 200]);
     expect([...now.slice(12)]).toEqual([51, 0, 204, 255]);
+  });
+});
+
+describe('paint where what is clear is locked', () => {
+  it('colors what is painted, each pixel covered as much as before', () => {
+    // Bare, half painted blue, painted blue.
+    const layer = new Uint8ClampedArray([
+      0, 0, 0, 0, 0, 0, 255, 128, 0, 0, 255, 255,
+    ]);
+    const back = paintedOnly(layer, 255);
+    // Red, half of it.
+    const data = new Float32Array(12);
+    for (let i = 0; i < 3; i++) data.set([0.5, 0, 0, 0.5], i * 4);
+    layStroke(
+      layer,
+      3,
+      { x: 0, y: 0, width: 3, height: 1, data },
+      'normal',
+      false,
+    );
+    back(layer);
+    expect([layer[3], layer[7], layer[11]]).toEqual([0, 128, 255]);
+    for (const at of [4, 8]) {
+      expect(layer[at]).toBeGreaterThan(126);
+      expect(layer[at]).toBeLessThan(129);
+      expect(layer[at + 2]).toBeGreaterThan(126);
+      expect(layer[at + 2]).toBeLessThan(129);
+    }
   });
 });
