@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { type WidthPoint, widthAt } from '../../src/core/variable-stroke';
+import { strokeBands } from '../../src/core/stroke-gradient';
+import {
+  variableStroke,
+  type WidthPoint,
+  widthAt,
+  widthShare,
+} from '../../src/core/variable-stroke';
 import type { PathData } from '../../src/core/vector-path';
 import {
   edgePlaces,
@@ -151,5 +157,81 @@ describe('changing a line’s width by hand', () => {
     expect(one).toHaveLength(3);
     expect(one[0].y).toBeCloseTo(0);
     expect(Math.abs(one[2].y - other[2].y)).toBeCloseTo(20);
+  });
+});
+
+describe('one side of a line alone', () => {
+  const LINE: PathData = [
+    {
+      closed: false,
+      points: [
+        { x: 0, y: 50 },
+        { x: 200, y: 50 },
+      ],
+    },
+  ];
+  const lines = linesOf(LINE);
+  const places = edgePlaces(lines, 2);
+  /** Its edge on each side, how far from the line all along it. */
+  const edges = (points: readonly WidthPoint[]) =>
+    widthEdges(places, 10, points).map((edge) =>
+      edge.map(({ y }) => Math.round((y - 50) * 1e6) / 1e6),
+    );
+  const start = [
+    { at: 20, width: 100 },
+    { at: 50, width: 160 },
+    { at: 80, width: 40 },
+  ];
+
+  it('is made wider, and the other’s edge stays where it is all along', () => {
+    const [one, other] = edges(start);
+    for (const change of [{ one: 200 }, { one: 0 }]) {
+      const [nowOne, nowOther] = edges(withWidthAt(start, 1, change));
+      expect(nowOther).toEqual(other);
+      expect(nowOne).not.toEqual(one);
+    }
+    const [nowOne, nowOther] = edges(withWidthAt(start, 1, { other: 150 }));
+    expect(nowOne).toEqual(one);
+    expect(nowOther).not.toEqual(other);
+  });
+
+  it('keeps its share as both are made wider, and is said no more once they are the same', () => {
+    const [, leans] = withWidthAt(start, 1, { one: 40 });
+    expect(leans).toEqual({ at: 50, width: 120, one: 40 });
+    const [, wider] = withWidthAt([start[0], leans], 1, { width: 240 });
+    expect(wider).toEqual({ at: 50, width: 240, one: 80 });
+    const [, even] = withWidthAt([start[0], leans], 1, { one: 80 });
+    expect(even).toEqual({ at: 50, width: 160 });
+  });
+
+  it('is what a place put in between has, so nothing moves', () => {
+    const leaning = withWidthAt(start, 1, { one: 200 });
+    const { points } = withWidthPoint(leaning, 80);
+    expect(points).toEqual(leaning);
+    const put = withWidthPoint(leaning, 50.0001, { near: 1 });
+    expect(put.points).toEqual(leaning);
+    const more = withWidthPoint(leaning, 35);
+    const [, added] = more.points;
+    // Half way between 50 and 200, half way along.
+    expect(added.one).toBeCloseTo((50 + 200) / 2, 1);
+  });
+
+  it('is drawn so: the outline of a straight line goes as far as its sides say, its ends too', () => {
+    const points = [{ at: 0, width: 200, one: 150 }];
+    for (const cap of ['butt', 'square', 'round'] as const) {
+      const ys = variableStroke(LINE, 10, widthShare('custom', points), cap)
+        .flatMap((piece) => piece.points)
+        .map(({ y }) => y);
+      expect(Math.max(...ys)).toBeCloseTo(65, 5);
+      expect(Math.min(...ys)).toBeCloseTo(45, 5);
+    }
+    for (const mode of ['along', 'across'] as const) {
+      const ys = strokeBands(LINE, 10, mode, widthShare('custom', points))
+        .flatMap(({ path }) => path)
+        .flatMap((piece) => piece.points)
+        .map(({ y }) => y);
+      expect(Math.max(...ys)).toBeCloseTo(65, 5);
+      expect(Math.min(...ys)).toBeCloseTo(45, 5);
+    }
   });
 });

@@ -22,11 +22,38 @@ export const WIDTH_PROFILES = [
 ] as const;
 export type WidthProfile = (typeof WIDTH_PROFILES)[number];
 
-/** A width point: at a place along the line (%), a share of its width (%). */
-export type WidthPoint = { at: number; width: number };
+/**
+ * A width point: at a place along the line (%), a share of its width (%).
+ * `one`: how much of that is on its one side, the right as it runs on
+ * screen (`WidthSides`); half of it when left out.
+ */
+export type WidthPoint = { at: number; width: number; one?: number };
+
+/** How far the line goes to each side, as shares of its width: to the right as it runs on screen, and to the left. */
+export type WidthSides = readonly [one: number, other: number];
+/** How wide a line is at a place (0–1 along it): a share of its width, as much on either side, or each side's own. */
+export type WidthShare = (t: number) => number | WidthSides;
+
+export const sidesOf = (share: number | WidthSides): WidthSides =>
+  typeof share === 'number' ? [share / 2, share / 2] : share;
 
 /** The widest a width point may make the line: five times as wide. */
 export const MAX_WIDTH_SHARE = 500;
+
+const fine = (value: number) => Math.round(value * 100) / 100;
+
+/** A width point with `one` of it on its one side, said only where that isn't half of it. */
+export function leaning(
+  at: number,
+  width: number,
+  one: number | null,
+): WidthPoint {
+  const part = one === null ? null : fine(Math.min(width, Math.max(0, one)));
+  // To the hundredth a half is rounded to.
+  return part === null || Math.abs(2 * part - width) <= 0.01
+    ? { at, width }
+    : { at, width, one: part };
+}
 
 /**
  * The share of the line's width (1: as set) at `t` (0–1 along it). Width
@@ -73,23 +100,54 @@ export function widthAt(
   }
 }
 
-/** Width points as stored: in range, in order along the line, at most 32. */
+/** Whether any place has more of its width on one side. */
+export const isLeaning = (points: readonly WidthPoint[]) =>
+  points.some(({ one }) => one !== undefined);
+
+const ofOne = (point: WidthPoint) => point.one ?? point.width / 2;
+
+/** The points of one side alone: what each puts there. */
+const oneSide = (points: readonly WidthPoint[]) =>
+  points.map((point) => ({ at: point.at, width: ofOne(point) }));
+
+/**
+ * `widthAt` for every place, each side on its own where the points say so:
+ * one changed on one side leaves the other's edge where it is.
+ */
+export function widthShare(
+  profile: WidthProfile,
+  points: readonly WidthPoint[],
+  closed = false,
+): WidthShare {
+  if (profile !== 'custom' || !isLeaning(points)) {
+    return (t) => widthAt(profile, points, t, closed);
+  }
+  const one = oneSide(points);
+  const other = points.map((point) => ({
+    at: point.at,
+    width: point.width - ofOne(point),
+  }));
+  return (t) => [
+    widthAt(profile, one, t, closed),
+    widthAt(profile, other, t, closed),
+  ];
+}
+
+/** Width points as stored: in range, in order along the line. */
 export function normalizeWidthPoints(value: readonly unknown[]): WidthPoint[] {
   return value
     .flatMap((each) => {
-      const { at, width } = (each ?? {}) as Record<string, unknown>;
+      const { at, width, one } = (each ?? {}) as Record<string, unknown>;
       return typeof at === 'number' &&
         typeof width === 'number' &&
         Number.isFinite(at) &&
         Number.isFinite(width)
         ? [
-            {
-              at: Math.round(Math.min(100, Math.max(0, at)) * 100) / 100,
-              width:
-                Math.round(
-                  Math.min(MAX_WIDTH_SHARE, Math.max(0, width)) * 100,
-                ) / 100,
-            },
+            leaning(
+              fine(Math.min(100, Math.max(0, at))),
+              fine(Math.min(MAX_WIDTH_SHARE, Math.max(0, width))),
+              typeof one === 'number' && Number.isFinite(one) ? one : null,
+            ),
           ]
         : [];
     })
@@ -102,7 +160,8 @@ export const isVariableWidth = (
   points: readonly WidthPoint[],
 ) =>
   profile !== 'uniform' &&
-  (profile !== 'custom' || points.some((point) => point.width !== 100));
+  (profile !== 'custom' ||
+    points.some(({ width, one }) => width !== 100 || one !== undefined));
 
 const EPSILON = 1e-6;
 /** Where a turn opens the pieces by less than this many pixels they need no wedge: they meet. */
@@ -152,14 +211,21 @@ function densified({ xs, ys, sums, closed }: Polyline): Polyline {
  * pen's middle. `t` is the place (0–1 along part `part` of the path). A
  * round pen of radius r gives r·(cos, sin); an oval nib its own edge, so
  * the line's width depends on which way it runs (a calligraphic brush).
+ * `side`: which side of the line that is, 0 its one and 1 its other, for a
+ * width that is not the same on both.
  */
-export type Pen = (t: number, angle: number, part: number) => PathXY;
+export type Pen = (
+  t: number,
+  angle: number,
+  part: number,
+  side: 0 | 1,
+) => PathXY;
 
-/** A round pen whose radius is `width × share(t)` / 2. */
+/** A round pen whose radius is what `share(t)` of `width` has on a side. */
 const roundPen =
-  (width: number, share: (t: number) => number): Pen =>
-  (t, angle) => {
-    const h = (width * Math.max(0, share(t))) / 2;
+  (width: number, share: WidthShare): Pen =>
+  (t, angle, _part, side) => {
+    const h = width * Math.max(0, sidesOf(share(t))[side]);
     return { x: h * Math.cos(angle), y: h * Math.sin(angle) };
   };
 
@@ -170,7 +236,7 @@ const roundPen =
 export function variableStroke(
   path: PathData,
   width: number,
-  share: (t: number) => number,
+  share: WidthShare,
   cap: 'butt' | 'round' | 'square' = 'butt',
 ): PathData {
   return penStroke(path, roundPen(width, share), cap);
@@ -201,9 +267,8 @@ export function penStroke(
     const length = sums[sums.length - 1];
     const count = xs.length;
     const ts = sums.map((sum) => sum / length);
-    const rim = (i: number, angle: number) => pen(ts[i], angle, part);
-    const reach = (i: number, angle: number) => {
-      const r = rim(i, angle);
+    const reach = (i: number, angle: number, on: 0 | 1) => {
+      const r = pen(ts[i], angle, part, on);
       return Math.hypot(r.x, r.y);
     };
     const way = (i: number) => {
@@ -216,8 +281,8 @@ export function penStroke(
     // A quarter turn from the way it runs.
     const side = ({ x, y }: PathXY) => ({ x: -y, y: x });
     const angleOf = ({ x, y }: PathXY) => Math.atan2(y, x);
-    const at = (i: number, angle: number) => {
-      const r = rim(i, angle);
+    const at = (i: number, angle: number, on: 0 | 1) => {
+      const r = pen(ts[i], angle, part, on);
       return { x: xs[i] + r.x, y: ys[i] + r.y };
     };
     const turnOf = (before: PathXY, after: PathXY) =>
@@ -230,7 +295,7 @@ export function penStroke(
     const cut = (i: number, before: PathXY, after: PathXY) => {
       const turn = turnOf(before, after);
       const n = angleOf(side(before)) + turn / 2;
-      const far = Math.max(reach(i, n), reach(i, n + Math.PI));
+      const far = Math.max(reach(i, n, 0), reach(i, n + Math.PI, 1));
       return Math.abs(turn) < ARC_STEP && (far * turn * turn) / 8 < MAX_CUT
         ? n
         : null;
@@ -243,9 +308,9 @@ export function penStroke(
     );
     // A step whose two cuts cross would fold over: it is a piece of its own.
     const folds = (i: number, from: number, to: number) =>
-      [0, Math.PI].some((half) => {
-        const a = at(i, from + half);
-        const b = at(i + 1, to + half);
+      ([0, 1] as const).some((on) => {
+        const a = at(i, from + on * Math.PI, on);
+        const b = at(i + 1, to + on * Math.PI, on);
         return (b.x - a.x) * ways[i].x + (b.y - a.y) * ways[i].y <= 0;
       });
     let one: PathXY[] = [];
@@ -260,7 +325,13 @@ export function penStroke(
     ways.forEach((w, i) => {
       const n = angleOf(side(w));
       const [from, to] = [cuts[i] ?? n, cuts[i + 1] ?? n];
-      if (reach(i, from) + reach(i + 1, to) < EPSILON) {
+      const isThick = ([0, 1] as const).some(
+        (on) =>
+          reach(i, from + on * Math.PI, on) +
+            reach(i + 1, to + on * Math.PI, on) >=
+          EPSILON,
+      );
+      if (!isThick) {
         finish();
         smooth.push(true);
         return;
@@ -269,19 +340,19 @@ export function penStroke(
         finish();
         smooth.push(false);
         add([
-          at(i, n),
-          at(i + 1, n),
-          at(i + 1, n + Math.PI),
-          at(i, n + Math.PI),
+          at(i, n, 0),
+          at(i + 1, n, 0),
+          at(i + 1, n + Math.PI, 1),
+          at(i, n + Math.PI, 1),
         ]);
         return;
       }
       if (!one.length) {
-        one.push(at(i, from + Math.PI));
-        other.push(at(i, from));
+        one.push(at(i, from + Math.PI, 1));
+        other.push(at(i, from, 0));
       }
-      one.push(at(i + 1, to + Math.PI));
-      other.push(at(i + 1, to));
+      one.push(at(i + 1, to + Math.PI, 1));
+      other.push(at(i + 1, to, 0));
       smooth.push(true);
       if (cuts[i + 1] === null) finish();
     });
@@ -295,13 +366,14 @@ export function penStroke(
         x: side(before).x * sign,
         y: side(before).y * sign,
       });
-      if (reach(i, from) * Math.abs(turn) < MIN_GAP) return;
-      add([{ x: xs[i], y: ys[i] }, ...rimArc(i, from, turn)]);
+      const on = sign > 0 ? 0 : 1;
+      if (reach(i, from, on) * Math.abs(turn) < MIN_GAP) return;
+      add([{ x: xs[i], y: ys[i] }, ...rimArc(i, from, turn, on)]);
     };
-    const rimArc = (i: number, from: number, turn: number) => {
+    const rimArc = (i: number, from: number, turn: number, on: 0 | 1) => {
       const steps = Math.max(1, Math.ceil(Math.abs(turn) / ARC_STEP));
       return Array.from({ length: steps + 1 }, (_, k) =>
-        at(i, from + (turn * k) / steps),
+        at(i, from + (turn * k) / steps, on),
       );
     };
     // Steps cut across alike meet; any others leave a wedge open between them.
@@ -318,30 +390,40 @@ export function penStroke(
       return;
     }
     // Its ends.
-    const ends: [number, PathXY][] = [
-      [0, { x: -ways[0].x, y: -ways[0].y }],
-      [count - 1, ways[ways.length - 1]],
+    const ends: [number, PathXY, 0 | 1][] = [
+      // Looked back along, its one side is the other.
+      [0, { x: -ways[0].x, y: -ways[0].y }, 1],
+      [count - 1, ways[ways.length - 1], 0],
     ];
-    for (const [i, out] of ends) {
+    for (const [i, out, on] of ends) {
       if (cap === 'butt') continue;
       const n = side(out);
       const back = angleOf({ x: -n.x, y: -n.y });
-      if (cap === 'round') {
-        if (reach(i, back) >= EPSILON) add(rimArc(i, back, Math.PI));
-        continue;
-      }
-      const h = reach(i, angleOf(n));
+      const near = reach(i, back, on ? 0 : 1);
+      const far = reach(i, angleOf(n), on);
+      const h = (near + far) / 2;
       if (h < EPSILON) continue;
-      const off = (by: number) => ({
-        x: xs[i] + n.x * by,
-        y: ys[i] + n.y * by,
+      const off = (by: number, past = 0) => ({
+        x: xs[i] + n.x * by + out.x * past,
+        y: ys[i] + n.y * by + out.y * past,
       });
-      add([
-        off(-h),
-        off(h),
-        { x: xs[i] + n.x * h + out.x * h, y: ys[i] + n.y * h + out.y * h },
-        { x: xs[i] - n.x * h + out.x * h, y: ys[i] - n.y * h + out.y * h },
-      ]);
+      if (cap === 'square') {
+        add([off(-near), off(far), off(far, h), off(-near, h)]);
+      } else if (Math.abs(near - far) < EPSILON) {
+        add(rimArc(i, back, Math.PI, on));
+      } else {
+        // Half a circle from edge to edge: about their middle.
+        const steps = Math.ceil(Math.PI / ARC_STEP);
+        add(
+          Array.from({ length: steps + 1 }, (_, k) => {
+            const turn = (Math.PI * k) / steps;
+            return off(
+              (far - near) / 2 - h * Math.cos(turn),
+              h * Math.sin(turn),
+            );
+          }),
+        );
+      }
     }
   });
   return out;

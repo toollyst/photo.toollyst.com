@@ -12,12 +12,14 @@ import {
 } from '@photo/editor';
 import {
   edgePlaces,
+  isVariableWidth,
   nearestOnLines,
   type OnLine,
   type PathXY,
   placeOnLine,
-  widthAt,
+  sidesOf,
   widthEdges,
+  widthShare,
   withWidthAt,
 } from '@photo/engine';
 import {
@@ -45,6 +47,7 @@ import {
   putWidths,
   usePickedOn,
   useWideLine,
+  useWidthSide,
   type WideLine,
   withPlace,
 } from '../model/widths';
@@ -58,9 +61,11 @@ const OWN_ARROWS =
 /** A width point where it is: on the line, and what pulls it on either side. */
 type Bar = { index: number; on: Omit<OnLine, 'away'>; pulls: [XY, XY] };
 
-/** How wide the line is at a place, in pixels, half of it. */
-const halfAt = ({ width, points, closed }: WideLine, at: number) =>
-  (width * widthAt('custom', points, at / 100, closed)) / 2;
+/** How far the line goes to its one side and to its other at a place, in pixels. */
+const sidesAt = ({ width, points, closed }: WideLine, at: number) => {
+  const [one, other] = sidesOf(widthShare('custom', points, closed)(at / 100));
+  return [width * one, width * other] as const;
+};
 
 const off = ({ x, y }: PathXY, across: number, by: number): XY => ({
   x: x + Math.cos(across) * by,
@@ -73,13 +78,13 @@ function barsOf(line: WideLine, px: number): Bar[] {
     each
       ? line.points.map(({ at }, index) => {
           const on = placeOnLine(each, part, at);
-          const far = halfAt(line, at) + OUT * px;
+          const [one, other] = sidesAt(line, at);
           return {
             index,
             on,
             pulls: [
-              off(on.point, on.across, far),
-              off(on.point, on.across, -far),
+              off(on.point, on.across, one + OUT * px),
+              off(on.point, on.across, -other - OUT * px),
             ],
           };
         })
@@ -113,7 +118,7 @@ function underOf(
   }
   if (best) return { kind: 'point', bar: best.bar, side: best.side };
   const on = nearestOnLines(line.lines, at);
-  return on && on.away <= halfAt(line, on.at) + reach
+  return on && on.away <= Math.max(...sidesAt(line, on.at)) + reach
     ? { kind: 'line', on }
     : null;
 }
@@ -121,7 +126,8 @@ function underOf(
 /**
  * How wide a line is, changed on the photo: pulled away from the line it is
  * wider there, pushed to it thinner, and along the line the place moves. A
- * press on the line puts a place there. Each reaches to the places beside
+ * press on the line puts a place there. With ⌥ held, or as the options
+ * say, only the side it is pulled from changes. Each reaches to the places beside
  * it, or as far as the options say. By key, `,` and `.` go from one to the next, the arrows change the
  * one picked, and ⌫ takes it away.
  */
@@ -193,11 +199,19 @@ export function WidthStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
           way = Math.abs(run) > Math.abs(out) ? 'place' : 'width';
           side ||= Math.sign(out) || 1;
         }
+        const more = (100 * out * side) / whole;
+        const one = start.one ?? start.width / 2;
         const next =
           way === 'width'
-            ? withWidthAt(near.points, index, {
-                width: start.width + (100 * 2 * out * side) / whole,
-              })
+            ? withWidthAt(
+                near.points,
+                index,
+                e.altKey || useWidthSide.getState().alone
+                  ? side > 0
+                    ? { one: one + more }
+                    : { other: start.width - one + more }
+                  : { width: start.width + 2 * more },
+              )
             : withWidthAt(near.points, index, {
                 at: nearestOnLines(line.lines, hand, on.part)?.at ?? start.at,
               });
@@ -224,9 +238,10 @@ export function WidthStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.altKey || isModKey(event) || isTypingTarget(event.target)) return;
+    if (isModKey(event) || isTypingTarget(event.target)) return;
     if (!line) return;
-    const { target, key, shiftKey } = event;
+    const { target, key, shiftKey, altKey } = event;
+    if (altKey && !(key in ARROWS)) return;
     const by = ARROWS[key];
     const step = shiftKey ? 10 : 1;
     if (key === ',' || key === '.') {
@@ -244,7 +259,9 @@ export function WidthStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
     ) {
       return;
     } else {
-      const { at, width } = line.points[picked];
+      const { at, width, one = width / 2 } = line.points[picked];
+      // With ⌥ its one side with ↑ and ↓, its other with → and ←.
+      const more = (by.x || by.y) * step;
       changeWidths(
         photoId,
         ({ points, width: whole }) => ({
@@ -252,13 +269,17 @@ export function WidthStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
             points,
             picked,
             // A pixel of the photo wider or thinner, or a hundredth along.
-            by.y
-              ? { width: width - (by.y * step * 100) / (whole || 1) }
-              : { at: at + by.x * step },
+            altKey
+              ? by.y
+                ? { one: one - (more * 100) / (whole || 1) }
+                : { other: width - one + (more * 100) / (whole || 1) }
+              : by.y
+                ? { width: width - (by.y * step * 100) / (whole || 1) }
+                : { at: at + by.x * step },
           ),
           index: picked,
         }),
-        by.y ? 'wide' : 'along',
+        altKey ? `side ${by.y ? 'one' : 'other'}` : by.y ? 'wide' : 'along',
       );
     }
     event.preventDefault();
@@ -354,7 +375,7 @@ export function takeWidthAway(photoId: string, index: number) {
     photoId,
     ({ points }) => {
       const left = points.filter((_, i) => i !== index);
-      const even = left.every(({ width }) => width === 100);
+      const even = !isVariableWidth('custom', left);
       return {
         points: even ? [] : left,
         index: Math.min(index, left.length - 1),

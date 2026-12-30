@@ -1,7 +1,7 @@
 'use client';
 
-import { useT } from '@photo/editor';
-import { MAX_WIDTH_SHARE, withWidthAt } from '@photo/engine';
+import { msg, useT } from '@photo/editor';
+import { MAX_WIDTH_SHARE, type WidthPoint, withWidthAt } from '@photo/engine';
 import { MinusIcon, Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
 
@@ -15,6 +15,7 @@ import {
   usePickedOn,
   useWideLine,
   useWidthReach,
+  useWidthSide,
 } from '../model/widths';
 import { takeWidthAway } from './width-stage';
 
@@ -49,6 +50,12 @@ export function WidthOptions({ photoId }: { photoId: string }) {
         fromSlider={(at) => Math.max(1, Math.round(at * 100))}
         onChange={(next) => useWidthReach.setState({ reach: next })}
       />
+      <div className="grid grid-cols-1 gap-1.5">
+        <OneSide />
+        <div className="pointer-coarse:hidden">
+          <Says>{t('Hold ⌥ and pull to change that side alone.')}</Says>
+        </div>
+      </div>
       {point ? (
         <>
           <ValueLine
@@ -73,6 +80,31 @@ export function WidthOptions({ photoId }: { photoId: string }) {
               )
             }
           />
+          {SIDES.map(({ side, name }) => (
+            <ValueLine
+              key={side}
+              id={`${id}-${side}`}
+              name={t(name)}
+              unit="px"
+              value={Math.round((whole * sideOf(point)[side]) / 100)}
+              least={0}
+              most={most}
+              toSlider={(px) => px / most}
+              fromSlider={(at) => Math.round(at * most)}
+              onChange={(px) =>
+                changeWidths(
+                  photoId,
+                  ({ points }) => ({
+                    points: withWidthAt(points, picked, {
+                      [side]: (100 * px) / (whole || 1),
+                    }),
+                    index: picked,
+                  }),
+                  side,
+                )
+              }
+            />
+          ))}
           <ValueLine
             id={`${id}-place`}
             name={t('Along the line')}
@@ -100,13 +132,46 @@ export function WidthOptions({ photoId }: { photoId: string }) {
   );
 }
 
+const SIDES = [
+  { side: 'one', name: msg('Right of the line') },
+  { side: 'other', name: msg('Left of the line') },
+] as const;
+
+const sideOf = ({ width, one = width / 2 }: WidthPoint) => ({
+  one,
+  other: width - one,
+});
+
+/** Whether a pull is of the side it is on alone. */
+function OneSide() {
+  const t = useT();
+  const alone = useWidthSide((s) => s.alone);
+  return (
+    <BarChip
+      data-one-side
+      pressed={alone}
+      onClick={() => useWidthSide.setState({ alone: !alone })}
+      className="shrink-0 justify-self-start"
+    >
+      {t('One side only')}
+    </BarChip>
+  );
+}
+
 /** What is done with the places: also a phone's row. */
-export function WidthButtons({ photoId }: { photoId: string }) {
+export function WidthButtons({
+  photoId,
+  phone = false,
+}: {
+  photoId: string;
+  phone?: boolean;
+}) {
   const t = useT();
   const line = useWideLine(photoId);
   const picked = usePickedOn(line);
   return (
     <div className="flex gap-1">
+      {phone ? <OneSide /> : null}
       <BarChip
         disabled={picked < 0}
         onClick={() => takeWidthAway(photoId, picked)}

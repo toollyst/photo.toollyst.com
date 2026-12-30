@@ -16,7 +16,7 @@ export const lineWidthTool: HeldTool = {
   group: 'draw',
   on: 'selected',
   Options: WidthOptions,
-  Row: WidthButtons,
+  Row: ({ photoId }) => <WidthButtons photoId={photoId} phone />,
   RowEnd: OptionsTile,
   Stage: ({ photoId }) => <WidthStage photoId={photoId} />,
 };

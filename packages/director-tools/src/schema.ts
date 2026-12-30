@@ -1213,6 +1213,14 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .min(0)
               .max(MAX_WIDTH_SHARE)
               .describe('Its width there, in % of the width.'),
+            one: z
+              .number()
+              .min(0)
+              .max(MAX_WIDTH_SHARE)
+              .optional()
+              .describe(
+                'How much of `width` is on its right, as the line runs; half of it when left out.',
+              ),
           }),
         )
         .describe(describe(spec, '[] for one width.'));

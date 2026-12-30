@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 
 import { areaStage, type XY } from './area-draw';
-import { call, start } from './engine/agent';
+import { call, colorsAt, start } from './engine/agent';
 import { expect, settle, stubPaper, test, ui } from './fixtures';
 import { undos } from './mask';
+import { share } from './paint-bucket';
 import { drag, paths, penOn, press, spot, undo, withPath } from './pen';
 import { retouched } from './retouch';
 import { apart } from './svg-apart';
@@ -96,6 +97,75 @@ test('a line pulled wider in its middle is one undo, and its SVG is the photo', 
   expect(differ).toBeLessThan(line / 500);
   await undo(page);
   await expect.poll(() => widths(page, id)).toEqual([]);
+});
+
+test('with ⌥ only the side it is pulled from is wider: the other edge is the same to the pixel', async ({
+  page,
+}) => {
+  await penOn(page, null);
+  const id = await withPath(page, LINE);
+  await settle(page);
+  await page.keyboard.press('Shift+T');
+  /** The rows under the line, its lower edge in them, all along it. */
+  const under = share(
+    Array.from({ length: 40 }, (_, i): [number, number][] =>
+      [416, 418, 419, 420, 421, 422, 430].map((y) => [205 + 20 * i, y]),
+    ).flat(),
+  );
+  const was = await colorsAt(page, under);
+  await page.keyboard.down('Alt');
+  await drag(page, [
+    [600, 380],
+    [600, 360],
+    [600, 340],
+  ]);
+  await page.keyboard.up('Alt');
+  // Its upper side goes from 20 px to 60, its lower stays: the right as it runs.
+  await expect
+    .poll(async () => (await valuesOf(page, id)).widthPoints)
+    .toEqual([
+      { at: 25, width: 100 },
+      { at: 50, width: 200, one: 50 },
+      { at: 75, width: 100 },
+    ]);
+  await settle(page);
+  expect(await colorsAt(page, under)).toEqual(was);
+  const [above, past] = await colorsAt(
+    page,
+    share([
+      [600, 344],
+      [600, 336],
+    ]),
+  );
+  expect(above).toEqual([0xcc, 0, 0]);
+  expect(past).not.toEqual(above);
+  const { differ, line } = await apart(page);
+  expect(differ).toBeLessThan(line / 500);
+
+  // By its numbers, and by a pull without the key.
+  await expect(numberOf(page, 'Left of the line')).toHaveValue('60');
+  await numberOf(page, 'Right of the line').fill('0');
+  await numberOf(page, 'Right of the line').press('Enter');
+  await expect
+    .poll(async () => (await valuesOf(page, id)).widthPoints)
+    .toMatchObject([{}, { width: 150, one: 0 }, {}]);
+  await values(page).locator('[data-one-side]').click();
+  await drag(page, [
+    [600, 344],
+    [600, 354],
+    [600, 364],
+  ]);
+  await expect
+    .poll(async () => (await valuesOf(page, id)).widthPoints)
+    .toMatchObject([{}, { width: 100, one: 0 }, {}]);
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect
+    .poll(async () => (await valuesOf(page, id)).widthPoints)
+    .toMatchObject([{}, { width: 100, one: 0 }, {}]);
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect
+    .poll(async () => (await valuesOf(page, id)).widthPoints)
+    .toMatchObject([{}, { width: 102.5, one: 2.5 }, {}]);
 });
 
 test('places are put by a press, moved along the line, taken away, and typed', async ({

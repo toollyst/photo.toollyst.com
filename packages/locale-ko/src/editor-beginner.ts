@@ -1631,6 +1631,11 @@ export const editorBeginner: Messages = {
   Spaces: '칸',
   'Press a space the lines close off, or drag across several, and they are painted.':
     '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다.',
+  'One side only': '한쪽만',
+  'Hold ⌥ and pull to change that side alone.':
+    '⌥를 누르고 당기면 그쪽만 바뀝니다.',
+  'Right of the line': '선의 오른쪽',
+  'Left of the line': '선의 왼쪽',
   Favorites: '자주 쓰는 값',
   'Favorite: {name}': '자주 쓰는 값: {name}',
   'Pick favorite values': '자주 쓰는 값 고르기',

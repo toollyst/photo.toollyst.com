@@ -70,6 +70,11 @@ export function useWideLine(photoId: string): WideLine | null {
 /** How far along the line, %, what a hand does to its width reaches to each side. */
 export const useWidthReach = create<{ reach: number }>(() => ({ reach: 25 }));
 
+/** Whether a pull changes only the side it is on, as with ⌥ held: a finger has no key. */
+export const useWidthSide = create<{ alone: boolean }>(() => ({
+  alone: false,
+}));
+
 /** The line's width points with one at a place, and what holds the line past its reach. */
 export const withPlace = (line: WideLine, at: number, near = 0) =>
   withWidthPoint(line.points, at, {

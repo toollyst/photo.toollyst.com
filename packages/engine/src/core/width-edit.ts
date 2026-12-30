@@ -1,9 +1,12 @@
 import { type Polyline, polylineOf, walkLine } from './path-walk';
 import {
+  isLeaning,
+  leaning,
   MAX_WIDTH_SHARE,
+  sidesOf,
   type WidthPoint,
   type WidthProfile,
-  widthAt,
+  widthShare,
 } from './variable-stroke';
 import type { PathData, PathXY } from './vector-path';
 
@@ -128,13 +131,15 @@ export function withWidthPoint(
 ): { points: WidthPoint[]; index: number } {
   const there = points.findIndex((point) => Math.abs(point.at - at) <= near);
   if (there >= 0) return { points: [...points], index: there };
-  const put = (place: number): WidthPoint => ({
-    at: within(place, 100),
-    width: within(
-      100 * widthAt('custom', points, place / 100, closed),
-      MAX_WIDTH_SHARE,
-    ),
-  });
+  const share = widthShare('custom', points, closed);
+  const put = (place: number): WidthPoint => {
+    const [one, other] = sidesOf(share(place / 100));
+    return leaning(
+      within(place, 100),
+      within(100 * (one + other), MAX_WIDTH_SHARE),
+      isLeaning(points) ? 100 * one : null,
+    );
+  };
   const held = [...points];
   for (const way of reach > 0 ? [-1, 1] : []) {
     const near = held.some((point) => {
@@ -149,22 +154,40 @@ export function withWidthPoint(
   return { points: all, index: all.indexOf(added) };
 }
 
-/** Width points with one of them elsewhere or as wide as said; it stays between those beside it, so none is lost. */
+/**
+ * Width points with one of them elsewhere or as wide as said; it stays
+ * between those beside it, so none is lost. With `width` alone each side
+ * keeps its share of it; with `one` or `other`, that side alone is as wide
+ * as said, and the other's edge stays.
+ */
 export function withWidthAt(
   points: readonly WidthPoint[],
   index: number,
-  change: Partial<WidthPoint>,
+  change: { at?: number; width?: number; one?: number; other?: number },
 ): WidthPoint[] {
   const least = points[index - 1]?.at ?? 0;
   const most = points[index + 1]?.at ?? 100;
-  return points.map((point, i) =>
-    i === index
-      ? {
-          at: fine(Math.min(most, Math.max(least, change.at ?? point.at))),
-          width: within(change.width ?? point.width, MAX_WIDTH_SHARE),
-        }
-      : point,
-  );
+  return points.map((point, i) => {
+    if (i !== index) return point;
+    const at = fine(Math.min(most, Math.max(least, change.at ?? point.at)));
+    const { width } = point;
+    const one = point.one ?? width / 2;
+    if (change.one !== undefined) {
+      const other = width - one;
+      const now = within(change.one, MAX_WIDTH_SHARE - other);
+      return leaning(at, fine(now + other), now);
+    }
+    if (change.other !== undefined) {
+      const now = within(change.other, MAX_WIDTH_SHARE - one);
+      return leaning(at, fine(one + now), one);
+    }
+    const next = within(change.width ?? width, MAX_WIDTH_SHARE);
+    return leaning(
+      at,
+      next,
+      point.one === undefined || !width ? null : (one * next) / width,
+    );
+  });
 }
 
 /** Places about `step` apart along each part, for `widthEdges`: the same however wide it is there. */
@@ -201,15 +224,15 @@ export const widthEdges = (
   { closed, parts }: EdgePlaces,
   width: number,
   points: readonly WidthPoint[],
-): PathXY[][] =>
-  parts.flatMap((places) => {
-    const halves = places.map(
-      ({ t }) => (width * widthAt('custom', points, t, closed)) / 2,
-    );
-    return [1, -1].map((side) =>
-      places.map(({ point, x, y }, i) => ({
-        x: point.x + x * halves[i] * side,
-        y: point.y + y * halves[i] * side,
-      })),
+): PathXY[][] => {
+  const share = widthShare('custom', points, closed);
+  return parts.flatMap((places) => {
+    const sides = places.map(({ t }) => sidesOf(share(t)));
+    return ([0, 1] as const).map((side) =>
+      places.map(({ point, x, y }, i) => {
+        const off = width * sides[i][side] * (side ? -1 : 1);
+        return { x: point.x + x * off, y: point.y + y * off };
+      }),
     );
   });
+};

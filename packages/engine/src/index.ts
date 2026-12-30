@@ -865,13 +865,17 @@ export {
   type Unit,
 } from './core/units';
 export {
+  isLeaning,
   isVariableWidth,
   MAX_WIDTH_SHARE,
+  sidesOf,
   variableStroke,
   WIDTH_PROFILES,
   type WidthPoint,
   type WidthProfile,
+  type WidthShare,
   widthAt,
+  widthShare,
 } from './core/variable-stroke';
 export {
   activeEffects,

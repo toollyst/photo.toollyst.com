@@ -700,7 +700,11 @@ function WidthsControl({ id, value }: { id: string; value: WidthPoint[] }) {
           className="flex items-baseline justify-between gap-2 whitespace-nowrap"
         >
           <span>{point.at}%</span>
-          <span className="text-muted-foreground">{point.width}%</span>
+          <span className="text-muted-foreground">
+            {point.one === undefined
+              ? `${point.width}%`
+              : `${point.one}% + ${Math.round((point.width - point.one) * 100) / 100}%`}
+          </span>
         </li>
       ))}
     </ul>

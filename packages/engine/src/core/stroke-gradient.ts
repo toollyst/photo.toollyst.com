@@ -1,4 +1,5 @@
 import { type Polyline, polylineOf } from './path-walk';
+import { sidesOf, type WidthShare } from './variable-stroke';
 import type { PathData, PathXY, Subpath } from './vector-path';
 
 /*
@@ -103,7 +104,7 @@ export function strokeBands(
   path: PathData,
   width: number,
   mode: 'along' | 'across',
-  share: (t: number) => number = () => 1,
+  share: WidthShare = () => 1,
   cap: 'butt' | 'round' | 'square' = 'butt',
   seam = 0,
 ): StrokeBand[] {
@@ -121,7 +122,10 @@ export function strokeBands(
     const length = sums[sums.length - 1];
     if (length < EPSILON) continue;
     const ts = sums.map((sum) => sum / length);
-    const half = ts.map((t) => (width * Math.max(0, share(t))) / 2);
+    // How far it goes to its one side and to its other, in pixels.
+    const [ones, others] = [0, 1].map((side) =>
+      ts.map((t) => width * Math.max(0, sidesOf(share(t))[side])),
+    );
     const ways = xs.slice(1).map((_, i) => {
       const dx = xs[i + 1] - xs[i];
       const dy = ys[i + 1] - ys[i];
@@ -134,24 +138,29 @@ export function strokeBands(
       x: xs[i] + n.x * by,
       y: ys[i] + n.y * by,
     });
-    // Across: each band from one offset to the other, in pixels `h` being
-    // half the width there, reaching `seam` into the next band.
-    const span = (k: number, h: number) => [
-      ((2 * k) / count - 1) * h,
-      Math.min(h, ((2 * (k + 1)) / count - 1) * h + (k < count - 1 ? seam : 0)),
-    ];
+    // Across: each band from one offset to the other, in pixels, from its
+    // other edge to its one, reaching `seam` into the next band.
+    const span = (k: number, i: number) => {
+      const wide = ones[i] + others[i];
+      const edge = (n: number) => (n / count) * wide - others[i];
+      return [
+        edge(k),
+        Math.min(ones[i], edge(k + 1) + (k < count - 1 ? seam : 0)),
+      ];
+    };
     ways.forEach((w, i) => {
       const n = side(w);
-      if (half[i] + half[i + 1] < EPSILON) return;
+      const thick = ones[i] + others[i] + ones[i + 1] + others[i + 1];
+      if (thick < 2 * EPSILON) return;
       if (mode === 'along') {
         // Each step in the band its middle is in, and the one after: its
         // band covers the seam.
         const middle = (ts[i] + ts[i + 1]) / 2;
         const quad = [
-          off(i, n, -half[i]),
-          off(i + 1, n, -half[i + 1]),
-          off(i + 1, n, half[i + 1]),
-          off(i, n, half[i]),
+          off(i, n, -others[i]),
+          off(i + 1, n, -others[i + 1]),
+          off(i + 1, n, ones[i + 1]),
+          off(i, n, ones[i]),
         ];
         add(bandOf(middle), quad);
         const before = bandOf(ts[i]);
@@ -159,8 +168,8 @@ export function strokeBands(
         return;
       }
       for (let k = 0; k < count; k++) {
-        const [a0, b0] = span(k, half[i]);
-        const [a1, b1] = span(k, half[i + 1]);
+        const [a0, b0] = span(k, i);
+        const [a1, b1] = span(k, i + 1);
         add(k, [
           off(i, n, a0),
           off(i + 1, n, a1),
@@ -175,9 +184,10 @@ export function strokeBands(
         before.x * after.y - before.y * after.x,
         before.x * after.x + before.y * after.y,
       );
-      if (Math.abs(turn) < MIN_TURN || half[i] < EPSILON) return;
       // Turning one way, the other side is the outside.
       const outside = turn > 0 ? -1 : 1;
+      const rim = outside > 0 ? ones[i] : others[i];
+      if (Math.abs(turn) < MIN_TURN || rim < EPSILON) return;
       const from = Math.atan2(
         side(before).y * outside,
         side(before).x * outside,
@@ -192,12 +202,12 @@ export function strokeBands(
           };
         });
       if (mode === 'along') {
-        add(bandOf(ts[i] % 1), [{ x: xs[i], y: ys[i] }, ...arc(half[i])]);
+        add(bandOf(ts[i] % 1), [{ x: xs[i], y: ys[i] }, ...arc(rim)]);
         return;
       }
       for (let k = 0; k < count; k++) {
         // The band's part on the outside, as radii there.
-        const [lo, hi] = span(k, half[i]).map((o) => o * outside);
+        const [lo, hi] = span(k, i).map((o) => o * outside);
         const inner = Math.max(0, Math.min(lo, hi));
         const outer = Math.max(lo, hi);
         if (outer <= 0) continue;
@@ -221,9 +231,10 @@ export function strokeBands(
       [xs.length - 1, ways[ways.length - 1], side(ways[ways.length - 1])],
     ];
     for (const [i, out, n] of ends) {
-      const h = half[i];
+      const h = (ones[i] + others[i]) / 2;
       if (h < EPSILON) continue;
-      const centre = { x: xs[i], y: ys[i] };
+      // Between its edges.
+      const centre = off(i, n, (ones[i] - others[i]) / 2);
       let shape: PathXY[];
       if (cap === 'round') {
         // Half a turn from one edge round past the end to the other.
@@ -239,8 +250,8 @@ export function strokeBands(
         });
       } else {
         shape = [
-          off(i, n, -h),
-          off(i, n, h),
+          off(i, n, -others[i]),
+          off(i, n, ones[i]),
           {
             x: centre.x + n.x * h + out.x * h,
             y: centre.y + n.y * h + out.y * h,
@@ -256,8 +267,8 @@ export function strokeBands(
         continue;
       }
       for (let k = 0; k < count; k++) {
-        const [lo, hi] = span(k, h);
-        const strip = clipStrip(shape, centre, n, lo, hi);
+        const [lo, hi] = span(k, i);
+        const strip = clipStrip(shape, { x: xs[i], y: ys[i] }, n, lo, hi);
         if (strip.length >= 3) add(k, strip);
       }
     }
