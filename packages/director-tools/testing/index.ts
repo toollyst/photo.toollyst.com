@@ -21,14 +21,18 @@ import {
   type DocumentLibrary,
   developPresetAssets,
   type Edit,
+  type Element,
   EXPORT_PRESETS,
   type ExportPreset,
   type ExportSettings,
+  elementFile,
+  elementOf,
   exportSizing,
   exposureOf,
   type FaceBox,
   type FileMetadata,
   type FontFile,
+  followLibrary,
   goneTo,
   type History,
   importSvgLayers,
@@ -37,9 +41,9 @@ import {
   type KeywordEntry,
   layerCanvas,
   levelByLens,
-  libraryAssets,
   libraryEntries,
   libraryPart,
+  libraryUpdates,
   type MetadataPreset,
   measuredInUnits,
   NO_HISTORY,
@@ -57,10 +61,12 @@ import {
   playAction,
   printPages,
   putFaces,
+  readElement,
   recordCommands,
   removeFromLibrary,
   removeKeyword,
   renameKeywordIn,
+  type SharedItems,
   type SlideshowSettings,
   type Snapshot,
   type SyncPart,
@@ -397,7 +403,7 @@ export type MemoryWindow = DocumentDeps &
     /** Photos with no photo at their bottom: an empty canvas. */
     blanks: Set<string>;
     /** The library kept on the device. */
-    library: DocumentLibrary;
+    library: SharedItems;
     /** The files its styles name, by asset id (and a font's name). */
     libraryFiles: Map<string, { blob: Blob; font?: FontFile }>;
     /** The develop presets kept on the device, with the files their settings name. */
@@ -488,6 +494,11 @@ export type MemoryWindow = DocumentDeps &
     /** Develop presets put on works in Recent, by name. */
     presetsOnWorks: { preset: string; workIds: string[]; amount: number }[];
   };
+
+/** The files a library's items name. */
+const filesOf = (items: SharedItems) => [
+  ...new Set(libraryEntries(items).flatMap(({ assets = [] }) => assets)),
+];
 
 export function createMemoryWindow(
   names: string[] = ['beach.jpg'],
@@ -882,7 +893,7 @@ export function createMemoryWindow(
     sharedLibrary: async () => libraryEntries(window.library),
     async sharedLibraryItems(ids) {
       const items = structuredClone(libraryPart(window.library, ids));
-      const kept = libraryAssets(items).flatMap((id) => {
+      const kept = filesOf(items).flatMap((id) => {
         const file = window.libraryFiles.get(id);
         return file ? [[id, file] as const] : [];
       });
@@ -893,7 +904,7 @@ export function createMemoryWindow(
       };
     },
     async keepInSharedLibrary(items, fonts) {
-      const files = libraryAssets(items).map((id) => {
+      const files = filesOf(items).map((id) => {
         const blob = window.libraryFiles.get(id)?.blob ?? window.assets.get(id);
         if (!blob) {
           throw new Error(
@@ -910,6 +921,48 @@ export function createMemoryWindow(
         window.libraryFiles.set(id, { blob, ...(font ? { font } : {}) });
       }
       return saved.ids;
+    },
+    async keepLayers(photoId, ids, name, over) {
+      const photo = window.committed.get(photoId);
+      if (!photo) throw new Error(`No photo ${photoId}.`);
+      const element = elementOf(photo, ids, name, frameOf(photoId));
+      if ('problem' in element) throw new Error(element.problem);
+      const { id: file, text } = elementFile(element);
+      const saved = saveToLibrary(
+        window.library,
+        {
+          elements: [
+            {
+              id: 'new',
+              name,
+              style: { file, assets: [], size: element.size },
+            },
+          ],
+        },
+        over,
+      );
+      window.libraryFiles.set(file, { blob: new Blob([text]) });
+      window.assets.set(file, new Blob([text]));
+      if (saved) window.library = saved.library;
+      return { id: saved?.ids[0] ?? over ?? '', name };
+    },
+    async libraryNews(photoId) {
+      const photo = window.committed.get(photoId);
+      return photo ? libraryUpdates(photo, libraryEntries(window.library)) : [];
+    },
+    async following(photoId, updates) {
+      const elements: Record<string, Element> = {};
+      for (const [id, { blob }] of window.libraryFiles) {
+        const element = readElement(await blob.text());
+        if (element) elements[id] = element;
+      }
+      return (now) =>
+        followLibrary(
+          now,
+          updates,
+          { items: window.library, elements },
+          frameOf(photoId),
+        );
     },
     async removeFromSharedLibrary(ids) {
       const less = removeFromLibrary(window.library, ids);

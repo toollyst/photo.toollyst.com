@@ -789,9 +789,9 @@ const CAPABILITIES: {
     names: ['"record"', '"from_history"', '"play"', 'pixels'],
   },
   {
-    what: 'a library on the device: swatches and styles saved and used in any photo',
+    what: 'a library on the device: layers whole, swatches and styles saved, used in any photo and followed when they are made anew',
     tool: 'libraries',
-    names: ['"save"', '"use"', 'kinds'],
+    names: ['"save"', '"use"', '"follow"', 'kinds', 'layers'],
   },
   {
     what: 'the LUTs kept on the device, found and put on by name',

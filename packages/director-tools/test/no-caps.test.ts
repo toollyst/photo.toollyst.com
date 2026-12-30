@@ -193,6 +193,9 @@ describe('a call past an old most', () => {
         action: 'remove',
         ids: ids(501),
         kinds: null,
+        layers: null,
+        name: null,
+        at: null,
       }),
     ).toEqual([]);
     expect(

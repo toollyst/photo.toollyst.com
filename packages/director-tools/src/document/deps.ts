@@ -24,6 +24,7 @@ import type {
   LensBy,
   LibraryEntry,
   LibraryFiles,
+  LibraryUpdate,
   MetadataPreset,
   PeopleIndex,
   PhotoAction,
@@ -32,6 +33,7 @@ import type {
   PhotoPorts,
   PhotoStack,
   Played,
+  SharedItems,
   SkippedCommand,
   Snapshot,
   Speller,
@@ -487,7 +489,7 @@ export type SharedLibrary = {
   /** Items (these ids; all when null) whole, with the files they name. */
   sharedLibraryItems(
     ids: readonly string[] | null,
-  ): Promise<LibraryFiles & { items: DocumentLibrary }>;
+  ): Promise<LibraryFiles & { items: SharedItems }>;
   /**
    * Keeps items of a photo's library with the files their styles name
    * (`fonts`: what the font files among them are); one by a name it has
@@ -495,11 +497,29 @@ export type SharedLibrary = {
    * Throws, saying why, keeping none of them, when it can't.
    */
   keepInSharedLibrary(
-    items: DocumentLibrary,
+    items: SharedItems,
     fonts: readonly FontFile[],
   ): Promise<string[] | null>;
   /** Forgets items; whether any were there. Throws, saying why, when it can't. */
   removeFromSharedLibrary(ids: readonly string[]): Promise<boolean>;
+  /**
+   * Layers of the photo as it is (not as proposed) kept whole by `name`, or
+   * in the place of the item `over`; what it is called there. Throws,
+   * saying why, when they can't be.
+   */
+  keepLayers(
+    photoId: string,
+    ids: readonly string[],
+    name: string,
+    over?: string,
+  ): Promise<{ id: string; name: string }>;
+  /** What of the photo came from the library and is made anew there since. */
+  libraryNews(photoId: string): Promise<LibraryUpdate[]>;
+  /** The edit that makes those what the library has now. */
+  following(
+    photoId: string,
+    updates: readonly LibraryUpdate[],
+  ): Promise<(photo: PhotoDocument) => Edit<string[]> | null>;
 };
 
 /** A LUT the person keeps on the device: where its file is, never a copy of it. */

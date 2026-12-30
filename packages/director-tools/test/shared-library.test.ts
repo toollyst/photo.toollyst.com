@@ -18,7 +18,14 @@ const SWATCH = {
   to: null,
 };
 
-const LIBRARY = { photoId: null, ids: null, kinds: null };
+const LIBRARY = {
+  photoId: null,
+  ids: null,
+  kinds: null,
+  layers: null,
+  name: null,
+  at: null,
+};
 
 describe('the library on the device, for agents', () => {
   test('saves a photo’s swatch, uses it in another photo, forgets it', async () => {
@@ -122,5 +129,74 @@ describe('the library on the device, for agents', () => {
       action: 'save',
     });
     expect(refused.result.isError).toBe(true);
+  });
+
+  test('a layer kept whole goes on another photo, and follows it when it is made anew', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const { call } = await connectAgent(window, 'auto');
+    const badge = async (text: string) => {
+      const added = await call('add_layer', {
+        photoId: 'a.jpg',
+        toolId: 'layer:text',
+        values: {
+          text,
+          position: 'free',
+          placement: { x: 0.1, y: 0.1, width: 0.2, height: 0.1, rotation: 0 },
+        },
+        layerId: null,
+      });
+      return added.data.stepId as string;
+    };
+    const stepId = await badge('SALE');
+    const kept = await call('libraries', {
+      ...LIBRARY,
+      photoId: 'a.jpg',
+      action: 'save',
+      layers: [stepId],
+      name: 'Badge',
+    });
+    const [{ id }] = kept.data.elements as { id: string }[];
+    const used = await call('libraries', {
+      ...LIBRARY,
+      photoId: 'b.jpg',
+      action: 'use',
+      ids: [id],
+      at: { x: 0.5, y: 0.5 },
+    });
+    const [layer] = used.data.ids as string[];
+    const texts = () =>
+      documentOf(window, 'b.jpg')
+        ?.steps.filter(({ toolId }) => toolId === 'layer:text')
+        .map(({ values }) => values);
+    expect(texts()).toMatchObject([
+      { text: 'SALE', placement: { x: 0.4, y: 0.45, width: 0.2 } },
+    ]);
+    const list = () =>
+      call('libraries', { ...LIBRARY, photoId: 'b.jpg', action: 'list' });
+    expect((await list()).data.changed).toBeUndefined();
+
+    // The one it is of, made anew: by another layer in its place.
+    const next = await badge('NEW');
+    const element = await call('libraries', {
+      ...LIBRARY,
+      photoId: 'a.jpg',
+      action: 'save',
+      layers: [next],
+      name: 'Badge',
+    });
+    expect(element.data.elements).toMatchObject([{ id }]);
+    expect((await list()).data.changed).toMatchObject([
+      { id, own: layer, kind: 'elements', name: 'Badge' },
+    ]);
+    const followed = await call('libraries', {
+      ...LIBRARY,
+      photoId: 'b.jpg',
+      action: 'follow',
+    });
+    expect(followed.data.ids).toEqual([layer]);
+    expect(texts()).toMatchObject([
+      { text: 'NEW', placement: { x: 0.4, y: 0.45, width: 0.2 } },
+    ]);
+    expect((await list()).data.changed).toBeUndefined();
   });
 });

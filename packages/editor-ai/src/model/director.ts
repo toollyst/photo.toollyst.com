@@ -44,6 +44,7 @@ import {
   findLevel,
   findPeopleInPhotos,
   findPerspective,
+  following,
   forgetWord,
   frameSettled,
   groupName,
@@ -57,6 +58,7 @@ import {
   isVideoFile,
   keepDevelopPreset,
   keepInSharedLibrary,
+  keepLayers,
   keepMetadataPresets,
   keepPhotoSnapshots,
   keptLuts,
@@ -66,6 +68,7 @@ import {
   learnedWords,
   learnWord,
   levelsOf,
+  libraryNews,
   loadLutLibrary,
   loadWorks,
   measureSelected,
@@ -439,6 +442,13 @@ const documentDeps: DocumentDeps = {
   sharedLibraryItems,
   keepInSharedLibrary,
   removeFromSharedLibrary,
+  keepLayers,
+  libraryNews,
+  async following(photoId, updates) {
+    const make = await following(photoId, updates);
+    const photo = usePhotoStore.getState().photos[photoId];
+    return (now) => (photo ? make({ ...photo, ...now }) : null);
+  },
   async keptLuts() {
     await loadLutLibrary();
     return keptLuts().map((lut) => ({

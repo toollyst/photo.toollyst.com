@@ -3,7 +3,14 @@ import { describe, expect, test } from 'vitest';
 import { createMemoryWindow } from '../testing';
 import { connectAgent } from './connect';
 
-const LIBRARY = { photoId: null, ids: null, kinds: null };
+const LIBRARY = {
+  photoId: null,
+  ids: null,
+  kinds: null,
+  layers: null,
+  name: null,
+  at: null,
+};
 
 const FIND = {
   photoId: null,
