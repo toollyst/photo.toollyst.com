@@ -255,3 +255,38 @@ it('leaves every step it doesn’t change the photo’s own, and the history as 
   store().goTo(id, null);
   expect(undo.map(({ after }) => JSON.stringify(after))).toEqual(was);
 });
+
+describe('a history of a photo with thousands of layers', () => {
+  it('is looked through a few layers at a time: the window has its turns', async () => {
+    const { historyAssets } = await import(
+      '../../src/entities/photo/model/past'
+    );
+    const steps = Array.from({ length: 1000 }, (_, i) => ({
+      id: `s${i}`,
+      toolId: 'layer:shape',
+      enabled: true,
+      values: {},
+    }));
+    const document = { steps, groups: {}, selection: null };
+    const entry = {
+      id: 'e',
+      label: 'x',
+      at: 0,
+      before: document,
+      after: document,
+    };
+    const turns = () => {
+      const work = historyAssets({
+        undo: [entry],
+        redo: [],
+        left: [],
+      } as never);
+      let count = 0;
+      while (!work.next().done) count += 1;
+      return count;
+    };
+    expect(turns()).toBeGreaterThanOrEqual(100);
+    // Known by then: nothing to wait for.
+    expect(turns()).toBe(0);
+  });
+});

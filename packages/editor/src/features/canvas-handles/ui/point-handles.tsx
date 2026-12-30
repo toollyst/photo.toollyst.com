@@ -44,7 +44,6 @@ export function PointHandles({
   image,
   shown = (place) => place,
   className,
-  live,
   onMove,
 }: {
   points: PointHandle[];
@@ -53,8 +52,6 @@ export function PointHandles({
   /** Where a place stands on the stage. */
   shown?: (place: Place) => Place;
   className?: string;
-  /** What it changes is read in the column as it moves (`follow`). */
-  live?: boolean;
   /** `straight`: ⇧ is held, for a way in steps. */
   onMove: (id: string, to: Place, straight?: boolean) => void;
 }) {
@@ -77,7 +74,6 @@ export function PointHandles({
       const place = shown(point);
       const bounds = area.current.getBoundingClientRect();
       follow(event, {
-        live,
         move: (e) =>
           move(
             point,

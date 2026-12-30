@@ -79,7 +79,6 @@ export function EffectOver({ photo }: { photo: Photo }) {
     : t('Where the {effect} goes', { effect: t(effectForm(kind).name) });
   return (
     <PointHandles
-      live
       image={frame}
       points={[{ id: kind, label, ...place, line: middle }]}
       onMove={(_, to, straight) => {

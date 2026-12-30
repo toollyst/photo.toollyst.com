@@ -6,7 +6,7 @@ import {
   layerEffects,
   litEffects,
 } from '@photo/doc';
-import { layerFrame, type Photo, useT } from '@photo/editor';
+import { layerFrame, type Photo, usePhotoStore, useT } from '@photo/editor';
 import type { StyleEffect } from '@photo/engine';
 import {
   DropdownMenu,
@@ -210,10 +210,19 @@ function OfKind({
 /**
  * The effects of a layer, by its id or a thing's on it: each a line to open,
  * hide and take away, one more by its picture; and under them how the layer
- * is laid on what is under it. Null for one that can have none.
+ * is laid on what is under it. Null for one that can have none. Its light
+ * dragged on the photo is read here as it moves, while the rest of the
+ * column stays as it was.
  */
-export function EffectsPart({ photo, id }: { photo: Photo; id: string }) {
+export function EffectsPart({
+  photo: given,
+  id,
+}: {
+  photo: Photo;
+  id: string;
+}) {
   const t = useT();
+  const photo = usePhotoStore((s) => s.photos[given.id]) ?? given;
   const effects = layerEffects(photo, id);
   if (!effects) return null;
   const { holder, list, hidden, scales } = effects;

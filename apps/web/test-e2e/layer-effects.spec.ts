@@ -69,7 +69,13 @@ test('a shadow is put on, dragged to where it falls on the photo, one undo; and 
   const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
+  const distance = part(page).getByRole('spinbutton', {
+    name: 'Shadow distance',
+  });
+  const shown = await distance.inputValue();
   await page.mouse.move(x + 60, y, { steps: 6 });
+  // Read in the column as it goes, before it is let go of.
+  await expect(distance).not.toHaveValue(shown);
   await page.mouse.up();
   const after = await valuesOf(page, layerId);
   expect(Number(after.styleShadowDistance)).toBeGreaterThan(

@@ -134,29 +134,39 @@ function known(of: object, find: () => readonly string[]) {
   return ids;
 }
 
+const assetsOfStep = (step: PhotoDocument['steps'][number]) =>
+  known(step, () => stepAssets([step]));
+
 /** The assets a document of the history draws. */
 export const pastAssets = (document: PhotoDocument): readonly string[] =>
   known(document, () => [
     ...new Set([
-      ...document.steps.flatMap((step) =>
-        known(step, () => stepAssets([step])),
-      ),
+      ...document.steps.flatMap(assetsOfStep),
       ...documentAssets({ ...document, steps: [] }),
     ]),
   ]);
 
-/** Documents looked through before the window may have its turn. */
-const AT_ONCE = 50;
+/** Documents, and layers never looked at before, gone through before the window may have its turn. */
+const AT_ONCE = { documents: 50, steps: 10 };
 
 /** The assets a history draws: gone through a little at a time, as it may be long (`inSlices`). */
 export function* historyAssets(
   history: History<HistoryEntry>,
 ): Generator<void, Set<string>> {
   const all = new Set<string>();
-  let count = 0;
+  let documents = 0;
+  let steps = 0;
   for (const document of documentsOf(history)) {
+    // One document may have thousands of them.
+    if (!assets.has(document)) {
+      for (const step of document.steps) {
+        if (assets.has(step)) continue;
+        assetsOfStep(step);
+        if (++steps % AT_ONCE.steps === 0) yield;
+      }
+    }
     for (const id of pastAssets(document)) all.add(id);
-    if (++count % AT_ONCE === 0) yield;
+    if (++documents % AT_ONCE.documents === 0) yield;
   }
   return all;
 }
