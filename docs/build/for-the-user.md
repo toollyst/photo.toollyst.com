@@ -87,3 +87,13 @@
   ```
 
   앱에서는 홈의 사진에서 스페이스를 누르고 → 로 넘겨 보고, 늦거나 깜빡이면 말해 주세요.
+
+## 5. 특허의 청구항 원문 (A-07 그림자와 반사까지 지우기)
+
+특허 사이트가 자동으로 여는 것을 거절해 여기서는 읽지 못합니다. 아래 넷을 브라우저로 열고, Claims 칸의 글을 복사해 대화에 붙여 주시면 이어서 만듭니다. 다 해서 몇 분이면 됩니다. 급하지 않고, 그동안 다른 것을 만듭니다.
+
+- [US12462519](https://patents.google.com/patent/US12462519B2/en) 물체와 그림자의 짝 찾기
+- [US12395722](https://patents.google.com/patent/US12395722B2/en) 방해되는 물체 지우기
+- [US12045963](https://patents.google.com/patent/US12045963B2/en) 물체의 관계에 따라 고치기
+- [US9430715](https://patents.google.com/patent/US9430715B1/en) 드리운 그림자 찾기
+- [US8345114](https://patents.google.com/patent/US8345114) 얼굴의 잡티(A-08. 이미 만들었고, 원문으로 한 번 더 봄)
