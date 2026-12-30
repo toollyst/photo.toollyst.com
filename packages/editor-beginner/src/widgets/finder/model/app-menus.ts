@@ -71,6 +71,9 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
   },
 ];
 
+/** Undo and Redo do what they can in a field too, whatever the photo has. */
+const inText = (id: string) => id === 'photo.undo' || id === 'photo.redo';
+
 const nameOf = (line: Line) => ('key' in line ? line.key : line.id);
 
 /** The command a line is now: one of what is selected before the same with nothing selected. */
@@ -100,7 +103,7 @@ export function menusFrom(
                 id,
                 label: say(command.name),
                 key: command.key ? keyOf(command.key) : null,
-                enabled: open && !command.why,
+                enabled: open && (!command.why || inText(id)),
               },
             ]
           : [];

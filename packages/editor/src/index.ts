@@ -695,7 +695,7 @@ export {
   variableFontAxes,
 } from './features/text-style';
 // Undo and Redo as a person means them: what is still being done first.
-export { redoHere, undoHere } from './features/undo-redo';
+export { canStep, redoHere, undoHere } from './features/undo-redo';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, stacks, virtual copies,
 // settings synced into works that aren't open, People view.

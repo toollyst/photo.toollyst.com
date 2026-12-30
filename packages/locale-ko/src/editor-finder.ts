@@ -80,6 +80,8 @@ export const editorFinder: Messages = {
   // Copying and pasting.
   'Cut to paste': '오려두기',
   'Copy a layer first.': '레이어를 먼저 복사하세요.',
+  'There is nothing to undo.': '되돌릴 것이 없습니다.',
+  'There is nothing to redo.': '다시 할 것이 없습니다.',
   'Copied the layer': '레이어를 복사했습니다',
   'Copied {count} layers': '레이어 {count}개를 복사했습니다',
   'Copied what is selected': '선택한 곳을 복사했습니다',

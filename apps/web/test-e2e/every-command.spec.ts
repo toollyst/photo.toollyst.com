@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { addLayer, box, call, openImage } from './engine/agent';
 import { scene, startWithEveryModel } from './engine/every-model';
-import { expect, stubAgPsd, stubPaper, test, ui } from './fixtures';
+import { expect, settle, stubAgPsd, stubPaper, test, ui } from './fixtures';
 
 /*
  * Every command there is, done by a hand (docs/build/items/S-92.md): on a
@@ -134,7 +134,6 @@ const seen = (page: Page) =>
     return JSON.stringify([
       location.pathname,
       all('[role=dialog], [role=menu], [role=alertdialog]', words),
-      all('[data-slot="toast"]', words),
       words(document.querySelector('[data-column]')),
       all('[data-column] input', ({ value, checked }) => [value, checked]),
       all(
@@ -146,6 +145,10 @@ const seen = (page: Page) =>
       all('main svg, main canvas, [data-ruler]', () => 1).length,
     ]);
   });
+
+/** What is said now. One that goes again is nothing a command did. */
+const said = (page: Page) =>
+  page.locator('[data-slot="toast"]').allInnerTexts();
 
 /** Selects what a scene is about: one thing as its row does, two on the photo. */
 async function select(page: Page, { photoId, ids, at }: Made) {
@@ -183,10 +186,21 @@ async function doEach(page: Page, made: Made, all: Command[]) {
       entries: { entryId: string }[];
     };
   const base = (await history()).entries.at(-1)?.entryId ?? null;
+  // Something still at work then would come after: back to it once more.
+  const { done: baseDone } = await history();
+  const atBase = async () => {
+    if ((await history()).done === baseDone) return;
+    await call(page, 'history', { photoId, action: 'go', entryId: base });
+    await settle(page);
+  };
   const dead: string[] = [];
   for (const { id, name } of all) {
-    await select(page, made);
+    await expect(async () => {
+      await atBase();
+      await select(page, made);
+    }).toPass({ timeout: 30_000 });
     const before = await seen(page);
+    const words = await said(page);
     const { count, done } = await history();
     const files = picked;
     await open(page);
@@ -197,6 +211,9 @@ async function doEach(page: Page, made: Made, all: Command[]) {
     await expect(finder(page), id).toHaveCount(0);
     const didSomething = async () => {
       if (picked !== files || (await seen(page)) !== before) return true;
+      const more = await said(page);
+      if (more.length > words.length) return true;
+      if (more.some((word) => !words.includes(word))) return true;
       const now = await history();
       return now.count !== count || now.done !== done;
     };
@@ -206,6 +223,11 @@ async function doEach(page: Page, made: Made, all: Command[]) {
       .catch(() => {
         if (!AS_IT_IS.has(id)) dead.push(`${name} (${id})`);
       });
+    // What goes on with a word of it is over: it would come after what's next.
+    await expect(
+      page.locator('[data-slot="toast-icon"] .animate-spin'),
+      `${name} (${id}) goes on`,
+    ).toHaveCount(0, { timeout: 30_000 });
     // Back as it was: what opened, the tool in hand, the photo.
     const over = page.locator('[role=dialog], [role=menu], [role=alertdialog]');
     for (let i = 0; i < 4 && (await over.count()); i++) {
@@ -216,6 +238,10 @@ async function doEach(page: Page, made: Made, all: Command[]) {
     await call(page, 'show', { what: 'photo', photoId });
     await page.keyboard.press('v');
     await call(page, 'history', { photoId, action: 'go', entryId: base });
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    await settle(page);
   }
   return dead;
 }

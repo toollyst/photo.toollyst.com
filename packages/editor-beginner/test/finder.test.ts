@@ -32,6 +32,10 @@ const EMPTY: PhotoDocument = {
   groups: {},
   selection: { kind: 'output' },
 };
+type HistoryEntry = ReturnType<
+  typeof usePhotoStore.getState
+>['undoStack'][string][number];
+
 const asPhoto = (photo: PhotoDocument) =>
   ({ ...photo, id: 'p', source: { width: 400, height: 300 } }) as Photo;
 const holding = (toolId: string) => {
@@ -123,6 +127,20 @@ describe('finding a command by its name', () => {
     expect(why('do:variable-font')).toBe('Select a text first.');
   });
 
+  test('Undo and Redo with nothing to do say so', () => {
+    const whyOf = () =>
+      Object.fromEntries(
+        commandsFor(asPhoto(EMPTY))
+          .filter(({ id }) => /^key:photo\.(un|re)do$/.test(id))
+          .map(({ id, why }) => [id, why]),
+      );
+    usePhotoStore.setState({ undoStack: {}, redoStack: {} });
+    expect(whyOf()).toEqual({
+      'key:photo.undo': 'There is nothing to undo.',
+      'key:photo.redo': 'There is nothing to redo.',
+    });
+  });
+
   test('each can be done somewhere: on a photo, a thing of each kind, several, a selection', () => {
     type Added = string | [toolId: string, values: Record<string, unknown>];
     const many = (...added: Added[]) => {
@@ -199,7 +217,14 @@ describe('finding a command by its name', () => {
       many('layer:shape', 'layer:shape', 'layer:shape'),
       many('layer:bitmap', 'layer:bitmap'),
     ]) {
-      usePhotoStore.setState({ photos: { p: photo }, tabs: ['p'] });
+      // Something was done, and something undone.
+      const step = { id: 'e' } as HistoryEntry;
+      usePhotoStore.setState({
+        photos: { p: photo },
+        tabs: ['p'],
+        undoStack: { p: [step] },
+        redoStack: { p: [step] },
+      });
       const ids = photo.steps.flatMap(({ id, toolId }) =>
         toolId === 'layer:board' ? [] : [id],
       );

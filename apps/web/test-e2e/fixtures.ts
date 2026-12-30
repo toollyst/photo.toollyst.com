@@ -1145,6 +1145,9 @@ export const test = base.extend<{
       const watch = (tab: Page) => {
         tab.on('console', (message) => {
           if (message.type() !== 'error') return;
+          // A retry's trace looks into the frames too, scripts or none.
+          if (message.text().startsWith("Blocked script execution in 'about:"))
+            return;
           // What failed to load is named only by the message's place.
           const { url } = message.location();
           const named = message.text().startsWith('Failed to load') && url;

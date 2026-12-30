@@ -1,4 +1,5 @@
 export {
+  canStep,
   redoHere,
   undoHere,
   useUndoRedoShortcuts,

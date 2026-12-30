@@ -45,6 +45,15 @@ export function redoHere(photoId: string) {
   }
 }
 
+/** Whether Undo (Redo) has anything to do here. */
+export function canStep(photoId: string, way: 'undo' | 'redo'): boolean {
+  const { undoStack, redoStack } = usePhotoStore.getState();
+  const hand = useTools.getState().hands[photoId];
+  return way === 'undo'
+    ? !!undoStack[photoId]?.length || !!hand?.pieces.length || !!backOf(photoId)
+    : !!redoStack[photoId]?.length || !!hand?.undone.length;
+}
+
 // Another edit since: Undo is that edit's, and nothing is given back.
 usePhotoStore.subscribe(({ undoStack }, before) => {
   if (undoStack === before.undoStack) return;

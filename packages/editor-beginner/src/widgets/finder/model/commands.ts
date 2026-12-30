@@ -13,6 +13,7 @@ import {
 import {
   AREA_KEYS,
   canBeClear,
+  canStep,
   changeTextCase,
   combineShapes,
   duplicatePhoto,
@@ -581,11 +582,20 @@ const keyFeatures = (key: string): Feature[] =>
     return typeof at === 'object' && 'key' in at && at.key === key;
   });
 
+/** Undo and Redo, and what is said when there is nothing they do. */
+const STEPS: Readonly<
+  Record<string, { way: 'undo' | 'redo'; why: string } | undefined>
+> = {
+  'photo.undo': { way: 'undo', why: msg('There is nothing to undo.') },
+  'photo.redo': { way: 'redo', why: msg('There is nothing to redo.') },
+};
+
 /** What a key does that nothing above does. */
 function keyCommands(
   has: ReadonlySet<string>,
   layered: boolean,
   photos: number,
+  photoId: string,
 ): Command[] {
   const own = (row: KeyRow): row is KeyRow & { id: string } =>
     !!row.id &&
@@ -616,7 +626,9 @@ function keyCommands(
             ? FIRST.layer
             : id === 'edits.merge' && photos < 2
               ? FIRST.photos
-              : undefined,
+              : STEPS[id] && !canStep(photoId, STEPS[id].way)
+                ? STEPS[id].why
+                : undefined,
         run: () => pressCommand(id),
       };
     });
@@ -707,7 +719,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
     ...tools,
     ...values,
     ...features.filter(({ id }) => !isLayer(id)),
-    ...keyCommands(keyed, ids.length > 0, photos),
+    ...keyCommands(keyed, ids.length > 0, photos, photo.id),
     // What another screen lays, after what is done.
     ...features.filter(({ id }) => isLayer(id)),
     ...appCommands(photo.id),
