@@ -1224,6 +1224,14 @@ export {
   resetOwnValues,
   startOver,
 } from './own-values';
+export {
+  PAINT_TOOL,
+  paintedAllOver,
+  paintedOn,
+  paintShowsPlain,
+  paintStroke,
+  strokesOn,
+} from './paint';
 export { partInFront } from './part-in-front';
 export {
   type By,

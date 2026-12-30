@@ -59,6 +59,7 @@ import {
   PressureInput,
   SAMPLE_ONCE,
   strokeInput,
+  TiltInput,
 } from '../schema';
 import { unfocusedNote } from './blur';
 import type { Editing, StraightLines, WindowPorts } from './deps';
@@ -390,6 +391,7 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
                   .nullable()
                   .describe('True erases paint on this layer.'),
                 pressure: PressureInput.nullable(),
+                tilt: TiltInput.nullable().optional(),
                 ...AUTO_MASK_FIELDS,
                 ...SAMPLE_ONCE,
               }).describe('One stroke.'),
@@ -737,6 +739,7 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
               color,
               erase,
               pressure,
+              tilt,
               autoMask,
               sampleOnce,
               contiguous,
@@ -747,6 +750,7 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
                 color: color ?? '#000000',
                 erase: erase === true,
                 pressure,
+                tilt,
                 brush: tip ?? {},
                 autoMask,
                 sampleOnce,

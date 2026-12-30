@@ -554,6 +554,21 @@ export const BrushInput = z
       .boolean()
       .optional()
       .describe('The stroke’s pressure makes dabs lighter.'),
+    tilt: percent(
+      'How much a leaning pen (the stroke’s tilt) draws the tip out, as a pencil’s side.',
+    ),
+    taperIn: z
+      .number()
+      .min(0)
+      .max(2000)
+      .optional()
+      .describe('The stroke grows from nothing over this, % of its size.'),
+    taperOut: z
+      .number()
+      .min(0)
+      .max(2000)
+      .optional()
+      .describe('The stroke thins away over this at its end, % of its size.'),
     follow: z
       .boolean()
       .optional()
@@ -746,6 +761,13 @@ export const BrushInput = z
 export const PressureInput = z
   .array(z.number().min(0).max(1))
   .describe('Pen pressure 0–1 at each point (one for each x, y pair).');
+
+/** How a pen leans at each point of a stroke. */
+export const TiltInput = z
+  .array(z.number().min(-1).max(1))
+  .describe(
+    'How the pen leans at each point, x and y: 0 upright to 1 flat, right and down.',
+  );
 
 /**
  * A brush stroke as an agent gives it: where the brush goes and how wide.
@@ -1088,6 +1110,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
                 'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
               ),
             pressure: PressureInput.nullable().optional(),
+            tilt: TiltInput.nullable().optional(),
             // Paint and brush masks: retouching copies or pushes instead.
             ...(spec.holds?.length ? {} : AUTO_MASK_FIELDS),
             brush: BrushInput.nullable()

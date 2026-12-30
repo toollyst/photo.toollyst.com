@@ -656,12 +656,15 @@ function turnedTip(
     from,
     fromTransform,
     brush,
-  }: Pick<Stroke, 'from' | 'fromTransform' | 'brush'>,
+    tilt,
+  }: Pick<Stroke, 'from' | 'fromTransform' | 'brush' | 'tilt'>,
   turned: CanvasTurn,
   elsewhere: boolean,
-): Pick<Stroke, 'fromTransform' | 'brush'> {
+): Pick<Stroke, 'fromTransform' | 'brush' | 'tilt'> {
   const lean = (degrees: number) =>
     turnedHeading(degrees, LEANING, turned, TIP);
+  // Which way a leaning pen draws the tip out.
+  const drawnOut = !!brush?.tilt && !!tilt;
   // What follows the stroke turns by itself: only a mirror has it lean the
   // other way.
   const along = (degrees: number) => (turned.mirror ? -degrees : degrees);
@@ -676,6 +679,7 @@ function turnedTip(
       : null;
   const copied = lands && (elsewhere ? turnedOnto : turnedCopy)(lands, turned);
   return {
+    ...(tilt ? { tilt: turnedTilt(tilt, turned) } : {}),
     ...(copied && !sameData(copied, STRAIGHT)
       ? {
           fromTransform: {
@@ -690,7 +694,17 @@ function turnedTip(
           brush: {
             ...brush,
             ...(brush.angle || !isRound(brush)
-              ? { angle: (brush.follow ? along : lean)(brush.angle ?? 0) }
+              ? {
+                  angle: (brush.follow || drawnOut ? along : lean)(
+                    brush.angle ?? 0,
+                  ),
+                }
+              : {}),
+            ...(turned.mirror && brush.tip
+              ? // Along its way it is the other side of the way that is seen.
+                brush.follow || drawnOut
+                ? { flipY: !brush.flipY }
+                : { flipX: !brush.flipX }
               : {}),
             ...(brush.pattern
               ? { patternAngle: lean(brush.patternAngle ?? 0) }
@@ -702,7 +716,25 @@ function turnedTip(
 }
 
 /** Whether a brush's tip is the same whichever way it is turned. */
-const isRound = ({ roundness = 100 }: Brush) => roundness === 100;
+const isRound = ({ roundness = 100, tip }: Brush) => roundness === 100 && !tip;
+
+/** How a pen leaned at each point, x and y, turned with the picture. */
+function turnedTilt(tilt: readonly number[], turned: CanvasTurn): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + 1 < tilt.length; i += 2) {
+    const lean = Math.hypot(tilt[i], tilt[i + 1]);
+    const way = (Math.atan2(tilt[i + 1], tilt[i]) * 180) / Math.PI;
+    const now = turnedHeading(
+      way,
+      { zero: 'right', way: 'clockwise' },
+      turned,
+      TIP,
+    );
+    const at = (now * Math.PI) / 180;
+    out.push(round(lean * Math.cos(at)), round(lean * Math.sin(at)));
+  }
+  return out;
+}
 
 /** Pixels that are whole ones but for how numbers are kept. */
 const tidy = (pixels: number) => {
