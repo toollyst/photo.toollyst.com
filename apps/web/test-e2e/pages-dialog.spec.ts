@@ -118,6 +118,8 @@ const SHOWN = '[data-pages-stage] canvas';
 test('a contact sheet: what is shown is the PDF, in the order the hand and the keys put them', async ({
   page,
 }) => {
+  // Its page is drawn five times over, and once as it prints: 12 s alone.
+  test.slow();
   await toDownloads(page);
   await page.goto('/');
   await importDrawn(page, drawn(5));
