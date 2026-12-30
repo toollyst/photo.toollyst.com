@@ -318,13 +318,14 @@ test.describe('a photo open', () => {
     await closeValues(page);
     await editor.getByRole('button', { name: 'Layers' }).click();
     const list = sheet(page, 'Layers');
-    await expect(list.getByRole('listitem')).toHaveCount(2);
+    // The layer, the two things on it, and the photo.
+    await expect(list.getByRole('listitem')).toHaveCount(4);
     await expectNoCutText(page, 'the layers on a phone');
     await expectAcross(page, list);
     await list.getByRole('button', { name: 'Duplicate' }).click();
-    await expect(list.getByRole('listitem')).toHaveCount(3);
+    await expect(list.getByRole('listitem')).toHaveCount(7);
     await list.getByRole('button', { name: 'Delete' }).click();
-    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(list.getByRole('listitem')).toHaveCount(4);
     await list.getByRole('button', { name: 'Done' }).click();
     await expect(list).toBeHidden();
   });

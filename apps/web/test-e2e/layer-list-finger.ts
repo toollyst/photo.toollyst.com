@@ -67,8 +67,11 @@ export function withFinger(phone: boolean) {
       .getByRole('toolbar', { name: 'Layers selected' })
       .getByRole('button', { name: 'Hide' })
       .tap();
+    // In the narrow list beside a tablet's values, the line under it has the eye.
     await expect(
-      rowOf(page, 'C').getByRole('button', { name: 'Show' }),
+      phone
+        ? rowOf(page, 'C').getByRole('button', { name: 'Show' })
+        : rowOf(page, 'C').getByText('Hidden'),
     ).toHaveCount(1);
     await page.getByRole('button', { name: 'Pick several' }).tap();
     await pressRow(page, 'B');

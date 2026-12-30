@@ -32,8 +32,9 @@ export async function openWith(
   phone = false,
   /** On a canvas the app made, which is there again without its file. */
   canvas = false,
+  path = '/',
 ) {
-  await page.goto('/');
+  await page.goto(path);
   if (canvas) {
     await page.waitForFunction(() => '__photoE2E' in window);
     await made(page, 'new_canvas', {

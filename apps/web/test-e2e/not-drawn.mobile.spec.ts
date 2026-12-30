@@ -40,7 +40,7 @@ test('the layers’ button is marked, and their sheet says why, and Try again', 
   // The photo picked, then the marked one: only it says why.
   await sheet.getByRole('button', { name: 'Photo', exact: true }).tap();
   await expect(sheet).not.toContainText('This layer couldn’t be drawn');
-  await sheet.getByRole('button', { name: 'Pattern fill' }).tap();
+  await sheet.getByRole('button', { name: 'Pattern fill' }).first().tap();
   await expect(sheet).toContainText('This layer couldn’t be drawn');
   await expect(sheet).toContainText('This pattern has no picture.');
   await expectNoCutText(page, 'why a layer isn’t drawn');

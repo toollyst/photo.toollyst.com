@@ -132,7 +132,10 @@ test('a correction for a half-through, multiplied logo only: that logo corrected
     has: page.locator('[data-depth="1"]'),
   });
   await expect(row).toHaveCount(1);
-  await row.getByRole('button', { name: /^Brightness & color$/ }).click();
+  await row
+    .getByRole('button', { name: /^Brightness & color/ })
+    .first()
+    .click();
   const saturation = ui(page).column.getByRole('spinbutton', {
     name: 'Saturation',
     exact: true,

@@ -4,7 +4,7 @@ import { addByTyping } from './add-sheet';
 import { openGroup, openValues } from './column';
 import { undoOnce } from './develop';
 import { addLayer, call, openImage, setValues, start } from './engine/agent';
-import { expect, photo, settle, test, ui } from './fixtures';
+import { expect, photo, settle, stubCutoutModel, test, ui } from './fixtures';
 import { chooseDistagon, lensProfile, serveLenses } from './lens';
 import { parts, takeMask } from './mask';
 
@@ -49,6 +49,7 @@ test('it says so once, as it comes on and as it goes: a perspective crop, a trim
 }) => {
   // Each notice is waited out before the next.
   test.setTimeout(60_000);
+  await stubCutoutModel(page);
   await start(page);
   await openImage(page, photo('photo.png', 900, 600));
   await shape(page);
@@ -168,6 +169,7 @@ test('what stays where it was, or is on nothing, is not spoken of', async ({
 test('a crop under a product photo frame is spoken of once, and a layer that works in a frame by its name when the photo leans', async ({
   page,
 }) => {
+  await stubCutoutModel(page);
   await start(page);
   await openImage(page, photo('photo.png', 900, 600));
   await addLayer(page, 'layer:framing', {});

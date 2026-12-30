@@ -62,7 +62,7 @@ async function frames(page: Page, act: () => Promise<void>) {
   return `median ${at(0.5).toFixed(0)}, p95 ${at(0.95).toFixed(0)}, most ${sorted.at(-1)?.toFixed(0)} ms (${times.length} frames)`;
 }
 
-for (const power of [3, 4]) {
+for (const power of [1, 3, 4]) {
   test(`${10 ** power} layers`, async ({ page }) => {
     await design(page, power);
     const list = page.locator('[data-layer-list]');
