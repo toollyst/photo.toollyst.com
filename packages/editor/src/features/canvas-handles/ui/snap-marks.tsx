@@ -1,13 +1,16 @@
 'use client';
 
-import type { Size, SnapGap, SnapLine } from '@photo/engine';
+import type { Size, Slant, SnapGap, SnapLine } from '@photo/engine';
 
 import { cn } from '../../../shared/lib/utils';
+import { SlantLines } from '../../../shared/ui/slant-lines';
 
 /** What a moved box landed on, in pixels of a picture `frame` big. */
 export type SnapMarksState = {
   lines: SnapLine[];
   gaps: SnapGap[];
+  /** The slanted guides landed on. */
+  slants?: readonly Slant[];
   frame: Size;
 };
 
@@ -49,6 +52,14 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
           }
         />
       ))}
+      {marks.slants?.length ? (
+        <SlantLines
+          data-snap="guide"
+          slants={marks.slants}
+          frame={frame}
+          className="stroke-brand"
+        />
+      ) : null}
       {marks.gaps.map((gap, index) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: as the lines

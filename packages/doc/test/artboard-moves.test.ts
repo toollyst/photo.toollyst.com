@@ -7,6 +7,7 @@ import {
   copyArtboards,
   drawArtboard,
   type Edit,
+  editStepProps,
   holdArtboards,
   layOutArtboards,
   lockLayers,
@@ -20,6 +21,7 @@ import {
   settleOn,
   showLayers,
   sizeArtboards,
+  withArtScaled,
 } from '../src';
 
 const FRAME = { width: 1000, height: 400 };
@@ -60,6 +62,21 @@ const at = (photo: PhotoDocument, id: string) => {
   const step = photo.steps.find((each) => each.id === id);
   const box = step && placedBox(step)?.box;
   return box && Math.round(box.x * FRAME.width);
+};
+
+/** All of its box, in pixels. */
+const boxAt = (photo: PhotoDocument, id: string) => {
+  const step = photo.steps.find((each) => each.id === id);
+  const box = step && placedBox(step)?.box;
+  return (
+    box &&
+    [
+      box.x * FRAME.width,
+      box.y * FRAME.height,
+      box.width * FRAME.width,
+      box.height * FRAME.height,
+    ].map(Math.round)
+  );
 };
 
 const EMPTY: PhotoDocument = {
@@ -220,6 +237,37 @@ describe('pages alone', () => {
       [620, 30],
     ]);
     expect(holdArtboards(photo, FRAME)).toBeNull();
+  });
+
+  it('made twice as large, all on it is: places, lines, locked or not; what is on the others or across them stays', () => {
+    const { photo, ids } = design();
+    const start = done(
+      photo,
+      editStepProps(photo, ids.front, [['layer.strokeWidth', 2]]),
+    );
+    const larger = done(
+      start,
+      withArtScaled(start, FRAME, (now) =>
+        sizeArtboards(now, [0], { width: 800, height: 800 }),
+      ),
+    );
+    expect(boxAt(larger, ids.front)).toEqual([200, 200, 200, 200]);
+    expect(boxAt(larger, ids.locked)).toEqual([600, 600, 100, 100]);
+    expect(larger.steps.find(({ id }) => id === ids.locked)?.locked).toBe(
+      photo.steps.find(({ id }) => id === ids.locked)?.locked,
+    );
+    expect(boxAt(larger, ids.back)).toEqual([600, 100, 100, 100]);
+    expect(boxAt(larger, ids.behind)).toEqual([0, 0, 900, 400]);
+    const front = larger.steps.find(({ id }) => id === ids.front);
+    expect(front?.values.strokeWidth).toBeCloseTo(4, 6);
+    // Wider alone: as large as it was, in the middle; nothing is stretched.
+    const wide = done(
+      start,
+      withArtScaled(start, FRAME, (now) =>
+        sizeArtboards(now, [0], { width: 600 }),
+      ),
+    );
+    expect(boxAt(wide, ids.front)).toEqual([200, 100, 100, 100]);
   });
 
   it('are sized together, and change places', () => {

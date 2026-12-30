@@ -24,6 +24,7 @@ import {
   removeArtboard,
   resizeCanvas,
   revealAll,
+  withArtScaled,
 } from '@photo/doc';
 import { ANCHOR_OPTIONS, type Artboard, MAX_CANVAS } from '@photo/engine';
 import { z } from 'zod';
@@ -108,10 +109,16 @@ export function artboardTools(deps: Editing): Tool[] {
             .describe(
               'fit: layer ids to fit round; null for what is drawn on the page.',
             ),
+          scaleArt: z
+            .boolean()
+            .optional()
+            .describe(
+              'change: what is on the page is as much larger as it becomes, lines and text too, never stretched.',
+            ),
         })
         .describe('Which photo, and what to do with its pages.'),
       run: async (
-        { photoId, action, which, name, rect, gap, art },
+        { photoId, action, which, name, rect, gap, art, scaleArt },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
@@ -142,7 +149,11 @@ export function artboardTools(deps: Editing): Tool[] {
                   ? removeArtboard(document, which)
                   : action === 'fit'
                     ? fitArtboard(document, frame, which, art ?? undefined)
-                    : editArtboard(document, which, change),
+                    : scaleArt
+                      ? withArtScaled(document, frame, (now) =>
+                          editArtboard(now, which, change),
+                        )
+                      : editArtboard(document, which, change),
           pages,
           {
             unchanged:

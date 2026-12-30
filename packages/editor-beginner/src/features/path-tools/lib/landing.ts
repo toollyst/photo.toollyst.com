@@ -1,6 +1,6 @@
 import { isStepOn, pathOnPicture, pathStepOf } from '@photo/doc';
 import { type Photo, useStageAids } from '@photo/editor';
-import type { PathXY, Size } from '@photo/engine';
+import { ontoSlant, type PathXY, type Size, type Slant } from '@photo/engine';
 
 /** What a point put or dragged lands on when it comes near. */
 export type Landing = {
@@ -9,6 +9,8 @@ export type Landing = {
   /** Upright lines, and level ones. */
   x: readonly number[];
   y: readonly number[];
+  /** The guides on a slant. */
+  slants: readonly Slant[];
   /** The space between the grid's lines while it shows; 0: none. */
   grid: number;
   /** A place the grid goes through. */
@@ -19,6 +21,7 @@ const NOWHERE: Landing = {
   points: [],
   x: [],
   y: [],
+  slants: [],
   grid: 0,
   zero: { x: 0, y: 0 },
 };
@@ -36,7 +39,8 @@ export function landingOf(
 ): Landing {
   const layout = photo?.layout;
   if (!photo || layout?.snap === false) return NOWHERE;
-  const guides = useStageAids.getState().guides ? (layout?.guides ?? []) : [];
+  const { guides: shown } = useStageAids.getState();
+  const guides = shown ? (layout?.guides ?? []) : [];
   const grid = layout?.grid?.visible ? layout.grid : null;
   return {
     points: photo.steps.flatMap((step) =>
@@ -48,6 +52,7 @@ export function landingOf(
     ),
     x: guides.flatMap(({ axis, at }) => (axis === 'x' ? at : [])),
     y: guides.flatMap(({ axis, at }) => (axis === 'y' ? at : [])),
+    slants: shown ? (layout?.slants ?? []) : [],
     grid: grid ? grid.every / Math.max(1, grid.subdivisions) : 0,
     zero: layout?.zero ?? { x: 0, y: 0 },
   };
@@ -64,6 +69,14 @@ export function land(at: PathXY, landing: Landing, reach: number): PathXY {
     best = point;
   }
   if (best) return best;
+  // A guide on a slant: the shortest way onto it.
+  for (const slant of landing.slants) {
+    const by = ontoSlant(at, slant);
+    const away = Math.hypot(by.x, by.y);
+    if (away > far) continue;
+    far = away;
+    best = { x: at.x + by.x, y: at.y + by.y };
+  }
   const along = (value: number, lines: readonly number[], zero: number) => {
     const near = landing.grid
       ? [
@@ -80,8 +93,14 @@ export function land(at: PathXY, landing: Landing, reach: number): PathXY {
     }
     return on;
   };
-  return {
+  const straight = {
     x: along(at.x, landing.x, landing.zero.x),
     y: along(at.y, landing.y, landing.zero.y),
   };
+  // The nearer of the two kinds.
+  const off = Math.max(
+    straight.x === at.x ? 0 : Math.abs(straight.x - at.x),
+    straight.y === at.y ? 0 : Math.abs(straight.y - at.y),
+  );
+  return best && (!off || far <= off) ? best : straight;
 }

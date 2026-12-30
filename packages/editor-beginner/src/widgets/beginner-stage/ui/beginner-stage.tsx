@@ -212,9 +212,11 @@ export function BeginnerStage({
                 false,
               );
             on.style.cursor = near
-              ? near.axis === 'x'
-                ? 'col-resize'
-                : 'row-resize'
+              ? 'angle' in near
+                ? 'move'
+                : near.axis === 'x'
+                  ? 'col-resize'
+                  : 'row-resize'
               : '';
           }}
           onDragOver={(event) => {

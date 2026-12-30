@@ -7,8 +7,13 @@
 import { type Tool, tool } from '@photo/director-mcp';
 import {
   addGuides,
+  addSlants,
+  allGuides,
   canvasSize,
+  chained,
   type Edit,
+  guideAngle,
+  guidePlace,
   guidesFromLayers,
   layoutGuides,
   moveGuide,
@@ -16,6 +21,7 @@ import {
   removeGuides,
   setGlobalLight,
   setGrid,
+  setGuide,
   setMeasure,
   setPerspectiveGrid,
   setRulerZero,
@@ -44,6 +50,11 @@ function pixels(
   if (px === null) throw new Error(`"${given}" is no length.`);
   return px;
 }
+
+const middleOf = ({ width, height }: Size) => ({
+  x: width / 2,
+  y: height / 2,
+});
 
 export function guideTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
@@ -74,9 +85,24 @@ export function guideTools(deps: Editing): Tool[] {
           .optional()
           .describe('Where the rulers and places in numbers count from.'),
         guides: z
-          .array(z.object({ axis: z.enum(['x', 'y']), at: Length }))
+          .array(
+            z.object({
+              axis: z.enum(['x', 'y']),
+              at: Length,
+              angle: z
+                .number()
+                .min(-180)
+                .max(180)
+                .optional()
+                .describe(
+                  'On a slant: degrees clockwise from level; `at` is then where it crosses the canvas’s middle.',
+                ),
+            }),
+          )
           .nullable()
-          .describe('"add" (x upright, y level); "move": [0].at.'),
+          .describe(
+            '"add" (x upright, y level); "move": [0], its at and angle.',
+          ),
         layout: z
           .object({
             columns: z.number().int().min(0).optional(),
@@ -153,14 +179,36 @@ export function guideTools(deps: Editing): Tool[] {
           (now): Edit<unknown> | null => {
             const size = canvas(now);
             switch (input.action) {
-              case 'add':
-                return addGuides(
-                  now,
-                  (input.guides ?? []).map(({ axis, at }) => ({
-                    axis,
-                    at: pixels(now, at, side(size, axis)) ?? 0,
-                  })),
-                );
+              case 'add': {
+                const given = (input.guides ?? []).map((guide) => ({
+                  ...guide,
+                  at: pixels(now, guide.at, side(size, guide.axis)) ?? 0,
+                }));
+                const made: string[] = [];
+                const edit = chained(now, [
+                  (then) => {
+                    const added = addGuides(
+                      then,
+                      given.filter(({ angle }) => angle === undefined),
+                    );
+                    made.push(...(added?.result ?? []));
+                    return added;
+                  },
+                  (then) => {
+                    const added = addSlants(
+                      then,
+                      given.flatMap(({ axis, at, angle }) =>
+                        angle === undefined
+                          ? []
+                          : [{ ...middleOf(size), [axis]: at, angle }],
+                      ),
+                    );
+                    made.push(...(added?.result ?? []));
+                    return added;
+                  },
+                ]);
+                return edit && { ...edit, result: made };
+              }
               case 'layout': {
                 const layout = input.layout ?? {};
                 const short = Math.min(size.width, size.height);
@@ -185,15 +233,30 @@ export function guideTools(deps: Editing): Tool[] {
               case 'from_layers':
                 return guidesFromLayers(now, size, input.ids ?? []);
               case 'move': {
-                const guide = now.layout?.guides?.find(
+                const guide = allGuides(now).find(
                   (each) => each.id === input.ids?.[0],
                 );
-                const to = input.guides?.[0]?.at;
-                if (!guide || to === undefined) return null;
-                return moveGuide(
+                const [to] = input.guides ?? [];
+                if (!guide || !to) return null;
+                const straight =
+                  'axis' in guide && (to.angle === undefined ? guide : null);
+                if (straight) {
+                  return moveGuide(
+                    now,
+                    guide.id,
+                    pixels(now, to.at, side(size, straight.axis)) ??
+                      straight.at,
+                  );
+                }
+                const { through } = guidePlace(guide, size);
+                const at = pixels(now, to.at, side(size, to.axis));
+                return setGuide(
                   now,
                   guide.id,
-                  pixels(now, to, side(size, guide.axis)) ?? guide.at,
+                  at === undefined
+                    ? through
+                    : { ...middleOf(size), [to.axis]: at },
+                  to.angle ?? guideAngle(guide),
                 );
               }
               case 'remove':

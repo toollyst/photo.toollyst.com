@@ -915,6 +915,7 @@ export {
 } from './shared/ui/color-picker';
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
+export { SlantLines } from './shared/ui/slant-lines';
 export { SplitDialog } from './shared/ui/split-dialog';
 // Photos made into files with settings.
 export {

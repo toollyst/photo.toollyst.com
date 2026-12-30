@@ -25,9 +25,13 @@ const inPixels = (rect: Rect, image: Size): Rect => ({
   height: rect.height * image.height,
 });
 
-const marksOf = ({ lines, gaps }: Snapped, image: Size): SnapMarksState => ({
+const marksOf = (
+  { lines, gaps, slants }: Snapped,
+  image: Size,
+): SnapMarksState => ({
   lines,
   gaps,
+  ...(slants ? { slants } : {}),
   frame: image,
 });
 

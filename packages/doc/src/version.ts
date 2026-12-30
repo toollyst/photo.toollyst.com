@@ -30,6 +30,7 @@ import type {
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
+  PlacedSlant,
   SavedChannel,
   Selection,
   Slice,
@@ -215,10 +216,16 @@ export function layoutOf(kept: unknown): DocumentLayout {
       ? { id: item.id as string, axis: item.axis, at: item.at }
       : null,
   );
+  const slants = namedOf<PlacedSlant>(kept.slants, ({ id, x, y, angle }) =>
+    finite(x) && finite(y) && finite(angle)
+      ? { id: id as string, x, y, angle }
+      : null,
+  );
   const grid = kept.grid;
   const ppi = kept.ppi;
   return {
     ...(guides.length ? { guides } : {}),
+    ...(slants.length ? { slants } : {}),
     ...(isObject(grid) && finite(grid.every) && grid.every > 0
       ? {
           grid: {

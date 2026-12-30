@@ -16,6 +16,7 @@ import {
   type PhotoDocument,
   removeArtboards,
   sizeArtboards,
+  withArtScaled,
 } from '@photo/doc';
 import {
   layerFrame,
@@ -36,12 +37,13 @@ import type { XY } from '../../../shared/lib/drag-on-stage';
 
 const NONE: readonly number[] = [];
 
-/** The pages in hand, by their place among them, and whether what is on them goes with them. */
+/** The pages in hand, by their place among them, whether what is on them goes with them, and whether it is as much larger as they are made. */
 export const useArtboards = create<{
   photoId: string | null;
   picked: readonly number[];
   art: boolean;
-}>(() => ({ photoId: null, picked: NONE, art: true }));
+  scales: boolean;
+}>(() => ({ photoId: null, picked: NONE, art: true, scales: false }));
 
 export const pickArtboards = (photoId: string, picked: readonly number[]) =>
   useArtboards.setState({ photoId, picked });
@@ -71,6 +73,14 @@ function change<R>(photoId: string, make: Made<R>): R | null {
   });
   return result;
 }
+
+/** A change of a page's size, with what is on it when that was asked for. */
+export const sized =
+  <R>(frame: Size, make: (photo: PhotoDocument) => Edit<R> | null) =>
+  (now: PhotoDocument) =>
+    useArtboards.getState().scales
+      ? withArtScaled(now, frame, make)
+      : make(now);
 
 /** What a drag did, over: the canvas holds every page. */
 export const holdAll = (photoId: string) =>
@@ -145,23 +155,51 @@ export const resizeArtboards = (
   photoId: string,
   which: readonly number[],
   size: { width?: number; height?: number },
-) => change(photoId, (now) => sizeArtboards(now, which, size));
+) =>
+  change(photoId, (now, frame) =>
+    sized(frame, (photo) =>
+      eachSized(photo, which, (board) =>
+        size.width && size.height ? size : alike(board, size),
+      ),
+    )(now),
+  );
+
+/** One side typed: the other goes with it while what is on it is scaled, or it would grow no larger. */
+function alike(
+  { width, height }: Size,
+  size: { width?: number; height?: number },
+): { width?: number; height?: number } {
+  if (!useArtboards.getState().scales) return size;
+  const by = size.width ? size.width / width : (size.height ?? height) / height;
+  return { width: Math.round(width * by), height: Math.round(height * by) };
+}
+
+/** Pages `which` each of the size `of` says. */
+function eachSized(
+  photo: PhotoDocument,
+  which: readonly number[],
+  of: (board: Artboard) => { width?: number; height?: number },
+): Edit | null {
+  let next = photo;
+  let last: Edit | null = null;
+  for (const i of which) {
+    const board = artboardsOf(next)?.boards[i];
+    const edit = board && sizeArtboards(next, [i], of(board));
+    if (!edit) continue;
+    last = edit;
+    next = { ...next, steps: edit.steps };
+  }
+  return last;
+}
 
 /** Upright ones on their side, and back. */
 export const turnArtboards = (photoId: string, which: readonly number[]) =>
-  change(photoId, (now) => {
-    const boards = artboardsOf(now)?.boards ?? [];
-    let next: PhotoDocument = now;
-    let last: Edit | null = null;
-    for (const i of which) {
-      const { width, height } = boards[i];
-      const edit = sizeArtboards(next, [i], { width: height, height: width });
-      if (!edit) continue;
-      last = edit;
-      next = { ...next, steps: edit.steps };
-    }
-    return last;
-  });
+  change(photoId, (now) =>
+    eachSized(now, which, ({ width, height }) => ({
+      width: height,
+      height: width,
+    })),
+  );
 
 export const nameArtboard = (photoId: string, which: number, name: string) =>
   change(photoId, (now) => editArtboard(now, which, { name }));

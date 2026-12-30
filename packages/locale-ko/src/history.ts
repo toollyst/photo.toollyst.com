@@ -289,6 +289,7 @@ export const history: Messages = {
   'New guide': '새 안내선',
   'New guides': '새 안내선 여러 개',
   'Move guide': '안내선 옮기기',
+  'Turn guide': '안내선 돌리기',
   'Delete guide': '안내선 삭제',
   'Clear guides': '안내선 모두 지우기',
   'New guide layout': '새 안내선 레이아웃',

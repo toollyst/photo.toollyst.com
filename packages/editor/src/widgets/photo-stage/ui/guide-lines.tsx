@@ -4,6 +4,7 @@ import { gridLines, type Size } from '@photo/engine';
 
 import { type Photo, useStageAids } from '../../../entities/photo';
 import { cn } from '../../../shared/lib/utils';
+import { SlantLines } from '../../../shared/ui/slant-lines';
 
 /**
  * The document's guides and, when shown, its grid over the picture, as
@@ -26,14 +27,17 @@ export function GuideLines({
   const guides = (shown ? (layout?.guides ?? []) : []).filter(
     ({ id }) => id !== without,
   );
+  const slants = (shown ? (layout?.slants ?? []) : []).filter(
+    ({ id }) => id !== without,
+  );
   const grid = layout?.grid?.visible ? layout.grid : null;
-  if (!guides.length && !grid) return null;
+  if (!guides.length && !slants.length && !grid) return null;
   const zero = layout?.zero;
   const share = (value: number, of: number) => `${(value / of) * 100}%`;
   return (
     <div
       aria-hidden="true"
-      data-guides={guides.length}
+      data-guides={guides.length + slants.length}
       className="pointer-events-none absolute inset-0"
     >
       {grid ? (
@@ -56,6 +60,19 @@ export function GuideLines({
           />
         </svg>
       ) : null}
+      {slants.map((slant) => (
+        <SlantLines
+          key={slant.id}
+          data-guide={slant.id}
+          slants={[slant]}
+          frame={frame}
+          className={
+            slant.id === picked
+              ? '[&_line]:stroke-brand [&_line]:stroke-3'
+              : '[&_line]:stroke-brand/80'
+          }
+        />
+      ))}
       {guides.map((guide) => (
         <span
           key={guide.id}

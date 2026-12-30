@@ -35,6 +35,7 @@ import {
   nudgeArtboards,
   pickArtboards,
   putDrawn,
+  sized,
   useArtboards,
   usePickedArtboards,
 } from '../model/artboards';
@@ -108,7 +109,8 @@ function Stage({ photo }: { photo: Photo }) {
       onMove={(which) => moving(photo, frame, which)}
       onSize={(i) => {
         const lay = liveForm(photoId, 'artboard');
-        return (box) => lay((start) => editArtboard(start, i, box));
+        return (box) =>
+          lay(sized(frame, (start) => editArtboard(start, i, box)));
       }}
       onDraw={(box) => putDrawn(photoId, box)}
       onDone={() => holdAll(photoId)}

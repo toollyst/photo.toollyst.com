@@ -2,6 +2,7 @@ import {
   type Guide,
   placementBounds,
   type Size,
+  type Slant,
   type SnapGrid,
   type SnapRect,
   type SnapScene,
@@ -9,9 +10,15 @@ import {
 } from '@photo/engine';
 
 import { artboardsOf } from './artboards';
-import type { DocumentLayout, PhotoDocument, PlacedGuide } from './document';
+import type {
+  DocumentLayout,
+  PhotoDocument,
+  PlacedGuide,
+  PlacedSlant,
+} from './document';
 import type { Edit } from './edit';
 import { type PictureAspect, placedItems } from './layout';
+import { slantAngle } from './layout-moved';
 import { groupChain } from './read';
 
 /*
@@ -44,10 +51,128 @@ export function withLayout<R>(
   };
 }
 
+const withSlants = (
+  { slants: _old, ...rest }: DocumentLayout,
+  slants: PlacedSlant[],
+): DocumentLayout => (slants.length ? { ...rest, slants } : rest);
+
+/** A line as the guide it is: level or upright, or on a slant. Its angle in degrees, clockwise from level. */
+export function guideOf(
+  { x, y }: { x: number; y: number },
+  angle: number,
+): Guide | Slant {
+  const turn = slantAngle((angle * Math.PI) / 180);
+  if (turn === 0) return { axis: 'y', at: y };
+  if (turn === 90) return { axis: 'x', at: x };
+  return { x: round(x), y: round(y), angle: turn };
+}
+
+/** Which way a guide of either kind runs, in degrees clockwise from level: upright is 90. */
+export const guideAngle = (guide: Guide | Slant): number =>
+  'angle' in guide ? guide.angle : guide.axis === 'x' ? 90 : 0;
+
 const withGuides = (photo: PhotoDocument, guides: PlacedGuide[]) => {
   const { guides: _old, ...rest } = layoutOf(photo);
   return guides.length ? { ...rest, guides } : rest;
 };
+
+/**
+ * Where a guide is said to be: across for one that is nearer to upright,
+ * down for one nearer to level, where it crosses the middle of the canvas
+ * the other way.
+ */
+export function guidePlace(
+  guide: Guide | Slant,
+  { width, height }: Size,
+): { axis: 'x' | 'y'; through: { x: number; y: number } } {
+  const middle = { x: width / 2, y: height / 2 };
+  if ('axis' in guide) {
+    const { axis, at } = guide;
+    return { axis, through: { ...middle, [axis]: at } };
+  }
+  const turn = (guide.angle * Math.PI) / 180;
+  return Math.abs(guide.angle) > 45
+    ? {
+        axis: 'x',
+        through: {
+          x: round(guide.x + (middle.y - guide.y) / Math.tan(turn)),
+          y: middle.y,
+        },
+      }
+    : {
+        axis: 'y',
+        through: {
+          x: middle.x,
+          y: round(guide.y + (middle.x - guide.x) * Math.tan(turn)),
+        },
+      };
+}
+
+/** Every guide of either kind, the slanted ones after the others. */
+export const allGuides = (
+  photo: Pick<PhotoDocument, 'layout'>,
+): (PlacedGuide | PlacedSlant)[] => [
+  ...(photo.layout?.guides ?? []),
+  ...(photo.layout?.slants ?? []),
+];
+
+/**
+ * A guide of either kind made the line through `at` that runs `angle`
+ * degrees clockwise from level: moved, turned, or both. Level or upright it
+ * is a guide the rulers have, else one on a slant; it is still the same one.
+ * One drag of it (`key`) is one undo.
+ */
+export function setGuide(
+  photo: PhotoDocument,
+  id: string,
+  at: { x: number; y: number },
+  angle: number,
+  key = 'turn',
+): Edit<true> | null {
+  const guide = allGuides(photo).find((each) => each.id === id);
+  if (!guide || ![at.x, at.y, angle].every(Number.isFinite)) return null;
+  const made = guideOf(at, angle);
+  const turned =
+    slantAngle((angle * Math.PI) / 180) !==
+    slantAngle((guideAngle(guide) * Math.PI) / 180);
+  const { guides = [], slants = [] } = layoutOf(photo);
+  // In its place in the list while it stays of its kind.
+  const put = <Kind extends { id: string }>(all: Kind[], to: Kind | null) =>
+    all.some((each) => each.id === id)
+      ? all.flatMap((each) => (each.id === id ? (to ?? []) : each))
+      : to
+        ? [...all, to]
+        : all;
+  const straight = 'axis' in made ? { id, ...made, at: round(made.at) } : null;
+  const slanted = 'angle' in made ? { id, ...made } : null;
+  return withLayout(
+    photo,
+    turned ? 'Turn guide' : 'Move guide',
+    withSlants(withGuides(photo, put(guides, straight)), put(slants, slanted)),
+    true,
+    `guide:${key}:${id}`,
+  );
+}
+
+/** Guides on a slant added; their ids, or null when none can be. */
+export function addSlants(
+  photo: PhotoDocument,
+  given: readonly Slant[],
+): Edit<string[]> | null {
+  const made = given.flatMap((slant): PlacedSlant[] => {
+    if (![slant.x, slant.y, slant.angle].every(Number.isFinite)) return [];
+    const line = guideOf(slant, slant.angle);
+    return 'angle' in line ? [{ id: crypto.randomUUID(), ...line }] : [];
+  });
+  if (!made.length) return null;
+  const layout = layoutOf(photo);
+  return withLayout(
+    photo,
+    made.length === 1 ? 'New guide' : 'New guides',
+    withSlants(layout, [...(layout.slants ?? []), ...made]),
+    made.map(({ id }) => id),
+  );
+}
 
 /** Guides added, those already there skipped; their ids, or null when none is new. */
 export function addGuides(
@@ -99,18 +224,21 @@ export function moveGuide(
   );
 }
 
-/** Guides taken away (all of them when `ids` is null). */
+/** Guides of either kind taken away (all of them when `ids` is null). */
 export function removeGuides(
   photo: PhotoDocument,
   ids: readonly string[] | null,
 ): Edit<true> | null {
-  const guides = layoutOf(photo).guides ?? [];
-  const kept = ids ? guides.filter((each) => !ids.includes(each.id)) : [];
-  if (kept.length === guides.length) return null;
+  const { guides = [], slants = [] } = layoutOf(photo);
+  const stays = ({ id }: { id: string }) => !!ids && !ids.includes(id);
+  const [kept, leaning] = [guides.filter(stays), slants.filter(stays)];
+  if (kept.length + leaning.length === guides.length + slants.length) {
+    return null;
+  }
   return withLayout(
     photo,
     ids?.length === 1 ? 'Delete guide' : 'Clear guides',
-    withGuides(photo, kept),
+    withSlants(withGuides(photo, kept), leaning),
     true,
   );
 }
@@ -343,6 +471,7 @@ export function snapSceneOf(
   return {
     canvas,
     guides: layout.guides ?? [],
+    ...(layout.slants ? { slants: layout.slants } : {}),
     artboards: artboardsOf(photo)?.boards ?? [],
     objects,
     grid: layout.grid?.visible ? { ...layout.grid, from: layout.zero } : null,

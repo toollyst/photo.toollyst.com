@@ -21,7 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@photo/ui/components/select';
-import { Switch } from '@photo/ui/components/switch';
 import {
   ChevronRightIcon,
   CopyIcon,
@@ -38,6 +37,7 @@ import { LengthNumber } from '../../../shared/ui/length-number';
 import { NameField } from '../../../shared/ui/name-field';
 import { OrderList } from '../../../shared/ui/order-list';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { SwitchLine } from '../../../shared/ui/switch-line';
 import { Says } from '../../../shared/ui/ways';
 import {
   boardsOf,
@@ -356,10 +356,9 @@ const Still = ({ photo }: { photo: Photo }) => (
 
 function Options({ photo }: { photo: Photo }) {
   const t = useT();
-  const id = useId();
   const boards = boardsOf(photo);
   const picked = usePickedArtboards(photo);
-  const art = useArtboards((s) => s.art);
+  const { art, scales } = useArtboards();
   return (
     <div className="grid grid-cols-1 gap-3">
       <BarChip
@@ -392,17 +391,16 @@ function Options({ photo }: { photo: Photo }) {
           >
             <Doing photo={photo} picked={picked} />
           </div>
-          <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
-            <label
-              htmlFor={`${id}-art`}
-              className="text-(length:--text-ui) whitespace-nowrap"
-            >
-              {t('What is on it goes along')}
-            </label>
-            <Switch
-              id={`${id}-art`}
+          <div className="grid grid-cols-1">
+            <SwitchLine
+              name={t('What is on it goes along')}
               checked={art}
-              onCheckedChange={(next) => useArtboards.setState({ art: next })}
+              onChange={(next) => useArtboards.setState({ art: next })}
+            />
+            <SwitchLine
+              name={t('And is scaled with it')}
+              checked={scales}
+              onChange={(next) => useArtboards.setState({ scales: next })}
             />
           </div>
           {boards.length > 1 ? <LaidOut photo={photo} /> : null}

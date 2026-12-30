@@ -15,9 +15,20 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000 + 0;
 
 type XY = { x: number; y: number };
 
+/** Which way a line runs (radians) as a guide has it: degrees over −90, up to 90. */
+export function slantAngle(turn: number): number {
+  const angle = tidy(((turn * 180) / Math.PI) % 180);
+  return angle > 90
+    ? tidy(angle - 180)
+    : angle <= -90
+      ? tidy(angle + 180)
+      : angle;
+}
+
 /** The parts of a layout that say where something is. */
 const PLACED = [
   'guides',
+  'slants',
   'zero',
   'slices',
   'counts',
@@ -35,7 +46,8 @@ export function mapLayout(
   map: Affine,
   from: Size,
 ): DocumentLayout {
-  const { guides, zero, slices, counts, perspective, bleed, scale } = layout;
+  const { guides, slants, zero, slices, counts, perspective, bleed, scale } =
+    layout;
   const [a, b, c, d] = map;
   const through = ({ x, y }: XY): XY => {
     const [px, py] = applyAffine(map, x, y);
@@ -59,6 +71,19 @@ export function mapLayout(
             const stays = Math.abs(a) >= Math.abs(b);
             const axis = upright === stays ? 'x' : 'y';
             return { ...guide, axis, at: at[axis] };
+          }),
+        }
+      : {}),
+    ...(slants?.length
+      ? {
+          slants: slants.map((slant) => {
+            const turn = (slant.angle * Math.PI) / 180;
+            const [x, y] = [Math.cos(turn), Math.sin(turn)];
+            return {
+              ...slant,
+              ...through(slant),
+              angle: slantAngle(Math.atan2(b * x + d * y, a * x + c * y)),
+            };
           }),
         }
       : {}),

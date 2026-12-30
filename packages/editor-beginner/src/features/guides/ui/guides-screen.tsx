@@ -2,13 +2,18 @@
 
 import {
   addGuides,
+  addSlants,
+  allGuides,
   artboardsOf,
   type GuideLayout,
+  guideAngle,
+  guidePlace,
   guidesFromLayers,
   layerBounds,
   layoutGuides,
   moveGuide,
   removeGuides,
+  setGuide,
   setMeasure,
 } from '@photo/doc';
 import {
@@ -25,6 +30,7 @@ import { IconButton } from '@photo/ui-fields';
 import {
   SeparatorHorizontalIcon,
   SeparatorVerticalIcon,
+  SlashIcon,
   SquareDashedIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -37,6 +43,7 @@ import { LengthNumber } from '../../../shared/ui/length-number';
 import { NamedLine } from '../../../shared/ui/named-line';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { SwitchLine } from '../../../shared/ui/switch-line';
+import { AngleNumber } from './guide-hand';
 
 const HEAD = 'm-0 text-xs font-medium whitespace-nowrap';
 
@@ -45,7 +52,7 @@ function GuidesScreen({ photo }: { photo: Photo }) {
   const t = useT();
   const { rulers, guides: shown, locked } = useStageAids();
   const { edit } = usePhotoStore.getState();
-  const guides = photo.layout?.guides ?? [];
+  const guides = allGuides(photo);
   const frame = layerFrame(photo);
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : null));
   const layers = selectedLayers(photo, picked?.length ? picked : null);
@@ -99,6 +106,19 @@ function GuidesScreen({ photo }: { photo: Photo }) {
           {t('Level guide')}
         </BarChip>
         <BarChip
+          data-guide-add="slant"
+          onClick={() =>
+            edit(photo.id, (now) =>
+              addSlants(now, [
+                { x: frame.width / 2, y: frame.height / 2, angle: -45 },
+              ]),
+            )
+          }
+        >
+          <SlashIcon className="size-4" />
+          {t('Slanted guide')}
+        </BarChip>
+        <BarChip
           disabled={!layers.length}
           onClick={() =>
             edit(photo.id, (now) => guidesFromLayers(now, frame, layers))
@@ -123,35 +143,58 @@ function GuidesScreen({ photo }: { photo: Photo }) {
               {t('Remove all')}
             </BarChip>
           </div>
-          {guides.map(({ id, axis, at }) => (
-            <div key={id} className="flex items-center gap-1">
-              <LengthNumber
-                photo={photo}
-                frame={frame}
-                axis={axis}
-                place
-                label={
-                  axis === 'x'
-                    ? t('Across', undefined, 'place')
-                    : t('Down', undefined, 'place')
-                }
-                mark={axis === 'x' ? 'X' : 'Y'}
-                value={at}
-                min={-1e6}
-                max={1e6}
-                onChange={(px) =>
-                  edit(photo.id, (now) => moveGuide(now, id, px))
-                }
-                className="flex-1"
-              />
-              <IconButton
-                label={t('Remove the guide')}
-                onClick={() => edit(photo.id, (now) => removeGuides(now, [id]))}
-                icon={<Trash2Icon className="size-3.5" />}
-                className="size-7 pointer-coarse:size-11"
-              />
-            </div>
-          ))}
+          {guides.map((guide) => {
+            const { id } = guide;
+            const { axis, through } = guidePlace(guide, frame);
+            const angle = guideAngle(guide);
+            return (
+              <div key={id} className="flex items-center gap-1">
+                <LengthNumber
+                  photo={photo}
+                  frame={frame}
+                  axis={axis}
+                  place
+                  label={
+                    axis === 'x'
+                      ? t('Across', undefined, 'place')
+                      : t('Down', undefined, 'place')
+                  }
+                  mark={axis === 'x' ? 'X' : 'Y'}
+                  value={through[axis]}
+                  min={-1e6}
+                  max={1e6}
+                  onChange={(px) =>
+                    edit(photo.id, (now) =>
+                      'axis' in guide
+                        ? moveGuide(now, id, px)
+                        : setGuide(
+                            now,
+                            id,
+                            { ...through, [axis]: px },
+                            angle,
+                            'move',
+                          ),
+                    )
+                  }
+                  className="flex-1"
+                />
+                <AngleNumber
+                  angle={angle}
+                  onChange={(turn) =>
+                    edit(photo.id, (now) => setGuide(now, id, through, turn))
+                  }
+                />
+                <IconButton
+                  label={t('Remove the guide')}
+                  onClick={() =>
+                    edit(photo.id, (now) => removeGuides(now, [id]))
+                  }
+                  icon={<Trash2Icon className="size-3.5" />}
+                  className="size-7 pointer-coarse:size-11"
+                />
+              </div>
+            );
+          })}
         </section>
       ) : (
         <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">

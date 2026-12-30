@@ -8,6 +8,7 @@ import type {
   PerspectiveGrid,
   Placement,
   Rect,
+  Slant,
   SnapGrid,
   ToolRequest,
   Unit,
@@ -249,6 +250,9 @@ export type LayerComp = {
 /** A guide across the canvas, in its pixels. */
 export type PlacedGuide = Guide & { id: string };
 
+/** A guide on a slant, in the canvas's pixels; one that is level or upright is a `PlacedGuide`. */
+export type PlacedSlant = Slant & { id: string };
+
 /**
  * How a document is measured and laid out (Photoshop's guides, grid,
  * rulers' units and Image Size resolution): not part of the pixels, kept
@@ -256,6 +260,8 @@ export type PlacedGuide = Guide & { id: string };
  */
 export type DocumentLayout = {
   guides?: PlacedGuide[];
+  /** The guides on a slant. */
+  slants?: PlacedSlant[];
   /** The grid, shown (and snapped to) when `visible`. */
   grid?: SnapGrid & { visible: boolean };
   /** Snapping to guides, objects and the grid; on unless false. */

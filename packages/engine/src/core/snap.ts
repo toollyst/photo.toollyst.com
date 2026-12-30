@@ -12,6 +12,37 @@ import type { Size } from './types';
 /** A guide: a line across the canvas at `at` pixels, upright (`x`) or level (`y`). */
 export type Guide = { axis: 'x' | 'y'; at: number };
 
+type XY = { x: number; y: number };
+
+/** A guide on a slant: the line through a place, `angle` degrees clockwise from level as the screen has it. */
+export type Slant = { x: number; y: number; angle: number };
+
+/** Which way a slanted guide runs, a pixel long. */
+const wayOf = ({ angle }: Slant): XY => {
+  const turn = (angle * Math.PI) / 180;
+  return { x: Math.cos(turn), y: Math.sin(turn) };
+};
+
+/** How a point gets onto a slanted guide by the shortest way; its length is how far off it is. */
+export function ontoSlant(point: XY, slant: Slant): XY {
+  const way = wayOf(slant);
+  const off = (slant.y - point.y) * way.x - (slant.x - point.x) * way.y;
+  return { x: -way.y * off, y: way.x * off };
+}
+
+/** Two places on a slanted guide, past the canvas on either side. */
+export function slantAcross(slant: Slant, { width, height }: Size): [XY, XY] {
+  const way = wayOf(slant);
+  // As near the canvas's middle as it goes, and from there as far as is seen.
+  const to = ontoSlant({ x: width / 2, y: height / 2 }, slant);
+  const middle = { x: width / 2 + to.x, y: height / 2 + to.y };
+  const far = width + height + Math.hypot(to.x, to.y);
+  return [
+    { x: middle.x - way.x * far, y: middle.y - way.y * far },
+    { x: middle.x + way.x * far, y: middle.y + way.y * far },
+  ];
+}
+
 /** A grid: lines `every` pixels, each space cut in `subdivisions`. */
 export type SnapGrid = {
   every: number;
@@ -26,6 +57,8 @@ export type SnapRect = { x: number; y: number; width: number; height: number };
 export type SnapScene = {
   canvas: Size;
   guides?: readonly Guide[];
+  /** Guides on a slant: a corner, or the middle, lands on them. */
+  slants?: readonly Slant[];
   artboards?: readonly SnapRect[];
   /** Other objects' boxes (not the one moving). */
   objects?: readonly SnapRect[];
@@ -58,6 +91,8 @@ export type Snapped = {
   dy: number;
   lines: SnapLine[];
   gaps: SnapGap[];
+  /** The slanted guides landed on. */
+  slants?: readonly Slant[];
 };
 
 /** Which wins when two are as near: the first. */
@@ -259,6 +294,61 @@ function snapAxis(
   return { d: found.d, lines: landed, gaps: found.gaps };
 }
 
+/** What of a box lands on a slanted guide: its corners and middle, or the corner that is pulled; a side alone has no one place. */
+function slantPlaces(
+  { x, y, width, height }: SnapRect,
+  across: readonly number[],
+  down: readonly number[],
+): XY[] {
+  const at = (u: number, v: number) => ({
+    x: x + width * u,
+    y: y + height * v,
+  });
+  if (across === EDGES_AND_MIDDLE && down === EDGES_AND_MIDDLE) {
+    return [at(0, 0), at(1, 0), at(1, 1), at(0, 1), at(0.5, 0.5)];
+  }
+  return across.length === 1 && down.length === 1
+    ? [at(across[0], down[0])]
+    : [];
+}
+
+/** How little a slanted guide may lean the way a box still goes for it to be met there. */
+const LEANS = 0.05;
+
+/**
+ * The move that puts one of `places` on the nearest slanted guide: the
+ * shortest way, or, landed one way already (`free` says which way it still
+ * goes), that way alone.
+ */
+function snapSlants(
+  places: readonly XY[],
+  slants: readonly Slant[],
+  tolerance: number,
+  free: 'both' | 'x' | 'y',
+): XY | null {
+  let best: XY | null = null;
+  let least = tolerance;
+  for (const slant of slants) {
+    for (const place of places) {
+      const to = ontoSlant(place, slant);
+      let by = to;
+      if (free !== 'both') {
+        // Along one axis: as far as the line is off, over how it leans.
+        const way = wayOf(slant);
+        const lean = free === 'x' ? way.y : way.x;
+        if (Math.abs(lean) < LEANS) continue;
+        const off = to.y * way.x - to.x * way.y;
+        by = free === 'x' ? { x: -off / lean, y: 0 } : { x: 0, y: off / lean };
+      }
+      const far = Math.hypot(by.x, by.y);
+      if (far > least) continue;
+      least = far;
+      best = by;
+    }
+  }
+  return best;
+}
+
 /**
  * Where a box (`rect`, as it would be after the move) lands: the move to
  * add to land, and what it landed on. `parts` are what of it lands, 0–1
@@ -276,11 +366,37 @@ export function snapRect(
 ): Snapped {
   const x = snapAxis(rect, scene, 'x', tolerance, across);
   const y = snapAxis(rect, scene, 'y', tolerance, down);
-  return {
+  const landed = {
     dx: x.d,
     dy: y.d,
     lines: [...x.lines, ...y.lines],
     gaps: [...x.gaps, ...y.gaps],
+  };
+  const { slants = [] } = scene;
+  if (!slants.length) return landed;
+  const places = slantPlaces(rect, across, down).map((place) => ({
+    x: place.x + x.d,
+    y: place.y + y.d,
+  }));
+  const stays = (axis: { d: number; lines: unknown[]; gaps: unknown[] }) =>
+    axis.d !== 0 || axis.lines.length > 0 || axis.gaps.length > 0;
+  const [onX, onY] = [stays(x), stays(y)];
+  const by =
+    onX && onY
+      ? null
+      : snapSlants(places, slants, tolerance, onX ? 'y' : onY ? 'x' : 'both');
+  const to = by ?? { x: 0, y: 0 };
+  const on = slants.filter((slant) =>
+    places.some((place) => {
+      const off = ontoSlant({ x: place.x + to.x, y: place.y + to.y }, slant);
+      return Math.hypot(off.x, off.y) < 0.5;
+    }),
+  );
+  return {
+    ...landed,
+    dx: landed.dx + to.x,
+    dy: landed.dy + to.y,
+    ...(on.length ? { slants: on } : {}),
   };
 }
 

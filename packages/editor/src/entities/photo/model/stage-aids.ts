@@ -57,6 +57,6 @@ export function shownScene(
 ): SnapScene | null {
   const scene = snapSceneOf(photo, canvas, moving, pictureAspect);
   return scene && !useStageAids.getState().guides
-    ? { ...scene, guides: [] }
+    ? { ...scene, guides: [], slants: [] }
     : scene;
 }

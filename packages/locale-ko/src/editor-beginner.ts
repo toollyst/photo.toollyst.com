@@ -1631,6 +1631,9 @@ export const editorBeginner: Messages = {
   Spaces: '칸',
   'Press a space the lines close off, or drag across several, and they are painted.':
     '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다.',
+  'And is scaled with it': '크기도 함께',
+  'Slanted guide': '비스듬한 안내선',
+  'Turn this guide': '안내선 돌리기',
   'One side only': '한쪽만',
   'Hold ⌥ and pull to change that side alone.':
     '⌥를 누르고 당기면 그쪽만 바뀝니다.',

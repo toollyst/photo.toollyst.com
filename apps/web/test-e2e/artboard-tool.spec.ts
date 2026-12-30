@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { put } from './column';
-import { call, start } from './engine/agent';
+import { call, colorsAt, start } from './engine/agent';
 import { expect, stubPaper, test, ui } from './fixtures';
 import { undos } from './mask';
 import { drag, penOn, press, SIZE, spot, undo } from './pen';
@@ -395,4 +395,75 @@ test('an agent moves, copies and lays them out with what is on them', async ({
     [150, 150],
     [150, 1850],
   ]);
+});
+
+test('a page made twice as large, what is on it is too: the same picture, an undo', async ({
+  page,
+}) => {
+  await open(page);
+  await put(page, 'layer:shape', {
+    ...shapeAt(150, 150, '#ff0000'),
+    stroke: '#00aa00',
+    strokeWidth: 2.5,
+    strokeAlign: 'inside',
+  });
+  await put(page, 'layer:shape', {
+    ...shapeAt(330, 210, '#0000ff'),
+    shape: 'ellipse',
+  });
+  await put(page, 'layer:shape', shapeAt(1050, 20, '#ffff00'));
+  await drawn(page);
+  await take(page);
+  await drag(page, [
+    [100, 100],
+    [500, 400],
+  ]);
+  await expect.poll(async () => (await boards(page)).length).toBe(1);
+  await call(page, 'artboards', {
+    photoId: null,
+    which: 0,
+    name: null,
+    rect: [100, 100, 400, 300],
+    gap: null,
+    art: null,
+    action: 'change',
+  });
+  /** What the page, which is what is saved, shows all over it. */
+  const seen = () =>
+    colorsAt(
+      page,
+      Array.from({ length: 40 * 30 }, (_, i): [number, number] => [
+        ((i % 40) + 0.5) / 40,
+        (Math.floor(i / 40) + 0.5) / 30,
+      ]),
+    );
+  await drawn(page);
+  const was = await seen();
+  const before = await undos(page);
+  const { column } = ui(page);
+  await column.getByRole('switch', { name: 'And is scaled with it' }).click();
+  const width = column.getByRole('textbox', { name: 'Width' });
+  await width.fill('800');
+  await width.press('Enter');
+  // Its other side goes with it.
+  await expect
+    .poll(async () => (await boards(page))[0])
+    .toEqual([100, 100, 800, 600]);
+  expect(await undos(page)).toBe(before + 1);
+  await drawn(page);
+  const now = await seen();
+  expect(new Set(was.map(String)).size).toBeGreaterThan(3);
+  const differ = now.filter((color, i) =>
+    color.some((value, c) => Math.abs(value - was[i][c]) > 2),
+  );
+  // But where an edge is softer than twice as large.
+  expect(differ.length).toBeLessThan(was.length / 100);
+  // What isn't on the page is as it was.
+  near((await shapes(page))[2], [1050, 20]);
+  await width.blur();
+  await undo(page);
+  await expect
+    .poll(async () => (await boards(page))[0])
+    .toEqual([100, 100, 400, 300]);
+  expect((await shapes(page)).map(([x]) => x)).toEqual([150, 330, 1050]);
 });

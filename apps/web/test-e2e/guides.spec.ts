@@ -171,7 +171,7 @@ test('a guide is pulled out of a ruler, taken by its mark, set by its number and
 
   // Pressed, by its number, in any unit.
   await page.mouse.click(...(await spot(page, 640, 700)));
-  const number = page.locator('[data-guide-number] input');
+  const number = page.locator('[data-guide-number] input').first();
   await expect(number).toBeFocused();
   await number.fill('123');
   await page.keyboard.press('Enter');
@@ -346,7 +346,7 @@ test('places are counted from where the rulers’ corner was pulled to', async (
   await page.mouse.up();
   await page.locator('[data-ruler-corner]').dblclick();
   await mark(page).click();
-  await expect(page.locator('[data-guide-number] input')).toHaveValue(
+  await expect(page.locator('[data-guide-number] input').first()).toHaveValue(
     /^(499|500|501)$/,
   );
 });
@@ -363,4 +363,140 @@ test('the grid shows by its key, and things land on it', async ({ page }) => {
   await expect(page.locator('[data-grid]')).toHaveAttribute('data-grid', '250');
   await column.getByRole('switch', { name: 'Show the grid' }).click();
   await expect(page.locator('[data-grid]')).toHaveCount(0);
+});
+
+const slantsOf = async (page: Page) => {
+  const { layout } = (await call(page, 'get_photo', {
+    photoId: null,
+    detail: 'layers',
+  })) as { layout?: { slants?: { x: number; y: number; angle: number }[] } };
+  return (layout?.slants ?? []).map(({ x, y, angle }) => ({ x, y, angle }));
+};
+/** How far a place is from the first guide on a slant, in pixels of the photo. */
+const offSlant = async (page: Page, x: number, y: number) => {
+  const [{ x: sx, y: sy, angle }] = await slantsOf(page);
+  const turn = (angle * Math.PI) / 180;
+  return Math.abs((x - sx) * Math.sin(turn) - (y - sy) * Math.cos(turn));
+};
+
+test('a guide is turned by its handle and by its number, moved and taken away, an undo each', async ({
+  page,
+}) => {
+  await open(page);
+  const before = await undos(page);
+  await pull(page, 'y', 800, 300);
+  await page.mouse.up();
+  // Pressed, it has a handle on its line; turned about where it was pressed.
+  await page.mouse.click(...(await spot(page, 800, 500)));
+  const handle = page.locator('[data-guide-turn]');
+  const from = await handle.boundingBox();
+  if (!from) throw new Error('no handle');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(...(await spot(page, 1000, 850)), { steps: 5 });
+  await expect(page.locator('[data-guide-hand]')).toContainText('°');
+  await page.mouse.up();
+  const [turned] = await slantsOf(page);
+  expect(turned.angle).toBeCloseTo(60.3, 0);
+  expect(await offSlant(page, 800, 500)).toBeLessThan(1.5);
+  expect(await guidesOf(page)).toEqual([]);
+  expect(await undos(page)).toBe(before + 2);
+
+  // Its angle typed: about the same place.
+  const angle = page
+    .locator('[data-guide-number]')
+    .getByRole('textbox', { name: 'Angle' });
+  await angle.fill('30');
+  await angle.press('Enter');
+  await expect.poll(async () => (await slantsOf(page))[0].angle).toBe(30);
+  expect(await offSlant(page, 800, 500)).toBeLessThan(1.5);
+  expect(await undos(page)).toBe(before + 3);
+
+  // Dragged by its line, it runs the same way elsewhere.
+  await page.mouse.move(...(await spot(page, 800, 500)));
+  await page.mouse.down();
+  await page.mouse.move(...(await spot(page, 800, 700)), { steps: 5 });
+  await page.mouse.up();
+  expect(await offSlant(page, 800, 700)).toBeLessThan(2);
+  expect((await slantsOf(page))[0].angle).toBe(30);
+  expect(await undos(page)).toBe(before + 4);
+
+  // Upright again, it is a guide the rulers have.
+  await page.mouse.click(...(await spot(page, 800, 700)));
+  await angle.fill('90');
+  await angle.press('Enter');
+  await expect.poll(async () => (await guidesOf(page)).length).toBe(1);
+  expect(await slantsOf(page)).toEqual([]);
+  await undo(page);
+  expect((await slantsOf(page))[0].angle).toBe(30);
+  await page.mouse.move(...(await spot(page, 800, 700)));
+  await page.mouse.down();
+  await page.mouse.move(2, 400, { steps: 4 });
+  await page.mouse.up();
+  expect(await slantsOf(page)).toEqual([]);
+});
+
+test('a corner of a layer and a point of the pen land on a guide on a slant', async ({
+  page,
+}) => {
+  await open(page);
+  await call(page, 'guides', {
+    photoId: null,
+    action: 'add',
+    guides: [{ axis: 'x', at: 1000, angle: 60 }],
+    layout: null,
+    ids: null,
+    grid: null,
+    settings: null,
+    perspective: null,
+  });
+  expect(await slantsOf(page)).toEqual([{ x: 1000, y: 500, angle: 60 }]);
+  await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:shape',
+    layerId: null,
+    values: {
+      placement: { x: 0.1, y: 0.3, width: 0.1, height: 0.1, rotation: 0 },
+    },
+  });
+  await settle(page);
+  // Its corner at the top right is 320, 300; the line is at 884.5 there.
+  await page.mouse.move(...(await spot(page, 240, 350)));
+  await page.mouse.down();
+  await page.mouse.move(...(await spot(page, 240 + 560, 350)), { steps: 8 });
+  await expect(page.locator('svg[data-snap="guide"]')).toBeAttached();
+  await page.mouse.up();
+  const corner = async () => {
+    const { x, width, y } = (await boxOf(page)) as {
+      x: number;
+      y: number;
+      width: number;
+    };
+    return offSlant(page, (x + width) * WIDTH, y * HEIGHT);
+  };
+  await expect.poll(corner).toBeLessThan(0.05);
+
+  // A point put by the pen, near the line lower down.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+  await page.mouse.click(...(await spot(page, 1200, 852)));
+  await page.mouse.click(...(await spot(page, 1500, 852)));
+  await page.keyboard.press('Enter');
+  const path = async () =>
+    (await retouched(page)).find(({ kind }) => kind === 'path')?.values as
+      | {
+          path: { points: { x: number; y: number }[] }[];
+          placement: { x: number; y: number; width: number; height: number };
+        }
+      | undefined;
+  await expect.poll(async () => !!(await path())).toBe(true);
+  const made = await path();
+  if (!made) throw new Error('no path');
+  const { placement: box } = made;
+  const [first] = made.path[0].points;
+  const at = [
+    (box.x + first.x * box.width) * WIDTH,
+    (box.y + first.y * box.height) * HEIGHT,
+  ] as const;
+  expect(await offSlant(page, ...at)).toBeLessThan(0.05);
 });

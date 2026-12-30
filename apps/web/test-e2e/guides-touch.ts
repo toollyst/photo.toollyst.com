@@ -58,7 +58,9 @@ export function guidesByFinger({ phone }: { phone: boolean }) {
 
       // A guide by its mark, pressed: its number is there to be typed.
       await page.locator('[data-guide-mark]').first().tap();
-      await expect(page.locator('[data-guide-number] input')).toBeVisible();
+      await expect(
+        page.locator('[data-guide-number] input').first(),
+      ).toBeVisible();
       await check('number');
       await page.keyboard.press('Escape');
 

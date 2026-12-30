@@ -1,8 +1,13 @@
 import {
   addGuides,
+  allGuides,
+  guideAngle,
+  guidePlace,
   moveGuide,
   type PlacedGuide,
+  type PlacedSlant,
   removeGuides,
+  setGuide,
   setRulerZero,
 } from '@photo/doc';
 import {
@@ -16,7 +21,14 @@ import {
   usePhotoStore,
   useStageAids,
 } from '@photo/editor';
-import { rulerStep, type Size, type SnapScene, snapPoint } from '@photo/engine';
+import {
+  ontoSlant,
+  rulerStep,
+  type Size,
+  type Slant,
+  type SnapScene,
+  snapPoint,
+} from '@photo/engine';
 import { create } from 'zustand';
 
 import { pixelAt, type XY } from '../../../shared/lib/drag-on-stage';
@@ -39,6 +51,8 @@ type InHand = {
   /** The guide; none while a new one is pulled out, or the zero of the rulers. */
   id: string | null;
   axis: 'x' | 'y' | 'both';
+  /** The line it is now, on a slant or being turned. */
+  line?: Slant;
   /** Where it is, in the picture's pixels. */
   at: XY;
   /** Over a ruler: let go of there, it is no more. */
@@ -101,7 +115,7 @@ function landing(
     if (scene && !goesFree(keys)) {
       const { [axis === 'x' ? 'dx' : 'dy']: by } = snapPoint(
         { x: at, y: at },
-        { ...scene, guides: [] },
+        { ...scene, guides: [], slants: [] },
         SNAP / scale,
       );
       if (by) return at + by;
@@ -178,6 +192,132 @@ function carry(
   });
 }
 
+/** A guide's line, through where it crosses the middle of the canvas. */
+const lineOf = (guide: PlacedGuide | PlacedSlant, frame: Size): Slant =>
+  'angle' in guide
+    ? guide
+    : { ...guidePlace(guide, frame).through, angle: guideAngle(guide) };
+
+/** Where on a line a place is nearest. */
+const onLine = (at: XY, line: Slant): XY => {
+  const by = ontoSlant(at, line);
+  return { x: at.x + by.x, y: at.y + by.y };
+};
+
+/** Follows a guide on a slant from the press on: it goes with the hand as it is turned. */
+function carrySlant(
+  photo: Photo,
+  event: React.PointerEvent<HTMLElement>,
+  guide: PlacedSlant,
+) {
+  const part = event.currentTarget;
+  const picture = pictureOn(part);
+  const frame = layerFrame(photo);
+  if (!picture) return;
+  const placeOf = (e: { clientX: number; clientY: number }) =>
+    pixelAt(picture.getBoundingClientRect(), frame, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+  const from = placeOf(event);
+  const press = (at: XY, line: Slant, away: boolean, moving: boolean) =>
+    take({
+      photoId: photo.id,
+      id: guide.id,
+      axis: 'both',
+      at,
+      line,
+      away,
+      moving,
+    });
+  letGuideGo();
+  if (useStageAids.getState().locked) {
+    press(onLine(from, guide), guide, false, false);
+    return;
+  }
+  let last: { line: Slant; away: boolean } | null = null;
+  follow(event, {
+    of: [],
+    slop: SLOP,
+    move: (e) => {
+      const at = placeOf(e);
+      const client = { x: e.clientX, y: e.clientY };
+      const line = {
+        x: guide.x + at.x - from.x,
+        y: guide.y + at.y - from.y,
+        angle: guide.angle,
+      };
+      const away = isAway(part, 'x', client) || isAway(part, 'y', client);
+      last = { line, away };
+      press(at, line, away, true);
+    },
+    end: (done, went) => {
+      const to = last;
+      take(null);
+      if (!done) return;
+      if (!went) return press(onLine(from, guide), guide, false, false);
+      if (!to) return;
+      usePhotoStore
+        .getState()
+        .edit(photo.id, (now) =>
+          to.away
+            ? removeGuides(now, [guide.id])
+            : setGuide(
+                now,
+                guide.id,
+                to.line,
+                guide.angle,
+                crypto.randomUUID(),
+              ),
+        );
+    },
+  });
+}
+
+/** Degrees ⇧ turns a guide by, and from how near it turns to level, upright and half way by itself. */
+const TURNS = { by: 15, near: 1.5 };
+
+/** Turns the guide in hand about where it was pressed, by the handle on it. */
+export function turnGuide(
+  photo: Photo,
+  event: React.PointerEvent<HTMLElement>,
+) {
+  const { hand } = useGuideHand.getState();
+  const guide = allGuides(photo).find(({ id }) => id === hand?.id);
+  const picture = pictureOn(event.currentTarget);
+  if (!hand || !guide || !picture) return;
+  const frame = layerFrame(photo);
+  const about = onLine(hand.at, lineOf(guide, frame));
+  const key = crypto.randomUUID();
+  let angle = guideAngle(guide);
+  follow(event, {
+    of: [],
+    slop: 0,
+    move: (e) => {
+      const at = pixelAt(picture.getBoundingClientRect(), frame, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+      const free = (Math.atan2(at.y - about.y, at.x - about.x) * 180) / Math.PI;
+      const near = Math.round(free / 45) * 45;
+      angle = e.shiftKey
+        ? Math.round(free / TURNS.by) * TURNS.by
+        : !goesFree(e) && Math.abs(free - near) <= TURNS.near
+          ? near
+          : Math.round(free * 10) / 10;
+      take({ ...hand, at: about, line: { ...about, angle }, moving: true });
+    },
+    end: (done, went) => {
+      if (done && went) {
+        usePhotoStore
+          .getState()
+          .edit(photo.id, (now) => setGuide(now, guide.id, about, angle, key));
+      }
+      take({ ...hand, at: about, line: undefined, moving: false });
+    },
+  });
+}
+
 /** Pulls the rulers' zero out of their corner. */
 function carryZero(photo: Photo, event: React.PointerEvent<HTMLElement>) {
   const picture = pictureOn(event.currentTarget);
@@ -236,18 +376,19 @@ export function guideNear(
   picture: Element,
   client: XY,
   coarse: boolean,
-): PlacedGuide | null {
+): PlacedGuide | PlacedSlant | null {
   const { guides: shown, locked, rulers } = useStageAids.getState();
-  const guides = photo.layout?.guides;
+  const guides = allGuides(photo);
   // A finger is as wide as what it meant to press beside it.
-  if (!shown || locked || !guides?.length || (coarse && !rulers)) return null;
+  if (!shown || locked || !guides.length || (coarse && !rulers)) return null;
   const frame = layerFrame(photo);
   const box = picture.getBoundingClientRect();
   const over = pixelAt(box, frame, client);
   let reach = (coarse ? REACH.coarse : REACH.fine) * (frame.width / box.width);
-  let near: PlacedGuide | null = null;
+  let near: PlacedGuide | PlacedSlant | null = null;
   for (const guide of guides) {
-    const far = Math.abs(over[guide.axis] - guide.at);
+    const by = ontoSlant(over, lineOf(guide, frame));
+    const far = Math.hypot(by.x, by.y);
     if (far > reach) continue;
     reach = far;
     near = guide;
@@ -273,6 +414,7 @@ export function grabGuide(
     );
   if (!guide) return false;
   event.preventDefault();
-  carry(photo, event, guide);
+  if ('axis' in guide) carry(photo, event, guide);
+  else carrySlant(photo, event, guide);
   return true;
 }

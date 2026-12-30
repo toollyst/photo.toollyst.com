@@ -214,6 +214,7 @@ export {
   removeArtboards,
   sizeArtboards,
   type WithArtboards,
+  withArtScaled,
 } from './artboard-moves';
 export {
   ARTBOARD_GAP,
@@ -496,6 +497,7 @@ export type {
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
+  PlacedSlant,
   SavedChannel,
   Selection,
   Slice,
@@ -783,13 +785,18 @@ export {
 } from './graphic-style';
 export {
   addGuides,
+  addSlants,
+  allGuides,
   type GuideLayout,
+  guideAngle,
+  guidePlace,
   guidesFromLayers,
   layerBounds,
   layoutGuides,
   moveGuide,
   removeGuides,
   setGrid,
+  setGuide,
   setMeasure,
   setRulerZero,
   snapSceneOf,

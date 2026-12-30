@@ -92,12 +92,17 @@ test('a point lands on another path’s, on a guide or the grid, and else stays'
     points: [{ x: 10, y: 10 }],
     x: [50],
     y: [],
+    slants: [{ x: 200, y: 200, angle: 45 }],
     grid: 0,
     zero: { x: 0, y: 0 },
   };
   expect(land({ x: 13, y: 12 }, landing, 6)).toEqual({ x: 10, y: 10 });
   expect(land({ x: 47, y: 80 }, landing, 6)).toEqual({ x: 50, y: 80 });
-  expect(land({ x: 30, y: 30 }, landing, 6)).toEqual({ x: 30, y: 30 });
+  expect(land({ x: 30, y: 60 }, landing, 6)).toEqual({ x: 30, y: 60 });
+  // On a slant: the shortest way onto it.
+  const { x, y } = land({ x: 104, y: 100 }, landing, 6);
+  expect(x).toBeCloseTo(102, 6);
+  expect(y).toBeCloseTo(102, 6);
   expect(land({ x: 47, y: 80 }, { ...landing, grid: 25 }, 6)).toEqual({
     x: 50,
     y: 75,

@@ -709,6 +709,8 @@ export { recognizeShape, type ShaperShape } from './core/shaper';
 export {
   type Guide,
   gridLines,
+  ontoSlant,
+  type Slant,
   type SnapGap,
   type SnapGrid,
   type SnapKind,
@@ -716,6 +718,7 @@ export {
   type Snapped,
   type SnapRect,
   type SnapScene,
+  slantAcross,
   snapPoint,
   snapRect,
 } from './core/snap';

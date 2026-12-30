@@ -19,6 +19,7 @@ import type { PhotoDocument, Step } from './document';
 import { chained, type Edit } from './edit';
 import { duplicateLayers } from './layer-list';
 import { groupChain, zoneSpans } from './read';
+import { reframeSteps } from './reframe';
 import { moveAll, movedBy, type ThingsMove } from './transform';
 
 /*
@@ -345,6 +346,60 @@ export function removeArtboards(
     boards.filter((_, i) => !which.includes(i)),
   );
   return edit && { ...edit, label: 'Remove artboard' };
+}
+
+/**
+ * What is on each page as large as the page became from `was`: all of it,
+ * its lines, its text and its masks too, by one factor both ways, so
+ * nothing is stretched; about the page's middle, where it fits. The steps,
+ * the very ones when no page changed.
+ */
+function artScaled(
+  photo: PhotoDocument,
+  drawnFrame: Size,
+  was: readonly Artboard[],
+  now: readonly Artboard[],
+): Step[] {
+  const frame = canvasSize(photo, drawnFrame);
+  const on = onArtboards(photo, drawnFrame);
+  const next = new Map<string, Step>();
+  was.forEach((from, i) => {
+    const to = now[i];
+    const ids = new Set(on[i]);
+    if (!to || !ids.size) return;
+    const by = Math.min(to.width / from.width, to.height / from.height);
+    const at = (start: 'x' | 'y', side: 'width' | 'height') =>
+      to[start] + to[side] / 2 - by * (from[start] + from[side] / 2);
+    const place = { x: at('x', 'width'), y: at('y', 'height') };
+    if (by === 1 && !place.x && !place.y) return;
+    // The picture drawn that much larger, put where the page is, in a frame
+    // that stays: every length and place goes with it.
+    const larger = { width: frame.width * by, height: frame.height * by };
+    const steps = reframeSteps(photo, { from: larger, to: frame, at: place });
+    photo.steps.forEach((step, k) => {
+      const chain = [step.id, ...groupChain(photo.groups, step.groupId)];
+      if (chain.some((id) => ids.has(id))) next.set(step.id, steps[k]);
+    });
+  });
+  return next.size
+    ? photo.steps.map((step) => next.get(step.id) ?? step)
+    : photo.steps;
+}
+
+/** The edit of the pages `make` is, what is on them as much larger as they became. */
+export function withArtScaled<Result>(
+  photo: PhotoDocument,
+  drawnFrame: Size,
+  make: (photo: PhotoDocument) => Edit<Result> | null,
+): Edit<Result> | null {
+  const edit = make(photo);
+  const was = artboardsOf(photo)?.boards;
+  const now = edit && artboardsOf({ ...photo, steps: edit.steps })?.boards;
+  if (!was || !now) return edit;
+  const steps = artScaled(photo, drawnFrame, was, now);
+  if (steps === photo.steps) return edit;
+  const made = make({ ...photo, steps });
+  return made && { ...made, selection: photo.selection, overLocks: true };
 }
 
 /** Pages `which` another size, each from its top left. */

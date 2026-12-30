@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { gridLines, snapPoint, snapRect } from '../../src/core/snap';
+import {
+  gridLines,
+  type SnapScene,
+  slantAcross,
+  snapPoint,
+  snapRect,
+} from '../../src/core/snap';
 
 const canvas = { width: 1000, height: 600 };
 
@@ -125,5 +131,53 @@ describe('snapping', () => {
       lines: [{ axis: 'x', at: 500 }],
       gaps: [],
     });
+  });
+});
+
+describe('guides on a slant', () => {
+  const scene: SnapScene = {
+    canvas: { width: 1000, height: 1000 },
+    slants: [{ x: 500, y: 500, angle: 45 }],
+  };
+  const off = ({ x, y }: { x: number; y: number }) => Math.abs(x - y);
+
+  it('a corner of a box lands on one by the shortest way', () => {
+    // Its top right corner is 4 px across from the line.
+    const box = { x: 197, y: 303, width: 110, height: 60 };
+    const landed = snapRect(box, scene, 6);
+    expect(landed.dx).toBeCloseTo(-2, 6);
+    expect(landed.dy).toBeCloseTo(2, 6);
+    const corner = { x: 307 + landed.dx, y: 303 + landed.dy };
+    expect(off(corner)).toBeCloseTo(0, 6);
+    expect(landed.slants).toHaveLength(1);
+    expect(snapRect({ ...box, x: 180 }, scene, 6)).toMatchObject({
+      dx: 0,
+      dy: 0,
+    });
+  });
+
+  it('landed on a guide too, it is where the two cross', () => {
+    const guides = [{ axis: 'x' as const, at: 300 }];
+    const landed = snapPoint({ x: 298, y: 304 }, { ...scene, guides }, 6);
+    expect(landed.dx).toBeCloseTo(2, 6);
+    expect(landed.dy).toBeCloseTo(-4, 6);
+    expect(landed.lines).toHaveLength(1);
+    expect(landed.slants).toHaveLength(1);
+  });
+
+  it('a side pulled alone has no corner to land; the corner pulled has', () => {
+    const box = { x: 100, y: 100, width: 203, height: 200 };
+    expect(snapRect(box, scene, 6, { x: [1], y: [] }).slants).toBeUndefined();
+    const { dx, dy } = snapRect(box, scene, 6, { x: [1], y: [1] });
+    expect(303 + dx).toBeCloseTo(300 + dy, 6);
+  });
+
+  it('goes past the canvas on both sides, whichever way it runs', () => {
+    for (const angle of [1, 30, 89, -45]) {
+      const [a, b] = slantAcross({ x: 900, y: 20, angle }, scene.canvas);
+      const past = ({ x, y }: { x: number; y: number }) =>
+        x < 0 || x > 1000 || y < 0 || y > 1000;
+      expect([past(a), past(b)]).toEqual([true, true]);
+    }
   });
 });
