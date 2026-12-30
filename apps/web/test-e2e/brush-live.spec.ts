@@ -158,3 +158,57 @@ test('a pen’s pressure and lean stay with its stroke, in a project opened agai
   await drawn(page);
   expect((await retouched(page))[0].strokes).toEqual(strokes);
 });
+
+test('how pressing is felt is changed on a curve, for every brush, and stays', async ({
+  page,
+}) => {
+  await openWall(page);
+  await takeBrush(page);
+  await chip(page, 'Change this brush').click();
+  const { column } = ui(page);
+  await column
+    .locator('[data-brush-fold="pen"]')
+    .getByRole('button')
+    .first()
+    .click();
+  const curve = column.locator('[data-pen-curve] fieldset');
+  await curve.scrollIntoViewIfNeeded();
+  const box = await curve.boundingBox();
+  if (!box) throw new Error('no curve');
+  // The middle, lifted: half as hard is felt as much harder.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.1, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  await page.screenshot({ path: 'test-results/pen-curve.png' });
+
+  await openWall(page);
+  await takeBrush(page);
+  const device = await page.context().newCDPSession(page);
+  for (const [type, x] of [
+    ['mousePressed', 300],
+    ['mouseMoved', 400],
+    ['mouseMoved', 500],
+    ['mouseReleased', 500],
+  ] as const) {
+    const [left, top] = await onScreen(page, WALL, [x, 450]);
+    await device.send('Input.dispatchMouseEvent', {
+      type,
+      x: left,
+      y: top,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      force: 0.5,
+      pointerType: 'pen',
+    });
+  }
+  await drawn(page);
+  const [{ strokes }] = await retouched(page);
+  for (const pressed of strokes[0].pressure ?? []) {
+    expect(pressed).toBeGreaterThan(0.8);
+  }
+  expect(strokes[0].pressure?.length).toBeGreaterThan(1);
+});

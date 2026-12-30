@@ -1,6 +1,8 @@
 import { follow, panStage } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
+import { feltAs } from '../model/pen-curve';
+
 export type XY = { x: number; y: number };
 /** The keys that say more of a press. */
 export type Held = { shift: boolean; alt: boolean };
@@ -17,7 +19,7 @@ export type Where = {
 export type Moved = Where & {
   /** Every place it went by since it was last told of; none when only a key changed. */
   trail: XY[];
-  /** How hard a pen pressed at each of those, 0–1; null for a mouse or a finger. */
+  /** How hard a pen pressed at each of those as the person has it felt (`pen-curve.ts`), 0–1; null for a mouse or a finger. */
   pressed?: number[] | null;
   /** Which way and how far (0 upright, 1 flat) it leaned there; null as well. */
   leans?: XY[] | null;
@@ -120,7 +122,7 @@ export function dragOnStage(
     box = picture.getBoundingClientRect();
     const trail = places.map((place) => pixelAt(box, frame, place));
     const at = pixelAt(box, frame, client);
-    const pressed = pen ? [...presses] : null;
+    const pressed = pen ? presses.map(feltAs) : null;
     const leans = pen ? [...leaned] : null;
     move({ at, trail, pressed, leans, keys, client, dragged, space });
   };

@@ -158,6 +158,7 @@ export function CurveGraph({
   onChange,
   behind,
   mark = null,
+  named,
   className,
 }: {
   id?: string;
@@ -170,6 +171,8 @@ export function CurveGraph({
   behind?: ReactNode;
   /** A tone (0–1) pointed at elsewhere: where on the curve it is. */
   mark?: number | null;
+  /** What it is a curve of, said already, where that is no channel. */
+  named?: string;
   className?: string;
 }) {
   const t = useT();
@@ -180,7 +183,7 @@ export function CurveGraph({
   const points = value[channel];
   const count = pointCount(points);
   const curve = curveFunction(points);
-  const name = t(CHANNEL_NAMES[channel]);
+  const name = named ?? t(CHANNEL_NAMES[channel]);
 
   const write = (next: Points) => onChange(withChannel(value, channel, next));
   const remove = (index: number) => {

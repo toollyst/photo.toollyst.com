@@ -13,9 +13,10 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
 import { followStroke } from '../../../shared/lib/follow-stroke';
 import type { Way } from '../../../shared/lib/hand-stroke';
 import { SteadyHand } from '../../../shared/lib/steady-hand';
@@ -32,6 +33,7 @@ import {
   overOf,
   PhotoSurface,
 } from '../../../shared/ui/photo-surface';
+import { colorShown } from '../lib/color-shown';
 import { allOver, forgetAllOver } from '../model/all-over';
 import {
   BRUSH,
@@ -60,9 +62,12 @@ function Painting({ photo }: { photo: Photo }) {
   const { brush, erase } = useBrushInHand();
   const color = usePaint((s) => s.color);
   const ring = useRef<RingHandle>(null);
+  /** ⌥ is held: a press takes a color of the photo. */
+  const [picks, setPicks] = useState(false);
+  const swatch = useRef<HTMLSpanElement>(null);
 
   useBrushKeys(BRUSH, short, {
-    turn: () => {},
+    turn: setPicks,
     swap: () => useBrushInHand.setState((s) => ({ erase: !s.erase })),
     soft: {
       get: () => 100 - (useBrushInHand.getState().brush.hardness ?? 100),
@@ -110,11 +115,52 @@ function Painting({ photo }: { photo: Photo }) {
   useEffect(() => () => useBrushScreen.setState({ screen: 'brush' }), []);
   useLayoutEffect(() => () => paintLive(photoId, null), [photoId]);
 
-  const hover = (now: Over | null) =>
+  /** Shows the color under the mouse beside it; that color. */
+  const seen = (at: XY | null): string | null => {
+    const color = at && picks ? colorShown(photoId, at, frame) : null;
+    const element = swatch.current;
+    if (element) {
+      element.style.opacity = at && color ? '1' : '0';
+      if (at && color) {
+        element.style.left = `${(100 * at.x) / frame.width}%`;
+        element.style.top = `${(100 * at.y) / frame.height}%`;
+        element.style.background = color;
+      }
+    }
+    return color;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: gone with the key
+  useEffect(() => {
+    if (!picks) seen(null);
+  }, [picks]);
+
+  const hover = (now: Over | null) => {
     ring.current?.put(now?.at ?? null, { cross: null });
+    seen(now?.at ?? null);
+  };
+
+  /** ⌥: the color under the hand is the brush's, as long as it is pressed. */
+  const pickColor = (event: ReactPointerEvent<HTMLElement>) =>
+    dragOnStage(event, {
+      photoId,
+      frame,
+      slop: 0,
+      move: ({ at }) => {
+        const color = seen(at);
+        if (color) usePaint.setState({ color });
+      },
+      end: (done) => {
+        if (!done) usePaint.setState({ color });
+        else useBrushInHand.setState({ erase: false });
+      },
+    });
 
   const paint = (event: ReactPointerEvent<HTMLElement>) => {
     const first = overOf(event.currentTarget, frame, event);
+    if (picks) {
+      pickColor(event);
+      return;
+    }
     if (!canPaint(photoId)) return;
     const px = pxBrush(BRUSH, short);
     const hand = new SteadyHand(useBrushInHand.getState().steady, first.px);
@@ -178,6 +224,8 @@ function Painting({ photo }: { photo: Photo }) {
       photoId={photoId}
       frame={frame}
       view={view}
+      cursor={picks ? 'crosshair' : 'none'}
+      tellsKeys
       onPress={paint}
       onHover={hover}
       onEnter={onEnter}
@@ -189,7 +237,20 @@ function Painting({ photo }: { photo: Photo }) {
       }}
     >
       <SymmetryLines photoId={photoId} frame={frame} />
-      <BrushRing ref={ring} tool={BRUSH} frame={frame} back={erase} />
+      <BrushRing
+        ref={ring}
+        tool={BRUSH}
+        frame={frame}
+        back={erase}
+        hidden={picks}
+      />
+      <span
+        ref={swatch}
+        aria-hidden="true"
+        data-picks-color
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute size-7 translate-x-3 -translate-y-10 rounded-full border-2 border-white shadow-[0_0_0_1px_black]"
+      />
     </PhotoSurface>
   );
 }

@@ -2196,4 +2196,8 @@ export const editorBeginner: Messages = {
   'Bristle {{line brush}}': '붓털',
   Brushes: '브러시',
   'Paint {{what a brush does}}': '칠하기',
+  'How pressing is felt': '누르는 힘의 느낌',
+  'Reset how pressing is felt': '누르는 힘의 느낌을 처음으로',
+  'Across, how hard the pen is pressed; up, how hard the brush takes it. Lift the middle for a light hand, lower it for a heavy one. It is the same for every brush.':
+    '가로는 펜을 누른 힘, 세로는 붓이 받는 힘입니다. 살살 누르는 손이면 가운데를 올리고, 세게 누르는 손이면 내리세요. 모든 붓에 같습니다.',
 };
