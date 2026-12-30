@@ -1,12 +1,12 @@
 'use client';
 
-import { placeLeaningMask, snapSceneOf } from '@photo/doc';
+import { placeLeaningMask } from '@photo/doc';
 import { fitAspect, type Placement, type Stroke } from '@photo/engine';
 
 import {
   inputAt,
   type Photo,
-  pictureAspect,
+  shownScene,
   stepHandles,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -25,7 +25,6 @@ import { msg, useT } from '../../../shared/i18n';
 
 import type { StageEdit } from '../lib/use-stage-edit';
 import { ArtboardFrames } from './artboard-frames';
-import { GuideLines } from './guide-lines';
 import { StepPlaces } from './step-places';
 
 const NONE: string[] = [];
@@ -40,6 +39,8 @@ type StageHandlesProps = {
    * picked and, over the whole picture, of the selected layer.
    */
   onEmpty?: () => void;
+  /** Takes a press there for something of its own (a guide): whether it did. */
+  grabEmpty?: (event: React.PointerEvent<HTMLElement>) => boolean;
 };
 
 /** Moves a step's box, text in a fixed spot placed by hand once it moves. */
@@ -75,7 +76,13 @@ function placeStep(
  * stage: items picked by clicking (and moved by dragging), several moving as
  * one box, the selected step's box, frame or mask.
  */
-export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
+export function StageHandles({
+  photo,
+  edit,
+  lab,
+  onEmpty,
+  grabEmpty,
+}: StageHandlesProps) {
   const t = useT();
   const {
     node,
@@ -127,7 +134,6 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
       {artboards.length ? (
         <ArtboardFrames boards={artboards} frame={shownFrame} />
       ) : null}
-      <GuideLines layout={photo.layout} frame={shownFrame} />
       {pickable.length ? (
         <CanvasPicker
           items={pickable}
@@ -187,8 +193,9 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           onDrag={(stepId, placement) =>
             placeStep(photo.id, stepId, lab, placement)
           }
-          snapFor={(ids) => snapSceneOf(photo, shownFrame, ids, pictureAspect)}
+          snapFor={(ids) => shownScene(photo, shownFrame, ids)}
           // Off a selected text, shape or image (or several): let go of it.
+          grabEmpty={grabEmpty}
           onEmpty={
             onEmpty ??
             (() => {
@@ -205,7 +212,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           items={group.items.map((item) => item.placement)}
           ids={group.ids}
           image={shownFrame}
-          snap={() => snapSceneOf(photo, shownFrame, group.ids, pictureAspect)}
+          snap={() => shownScene(photo, shownFrame, group.ids)}
           onStart={startTogether}
           onChange={(change) => moveTogether(change, false)}
         />
@@ -272,9 +279,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           aspect={shapeAspect || handles.measured}
           image={node.frame}
           bends={handles.bends}
-          snap={() =>
-            snapSceneOf(photo, node.frame, [node.step.id], pictureAspect)
-          }
+          snap={() => shownScene(photo, node.frame, [node.step.id])}
           label={t('{name} box', { name: t(tool?.name ?? msg('Overlay')) })}
           onChange={(placement) => {
             const store = usePhotoStore.getState();

@@ -40,7 +40,11 @@ export function liveForm(photoId: string, name: string) {
         begun && goesOn
           ? begun
           : {
-              start: { ...layersOf(now), selection: now.selection },
+              start: {
+                ...layersOf(now),
+                selection: now.selection,
+                layout: now.layout,
+              },
               so: layersOf(now),
               has: layersOf(now),
               key: `${name}:${crypto.randomUUID()}`,
@@ -64,6 +68,10 @@ export function liveForm(photoId: string, name: string) {
         live: true,
         selection: now.selection,
         result: undefined,
+        // What it measures by is one thing: as made, or as it was found.
+        ...(made?.layout || start.layout !== now.layout
+          ? { layout: made?.layout ?? start.layout ?? {} }
+          : {}),
         ...(alone ? to : replayChange(start, to, replayChange(so, start, now))),
       };
     });

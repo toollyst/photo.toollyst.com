@@ -35,6 +35,8 @@ type CanvasPickerProps = {
   snapFor?: (stepIds: readonly string[]) => SnapScene | null;
   /** A click where nothing is: the selection goes. */
   onEmpty?: () => void;
+  /** Asked first of a press off every item: whether it was taken for something else there (a guide). */
+  grabEmpty?: (event: React.PointerEvent<HTMLElement>) => boolean;
   /** Steps picked together (⇧-click), outlined. */
   picked?: string[];
   /** Those the others line up to, staying put: outlined stronger. */
@@ -77,6 +79,7 @@ export function CanvasPicker({
   onDrag,
   snapFor,
   onEmpty,
+  grabEmpty,
   picked = [],
   still = [],
   together = [],
@@ -136,6 +139,7 @@ export function CanvasPicker({
         const bounds = event.currentTarget.getBoundingClientRect();
         const adding = event.shiftKey || event.metaKey || event.ctrlKey;
         if (!hit) {
+          if (!adding && grabEmpty?.(event)) return;
           if (!onMarquee) {
             onEmpty?.();
             return;

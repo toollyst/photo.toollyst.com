@@ -295,7 +295,7 @@ import {
   loadSelection,
   magneticLasso,
   maskFromSelection,
-  measureSelection,
+  recordSelection,
   releaseClips,
   renameChannel,
   retouchSelection,
@@ -1768,7 +1768,7 @@ const RUNNERS: Runners = {
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
   'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
-  'record-measurements': ({ photo }) => measureSelection(photo.id),
+  'record-measurements': ({ photo }) => recordSelection(photo.id),
   align: (context, { how, options }) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) =>

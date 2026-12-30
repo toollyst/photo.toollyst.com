@@ -14,6 +14,7 @@ export {
   today,
   unique,
 } from './lib/export-photos';
+export { downloadRecords } from './lib/measurements';
 export {
   downloadSvg,
   exportedFile,

@@ -18,6 +18,10 @@ export {
   type StageGround,
   type StageLook,
 } from './ui/image-stage';
+export type {
+  RulerPress,
+  StageRulers,
+} from './ui/rulers';
 export {
   frameSide,
   type StageImage,

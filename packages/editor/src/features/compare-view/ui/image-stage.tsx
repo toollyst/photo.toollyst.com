@@ -33,7 +33,7 @@ import {
   zoomAt,
 } from '../lib/view';
 import { noteLaidOut, useStageView, viewOf } from '../model/view';
-import { Rulers } from './rulers';
+import { Rulers, type StageRulers } from './rulers';
 import { type StageImage, StageLayer, slotOf } from './stage-image';
 
 /** What a press on a zoomable stage does instead of reaching the overlays. */
@@ -98,11 +98,10 @@ type ImageStageProps = {
   /** Drawn over the image itself, in its box, e.g. crop handles. */
   overlay?: React.ReactNode;
   /**
-   * Rulers along the top and left, in image pixels, marking `highlight` (0–1
-   * units of the image). They sit in the stage's padding, so the image never
-   * moves when they come and go.
+   * Rulers along the top and left, over the image's own pixels. They sit in
+   * the stage's padding, so the image never moves when they come and go.
    */
-  rulers?: { highlight?: Rect | null } | null;
+  rulers?: StageRulers | null;
   /** Pixels are being worked out; said to assistive tech (and tests) at once. */
   busy?: boolean;
   /**
@@ -647,7 +646,7 @@ export function ImageStage({
           stageSize={area.stage}
           box={box}
           image={laidOut}
-          highlight={rulers.highlight}
+          {...rulers}
         />
       ) : null}
       {box && room ? (

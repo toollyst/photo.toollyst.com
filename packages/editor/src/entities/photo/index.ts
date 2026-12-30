@@ -227,6 +227,13 @@ export {
   useShownPart,
 } from './model/shown-part';
 export {
+  readStageAids,
+  type StageAids,
+  setStageAids,
+  shownScene,
+  useStageAids,
+} from './model/stage-aids';
+export {
   historyOf,
   letAssetsGo,
   photoAssets,

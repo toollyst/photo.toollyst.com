@@ -23,7 +23,11 @@ export {
   transformSelection,
 } from './lib/area';
 export { layerFringe, setLayerFringe } from './lib/fringe';
-export { measureSelection } from './lib/measure';
+export {
+  measureSelected,
+  measureSelection,
+  recordSelection,
+} from './lib/measure';
 export { type AreaOutput, maskGoesOn, sendSelection } from './lib/out';
 export {
   clearRefined,

@@ -1,62 +1,73 @@
 'use client';
 
-import type { DocumentLayout } from '@photo/doc';
-import type { Size } from '@photo/engine';
+import { gridLines, type Size } from '@photo/engine';
+
+import { type Photo, useStageAids } from '../../../entities/photo';
+import { cn } from '../../../shared/lib/utils';
 
 /**
  * The document's guides and, when shown, its grid over the picture, as
  * Photoshop draws them. `frame` is the picture in pixels, as the guides
- * are. Nothing here is pressed.
+ * are; `picked` the guide in hand. Nothing here is pressed.
  */
 export function GuideLines({
-  layout,
+  photo: { layout },
   frame,
+  picked,
+  without,
 }: {
-  layout: DocumentLayout | undefined;
+  photo: Pick<Photo, 'layout'>;
   frame: Size;
+  picked?: string | null;
+  /** One that a hand has: drawn where it is instead. */
+  without?: string | null;
 }) {
-  const guides = layout?.guides ?? [];
+  const shown = useStageAids((s) => s.guides);
+  const guides = (shown ? (layout?.guides ?? []) : []).filter(
+    ({ id }) => id !== without,
+  );
   const grid = layout?.grid?.visible ? layout.grid : null;
   if (!guides.length && !grid) return null;
+  const zero = layout?.zero;
   const share = (value: number, of: number) => `${(value / of) * 100}%`;
-  const lines = (every: number, color: string) =>
-    `linear-gradient(to right, ${color} 1px, transparent 1px) 0 0 / ${share(every, frame.width)} ${share(every, frame.height)}, linear-gradient(to bottom, ${color} 1px, transparent 1px) 0 0 / ${share(every, frame.width)} ${share(every, frame.height)}`;
   return (
     <div
       aria-hidden="true"
       data-guides={guides.length}
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0"
     >
       {grid ? (
-        <span
+        <svg
+          aria-hidden="true"
           data-grid={grid.every}
-          className="absolute inset-0 text-foreground"
-          style={{
-            background: [
-              lines(
-                grid.every,
-                'color-mix(in oklab, currentColor 35%, transparent)',
-              ),
-              ...(grid.subdivisions > 1
-                ? [
-                    lines(
-                      grid.every / grid.subdivisions,
-                      'color-mix(in oklab, currentColor 15%, transparent)',
-                    ),
-                  ]
-                : []),
-            ].join(', '),
-          }}
-        />
+          viewBox={`0 0 ${frame.width} ${frame.height}`}
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full text-foreground"
+        >
+          {grid.subdivisions > 1 ? (
+            <path
+              d={gridPath(grid.every / grid.subdivisions, frame, zero)}
+              className="stroke-current opacity-15 [vector-effect:non-scaling-stroke]"
+            />
+          ) : null}
+          <path
+            d={gridPath(grid.every, frame, zero)}
+            className="stroke-current opacity-35 [vector-effect:non-scaling-stroke]"
+          />
+        </svg>
       ) : null}
       {guides.map((guide) => (
         <span
           key={guide.id}
-          className={
+          data-guide={guide.id}
+          className={cn(
+            'absolute',
+            // Seen past the picture too, as far as the stage goes.
             guide.axis === 'x'
-              ? 'absolute inset-y-0 w-px bg-brand/80'
-              : 'absolute inset-x-0 h-px bg-brand/80'
-          }
+              ? '-inset-y-[100vh] w-px -translate-x-1/2'
+              : '-inset-x-[100vw] h-px -translate-y-1/2',
+            guide.id === picked ? 'bg-brand ring-1 ring-brand' : 'bg-brand/80',
+          )}
           style={
             guide.axis === 'x'
               ? { left: share(guide.at, frame.width) }
@@ -66,4 +77,13 @@ export function GuideLines({
       ))}
     </div>
   );
+}
+
+/** A grid's lines `every` pixels, one of them each way through where the rulers count from. */
+function gridPath(every: number, frame: Size, from?: { x: number; y: number }) {
+  const { x, y } = gridLines({ every, subdivisions: 1, from }, frame);
+  return [
+    ...x.map((at) => `M${at} 0V${frame.height}`),
+    ...y.map((at) => `M0 ${at}H${frame.width}`),
+  ].join('');
 }
