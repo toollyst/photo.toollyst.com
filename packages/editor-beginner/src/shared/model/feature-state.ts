@@ -249,11 +249,12 @@ export const FEATURE_STATE = {
   'transform-each': 'screen',
   arrange: 'screen',
 
-  'canvas-size': 'S-80',
-  'change-artboard': 'S-80',
-  'fit-artboard': 'S-80',
-  'remove-artboard': 'S-80',
-  'trim-marks': 'S-80',
+  'canvas-size': 'screen',
+  'trim-marks': 'screen',
+  // The Artboard tool (⇧A): its list, and the photo.
+  'change-artboard': 'screen',
+  'fit-artboard': 'screen',
+  'remove-artboard': 'screen',
 
   guides: 'S-81',
   grid: 'S-81',

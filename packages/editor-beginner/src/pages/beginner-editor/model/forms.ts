@@ -4,6 +4,7 @@ import {
   fillForm,
   strokeForm,
 } from '../../../features/area-work';
+import { canvasSizeForm, trimMarksForm } from '../../../features/artboard-tool';
 import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
 import { compsScreen } from '../../../features/layer-comps';
@@ -45,6 +46,8 @@ export const EDITOR_FORMS = [
   savedScreen,
   arrangeScreen,
   eachScreen,
+  canvasSizeForm,
+  trimMarksForm,
 ];
 
 // These, unless the distribution registered its own first.

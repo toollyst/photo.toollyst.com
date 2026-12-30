@@ -19,6 +19,12 @@ const TOGETHER: ReadonlySet<string> = new Set([
   'make-pattern',
 ]);
 
+/** Features of the photo that go round what is picked too, and the group they stand in there. */
+const ALSO: Readonly<Record<string, Partial<Record<Target['kind'], string>>>> =
+  {
+    'trim-marks': { step: 'layer', many: 'arrange' },
+  };
+
 /** The photo's groups, what is done most first; the rest as they are listed. */
 const PHOTO_ORDER = [
   'adjust',
@@ -55,10 +61,11 @@ export function featureGroups(
     (feature) =>
       offered(feature) &&
       !but.includes(feature.id) &&
-      on.includes(feature.on) &&
-      (target !== 'many' ||
-        feature.on === 'several' ||
-        TOGETHER.has(feature.id)),
+      (!!ALSO[feature.id]?.[target] ||
+        (on.includes(feature.on) &&
+          (target !== 'many' ||
+            feature.on === 'several' ||
+            TOGETHER.has(feature.id)))),
   );
   // What is its own before what every layer has.
   const groups = FEATURE_GROUPS.filter((group) => on.includes(group.on)).sort(
@@ -71,7 +78,9 @@ export function featureGroups(
     .map(({ id, label }) => ({
       id,
       label,
-      features: listed.filter(({ group }) => group === id),
+      features: listed.filter(
+        (feature) => (ALSO[feature.id]?.[target] ?? feature.group) === id,
+      ),
     }))
     .filter((group) => group.features.length);
 }

@@ -2044,7 +2044,7 @@ export const editorBeginner: Messages = {
   'Even out across': '가로 간격 고르게',
   'Even out down': '세로 간격 고르게',
   'Each other': '서로',
-  Artboard: '대지',
+  Artboard: '아트보드',
   'One of them': '하나',
   'Line up to': '맞출 기준',
   'The one outlined stays. Press another on the photo to change it.':
@@ -2052,7 +2052,7 @@ export const editorBeginner: Messages = {
   'More ways to even out': '고르게 하는 다른 방법',
   'Where they are': '지금 자리',
   'The photo': '사진 전체',
-  'The artboard': '대지 전체',
+  'The artboard': '아트보드 전체',
   'Laid out in': '늘어놓는 모양',
   'Laid out over': '늘어놓을 곳',
   'The first at': '첫 번째 각도',
@@ -2200,4 +2200,32 @@ export const editorBeginner: Messages = {
   'Reset how pressing is felt': '누르는 힘의 느낌을 처음으로',
   'Across, how hard the pen is pressed; up, how hard the brush takes it. Lift the middle for a light hand, lower it for a heavy one. It is the same for every brush.':
     '가로는 펜을 누른 힘, 세로는 붓이 받는 힘입니다. 살살 누르는 손이면 가운데를 올리고, 세게 누르는 손이면 내리세요. 모든 붓에 같습니다.',
+  // The Artboard tool, the canvas's size and trim marks.
+  'New artboard': '새 아트보드',
+  'Artboards on the photo': '사진 위의 아트보드',
+  'The arrow keys move those picked in the list, ⌫ takes them away.':
+    '방향키로 목록에서 고른 것을 옮기고, ⌫로 지웁니다.',
+  'Drag on the photo to draw an artboard, or press + to add one beside it. Each is saved as a file of its own.':
+    '사진 위에서 끌어 아트보드를 그리거나 +를 눌러 옆에 하나 더하세요. 저마다 따로 파일로 저장됩니다.',
+  'Add an artboard above': '위에 아트보드 추가',
+  'Add an artboard on the right': '오른쪽에 아트보드 추가',
+  'Add an artboard below': '아래에 아트보드 추가',
+  'Add an artboard on the left': '왼쪽에 아트보드 추가',
+  'A canvas has up to {count} artboards':
+    '한 캔버스에는 아트보드를 {count}개까지 둘 수 있습니다',
+  'Turn on its side': '가로세로 바꾸기',
+  'Fit to what is on it': '내용에 맞추기',
+  'Press twice to name it': '두 번 누르면 이름을 고칩니다',
+  'Its own size': '직접 정한 크기',
+  'Lay out in rows': '가지런히',
+  'Those picked': '고른 것',
+  'What is on it goes along': '위의 것도 함께',
+  'Where the photo stays': '사진이 머무는 자리',
+  'In the new space': '새 공간에',
+  'Color of the new space': '새 공간의 색',
+  'A color': '색',
+  'Nothing {{new space}}': '투명',
+  'From the photo': '사진으로 채우기',
+  Bleed: '도련',
+  'Japanese marks': '일본식 재단선',
 };

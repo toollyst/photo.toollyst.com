@@ -134,6 +134,11 @@ describe('which features the editor offers', () => {
       'saved-selections',
       'transform-each',
       'arrange',
+      'canvas-size',
+      'trim-marks',
+      'change-artboard',
+      'fit-artboard',
+      'remove-artboard',
     ]);
   });
 

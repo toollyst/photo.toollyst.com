@@ -34,6 +34,8 @@ test('every feature’s button is drawn in one place, and pressed one way', () =
     // What their forms ask for, done.
     'features/area-work/model/ways.ts',
     'features/area-work/ui/stroke-form.tsx',
+    'features/artboard-tool/ui/canvas-size-form.tsx',
+    'features/artboard-tool/ui/trim-marks-form.tsx',
     'features/gradient-tool/ui/mesh-form.tsx',
     'features/path-forms/ui/offset-form.tsx',
     'features/path-forms/ui/simplify-form.tsx',

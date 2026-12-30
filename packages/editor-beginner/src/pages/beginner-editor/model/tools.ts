@@ -1,6 +1,7 @@
 import { registerTools, type Tool, tools } from '@photo/editor';
 
 import { AREA_TOOLS } from '../../../features/area-tools';
+import { artboardTool } from '../../../features/artboard-tool';
 import { BEND_TOOLS } from '../../../features/bend-tools';
 import { BLUR_TOOLS } from '../../../features/blur';
 import { brushTool } from '../../../features/brush-tool';
@@ -62,6 +63,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   perspectiveGridTool,
   cropTool,
   perspectiveCropTool,
+  artboardTool,
   whiteBalanceTool,
   curvePickTool,
   colorPullTool,
