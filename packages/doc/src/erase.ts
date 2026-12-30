@@ -11,7 +11,7 @@ import {
   textureLooks,
 } from '@photo/engine';
 
-import type { EraseBy } from './area-work';
+import type { EraseBy, FillBy } from './area-work';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import {
@@ -642,5 +642,5 @@ export function takeBackErased(
 }
 
 /** How the holes of a layer are filled. */
-export const fillOf = (step: Step): EraseBy =>
-  stepLayers(step)?.[0]?.props.fill === 'model' ? 'model' : 'texture';
+export const fillOf = (step: Step): FillBy =>
+  (stepLayers(step)?.[0]?.props.fill as FillBy | undefined) ?? 'texture';

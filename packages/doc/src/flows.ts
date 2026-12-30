@@ -16,6 +16,7 @@ import {
   type FaceBlemish,
   isOutlineProblem,
   type LevelCounts,
+  type LineSet,
   type OutlineProblem,
   type Paper,
   type PathData,
@@ -33,6 +34,7 @@ import {
   type TracedPicture,
   type TraceJob,
   type TraceSettings,
+  type TypeRequest,
   tipFromPixels,
   tipOfAsset,
 } from '@photo/engine';
@@ -196,6 +198,12 @@ export type PhotoPorts = {
    */
   blemishes(faces: readonly BlemishFace[]): Promise<FaceBlemish[]>;
   /**
+   * A line of the picture (a `strip` answered) taken apart: its letters, what
+   * is behind them, and the fonts it may be set in, worked out off the
+   * window's thread. The strip's pixels are handed over.
+   */
+  lineSet(line: Omit<TypeRequest, 'installed'>): Promise<LineSet | null>;
+  /**
    * Where a healing stroke copies from by itself (`sourceAsk`), at the
    * photo's own size: the place round it that fits best, or the next ones;
    * null when none does. It doesn't wait for the photo to be calculated.
@@ -241,6 +249,8 @@ export type FlowProblem =
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
   | { problem: 'no-face'; count: number }
+  /** There is no text in the photo, or none of it stands apart from what is behind it. */
+  | { problem: 'no-words' }
   /** No pupil a flash lit there; or all of them are marked. */
   | { problem: 'no-red' }
   | { problem: 'already' }

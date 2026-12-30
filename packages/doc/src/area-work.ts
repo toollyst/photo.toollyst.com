@@ -141,10 +141,12 @@ function laidIn(
 
 /** What fills what is erased: the model, or the texture round it. */
 export type EraseBy = 'model' | 'texture';
+/** The same, and smoothly from the edges of what is filled: a wall, a paper, a sky. */
+export type FillBy = EraseBy | 'smooth';
 
 /** How what is selected is filled from around it. */
 export type AreaFillBy = {
-  fill: EraseBy;
+  fill: FillBy;
   /** How far past the selection it reaches, in % of the shorter side (`area-margin.ts`). */
   margin: number;
   /** Where (`areaUses`' `erase` or `fill`). */

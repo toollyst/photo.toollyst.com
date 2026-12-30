@@ -58,6 +58,21 @@ export {
   fittedFileName,
   nameBytes,
 } from './file-name';
+export {
+  boxInFont,
+  findWordsFlow,
+  type LineApart,
+  lineApart,
+  linesApart,
+  settable,
+  type TextsMade,
+  valuesInFont,
+  type WordsPorts,
+  type WordsToText,
+  wordsReadOf,
+  wordsToText,
+  wordsToTextFlow,
+} from './photo-words';
 
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
@@ -198,6 +213,7 @@ export {
   type AreaFillBy,
   type EraseBy,
   eraseSelectedFlow,
+  type FillBy,
   fillAroundFlow,
   layHereFlow,
   layMasked,

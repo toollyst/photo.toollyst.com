@@ -255,6 +255,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'crop-to-selection': 'selection',
   'history-brush': 'snapshots',
   'heal-blemishes': 'heal_blemishes',
+  'photo-text': 'text_to_layer',
   'visualize-spots': 'spots',
   deselect: 'selection',
   align: 'align',

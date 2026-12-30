@@ -27,6 +27,7 @@ import { lutTools } from './luts';
 import { measureTools } from './measure';
 import { mergeTools } from './merge';
 import { peopleTools } from './people';
+import { photoTextTools } from './photo-text';
 import { photoTools } from './photos';
 import { placeTools } from './place';
 import { placesFor } from './places';
@@ -73,6 +74,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...faceTools(deps),
         ...redEyeTools(deps),
         ...blemishTools(deps),
+        ...photoTextTools(deps),
         ...bodyTools(deps),
         ...skyTools(deps),
         ...areaTools(deps),

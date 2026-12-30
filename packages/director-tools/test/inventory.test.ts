@@ -405,6 +405,12 @@ const CAPABILITIES: {
     tool: 'heal_blemishes',
     names: ['sensitivity', 'own'],
   },
+  { what: 'read the text in a photo', tool: 'read_text', names: [] },
+  {
+    what: 'write the text in a photo anew, as text layers',
+    tool: 'text_to_layer',
+    names: ['lines', '"texture"', '"model"'],
+  },
   {
     what: 'reshape a face, smooth its skin',
     tool: 'reshape_face',

@@ -80,10 +80,10 @@ describe('what an agent reads', () => {
     // 2026-10-22; 5 800 before pick_white_balance; 5 900 before focus_blur;
     // 6 000 before history; 6 100 before before_after;
     // 6 200 before merge_photos and collage_photos; 6 400 before
-    // measurements).
+    // measurements; 6 500 before read_text and text_to_layer).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(6_500);
+    expect(await help(null)).toBeLessThan(6_600);
     expect(await help('addLayer')).toBeLessThan(1_000);
     // A shape's page: 4 000 before its width profile and width points,
     // 4 300 before the envelope's top object and Distort Appearance, 4 400

@@ -1685,6 +1685,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'photo-text',
+    name: 'Edit text in photo',
+    description:
+      'Reads the text in the photo, takes a line away and puts it there again as text to edit, in the font most like it.',
+    on: 'photo',
+    group: 'words',
+    use: 'stage',
+  },
+  {
     id: 'visualize-spots',
     name: 'Visualize spots',
     description:
