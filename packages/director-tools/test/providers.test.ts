@@ -485,6 +485,35 @@ describe('the rest of what a layer’s menu does', () => {
     );
   });
 
+  test('copies a layer onto another photo as it is, the one it is of as it was', async () => {
+    const window = createMemoryWindow(['beach.jpg', 'sky.jpg']);
+    const { call } = await connect(window);
+    const { layerId } = await layered(call);
+    const of = (name: string) => {
+      const photo = window.drafts.get(name) ?? window.committed.get(name);
+      if (!photo) throw new Error(name);
+      return photo;
+    };
+    const before = of('beach.jpg').steps;
+    const copied = await call('layer', {
+      photoId: null,
+      id: layerId,
+      action: 'copy_to',
+      with: ['sky.jpg'],
+      name: null,
+    });
+    expect(copied.data).toMatchObject({ changed: true, photoId: 'sky.jpg' });
+    const on = of('sky.jpg');
+    expect(on.groups[String(copied.data.copyId)]?.board).toBe(true);
+    expect(on.steps.map(({ toolId }) => toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+      'layer:shape',
+    ]);
+    expect(on.steps[1].values).toEqual(before[1].values);
+    expect(of('beach.jpg').steps).toBe(before);
+  });
+
   test('duplicates a layer and gives the copy’s id, renames and ungroups it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);

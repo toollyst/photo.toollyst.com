@@ -168,6 +168,7 @@ const CAPABILITIES: {
       '"lock"',
       '"unlock"',
       '"duplicate"',
+      '"copy_to"',
       '"ungroup"',
       '"rename"',
       '"mark"',
