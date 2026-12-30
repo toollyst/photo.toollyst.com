@@ -36,6 +36,8 @@ export type MaskHold = {
   lookIn: LookIn | null;
   /** Its edge is what a hand is on. */
   refining: boolean;
+  /** Its place is: a box round it, in the brush's stead. */
+  moving: boolean;
   /** Counts the parts put in by a tool: it is done with then. */
   put: number;
 };
@@ -67,6 +69,7 @@ export const holdMask = (photoId: string, id: string) => {
       op: 'add',
       lookIn: null,
       refining: false,
+      moving: false,
       put: 0,
     },
   });

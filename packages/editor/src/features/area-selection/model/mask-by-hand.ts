@@ -8,9 +8,11 @@ import {
   isFlowProblem,
   isStepLocked,
   type LookIn,
+  linkMask,
   type MaskNow,
   type MaskRow,
   type MaskStroke,
+  maskMoved,
   maskPartFlow,
   maskRows,
   PART_LABELS,
@@ -24,7 +26,7 @@ import {
   withRow,
   withStroke,
 } from '@photo/doc';
-import type { AreaOp, AreaShape } from '@photo/engine';
+import type { Affine, AreaOp, AreaShape } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -437,6 +439,40 @@ export const changeMaskRow = (
     ) !== null
   );
 };
+
+/**
+ * Puts the mask, or the part picked, `by` a map of 0–1 of the picture from
+ * where it was (`from`, as a drag began): what it masks stays.
+ */
+export const moveMask = (
+  photoId: string,
+  from: MaskNow,
+  by: Affine,
+  how?: How,
+): boolean => {
+  const hold = maskHeld(photoId);
+  return (
+    !!hold &&
+    change(
+      photoId,
+      hold.id,
+      () => maskMoved(from, by, hold.row),
+      msg('Move mask'),
+      how,
+    ) !== null
+  );
+};
+
+/** Lets a mask go of its layer, to stay as that moves, or ties them again. */
+export function tieMask(photoId: string, id: string, stays: boolean): boolean {
+  const photo = photoOf(photoId);
+  if (!photo || isHeld(photo, id)) return false;
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (now) => linkMask(now, id, stays)) !== undefined
+  );
+}
 
 /** Takes a part out: the last one gone, there is no mask, or a cutout keeps all of the photo. */
 export function removeMaskRow(photoId: string, row: RowAt): boolean {

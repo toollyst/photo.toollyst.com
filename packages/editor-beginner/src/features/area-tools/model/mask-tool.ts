@@ -299,7 +299,9 @@ export const hasBrush = (row: RowAt | null) => !row || row.role === 'brush';
 export function takeBrush(hide: boolean) {
   const { now } = useMaskHold.getState();
   useMaskBrush.setState({ hide });
-  if (now && !hasBrush(now.row)) setMaskHold({ row: null });
+  if (now && (now.moving || !hasBrush(now.row))) {
+    setMaskHold({ row: null, moving: false });
+  }
   touchMask();
 }
 

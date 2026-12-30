@@ -173,6 +173,17 @@ export const MASK_PROPS = {
     told: true,
   }),
   /**
+   * Photoshop's link between a layer and its mask taken off: the mask stays
+   * where it is when its layer is moved, sized or turned. What changes the
+   * photo under them (a crop, a turn) takes both along all the same.
+   */
+  maskStays: prop.boolean({
+    label: 'Mask stays as its layer moves',
+    default: false,
+    visible: () => false,
+    told: true,
+  }),
+  /**
    * Photoshop's Decontaminate Colors: along the mask's soft edge, the
    * layer's colors taken from those fully inside, so a cut-out's hair
    * keeps no halo of the background it was cut from.
@@ -189,6 +200,9 @@ export const MASK_PROPS = {
   }),
 };
 
+/** What a mask says only once it is so. */
+const UNSAID: ReadonlySet<string> = new Set(['maskOff', 'maskStays']);
+
 /**
  * A layer's mask as what was made of it is named by (a fill kept by its
  * holes). What a mask has had since then says nothing while it isn't used,
@@ -199,6 +213,6 @@ export const maskSaid = (
 ): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(props).filter(
-      ([key, value]) => key in MASK_PROPS && (key !== 'maskOff' || value),
+      ([key, value]) => key in MASK_PROPS && (!UNSAID.has(key) || value),
     ),
   );

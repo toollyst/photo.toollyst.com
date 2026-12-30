@@ -61,7 +61,6 @@ const PLANED = new Set(['clone', 'heal', 'patch', 'move', 'extend']);
 const HELD: Readonly<Record<NonNullable<RetouchOn['held']>, string>> = {
   locked: 'The layer it would go on is locked.',
   hidden: 'The layer it would go on is hidden.',
-  bent: 'That picture is bent or on a resized smart object: it can’t be retouched on its own yet. Use on: "top".',
 };
 
 /** What strokes aimed so are on; says why they can't be there. */

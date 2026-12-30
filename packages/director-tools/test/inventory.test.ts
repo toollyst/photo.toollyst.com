@@ -1488,8 +1488,8 @@ describe('every engine layer', () => {
         if (each.id === 'layer:raw') continue;
         // Told by what draws a mask's pixels: where they are.
         if (key === 'maskBounds') continue;
-        // A mask switched off as a whole: the selection tool's mask.
-        if (key === 'maskOff') continue;
+        // A mask switched off as a whole, or let go of its layer: the selection tool's mask.
+        if (key === 'maskOff' || key === 'maskStays') continue;
         // All of what is moved, where a crop cut some off: the crop's own.
         if (each.id === 'layer:patch') {
           expect(key).toMatch(/^whole(Of)?$/);

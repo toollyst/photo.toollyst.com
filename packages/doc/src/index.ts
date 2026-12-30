@@ -1181,6 +1181,13 @@ export {
   withoutMask,
 } from './mask-host';
 export {
+  linkMask,
+  maskMoved,
+  maskShapes,
+  maskShapesBox,
+  maskStays,
+} from './mask-moved';
+export {
   emptied,
   keepsMask,
   type MaskNow,

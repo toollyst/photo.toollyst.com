@@ -24,6 +24,7 @@ import {
   wrappedLabels,
 } from './fixtures';
 import { agentOnMask, parts, rested, rowMask, undos } from './mask';
+import { maskBox, maskedWhite, others, shows } from './mask-move';
 import { contrastsOnScreen, expectFingerSized } from './polish';
 
 /*
@@ -121,6 +122,43 @@ export function maskedByFinger() {
         await settle(page);
         expect(await photoBox(page)).toEqual(place);
       }
+    });
+  }
+
+  for (const path of ['/', '/ko']) {
+    test(`all of a mask moved by a finger, its layer staying: ${path}`, async ({
+      page,
+    }) => {
+      await maskedWhite(page, path);
+      const was = await shows(page);
+      const { drag, on } = await hand(page);
+      const { editor, column } = ui(page);
+      await on(editor.locator('[data-on-area="mask"]:not([inert] *)'));
+      if (isPhone(page)) {
+        await on(editor.locator('[data-mask-sheet]:not([inert] *)'));
+      }
+      const move = column.locator('[data-mask-move]');
+      await on(move);
+      await expect(maskBox(page)).toBeVisible();
+      await fits(page, { move, tied: column.locator('[data-mask-tied]') });
+      await closeValues(page);
+      const before = await undos(page);
+      await drag([
+        [150, 200],
+        [190, 230],
+      ]);
+      await expect.poll(() => undos(page)).toBe(before + 1);
+      // A finger's first pixels tell what it is: not all of them move it.
+      const near = async (): Promise<number> => {
+        const apart: number[] = [];
+        for (let dx = 24; dx <= 44; dx += 4) {
+          for (let dy = 18; dy <= 34; dy += 4) {
+            apart.push(others(await shows(page, [dx, dy]), was));
+          }
+        }
+        return Math.min(...apart);
+      };
+      expect(await near()).toBeLessThan(40);
     });
   }
 

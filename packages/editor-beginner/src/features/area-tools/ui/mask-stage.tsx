@@ -58,6 +58,7 @@ import {
   useMaskBrush,
 } from '../model/mask-tool';
 import { AreaSurface, type Hover } from './area-surface';
+import { MovedMask } from './mask-move';
 
 /** A hand moves this far on the screen, in CSS px, for a point of its way. */
 const GAP = 0.75;
@@ -113,7 +114,9 @@ export function MaskStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const hold = useMaskHeld(photoId);
   const short = Math.min(frame.width, frame.height);
   useMaskKeys(photoId, short);
-  if (!hold) return null;
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  if (!hold || !photo) return null;
+  if (hold.moving) return <MovedMask photo={photo} frame={frame} />;
   return hasBrush(hold.row) ? (
     <MaskBrush photoId={photoId} frame={frame} short={short} />
   ) : (

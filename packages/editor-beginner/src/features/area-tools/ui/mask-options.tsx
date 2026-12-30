@@ -1,6 +1,6 @@
 'use client';
 
-import type { MaskRow } from '@photo/doc';
+import { type MaskRow, maskStays } from '@photo/doc';
 import {
   addSelectionToMask,
   BRUSH_KEYS,
@@ -21,6 +21,7 @@ import {
   removeMaskRow,
   setMaskHold,
   switchMask,
+  tieMask,
   toolOf,
   useFinding,
   useKeyLabels,
@@ -48,9 +49,11 @@ import {
   ContrastIcon,
   EyeIcon,
   EyeOffIcon,
+  LinkIcon,
   type LucideIcon,
   PlusIcon,
   RefreshCwIcon,
+  ScalingIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
   SparklesIcon,
@@ -61,6 +64,7 @@ import {
   SquaresUniteIcon,
   SquareUserIcon,
   Trash2Icon,
+  UnlinkIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { keysOf } from '../../../shared/lib/drag-on-stage';
@@ -105,6 +109,7 @@ import {
   useMaskBrush,
 } from '../model/mask-tool';
 import { QUICK_TOOL, rubFor } from '../model/rub';
+import { MaskPlace } from './mask-move';
 import { FINDS } from './tool-rows';
 
 const TILE = 'shrink-0 pointer-coarse:size-11';
@@ -1046,6 +1051,7 @@ export function WholeMask({
   photo,
   id,
   rows,
+  parts,
   off,
   kept,
   locked,
@@ -1053,6 +1059,8 @@ export function WholeMask({
   photo: Photo;
   id: string;
   rows: number;
+  /** It is drawn of parts, not what a model keeps. */
+  parts: boolean;
   off: boolean;
   /** It is what a cutout keeps: hidden, it is that layer that is. */
   kept: boolean;
@@ -1061,6 +1069,8 @@ export function WholeMask({
   const t = useT();
   const keyOf = useKeyLabels();
   const { covers, alone } = useMaskCover(photo);
+  const moving = !!useMaskHeld(photo.id)?.moving;
+  const stays = maskStays(photo, id);
   const none = !rows || locked;
   const did = (what: () => unknown) => () => {
     touchMask();
@@ -1100,6 +1110,36 @@ export function WholeMask({
         icon={<SparklesIcon className={ICON} />}
         className={TILE}
       />
+      <BarTile
+        data-mask-move
+        label={t('Move the mask alone')}
+        pressed={moving}
+        disabled={none || !parts}
+        onClick={did(() => setMaskHold({ moving: !moving }))}
+        icon={<ScalingIcon className={ICON} />}
+        className={TILE}
+      />
+      {stays === null ? null : (
+        <BarTile
+          data-mask-tied={!stays}
+          label={
+            stays
+              ? t('Stays where it is as the layer moves')
+              : t('Moves with its layer')
+          }
+          pressed={!stays}
+          disabled={none}
+          onClick={did(() => tieMask(photo.id, id, !stays))}
+          icon={
+            stays ? (
+              <UnlinkIcon className={ICON} />
+            ) : (
+              <LinkIcon className={ICON} />
+            )
+          }
+          className={TILE}
+        />
+      )}
       <BarTile
         data-mask-invert
         label={t('Invert')}
@@ -1194,10 +1234,12 @@ export function MaskOptions({ photoId }: { photoId: string }) {
         photo={photo}
         id={id}
         rows={mask.is === 'model' ? 1 : rows.length}
+        parts={mask.is === 'parts'}
         off={mask.off}
         kept={mask.place === 'keep'}
         locked={locked}
       />
+      {hold.moving ? <MaskPlace photo={photo} /> : null}
     </div>
   );
 }

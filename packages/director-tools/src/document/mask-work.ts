@@ -3,6 +3,7 @@
 
 import type { ToolContext, ToolResult } from '@photo/director-mcp';
 import {
+  areaJob,
   askedOfRow,
   changeEdge,
   changeMaskFlow,
@@ -12,8 +13,14 @@ import {
   edgeNow,
   emptied,
   type Flow,
+  linkMask,
   type MaskNow,
   type MaskRow,
+  maskMoved,
+  maskShapes,
+  maskShapesBox,
+  maskStays,
+  maskStepOf,
   modifyMask,
   type PhotoDocument,
   type PhotoPorts,
@@ -31,7 +38,9 @@ import {
   type AreaModify,
   type AreaOp,
   type AreaShape,
+  type AreaTransform,
   areaModelItems,
+  areaTransformMatrix,
   type Rect,
 } from '@photo/engine';
 
@@ -50,6 +59,8 @@ export const MASK_ACTIONS = [
   'find_again',
   'take_out',
   'select',
+  'tie',
+  'untie',
 ] as const;
 export type MaskAction = (typeof MASK_ACTIONS)[number];
 
@@ -143,6 +154,49 @@ export const featherMask = (working: Working, layer: string, amount: number) =>
     (mask) => ({ ...mask, feather: amount }),
     'Feather mask',
   );
+
+/** Moves, sizes, turns or slants the mask alone, about its own middle: what it masks stays. */
+export async function transformMask(
+  working: Working,
+  layer: string,
+  part: number | null | undefined,
+  transform: AreaTransform,
+): Promise<ToolResult> {
+  const { photo, ports } = working;
+  const { document } = photo;
+  const mask = maskToChange(document, layer);
+  const row = part ? partOf(document, layer, part) : null;
+  const shapes = maskShapes(mask, row);
+  if (!shapes) {
+    throw new Error('That mask is what a model keeps: it has no part to move.');
+  }
+  const { frame } = ports;
+  let box = maskShapesBox(shapes, frame);
+  if (box === undefined) {
+    const aimed = {
+      ...document,
+      area: undefined,
+      below: maskStepOf(document, layer)?.id ?? layer,
+    };
+    const job = areaJob(aimed, shapes);
+    box = job && (await ports.areaBounds(job));
+  }
+  const middle = box
+    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    : { x: 0.5, y: 0.5 };
+  const matrix = areaTransformMatrix(
+    transform,
+    frame,
+    transform.origin ?? middle,
+  );
+  if (!matrix) throw new Error('Give the transform: x, y, scale or rotate.');
+  return changed(
+    working,
+    layer,
+    (now) => maskMoved(now, matrix, row),
+    'Move mask',
+  );
+}
 
 /** Puts what is selected in the mask, as one part. */
 export const selectionToMask = async (
@@ -240,6 +294,15 @@ export async function workOnMask(
   if (action === 'select') {
     maskToChange(document, layer, true);
     return hand(working, await selectMaskFlow(document, layer, ports), NONE);
+  }
+  if (action === 'tie' || action === 'untie') {
+    maskToChange(document, layer);
+    if (maskStays(document, layer) === null) {
+      throw new Error('That layer has no mask of its own to tie or let go.');
+    }
+    return working.edit(context, photo.id, (now) =>
+      linkMask(now, layer, action === 'untie'),
+    );
   }
   const row = part ? partOf(document, layer, part) : null;
   if (action === 'on' || action === 'off') {

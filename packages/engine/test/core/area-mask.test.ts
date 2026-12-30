@@ -121,8 +121,10 @@ describe('a stroke of a mask', () => {
 });
 
 describe('what a fill is kept by', () => {
-  /** The mask's props as they were before a mask could be switched off. */
-  const before = Object.keys(MASK_PROPS).filter((key) => key !== 'maskOff');
+  /** The mask's props as they were before a mask could be switched off, or stay as its layer moves. */
+  const before = Object.keys(MASK_PROPS).filter(
+    (key) => key !== 'maskOff' && key !== 'maskStays',
+  );
 
   it('is what it was before masks had more to say, while they don’t say it', () => {
     const props = normalizeProps(layerSchema(inpaint), {

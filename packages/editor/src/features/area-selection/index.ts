@@ -87,10 +87,12 @@ export {
   invertMask,
   MASK_TOOL,
   maskToSelection,
+  moveMask,
   paintMask,
   removeMask,
   removeMaskRow,
   switchMask,
+  tieMask,
 } from './model/mask-by-hand';
 export {
   type Aimed,

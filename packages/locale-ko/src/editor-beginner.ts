@@ -1027,8 +1027,6 @@ export const editorBeginner: Messages = {
     '얹은 것까지 보이는 그대로 읽습니다. 아래의 것을 바꾸면 다시 그리고 다시 채웁니다.',
   'The layer it would go on is locked.': '들어갈 레이어가 잠겨 있습니다.',
   'The layer it would go on is hidden.': '들어갈 레이어가 숨어 있습니다.',
-  'A picture that is bent can’t be painted on yet.':
-    '휜 그림에는 아직 칠할 수 없습니다.',
   'Only inside the selection': '선택 안에만',
   'Nothing is painted': '칠하지 않았습니다',
   'That is outside what is selected. Turn off “Only inside the selection” to paint there.':
@@ -2442,4 +2440,9 @@ export const editorBeginner: Messages = {
   'Open a library file…': '라이브러리 파일 열기…',
   'Save it as a file…': '파일로 저장…',
   'Library file': '라이브러리 파일',
+  'Mask {{title}}': '마스크',
+  'Move the mask alone': '마스크만 옮기기',
+  'Moves with its layer': '레이어와 함께 움직임',
+  'Stays where it is as the layer moves': '레이어를 옮겨도 제자리',
+  'Where the mask is': '마스크의 자리',
 };
