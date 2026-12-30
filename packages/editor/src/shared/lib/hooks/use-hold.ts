@@ -44,7 +44,7 @@ function presses(get: () => MakeHold | undefined) {
       if (event.button !== 0 || !event.isPrimary) return;
       const hold = get()?.();
       if (!hold) return;
-      const { pointerId } = event;
+      const { pointerId, timeStamp } = event;
       const ready = setTimeout(hold.ready, READY_MS);
       const show = setTimeout(() => {
         held = true;
@@ -52,6 +52,10 @@ function presses(get: () => MakeHold | undefined) {
       }, HOLD_MS);
       const end = (up?: Event) => {
         if (up && 'pointerId' in up && up.pointerId !== pointerId) return;
+        // Let go before a busy window came to show it: no press all the same.
+        if (up?.type === 'pointerup' && up.timeStamp - timeStamp >= HOLD_MS) {
+          held = true;
+        }
         clearTimeout(ready);
         clearTimeout(show);
         window.removeEventListener('pointerup', end, true);

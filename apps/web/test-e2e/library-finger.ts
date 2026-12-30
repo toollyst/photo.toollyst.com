@@ -25,6 +25,28 @@ export async function hold(page: Page, photo: Locator) {
   await cdp.detach();
 }
 
+/** The same while the page is busy, and comes to it only once the finger is gone. */
+async function holdWhileBusy(page: Page, photo: Locator) {
+  const box = await photo.boundingBox();
+  if (!box) throw new Error('no photo');
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [at],
+  });
+  const busy = page.evaluate(() => {
+    for (const end = performance.now() + 900; performance.now() < end; );
+  });
+  await page.waitForTimeout(600);
+  const up = cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await Promise.all([busy, up]);
+  await cdp.detach();
+}
+
 /** Home scrolled until its photos have the screen. */
 export const toPhotos = (page: Page) =>
   page.evaluate(() => {
@@ -50,6 +72,10 @@ export async function byFinger(page: Page) {
   await expect(page.getByText('1 selected')).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await cell('kept-00037').tap();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await holdWhileBusy(page, cell('kept-00036'));
+  await expect(page.getByText('3 selected')).toBeVisible();
+  await cell('kept-00036').tap();
   await expect(page.getByText('2 selected')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   // What can be done to them is a finger's size.

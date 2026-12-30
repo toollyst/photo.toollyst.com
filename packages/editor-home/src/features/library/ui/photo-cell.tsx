@@ -43,8 +43,13 @@ function useFingerHold(id: string) {
     timer: ReturnType<typeof setTimeout>;
     x: number;
     y: number;
+    at: number;
   } | null>(null);
   const held = useRef(false);
+  const hold = () => {
+    held.current = true;
+    togglePick(id);
+  };
   const end = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -56,12 +61,10 @@ function useFingerHold(id: string) {
         held.current = false;
         if (event.pointerType !== 'touch') return;
         press.current = {
-          timer: setTimeout(() => {
-            held.current = true;
-            togglePick(id);
-          }, HOLD_MS),
+          timer: setTimeout(hold, HOLD_MS),
           x: event.clientX,
           y: event.clientY,
+          at: event.timeStamp,
         };
       },
       onPointerMove: (event: PointerEvent) => {
@@ -70,7 +73,14 @@ function useFingerHold(id: string) {
         const { clientX: x, clientY: y } = event;
         if (Math.hypot(x - from.x, y - from.y) > STILL) end();
       },
-      onPointerUp: end,
+      onPointerUp: (event: PointerEvent) => {
+        const from = press.current;
+        end();
+        // Let go before a busy window came to it: held all the same.
+        if (from && !held.current && event.timeStamp - from.at >= HOLD_MS) {
+          hold();
+        }
+      },
       onPointerCancel: end,
     },
   };
