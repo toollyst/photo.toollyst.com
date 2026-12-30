@@ -1,5 +1,6 @@
 import {
   type Collection,
+  documentText,
   type KeywordEntry,
   NO_PEOPLE,
   type PeopleIndex,
@@ -191,7 +192,7 @@ export async function writeWork({
     await files().write(`${dir}/history/${name}`, text);
   }
   if (document) {
-    await files().write(`${dir}/document.json`, JSON.stringify(document));
+    await files().write(`${dir}/document.json`, documentText(document));
   }
   if (snapshots) {
     if (snapshots.length) {

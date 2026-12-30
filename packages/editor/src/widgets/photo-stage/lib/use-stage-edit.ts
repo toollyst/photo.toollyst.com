@@ -226,6 +226,7 @@ export function useStageEdit(
     !overInput && shownIndex >= zoneSpans(photo).canvas[1] - 1
       ? (artboardsOf(photo)?.boards ?? [])
       : [];
+  const stepsById = new Map(photo.steps.map((step) => [step.id, step]));
   const pickable =
     !firstLook &&
     !overInput &&
@@ -234,11 +235,7 @@ export function useStageEdit(
     !split &&
     shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
-          (item) =>
-            !isStepLocked(
-              photo,
-              photo.steps.find((step) => step.id === item.stepId),
-            ),
+          (item) => !isStepLocked(photo, stepsById.get(item.stepId)),
         )
       : [];
   // Several picked (⇧-click, a box dragged), or a layer selected: their
@@ -253,23 +250,25 @@ export function useStageEdit(
         : node.kind === 'group' && node.group.board
           ? [node.group.id]
           : [];
+  // Asked of every layer there is, thousands of them: each looked up once.
+  const wanted = named.map((id) => {
+    const step = stepsById.get(id);
+    // A layer's own step stands for the layer.
+    const board = step?.toolId === BOARD_TOOL ? step.groupId : undefined;
+    return { id, groupId: board ?? (photo.groups[id] ? id : undefined) };
+  });
   const togetherItems =
     named.length && moving
       ? pickable.filter((item) => {
-          const step = photo.steps.find((each) => each.id === item.stepId);
+          const step = stepsById.get(item.stepId);
           return (
             !item.through &&
             !!step &&
-            !!placedBox(step) &&
-            named.some((id) => {
-              // A layer's own step stands for the layer.
-              const board = photo.steps.find(
-                (each) => each.id === id && each.toolId === BOARD_TOOL,
-              )?.groupId;
-              const groupId = board ?? (photo.groups[id] ? id : undefined);
-              // What is on it, and on the layers in it.
-              return groupId ? inGroup(photo, step, groupId) : id === step.id;
-            })
+            // What is on a layer, and on the layers in it.
+            wanted.some(({ id, groupId }) =>
+              groupId ? inGroup(photo, step, groupId) : id === step.id,
+            ) &&
+            !!placedBox(step)
           );
         })
       : [];

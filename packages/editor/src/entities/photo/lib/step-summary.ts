@@ -16,7 +16,7 @@ export function stepSummary(
   isOpen: (photoId: string) => boolean,
   t: Translate,
 ): string {
-  const values = valuesOf(tool, step);
+  const values = { ...valuesOf(tool, step) };
   for (const key of Object.keys(tool.fields)) {
     const value = values[key];
     if (Array.isArray(value) && fieldSpec(tool, key).type === 'photos') {

@@ -310,6 +310,7 @@ export {
   groupBounds,
   isRound,
   LineHandles,
+  PointHandles,
   pickPin,
   pickPoint,
   pointAt,

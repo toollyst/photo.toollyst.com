@@ -44,6 +44,7 @@ export function PointHandles({
   image,
   shown = (place) => place,
   className,
+  live,
   onMove,
 }: {
   points: PointHandle[];
@@ -52,13 +53,19 @@ export function PointHandles({
   /** Where a place stands on the stage. */
   shown?: (place: Place) => Place;
   className?: string;
-  onMove: (id: string, to: Place) => void;
+  /** What it changes is read in the column as it moves (`follow`). */
+  live?: boolean;
+  /** `straight`: ⇧ is held, for a way in steps. */
+  onMove: (id: string, to: Place, straight?: boolean) => void;
 }) {
   const t = useT();
   const area = useRef<HTMLDivElement>(null);
 
-  const move = ({ id, within }: PointHandle, { x, y }: Place) =>
-    onMove(id, within ? { x: inside(x), y: inside(y) } : { x, y });
+  const move = (
+    { id, within }: PointHandle,
+    { x, y }: Place,
+    straight?: boolean,
+  ) => onMove(id, within ? { x: inside(x), y: inside(y) } : { x, y }, straight);
 
   const startDrag =
     (point: PointHandle) => (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -70,11 +77,16 @@ export function PointHandles({
       const place = shown(point);
       const bounds = area.current.getBoundingClientRect();
       follow(event, {
+        live,
         move: (e) =>
-          move(point, {
-            x: place.x + (e.clientX - from.x) / bounds.width,
-            y: place.y + (e.clientY - from.y) / bounds.height,
-          }),
+          move(
+            point,
+            {
+              x: place.x + (e.clientX - from.x) / bounds.width,
+              y: place.y + (e.clientY - from.y) / bounds.height,
+            },
+            e.shiftKey,
+          ),
       });
     };
 

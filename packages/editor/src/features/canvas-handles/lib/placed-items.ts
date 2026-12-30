@@ -1,5 +1,6 @@
 import {
   drawnPlacement as drawnBox,
+  keepIndex,
   shownPlacement,
   showsThrough,
   stepLayers,
@@ -74,6 +75,8 @@ export function placedItems(
   image: Size,
   pictureAspect: (photoId: string) => number,
 ): PlacedItem[] {
+  // Each asks which layers it is on, thousands of them of the same photo.
+  keepIndex(photo);
   const items: PlacedItem[] = [];
   for (let i = Math.min(last, photo.steps.length - 1); i >= 0; i--) {
     const step = photo.steps[i];
