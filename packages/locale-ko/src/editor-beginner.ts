@@ -1631,8 +1631,13 @@ export const editorBeginner: Messages = {
   Spaces: '칸',
   'Press a space the lines close off, or drag across several, and they are painted.':
     '선이 둘러싼 칸을 누르거나 여러 칸을 끌어 지나가면 칠해집니다.',
-  'Hold ⌥ and press to pick up the color there.':
-    '⌥를 누르고 누르면 그 자리의 색을 집습니다.',
+  Favorites: '자주 쓰는 값',
+  'Favorite: {name}': '자주 쓰는 값: {name}',
+  'Pick favorite values': '자주 쓰는 값 고르기',
+  'Star the values you use most: they are kept together on top.':
+    '자주 쓰는 값에 별을 달면 맨 위에 모입니다.',
+  'Hold ⌥ and press to pick up the paint there.':
+    '⌥를 누르고 누르면 그 자리의 칠을 집습니다.',
   'Press a line, or drag across several, and each is painted from crossing to crossing. A width of 0 hides it.':
     '선을 누르거나 여러 선을 끌어 지나가면 만나는 곳 사이마다 칠해집니다. 굵기가 0이면 숨깁니다.',
   'Press a painted space, or drag across several, to empty them.':

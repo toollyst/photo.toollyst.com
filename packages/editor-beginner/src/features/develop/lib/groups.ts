@@ -64,6 +64,8 @@ export type DevelopRow = {
   does?: (values: Readonly<Record<string, unknown>>) => boolean;
   /** What stands under it, about it alone. */
   Under?: ComponentType<{ photoId: string }>;
+  /** The second place it is in: among the favorites (`favorites.ts`). */
+  twice?: true;
   /** More about it, folded under it. */
   more?: { id: string; label: string; rows: readonly DevelopRow[] };
 };

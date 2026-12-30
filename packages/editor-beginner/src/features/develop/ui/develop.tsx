@@ -31,7 +31,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@photo/ui/components/collapsible';
-import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
+import { IconButton } from '@photo/ui-fields';
+import { ChevronDownIcon, RotateCcwIcon, StarIcon } from 'lucide-react';
 import { Fragment, memo, type ReactNode, useEffect } from 'react';
 
 import { aloneWhileAlt } from '../../../shared/model/clipping';
@@ -40,9 +41,15 @@ import {
   isPickGrayed,
 } from '../../../shared/model/color-view';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
+import {
+  pickFavorites,
+  toggleFavorite,
+  useFavorites,
+} from '../../../shared/model/favorites';
 import { ownLayer, sameOwnLayer } from '../../../shared/model/layer-values';
 import { putBack } from '../../../shared/model/own-values';
 import { ColorlessNote } from '../../../shared/ui/color-notes';
+import { canStar, favoriteId, favoritesOf } from '../lib/favorites';
 import {
   allRows,
   type DevelopGroup,
@@ -117,17 +124,19 @@ const Value = memo(
     /** The camera data a RAW's own are set on. */
     linear: string | null;
   }) {
+    const picking = useFavorites((s) => s.picking);
     const spec = specOf(row);
     if (!spec) return null;
     return (
       <ValueRow
-        id={`photo-${photoId}-${row.toolId.slice('layer:'.length)}-${row.key}`}
+        id={`${row.twice ? 'favorite' : 'photo'}-${photoId}-${row.toolId.slice('layer:'.length)}-${row.key}`}
         field={row.key}
         spec={spec}
         short={row.short}
         track={row.track}
         value={value}
-        changed={isChanged(row, value) ? 'value' : undefined}
+        // Its star stands where its reset does.
+        changed={!picking && isChanged(row, value) ? 'value' : undefined}
         onChange={(next) => setValue(photoId, row, next, linear)}
         onReset={() =>
           row.asSeen
@@ -144,6 +153,54 @@ const Value = memo(
     a.linear === b.linear &&
     sameData(a.value, b.value),
 );
+
+/** Beside a value while favorites are picked: whether it is one. */
+function Star({ row }: { row: DevelopRow }) {
+  const t = useT();
+  const id = favoriteId(row);
+  const starred = useFavorites((s) => s.ids.includes(id));
+  const picking = useFavorites((s) => s.picking);
+  const spec = specOf(row);
+  if (!picking || !spec) return null;
+  return (
+    <IconButton
+      data-star={id}
+      label={t('Favorite: {name}', { name: t(spec.label) })}
+      aria-pressed={starred}
+      size="icon-xs"
+      icon={<StarIcon className={cn(starred && 'fill-current text-brand')} />}
+      onClick={() => toggleFavorite(id)}
+      className="absolute inset-y-0 left-full row-start-1 row-end-2 my-auto pointer-coarse:size-11"
+    />
+  );
+}
+
+/** What the stars are for, while they are there, and the way to put them away. */
+function PickingFavorites() {
+  const t = useT();
+  const picking = useFavorites((s) => s.picking);
+  // Another photo, or something on it, is another matter.
+  useEffect(() => () => pickFavorites(false), []);
+  if (!picking) return null;
+  return (
+    <div
+      data-picking-favorites
+      className="mt-3 mr-2 flex items-center gap-2 rounded-lg bg-muted py-1.5 pr-1.5 pl-3"
+    >
+      <p className="m-0 min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
+        {t('Star the values you use most: they are kept together on top.')}
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => pickFavorites(false)}
+        className="pointer-coarse:h-11"
+      >
+        {t('Done')}
+      </Button>
+    </div>
+  );
+}
 
 /** The same value a second time, on the layer it isn't set on any more: what it is, to put back. */
 function Second({ photoId, second }: { photoId: string; second: OwnValue }) {
@@ -194,11 +251,13 @@ type Shown = {
   waiting: 'reading' | 'failed' | null;
   linear: string | null;
   seconds: ReturnType<typeof secondsOf>;
+  /** The photo was opened from a RAW file. */
+  raw: boolean;
 };
 
 function Rows({
   rows,
-  shown: { photoId, values, waiting, linear, seconds },
+  shown: { photoId, values, waiting, linear, seconds, raw },
   on = false,
 }: {
   rows: readonly DevelopRow[];
@@ -243,6 +302,7 @@ function Rows({
             />
           </div>
           {reading ? <RawReading /> : null}
+          {canStar(row, raw) || row.twice ? <Star row={row} /> : null}
         </div>
         {second && second.toolId !== row.toolId ? (
           <Second photoId={photoId} second={second} />
@@ -509,6 +569,7 @@ export function Develop({
     waiting,
     linear,
     seconds,
+    raw,
   };
   const rows = allRows(raw);
   const all: OwnValue[] = [
@@ -519,6 +580,10 @@ export function Develop({
   const tools = developTools(raw);
   const inGray = !!steps.get(GRAY_TOOL)?.enabled;
   const colorless = isColorlessProfile(photo);
+  const favorites = favoritesOf(
+    useFavorites((s) => s.ids),
+    raw,
+  );
   // A layer of theirs goes too, moved back by hand or not.
   const changed =
     seconds.size > 0 ||
@@ -531,23 +596,26 @@ export function Develop({
       {camera?.state === 'failed' ? (
         <RawNote photoId={photo.id} why={camera.why} />
       ) : null}
-      {developGroups(raw, inGray).map((group) => (
-        <Group
-          key={group.id}
-          photo={photo}
-          group={group}
-          shown={shown}
-          open={opened[group.id] ?? group.open}
-          moreOpen={group.rows
-            .flatMap(({ more }) => (more && opened[more.id] ? [more.id] : []))
-            .join(' ')}
-          raw={raw}
-          autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
-          inGray={group.id === 'color' && inGray}
-          on={!!group.switched && !!steps.get(group.switched)?.enabled}
-          colorless={!!group.needsColor && colorless}
-        />
-      ))}
+      <PickingFavorites />
+      {[...(favorites ? [favorites] : []), ...developGroups(raw, inGray)].map(
+        (group) => (
+          <Group
+            key={group.id}
+            photo={photo}
+            group={group}
+            shown={shown}
+            open={opened[group.id] ?? group.open}
+            moreOpen={group.rows
+              .flatMap(({ more }) => (more && opened[more.id] ? [more.id] : []))
+              .join(' ')}
+            raw={raw}
+            autoWhiteBalance={group.id === 'color' ? autoWhiteBalance : null}
+            inGray={group.id === 'color' && inGray}
+            on={!!group.switched && !!steps.get(group.switched)?.enabled}
+            colorless={!!group.needsColor && colorless}
+          />
+        ),
+      )}
       <div className={RESET_ROOM}>
         <Button
           type="button"

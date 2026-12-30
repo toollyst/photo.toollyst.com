@@ -43,11 +43,14 @@ import {
   PrinterCheckIcon,
   PrinterIcon,
   RotateCwIcon,
+  StarIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { showPhotoValues } from '../lib/photo-layers';
 import { pasteHere } from '../model/copying';
 import { EDITS_KEYS } from '../model/edits-keys';
+import { pickFavorites } from '../model/favorites';
 import { togglePrint, usePrint } from '../model/print';
 import { BarTile } from './glass';
 import { SheetRow } from './more-menu';
@@ -150,6 +153,14 @@ export function PhotoMore({ photoId }: { photoId: string }) {
           },
         ]
       : []),
+    {
+      label: t('Pick favorite values'),
+      icon: StarIcon,
+      run: () => {
+        showPhotoValues(photoId);
+        pickFavorites(true);
+      },
+    },
     // What is being recorded is ended over the photo.
     ...(recording
       ? []
