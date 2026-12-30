@@ -59,7 +59,11 @@ for (const [language, path] of [
         await expectNoCutText(page, name);
         await expectNoHorizontalOverflow(page);
         expect(await wrappedLabels(page), name).toEqual([]);
-        expect(await lowest(page.locator('[data-tiles] button'))).toBe(92);
+        // The library is empty yet: its two buttons, no tiles.
+        const empty = /^(Library|라이브러리)$/.test(await tab.innerText());
+        expect(await lowest(page.locator('[data-tiles] button')), name).toBe(
+          empty ? 44 : 92,
+        );
         // From the bottom, the same height whatever it shows.
         const box = await sheet.boundingBox();
         expect(box?.height, name).toBe(height);

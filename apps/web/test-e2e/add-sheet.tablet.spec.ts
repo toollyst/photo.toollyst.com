@@ -54,6 +54,7 @@ for (const [held, width, height] of [
         expect(
           (await sheet.getByRole('combobox').boundingBox())?.height,
         ).toBeGreaterThanOrEqual(44);
+        await sheet.getByRole('tab', { name: /^(Filters|필터)$/ }).click();
         const tops = await page
           .locator('[data-tiles] button')
           .evaluateAll((all) =>

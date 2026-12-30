@@ -439,6 +439,7 @@ test.describe('over a photo', () => {
       'Adjustments',
       'Effects',
       'Filters',
+      'Library',
     ]);
     await expect(sheet.getByRole('tab', { name: 'Text' })).toHaveAttribute(
       'aria-selected',
@@ -473,7 +474,7 @@ test.describe('over a photo', () => {
       Storage.prototype.setItem = blocked;
     });
     sheet = await openAdd(page);
-    await expect(sheet.getByRole('tab')).toHaveCount(6);
+    await expect(sheet.getByRole('tab')).toHaveCount(7);
     await page.keyboard.type('sepia');
     await page.keyboard.press('Enter');
     await expect.poll(() => toolIds(page)).toEqual(['layer:filter']);
