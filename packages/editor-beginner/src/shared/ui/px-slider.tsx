@@ -3,6 +3,7 @@
 import {
   cn,
   focusAfterEdit,
+  fromZero,
   HELD_CLASS,
   ResetButton,
   useHeldName,
@@ -158,6 +159,7 @@ function Line({
     name,
   );
   const root = useRef<HTMLDivElement>(null);
+  const fill = fromZero(at, both ? -PLACES : 0, PLACES);
   const said = `${value}${unit ? ` ${unit}` : ''}`;
   // What the slider's place says is no number of the value's.
   useLayoutEffect(() => {
@@ -216,7 +218,8 @@ function Line({
           const to = fromPlace(place / PLACES);
           if (to !== value) onChange(to);
         }}
-        className="min-w-0 flex-1"
+        style={fill.style}
+        className={cn('min-w-0 flex-1', fill.className)}
       />
       <NumberInput
         id={id}

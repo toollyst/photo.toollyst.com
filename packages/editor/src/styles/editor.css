@@ -453,6 +453,21 @@
   background-size: 22px 22px;
 }
 
+/* A slider that goes both ways from 0: filled from there (`shared/lib/from-zero.ts`). */
+@utility fill-from-zero {
+  & [data-slot='slider-range'] {
+    background-color: transparent;
+  }
+  & [data-slot='slider-track'] {
+    background-image: linear-gradient(
+      to right,
+      transparent var(--fill-from),
+      var(--primary) var(--fill-from) var(--fill-to),
+      transparent var(--fill-to)
+    );
+  }
+}
+
 /*
  * The track of a slider that moves color, from what its left end makes of
  * the photo to its right one: cooler to warmer, greener to more magenta,

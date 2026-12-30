@@ -44,6 +44,7 @@ import { HelpTip, NumberInput } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { msg, useT } from '../../../shared/i18n';
+import { fromZero } from '../../../shared/lib/from-zero';
 import { HELD_CLASS } from '../../../shared/lib/hooks/use-hold';
 import { cn } from '../../../shared/lib/utils';
 import { useHeldName, type Without } from '../model/look-without';
@@ -98,24 +99,24 @@ function NumberSlider({
   track,
 }: Omit<ControlProps<NumberProp, number>, 'id'> & { track?: string }) {
   const t = useT();
+  const min = spec.sliderMin ?? spec.min;
+  const max = spec.sliderMax ?? spec.max;
+  const fill = track ? {} : fromZero(value, min, max);
   return (
     <Slider
       aria-label={t(spec.label)}
       // One value in an array: the slider draws a thumb per value. A typed
       // value past the slider's ends keeps it at the end.
-      value={[
-        Math.max(
-          spec.sliderMin ?? spec.min,
-          Math.min(value, spec.sliderMax ?? spec.max),
-        ),
-      ]}
-      min={spec.sliderMin ?? spec.min}
-      max={spec.sliderMax ?? spec.max}
+      value={[Math.max(min, Math.min(value, max))]}
+      min={min}
+      max={max}
+      style={fill.style}
       step={spec.step ?? 1}
       onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
       // Beside its number in the narrowest form, else the form's width.
       className={cn(
         'col-span-2 min-w-0 flex-1',
+        fill.className,
         track &&
           '**:data-[slot=slider-range]:bg-transparent **:data-[slot=slider-track]:bg-(image:--band)',
         track,

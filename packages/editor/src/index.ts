@@ -808,6 +808,7 @@ export {
   formatDimensions,
   shortenMiddle,
 } from './shared/lib/format';
+export { fromZero } from './shared/lib/from-zero';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
 export {
   HELD_CLASS,

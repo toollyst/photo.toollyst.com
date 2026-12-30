@@ -14,6 +14,7 @@ import { NumberInput } from '@photo/ui-fields';
 import { type ReactNode, useId } from 'react';
 
 import { useT } from '../i18n';
+import { fromZero } from '../lib/from-zero';
 import { cn } from '../lib/utils';
 
 /* Lines of a dialog's settings (`SplitDialog`): what each is on the left, what sets it on the right. */
@@ -154,6 +155,7 @@ export function SliderRow({
         max={max}
         step={step}
         value={[value]}
+        {...fromZero(value, min ?? 0, max ?? 100)}
         onValueChange={(next) => onChange(Number([next].flat()[0]))}
       />
       <NumberInput
