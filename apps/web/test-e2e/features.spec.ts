@@ -178,7 +178,11 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
   expect(await listed(page)).toContain('select-all');
   await feature(page, 'select-all').click();
   await expect(title).toHaveText('Selection · Everything');
-  expect(await listed(page)).toEqual(['invert-area', 'deselect']);
+  expect(await listed(page)).toEqual([
+    'save-selection',
+    'invert-area',
+    'deselect',
+  ]);
 
   // An agent's is a target the same way.
   await auto(page, 'select_area', {
@@ -213,7 +217,11 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
 
   // What uses an area comes with its own item; what finds one is the photo's.
   await column(page).getByRole('button', { name: 'All features' }).click();
-  expect(await listed(page)).toEqual(['invert-area', 'deselect']);
+  expect(await listed(page)).toEqual([
+    'save-selection',
+    'invert-area',
+    'deselect',
+  ]);
   await page.keyboard.press('Escape');
   await onThePhoto(page, 0.95, 0.95);
   await column(page).getByRole('button', { name: 'All features' }).click();
