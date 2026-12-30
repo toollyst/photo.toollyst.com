@@ -120,7 +120,9 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke(CHANNELS.writeClipboardImage, png),
   onMenuCommand(listener) {
     menuListeners.add(listener);
-    for (const command of earlyCommands.splice(0)) listener(command);
+    // To each that listens as the page starts: one alone knows what it is for.
+    for (const command of earlyCommands) listener(command);
+    setTimeout(() => earlyCommands.splice(0));
     return () => {
       menuListeners.delete(listener);
     };

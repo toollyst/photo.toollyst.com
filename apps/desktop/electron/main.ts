@@ -413,11 +413,11 @@ const linesOf = (
         label,
         enabled,
         ...lineKey(key, process.platform),
-        click: (_, __, { triggeredByAccelerator }) => {
+        click: (_, __, event) => {
           showWindow();
           main?.webContents.send(
             CHANNELS.menuCommand,
-            `${triggeredByAccelerator ? 'key' : 'do'}:${id}`,
+            `${event?.triggeredByAccelerator ? 'key' : 'do'}:${id}`,
           );
         },
       }),
