@@ -116,7 +116,7 @@ export function reachOf(
   keepIndex(photo);
   const wanted = new Set(ids.map((id) => layerOf(photo, id)));
   const pictures = new Map<string, Placed | null>();
-  /** A layer's own box, when it moves what is on it. */
+  /** A layer's own box, when it moves what is on it, or came as one picture. */
   const pictureOf = (groupId: string) => {
     let found = pictures.get(groupId);
     if (found !== undefined) return found;
@@ -127,7 +127,8 @@ export function reachOf(
     if (
       own &&
       box &&
-      movesPicture(box, layer.props.source as Rect | undefined)
+      (photo.groups[groupId]?.from?.picture ||
+        movesPicture(box, layer.props.source as Rect | undefined))
     ) {
       found = { step: own, path: `${layer.id}.placement`, box };
     }

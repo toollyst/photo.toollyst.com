@@ -172,16 +172,24 @@ export function documentAssets(
     Partial<
       Pick<
         PhotoDocument,
-        'area' | 'channels' | 'drawn' | 'library' | 'comps' | 'layout'
+        | 'area'
+        | 'channels'
+        | 'drawn'
+        | 'library'
+        | 'comps'
+        | 'layout'
+        | 'groups'
       >
     >,
 ): string[] {
-  const { library, comps, drawn = [], layout } = photo;
+  const { library, comps, drawn = [], layout, groups = {} } = photo;
   const press = layout?.color?.press;
   return [
     ...new Set([
       ...(press && 'asset' in press ? [press.asset] : []),
       ...stepAssets(photo.steps),
+      // What a layer from the library was, to tell what became of it.
+      ...Object.values(groups).flatMap(({ from }) => from?.was ?? []),
       ...areaAssets(photo.area),
       ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),
       ...drawn.flatMap(({ shape }) =>

@@ -154,10 +154,16 @@ const withStyles = (
  */
 export function defineGraphicStyle(
   photo: PhotoDocument,
-  given: { from: string; id?: string | null; name?: string | null },
+  given: {
+    from?: string;
+    /** The look itself, for a style redefined by no layer (the library's). */
+    style?: Record<string, unknown>;
+    id?: string | null;
+    name?: string | null;
+  },
 ): Edit<string> | null {
-  const source = holder(photo, given.from);
-  if (!source) return null;
+  const source = given.from ? holder(photo, given.from) : null;
+  if (!source && !(given.style && given.id)) return null;
   const styles = graphicStylesOf(photo);
   const old = given.id ? styles.find((each) => each.id === given.id) : null;
   if (given.id && !old) return null;
@@ -166,7 +172,8 @@ export function defineGraphicStyle(
     id,
     name:
       given.name?.trim() || old?.name || `Graphic style ${styles.length + 1}`,
-    style: lookOf(source),
+    style: source ? lookOf(source) : graphicLook(given.style),
+    ...(old?.from ? { from: old.from } : {}),
   };
   if (old && same(old, made)) return null;
   const steps = old
@@ -186,7 +193,7 @@ export function defineGraphicStyle(
         return { ...step, values };
       })
     : photo.steps.map((step) =>
-        step.id === source.id ? { ...step, graphicStyle: id } : step,
+        step.id === source?.id ? { ...step, graphicStyle: id } : step,
       );
   return {
     label: old ? `Redefine ${made.name}` : 'New graphic style',

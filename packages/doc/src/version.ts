@@ -24,6 +24,7 @@ import type {
   DocumentVariable,
   DocumentVariables,
   FontFile,
+  FromLibrary,
   LayerComp,
   MeasureRecord,
   NamedStyle,
@@ -104,8 +105,23 @@ function namedOf<T>(
     const made = read(item);
     if (!made) return [];
     seen.add(item.id);
-    return [made];
+    const from = fromOf(item.from);
+    return [from ? { ...made, from } : made];
   });
+}
+
+/** What of the shared library something came from, as kept. */
+function fromOf(kept: unknown): FromLibrary | undefined {
+  if (!isObject(kept)) return undefined;
+  const { id, was, left, by, picture } = kept;
+  if (typeof id !== 'string' || typeof was !== 'string') return undefined;
+  return {
+    id,
+    was,
+    ...(typeof left === 'string' ? { left } : {}),
+    ...(typeof by === 'number' && by > 0 && Number.isFinite(by) ? { by } : {}),
+    ...(picture === true ? { picture } : {}),
+  };
 }
 
 const nameOf = (item: Record<string, unknown>, otherwise: string) =>
@@ -637,9 +653,18 @@ export function readDocument(kept: unknown): PhotoDocument {
   const typedGroups = cleanParents(
     Object.fromEntries(
       Object.entries(groups as Record<string, StepGroup>).map(
-        ([id, { parent, ...group }]) =>
-          // A parent that is not a layer's id is none.
-          [id, typeof parent === 'string' ? { ...group, parent } : group],
+        ([id, { parent, from: kept, ...group }]) => {
+          const from = fromOf(kept);
+          return [
+            id,
+            {
+              ...group,
+              // A parent that is not a layer's id is none.
+              ...(typeof parent === 'string' ? { parent } : {}),
+              ...(from ? { from } : {}),
+            },
+          ];
+        },
       ),
     ),
   );

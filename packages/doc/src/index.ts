@@ -480,6 +480,7 @@ export type {
   DocumentVariable,
   DocumentVariables,
   FontFile,
+  FromLibrary,
   LayerComp,
   LayerMark,
   MeasureKey,
@@ -538,6 +539,18 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
+export {
+  type Element,
+  type ElementProblem,
+  elementAlone,
+  elementAssets,
+  elementEdited,
+  elementFile,
+  elementOf,
+  followElement,
+  placeElement,
+  readElement,
+} from './elements';
 export {
   eraseStrokes,
   fillOf,
@@ -1660,14 +1673,26 @@ export {
 } from './retouch-strokes';
 export { SAME_BY, type SameBy, sameAs } from './same';
 export {
+  followLibrary,
+  freeName,
+  type KeptElement,
   LIBRARY_KINDS,
   type LibraryEntry,
   type LibraryFiles,
   type LibraryKind,
+  type LibraryNow,
+  type LibraryUpdate,
+  leaveLibrary,
   libraryEntries,
+  libraryMark,
   libraryPart,
+  libraryUpdates,
+  linkedToLibrary,
+  mergeLibrary,
+  ownCopyOf,
   readLibrary,
   removeFromLibrary,
+  type SharedItems,
   saveToLibrary,
   takeFromLibrary,
 } from './shared-library';

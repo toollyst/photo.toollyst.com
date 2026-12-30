@@ -617,6 +617,7 @@ export function defineTextStyle(
       old?.name ||
       (kind === 'character' ? 'Character style' : 'Paragraph style'),
     style,
+    ...(old?.from ? { from: old.from } : {}),
   };
   if (old && JSON.stringify(old) === JSON.stringify(made)) return null;
   const link = LINK[kind];

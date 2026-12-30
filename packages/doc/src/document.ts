@@ -60,6 +60,22 @@ export type Step = ToolRequest & {
   paintsBack?: string;
 };
 
+/**
+ * What something came from in the shared library (`shared-library.ts`,
+ * `elements.ts`): the item, and what it was then, so a photo can tell when
+ * the library's is made anew.
+ */
+export type FromLibrary = {
+  id: string;
+  was: string;
+  /** What the library's was made anew when it was left as it is: not asked again. */
+  left?: string;
+  /** How large a layer was laid. */
+  by?: number;
+  /** A layer that moves as one picture: something on it has no box to go by (a brush's strokes). */
+  picture?: true;
+};
+
 /** The colors a layer's row can be marked with, Photoshop's own. */
 export const LAYER_MARKS = [
   'red',
@@ -114,6 +130,8 @@ export type StepGroup = {
   mark?: LayerMark;
   /** What is in it isn't listed until it is unfolded: how the list was left, no edit. */
   folded?: true;
+  /** The library's layer it was made of. */
+  from?: FromLibrary;
 };
 
 export type Selection =
@@ -352,10 +370,18 @@ export type Swatch = {
   global: boolean;
   /** The color group it is in (Illustrator's color groups), by name. */
   group?: string;
+  /** The library's it is a copy of. */
+  from?: FromLibrary;
 };
 
 /** Settings by name (Photoshop's character and paragraph styles). */
-export type NamedStyle<T> = { id: string; name: string; style: T };
+export type NamedStyle<T> = {
+  id: string;
+  name: string;
+  style: T;
+  /** The library's it is a copy of. */
+  from?: FromLibrary;
+};
 
 /** What a document keeps by name for its layers to follow. */
 export type DocumentLibrary = {
