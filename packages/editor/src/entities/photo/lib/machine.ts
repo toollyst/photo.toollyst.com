@@ -53,13 +53,27 @@ export function provideMachineToEngine(): Promise<void> {
 /** A file of the app's own up to this many bytes is written as settings are: in the margin the system keeps too. */
 export const SMALL_FILE = 8 * 1024 * 1024;
 
+const freeDisk = () =>
+  Promise.resolve()
+    .then(() => machine().freeDisk())
+    .catch(() => null);
+
 /**
  * Bytes a file may unpack onto the disk: the room past the margin the
  * system keeps, or no limit where the device can't tell.
  */
 export async function roomForFiles(): Promise<number> {
-  const free = await Promise.resolve()
-    .then(() => machine().freeDisk())
-    .catch(() => null);
+  const free = await freeDisk();
   return free === null ? Number.POSITIVE_INFINITY : roomOnDisk(free);
+}
+
+/**
+ * The same for a project the person opens: on a disk nearly full a tenth of
+ * what is left at the least, so a small one opens there too.
+ */
+export async function roomToOpen(): Promise<number> {
+  const free = await freeDisk();
+  return free === null
+    ? Number.POSITIVE_INFINITY
+    : Math.max(roomOnDisk(free), Math.floor(free / 10));
 }

@@ -30,7 +30,7 @@ import { photoOrigin, setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import type { FirstLook, Photo } from '../model/types';
 import { createPhoto } from './create-photo';
-import { roomForFiles } from './machine';
+import { roomToOpen } from './machine';
 import {
   type ProjectPhoto,
   packProject,
@@ -306,7 +306,7 @@ export async function openProject(
     ref,
   }: { firstLook?: FirstLook; from?: File; ref?: PhotoRef | null } = {},
 ): Promise<string> {
-  const project = await unpackProject(file, await roomForFiles());
+  const project = await unpackProject(file, await roomToOpen());
   // The pixels first: the layers draw them as soon as the photo runs. An id
   // the window holds already keeps its pixels: the file's, when they differ,
   // come in under an id of their own, its layers naming it (RT-168).

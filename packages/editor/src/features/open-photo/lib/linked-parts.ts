@@ -1,7 +1,7 @@
 import { psdPixels } from '@photo/doc';
 import { readPsdPlanes, readPsdProfile, readSvg } from '@photo/engine';
 
-import { roomForFiles, unpackProject } from '../../../entities/photo';
+import { roomToOpen, unpackProject } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { rawCameraData } from '../../../shared/lib/raw';
@@ -69,7 +69,7 @@ export async function readLinkedParts(
         .catch(() => [])
     : null;
   const project = links.some(([, link]) => link.part.kind === 'project')
-    ? await unpackProject(file, await roomForFiles()).catch(() => null)
+    ? await unpackProject(file, await roomToOpen()).catch(() => null)
     : null;
   for (const [id, link] of links) {
     const { part } = link;

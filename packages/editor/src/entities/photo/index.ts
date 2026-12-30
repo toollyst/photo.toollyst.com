@@ -46,7 +46,7 @@ export {
   useOriginalSize,
   wholePhoto,
 } from './lib/frame';
-export { roomForFiles, SMALL_FILE } from './lib/machine';
+export { roomForFiles, roomToOpen, SMALL_FILE } from './lib/machine';
 export { levelsOf } from './lib/measure';
 export {
   computedPhoto,
