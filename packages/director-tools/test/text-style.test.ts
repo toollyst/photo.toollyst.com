@@ -378,17 +378,15 @@ test('a brush defined from a layer is kept by name and painted with', async () =
       library: { brushes: { name: string; style: Record<string, unknown> }[] };
     }
   ).library.brushes;
-  // The tip by its size only, wider than tall as the dot is.
+  // Larger than a brush holds itself, its tip is an asset, as it was drawn.
   expect(kept).toMatchObject({
     name: 'Leaf',
     style: {
       spacing: 60,
       flipXJitter: true,
-      tip: expect.stringMatching(/^\d+x\d+$/),
+      tip: 'asset',
     },
   });
-  const [w, h] = String(kept.style.tip).split('x').map(Number);
-  expect(w).toBeGreaterThan(h);
 
   const painted = await call('paint', {
     photoId: null,
@@ -412,7 +410,7 @@ test('a brush defined from a layer is kept by name and painted with', async () =
     brush: Record<string, unknown>;
   }[];
   expect(stroke.brush).toMatchObject({ spacing: 30, flipXJitter: true });
-  expect(String(stroke.brush.tip)).toMatch(/^\d+x\d+:/);
+  expect(String(stroke.brush.tip)).toMatch(/^asset:/);
 
   // Renamed and changed by id; deleted.
   await call('swatches', {

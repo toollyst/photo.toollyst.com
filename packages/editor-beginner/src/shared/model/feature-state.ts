@@ -282,9 +282,12 @@ export const FEATURE_STATE = {
 /** Layers put on what is on another layer, by a press on that layer: not in the Add sheet, which lays a layer over the photo. */
 const ON_LAYERS: ReadonlySet<string> = new Set(['layer:matting']);
 
+/** A layer of the photo's own that its ⋯ has a line for: no list has it too. */
+const IN_MENU: ReadonlySet<string> = new Set(['layer:assign-profile']);
+
 /** Whether a feature has a button of its own beside what it is for, so no list has it too. */
 export const hasButton = (id: string): boolean =>
-  (FEATURE_STATE as Record<string, string>)[id] === 'button';
+  IN_MENU.has(id) || (FEATURE_STATE as Record<string, string>)[id] === 'button';
 
 /** Whether a press on the feature's name does it. */
 export const isOn = (id: string): boolean =>
