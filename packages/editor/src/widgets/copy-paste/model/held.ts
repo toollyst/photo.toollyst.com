@@ -53,12 +53,9 @@ let held: Held | null = null;
 let coming: Promise<unknown> | null = null;
 /** The window was left, or something else copied in it, since: what is on the system's clipboard may be newer. */
 let mayBeOlder = false;
-/** Letters were copied in the window since: the clipboard is theirs. */
-let lettersSince = false;
 /** A copy begins: what comes after it is newer. */
 const begins = () => {
   mayBeOlder = false;
-  lettersSince = false;
 };
 
 /** Whether layers are copied, by how many and what they are called: for the buttons that paste. */
@@ -154,7 +151,8 @@ async function givePicture(now: Held) {
       MOST,
     );
     now.picture = await known(png);
-    if (held !== now || lettersSince) return;
+    // Something copied since, here or in another app, is newer: it stays.
+    if (held !== now || mayBeOlder) return;
     await clipboard().writeImage(png);
   } catch (error) {
     console.warn('The picture of what was copied', error);
@@ -272,9 +270,7 @@ export function startCopies(): () => void {
   window.addEventListener('blur', older);
   // Letters copied in a field: ours is said by `preventDefault`.
   const copied = (event: ClipboardEvent) => {
-    if (event.defaultPrevented) return;
-    older();
-    lettersSince = true;
+    if (!event.defaultPrevented) older();
   };
   window.addEventListener('copy', copied);
   window.addEventListener('cut', copied);
