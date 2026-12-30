@@ -461,6 +461,7 @@ export {
   pickOf,
   pickSame,
   runLayerAction,
+  selectedLayerIds,
   selectOne,
   showAlone,
   useLayerShortcuts,
@@ -926,6 +927,15 @@ export {
   removeOwnBrush,
   useOwnBrushes,
 } from './widgets/brushes';
+export {
+  copyArea,
+  copyLayers,
+  holdsLayers,
+  pasteLayers,
+  pastesHeld,
+  startCopies,
+  useHeldLayers,
+} from './widgets/copy-paste';
 export {
   askExport,
   askPages,

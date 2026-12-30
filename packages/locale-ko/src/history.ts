@@ -18,6 +18,7 @@ export const history: Messages = {
   'Auto sync from {name}': '{name}에서 자동 동기화',
   'Copy steps from {name}': '{name}의 레이어 복사',
   'Duplicate {name}': '{name} 복제',
+  'Paste {name}': '{name} 붙여넣기',
   'Go back to {name}': '{name} 상태로 되돌리기',
   'Group into {name}': '{name} 레이어로 묶기',
   'Effects grow with the layer': '레이어와 함께 커지기',

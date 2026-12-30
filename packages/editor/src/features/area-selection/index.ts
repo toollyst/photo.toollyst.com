@@ -23,6 +23,7 @@ export {
   transformSelection,
 } from './lib/area';
 export { layerFringe, setLayerFringe } from './lib/fringe';
+export { making } from './lib/making';
 export {
   measureSelected,
   measureSelection,

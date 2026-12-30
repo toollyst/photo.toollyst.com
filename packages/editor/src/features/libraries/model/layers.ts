@@ -1,12 +1,9 @@
 import {
-  bakeFlow,
   type Edit,
   type Element,
-  elementAlone,
   elementAssets,
   elementEdited,
   elementFile,
-  elementOf,
   followLibrary,
   freeName,
   type LibraryUpdate,
@@ -16,19 +13,19 @@ import {
   type PhotoDocument,
   placeElement,
   readElement,
-  settle,
 } from '@photo/doc';
 import {
   addAsset,
   assetBlob,
+  elementFrom,
+  elementPicture,
   forgetAssets,
   layerFrame,
+  NOTHING_TO_KEEP,
   type Photo,
-  photoPorts,
-  renderDocument,
   usePhotoStore,
 } from '../../../entities/photo';
-import { msg, translate } from '../../../shared/i18n';
+import { translate } from '../../../shared/i18n';
 import {
   keepInSharedLibrary,
   sharedLibrary,
@@ -50,57 +47,6 @@ const freshPhoto = (photoId: string): Photo => {
   if (!photo) throw new Error(translate('The photo is not open.'));
   return photo;
 };
-
-const WHY = {
-  nothing: msg('There is nothing on it to keep.'),
-  others: msg(
-    'It is drawn from another layer. Keep that one with it, or make it pixels first.',
-  ),
-};
-
-/** The layers as an element, pictures of other open photos on them made pixels. */
-async function elementFrom(
-  photo: Photo,
-  ids: readonly string[],
-  name: string,
-): Promise<Element> {
-  const frame = layerFrame(photo);
-  let document: PhotoDocument = photo;
-  const named = new Map(ids.map((id) => [id, id]));
-  for (;;) {
-    const made = elementOf(document, [...named.values()], name, frame);
-    if (!('problem' in made)) return made;
-    if (made.problem !== 'photos')
-      throw new Error(translate(WHY[made.problem]));
-    for (const id of made.steps) {
-      const flow = await bakeFlow(
-        document,
-        { kind: 'rasterize', id },
-        photoPorts(photo.id, { document }),
-      );
-      const edit = 'make' in flow ? flow.make(document, []) : null;
-      if (!edit) throw new Error(translate(WHY.nothing));
-      document = settle(document, edit);
-      for (const [asked, now] of named)
-        if (now === id) named.set(asked, edit.result);
-    }
-  }
-}
-
-async function clear({ width, height }: { width: number; height: number }) {
-  const canvas = new OffscreenCanvas(width, height);
-  canvas.getContext('2d');
-  return canvas.convertToBlob({ type: 'image/png' });
-}
-
-let runs = 0;
-
-/** What an element looks like, small, on nothing. */
-async function pictureOf(element: Element): Promise<Blob> {
-  const { size, ...document } = elementAlone(element, PICTURE);
-  runs += 1;
-  return renderDocument(`library:${runs}`, await clear(size), document);
-}
 
 /**
  * Layers kept in the library by `name` (another number after one that is
@@ -128,7 +74,7 @@ export async function keepLayers(
   if (!assetBlob(file)) {
     addAsset(new Blob([text], { type: 'application/json' }), file);
   }
-  addAsset(await pictureOf(element), picture);
+  addAsset(await elementPicture(element, PICTURE), picture);
   try {
     const kept = await keepInSharedLibrary(
       {
@@ -153,7 +99,7 @@ export async function keepLayers(
     );
     // The same as it was there: that one.
     const id = kept?.[0] ?? over;
-    if (!id) throw new Error(translate(WHY.nothing));
+    if (!id) throw new Error(translate(NOTHING_TO_KEEP));
     usePhotoStore.getState().keep(photoId, (now) => {
       if (!now.groups[element.root]) return null;
       return nothingSeen(

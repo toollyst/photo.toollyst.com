@@ -21,6 +21,7 @@ export {
 } from './lib/create-photo';
 export { photoDocument } from './lib/document';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
+export { elementFrom, elementPicture, NOTHING_TO_KEEP } from './lib/element';
 export { photoFileSays } from './lib/file-says';
 export {
   type DrawnPage,
