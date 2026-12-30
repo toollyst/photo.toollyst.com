@@ -101,7 +101,9 @@ test('artboards export as a ZIP of SVGs and as a vector PDF of pages', async ({
     'cards-02-Artboard 2.svg',
   ]);
   // The second page looks at its own part of the canvas.
-  expect(svgs.bytes.toString('utf8')).toContain('viewBox="350 0 300 200"');
+  const second = svgs.bytes.toString('utf8');
+  expect(second).toContain('viewBox="0 0 300 200"');
+  expect(second).toContain('<g transform="translate(-350 0)">');
 
   const pdf = await exported(page, { format: 'pdf' });
   expect(pdf.mimeType).toBe('application/pdf');
