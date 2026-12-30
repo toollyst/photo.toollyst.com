@@ -15,6 +15,10 @@ import { drawn } from './retouch';
 
 /** The folder the person picks: one of the page's own. */
 const FOLDER = 'My slices';
+// The folder's files are written for real: a browser that keeps none of its
+// own on the disk ends as one is.
+test.use({ diskProfile: true });
+
 test.beforeEach(({ page }) =>
   page.addInitScript((name) => {
     Object.assign(window, {
