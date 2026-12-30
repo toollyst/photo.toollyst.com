@@ -1676,6 +1676,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'heal-blemishes',
+    name: 'Heal blemishes',
+    description:
+      'Finds pimples and sores on the skin of faces and heals them together. Moles and freckles are found too, and stay unless they are pressed.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'stage',
+  },
+  {
     id: 'visualize-spots',
     name: 'Visualize spots',
     description:

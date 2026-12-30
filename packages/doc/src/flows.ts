@@ -10,8 +10,10 @@ import {
   type Area,
   type AreaAnswer,
   type AreaJob,
+  type BlemishFace,
   type Brush,
   encodeTip,
+  type FaceBlemish,
   isOutlineProblem,
   type LevelCounts,
   type OutlineProblem,
@@ -188,6 +190,11 @@ export type PhotoPorts = {
     places: readonly { x: number; y: number; share: number }[],
     after: string | null,
   ): Promise<PixelsAround[]>;
+  /**
+   * The marks on the skin of some faces (`faceBlemishes`), however faint,
+   * worked out off the window's thread. The faces' pixels are handed over.
+   */
+  blemishes(faces: readonly BlemishFace[]): Promise<FaceBlemish[]>;
   /**
    * Where a healing stroke copies from by itself (`sourceAsk`), at the
    * photo's own size: the place round it that fits best, or the next ones;

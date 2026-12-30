@@ -1033,6 +1033,12 @@ export {
   PSD,
 } from './layers/encode/spec';
 export {
+  type BlemishFace,
+  type FaceBlemish,
+  faceBlemishes,
+  facesBlemishesAt,
+} from './layers/face/blemishes';
+export {
   CULL_SIDE,
   type CullReading,
   cullReading,

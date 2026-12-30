@@ -27,7 +27,9 @@ export type Thing =
   | 'faces'
   | 'bodies'
   /** The eyes a flash lit, by the faces they are in. */
-  | 'eyes';
+  | 'eyes'
+  /** The marks on the skin of faces. */
+  | 'blemishes';
 
 type Words = {
   /** While a model looks. */
@@ -145,6 +147,15 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to find red eyes'),
     none: msg('No face was found'),
   },
+  blemishes: {
+    finding: msg('Finding blemishes…'),
+    model: msg(
+      'A model finds the faces the blemishes are on. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find blemishes'),
+    none: msg('No face was found'),
+    instead: msg('Heal other skin with Heal.'),
+  },
 };
 
 /** People are there, but not the part of them asked for. */
@@ -154,7 +165,10 @@ export const PART_MISSING = {
 };
 
 const KIND: Record<
-  Exclude<Thing, 'color' | 'focus' | 'erase' | 'faces' | 'bodies' | 'eyes'>,
+  Exclude<
+    Thing,
+    'color' | 'focus' | 'erase' | 'faces' | 'bodies' | 'eyes' | 'blemishes'
+  >,
   AreaShape['kind']
 > = {
   subject: 'subject',
@@ -183,6 +197,7 @@ const ITEMS = {
   // The people's model reads their faces too, to tell them apart.
   bodies: ['bodies', 'people', 'faces'],
   eyes: ['faces'],
+  blemishes: ['faces'],
 } as Partial<Record<Thing, readonly string[]>>;
 
 /** The items of the models that find it; none for a color. */

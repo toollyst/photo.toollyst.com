@@ -353,6 +353,10 @@ export const editorShell: Messages = {
   'Models find faces, and who they are of so the background stays. They download once, {size}. The photo stays on this device.':
     '얼굴과, 배경이 그대로 있도록 누구의 얼굴인지를 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다.',
   'Ready to find faces': '얼굴을 찾을 준비가 됐습니다',
+  'Finding blemishes…': '잡티를 찾는 중…',
+  'A model finds the faces the blemishes are on. It downloads once, {size}. The photo stays on this device.':
+    '모델이 잡티가 있는 얼굴을 찾습니다. {size}를 한 번 내려받습니다. 사진은 이 기기에 남습니다.',
+  'Ready to find blemishes': '잡티를 찾을 준비가 됐습니다',
   'Finding red eyes…': '적목을 찾는 중…',
   'A model finds the faces the eyes are in. It downloads once, {size}. The photo stays on this device. An eye pressed by hand needs none.':
     '눈이 있는 얼굴을 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다. 눈을 직접 누를 때는 필요 없습니다.',

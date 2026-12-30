@@ -339,6 +339,7 @@ export function photoPorts(
     measure: measurerOf(photoId),
     patch: (at, after) => patchOf(photoId, at, after, document),
     around: (places, after) => aroundOf(photoId, places, after, document),
+    blemishes: (faces) => renderEngine.blemishes(faces),
     openedLevels: () => openedLevelsOf(photoId),
     async areaOutline(job) {
       await computed();

@@ -41,6 +41,17 @@ export {
 } from './answers';
 export { autoAlignFlow, autoBlendFlow } from './auto-align';
 export {
+  BLEMISH_SENSITIVITY,
+  BLEMISHES,
+  type BlemishesFound,
+  blemishStep,
+  blemishStroke,
+  findBlemishesFlow,
+  healBlemishes,
+  healedBy,
+  sortBlemishes,
+} from './blemishes';
+export {
   cutToBytes,
   FILE_NAME_BYTES,
   fitFileName,

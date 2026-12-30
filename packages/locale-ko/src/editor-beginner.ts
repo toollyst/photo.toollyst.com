@@ -2449,4 +2449,20 @@ export const editorBeginner: Messages = {
   'Moves with its layer': '레이어와 함께 움직임',
   'Stays where it is as the layer moves': '레이어를 옮겨도 제자리',
   'Where the mask is': '마스크의 자리',
+  Blemishes: '잡티',
+  'Pimples and sores are healed. Moles and freckles stay.':
+    '뾰루지와 상처를 고칩니다. 점과 주근깨는 그대로 둡니다.',
+  'Press a ring to heal that one, or to have it back. Press the skin for one that was missed, or draw a circle round it.':
+    '고리를 누르면 그것만 고치거나 되돌립니다. 빠진 것은 피부를 누르거나 둘레에 원을 그리세요.',
+  '{healed} healed, {left} left': '고침 {healed} · 남김 {left}',
+  '{count} healed': '고침 {count}',
+  'Moles and freckles too': '점·주근깨도',
+  'Look again': '다시 보기',
+  'Go on with the blemishes': '잡티 이어서 고치기',
+  'Mole or freckle {number}: healed': '점이나 주근깨 {number}: 고침',
+  'Blemish {number}: healed': '잡티 {number}: 고침',
+  'No blemish stands out': '눈에 띄는 잡티가 없습니다',
+  'Raise the sensitivity for fainter ones, or press one.':
+    '민감도를 올리면 옅은 것도 찾습니다. 직접 눌러도 됩니다.',
+  'Heal other skin with Heal.': '다른 곳의 피부는 복구 도구로 고치세요.',
 };

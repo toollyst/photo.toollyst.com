@@ -3,6 +3,7 @@ import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
+import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
@@ -24,6 +25,7 @@ import type { Laid } from '../selection/spread/lay';
 import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
+import { blemishesOf } from './blemishes';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { DrawnOn } from './drawn';
 import type { ElsewhereKind } from './elsewhere';
@@ -410,6 +412,13 @@ const facesWorker = () =>
   new Worker(new URL('../faces-worker/worker.ts', import.meta.url), {
     type: 'module',
     name: 'photo-faces',
+  });
+
+/** The blemish worker, one a picture: the marks on the skin of its faces. */
+const blemishWorker = () =>
+  new Worker(new URL('../blemish-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-blemishes',
   });
 
 /** The spots worker, one a view: a photo's dust and specks in black and white. */
@@ -905,6 +914,10 @@ export const renderEngine = {
   /** Has the faces of a Live Paint's lines at hand, worked out in a worker of its own: `livePaintLayout` of it is then no wait. */
   faces: (drawing: LivePaintDrawing, signal?: AbortSignal): Promise<void> =>
     findFaces(facesWorker, drawing, signal),
+
+  /** The marks on the skin of some faces, however faint, worked out in a worker of its own. The faces' pixels are handed over. */
+  blemishes: (faces: readonly BlemishFace[]): Promise<FaceBlemish[]> =>
+    blemishesOf(blemishWorker, faces),
 
   /** The view of a photo's dust and specks while it is on (`SpotsView`): `shown` has each as it is there. */
   spotsView: (shown: (view: ImageBitmap) => void) =>

@@ -42,6 +42,8 @@ export function skinArea(
   parts: FaceParts,
   width: number,
   height: number,
+  /** How tall the face is on the grid, at most. */
+  cells = WORK_SIZE,
 ): SkinArea | null {
   const size = faceSize(parts);
   if (size < 8) return null;
@@ -54,7 +56,7 @@ export function skinArea(
   const bottom = Math.min(height, Math.ceil(Math.max(...ys) + room));
   if (right - left < 2 || bottom - top < 2) return null;
   const box = { x: left, y: top, width: right - left, height: bottom - top };
-  const cell = Math.max(1, size / WORK_SIZE);
+  const cell = Math.max(1, size / cells);
   const grid = {
     width: Math.max(2, Math.round(box.width / cell)),
     height: Math.max(2, Math.round(box.height / cell)),

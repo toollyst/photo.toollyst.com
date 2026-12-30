@@ -98,6 +98,7 @@ export const WHERE: Record<Own, Where> = {
   'depth-range': { tool: 'depth-range' },
 
   'history-brush': { tool: 'history-brush' },
+  'heal-blemishes': { tool: 'blemishes' },
   'visualize-spots': { tool: 'heal' },
 
   'feather-area': { tool: 'refine-edge' },

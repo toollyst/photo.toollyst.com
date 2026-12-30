@@ -4,11 +4,14 @@ import {
   EraserIcon,
   LassoSelectIcon,
   ScanEyeIcon,
+  SmileIcon,
   StampIcon,
   SunMoonIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
+import { BlemishMore, BlemishOptions, BlemishRow } from '../ui/blemish-options';
+import { BlemishStage } from '../ui/blemish-stage';
 import { EraseOptions, EraseRow } from '../ui/erase-options';
 import { EraseStage } from '../ui/erase-stage';
 import { PaintOptions, PaintRow, RetouchMore } from '../ui/options';
@@ -17,11 +20,13 @@ import { PatchOptions, PatchRow } from '../ui/patch-options';
 import { PatchStage } from '../ui/patch-stage';
 import { RedEyeMore, RedEyeOptions, RedEyeRow } from '../ui/red-eye-options';
 import { RedEyeStage } from '../ui/red-eye-stage';
+import { takeBlemishes } from './blemishes';
 import { finishErasing } from './erase';
 import { finishStrokes } from './paint';
 import { takePatch } from './patch';
 import { takeRedEye } from './red-eye';
 import {
+  BLEMISHES,
   type BrushTool,
   CLONE,
   DODGE,
@@ -84,6 +89,20 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     keys: ['shift+j'],
     Stage: HealStage,
   }),
+  {
+    kind: 'held',
+    id: BLEMISHES,
+    name: msg('Blemishes'),
+    group: 'retouch',
+    icon: SmileIcon,
+    keys: [],
+    on: 'photo',
+    Options: BlemishOptions,
+    Row: BlemishRow,
+    RowEnd: BlemishMore,
+    Stage: BlemishStage,
+    onTake: takeBlemishes,
+  },
   painting(CLONE, {
     name: msg('Clone stamp'),
     icon: StampIcon,

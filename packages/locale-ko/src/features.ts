@@ -399,6 +399,9 @@ export const features: Messages = {
     '선택 영역의 내용이 아니라 가장자리를 옮기거나 크기를 바꾸거나 돌리거나 기울입니다.',
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
+  'Heal blemishes': '잡티 고치기',
+  'Finds pimples and sores on the skin of faces and heals them together. Moles and freckles are found too, and stay unless they are pressed.':
+    '얼굴 피부의 뾰루지와 상처를 찾아 한 번에 고칩니다. 점과 주근깨도 찾지만 누르지 않으면 그대로 둡니다.',
   'Visualize spots': '얼룩 시각화',
   'Shows dust and specks in the even parts of the photo, and where they are, to heal.':
     '사진의 고른 부분에 있는 먼지와 얼룩을 보여 주고, 고칠 수 있게 그 자리를 알려 줍니다.',

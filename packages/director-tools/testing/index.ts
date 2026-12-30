@@ -88,6 +88,7 @@ import type {
   AreaJob,
   AreaMeasured,
   CullReading,
+  FaceBlemish,
   Person,
   Rect,
   TracedPicture,
@@ -434,6 +435,8 @@ export type MemoryWindow = DocumentDeps &
     bodies: Map<string, number[][]>;
     /** The pupils a flash lit on each photo, in its pixels; none if not set. */
     redEyes: Map<string, LitPupil[]>;
+    /** The marks on the skin of a photo's faces. */
+    blemishes: Map<string, FaceBlemish[]>;
     /** The people the people model finds on each photo, left to right; none if not set. */
     people: Map<string, Person[]>;
     /** Every trace asked for, in order; each gives `tracedAs`. */
@@ -602,6 +605,7 @@ export function createMemoryWindow(
     faces: new Map(),
     bodies: new Map(),
     redEyes: new Map(),
+    blemishes: new Map(),
     people: new Map(),
     raws: new Set(),
     traced: [],
@@ -1470,6 +1474,7 @@ export function createMemoryWindow(
             }),
           );
         },
+        blemishes: async () => window.blemishes.get(photoId) ?? [],
         // The next place to the right, each a brush further.
         findSource: async ({ stroke, place }) => ({
           from: {

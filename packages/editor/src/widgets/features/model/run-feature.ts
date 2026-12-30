@@ -28,7 +28,9 @@ import {
   applyGraphicStyle,
   arrangeSteps,
   attachToPlane,
+  BLEMISH_SENSITIVITY,
   type BlobInput,
+  blemishStroke,
   breakInstance,
   brushArea,
   type CanvasSize,
@@ -74,6 +76,7 @@ import {
   featureTargets,
   fillFrame,
   fillWithPattern,
+  findBlemishesFlow,
   fitArtboard,
   flipSteps,
   frameOf,
@@ -82,6 +85,7 @@ import {
   getFeature,
   guidesFromLayers,
   hasBlankBottom,
+  healBlemishes,
   type InfoChange,
   importDataSets,
   isLiquifyStep,
@@ -197,6 +201,7 @@ import {
   settle,
   skewSteps,
   slicesFromGuides,
+  sortBlemishes,
   stoodValues,
   straightenAlong,
   straightenWarp,
@@ -925,6 +930,8 @@ export type FeatureInputs = {
   'invert-area': undefined;
   'crop-to-selection': undefined;
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
+  /** The pimples and sores of every face healed, at a sensitivity 0–100 (65); `own`: moles and freckles too. */
+  'heal-blemishes': { sensitivity?: number; own?: boolean } | undefined;
   /** Lightroom's Visualize Spots: the specks in even parts, at a sensitivity 0–100 (50). */
   'visualize-spots': { sensitivity?: number; most?: number } | undefined;
   deselect: undefined;
@@ -1791,6 +1798,21 @@ const RUNNERS: Runners = {
   'invert-area': ({ photo }) => invertByHand(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
+  'heal-blemishes': async ({ photo }, input) => {
+    const found = await findBlemishesFlow(photo, photoPorts(photo.id));
+    if ('problem' in found) {
+      throw new FeatureNeeds(msg('No face was found'));
+    }
+    const { sensitivity = BLEMISH_SENSITIVITY, own = false } = input ?? {};
+    const { healed } = sortBlemishes(found.marks, { sensitivity, own });
+    return edit(photo.id, (now, others) =>
+      healBlemishes(
+        now,
+        { strokes: healed.map(blemishStroke), after: found.after },
+        others,
+      ),
+    );
+  },
   'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => recordSelection(photo.id),

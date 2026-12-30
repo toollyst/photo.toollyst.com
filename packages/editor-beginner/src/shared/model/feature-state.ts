@@ -89,6 +89,7 @@ export const FEATURE_STATE = {
   // A tool of its own: the moment it paints from is picked in its options.
   'history-brush': 'screen',
   // A button of the tools that mend the photo.
+  'heal-blemishes': 'screen',
   'visualize-spots': 'screen',
 
   // What is selected: its softness beside its size, its box a tool.

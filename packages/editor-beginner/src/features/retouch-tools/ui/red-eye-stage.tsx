@@ -5,22 +5,16 @@ import {
   type Photo,
   type ToolStageProps,
   usePhotoStore,
-  useScreenRatio,
   useStageView,
   useT,
 } from '@photo/editor';
-import { type Circle, eyeCircle } from '@photo/engine';
-import { type PointerEvent as ReactPointerEvent, useState } from 'react';
+import { eyeCircle } from '@photo/engine';
 
-import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
 import { useFrame } from '../../../shared/lib/use-frame';
-import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { useCirclePress } from '../lib/circle-press';
 import { useMarkKeys } from '../lib/keys';
 import { pressEye, removeEye, useEyes, useRedEye } from '../model/red-eye';
-
-/** A press is a circle once it goes this far, in CSS px. */
-const SLOP = 4;
 
 /** The photo whose red eyes are pressed. */
 export function RedEyeStage({ photoId }: ToolStageProps) {
@@ -33,53 +27,24 @@ function Eyes({ photo }: { photo: Photo }) {
   const photoId = photo.id;
   const frame = useFrame(photoId);
   const view = useStageView((s) => s.views[photoId]);
-  const zoom = useStageView((s) => s.zooms[photoId]) ?? 0;
-  const scale = zoom / useScreenRatio();
-  const least = useFinger() ? 44 : 22;
   const { step, eyes, index } = useEyes(photo);
   const waits = useRedEye((s) => s.waits[photoId]) ?? [];
-  const [drawn, setDrawn] = useState<Circle | null>(null);
   useMarkKeys(index !== null, (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return false;
     if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
     return event.repeat || removeEye(photoId);
   });
 
-  const within = ({ x, y }: XY) =>
-    x >= 0 && y >= 0 && x <= frame.width && y <= frame.height;
-  const press = ({ x, y }: XY, r?: number) => {
-    if (!within({ x, y })) return;
-    pressEye(photoId, {
-      x: x / frame.width,
-      y: y / frame.height,
-      ...(r ? { r } : {}),
-    });
-  };
-  const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const { at, px } = overOf(event.currentTarget, frame, event);
-    let r = 0;
-    dragOnStage(event, {
-      photoId,
-      frame,
-      slop: SLOP,
-      move: (now) => {
-        r = now.dragged ? Math.hypot(now.at.x - at.x, now.at.y - at.y) : 0;
-        setDrawn(r ? { ...at, r } : null);
-      },
-      end: (done) => {
-        setDrawn(null);
-        if (done) press(at, r >= SLOP * px ? r : undefined);
-      },
-    });
-  };
-
-  const placeOf = ({ x, y }: XY, size: number) => ({
-    left: `${(x / frame.width) * 100}%`,
-    top: `${(y / frame.height) * 100}%`,
-    width: size,
-    height: size,
-  });
-  const across = ({ r }: Pick<Circle, 'r'>) => 2 * r * scale;
+  const { onPress, onEnter, drawn, least, across, placeOf } = useCirclePress(
+    photoId,
+    frame,
+    ({ x, y }, r) =>
+      pressEye(photoId, {
+        x: x / frame.width,
+        y: y / frame.height,
+        ...(r ? { r } : {}),
+      }),
+  );
   const ring =
     'absolute top-1/2 left-1/2 -translate-1/2 rounded-full border-2 shadow-[0_0_0_1px_rgb(0_0_0/0.5)]';
 
@@ -91,7 +56,7 @@ function Eyes({ photo }: { photo: Photo }) {
       cursor="crosshair"
       onPress={onPress}
       onHover={() => {}}
-      onEnter={(at) => press(at)}
+      onEnter={onEnter}
     >
       <div
         data-eyes={eyes.length}

@@ -401,6 +401,11 @@ const CAPABILITIES: {
     names: ['at', '"person"', '"pet"', 'pupil', 'darken', 'catchlight'],
   },
   {
+    what: 'heal the blemishes of faces together, moles and freckles left',
+    tool: 'heal_blemishes',
+    names: ['sensitivity', 'own'],
+  },
+  {
     what: 'reshape a face, smooth its skin',
     tool: 'reshape_face',
     names: [
