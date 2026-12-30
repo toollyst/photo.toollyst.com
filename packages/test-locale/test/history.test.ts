@@ -42,7 +42,7 @@ const korean: Translate = (text, values, context) =>
 const SAME = new Set([
   ...FORMAT_OPTIONS.map((option) => option.label),
   ...'px pt mm fps p EV KB ppi s X Y Z R G B D P A US'.split(' '),
-  ...'RGB sRGB Display CMYK HSL HSB HDR NTSC LBA'.split(' '),
+  ...'RGB sRGB Adobe Display CMYK HSL HSB HDR NTSC LBA'.split(' '),
   ...'LUT PDF SVG GIF MP RAW AI'.split(' '),
 ]);
 

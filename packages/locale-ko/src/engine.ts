@@ -2957,7 +2957,8 @@ export const engine: Messages = {
   'The lines that divide it into faces and edges.':
     '면과 가장자리로 나누는 선입니다.',
   'Face colors': '면 색',
-  'Each fills the face its point is in.': '점이 있는 면을 그 색으로 채웁니다.',
+  'Each fills the face its point is in: with its color, or a gradient or a pattern (`fill`: a shape’s fill values, across the face’s own box; its color is then the first).':
+    '점이 있는 면을 채웁니다: 그 색으로, 또는 그라디언트나 무늬로(`fill`: 도형의 칠 값, 면의 상자에 맞춤. 이때 색은 첫 색입니다).',
   'Edge strokes': '가장자리 선',
   'Each strokes the edge nearest its point, or hides it with a width of 0.':
     '점에서 가장 가까운 가장자리에 선을 긋고, 굵기가 0이면 숨깁니다.',
