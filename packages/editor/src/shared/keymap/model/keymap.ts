@@ -115,7 +115,21 @@ const bound = (place?: KeyPlace): Bound[] =>
  * that place.
  */
 export const keyCommand = (press: KeyPress, place?: KeyPlace): string | null =>
-  commandFor(bound(place), press);
+  press.command ?? commandFor(bound(place), press);
+
+/**
+ * Does what a command's key does, whether it has one or not: the same
+ * handler answers it, as if it were pressed over the photo, or in `at`.
+ * Whether one did.
+ */
+export function pressCommand(id: string, at: Element = document.body): boolean {
+  const event = Object.assign(
+    new KeyboardEvent('keydown', { bubbles: true, cancelable: true }),
+    { command: id },
+  );
+  at.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 /** Whether a key coming up lets go of a held command (Space for the hand). */
 export function keyReleases(press: KeyPress, id: string): boolean {

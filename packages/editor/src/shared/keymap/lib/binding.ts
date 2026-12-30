@@ -10,6 +10,8 @@ export type KeyPress = {
   ctrlKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
+  /** The command it is, whatever its keys: pressed by its name (`pressCommand`). */
+  command?: string;
 };
 
 /** A binding taken apart. */

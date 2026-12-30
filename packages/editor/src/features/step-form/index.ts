@@ -7,6 +7,7 @@ export {
   withPointMoved,
 } from './lib/curve-points';
 export { fontName } from './lib/font-choices';
+export { shownGroups } from './lib/shown';
 export { resetSettings } from './model/change';
 export { setGroupsOpen, useOpenGroups } from './model/folds';
 export {

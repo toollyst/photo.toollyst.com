@@ -94,6 +94,7 @@ export function ValueRow({
       values={values}
       track={track}
       without={without}
+      onNameTwice={changed && onReset}
       onChange={onChange}
       aside={
         changed ? (

@@ -20,6 +20,8 @@ import type {
   WindowClosing,
 } from '@photo/platform';
 
+export type { AppMenuItem, AppMenuSection } from '@photo/platform';
+
 // The platform: settings, files, saving and the clipboard, as the
 // distribution provides them (web: the browser; desktop: Electron), and the
 // outside agents where the distribution connects them (desktop only). The

@@ -16,3 +16,6 @@ export const useFeedbackStore = create<FeedbackState>()((set) => ({
     set((state) => ({ open: true, kind: kind ?? state.kind })),
   setOpen: (open) => set({ open }),
 }));
+
+/** Opens the form, from anywhere. */
+export const openFeedback = () => useFeedbackStore.getState().openFeedback();

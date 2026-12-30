@@ -890,6 +890,8 @@ type PropControlProps = {
   track?: string;
   /** Its name can be held down, to look at the photo without it. */
   without?: Without;
+  /** Its name pressed twice: it goes back to where it starts, as in Lightroom. */
+  onNameTwice?: () => void;
 };
 
 /** The sibling colors a gradient's stops run between, when both are given. */
@@ -966,6 +968,7 @@ export function PropControl({
   values,
   track,
   without,
+  onNameTwice,
 }: PropControlProps) {
   const t = useT();
   const held = useHeldName(without, t(spec.label));
@@ -993,6 +996,7 @@ export function PropControl({
       <label
         {...held}
         htmlFor={id}
+        onDoubleClick={onNameTwice}
         className={cn(
           'min-w-0 text-xs font-medium whitespace-nowrap text-muted-foreground',
           without && HELD_CLASS,

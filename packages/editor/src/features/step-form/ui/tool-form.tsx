@@ -141,7 +141,13 @@ export function ToolForm({
               group={group}
               open={opened[group.id] ?? group.open}
               changed={group.keys.filter((key) => changed.has(key)).length}
-              onOpenChange={(open) => setGroupsOpen(kind, [group.id], open)}
+              onOpenChange={(open, all) =>
+                setGroupsOpen(
+                  kind,
+                  all ? groups.map(({ id }) => id) : [group.id],
+                  open,
+                )
+              }
               onReset={() =>
                 resetSettings(photo.id, step.id, { within: group.keys })
               }

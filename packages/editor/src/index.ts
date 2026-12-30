@@ -276,6 +276,7 @@ export {
   removeMask,
   removeMaskRow,
   renameChannel,
+  reselect,
   retakePicked,
   retouchSelection,
   type SelectionBox,
@@ -605,7 +606,7 @@ export {
   strokesInside,
   takeBackUnder,
 } from './features/retouch';
-export { FeedbackButton } from './features/send-feedback';
+export { FeedbackButton, openFeedback } from './features/send-feedback';
 export {
   drawSnapshotPicture,
   historyBrush,
@@ -642,6 +643,7 @@ export {
   SettingGroupSection,
   SettingRows,
   setGroupsOpen,
+  shownGroups,
   ToolForm,
   tablesBefore,
   useHeldName,
@@ -788,8 +790,12 @@ export {
   keyCommand,
   keyLabel,
   keyReleases,
+  keyRows,
   PHOTO_KEYS,
+  pressCommand,
+  RESELECT_KEY,
   useKeyLabels,
+  useKeymap,
 } from './shared/keymap';
 export { isAudioFile } from './shared/lib/audio';
 export { useExportRequest } from './shared/lib/export-request';
@@ -929,6 +935,7 @@ export {
 } from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {
+  canBeClear,
   type FeatureId,
   type FeatureInput,
   type FeatureInputs,
@@ -1012,3 +1019,4 @@ export {
   useRedrawn,
   useTogether,
 } from './widgets/put-on-photos';
+export { settingsSections } from './widgets/settings-dialog';

@@ -1,3 +1,4 @@
+export { canBeClear } from './model/can-be-clear';
 export { pressFeature } from './model/press-feature';
 export {
   type FeatureId,

@@ -5,7 +5,7 @@ export {
   type KeyPress,
   normalizeBinding,
 } from './lib/binding';
-export { AREA_KEYS } from './model/area-keys';
+export { AREA_KEYS, RESELECT_KEY } from './model/area-keys';
 export {
   bindingChanged,
   bindingsOf,
@@ -16,6 +16,7 @@ export {
   keyLabel,
   keyReleases,
   keyRows,
+  pressCommand,
   resetAllBindings,
   resetBinding,
   setBinding,

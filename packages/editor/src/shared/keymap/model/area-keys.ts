@@ -18,3 +18,10 @@ export const AREA_KEYS = {
     keys: ['shift+mod+i'],
   },
 } satisfies Record<string, KeyCommand>;
+
+/** Selects again what was selected before nothing was. */
+export const RESELECT_KEY: KeyCommand = {
+  id: 'area.again',
+  what: msg('Reselect'),
+  keys: ['shift+mod+d'],
+};

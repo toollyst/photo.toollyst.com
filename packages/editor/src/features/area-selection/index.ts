@@ -132,6 +132,7 @@ export {
 } from './model/picture-says';
 export { type By, pushBetween } from './model/pushed';
 export { findArea, selectByHand } from './model/put';
+export { reselect } from './model/reselect';
 export {
   handleSelectAllOnHome,
   selectAllHere,
