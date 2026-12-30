@@ -1,6 +1,7 @@
 import { inpaintPart, patchPart } from '../../../features/area-work';
 import { blurPart } from '../../../features/blur';
 import { boardPart } from '../../../features/board-part';
+import { borderPart } from '../../../features/border-part';
 import {
   gradingPart,
   grayPart,
@@ -51,6 +52,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   repeatPart,
   paintPart,
   boardPart,
+  borderPart,
   levelsPart,
   curvePart,
   thresholdPart,

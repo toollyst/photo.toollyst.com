@@ -1905,4 +1905,45 @@ export const editorBeginner: Messages = {
   'Up and down': '세로로',
   'With none, it is an empty frame to fill later.':
     '고르지 않으면 나중에 채울 빈 틀이 됩니다.',
+
+  // features/layer-effects
+  'Layer effects': '레이어 효과',
+  'Add an effect': '효과 추가',
+  'Effects menu': '효과 메뉴',
+  'Copy effects': '효과 복사',
+  'Paste effects': '효과 붙여넣기',
+  'Remove all effects': '효과 모두 삭제',
+  'Grow with the layer': '레이어와 함께 커지기',
+  'Show the effects': '효과 보기',
+  'Hide the effects': '효과 숨기기',
+  'All effects': '모든 효과',
+  'Effects of {name}': '{name}의 효과',
+  'Where the {effect} goes': '{effect}의 방향과 거리',
+  'Where the light comes from': '빛이 오는 쪽',
+  'Its light turns another effect with it.':
+    '빛을 돌리면 다른 효과 하나도 함께 돕니다.',
+  'Its light turns {count} other effects with it.':
+    '빛을 돌리면 다른 효과 {count}개도 함께 돕니다.',
+  'More settings': '설정 더 보기',
+  Choke: '경계 감소',
+  Contour: '윤곽',
+  Jitter: '지터',
+  Technique: '기법',
+  'How it is laid': '얹는 방법',
+  'Only where it is so light': '밝기에 따라 보이기',
+  'This layer': '이 레이어',
+  'What is under it': '아래의 것',
+  'Hidden below': '이보다 어두우면 숨김',
+  'Whole from': '여기부터 다 보임',
+  'Whole to': '여기까지 다 보임',
+  'Hidden above': '이보다 밝으면 숨김',
+  'Effects that use it: {count}': '이 빛을 쓰는 효과: {count}개',
+  'No effect uses it yet.': '아직 이 빛을 쓰는 효과가 없습니다.',
+  Altitude: '높이',
+
+  // features/border-part
+  'Even border': '고른 테두리',
+  'Instant photo': '즉석 사진',
+  'Rounded corners': '둥근 모서리',
+  'Into a square': '정사각에 맞추기',
 };

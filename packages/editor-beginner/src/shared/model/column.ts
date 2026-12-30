@@ -12,8 +12,12 @@ import { type Layout, layoutOf } from '../lib/use-layout';
 
 /** The column's narrowest and widest, in px. */
 export const COLUMN = { min: 280, max: 480 } as const;
-/** The room its layers take at the least, and until they are given more. */
-export const LAYERS = { min: 80, usual: 236 } as const;
+/**
+ * The room its layers take: the least they can be given, and until they are
+ * given any as much as they are, from `few` to `usual`: with only the photo,
+ * its first values stand higher.
+ */
+export const LAYERS = { min: 80, few: 176, usual: 236 } as const;
 /** The least the history has: its tabs, its snapshots and a line. */
 export const HISTORY_MIN = 128;
 /** The line of tabs over them, a finger's taller. */
@@ -28,8 +32,8 @@ export type ColumnTab = 'layers' | 'history';
 type Kept = {
   /** As dragged; null: the window's own. */
   width: number | null;
-  /** How tall the layers are. */
-  layers: number;
+  /** How tall the layers are; null: by how many there are. */
+  layers: number | null;
   /** How tall the history is, its tabs with it; null: half of the column. */
   history: number | null;
   folded: boolean;
@@ -56,7 +60,7 @@ type ColumnState = Kept & {
 const KEY = 'toollyst:column';
 const FRESH: Kept = {
   width: null,
-  layers: LAYERS.usual,
+  layers: null,
   history: null,
   folded: false,
   foldedNarrow: true,
@@ -126,8 +130,13 @@ export const columnWidth = (kept: number | null, windowWidth: number) =>
 export const setColumnWidth = (width: number | null) =>
   keep({ width: width && clamp(Math.round(width), COLUMN.min, COLUMN.max) });
 
-export const setLayersHeight = (height: number) =>
-  keep({ layers: Math.max(LAYERS.min, Math.round(height)) });
+/** The layers', or with null by how many there are again. */
+export const setLayersHeight = (height: number | null) =>
+  keep({ layers: height && Math.max(LAYERS.min, Math.round(height)) });
+
+/** How tall `rows` layers are listed, the line under them too, until they are given a height. */
+export const layersHeight = (rows: number) =>
+  clamp(rows * 46 + 52, LAYERS.few, LAYERS.usual);
 
 /** The history's, or with null half of the column again. */
 export const setHistoryHeight = (height: number | null) =>

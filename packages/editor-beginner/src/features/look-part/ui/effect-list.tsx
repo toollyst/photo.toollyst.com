@@ -18,10 +18,10 @@ import { useState } from 'react';
 
 import { BarChip } from '../../../shared/ui/glass';
 import { OrderList } from '../../../shared/ui/order-list';
+import { RowHead } from '../../../shared/ui/row-head';
 import { BY_CHANCE, EFFECTS, type Shown } from '../lib/effects';
 import type { Unit } from '../model/unit';
 import { ChoiceLine, LengthLine, NumberLine } from './lines';
-import { RowHead } from './row-head';
 
 const Picture = ({ d }: { d: string }) => (
   <svg

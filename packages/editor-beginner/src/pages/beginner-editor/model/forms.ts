@@ -6,6 +6,7 @@ import {
 } from '../../../features/area-work';
 import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
+import { globalLightForm } from '../../../features/layer-effects';
 import { frameForm, skewForm } from '../../../features/layer-forms';
 import {
   offsetForm,
@@ -37,6 +38,7 @@ export const EDITOR_FORMS = [
   recolorScreen,
   skewForm,
   frameForm,
+  globalLightForm,
 ];
 
 // These, unless the distribution registered its own first.

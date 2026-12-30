@@ -4,7 +4,7 @@ import { cn, useT } from '@photo/editor';
 import { ChevronDownIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { BarTile } from '../../../shared/ui/glass';
+import { BarTile } from './glass';
 
 /** The line a row is told by: its color or picture, its name, which opens what it is set by, and its eye. */
 export function RowHead({

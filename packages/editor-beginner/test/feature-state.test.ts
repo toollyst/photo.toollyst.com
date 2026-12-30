@@ -127,6 +127,7 @@ describe('which features the editor offers', () => {
       'find-font',
       'skew',
       'frame',
+      'global-light',
     ]);
   });
 

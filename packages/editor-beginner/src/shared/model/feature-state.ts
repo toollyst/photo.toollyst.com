@@ -231,7 +231,8 @@ export const FEATURE_STATE = {
   skew: 'screen',
   frame: 'screen',
 
-  'global-light': 'S-71',
+  // The light the effects share, by itself.
+  'global-light': 'screen',
 
   'layer-comps': 'S-72',
   variables: 'S-72',

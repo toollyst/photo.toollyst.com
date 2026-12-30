@@ -17,7 +17,12 @@ import {
   usePicked,
   useT,
 } from '@photo/editor';
-import { getLayerSpec, layerKindOf, layerSchema } from '@photo/engine';
+import {
+  getLayerSpec,
+  layerKindOf,
+  layerSchema,
+  STYLE_PROPS,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 import { Kbd } from '@photo/ui/components/kbd';
@@ -36,6 +41,7 @@ import { CombinePart } from '../../../features/combine-part';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
 import { LaidTogether } from '../../../features/laid-together';
+import { EffectsOfMany, EffectsPart } from '../../../features/layer-effects';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
 import { OnlyBelow } from '../../../features/only-below';
 import { WrapPart } from '../../../features/text-layout';
@@ -304,6 +310,7 @@ function CombineMany({ photo }: { photo: Photo }) {
     <>
       <LaidTogether photo={photo} ids={ids} />
       <CombinePart photo={photo} ids={ids} />
+      <EffectsOfMany photo={photo} ids={ids} />
     </>
   );
 }
@@ -315,6 +322,9 @@ const maskKeys = (step: Step): readonly string[] => {
     ? []
     : Object.keys(layerSchema(spec)).filter((key) => key.startsWith('mask'));
 };
+
+/** A layer's effects and how it is laid have a part of their own. */
+const STYLE_KEYS = Object.keys(STYLE_PROPS);
 
 /** A layer's own part, and its whole form. */
 function StepValues({ photo, step }: { photo: Photo; step: Step }) {
@@ -336,6 +346,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
       <div className="pr-6 pointer-coarse:pr-11">
         <LookPart key={step.id} photo={photo} step={step} />
       </div>
+      <EffectsPart key={`${step.id} effects`} photo={photo} id={step.id} />
       <ToolForm
         key={step.id}
         photo={photo}
@@ -344,6 +355,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
         omit={[
           ...(omittedOf(step, own) ?? []),
           ...LOOK_KEYS,
+          ...STYLE_KEYS,
           ...maskKeys(step),
         ]}
       />

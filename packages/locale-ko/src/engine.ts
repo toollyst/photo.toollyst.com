@@ -174,6 +174,24 @@ export const engine: Messages = {
   'Overlay color': '오버레이 색',
   'Overlay opacity': '오버레이 불투명도',
   'Overlay blend': '오버레이 블렌드',
+  'Hide the drop shadow': '드롭 섀도 숨기기',
+  'Hide the outer glow': '외부 광선 숨기기',
+  'Hide the inner shadow': '내부 그림자 숨기기',
+  'Hide the inner glow': '내부 광선 숨기기',
+  'Hide the stroke': '획 숨기기',
+  'Hide the color overlay': '색상 오버레이 숨기기',
+  'Hide the gradient overlay': '그라데이션 오버레이 숨기기',
+  'Hide the pattern overlay': '패턴 오버레이 숨기기',
+  'Hide the satin': '새틴 숨기기',
+  'Hide the bevel & emboss': '경사와 엠보스 숨기기',
+  'Hide all effects': '효과 모두 숨기기',
+  'Its effects are kept and not drawn.': '효과를 그대로 두고 그리지 않습니다.',
+  'Effects grow with the layer': '레이어와 함께 커지기',
+  'Made larger or smaller, the layer takes the lengths of its effects with it.':
+    '레이어를 키우거나 줄이면 효과의 길이도 같은 비율로 바뀝니다.',
+  'More effects': '더한 효과',
+  'More drop shadows, inner shadows, strokes, color and gradient overlays than one of each, under the layer’s own of that kind, the upper first.':
+    '하나보다 많은 드롭 섀도, 내부 그림자, 획, 색상·그라데이션 오버레이입니다. 같은 종류의 첫 번째 아래에 위의 것부터 놓입니다.',
 
   // layers/region.ts
   'Apply to': '적용 범위',

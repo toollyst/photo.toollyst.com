@@ -12,7 +12,7 @@ import {
   LockIcon,
 } from 'lucide-react';
 import type { ComponentProps, MouseEvent, PointerEvent } from 'react';
-
+import { EffectsMark } from '../../../features/layer-effects';
 import { endNaming, nameLayerInList } from '../../../shared/model/layer-list';
 import { MARKS } from '../../../shared/ui/layer-marks';
 import { NameField } from '../../../shared/ui/name-field';
@@ -178,6 +178,12 @@ export function Row({
               {t('Off in black & white')}
             </span>
           ) : null}
+          {hidden ? (
+            // Where the row has no eye to say it (below).
+            <span className="sr-only hidden pointer-coarse:@max-[17rem]/layers:block">
+              {t('Hidden')}
+            </span>
+          ) : null}
           {row.depth ? (
             <span className="sr-only">
               {t('{count} in', { count: row.depth })}
@@ -291,6 +297,9 @@ export function Row({
         }
       />
       <NoRoomMark photo={photo} node={row.node} />
+      {row.styled ? (
+        <EffectsMark photo={photo} id={row.key} name={name} />
+      ) : null}
       {row.locked ? (
         <LockIcon
           aria-label={t('Locked')}

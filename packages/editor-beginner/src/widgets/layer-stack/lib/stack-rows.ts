@@ -1,5 +1,6 @@
 import {
   groupChain,
+  hasEffects,
   isGrayedOut,
   keepIndex,
   type LayerMark,
@@ -56,6 +57,8 @@ export type StackRow = {
   node?: LayerNode;
   /** It has a mask, or can be one's: asked of it only then, for thousands of rows. */
   masked: boolean;
+  /** It has effects, hidden or not. */
+  styled: boolean;
   /** It may be for one layer only: it corrects the thing it is listed under, or shows inside another. */
   only: boolean;
 };
@@ -196,6 +199,7 @@ export function rowsOf(
       inside: inside.length,
       node,
       masked: masked || isCutout(step),
+      styled: !gathers && !!step && hasEffects(step),
       only: !gathers && (masked || !!on?.thing),
     };
   };
@@ -215,6 +219,7 @@ export const photoRow = (
   depth: 0,
   inside: 0,
   masked: false,
+  styled: false,
   only: false,
 });
 

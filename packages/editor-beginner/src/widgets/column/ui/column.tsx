@@ -3,6 +3,7 @@
 import {
   cn,
   type HeldTool,
+  listedRows,
   msg,
   type Photo,
   putDown,
@@ -20,6 +21,7 @@ import {
   columnWidth,
   HISTORY_MIN,
   LAYERS,
+  layersHeight,
   setColumnWidth,
   setHistoryHeight,
   setLayersHeight,
@@ -72,19 +74,20 @@ function useOnlyList(tool: HeldTool | null) {
 }
 
 /** How tall the top is, and what drags it: the layers and the history each their own. */
-function useTop() {
+function useTop(photo: Photo) {
   const history = useColumn((s) => s.tab === 'history');
-  const layers = useColumn((s) => s.layers);
+  const given = useColumn((s) => s.layers);
   const kept = useColumn((s) => s.history);
   const tabs = useFinger() ? TABS.finger : TABS.mouse;
   if (!history) {
+    const layers = given ?? layersHeight(listedRows(photo, []).length);
     return {
       css: `${layers + tabs}px`,
       height: layers + tabs,
       label: msg('Height of the layers'),
       min: LAYERS.min + tabs,
       set: (height: number) => setLayersHeight(height - tabs),
-      reset: () => setLayersHeight(LAYERS.usual),
+      reset: () => setLayersHeight(null),
     };
   }
   return {
@@ -110,11 +113,11 @@ export function Column({
 }: ColumnProps & { windowWidth: number }) {
   const t = useT();
   const kept = useColumn((s) => s.width);
-  const { css, height, label, min, set, reset } = useTop();
   const onTop = useRef<HTMLDivElement>(null);
   const shown = useBox(onTop);
   const width = columnWidth(kept, windowWidth);
   const photo = useStill(now);
+  const { css, height, label, min, set, reset } = useTop(photo);
   const tool = toolWithOptions(useHeldTool(photo.id));
   const only = useOnlyList(tool);
 
