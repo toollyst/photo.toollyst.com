@@ -45,6 +45,7 @@ import {
   useEditedPattern,
   useWatchedPattern,
 } from '../../../shared/model/pattern-edit';
+import { usePrint } from '../../../shared/model/print';
 import { useShownEdge } from '../../../shared/model/shown-edge';
 import { useStrokesStage } from '../../../shared/model/strokes';
 import { useTyping } from '../../../shared/model/typing';
@@ -93,6 +94,8 @@ export function BeginnerStage({
   className?: string;
   style?: CSSProperties;
 }) {
+  // Its bar lies where the name does.
+  const printing = usePrint((s) => s.on);
   const t = useT();
   const held = useHeldTool(photo.id);
   const lent = useTools((s) => s.lent);
@@ -226,7 +229,10 @@ export function BeginnerStage({
            * room over the photo (three lines, two on a phone) it scrolls,
            * with a thin scrollbar that says there is more.
            */}
-          <p className="absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none">
+          <p
+            data-under-bar={printing || undefined}
+            className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
+          >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {photo.name}
             </span>

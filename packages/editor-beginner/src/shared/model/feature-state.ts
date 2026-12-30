@@ -264,7 +264,7 @@ export const FEATURE_STATE = {
 
   slices: 'screen',
 
-  'color-settings': 'S-83',
+  'color-settings': 'screen',
 
   libraries: 'S-84',
 

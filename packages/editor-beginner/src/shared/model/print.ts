@@ -1,0 +1,141 @@
+import { selectArea } from '@photo/doc';
+import { colorView, type Photo, usePhotoStore } from '@photo/editor';
+import {
+  type ColorShow,
+  inkLimitOf,
+  type OnPress,
+  PLATES,
+  type Plate,
+  type PressProfile,
+  renderEngine,
+} from '@photo/engine';
+import { create } from 'zustand';
+
+/*
+ * The photo seen as it prints, for as long as that is on: a view, which
+ * changes nothing of the photo. What it is printed on is the photo's own
+ * (`layout.color`), set and undone as its values are.
+ */
+
+/** What of the print is seen: its colors, what changes, its plates, where there is too much ink. */
+export type PrintShow = 'colors' | 'change' | 'plates' | 'over';
+
+type Print = {
+  /** The photo on the stage is seen so, whichever it is. */
+  on: boolean;
+  show: PrintShow;
+  plates: readonly Plate[];
+  /** The most ink there may be, %; null: as the paper takes. */
+  limit: number | null;
+};
+
+export const usePrint = create<Print>(() => ({
+  on: false,
+  show: 'colors',
+  plates: PLATES,
+  limit: null,
+}));
+
+export const startPrint = () => usePrint.setState({ on: true });
+
+/** The photo as it is again. */
+export const endPrint = () => usePrint.setState({ on: false });
+
+export const togglePrint = () => usePrint.setState(({ on }) => ({ on: !on }));
+
+/**
+ * Gets the photo's print ready before it is asked for (a hand on its way to
+ * the button): the first time a printer is worked out takes a moment.
+ */
+export async function readyPrint(photoId: string) {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return;
+  const view = await colorView(
+    photo.layout?.color,
+    shownOf(photo, usePrint.getState()),
+  );
+  await renderEngine.inks(view, [[0, 0, 0]]);
+}
+
+/** Shows or hides one plate; the last one there is stays. */
+export function togglePlate(plate: Plate) {
+  const { plates } = usePrint.getState();
+  const next = PLATES.filter((each) =>
+    each === plate ? !plates.includes(each) : plates.includes(each),
+  );
+  if (next.length) usePrint.setState({ plates: next });
+}
+
+export const hasInks = (press: PressProfile | undefined) =>
+  !press || !('model' in press) || press.model === 'cmyk';
+
+export const limitOf = (photo: Photo, limit: number | null) =>
+  limit ?? inkLimitOf(photo.layout?.color);
+
+/** What the stage shows of it: an RGB printer has no plates of its own. */
+export function shownOf(
+  photo: Photo,
+  { show, plates, limit }: Pick<Print, 'show' | 'plates' | 'limit'>,
+): ColorShow {
+  const inks = hasInks(photo.layout?.color?.press);
+  if (show === 'change') return 'change';
+  if (!inks || show === 'colors') return 'colors';
+  return show === 'plates'
+    ? { plates: [...plates] }
+    : { over: limitOf(photo, limit) };
+}
+
+const lastOf = (photo: Photo) => photo.steps.at(-1)?.id ?? 'source';
+
+/** How large a copy the numbers are read on: every pixel of a screen's. */
+const READ_AT = 1600;
+
+/** What the photo comes to on this paper; null when it can't be read now. */
+export async function readPrint(photo: Photo, limit: number) {
+  const view = await colorView(photo.layout?.color, 'colors');
+  return renderEngine
+    .press(photo.id, lastOf(photo), { view, limit, maxSide: READ_AT })
+    .catch(() => null);
+}
+
+/** The ink at a place (0–1) of the photo; null where there is none. */
+export async function inkOfPlace(photo: Photo, at: { x: number; y: number }) {
+  const view = await colorView(photo.layout?.color, 'colors');
+  return renderEngine
+    .inkAt(photo.id, lastOf(photo), view, at)
+    .catch(() => null);
+}
+
+/**
+ * Selects what changes on paper, exactly what the view marks, so it can be
+ * worked on by hand. Whether anything does.
+ */
+export async function selectChanged(photoId: string): Promise<boolean> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return false;
+  const view = await colorView(photo.layout?.color, 'colors');
+  const { mask }: OnPress = await renderEngine.press(photoId, lastOf(photo), {
+    view,
+    limit: 0,
+    mask: true,
+  });
+  if (!mask) return false;
+  const { frame, bounds } = mask;
+  const asset = crypto.randomUUID();
+  const box = bounds && {
+    x: bounds.x / frame.width,
+    y: bounds.y / frame.height,
+    width: bounds.width / frame.width,
+    height: bounds.height / frame.height,
+  };
+  return (
+    usePhotoStore.getState().edit(photoId, (now) => {
+      const edit = selectArea(now, {
+        kind: 'pixels',
+        asset,
+        ...(box ? { bounds: box } : {}),
+      });
+      return edit && { ...edit, assets: { [asset]: mask.blob } };
+    }) !== undefined
+  );
+}

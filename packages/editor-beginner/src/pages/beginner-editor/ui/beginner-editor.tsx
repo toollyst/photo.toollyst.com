@@ -32,6 +32,12 @@ import {
 import { ImageSizeDialog } from '../../../features/image-size';
 import { PatternBar } from '../../../features/patterns';
 import {
+  PrintBar,
+  PrintButton,
+  usePrintKeys,
+  usePrintView,
+} from '../../../features/print-preview';
+import {
   BARE,
   useZoomKeys,
   ZoomBar,
@@ -152,9 +158,11 @@ export function BeginnerEditor({
   useEditorKeys(photoId);
   useZoomKeys(photoId);
   useCompareKeys(photoId);
+  usePrintKeys(photoId);
   useToolChanges(photoId);
   useEffect(() => startMaskSession(photoId), [photoId]);
   const photo = usePhotoStore((s) => s.photos[photoId]);
+  usePrintView(photo);
   const next = usePhotoStore((s) => (coming ? s.photos[coming] : undefined));
   const layout = useLayout();
   const phone = layout === 'phone';
@@ -211,7 +219,10 @@ export function BeginnerEditor({
                     className={cn(BARE, '-mx-1.5 p-0 pointer-coarse:hidden')}
                   />
                 )}
-                <CompareButton photoId={photoId} className="-mx-1.5" />
+                <span className="-mx-1.5 flex gap-0.5">
+                  <CompareButton photoId={photoId} />
+                  {phone ? null : <PrintButton photoId={photoId} />}
+                </span>
               </>
             }
             end={
@@ -301,6 +312,7 @@ export function BeginnerEditor({
                 <LongLayerPill photoId={photoId} />
                 <LookSaid photo={photo} />
                 <CompareBar photo={photo} />
+                <PrintBar photo={photo} />
                 <PatternBar photo={photo} />
               </div>
               {phone ? (

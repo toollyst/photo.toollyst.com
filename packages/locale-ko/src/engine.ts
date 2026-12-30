@@ -1773,6 +1773,9 @@ export const engine: Messages = {
 
   // color/icc-file.ts, color/press.ts: why a printer's profile can't be used
   'This is not an ICC profile.': 'ICC 프로필이 아닙니다.',
+  'The printer’s profile is missing.': '프린터 프로필이 없습니다.',
+  'The printer’s profile isn’t here yet.':
+    '프린터 프로필을 아직 읽지 못했습니다.',
   'Device links and named color profiles are not supported.':
     '장치 링크 프로필과 이름 있는 색 프로필은 지원하지 않습니다.',
   'This profile has a curve it cannot read.':

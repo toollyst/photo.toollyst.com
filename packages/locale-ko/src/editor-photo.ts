@@ -135,7 +135,9 @@ export const editorPhoto: Messages = {
   'Web gallery saved: {count} photos':
     '웹 갤러리를 저장했습니다: 사진 {count}장',
   'Couldn’t make the web gallery': '웹 갤러리를 만들지 못했습니다',
-  'Couldn’t use the printer profile': '프린터 프로파일을 쓰지 못했습니다',
+  'Couldn’t use the printer profile': '프린터 프로필을 쓰지 못했습니다',
+  'Then drop {name} again to see the photo as that printer prints it.':
+    '그런 다음 {name}을(를) 다시 놓으면 그 프린터로 인쇄한 모습이 보입니다.',
   'Making the slideshow…': '슬라이드쇼 만드는 중…',
   'Slideshow saved': '슬라이드쇼를 저장했습니다',
   'Couldn’t make the slideshow': '슬라이드쇼를 만들지 못했습니다',

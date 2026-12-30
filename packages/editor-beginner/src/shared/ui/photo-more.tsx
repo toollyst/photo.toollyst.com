@@ -38,12 +38,14 @@ import {
   LayoutGridIcon,
   Link2Icon,
   ListVideoIcon,
+  PrinterCheckIcon,
   PrinterIcon,
   RotateCwIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
 import { EDITS_KEYS } from '../model/edits-keys';
+import { togglePrint, usePrint } from '../model/print';
 import { BarTile } from './glass';
 import { SheetRow } from './more-menu';
 
@@ -59,6 +61,7 @@ export function PhotoMore({ photoId }: { photoId: string }) {
   const tabs = usePhotoStore((s) => s.tabs);
   const together = useTogether();
   const recording = useActionRecording((s) => s.recording !== null);
+  const printing = usePrint((s) => s.on);
   const [open, setOpen] = useState(false);
   const others = tabs.filter((id) => id !== photoId);
   const merged = mergedOf(photoId);
@@ -165,6 +168,16 @@ export function PhotoMore({ photoId }: { photoId: string }) {
               }}
             />
           ))}
+          {/* On a larger screen it is in the top bar. */}
+          <SheetRow
+            icon={<PrinterCheckIcon />}
+            label={t('Print preview')}
+            pressed={printing}
+            onClick={() => {
+              setOpen(false);
+              togglePrint();
+            }}
+          />
           {others.length ? (
             <SheetRow
               icon={<Link2Icon />}

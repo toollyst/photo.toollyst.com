@@ -48,7 +48,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-type Format = ImageFormat | 'pdf' | 'psd' | 'project';
+type Format = ImageFormat | 'pdf' | 'cmyk' | 'psd' | 'project';
 
 const FORMATS: { id: Format; name: string; hint: string }[] = [
   { id: 'image/jpeg', name: 'JPEG', hint: msg('For sharing and posting.') },
@@ -59,6 +59,11 @@ const FORMATS: { id: Format; name: string; hint: string }[] = [
   },
   { id: 'image/webp', name: 'WebP', hint: msg('Smaller files for the web.') },
   { id: 'pdf', name: 'PDF', hint: msg('One page, ready to print.') },
+  {
+    id: 'cmyk',
+    name: 'TIFF · CMYK',
+    hint: msg('For a printer, in the inks of the print preview.'),
+  },
   {
     id: 'psd',
     name: 'PSD',
@@ -217,6 +222,11 @@ function ExportPanel({
   const name = usePhotoStore((s) => s.photos[photoId]?.name);
   const failed = usePhotoStore((s) => s.results[photoId]?.failed);
   const unmade = !!failed && !whole;
+  // An inkjet's profile is of RGB: that printer mixes its inks itself.
+  const inks = usePhotoStore((s) => {
+    const press = s.photos[photoId]?.layout?.color?.press;
+    return !press || !('model' in press) || press.model === 'cmyk';
+  });
 
   const save = async () => {
     setBusy('save');
@@ -298,26 +308,28 @@ function ExportPanel({
         onValueChange={(value) => setFormat(value as Format)}
         className="gap-0.5"
       >
-        {FORMATS.map(({ id, name, hint }) => (
-          // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is its control.
-          <label
-            key={id}
-            className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-accent',
-              format === id && 'bg-accent',
-            )}
-          >
-            <RadioGroupItem value={id} />
-            <span className="grid min-w-0 flex-1 grid-cols-1">
-              <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
-                {t(name)}
+        {FORMATS.filter(({ id }) => id !== 'cmyk' || inks).map(
+          ({ id, name, hint }) => (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is its control.
+            <label
+              key={id}
+              className={cn(
+                'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-accent',
+                format === id && 'bg-accent',
+              )}
+            >
+              <RadioGroupItem value={id} />
+              <span className="grid min-w-0 flex-1 grid-cols-1">
+                <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
+                  {t(name)}
+                </span>
+                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {t(hint)}
+                </span>
               </span>
-              <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {t(hint)}
-              </span>
-            </span>
-          </label>
-        ))}
+            </label>
+          ),
+        )}
       </RadioGroup>
       <div className="grid grid-cols-1 gap-2">
         <span className="text-xs font-medium text-muted-foreground">
