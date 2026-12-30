@@ -32,12 +32,13 @@ import type {
   SavedChannel,
   Selection,
   Slice,
+  SliceScale,
   Step,
   StepGroup,
   Swatch,
 } from './document';
 import { keptOf, validSelection } from './edit';
-import type { ScreenScale } from './export-settings';
+
 import { lightOf } from './global-light';
 import { graphicLook } from './graphic-style';
 import type { LiveBlend } from './live-blend';
@@ -354,7 +355,27 @@ function liveBlendsOf(kept: unknown): Pick<DocumentLayout, 'blends'> {
   return blends.length ? { blends } : {};
 }
 
-const SLICE_FORMATS = ['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff'];
+const SLICE_FORMATS = ['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'svg'];
+
+/** The sizes slices save at, as kept: those that read. */
+const sliceScalesKept = (scales: unknown): SliceScale[] =>
+  Array.isArray(scales)
+    ? scales.flatMap((each) =>
+        isObject(each) &&
+        finite(each.scale) &&
+        each.scale > 0 &&
+        typeof each.suffix === 'string' &&
+        SLICE_FORMATS.includes(each.format as string)
+          ? [
+              {
+                scale: each.scale,
+                suffix: each.suffix,
+                format: each.format as SliceScale['format'],
+              },
+            ]
+          : [],
+      )
+    : [];
 
 /** Slices as kept: a sound box or a layer's id; their sizes when they read. */
 function slicesOf(
@@ -364,12 +385,23 @@ function slicesOf(
   const slices = namedOf<Slice>(kept, (item) => {
     const box = item.box;
     const name = nameOf(item, 'Slice');
+    const own = sliceScalesKept(item.scales);
+    const scales = own.length ? { scales: own } : {};
+    const { room } = item;
     if (typeof item.of === 'string' && item.of) {
       return {
         id: item.id as string,
         name,
         of: item.of,
         ...(item.alone === true ? { alone: true } : {}),
+        ...(isObject(room) &&
+        finite(room.width) &&
+        finite(room.height) &&
+        room.width >= 1 &&
+        room.height >= 1
+          ? { room: { width: room.width, height: room.height } }
+          : {}),
+        ...scales,
       };
     }
     return isObject(box) &&
@@ -383,26 +415,11 @@ function slicesOf(
           id: item.id as string,
           name,
           box: { x: box.x, y: box.y, width: box.width, height: box.height },
+          ...scales,
         }
       : null;
   });
-  const sliceScales = Array.isArray(scales)
-    ? scales.flatMap((each) =>
-        isObject(each) &&
-        finite(each.scale) &&
-        each.scale > 0 &&
-        typeof each.suffix === 'string' &&
-        SLICE_FORMATS.includes(each.format as string)
-          ? [
-              {
-                scale: each.scale,
-                suffix: each.suffix,
-                format: each.format as ScreenScale['format'],
-              },
-            ]
-          : [],
-      )
-    : [];
+  const sliceScales = sliceScalesKept(scales);
   return {
     ...(slices.length ? { slices } : {}),
     ...(sliceScales.length ? { sliceScales } : {}),

@@ -8,7 +8,7 @@ import type {
 } from './document';
 import type { Edit } from './edit';
 import { zoneSpans } from './read';
-import { sliceRender } from './slices';
+import { sliceRender } from './slice-files';
 
 /*
  * Brush presets (Photoshop's Brushes panel and Edit › Define Brush Preset):

@@ -119,14 +119,14 @@ const ART = { front: 'Art', side: 'SideArt' } as const;
 /**
  * The layers that can be laid on 3D object `stepId` (their ids and names,
  * the one on top first): every layer with something on it, but the one the
- * object is on.
+ * object is on. With no object, all of them.
  */
 export function artworkFor(
   photo: PhotoDocument,
-  stepId: string,
+  stepId: string | null,
 ): { id: string; name: string }[] {
   const step = photo.steps.find((each) => each.id === stepId);
-  if (!step) return [];
+  if (!step && stepId !== null) return [];
   const seen = new Set<string>();
   const found: { id: string; name: string }[] = [];
   for (const each of photo.steps) {
@@ -136,7 +136,8 @@ export function artworkFor(
     seen.add(id);
     // Layers in it are on it too: the outermost says them all.
     if (group.parent && photo.groups[group.parent]?.board) continue;
-    if (inGroup(photo, step, id) || groupSteps(photo, id).length < 2) continue;
+    if (step && inGroup(photo, step, id)) continue;
+    if (groupSteps(photo, id).length < 2) continue;
     found.unshift({ id, name: group.name ?? layerName(photo, each) });
   }
   return found;

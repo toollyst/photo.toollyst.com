@@ -12,7 +12,7 @@ import { aloneJobs } from './jobs';
 import { addLayer } from './layers';
 import { placePath } from './place';
 import { PATH_TOOL } from './read';
-import { sliceRender } from './slices';
+import { sliceRender } from './slice-files';
 
 /*
  * Photoshop's Magnetic Lasso: the points a person clicks around something,

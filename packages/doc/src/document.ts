@@ -257,7 +257,7 @@ export type DocumentLayout = {
   /** Parts saved as files of their own: Photoshop's slices, Illustrator's assets. */
   slices?: Slice[];
   /** The sizes and formats the slices save at (Illustrator's Asset Export settings); once, as PNG, when none. */
-  sliceScales?: ScreenScale[];
+  sliceScales?: SliceScale[];
   /** Where the light of layer effects using it comes from (Photoshop's Global Light); 120° at 30° when none. */
   light?: { angle: number; altitude: number };
   /** Illustrator's live blends: the steps between two ends, made again when either changes. */
@@ -281,6 +281,19 @@ export type Slice = {
   of?: string;
   /** With `of`, only that layer on clear rather than the finished picture there. */
   alone?: boolean;
+  /**
+   * With `alone`, its file is just this large at 1x whatever the layer's
+   * size: the layer in the middle, room round it clear, made smaller where
+   * it is larger (an icon on 24 × 24).
+   */
+  room?: { width: number; height: number };
+  /** Its own sizes, rather than those of all (`sliceScales`). */
+  scales?: SliceScale[];
+};
+
+/** One size a slice saves at; `svg` as vectors, where its layer is some, once. */
+export type SliceScale = Omit<ScreenScale, 'format'> & {
+  format: ScreenScale['format'] | 'svg';
 };
 
 /** So many pixels of the picture are so long, in a unit of any name ("µm", "km"). */

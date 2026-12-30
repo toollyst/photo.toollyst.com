@@ -1,16 +1,14 @@
-import type { Piece } from '@photo/engine';
+import { gridPieces } from '@photo/engine';
 
-import type { DocumentLayout, PhotoDocument, Slice, Step } from './document';
+import type {
+  DocumentLayout,
+  PhotoDocument,
+  Slice,
+  SliceScale,
+} from './document';
 import type { Edit } from './edit';
-import {
-  EXPORT_MIME,
-  type ExportFormat,
-  LEAST_SCREEN_SCALE,
-  MOST_SCREEN_SCALE,
-  type ScreenScale,
-} from './export-settings';
+import { LEAST_SCREEN_SCALE, MOST_SCREEN_SCALE } from './export-settings';
 import { withLayout } from './guides';
-import { groupChain, inGroup, zoneSpans } from './read';
 
 /*
  * Parts of the picture saved as files of their own: Photoshop's slices (a
@@ -19,10 +17,11 @@ import { groupChain, inGroup, zoneSpans } from './read';
  * it draws), at the sizes and formats asked (Illustrator's Asset Export:
  * 1x, 2x … each with its suffix). Kept in the layout, never drawn in the
  * picture; a box moves with the canvas as guides do. Each change one undo.
+ * What they save as is `slice-files.ts`.
  */
 
 /** Saved once, at its size, as a PNG, when no sizes are set. */
-export const DEFAULT_SLICE_SCALES: readonly ScreenScale[] = [
+export const DEFAULT_SLICE_SCALES: readonly SliceScale[] = [
   { scale: 1, suffix: '', format: 'png' },
 ];
 
@@ -45,9 +44,12 @@ export function slicesOf(photo: PhotoDocument): Slice[] {
   );
 }
 
-/** The sizes the slices save at. */
-export const sliceScalesOf = (photo: Pick<PhotoDocument, 'layout'>) =>
-  layoutOf(photo).sliceScales ?? DEFAULT_SLICE_SCALES;
+/** The sizes the slices save at; a slice's own where it has some. */
+export const sliceScalesOf = (
+  photo: Pick<PhotoDocument, 'layout'>,
+  slice?: Pick<Slice, 'scales'>,
+): readonly SliceScale[] =>
+  slice?.scales ?? layoutOf(photo).sliceScales ?? DEFAULT_SLICE_SCALES;
 
 const withSlices = (photo: PhotoDocument, slices: Slice[]): DocumentLayout => {
   const { slices: _old, ...rest } = layoutOf(photo);
@@ -65,6 +67,12 @@ const wholeBox = (box: Box): Box => {
     height: Math.max(1, Math.round(box.y + box.height) - y),
   };
 };
+
+/** An asset's room, at least a pixel each way. */
+const wholeRoom = ({ width, height }: { width: number; height: number }) => ({
+  width: Math.max(1, Math.round(width)),
+  height: Math.max(1, Math.round(height)),
+});
 
 /** A slice's name, as long as given (RT-139; was 80). */
 const cleanName = (name: string | undefined) => name?.trim();
@@ -100,6 +108,16 @@ export type SliceInput = {
   of?: string;
   /** With `of`: that layer alone on clear (an asset). */
   alone?: boolean;
+  /** With `alone`: just this large at 1x (`Slice.room`); null as large as what it draws. */
+  room?: { width: number; height: number } | null;
+  /** Sizes of its own; null those of all. */
+  scales?: readonly SliceScale[] | null;
+};
+
+/** Its own sizes, cleaned; nothing for none. */
+const ownScales = (scales: readonly SliceScale[] | null | undefined) => {
+  const clean = cleanScales(scales ?? []);
+  return clean.length ? { scales: clean } : {};
 };
 
 /**
@@ -120,8 +138,13 @@ export function addSlice(
       (input.of && layerName(photo, input.of)) ||
       namer(slices)(),
     ...(input.of
-      ? { of: input.of, ...(input.alone ? { alone: true } : {}) }
+      ? {
+          of: input.of,
+          ...(input.alone ? { alone: true } : {}),
+          ...(input.alone && input.room ? { room: wholeRoom(input.room) } : {}),
+        }
       : { box: wholeBox(input.box as Box) }),
+    ...ownScales(input.scales),
   };
   const label = input.alone ? 'New asset' : 'New slice';
   return withLayout(photo, label, withSlices(photo, [...slices, slice]), id);
@@ -138,15 +161,19 @@ export function changeSlice(
   if (!now) return null;
   if (change.of && !isLayer(photo, change.of)) return null;
   const of = change.box ? undefined : (change.of ?? now.of);
+  const alone = !!of && (change.alone ?? now.alone);
+  const room = change.room === undefined ? now.room : change.room;
   const next: Slice = {
     id: now.id,
     name: cleanName(change.name) || now.name,
     ...(of
       ? {
           of,
-          ...((change.alone ?? now.alone) ? { alone: true } : {}),
+          ...(alone ? { alone: true } : {}),
+          ...(alone && room ? { room: wholeRoom(room) } : {}),
         }
       : { box: wholeBox(change.box ?? (now.box as Box)) }),
+    ...ownScales(change.scales === undefined ? now.scales : change.scales),
   };
   return withLayout(
     photo,
@@ -156,6 +183,140 @@ export function changeSlice(
       slices.map((slice) => (slice === now ? next : slice)),
     ),
     true,
+  );
+}
+
+/**
+ * Each of these layers (steps or groups) an asset of its own, named after
+ * it; one that is an asset already stays as it is. The assets' ids, null
+ * when none of them is a layer. One undo.
+ */
+export function addAssets(
+  photo: PhotoDocument,
+  layers: readonly string[],
+): Edit<string[]> | null {
+  let at = photo;
+  let last: Edit<string> | null = null;
+  const ids: string[] = [];
+  for (const of of layers) {
+    const there = slicesOf(at).find((slice) => slice.of === of && slice.alone);
+    if (there) {
+      ids.push(there.id);
+      continue;
+    }
+    const made = addSlice(at, { of, alone: true });
+    if (!made) continue;
+    last = made;
+    at = { ...at, layout: made.layout };
+    ids.push(made.result);
+  }
+  return last && { ...last, label: 'New asset', result: ids };
+}
+
+/** These boxes moved by whole pixels; a layer's stays with its layer. Null when none is a box. */
+export function moveSlices(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  by: { x: number; y: number },
+): Edit<true> | null {
+  const slices = slicesOf(photo);
+  const which = new Set(ids);
+  if (!slices.some((slice) => slice.box && which.has(slice.id))) return null;
+  return withLayout(
+    photo,
+    'Move slice',
+    withSlices(
+      photo,
+      slices.map((slice) =>
+        slice.box && which.has(slice.id)
+          ? {
+              ...slice,
+              box: wholeBox({
+                ...slice.box,
+                x: slice.box.x + by.x,
+                y: slice.box.y + by.y,
+              }),
+            }
+          : slice,
+      ),
+    ),
+    true,
+  );
+}
+
+/** Copies of these boxes where they are, over the rest; their ids, in the order asked. Null when none is a box. */
+export function copySlices(
+  photo: PhotoDocument,
+  ids: readonly string[],
+): Edit<string[]> | null {
+  const slices = slicesOf(photo);
+  const names = new Set(slices.map((slice) => slice.name));
+  const nextName = namer(slices);
+  const made = ids.flatMap((id): Slice[] => {
+    const slice = slices.find((each) => each.id === id);
+    if (!slice?.box) return [];
+    // "Header 2" of a "Header"; "Slice 4" of a "Slice 1".
+    const base = slice.name.replace(/ \d+$/, '');
+    let name = base === 'Slice' ? nextName() : '';
+    for (let n = 2; !name; n++) {
+      if (!names.has(`${base} ${n}`)) name = `${base} ${n}`;
+    }
+    names.add(name);
+    return [{ ...slice, id: crypto.randomUUID(), name }];
+  });
+  if (!made.length) return null;
+  return withLayout(
+    photo,
+    'Copy slice',
+    withSlices(photo, [...slices, ...made]),
+    made.map((slice) => slice.id),
+  );
+}
+
+/**
+ * The canvas (`frame` pixels), or a box slice of it (`within`), cut in
+ * `columns` × `rows` that leave nothing out and lie over nothing: Photoshop's
+ * Divide Slice. They take the place of that one, named after it, or of all
+ * the box slices. Their ids, left to right and top to bottom; null for one
+ * that isn't a box.
+ */
+export function divideSlices(
+  photo: PhotoDocument,
+  frame: { width: number; height: number },
+  {
+    columns,
+    rows,
+    within = null,
+  }: { columns: number; rows: number; within?: string | null },
+): Edit<string[]> | null {
+  const slices = slicesOf(photo);
+  const cut = within === null ? null : slices.find(({ id }) => id === within);
+  if (within !== null && !cut?.box) return null;
+  const box = cut?.box ?? { x: 0, y: 0, ...frame };
+  const clamp = (n: number, side: number) =>
+    Math.min(Math.max(1, Math.round(n)), side);
+  const cells = gridPieces(
+    box,
+    clamp(columns, box.width),
+    clamp(rows, box.height),
+  );
+  const kept = slices.filter((slice) => (cut ? slice !== cut : slice.of));
+  const nextName = namer(kept);
+  const own = cut && !/^Slice \d+$/.test(cut.name) ? cut.name : null;
+  const made = cells.map(
+    ({ x, y, width, height }, i): Slice => ({
+      ...(cut?.scales ? { scales: cut.scales } : {}),
+      id: crypto.randomUUID(),
+      name: own ? (cells.length > 1 ? `${own} ${i + 1}` : own) : nextName(),
+      box: { x: box.x + x, y: box.y + y, width, height },
+    }),
+  );
+  const at = cut ? slices.indexOf(cut) : kept.length;
+  return withLayout(
+    photo,
+    'Divide slice',
+    withSlices(photo, [...kept.slice(0, at), ...made, ...kept.slice(at)]),
+    made.map((slice) => slice.id),
   );
 }
 
@@ -228,16 +389,11 @@ export function slicesFromGuides(
   );
 }
 
-/** The sizes the slices save at (Illustrator's 1x, 2x …), or (null) once as PNG. */
-export function setSliceScales(
-  photo: PhotoDocument,
-  scales: readonly ScreenScale[] | null,
-): Edit<true> | null {
-  const { sliceScales: _old, ...rest } = layoutOf(photo);
-  const clean = (scales ?? [])
+/** Sizes as given, those that can be; as far as Export for Screens (RT-139; was 0.1–4). */
+const cleanScales = (scales: readonly SliceScale[]): SliceScale[] =>
+  scales
     .filter((each) => Number.isFinite(each.scale) && each.scale > 0)
     .map((each) => ({
-      // As far as Export for Screens (RT-139; was 0.1–4).
       scale: Math.min(
         MOST_SCREEN_SCALE,
         Math.max(LEAST_SCREEN_SCALE, each.scale),
@@ -245,126 +401,18 @@ export function setSliceScales(
       suffix: each.suffix.trim().slice(0, 40),
       format: each.format,
     }));
+
+/** The sizes the slices save at (Illustrator's 1x, 2x …), or (null) once as PNG. */
+export function setSliceScales(
+  photo: PhotoDocument,
+  scales: readonly SliceScale[] | null,
+): Edit<true> | null {
+  const { sliceScales: _old, ...rest } = layoutOf(photo);
+  const clean = cleanScales(scales ?? []);
   return withLayout(
     photo,
     'Slice sizes',
     clean.length ? { ...rest, sliceScales: clean } : rest,
     true,
   );
-}
-
-/* ---------- saving them ---------- */
-
-/** The encode step a slice's file takes: its own format, PNG when it keeps the photo's. */
-export function sliceEncode(format: ExportFormat): {
-  toolId: string;
-  values: Record<string, unknown>;
-} {
-  return {
-    toolId: 'layer:encode',
-    values: {
-      mode: 'quality',
-      format: EXPORT_MIME[format === 'keep' ? 'png' : format],
-      quality: 92,
-    },
-  };
-}
-
-/** Whether a step draws as part of layer `id` alone: in it, or the board of a layer it is on. */
-function partOf(photo: PhotoDocument, step: Step, id: string) {
-  if (step.id === id || inGroup(photo, step, id)) return true;
-  const target = photo.groups[id]
-    ? groupChain(photo.groups, photo.groups[id].parent)
-    : groupChain(
-        photo.groups,
-        photo.steps.find((each) => each.id === id)?.groupId,
-      );
-  return (
-    step.toolId === 'layer:board' &&
-    !!step.groupId &&
-    target.includes(step.groupId)
-  );
-}
-
-/**
- * The document a slice export renders, apart from the photo: the layers
- * drawn `scale` times as large (so lines stay sharp), the photo's own
- * output left out for a lossless PNG, and with `alone` only that layer
- * (and the boards it is on) shown. The canvas steps stay as they are.
- */
-export function sliceRender(
-  photo: PhotoDocument,
-  { scale = 1, alone }: { scale?: number; alone?: string } = {},
-): Pick<PhotoDocument, 'steps' | 'groups'> {
-  const spans = zoneSpans(photo);
-  const canvas = photo.steps.slice(0, spans.canvas[1]);
-  const layers = photo.steps
-    .slice(...spans.layer)
-    .map((step) =>
-      !alone
-        ? step
-        : partOf(photo, step, alone)
-          ? step.id === alone
-            ? { ...step, enabled: true }
-            : step
-          : { ...step, enabled: false },
-    );
-  const sized: Step[] =
-    scale === 1
-      ? []
-      : [
-          {
-            id: 'slice:scale',
-            enabled: true,
-            toolId: 'layer:resize',
-            values: { mode: 'scale', scale: Math.round(scale * 10000) / 100 },
-          },
-        ];
-  // The layer is shown even when it is hidden, as are the layers it is on.
-  const shown = alone
-    ? groupChain(
-        photo.groups,
-        photo.groups[alone]
-          ? alone
-          : photo.steps.find((step) => step.id === alone)?.groupId,
-      )
-    : [];
-  const groups = Object.fromEntries(
-    Object.entries(photo.groups).map(([id, group]) => [
-      id,
-      shown.includes(id) ? { ...group, enabled: true } : group,
-    ]),
-  );
-  return {
-    steps: [
-      ...canvas,
-      ...sized,
-      ...layers,
-      {
-        id: 'slice:file',
-        enabled: true,
-        ...sliceEncode('png'),
-      } as Step,
-    ],
-    groups,
-  };
-}
-
-/** The box slices as pieces of the picture `scale` times as large, named. */
-export function slicePieces(slices: readonly Slice[], scale = 1): Piece[] {
-  return slices.flatMap((slice) => {
-    if (!slice.box) return [];
-    const { x, y, width, height } = slice.box;
-    const left = Math.round(x * scale);
-    const top = Math.round(y * scale);
-    return [
-      {
-        name: slice.name,
-        x: left,
-        y: top,
-        width: Math.max(1, Math.round((x + width) * scale) - left),
-        height: Math.max(1, Math.round((y + height) * scale) - top),
-      },
-    ];
-  });
 }

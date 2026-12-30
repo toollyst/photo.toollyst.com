@@ -15,7 +15,7 @@ import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { aloneJobs } from './jobs';
 import { BOARD_TOOL, isStepOn, zoneSpans } from './read';
-import { sliceRender } from './slices';
+import { sliceRender } from './slice-files';
 
 /*
  * Photoshop's Edit › Auto-Align Layers and Auto-Blend Layers. Align: layers
