@@ -549,6 +549,7 @@ export {
   elementFile,
   elementOf,
   followElement,
+  pasteElement,
   placeElement,
   readElement,
 } from './elements';

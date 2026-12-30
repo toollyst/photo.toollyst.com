@@ -26,10 +26,16 @@ import type {
   StepGroup,
 } from './document';
 import type { Edit } from './edit';
-import { groupIntoBoard, renamedGroups } from './edits';
+import { groupIntoBoard, renamedGroups, ungroup } from './edits';
 import { fontFilesOf } from './font-files';
 import { photosRead } from './photo-refs';
-import { BOARD_TOOL, groupSteps, listedAs } from './read';
+import {
+  BOARD_TOOL,
+  groupChain,
+  groupSpan,
+  groupSteps,
+  listedAs,
+} from './read';
 import { reframeSteps } from './reframe';
 import { mapped } from './relinked';
 import { moveAll } from './transform';
@@ -117,6 +123,8 @@ export function elementOf(
   ids: readonly string[],
   name: string,
   frame: Size,
+  /** For the photo it is of: it follows what it followed, and reads what it read. */
+  { asIs = false }: { asIs?: boolean } = {},
 ): Element | ElementProblem {
   const listed = [...new Set(ids.map((id) => listedAs(photo, id)))];
   let from = photo;
@@ -134,11 +142,11 @@ export function elementOf(
   }
   const held = groupSteps(from, root);
   if (held.length < 2) return { problem: 'nothing' };
-  const reading = held.filter((step) => photosRead([step]).length);
+  const reading = asIs ? [] : held.filter((step) => photosRead([step]).length);
   if (reading.length) {
     return { problem: 'photos', steps: reading.map(({ id }) => id) };
   }
-  const steps = held.map(unlinked);
+  const steps = asIs ? held : held.map(unlinked);
   const own = new Set([
     ...steps.map(({ id }) => id),
     ...steps.flatMap(({ groupId }) => groupId ?? []),
@@ -150,7 +158,8 @@ export function elementOf(
     ),
   );
   const named = JSON.stringify(steps.map(({ values }) => values)).match(UUID);
-  if (named?.some((id) => elsewhere.has(id))) return { problem: 'others' };
+  if (!asIs && named?.some((id) => elsewhere.has(id)))
+    return { problem: 'others' };
   const {
     parent: _parent,
     from: _from,
@@ -328,19 +337,14 @@ function sizeOn({ size, box }: Element, frame: Size): number {
   return Math.min(same, (most * frame.width) / w, (most * frame.height) / h);
 }
 
-/**
- * An element put on a photo of `frame`, on top, on a layer of its own:
- * where it was on its picture (a corner stays that corner), or its middle
- * at `at` (0–1). One undo; the result is its layer.
- */
-export function placeElement(
+/** An element `by` times as large on a photo of `frame`: under new ids, on a layer of its own. */
+function putDown(
   photo: PhotoDocument,
   element: Element,
-  from: Pick<FromLibrary, 'id' | 'was'> | null,
+  by: number,
   frame: Size,
   at?: { x: number; y: number } | null,
-): Edit<string> {
-  const by = sizeOn(element, frame);
+) {
   const { box, size } = element;
   const [w, h] = [box.width * size.width * by, box.height * size.height * by];
   /** The gap there was before it, shared the same way. */
@@ -365,9 +369,42 @@ export function placeElement(
           : step,
       )
     : down;
-  const { root, copies, groups } = copied(steps, element);
   const held = new Set(fontFilesOf(photo).map(({ id }) => id));
   const fonts = (element.fonts ?? []).filter(({ id }) => !held.has(id));
+  return {
+    ...copied(steps, element),
+    picture: !!picture,
+    library: fonts.length
+      ? {
+          library: {
+            ...photo.library,
+            fonts: [...fontFilesOf(photo), ...structuredClone(fonts)],
+          },
+        }
+      : {},
+  };
+}
+
+/**
+ * An element put on a photo of `frame`, on top, on a layer of its own:
+ * where it was on its picture (a corner stays that corner), or its middle
+ * at `at` (0–1). One undo; the result is its layer.
+ */
+export function placeElement(
+  photo: PhotoDocument,
+  element: Element,
+  from: Pick<FromLibrary, 'id' | 'was'> | null,
+  frame: Size,
+  at?: { x: number; y: number } | null,
+): Edit<string> {
+  const by = sizeOn(element, frame);
+  const { root, copies, groups, picture, library } = putDown(
+    photo,
+    element,
+    by,
+    frame,
+    at,
+  );
   const own = copies.find((step) => isRoot(step, root));
   return {
     label: `Add ${element.groups[element.root].name}`,
@@ -385,15 +422,95 @@ export function placeElement(
     selection: own
       ? { kind: 'step', stepId: own.id }
       : { kind: 'group', groupId: root },
-    ...(fonts.length
-      ? {
-          library: {
-            ...photo.library,
-            fonts: [...fontFilesOf(photo), ...structuredClone(fonts)],
-          },
-        }
-      : {}),
+    ...library,
     result: root,
+  };
+}
+
+/** As large as it was, pixel for pixel; past the photo's edges, the share of it it was of its own. */
+function pastedSize(element: Element, frame: Size): number {
+  const { box, size } = element;
+  const fits =
+    box.width * size.width <= frame.width + 0.5 &&
+    box.height * size.height <= frame.height + 0.5;
+  const same = size.width === frame.width && size.height === frame.height;
+  return fits || same ? 1 : sizeOn(element, frame);
+}
+
+/** Where the layer selected ends in the stack, to put something right over it; the top with none. */
+function overSelected(photo: PhotoDocument): number {
+  const { selection } = photo;
+  const id =
+    selection.kind === 'step'
+      ? selection.stepId
+      : selection.kind === 'group'
+        ? selection.groupId
+        : null;
+  if (!id) return photo.steps.length;
+  const step = photo.steps.find((each) => each.id === id);
+  const outer = groupChain(photo.groups, step ? step.groupId : id).at(-1);
+  const end = outer
+    ? groupSpan(photo, outer)?.end
+    : step && photo.steps.indexOf(step);
+  return end === undefined ? photo.steps.length : end + 1;
+}
+
+/**
+ * Layers copied (`elementOf`) pasted on a photo, right over what is
+ * selected there: where they were and pixel for pixel, or, too large for
+ * it, as much of it as they were of theirs; their middle at `at` (0–1) when
+ * that is given. `whole`: it was one layer; else each is a layer again.
+ * One undo; the result is the layers, by what lists them.
+ */
+export function pasteElement(
+  photo: PhotoDocument,
+  element: Element,
+  frame: Size,
+  { whole, at }: { whole: boolean; at?: { x: number; y: number } | null },
+): Edit<string[]> {
+  const { root, copies, groups, library } = putDown(
+    photo,
+    element,
+    pastedSize(element, frame),
+    frame,
+    at,
+  );
+  const index = overSelected(photo);
+  const on: PhotoDocument = {
+    ...photo,
+    steps: photo.steps.toSpliced(index, 0, ...copies),
+    groups: { ...photo.groups, ...groups },
+  };
+  const apart = whole ? null : ungroup(on, root);
+  const steps = apart?.steps ?? on.steps;
+  const made = apart?.groups ?? on.groups;
+  const mine = new Set(copies.map(({ id }) => id));
+  const ids = [
+    ...new Set(
+      steps.flatMap((step) => {
+        if (!mine.has(step.id)) return [];
+        return groupChain(made, step.groupId).at(-1) ?? step.id;
+      }),
+    ),
+  ];
+  const last = ids.at(-1);
+  const own = steps.find(
+    (step) => step.id === last || (last !== undefined && isRoot(step, last)),
+  );
+  return {
+    label:
+      ids.length === 1
+        ? `Paste ${element.groups[element.root].name}`
+        : `Paste ${ids.length} layers`,
+    steps,
+    groups: made,
+    selection: own
+      ? { kind: 'step', stepId: own.id }
+      : last
+        ? { kind: 'group', groupId: last }
+        : photo.selection,
+    ...library,
+    result: ids,
   };
 }
 

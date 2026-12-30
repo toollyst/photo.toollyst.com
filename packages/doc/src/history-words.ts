@@ -54,6 +54,7 @@ const NAMED = [
   'New {name}',
   'Pass through {name}',
   'Paste edits from {name}',
+  'Paste {name}',
   'Preset {name}',
   'Rasterize {name}',
   'Redefine {name}',

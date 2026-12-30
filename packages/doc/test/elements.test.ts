@@ -10,6 +10,7 @@ import {
   followElement,
   groupIntoBoard,
   type PhotoDocument,
+  pasteElement,
   placeElement,
   reframeSteps,
   removeStep,
@@ -257,5 +258,97 @@ describe('a layer that follows the library', () => {
     );
     lined(placementsOf(now, 'layer:board')[0], at);
     expect(JSON.stringify(now.steps)).toContain('#00ff00');
+  });
+});
+
+describe('layers copied and pasted', () => {
+  const at = (photo: PhotoDocument, toolId: string, nth = 0) =>
+    photo.steps.filter((step) => step.toolId === toolId)[nth];
+
+  it('go on the same photo as they are, right over what is selected', () => {
+    const { photo, root } = badge();
+    const over = layered(photo, 'layer:adjust', { values: { exposure: 1 } });
+    const made = elementOf(over.photo, [root], 'Badge', FRAME, { asIs: true });
+    if ('problem' in made) throw new Error(made.problem);
+    const on: PhotoDocument = {
+      ...over.photo,
+      selection: { kind: 'group', groupId: root },
+    };
+    const edit = pasteElement(on, made, FRAME, { whole: true });
+    expect(edit.label).toBe('Paste Badge');
+    expect(edit.result).toHaveLength(1);
+    expect(edit.result[0]).not.toBe(root);
+    const pasted = after(on, edit);
+    // Under the light that was over the one copied, as they were.
+    expect(pasted.steps.at(-1)?.toolId).toBe('layer:adjust');
+    expect(at(pasted, 'layer:shape', 1).values).toEqual(
+      at(pasted, 'layer:shape').values,
+    );
+    expect(at(pasted, 'layer:text', 1).values).toEqual(
+      at(pasted, 'layer:text').values,
+    );
+  });
+
+  it('are pixel for pixel on a larger photo, and fit a smaller one', () => {
+    const { photo, root } = badge();
+    const made = elementOf(photo, [root], 'Badge', FRAME);
+    if ('problem' in made) throw new Error(made.problem);
+    const large = pasteElement(
+      EMPTY,
+      made,
+      { width: 2000, height: 4000 },
+      {
+        whole: true,
+      },
+    );
+    const box = at(after(EMPTY, large), 'layer:shape').values
+      .placement as Record<string, number>;
+    expect(box.width * 2000).toBeCloseTo(200, 3);
+    expect(box.height * 4000).toBeCloseTo(200, 3);
+    const small = pasteElement(
+      EMPTY,
+      made,
+      { width: 100, height: 100 },
+      {
+        whole: true,
+      },
+    );
+    const on = at(after(EMPTY, small), 'layer:shape').values
+      .placement as Record<string, number>;
+    expect(on.width).toBeCloseTo(0.2, 5);
+  });
+
+  it('are as many as they were, a light among them over them', () => {
+    const shape = layered(EMPTY, 'layer:shape', {
+      values: { shape: 'rect', placement: box(0.1, 0.1, 0.2, 0.2) },
+    });
+    const word = layered(shape.photo, 'layer:text', {
+      values: {
+        text: 'Hi',
+        position: 'free',
+        placement: box(0.4, 0.4, 0.2, 0.1),
+      },
+    });
+    const light = layered(word.photo, 'layer:adjust', {
+      values: { exposure: 1 },
+    });
+    const made = elementOf(
+      light.photo,
+      [shape.id, word.id, light.id],
+      'Layers',
+      FRAME,
+    );
+    if ('problem' in made) throw new Error(made.problem);
+    const edit = pasteElement(EMPTY, made, FRAME, { whole: false });
+    expect(edit.label).toBe('Paste 3 layers');
+    const pasted = after(EMPTY, edit);
+    expect(
+      pasted.steps
+        .filter((s) => s.toolId !== 'layer:board')
+        .map((s) => s.toolId),
+    ).toEqual(['layer:shape', 'layer:text', 'layer:adjust']);
+    expect(
+      Object.values(pasted.groups).some(({ name }) => name === 'Layers'),
+    ).toBe(false);
   });
 });
