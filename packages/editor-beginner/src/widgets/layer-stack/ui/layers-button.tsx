@@ -1,9 +1,9 @@
 'use client';
 
-import { cn, PhoneSheet, type Photo, usePhotoStore, useT } from '@photo/editor';
+import { cn, PhoneSheet, type Photo, useT } from '@photo/editor';
 import { Image } from '@photo/editor/host';
 import type { ReactNode } from 'react';
-
+import { useStillResults } from '../../../shared/lib/use-still';
 import { useColumn } from '../../../shared/model/column';
 import { LayerSheetRows } from '../../../shared/ui/more-menu';
 import {
@@ -64,7 +64,7 @@ export function LayersButton({
   history: ReactNode;
 }) {
   const t = useT();
-  const results = usePhotoStore((s) => s.results[photo.id]);
+  const results = useStillResults(photo.id);
   const { rows, finding, picked } = useListed(photo);
   const open = useColumn((s) => s.stack);
   const detail = rowsOf(photo, results, picked);

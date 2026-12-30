@@ -11,6 +11,7 @@ import {
   msg,
   type Photo,
   pictureAspect,
+  useLiveForm,
   usePicked,
   useT,
 } from '@photo/editor';
@@ -34,7 +35,6 @@ import type { FeatureScreen } from '../../../shared/lib/feature-forms';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { type WayOf, Ways } from '../../../shared/ui/ways';
-import { useLiveForm } from '../model/live-form';
 
 type Kind = 'grid' | 'row' | 'column' | 'circle';
 const KINDS: readonly WayOf<Kind>[] = [

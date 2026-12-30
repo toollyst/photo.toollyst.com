@@ -15,7 +15,13 @@ import {
   type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { isStepOn, type Photo, stepHandles } from '../../../entities/photo';
+import {
+  BOARD_TOOL,
+  isStepLocked,
+  isStepOn,
+  type Photo,
+  stepHandles,
+} from '../../../entities/photo';
 
 /** An overlay drawn in a frame, where it shows, to pick it on the canvas. */
 export type PlacedItem = {
@@ -28,6 +34,8 @@ export type PlacedItem = {
    * is where that shows it: picked there, moved only in its settings.
    */
   through?: true;
+  /** Neither it nor what it is on may be moved. */
+  locked?: true;
 };
 
 /** The boxes of steps drawn as they are stored, by the step: one that nothing else makes another of. */
@@ -66,13 +74,18 @@ function drawnIn(
   return drawnBox(step, handles.value as Placement, image, pictureAspect);
 }
 
-/** Whether a step changes the frame (crop, resize), so boxes before it move. */
-function reframes(step: Photo['steps'][number]) {
-  const layers = stepLayers(step);
-  return (
-    !layers ||
-    layers.some((layer) => getLayerSpec(layer.kind)?.role === 'geometry')
-  );
+/** Whether a step changes the frame (crop, resize), so boxes before it move: asked of each once. */
+const framing = new WeakMap<Photo['steps'][number], boolean>();
+function reframes(step: Photo['steps'][number]): boolean {
+  let known = framing.get(step);
+  if (known === undefined) {
+    const layers = stepLayers(step);
+    known =
+      !layers ||
+      layers.some((layer) => getLayerSpec(layer.kind)?.role === 'geometry');
+    framing.set(step, known);
+  }
+  return known;
 }
 
 /**
@@ -84,7 +97,7 @@ export function lastInFrame(photo: Photo, index: number) {
   let last = index;
   for (let i = index + 1; i < photo.steps.length; i++) {
     const step = photo.steps[i];
-    if (isStepOn(photo, step) && reframes(step)) break;
+    if (reframes(step) && isStepOn(photo, step)) break;
     last = i;
   }
   return last;
@@ -101,31 +114,107 @@ export function placedItems(
   image: Size,
   pictureAspect: (photoId: string) => number,
 ): PlacedItem[] {
-  // Each asks which layers it is on, thousands of them of the same photo.
-  keepIndex(photo);
   const items: PlacedItem[] = [];
-  for (let i = Math.min(last, photo.steps.length - 1); i >= 0; i--) {
-    const step = photo.steps[i];
-    if (!isStepOn(photo, step)) continue;
-    const tool = getTool(step.toolId);
-    if (!tool) continue;
-    if (reframes(step)) break;
-    const placement = drawnPlacement(step, image, pictureAspect);
-    if (!placement) continue;
-    items.push(
-      showsThrough(photo, step)
-        ? {
-            stepId: step.id,
-            name: tool.name,
-            placement: shownPlacement(photo, step, placement, image),
-            through: true,
-          }
-        : { stepId: step.id, name: tool.name, placement },
-    );
+  const listed = listOf(photo, last, image, pictureAspect);
+  for (let i = listed.items.length - 1; i >= 0; i--) {
+    const item = listed.items[i];
+    if (item) items.push(item);
   }
   return items;
 }
 
+/** What `placedItems` found, by the steps' places, and what it was asked. */
+type Listed = {
+  steps: Photo['steps'];
+  last: number;
+  image: Size;
+  /** Null: one without a box, or not on; none for those under what changes the frame. */
+  items: readonly (PlacedItem | null | undefined)[];
+  /** It holds for these steps alone: a box is in the shape of another photo's picture. */
+  once: boolean;
+};
+/** The last list for the groups of a document: a drag leaves them as they are. */
+const lists = new WeakMap<Photo['groups'], Listed>();
+
+function itemOf(
+  photo: Photo,
+  step: Photo['steps'][number],
+  image: Size,
+  pictureAspect: (photoId: string) => number,
+): PlacedItem | null {
+  if (!isStepOn(photo, step)) return null;
+  const tool = getTool(step.toolId);
+  const placement = tool && drawnPlacement(step, image, pictureAspect);
+  if (!placement) return null;
+  const item: PlacedItem = { stepId: step.id, name: tool.name, placement };
+  if (showsThrough(photo, step)) {
+    item.placement = shownPlacement(photo, step, placement, image);
+    item.through = true;
+  }
+  if (isStepLocked(photo, step)) item.locked = true;
+  return item;
+}
+
+function listOf(
+  photo: Photo,
+  last: number,
+  image: Size,
+  pictureAspect: (photoId: string) => number,
+): Listed {
+  const { steps, groups } = photo;
+  let once = false;
+  const aspect = (id: string) => {
+    once = true;
+    return pictureAspect(id);
+  };
+  const before = lists.get(groups);
+  const known =
+    before &&
+    !before.once &&
+    before.last === last &&
+    before.image.width === image.width &&
+    before.image.height === image.height &&
+    before.steps.length === steps.length
+      ? before
+      : null;
+  const changed = known
+    ? steps.flatMap((step, i) => (step === known.steps[i] ? [] : [i]))
+    : [];
+  // A layer moved, of thousands: the others are where they were. One that
+  // moves what is on it, or the frame, says something of the rest.
+  const alone = changed.every(
+    (i) =>
+      ![steps[i], known?.steps[i]].some(
+        (step) => step && (step.toolId === BOARD_TOOL || reframes(step)),
+      ),
+  );
+  if (known && alone && !changed.length) return known;
+  // Each asks which layers it is on, thousands of them of the same photo.
+  keepIndex(photo);
+  let items: (PlacedItem | null | undefined)[];
+  if (known && alone) {
+    items = [...known.items];
+    for (const i of changed) {
+      // Not one under what changes the frame: nothing there is listed.
+      if (items[i] !== undefined) {
+        items[i] = itemOf(photo, steps[i], image, aspect);
+      }
+    }
+  } else {
+    items = [];
+    const end = Math.min(last, steps.length - 1);
+    for (let i = end; i >= 0; i--) {
+      const step = steps[i];
+      if (reframes(step) && getTool(step.toolId) && isStepOn(photo, step)) {
+        break;
+      }
+      items[i] = itemOf(photo, step, image, aspect);
+    }
+  }
+  const listed = { steps, last, image, items, once };
+  lists.set(groups, listed);
+  return listed;
+}
 /** Whether a point, in 0–1 units of the image, falls on what a box draws. */
 export const hits = (placement: Placement, point: Size, image: Size) =>
   placementHits(placement, { x: point.width, y: point.height }, image);

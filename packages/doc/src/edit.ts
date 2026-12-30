@@ -146,6 +146,34 @@ export function validSelection(
   return selection;
 }
 
+/** The layers `settle` left in order, and the groups they are in. */
+const inOrder = new WeakMap<Step[], Record<string, StepGroup>>();
+
+/**
+ * Whether an edit only changes values: the same steps of the same groups,
+ * as they were left in order. Asked at every move of a drag, which would
+ * otherwise sort thousands of layers that stay where they are.
+ */
+const keepsOrder = (
+  { steps, groups }: PhotoDocument,
+  edit: Pick<Edit<unknown>, 'steps' | 'groups'>,
+): boolean =>
+  inOrder.get(steps) === groups &&
+  (!edit.groups || edit.groups === groups) &&
+  edit.steps.length === steps.length &&
+  edit.steps.every((step, i) => {
+    const was = steps[i];
+    return (
+      step === was ||
+      (step.id === was.id &&
+        step.toolId === was.toolId &&
+        step.groupId === was.groupId &&
+        step.photoSide === was.photoSide &&
+        // One given a mask is a layer from then on.
+        photoSided(step) === step)
+    );
+  });
+
 /**
  * The document an edit leaves, put in order: canvas operations first and
  * export settings last wherever a step was put, those of the photo itself
@@ -161,14 +189,9 @@ export function settle(
     'steps' | 'groups' | 'selection' | 'area' | 'placed' | 'ordered' | KeptKey
   >,
 ): PhotoDocument {
-  const next = cleanParents(edit.groups ?? photo.groups);
-  const sided = edit.steps.map(photoSided);
-  const ordered = inPhotoOrder(
-    edit.placed ? sided : noiseFirst(photo, { steps: sided, groups: next }),
-    edit.placed || edit.ordered ? edit.steps : photo.steps,
-  );
-  const steps = boardsFirst(together(ordered, next), next);
-  const groups = liveGroups(next, steps);
+  const { steps, groups } = keepsOrder(photo, edit)
+    ? { steps: edit.steps, groups: photo.groups }
+    : ordered(photo, edit);
   const area = edit.area === undefined ? photo.area : edit.area;
   const now = withLiveBlends(
     photo,
@@ -185,10 +208,27 @@ export function settle(
       ),
     }),
   );
-  return withObjectsOnPath(
+  const settled = withObjectsOnPath(
     photo,
     withCopies(photo, withGrownEffects(photo, now)),
   );
+  inOrder.set(settled.steps, settled.groups);
+  return settled;
+}
+
+/** An edit's steps in their order, and the groups that have some. */
+function ordered(
+  photo: PhotoDocument,
+  edit: Pick<Edit<unknown>, 'steps' | 'groups' | 'placed' | 'ordered'>,
+): Pick<PhotoDocument, 'steps' | 'groups'> {
+  const next = cleanParents(edit.groups ?? photo.groups);
+  const sided = edit.steps.map(photoSided);
+  const inOwn = inPhotoOrder(
+    edit.placed ? sided : noiseFirst(photo, { steps: sided, groups: next }),
+    edit.placed || edit.ordered ? edit.steps : photo.steps,
+  );
+  const steps = boardsFirst(together(inOwn, next), next);
+  return { steps, groups: liveGroups(next, steps) };
 }
 
 /** Each layer's steps together, in the zone of layers (`boardsTogether`). */

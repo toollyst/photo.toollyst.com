@@ -104,11 +104,13 @@ export function BeginnerStage({
   const compared = useComparing(photo.id) !== null;
   useWatchedPattern(photo.id);
   const pattern = useEditedPattern(photo.id)?.swatch ?? null;
+  const dragging = useTools((s) => s.dragging);
   const all = useStageEdit(photo, {
     lab: false,
     whole: true,
     masks: 'input',
     preview: selecting || compared,
+    picks: !Tool || !dragging,
   });
   // While a pattern is changed, nothing but what is in it is there.
   const edit = pattern

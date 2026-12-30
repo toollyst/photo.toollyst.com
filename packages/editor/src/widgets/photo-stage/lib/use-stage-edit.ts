@@ -4,9 +4,7 @@ import {
   type GroupTransform,
   inGroup,
   MATCH_TOOL,
-  type PhotoDocument,
   placedBox,
-  replayChange,
   showsThrough,
   transformSteps,
   zoneSpans,
@@ -20,6 +18,7 @@ import {
   inputAt,
   isStepLocked,
   isStepOn,
+  liveForm,
   nodeOf,
   outputOf,
   type Photo,
@@ -49,6 +48,8 @@ export type StageEditOptions = {
   comparing?: boolean;
   /** The handles are put away to see the result alone. */
   preview?: boolean;
+  /** Whether what is on the photo can be picked by a press; not while a tool drags on it. */
+  picks?: boolean;
   /** The move tool is on, so several picked move as one. */
   moving?: boolean;
   /**
@@ -101,6 +102,7 @@ export function useStageEdit(
     lab,
     comparing = false,
     preview = false,
+    picks = true,
     moving = true,
     whole = false,
     masks = 'all',
@@ -226,8 +228,8 @@ export function useStageEdit(
     !overInput && shownIndex >= zoneSpans(photo).canvas[1] - 1
       ? (artboardsOf(photo)?.boards ?? [])
       : [];
-  const stepsById = new Map(photo.steps.map((step) => [step.id, step]));
   const pickable =
+    picks &&
     !firstLook &&
     !overInput &&
     !editingMask &&
@@ -235,7 +237,7 @@ export function useStageEdit(
     !split &&
     shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
-          (item) => !isStepLocked(photo, stepsById.get(item.stepId)),
+          (item) => !item.locked,
         )
       : [];
   // Several picked (⇧-click, a box dragged), or a layer selected: their
@@ -250,7 +252,11 @@ export function useStageEdit(
         : node.kind === 'group' && node.group.board
           ? [node.group.id]
           : [];
-  // Asked of every layer there is, thousands of them: each looked up once.
+  // Asked of every layer there is, thousands of them: each looked up once,
+  // and only while some go together.
+  const stepsById = new Map(
+    named.length ? photo.steps.map((step) => [step.id, step]) : [],
+  );
   const wanted = named.map((id) => {
     const step = stepsById.get(id);
     // A layer's own step stands for the layer.
@@ -276,44 +282,18 @@ export function useStageEdit(
     togetherItems.length > 1 || (named.length === 1 && togetherItems.length)
       ? { ids: togetherItems.map((item) => item.stepId), items: togetherItems }
       : null;
-  // What a drag measures from: the photo as it was when the drag began, and
-  // what the drag has made of it so far.
-  const dragStart = useRef<{
-    start: PhotoDocument;
-    so: Pick<PhotoDocument, 'steps' | 'groups'>;
-  } | null>(null);
+  // What a drag makes, measured from the photo as it was when it began.
+  const drag = useRef<ReturnType<typeof liveForm> | null>(null);
   const moveTogether = (how: GroupTransform, first: boolean) => {
     if (!group) return;
-    usePhotoStore.getState().edit(photo.id, (now) => {
-      if (first || !dragStart.current) {
-        const { steps, groups, selection } = now;
-        const start = { steps, groups, selection };
-        dragStart.current = { start, so: start };
-      }
-      const { start, so } = dragStart.current;
-      const made = transformSteps(start, group.ids, {
-        ...how,
-        size: shownFrame,
-      });
-      const next = {
-        steps: made?.steps ?? start.steps,
-        groups: made?.groups ?? start.groups,
-      };
-      dragStart.current = { start, so: next };
-      // Onto the photo as it is now: an agent may have changed it meanwhile.
-      const without = replayChange(so, start, now);
-      return {
-        label: made?.label ?? 'Move items',
-        selection: now.selection,
-        live: true,
-        result: undefined,
-        ...replayChange(start, next, without),
-      };
-    });
+    if (first || !drag.current) drag.current = liveForm(photo.id, 'Move items');
+    drag.current((start) =>
+      transformSteps(start, group.ids, { ...how, size: shownFrame }),
+    );
   };
   /** A new drag of the group's box starts from the photo as it is then. */
   const startTogether = () => {
-    dragStart.current = null;
+    drag.current = null;
   };
 
   // A layer added by hand gets an image editor's rulers, marking its box.

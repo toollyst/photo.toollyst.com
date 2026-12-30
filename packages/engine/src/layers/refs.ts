@@ -51,14 +51,27 @@ export const jobRunsAgain = (job: StepJob): boolean =>
   (job.layers.some(runsAgain) ||
     Object.values(job.clips ?? {}).some((jobs) => jobs.some(jobRunsAgain)));
 
+/** The props of each kind that name other photos: asked of thousands of layers as one is dragged. */
+const photoProps = new Map<string, readonly string[]>();
+function photoPropsOf(kind: string): readonly string[] {
+  let keys = photoProps.get(kind);
+  if (!keys) {
+    const spec = getLayerSpec(kind);
+    keys = spec
+      ? Object.entries(layerSchema(spec)).flatMap(([key, prop]) =>
+          prop.type === 'photos' ? [key] : [],
+        )
+      : [];
+    photoProps.set(kind, keys);
+  }
+  return keys;
+}
+
 /** Ids of other photos these layers read, from their `photos` props. */
 export function photoRefs(layers: readonly LayerData[]): string[] {
   const ids = new Set<string>();
   for (const layer of layers) {
-    const spec = getLayerSpec(layer.kind);
-    if (!spec) continue;
-    for (const [key, prop] of Object.entries(layerSchema(spec))) {
-      if (prop.type !== 'photos') continue;
+    for (const key of photoPropsOf(layer.kind)) {
       const value = layer.props[key];
       if (Array.isArray(value)) {
         for (const id of value) if (typeof id === 'string' && id) ids.add(id);

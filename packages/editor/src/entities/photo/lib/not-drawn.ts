@@ -106,7 +106,10 @@ function missingFrom(
       photoId,
       photo: photo.name,
     }));
-    const on = photo.steps.filter((step) => isStepOn(photo, step));
+    // Those that read a photo, of thousands: whether they are on is asked of few.
+    const on = photo.steps.filter(
+      (step) => stepRefs([step]).length && isStepOn(photo, step),
+    );
     return [...own, ...stepRefs(on).flatMap(of)];
   };
   return photoIds.flatMap(of);

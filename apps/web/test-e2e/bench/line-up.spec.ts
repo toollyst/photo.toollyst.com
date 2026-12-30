@@ -43,11 +43,27 @@ async function design(page: Page) {
   await settle(page).catch(() => undefined);
 }
 
+/** The boxes of all there is, as the agent reads them. */
+async function boxes(page: Page) {
+  const { data } = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
+  return JSON.stringify(data);
+}
+
 const said = ({ half, most, worst }: Awaited<ReturnType<typeof moves>>) =>
   `half ${half.toFixed(1)}, p95 ${most.toFixed(1)}, worst ${worst.toFixed(1)} ms`;
 
 test('a thousand layers', async ({ page }) => {
   await design(page);
+  // Drawn once, so a press is on what is seen, and large enough that it is
+  // the thing that is dragged, not one of its handles.
+  await expect(page.locator('[data-stage][aria-busy="true"]')).toHaveCount(0, {
+    timeout: 300_000,
+  });
   const box = await ui(page).stage.boundingBox();
   if (!box) throw new Error('no photo');
   const at = (x: number, y: number): [number, number] => [
@@ -55,13 +71,15 @@ test('a thousand layers', async ({ page }) => {
     box.y + box.height * y,
   ];
   const way = (i: number): [number, number] => [i * 2, Math.sin(i / 6) * 40];
-  await page.mouse.click(...at(0.0125, 0.02));
-  await settle(page).catch(() => undefined);
+  // Pressed as it is found, not picked before: its handles are as large as it.
+  const before = await boxes(page);
   console.log(
     'S-73 one dragged:',
     said(await moves(page, at(0.0125, 0.02), way)),
   );
   await page.mouse.up();
+  // It is the thing that went, not one of its handles held where it is.
+  expect(await boxes(page)).not.toBe(before);
   await page.keyboard.press('ControlOrMeta+z');
   await settle(page).catch(() => undefined);
   // Every one of a corner of it, then every one there is.

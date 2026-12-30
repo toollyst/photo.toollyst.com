@@ -17,6 +17,7 @@ import {
   savedSnapshots,
   snapshotAssets,
   snapshotLayers,
+  stepAssets,
   withEdit,
   withoutEdits,
 } from '@photo/doc';
@@ -643,7 +644,7 @@ export function startWorkSync(): () => void {
     for (const photo of Object.values(state.photos)) {
       const before = prev.photos[photo.id];
       if (
-        before?.steps !== photo.steps ||
+        !before ||
         before.channels !== photo.channels ||
         before.library !== photo.library ||
         before.comps !== photo.comps ||
@@ -651,6 +652,13 @@ export function startWorkSync(): () => void {
         before.snapshots !== photo.snapshots
       ) {
         captureAssets(photo);
+      } else if (before.steps !== photo.steps) {
+        // A drag changes a few of thousands, many times a second.
+        const had = new Set(before.steps);
+        captureAssets(
+          photo,
+          stepAssets(photo.steps.filter((step) => !had.has(step))),
+        );
       }
       if (
         !before ||

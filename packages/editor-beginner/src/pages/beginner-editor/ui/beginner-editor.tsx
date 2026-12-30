@@ -112,6 +112,12 @@ function PhoneFloor({
   );
 }
 
+/** Apart from the editor, which its look through the layers would draw again. */
+function SizesNotDrawn({ photoId }: { photoId: string }) {
+  useTellSizesNotDrawn(photoId);
+  return null;
+}
+
 export type BeginnerEditorProps = {
   photoId: string;
   /**
@@ -146,7 +152,6 @@ export function BeginnerEditor({
   useEditorKeys(photoId);
   useZoomKeys(photoId);
   useCompareKeys(photoId);
-  useTellSizesNotDrawn(photoId);
   useToolChanges(photoId);
   useEffect(() => startMaskSession(photoId), [photoId]);
   const photo = usePhotoStore((s) => s.photos[photoId]);
@@ -175,6 +180,7 @@ export function BeginnerEditor({
 
   return (
     <LookWithoutContext value={lookWithout}>
+      <SizesNotDrawn photoId={photoId} />
       <PhotoColors photo={photo}>
         <div
           // Two quick taps on Undo or a tile never zoom the page (iOS).

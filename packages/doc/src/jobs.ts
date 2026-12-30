@@ -32,10 +32,19 @@ import { withWraps } from './text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {
-  return steps.flatMap((step) => {
+  return steps.flatMap(refsOf);
+}
+
+/** Each step's, looked for once: every one of thousands is asked at each move of a drag. */
+const refs = new WeakMap<Step, readonly string[]>();
+function refsOf(step: Step): readonly string[] {
+  let found = refs.get(step);
+  if (!found) {
     const layers = step.enabled ? stepLayers(step) : null;
-    return layers ? photoRefs(layers) : [];
-  });
+    found = layers ? photoRefs(layers) : [];
+    refs.set(step, found);
+  }
+  return found;
 }
 
 /** A PDF output's layers with the document's resolution, which sizes a page the same as the photo. */

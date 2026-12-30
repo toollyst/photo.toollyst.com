@@ -67,3 +67,49 @@ describe('a layer dragged on the stage', () => {
     expect(made).not.toHaveBeenCalled();
   });
 });
+
+describe('what can be picked', () => {
+  const list = (photo: Photo) =>
+    placedItems(photo, photo.steps.length - 1, FRAME, () => 0);
+  /** Worked out with nothing kept: groups of its own. */
+  const anew = (photo: Photo) =>
+    list({ ...photo, groups: { ...photo.groups } });
+
+  test('is the same kept over a change as looked for again', () => {
+    let photo = photoOf(12);
+    const ids = photo.steps.map(({ id }) => id);
+    const change = (i: number, by: object) => {
+      photo = {
+        ...photo,
+        steps: photo.steps.map((step, k) =>
+          k === i ? { ...step, ...by } : step,
+        ),
+      };
+      expect(list(photo)).toEqual(anew(photo));
+      return list(photo);
+    };
+    expect(list(photo)).toEqual(anew(photo));
+    const at = (id: string) => photo.steps.findIndex((step) => step.id === id);
+    const moved = change(5, {
+      values: {
+        ...photo.steps[5].values,
+        placement: { x: 0.7, y: 0.1, width: 0.2, height: 0.2, rotation: 0 },
+      },
+    });
+    expect(
+      moved.find(({ stepId }) => stepId === ids[5])?.placement.x,
+    ).toBeCloseTo(0.7);
+    expect(
+      change(3, { enabled: false }).map(({ stepId }) => stepId),
+    ).not.toContain(ids[3]);
+    expect(change(3, { enabled: true })).toHaveLength(moved.length);
+    expect(
+      change(4, { locked: true }).filter(({ locked }) => locked),
+    ).toHaveLength(1);
+    // A crop over some of them: those under it are listed no more.
+    const under = change(6, { toolId: 'layer:crop', values: {} });
+    expect(under.length).toBeLessThan(moved.length);
+    expect(under.some(({ stepId }) => at(stepId) < 6)).toBe(false);
+    change(2, { enabled: false });
+  });
+});

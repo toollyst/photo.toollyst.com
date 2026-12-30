@@ -101,7 +101,8 @@ const RESULTS_EVERY_MS = 50;
 type Pending = {
   /** The run's document: what they are the pictures of. */
   of: Photo;
-  steps: Record<string, StepResult>;
+  /** Their small pictures wait as files: one made anew before is given no address. */
+  steps: Record<string, Omit<StepResult, 'thumbUrl'> & { thumb: Blob }>;
   /** Steps whose full-size result is in: their previews go. */
   previews: Set<string>;
   /** Called once they are in the store. */
@@ -116,9 +117,15 @@ function flushResults(photoId: string) {
   if (!waiting) return;
   clearTimeout(waiting.timer);
   pending.delete(photoId);
+  const steps = Object.fromEntries(
+    Object.entries(waiting.steps).map(([id, { thumb, ...result }]) => [
+      id,
+      { ...result, thumbUrl: URL.createObjectURL(thumb) },
+    ]),
+  );
   usePhotoStore
     .getState()
-    .setStepResults(photoId, waiting.steps, [...waiting.previews]);
+    .setStepResults(photoId, steps, [...waiting.previews]);
   noteStepsMadeFrom(photoId, waiting.of, Object.keys(waiting.steps));
   waiting.then();
 }
@@ -129,9 +136,6 @@ function dropResults(photoId: string) {
   if (!waiting) return;
   clearTimeout(waiting.timer);
   pending.delete(photoId);
-  for (const result of Object.values(waiting.steps)) {
-    URL.revokeObjectURL(result.thumbUrl);
-  }
 }
 
 function waitingFor(photoId: string, of: Photo, then: () => void): Pending {
@@ -380,11 +384,10 @@ async function run(photoId: string) {
             if (!queued) noteStepsMadeFrom(photoId, photo, [report.stepId]);
             return;
           }
-          if (queued) URL.revokeObjectURL(queued.thumbUrl);
           waiting.steps[report.stepId] = {
             width: report.width,
             height: report.height,
-            thumbUrl: URL.createObjectURL(report.thumb),
+            thumb: report.thumb,
             passthrough: report.passthrough,
             summary,
             chain: report.chain,

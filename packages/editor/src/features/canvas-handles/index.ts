@@ -6,6 +6,7 @@ export {
   lastInFrame,
   placedItems,
 } from './lib/placed-items';
+export { goesFree, snapMove, snapSize } from './lib/snap';
 export {
   BRUSH_KEYS,
   BRUSH_SIZE,
@@ -32,4 +33,5 @@ export { PathHandles } from './ui/path-handles';
 export { PlaceHandles } from './ui/place-handles';
 export { PointHandles } from './ui/point-handles';
 export { RectHandles } from './ui/rect-handles';
+export { SnapMarks, type SnapMarksState } from './ui/snap-marks';
 export { TransformHandles } from './ui/transform-handles';

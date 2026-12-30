@@ -46,6 +46,7 @@ export {
   useOriginalSize,
   wholePhoto,
 } from './lib/frame';
+export { liveForm, useLiveForm } from './lib/live-form';
 export { roomForFiles, roomToOpen, SMALL_FILE } from './lib/machine';
 export { levelsOf } from './lib/measure';
 export {

@@ -1,7 +1,14 @@
 'use client';
 
 import { type EachTransform, type PlacePoint, transformEach } from '@photo/doc';
-import { layerFrame, msg, type Photo, usePicked, useT } from '@photo/editor';
+import {
+  layerFrame,
+  msg,
+  type Photo,
+  useLiveForm,
+  usePicked,
+  useT,
+} from '@photo/editor';
 import { Switch } from '@photo/ui/components/switch';
 import {
   DicesIcon,
@@ -14,7 +21,6 @@ import type { FeatureScreen } from '../../../shared/lib/feature-forms';
 import { BarTile } from '../../../shared/ui/glass';
 import { PointPad } from '../../../shared/ui/point-pad';
 import { ValueLine } from '../../../shared/ui/px-slider';
-import { useLiveForm } from '../model/live-form';
 
 type Each = {
   size: number;

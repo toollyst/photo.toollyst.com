@@ -7,7 +7,6 @@ import {
   listedRows,
   type Photo,
   useOpenedRuns,
-  usePhotoStore,
   usePicked,
   useT,
 } from '@photo/editor';
@@ -29,6 +28,7 @@ import { useEffect, useRef } from 'react';
 import { switchOnly } from '../../../features/only-below';
 import { useManyPicked } from '../../../shared/lib/use-many';
 import { useRowWindow } from '../../../shared/lib/use-row-window';
+import { useStillResults } from '../../../shared/lib/use-still';
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import { useLayerList } from '../../../shared/model/layer-list';
 import { LayerMenuItems, RIGHT_CLICK } from '../../../shared/ui/more-menu';
@@ -123,7 +123,7 @@ export function LayerList({
   size: ListSize;
   onMaskOpened?: () => void;
 }) {
-  const results = usePhotoStore((s) => s.results[photo.id]);
+  const results = useStillResults(photo.id);
   const { naming, several } = useLayerList();
   const { rows, asking, picked } = useListed(photo);
   const list = useRef<HTMLOListElement>(null);

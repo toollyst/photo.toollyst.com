@@ -26,7 +26,7 @@ export function PhotoColors({
   children: ReactNode;
 }) {
   const palette = usePhotoPalette(photo, COUNT);
-  const { id, steps } = photo;
+  const { id } = photo;
   const swatches = usePhotoStore((s) => s.photos[id]?.library?.swatches);
   const sources = useMemo(
     (): ColorSources => ({
@@ -38,7 +38,11 @@ export function PhotoColors({
       },
       manage: () => openForm(id, 'swatches'),
       followed: ({ stepId, at }) => {
-        const step = steps.find((each) => each.id === stepId);
+        // As it is, asked for by what draws that layer: a drag of another
+        // is no news to every color there is.
+        const step = usePhotoStore
+          .getState()
+          .photos[id]?.steps.find((each) => each.id === stepId);
         const place = step && colorsOf(step).find((each) => each.at === at);
         // One changed by hand since goes its own way.
         return place &&
@@ -52,7 +56,7 @@ export function PhotoColors({
         swatchOnLayers(id, [stepId], swatchId, at);
       },
     }),
-    [id, steps, swatches, palette],
+    [id, swatches, palette],
   );
   return <ColorSourcesContext value={sources}>{children}</ColorSourcesContext>;
 }
