@@ -101,7 +101,10 @@ test('steps between two shapes: so many, one every so far, along a line and roun
   await line(page, 600);
   await pick(page, [200, 200], [1000, 200]);
   await feature(page, 'live-blend').click();
-  const blend = part(page, 'Blend');
+  // The values of the two have a group called that too.
+  const blend = ui(page).column.locator(
+    'section[aria-label="Blend"]:not([data-setting-group])',
+  );
   await expect(blend).toBeVisible();
   await blend.locator('[data-way="steps"]').click();
   await type(page, 'Between them', '3');
