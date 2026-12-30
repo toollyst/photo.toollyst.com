@@ -86,7 +86,8 @@ export function registerTestParts() {
   registerTools([...EDITOR_TOOLS, testTool]);
   registerOwnParts([testPart, ...EDITOR_PARTS]);
   registerFeatureForms([
-    ...EDITOR_FORMS,
+    // In place of the feature's own, which is an editor's like any other.
+    ...EDITOR_FORMS.filter(({ id }) => id !== 'canvas-size'),
     featureForm({
       id: 'canvas-size',
       start: ({ source }) => ({ width: source.width, height: source.height }),
