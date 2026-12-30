@@ -54,6 +54,8 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.ai': 'application/illustrator',
   // Color looks and swatches, for the photo shown.
   '.cube': '',
+  '.icc': '',
+  '.icm': '',
   '.ase': '',
   '.aco': '',
   // Videos, a clip on a layer.

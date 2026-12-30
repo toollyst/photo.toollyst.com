@@ -1,7 +1,9 @@
+import { resolveColor } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import {
   colorSettings,
+  documentAssets,
   readDocument,
   savedDocument,
   setColorSettings,
@@ -52,6 +54,34 @@ describe('color settings', () => {
       layout: { color: { cmyk: { totalLimit: 999 }, intent: 'nope' } },
     } as never);
     expect(colorSettings(odd)).toEqual({ cmyk: { totalLimit: 400 } });
+  });
+
+  test('a printer’s tables are among what the document needs kept', () => {
+    const press = {
+      name: 'News',
+      model: 'cmyk' as const,
+      asset: 'press-0123456789abcdef',
+    };
+    const photo = after(EMPTY, setColorSettings(EMPTY, { press }));
+    expect(documentAssets(photo)).toContain(press.asset);
+    expect(colorSettings(readDocument(savedDocument(photo))).press).toEqual(
+      press,
+    );
+    const gone = after(photo, setColorSettings(photo, { press: null }));
+    expect(documentAssets(gone)).not.toContain(press.asset);
+  });
+
+  test('another paper is printed as that one is', () => {
+    const photo = after(
+      EMPTY,
+      setColorSettings(EMPTY, { cmyk: { inks: 'news' } }),
+    );
+    const read = readDocument(savedDocument(photo));
+    expect(resolveColor(colorSettings(read)).cmyk).toMatchObject({
+      inks: 'news',
+      dotGain: 26,
+      totalLimit: 240,
+    });
   });
 
   test('a printer’s profile is the press, kept and taken away', () => {

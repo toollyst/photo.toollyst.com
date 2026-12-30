@@ -164,18 +164,23 @@ export function libraryAssets(library: DocumentLibrary): string[] {
 
 /**
  * Every asset a document uses: its steps', the pixels its selection and
- * saved channels hold, the font files it holds, and those its named styles
- * and layer comps set.
+ * saved channels hold, the font files it holds, those its named styles and
+ * layer comps set, and its printer's tables.
  */
 export function documentAssets(
   photo: Pick<PhotoDocument, 'steps'> &
     Partial<
-      Pick<PhotoDocument, 'area' | 'channels' | 'drawn' | 'library' | 'comps'>
+      Pick<
+        PhotoDocument,
+        'area' | 'channels' | 'drawn' | 'library' | 'comps' | 'layout'
+      >
     >,
 ): string[] {
-  const { library, comps, drawn = [] } = photo;
+  const { library, comps, drawn = [], layout } = photo;
+  const press = layout?.color?.press;
   return [
     ...new Set([
+      ...(press && 'asset' in press ? [press.asset] : []),
       ...stepAssets(photo.steps),
       ...areaAssets(photo.area),
       ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),

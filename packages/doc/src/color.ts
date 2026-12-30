@@ -20,7 +20,7 @@ import { withLayout } from './guides';
 /** What to change: a value sets it, null puts back the default, left out stays. */
 export type ColorChange = {
   cmyk?: Partial<{ [K in keyof CmykSetup]: CmykSetup[K] | null }> | null;
-  /** A printer's own profile (`pressProfileOf`), in place of the Custom CMYK press; null takes it away. */
+  /** A printer's own profile (`pressAsset`), in place of the Custom CMYK press; null takes it away. */
   press?: PressProfile | null;
   intent?: Intent | null;
   blackPoint?: boolean | null;
