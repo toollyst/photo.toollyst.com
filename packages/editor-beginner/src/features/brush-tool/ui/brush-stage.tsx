@@ -1,96 +1,161 @@
 'use client';
 
-import type { Step } from '@photo/doc';
 import {
-  addLayer,
-  BrushHandles,
-  isStepLocked,
-  isStepOn,
-  msg,
+  type Photo,
   type ToolStageProps,
-  translate,
   usePhotoStore,
+  useStageView,
   useT,
 } from '@photo/editor';
-import type { Stroke } from '@photo/engine';
-import { toast } from '@photo/ui/components/toast';
+import { renderEngine, type Stroke } from '@photo/engine';
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
-import { PAINT_LAYER, usePaint } from '../../../shared/model/paint';
+import type { XY } from '../../../shared/lib/drag-on-stage';
+import { followStroke } from '../../../shared/lib/follow-stroke';
+import type { Way } from '../../../shared/lib/hand-stroke';
+import { SteadyHand } from '../../../shared/lib/steady-hand';
+import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
+import { useFrame } from '../../../shared/lib/use-frame';
+import { usePaint } from '../../../shared/model/paint';
+import { pxBrush } from '../../../shared/model/px-brush';
+import { paintLive, strokesPlaced } from '../../../shared/model/strokes';
+import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+import {
+  type Over,
+  overOf,
+  PhotoSurface,
+} from '../../../shared/ui/photo-surface';
+import { allOver, forgetAllOver } from '../model/all-over';
+import { BRUSH, strokeOfWay, useBrushInHand } from '../model/brush';
+import { LivePaint } from '../model/live';
+import { canPaint, putStroke } from '../model/paint';
 
-/** The paint layer selected on a photo now, which the next stroke goes on. */
-function paintOn(photoId: string): Step | undefined {
-  const photo = usePhotoStore.getState().photos[photoId];
-  const { selection } = photo ?? {};
-  if (selection?.kind !== 'step') return undefined;
-  const step = photo.steps.find((each) => each.id === selection.stepId);
-  return step?.toolId === PAINT_LAYER ? step : undefined;
-}
-
-const strokesOf = (step: Step | undefined) =>
-  (step?.values.strokes as Stroke[] | undefined) ?? [];
-
-/** Whether a stroke shows if painted now; when not, why, and what to do. */
-function canPaint(photoId: string): boolean {
-  const photo = usePhotoStore.getState().photos[photoId];
-  const step = paintOn(photoId);
-  if (!photo || !step) return !!photo;
-  const locked = isStepLocked(photo, step);
-  if (!locked && isStepOn(photo, step)) return true;
-  toast.add({
-    type: 'info',
-    title: locked
-      ? translate('This layer is locked')
-      : translate('This layer is hidden'),
-    description: locked
-      ? translate('Unlock it to paint on it.')
-      : translate('Show it to paint on it.'),
-  });
-  return false;
-}
-
-function paint(photoId: string, stroke: Stroke) {
-  const store = usePhotoStore.getState();
-  const colored = { ...stroke, color: usePaint.getState().color, soft: 20 };
-  const step = paintOn(photoId);
-  if (step) {
-    // Onto its strokes as they are now: an agent may have added some.
-    store.editStepProp(
-      photoId,
-      step.id,
-      'layer.strokes',
-      [...strokesOf(step), colored],
-      { separate: true },
-    );
-    return;
-  }
-  const photo = store.photos[photoId];
-  if (!photo) return;
-  addLayer(photo, {
-    toolId: PAINT_LAYER,
-    name: msg('Paint'),
-    values: { strokes: [colored] },
-  });
-}
+/** Where the last stroke on a photo ended, for one that goes on from it. */
+const ends = new Map<string, XY>();
 
 /** Paint, over the photo. */
-export function BrushStage({ photoId, image }: ToolStageProps) {
+export function BrushStage({ photoId }: ToolStageProps) {
+  const photo = usePhotoStore((s) => s.photos[photoId]);
+  return photo ? <Painting photo={photo} /> : null;
+}
+
+function Painting({ photo }: { photo: Photo }) {
   const t = useT();
-  const step = usePhotoStore((s) => {
-    const photo = s.photos[photoId];
-    return photo && paintOn(photoId);
+  const photoId = photo.id;
+  const frame = useFrame(photoId);
+  const short = Math.min(frame.width, frame.height);
+  const view = useStageView((s) => s.views[photoId]);
+  const { brush, erase } = useBrushInHand();
+  const color = usePaint((s) => s.color);
+  const ring = useRef<RingHandle>(null);
+
+  useBrushKeys(BRUSH, short, {
+    turn: () => {},
+    swap: () => useBrushInHand.setState((s) => ({ erase: !s.erase })),
   });
+  useEffect(() => renderEngine.brush.ready(), []);
+  // What the next stroke shows, drawn before it is painted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: of the photo as it is now, as large as it is seen
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const placed = strokesPlaced(photoId);
+      if (!placed) return;
+      const long = Math.max(
+        frame.width * placed.scaleX,
+        frame.height * placed.scaleY,
+      );
+      const way: Way = { points: [{ x: 0, y: 0 }], pressed: null };
+      allOver(photoId, strokeOfWay(way, 1, frame, color), long);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [photo.steps, photo.groups, photo.selection, brush, erase, color, view]);
+  useEffect(() => () => forgetAllOver(photoId), [photoId]);
+  useLayoutEffect(() => () => paintLive(photoId, null), [photoId]);
+
+  const hover = (now: Over | null) =>
+    ring.current?.put(now?.at ?? null, { cross: null });
+
+  const paint = (event: ReactPointerEvent<HTMLElement>) => {
+    const first = overOf(event.currentTarget, frame, event);
+    if (!canPaint(photoId)) return;
+    const px = pxBrush(BRUSH, short);
+    const hand = new SteadyHand(useBrushInHand.getState().steady, first.px);
+    const live = new LivePaint(photoId, frame);
+    const from = first.shift ? ends.get(photoId) : undefined;
+    let made: Stroke | null = null;
+    /** ⇧: from where the last one ended, straight to where this one begins. */
+    const joined = (way: Way): Way =>
+      from
+        ? {
+            points: [from, ...way.points],
+            pressed: way.pressed && [way.pressed[0] ?? 1, ...way.pressed],
+            leans: way.leans && [way.leans[0] ?? { x: 0, y: 0 }, ...way.leans],
+          }
+        : way;
+    const strokeOf = (way: Way) => strokeOfWay(joined(way), px, frame, color);
+    followStroke(event, {
+      photoId,
+      frame,
+      px,
+      scale: first.px,
+      go: (way, at) => {
+        made = strokeOf(hand.follow(way));
+        live.go(made);
+        ring.current?.put(at, { cross: null });
+      },
+      end: (done, way) => {
+        paintLive(photoId, null);
+        if (first.finger) ring.current?.put(null, { cross: null });
+        if (!done || !made || !way) {
+          live.drop();
+          return;
+        }
+        made = strokeOf(hand.follow(way, true));
+        live.go(made);
+        const last = way.points.at(-1);
+        if (last) ends.set(photoId, last);
+        putStroke(photoId, made, live);
+      },
+    });
+  };
+
+  /** Enter, at the keyboard's cross: one dab. */
+  const onEnter = (at: XY) => {
+    if (!canPaint(photoId)) return;
+    const px = pxBrush(BRUSH, short);
+    const live = new LivePaint(photoId, frame);
+    const stroke = strokeOfWay(
+      { points: [at], pressed: null },
+      px,
+      frame,
+      color,
+    );
+    live.go(stroke);
+    ends.set(photoId, at);
+    putStroke(photoId, stroke, live);
+  };
+
   return (
-    <BrushHandles
-      tool="brush"
-      strokes={strokesOf(step)}
-      feather={0}
-      invert={false}
-      tinted={false}
-      image={image}
-      label={t('Brush')}
-      bar={false}
-      onPress={() => canPaint(photoId)}
-      onStroke={(stroke) => paint(photoId, stroke)}
-    />
+    <PhotoSurface
+      photoId={photoId}
+      frame={frame}
+      view={view}
+      onPress={paint}
+      onHover={hover}
+      onEnter={onEnter}
+      words={{
+        label: t('Paint on the photo'),
+        about: t(
+          'Enter puts a cross on the photo and paints with it. The arrow keys move it.',
+        ),
+      }}
+    >
+      <BrushRing ref={ring} tool={BRUSH} frame={frame} back={erase} />
+    </PhotoSurface>
   );
 }

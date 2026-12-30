@@ -19,6 +19,8 @@ export type Moved = Where & {
   trail: XY[];
   /** How hard a pen pressed at each of those, 0–1; null for a mouse or a finger. */
   pressed?: number[] | null;
+  /** Which way and how far (0 upright, 1 flat) it leaned there; null as well. */
+  leans?: XY[] | null;
   /** Gone far enough to be a drag. */
   dragged: boolean;
   /** Space is held: what is drawn moves with the hand. */
@@ -29,6 +31,14 @@ export const keysOf = (event: {
   shiftKey: boolean;
   altKey: boolean;
 }): Held => ({ shift: event.shiftKey, alt: event.altKey });
+
+/** Which way a pen leans on the photo, and how far: 0 upright, 1 flat. */
+export function leanOf(event: PointerEvent | React.PointerEvent): XY {
+  const { altitudeAngle, azimuthAngle } = event as PointerEvent;
+  if (!Number.isFinite(altitudeAngle)) return { x: 0, y: 0 };
+  const lean = 1 - altitudeAngle / (Math.PI / 2);
+  return { x: lean * Math.cos(azimuthAngle), y: lean * Math.sin(azimuthAngle) };
+}
 
 /** The pixel of a picture `frame` big, shown in `box`, under a point of the screen. */
 export const pixelAt = (box: DOMRect, frame: Size, { x, y }: XY): XY => ({
@@ -77,6 +87,7 @@ export function dragOnStage(
   const pen = event.pointerType === 'pen';
   /** The last it was pressed: let go of, a pen says none. */
   let pressure = event.pressure || 1;
+  let lean = leanOf(event);
   const picture = pictureUnder(event.currentTarget);
   const stage = event.currentTarget.closest('[data-stage]');
   const press = { x: event.clientX, y: event.clientY };
@@ -91,12 +102,14 @@ export function dragOnStage(
   const tell = (
     places: readonly XY[] = [client],
     presses: readonly number[] = places.map(() => pressure),
+    leaned: readonly XY[] = places.map(() => lean),
   ) => {
     box = picture.getBoundingClientRect();
     const trail = places.map((place) => pixelAt(box, frame, place));
     const at = pixelAt(box, frame, client);
     const pressed = pen ? [...presses] : null;
-    move({ at, trail, pressed, keys, client, dragged, space });
+    const leans = pen ? [...leaned] : null;
+    move({ at, trail, pressed, leans, keys, client, dragged, space });
   };
 
   const onPointer = (e: PointerEvent) => {
@@ -116,6 +129,10 @@ export function dragOnStage(
       all.map((c) => {
         pressure = c.pressure || pressure;
         return pressure;
+      }),
+      all.map((c) => {
+        if (pen) lean = leanOf(c);
+        return lean;
       }),
     );
   };

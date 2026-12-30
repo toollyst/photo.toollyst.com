@@ -219,7 +219,10 @@ export function BeginnerStage({
               image={stage.image}
               size={frame}
               away={away}
-              painting={tool?.group === 'retouch'}
+              painting={
+                tool?.group === 'retouch' ||
+                (tool?.kind === 'held' && !!tool.paints)
+              }
               plain={spots}
             />
             {still || away ? null : <MadeOver photo={photo} />}

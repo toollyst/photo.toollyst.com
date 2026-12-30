@@ -18,7 +18,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { coverStyle, useCover } from '../../../shared/model/mask-cover';
-import { useStrokes } from '../../../shared/model/strokes';
+import { placeStrokes, useStrokes } from '../../../shared/model/strokes';
 import { placedView, styleOf } from '../lib/over-place';
 
 /** How strong the tint of a stroke is, and of its margin. */
@@ -103,6 +103,29 @@ export function StrokesOver({
   const cover = useCover((s) => s.color);
   const { width, height } = size;
 
+  /** Where the photo is now. */
+  const placed = () => {
+    const box = canvas.current?.parentElement;
+    const stage = box?.closest('[data-stage]');
+    if (!box || !stage) return null;
+    const { left, top } = stage.getBoundingClientRect();
+    return placedView(
+      {
+        picture: box.getBoundingClientRect(),
+        stage: {
+          left,
+          top,
+          width: stage.clientWidth,
+          height: stage.clientHeight,
+        },
+        ratio,
+      },
+      { width, height },
+    );
+  };
+  useLayoutEffect(() =>
+    placeStrokes(photo.id, () => (away ? null : (placed()?.edge ?? null))),
+  );
   const draw = useRef(() => {});
   // biome-ignore lint/correctness/useExhaustiveDependencies: where the photo is, too
   useLayoutEffect(() => {
@@ -110,34 +133,20 @@ export function StrokesOver({
       const element = canvas.current;
       const box = element?.parentElement;
       if (!element || !box) return;
-      const stage = box.closest('[data-stage]');
-      if (!some || away || !stage) {
+      if (!some || away) {
         screen.current?.clear();
         return;
       }
-      const { left, top } = stage.getBoundingClientRect();
-      const placed = placedView(
-        {
-          picture: box.getBoundingClientRect(),
-          stage: {
-            left,
-            top,
-            width: stage.clientWidth,
-            height: stage.clientHeight,
-          },
-          ratio,
-        },
-        { width, height },
-      );
-      if (!placed) return;
-      Object.assign(element.style, styleOf(placed.place));
+      const on = placed();
+      if (!on) return;
+      Object.assign(element.style, styleOf(on.place));
       const { color } = getComputedStyle(box);
       const tint = (share: number) =>
         `color-mix(in srgb, ${color} ${share}%, transparent)`;
       screen.current ??= new OnScreen(element);
       try {
         screen.current.draw({
-          view: placed.edge,
+          view: on.edge,
           size: { width, height },
           base: plain ? null : base,
           laid: plain ? laid.filter((each) => !('boxes' in each)) : laid,

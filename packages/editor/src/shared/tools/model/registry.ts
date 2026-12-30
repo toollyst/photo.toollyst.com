@@ -67,6 +67,8 @@ export type HeldTool = ToolBase & {
    * photo that layer is put on, as developed, nothing cut off yet.
    */
   frames?: string;
+  /** What it paints is worked out from the picture the stage shows, there for its first stroke. */
+  paints?: true;
   /** What it draws and does over the photo, its pointer with it. */
   Stage?: ComponentType<ToolStageProps>;
   onTake?: (photoId: string) => void;

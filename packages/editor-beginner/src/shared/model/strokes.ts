@@ -5,7 +5,11 @@ import {
   usePhotoStore,
   useShownPixels,
 } from '@photo/editor';
-import type { BoxesOnScreen, StrokeOnScreen } from '@photo/engine';
+import type {
+  BoxesOnScreen,
+  SceneOnScreen,
+  StrokeOnScreen,
+} from '@photo/engine';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 
@@ -42,6 +46,22 @@ const change = (photoId: string, how: (now: Painted) => Partial<Painted>) =>
       !next.laid.length && !next.coming.length && !next.live && !next.bent;
     return { [photoId]: none ? undefined : next };
   });
+
+/** Tells where a photo is on the screen now, as what is painted on it is placed; by photo. */
+const places = new Map<string, () => PaintedView | null>();
+export type PaintedView = SceneOnScreen['view'];
+
+/** The stage says where its photo is. */
+export function placeStrokes(photoId: string, where: () => PaintedView | null) {
+  places.set(photoId, where);
+  return () => {
+    if (places.get(photoId) === where) places.delete(photoId);
+  };
+}
+
+/** Where a photo is on the stage now; null when it isn't. */
+export const strokesPlaced = (photoId: string) =>
+  places.get(photoId)?.() ?? null;
 
 /** The stroke under the hand; null once it is let go of. */
 export const paintLive = (photoId: string, live: StrokeOnScreen | null) =>

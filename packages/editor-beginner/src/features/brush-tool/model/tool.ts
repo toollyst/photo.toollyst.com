@@ -16,6 +16,7 @@ export const brushTool: HeldTool = {
   icon: BrushIcon,
   keys: ['b'],
   on: 'selected',
+  paints: true,
   Options: BrushOptions,
   Row: BrushRow,
   Stage: BrushStage,

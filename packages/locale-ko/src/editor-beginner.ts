@@ -2063,4 +2063,9 @@ export const editorBeginner: Messages = {
   'Other amounts': '다시 섞기',
   'Place and size': '자리와 크기',
   'Point the numbers are of': '숫자의 기준점',
+  Eraser: '지우개',
+  'Steady hand': '손떨림 보정',
+  'No paint to take away': '지울 칠이 없습니다',
+  'Pick a layer of paint first. This takes away what is painted on it.':
+    '칠한 레이어를 먼저 고르세요. 거기에 칠한 것을 지웁니다.',
 };

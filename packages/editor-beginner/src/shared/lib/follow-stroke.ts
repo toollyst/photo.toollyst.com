@@ -40,9 +40,10 @@ export function followStroke(
   const way: Way = {
     points: [],
     pressed: event.pointerType === 'pen' ? [] : null,
+    leans: event.pointerType === 'pen' ? [] : null,
   };
   /** Where it went before it was a drag. */
-  let before: Pick<Moved, 'trail' | 'pressed'> = { trail: [] };
+  let before: Pick<Moved, 'trail' | 'pressed' | 'leans'> = { trail: [] };
   return dragOnStage(event, {
     photoId,
     frame,
@@ -53,13 +54,15 @@ export function followStroke(
         ...(before.pressed ?? []),
         ...moved.pressed,
       ];
+      const leans = moved.leans && [...(before.leans ?? []), ...moved.leans];
       if (marked && !dragged) {
-        before = { trail, pressed };
+        before = { trail, pressed, leans };
         return;
       }
       before = { trail: [] };
       const gap = way.points.length ? GAP * scale : 0;
-      if (!goOn(way, trail.length ? trail : [at], pressed ?? null, gap)) return;
+      const next = trail.length ? trail : [at];
+      if (!goOn(way, next, pressed ?? null, gap, leans)) return;
       go(way, at, moved.keys);
       if (!finger) return;
       const r = px / 2;

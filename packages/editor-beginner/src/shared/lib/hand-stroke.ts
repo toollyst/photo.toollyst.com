@@ -8,8 +8,12 @@ export type Brushing = { soft: number; cover: number; flow: number };
 /** To where a pixel of the largest photo is told in a hundredth. */
 const share = (value: number) => Math.round(value * 1e7) / 1e7;
 
-/** A hand's way over the photo, in its pixels, and how hard a pen pressed on it. */
-export type Way = { points: XY[]; pressed: number[] | null };
+/** A hand's way over the photo, in its pixels, how hard a pen pressed on it, and which way that leaned. */
+export type Way = {
+  points: XY[];
+  pressed: number[] | null;
+  leans?: XY[] | null;
+};
 
 /** What of a pen's pressure a brush takes. */
 export type Pen = { size: boolean; cover: boolean };
@@ -52,6 +56,7 @@ export function goOn(
   next: readonly XY[],
   pressed: readonly number[] | null,
   gap: number,
+  leans?: readonly XY[] | null,
 ): boolean {
   let added = false;
   next.forEach((point, i) => {
@@ -59,6 +64,7 @@ export function goOn(
     if (last && Math.hypot(point.x - last.x, point.y - last.y) < gap) return;
     way.points.push(point);
     way.pressed?.push(pressed?.[i] ?? 1);
+    way.leans?.push(leans?.[i] ?? { x: 0, y: 0 });
     added = true;
   });
   return added;
