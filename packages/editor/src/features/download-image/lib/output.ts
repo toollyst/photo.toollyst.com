@@ -28,8 +28,6 @@ import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
 import { cmykFile, cmykPdfFile } from './cmyk';
-import { compFiles } from './comps';
-import { dataSetFiles } from './data-sets';
 import { withInfo } from './file-info';
 import { psdFile } from './psd';
 import {
@@ -42,6 +40,7 @@ import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
 import { timelineFile } from './timeline';
+import { versionFiles } from './versions';
 
 /** A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; the file as it was otherwise. */
 async function withResolution(blob: Blob, ppi: number | undefined) {
@@ -308,8 +307,8 @@ async function madeFile(
     const smaller = format === 'pdfx' ? pdfxSmallerOf(photoId) : undefined;
     return smaller ? { ...file, smaller } : file;
   }
-  if (format === 'comps') return compFiles(photoId);
-  if (format === 'sets') return dataSetFiles(photoId);
+  if (format === 'comps') return versionFiles(photoId, 'comp');
+  if (format === 'sets') return versionFiles(photoId, 'row');
   if (format === 'slices') return sliceFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId, bits);

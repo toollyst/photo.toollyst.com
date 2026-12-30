@@ -248,6 +248,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'feather-area': 'selection',
   'transform-selection': 'selection',
   'invert-area': 'selection',
+  'save-selection': 'channels',
+  'saved-selections': 'channels',
   'crop-to-selection': 'selection',
   'history-brush': 'snapshots',
   'visualize-spots': 'spots',

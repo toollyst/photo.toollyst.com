@@ -1,7 +1,7 @@
 import type { ExportSettings } from '@photo/doc';
 import type { SaveFolder } from '@photo/platform';
 
-import { usePhotoStore } from '../../../entities/photo';
+import { usePhotoStore, versionNamed } from '../../../entities/photo';
 import { useWorksStore } from '../../../entities/work';
 import {
   type ExportEntry,
@@ -62,6 +62,7 @@ export const folderName = (name: string) =>
 /** What a photo is called, open or not. */
 export const nameOf = (id: string) =>
   usePhotoStore.getState().photos[id]?.name ??
+  versionNamed(id)?.name ??
   useWorksStore.getState().works?.find((work) => work.id === id)?.name ??
   '';
 

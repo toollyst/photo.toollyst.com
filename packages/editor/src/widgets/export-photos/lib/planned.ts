@@ -4,7 +4,7 @@ import {
   exportFileName,
 } from '@photo/doc';
 
-import { usePhotoStore } from '../../../entities/photo';
+import { usePhotoStore, versionNamed } from '../../../entities/photo';
 import { useWorksStore } from '../../../entities/work';
 import { today, unique } from '../../../features/download-image';
 import { stripExtension } from '../../../shared/lib/format';
@@ -44,9 +44,11 @@ export function plannedNames(
   // One PDF is called by the first of them.
   const named = format === 'pdf' ? ids.slice(0, 1) : ids;
   return named.flatMap((id, index) => {
-    const work = works?.find((each) => each.id === id);
-    const photo = photos[id];
-    const name = photo?.name ?? work?.name;
+    const version = versionNamed(id);
+    const own = version?.photo.id ?? id;
+    const work = works?.find((each) => each.id === own);
+    const photo = photos[own];
+    const name = version?.name ?? photo?.name ?? work?.name;
     if (name === undefined) return [];
     const base = exportFileName(
       naming,

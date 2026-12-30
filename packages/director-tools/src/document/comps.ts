@@ -24,7 +24,7 @@ export function compTools(deps: Editing): Tool[] {
       name: 'comps',
       title: 'Layer comps',
       description:
-        'Layer comps: how the layers are shown, placed and look (opacity, blend, style), kept by name. "save" one of now; "apply" `id` brings back what it uses; "update" `id` from now; "change" its name, comment or uses; "remove". Returns `id` on "save".',
+        'Layer comps: how the layers are shown, placed and look (colors, settings, effects; not words or pictures), kept by name. "save" one of now; "apply" `id` brings back what it uses; "update" `id` from now; "change" its name, comment or uses; "remove". Returns `id` on "save".',
       scope: 'propose',
       readOnly: false,
       input: z.object({

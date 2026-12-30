@@ -32,6 +32,7 @@ export {
 } from './entities/lut';
 // The photos: what is open, each photo's document and its results.
 export {
+  addSheetFiles,
   areaBytes,
   assetBlob,
   autoSync,
@@ -42,6 +43,7 @@ export {
   type CameraData,
   canBake,
   commitFlow,
+  compDocument,
   cropGroundOf,
   drawnFirst,
   duplicatePhoto,
@@ -72,6 +74,7 @@ export {
   openedSmallerOf,
   openFont,
   openProject,
+  openSheetPictures,
   originalSize,
   ownPictureOf,
   type Photo,
@@ -94,11 +97,13 @@ export {
   renderDocument,
   renderSteps,
   retryNotDrawn,
+  rowDocument,
   rowThumbs,
   rowThumbUrl,
   type Selection,
   type StepPlace,
   setAutoSync,
+  sheetPicture,
   stepIsOf,
   stepMade,
   stepPictureSoon,
@@ -111,8 +116,11 @@ export {
   useOriginalSize,
   useOwnPicture,
   usePhotoStore,
+  useSheetFiles,
   useStepPicture,
   useStepPictureNow,
+  type Version,
+  versionId,
   wholePhoto,
   zoneSpans,
 } from './entities/photo';
@@ -474,6 +482,7 @@ export {
   canvasLayout,
   canvasProblem,
   isPdfFile,
+  isPhotoFile,
   isPsdFile,
   MAX_CANVAS_SIDE,
   newCanvas,
@@ -493,6 +502,7 @@ export {
   type PsdOpened,
   pickPhotoFiles,
   pickPhotoFolder,
+  pictureOfFile,
   putSvgOnPhoto,
   svgAssets,
   useNewCanvasStore,
@@ -761,6 +771,9 @@ export {
   isTypingTarget,
 } from './shared/lib/keyboard';
 export { holdingLeave } from './shared/lib/leave-holds';
+// The panels still inside this package. Each leaves for a package of its own
+// (packages/editor-*), and its line here goes with it.
+export { pickFiles } from './shared/lib/pick-files';
 export { onSettle, settled } from './shared/lib/settling';
 export { cn } from './shared/lib/utils';
 export { isVideoFile } from './shared/lib/video-frames';
@@ -843,6 +856,7 @@ export {
 } from './shared/ui/color-picker';
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
+export { SplitDialog } from './shared/ui/split-dialog';
 // Photos made into files with settings.
 export {
   askExport,
@@ -934,6 +948,3 @@ export {
   useRedrawn,
   useTogether,
 } from './widgets/put-on-photos';
-
-// The panels still inside this package. Each leaves for a package of its own
-// (packages/editor-*), and its line here goes with it.

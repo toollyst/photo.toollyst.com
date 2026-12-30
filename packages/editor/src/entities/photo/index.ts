@@ -142,6 +142,15 @@ export {
   useRenderedDocument,
 } from './lib/use-rendered-document';
 export {
+  compDocument,
+  rowDocument,
+  type Version,
+  versionId,
+  versionIn,
+  versionNamed,
+  versionOf,
+} from './lib/versions';
+export {
   answersForSnapshot,
   answersKnown,
   answersOf,
@@ -204,6 +213,13 @@ export {
   rowThumbs,
   rowThumbUrl,
 } from './model/selectors';
+export {
+  addSheetFiles,
+  openSheetPictures,
+  type SheetFile,
+  sheetPicture,
+  useSheetFiles,
+} from './model/sheet-pictures';
 export {
   forgetPart,
   type ShownPart,

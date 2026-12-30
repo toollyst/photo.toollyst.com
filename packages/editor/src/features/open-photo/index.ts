@@ -45,6 +45,7 @@ export {
   closedPhoto,
   openWork,
   openWorks,
+  pictureOf as pictureOfFile,
   readLinkedAsset,
   showPhoto,
   startOpeningUnseen,

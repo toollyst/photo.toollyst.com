@@ -1,4 +1,3 @@
-export { dataSetPicture } from './lib/data-sets';
 export { downloadAllPhotos } from './lib/download-all';
 export {
   downloadPhotos,
@@ -31,6 +30,7 @@ export {
   sliceFiles,
 } from './lib/slices';
 export { downloadSwatches } from './lib/swatches';
+export { dataSetPicture } from './lib/versions';
 export {
   downloadGallery,
   galleryFiles,

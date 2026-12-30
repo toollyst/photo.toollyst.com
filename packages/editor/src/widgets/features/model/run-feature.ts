@@ -285,17 +285,21 @@ import {
   clipLayers,
   copySelection,
   cropToSelection,
+  deleteChannel,
   deselect,
   eraseSelected,
   featherSelection,
   fillSelection,
   focusByHand,
   invertByHand,
+  loadSelection,
   magneticLasso,
   maskFromSelection,
   measureSelection,
   releaseClips,
+  renameChannel,
   retouchSelection,
+  saveSelection,
   selectArea,
   selectEverything,
   strokeSelection,
@@ -900,6 +904,12 @@ export type FeatureInputs = {
   'feather-area': { feather: number };
   /** Moved, scaled, turned or slanted, in the picture's pixels. */
   'transform-selection': AreaTransform;
+  'save-selection': { name?: string } | undefined;
+  /** One that is kept, selected (`change`: added to what is, taken from it, crossed with it), renamed or taken away. */
+  'saved-selections':
+    | { load: string; change?: AreaChange }
+    | { rename: string; name: string }
+    | { delete: string };
   'invert-area': undefined;
   'crop-to-selection': undefined;
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
@@ -1516,7 +1526,9 @@ const RUNNERS: Runners = {
         });
       }
       if ('apply' in input) {
-        return applyDataSet(now, input.apply, dataSetPicture);
+        return applyDataSet(now, input.apply, (word) =>
+          dataSetPicture(photo.id, word),
+        );
       }
       return removeDataSet(now, input.remove);
     }),
@@ -1744,6 +1756,13 @@ const RUNNERS: Runners = {
     featherSelection(photo.id, feather),
   'transform-selection': ({ photo }, transform) =>
     transformSelection(photo.id, transform),
+  'save-selection': ({ photo }, input) => saveSelection(photo.id, input),
+  'saved-selections': ({ photo }, input) =>
+    'load' in input
+      ? loadSelection(photo.id, input.load, input.change)
+      : 'rename' in input
+        ? renameChannel(photo.id, input.rename, input.name)
+        : deleteChannel(photo.id, input.delete),
   'invert-area': ({ photo }) => invertByHand(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),

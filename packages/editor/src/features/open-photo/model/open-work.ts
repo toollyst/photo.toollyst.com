@@ -175,7 +175,7 @@ function converted({
  * The picture to open: a project file's photo (or the other photo in it
  * `inProject` names), a HEIC photo as JPEG, a deep HEIC or AVIF at its depth.
  */
-async function pictureOf(file: File, inProject?: string): Promise<Blob> {
+export async function pictureOf(file: File, inProject?: string): Promise<Blob> {
   if (isProjectFile(file)) {
     const project = await unpackProject(file, await roomForFiles());
     if (!inProject) return project.source.blob;
