@@ -208,6 +208,15 @@ describe('the models on this device', () => {
     expect(await modelHere('tests')).toBe(true);
   });
 
+  it('sees what another window of the app brought', async () => {
+    expect(await modelHere('tests')).toBe(false);
+    await downloadModel('tests');
+    // As this window remembers it, from before the other's download.
+    useModelsHere.setState({ tests: { here: false } } as never);
+    expect(await modelHere('tests')).toBe(true);
+    expect(useModelsHere.getState().tests?.here).toBe(true);
+  });
+
   it('says that what came could not be kept, and a layer still runs with it', async () => {
     full = true;
     await expect(downloadModel('tests')).rejects.toBeInstanceOf(

@@ -216,15 +216,19 @@ async function modelHereOf(
   return { model: current, here: false };
 }
 
-/** Whether an item runs here without a download: asked of the device once. */
+/**
+ * Whether an item runs here without a download. One that is here is asked of
+ * the device once; one that isn't, each time: another window of the app may
+ * have brought it.
+ */
 export async function modelHere(id: string): Promise<boolean> {
   const known = useModelsHere.getState()[id];
-  if (known) return known.here;
+  if (known?.here) return true;
   const can = await deviceAbilities();
   const item = itemOf(id);
   const { here } = await modelHereOf(item, can);
   // What came or went meanwhile knows better.
-  if (!useModelsHere.getState()[id]) {
+  if (useModelsHere.getState()[id] === known && (here || !known)) {
     noteHere(id, here, currentModel(item, can));
   }
   return useModelsHere.getState()[id]?.here ?? here;
