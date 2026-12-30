@@ -117,6 +117,8 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'line-shapes',
       'text',
       'dimension',
+      'measure',
+      'count',
       'test',
       'select-rect',
       'select-ellipse',

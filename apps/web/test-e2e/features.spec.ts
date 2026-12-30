@@ -75,6 +75,9 @@ test('lists what works on what is selected, and what else that could be', async 
     'saved-selections',
     'canvas-size',
     'add-artboard',
+    'guides',
+    'grid',
+    'document-settings',
     'stamp',
     'trace',
     'layer-comps',
@@ -187,6 +190,7 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
     'save-selection',
     'invert-area',
     'deselect',
+    'record-measurements',
   ]);
 
   // An agent's is a target the same way.
@@ -226,6 +230,7 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
     'save-selection',
     'invert-area',
     'deselect',
+    'record-measurements',
   ]);
   await page.keyboard.press('Escape');
   await onThePhoto(page, 0.95, 0.95);
