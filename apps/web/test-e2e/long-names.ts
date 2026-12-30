@@ -53,6 +53,8 @@ const wrappedNames = (page: Page) =>
         const tops = new Set<number>();
         const walker = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          // Said to who doesn't see it, on no line.
+          if (node.parentElement?.closest('.sr-only')) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) {

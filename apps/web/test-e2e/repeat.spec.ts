@@ -73,7 +73,7 @@ test('a grid: the next copy pulled, every one goes as far, in one undo', async (
   expect((await repeat(page)).gapY).toBe(2);
   expect(await undos(page)).toBe(before + 1);
   // One column and one row: nothing to pull.
-  await expect(page.locator('[data-grip]')).toHaveCount(2);
+  await expect(ui(page).stage.locator('[data-grip]')).toHaveCount(2);
   await undo(page);
   await expect.poll(async () => (await repeat(page)).gapX ?? 2).toBe(2);
 });

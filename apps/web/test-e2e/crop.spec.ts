@@ -441,8 +441,10 @@ test('it is leveled by its own horizon, by a line drawn, or by the ruler, one un
   expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.3);
   // Leveled already: the same again.
   await button(page, 'Auto level').click();
-  await expect(page.getByText('The photo is level already')).toBeVisible();
-  await page.getByRole('button', { name: 'Close toast' }).click();
+  const said = page.getByText('The photo is level already');
+  await expect(said).toBeVisible();
+  // It goes by itself, off what it stands over.
+  await expect(said).toBeHidden({ timeout: 15_000 });
   await undoOnce(page);
   await expect.poll(() => canvas(page)).toEqual([]);
 
