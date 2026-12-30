@@ -1,6 +1,7 @@
 'use client';
 
 import type { SwatchEntry } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 import { useEffect } from 'react';
 
 import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
@@ -9,10 +10,12 @@ import {
   startKeepingPictures,
 } from '../../../features/area-selection';
 import { downloadSvg } from '../../../features/download-image';
+import { openLibraryFile } from '../../../features/libraries';
 import { startMoveNotices } from '../../../features/move-notice';
 import {
   FileDropArea,
   handleBrushFiles,
+  handleLibraryFiles,
   handleLutFiles,
   handleManyPhotos,
   handleSwatchFiles,
@@ -33,8 +36,9 @@ import {
   startWorksFollowing,
   startWorksOver,
 } from '../../../features/works';
-import { useT } from '../../../shared/i18n';
+import { translate, useT } from '../../../shared/i18n';
 import { startKeymap } from '../../../shared/keymap';
+import { shortenMiddle } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
@@ -54,6 +58,34 @@ import { startStudioPaths } from '../model/navigation';
 function putSwatches(swatches: SwatchEntry[]): number {
   const { activeId } = usePhotoStore.getState();
   return activeId ? (importSwatches(activeId, swatches)?.length ?? 0) : 0;
+}
+
+/** Library files brought into the library here, said how many of what they hold are new. */
+async function openLibraries(files: File[]) {
+  for (const file of files) {
+    try {
+      const count = await openLibraryFile(file);
+      toast.add({
+        type: 'success',
+        title: count
+          ? count === 1
+            ? translate('1 item came into the library')
+            : translate('{count} items came into the library', { count })
+          : translate('The library has all of it already'),
+        description: count
+          ? translate('Add has them, under Library.')
+          : undefined,
+      });
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        title: translate('Couldn’t read {name}', {
+          name: shortenMiddle(file.name),
+        }),
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  }
 }
 
 /**
@@ -86,6 +118,8 @@ export function StudioShell({
   // A folder dropped, or a great many photos: looked over, then brought in.
   useEffect(() => handleManyPhotos(askToImport), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);
+  // A library's file: what it holds, into the one here.
+  useEffect(() => handleLibraryFiles(openLibraries), []);
   // Photos the system hands over (the desktop app's File › Open and Finder,
   // the installed web app's "Open with") open like dropped ones.
   useEffect(() => opened().listen((files) => void openPhotoFiles(files)), []);

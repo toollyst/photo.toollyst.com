@@ -56,6 +56,7 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.cube': '',
   '.icc': '',
   '.icm': '',
+  '.toollyst-library': '',
   '.ase': '',
   '.aco': '',
   // Videos, a clip on a layer.

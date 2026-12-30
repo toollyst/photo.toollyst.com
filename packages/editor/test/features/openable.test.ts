@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const { isPdfFile, isPsdFile } = await import('../../src/features/open-photo');
 const { isFontFile } = await import('../../src/entities/photo');
-const { isPhotoFile, isPressFile, isSwatchFile } = await import(
+const { isLibraryFile, isPhotoFile, isPressFile, isSwatchFile } = await import(
   '../../src/features/open-photo/model/open-photos'
 );
 const { isSvgFile } = await import(
@@ -27,6 +27,7 @@ const routed = (file: File) =>
     isPsdFile,
     isPdfFile,
     isLutFile,
+    isLibraryFile,
     isPressFile,
     isSwatchFile,
     isVideoFile,

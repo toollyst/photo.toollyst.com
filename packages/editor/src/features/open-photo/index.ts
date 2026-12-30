@@ -19,6 +19,7 @@ export { openFontFiles } from './model/open-font';
 export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
   handleBrushFiles,
+  handleLibraryFiles,
   handleLutFiles,
   handleManyPhotos,
   handlePressFiles,

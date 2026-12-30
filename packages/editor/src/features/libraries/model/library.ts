@@ -1,24 +1,25 @@
 import {
-  type DocumentLibrary,
   type FontFile,
   LIBRARY_KINDS,
   type LibraryEntry,
   type LibraryFiles,
   type LibraryKind,
-  libraryAssets,
   libraryEntries,
   libraryPart,
+  mergeLibrary,
   readLibrary,
+  type SharedItems,
   saveToLibrary,
   takeFromLibrary,
 } from '@photo/doc';
+import { create } from 'zustand';
 
 import { assetBlob, usePhotoStore } from '../../../entities/photo';
 import { files } from '../../../shared/platform';
 
 /*
- * Libraries, as Illustrator's and Photoshop's: swatches, text and graphic
- * styles, brushes and custom shapes kept on this device, apart from any
+ * Libraries, as Illustrator's and Photoshop's: layers whole, swatches,
+ * text and graphic styles, brushes and custom shapes kept on this device, apart from any
  * photo, to save from one and use in another. Using one copies it into the
  * photo with the files its styles name (a pattern's picture, a font file),
  * so a photo never depends on the library (or this device).
@@ -51,7 +52,18 @@ type KeptFile = { type: string; font?: Omit<FontFile, 'id'> };
 type Index = { items: LibraryEntry[]; files: Record<string, KeptFile> };
 
 /** Items whole, with the files their styles name. */
-export type LibraryItems = LibraryFiles & { items: DocumentLibrary };
+export type LibraryItems = LibraryFiles & { items: SharedItems };
+
+/** How items go in: over the one by an id, or as a library's own file brings them (`mergeLibrary`). */
+export type KeepHow = { over?: string; merge?: true };
+
+/** What there is, each in short, in the order kept; null until it is read (`readSharedLibrary`). */
+export const useSharedLibrary = create<{
+  entries: readonly LibraryEntry[] | null;
+}>(() => ({ entries: null }));
+
+const say = (entries: readonly LibraryEntry[]) =>
+  useSharedLibrary.setState({ entries });
 
 const reason = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -60,7 +72,10 @@ const text = (value: unknown): value is string => typeof value === 'string';
 
 const entryOf = (value: unknown): LibraryEntry | null => {
   if (!value || typeof value !== 'object') return null;
-  const { id, kind, name, color, assets } = value as Record<string, unknown>;
+  const { id, kind, name, color, assets, mark, picture } = value as Record<
+    string,
+    unknown
+  >;
   if (!text(id) || !ID.test(id) || !text(name)) return null;
   if (!LIBRARY_KINDS.includes(kind as LibraryKind)) return null;
   const named = Array.isArray(assets)
@@ -72,6 +87,8 @@ const entryOf = (value: unknown): LibraryEntry | null => {
     name,
     ...(text(color) ? { color } : {}),
     ...(named.length ? { assets: named } : {}),
+    ...(text(mark) ? { mark } : {}),
+    ...(text(picture) && named.includes(picture) ? { picture } : {}),
   };
 };
 
@@ -146,6 +163,22 @@ export async function sharedLibrary(): Promise<LibraryEntry[]> {
   return (await readIndex()).items;
 }
 
+/** Reads it for the screens (`useSharedLibrary`); every change says itself after. */
+export const readSharedLibrary = () =>
+  inTurn(async () => say((await readIndex()).items));
+
+/** A kept file's bytes, there still once the library lets the file go. */
+const ofItsOwn = async (file: Blob, type: string) =>
+  new Blob([await file.arrayBuffer()], { type });
+
+/** A file the library keeps, by its asset; null when it is not there. */
+export async function sharedLibraryFile(id: string): Promise<Blob | null> {
+  if (!ID.test(id)) return null;
+  const { files: kept } = await readIndex();
+  const file = kept[id] && (await files().read(assetPath(id)));
+  return file ? ofItsOwn(file, kept[id].type) : null;
+}
+
 /**
  * Items of the library (these ids; all when null) whole, with the files
  * their styles name; one that doesn't read is left out.
@@ -170,29 +203,30 @@ export async function sharedLibraryItems(
     const kept = index.files[id];
     const file = kept && (await files().read(assetPath(id)));
     if (!kept || !file) continue;
-    assets[id] = new Blob([file], { type: kept.type });
+    assets[id] = await ofItsOwn(file, kept.type);
     if (kept.font) fonts.push({ id, ...kept.font });
   }
-  return { items: lists as DocumentLibrary, assets, fonts };
+  return { items: lists as SharedItems, assets, fonts };
 }
 
 /**
  * Items kept in the library with the files their styles name (read from
  * the photos' assets; `fonts` says what the font files among them are):
- * one by a name it has takes its place. Their ids in the library; null
- * when nothing changes. Throws, saying why, when it can't keep them all,
- * and keeps none of them.
+ * one by a name it has takes its place, unless `how` says another way. Their ids in the library; null when nothing changes. Throws,
+ * saying why, when it can't keep them all, and keeps none of them.
  */
 export function keepInSharedLibrary(
-  items: DocumentLibrary,
+  items: SharedItems,
   fonts: readonly FontFile[] = [],
+  { over, merge }: KeepHow = {},
 ): Promise<string[] | null> {
   const failed = (why: string) =>
     new Error(`Couldn’t save to the library: ${why}`);
   return inTurn(async () => {
     const index = await readIndex();
     const fresh: [string, Blob][] = [];
-    for (const id of libraryAssets(items)) {
+    const named = libraryEntries(items).flatMap(({ assets = [] }) => assets);
+    for (const id of new Set(named)) {
       if (index.files[id]) continue;
       const blob = ID.test(id) ? assetBlob(id) : null;
       if (!blob) {
@@ -204,14 +238,21 @@ export function keepInSharedLibrary(
     }
 
     // Those by a name it has, read to compare and to keep their ids.
+    const coming = libraryEntries(items);
     const names = new Set(
-      libraryEntries(items).map((entry) => `${entry.kind}\n${entry.name}`),
+      coming.map((entry) => `${entry.kind}\n${entry.name}`),
     );
+    const kinds = new Set(coming.map(({ kind }) => kind));
     const broken = new Set<string>();
     const had: Partial<Record<LibraryKind, unknown[]>> = {};
     const wasText = new Map<string, string>();
     for (const entry of index.items) {
-      if (!names.has(`${entry.kind}\n${entry.name}`)) continue;
+      const wanted = over
+        ? entry.id === over
+        : merge
+          ? kinds.has(entry.kind)
+          : names.has(`${entry.kind}\n${entry.name}`);
+      if (!wanted) continue;
       const item = await readItem(entry);
       if (!item) {
         broken.add(entry.id);
@@ -220,7 +261,11 @@ export function keepInSharedLibrary(
       had[entry.kind] = [...(had[entry.kind] ?? []), item];
       wasText.set(entry.id, JSON.stringify(item));
     }
-    const saved = saveToLibrary(had as DocumentLibrary, items);
+    // The one it was to take the place of is gone: it is a new one.
+    const place = over && wasText.has(over) ? over : null;
+    const saved = merge
+      ? mergeLibrary(had as SharedItems, items)
+      : saveToLibrary(had as SharedItems, items, place);
     if (!saved) return null;
 
     // New ones and those it changed: what is written.
@@ -282,6 +327,7 @@ export function keepInSharedLibrary(
       throw failed(reason(error));
     }
     await letGo(index.files, next.files);
+    say(next.items);
     return saved.ids;
   });
 }
@@ -328,6 +374,7 @@ export function removeFromSharedLibrary(
         .remove(itemPath(id))
         .catch(() => {});
     await letGo(index.files, next.files);
+    say(next.items);
     return true;
   });
 }

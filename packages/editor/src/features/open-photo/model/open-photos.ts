@@ -76,6 +76,23 @@ export function handlePressFiles(handler: (file: File) => unknown) {
   };
 }
 
+let libraryHandler: ((files: File[]) => unknown) | null = null;
+
+/**
+ * What a library's file opened does, set by the workspace: what it holds
+ * comes into the library here. Returns a function that stops handling them.
+ */
+export function handleLibraryFiles(handler: (files: File[]) => unknown) {
+  libraryHandler = handler;
+  return () => {
+    if (libraryHandler === handler) libraryHandler = null;
+  };
+}
+
+/** A library kept as a file. */
+export const isLibraryFile = (file: File) =>
+  /\.toollyst-library$/i.test(file.name);
+
 /** A printer's profile. */
 export const isPressFile = (file: File) => /\.(icc|icm)$/i.test(file.name);
 
@@ -343,6 +360,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const luts = all.filter(isLutFile);
   const brushFiles = all.filter(isBrushFile);
   if (brushFiles.length) await brushHandler?.(brushFiles);
+  const libraries = all.filter(isLibraryFile);
+  if (libraries.length) await libraryHandler?.(libraries);
   const swatchFiles = all.filter(isSwatchFile);
   const presses = all.filter(isPressFile);
   const projects = all.filter(isProjectFile);
@@ -356,6 +375,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     (file) =>
       !isLutFile(file) &&
       !isPressFile(file) &&
+      !isLibraryFile(file) &&
       !isBrushFile(file) &&
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
