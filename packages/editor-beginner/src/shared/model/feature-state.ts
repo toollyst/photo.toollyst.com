@@ -265,6 +265,7 @@ export const FEATURE_STATE = {
   grid: 'screen',
   'document-settings': 'screen',
   count: 'screen',
+  'color-samples': 'screen',
   'record-measurements': 'screen',
 
   slices: 'screen',

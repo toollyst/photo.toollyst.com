@@ -21,6 +21,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'find-words': msg('replace text, spelling, typo'),
   dimension: msg('length, size line, measure line'),
   measure: msg('ruler tool, distance, angle'),
+  'color-samples': msg('color sampler, info panel, eyedropper, RGB, Lab'),
   'select-rect': msg('marquee, rectangular marquee, box'),
   'select-ellipse': msg('elliptical marquee, circle'),
   'select-lasso': msg('lasso tool, freehand selection'),

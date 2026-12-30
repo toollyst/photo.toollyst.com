@@ -127,7 +127,7 @@ export function numbersOf({ levels }: Count) {
   };
 }
 
-/** The levels an agent reads, up to a step (`source`: as opened). */
+/** The levels an agent reads, up to a step (`source`: as opened); not how its mean color lies to skin, which no levels say. */
 export async function sampled(page: Page, upTo: string | null = null) {
   const { histogram } = (await call(page, 'sample', {
     photoId: null,
@@ -136,7 +136,7 @@ export async function sampled(page: Page, upTo: string | null = null) {
     region: null,
     upTo,
   })) as { histogram: Record<string, unknown> };
-  const { bins: _, ...numbers } = histogram;
+  const { bins: _bins, skin: _skin, ...numbers } = histogram;
   return numbers;
 }
 

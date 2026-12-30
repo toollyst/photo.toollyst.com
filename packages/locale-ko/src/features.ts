@@ -400,6 +400,9 @@ export const features: Messages = {
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
   'Heal blemishes': '잡티 고치기',
+  'Color samples': '색 표본',
+  'Places pinned on the photo whose color is read in numbers while values change, never drawn in it.':
+    '사진에 점을 꽂아 두고, 값을 바꾸는 동안 그곳의 색을 숫자로 봅니다. 사진에는 그려지지 않습니다.',
   'Edit text in photo': '사진 속 글자 고치기',
   'Reads the text in the photo, takes a line away and puts it there again as text to edit, in the font most like it.':
     '사진의 글자를 읽고, 한 줄을 지운 자리에 가장 닮은 글꼴의 고칠 수 있는 텍스트를 놓습니다.',

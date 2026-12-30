@@ -251,6 +251,7 @@ export const WHERE: Record<Own, Where> = {
   grid: 'form',
   'document-settings': 'form',
   count: { tool: 'count' },
+  'color-samples': { tool: 'color-samples' },
   'record-measurements': 'form',
 
   slices: { tool: 'slice' },

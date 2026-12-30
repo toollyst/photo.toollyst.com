@@ -9,26 +9,41 @@ import {
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import type { LevelCounts, NumberProp } from '@photo/engine';
+import {
+  fromSkin,
+  type LevelCounts,
+  type MeanColor,
+  type NumberProp,
+} from '@photo/engine';
 import { IconButton } from '@photo/ui-fields';
-import { memo, type PointerEvent, useRef, useState } from 'react';
+import { memo, type PointerEvent, useMemo, useRef, useState } from 'react';
 
 import { type Channel, isEmpty, lostIn } from '../../../shared/lib/histogram';
+import { type Notation, saidIn } from '../../../shared/lib/said-color';
 import { useSeen } from '../../../shared/lib/use-seen';
 import {
   type End,
   toggleClipping,
   useClipping,
 } from '../../../shared/model/clipping';
+import { useColorUnder, useReadUnder } from '../../../shared/model/color-under';
 import {
   countedStep,
   useBlankBottom,
 } from '../../../shared/model/counted-picture';
-import { useLevels } from '../../../shared/model/counting';
+import { useCounted } from '../../../shared/model/counting';
+import {
+  SCOPE_TALL,
+  type ScopeView,
+  useScopeLook,
+} from '../../../shared/model/scope-look';
+import { useSelectedWithin } from '../../../shared/model/selected-within';
 import { ColorHistogram, inkOf } from '../../../shared/ui/histogram';
 import { type DevelopRow, developGroups, specOf, startOf } from '../lib/groups';
 import { setValue } from '../model/change';
 import { useRawWait } from '../model/raw-wait';
+import { Scope } from './scope';
+import { ScopeMenu } from './scope-menu';
 
 /**
  * The value each part of the histogram moves, by where the part ends
@@ -213,6 +228,77 @@ const Corner = memo(function Corner({
   );
 });
 
+const NOTE =
+  'pointer-events-none absolute rounded-md bg-background/80 px-1.5 text-2xs leading-4 whitespace-nowrap text-foreground tabular-nums';
+
+/** Where it is said, clear of what each of them shows most. */
+const SAID_AT: Readonly<Record<ScopeView, string>> = {
+  histogram: 'bottom-0.5 left-1/2 flex -translate-x-1/2 gap-2',
+  // Beside the round.
+  vectorscope: 'bottom-0.5 left-0.5 grid',
+  waveform: 'top-0.5 left-1/2 flex -translate-x-1/2 gap-2',
+  parade: 'top-0.5 left-1/2 flex -translate-x-1/2 gap-2',
+};
+
+/** The color under the mouse, in numbers. */
+function Said({
+  color,
+  notation,
+  view,
+}: {
+  color: MeanColor;
+  notation: Notation;
+  view: ScopeView;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-color-under
+      className={cn(NOTE, SAID_AT[view])}
+    >
+      {saidIn(notation, color).map(([letter, value]) => (
+        <span key={letter} className={letter ? 'min-w-9' : undefined}>
+          {letter ? (
+            <span className="text-muted-foreground">{letter} </span>
+          ) : null}
+          {value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const meanOf = (bins: Uint32Array, shown: number) =>
+  bins.reduce((sum, count, level) => sum + count * level, 0) / shown;
+
+/** That only what is selected is counted, and how far its color is from the line all skin is near, where it is like skin at all. */
+function Selected({ counts }: { counts: LevelCounts }) {
+  const t = useT();
+  const { red, green, blue, shown } = counts;
+  const far = shown
+    ? fromSkin(meanOf(red, shown), meanOf(green, shown), meanOf(blue, shown))
+    : null;
+  const degrees = far === null ? null : Math.round(far) || 0;
+  return (
+    <span
+      data-scope-selected={degrees ?? ''}
+      className={cn(NOTE, 'top-0.5 left-1/2 -translate-x-1/2')}
+    >
+      {degrees === null || Math.abs(degrees) > SKIN_LIKE
+        ? t('Selection only')
+        : degrees === 0
+          ? t('Selection only · on the skin line')
+          : degrees < 0
+            ? t('Selection only · {degrees}° redder than skin', {
+                degrees: -degrees,
+              })
+            : t('Selection only · {degrees}° yellower than skin', { degrees })}
+    </span>
+  );
+}
+/** Further than this from skin, in degrees, it is something else. */
+const SKIN_LIKE = 45;
+
 /**
  * The photo's levels over its values, on dark in either theme, as every
  * photo editor has it: what is lost shows white there. It follows a value
@@ -220,6 +306,9 @@ const Corner = memo(function Corner({
  * corners say what is lost and mark it on the photo. What is counted is
  * the photo's own picture; on a canvas with no photo under it, all of it,
  * and then nothing here is dragged: the values would only move the canvas.
+ * With a selection, only what is in it. In the place of the levels it shows
+ * a scope of them when one is picked (`ScopeMenu`), and the color under the
+ * mouse in numbers.
  */
 export const PhotoHistogram = memo(
   function PhotoHistogram({ photo }: { photo: Photo }) {
@@ -227,24 +316,58 @@ export const PhotoHistogram = memo(
     const box = useRef<HTMLDivElement>(null);
     const seen = useSeen(box);
     const blank = useBlankBottom(photo.id, holdsPhotos(photo), seen);
-    const levels = useLevels(photo.id, countedStep(photo, blank), {
-      live: true,
+    const { view, near, notation } = useScopeLook();
+    const step = countedStep(photo, blank);
+    const ask = useMemo(
+      () => (view === 'histogram' ? null : { kind: view, near }),
+      [view, near],
+    );
+    const within = useSelectedWithin(photo, seen);
+    const counted = useCounted(photo.id, step, {
       on: seen,
+      scope: ask,
+      within,
     });
+    const levels = counted?.levels ?? null;
     const counts =
-      levels && blank !== null && !isEmpty(levels, blank) ? levels : null;
+      levels &&
+      blank !== null &&
+      // All of what is selected may be one color: that is what it says.
+      (within || !isEmpty(levels, blank))
+        ? levels
+        : null;
+    useReadUnder(photo.id, step, seen);
+    const under = useColorUnder(({ now }) =>
+      now?.photoId === photo.id ? now : null,
+    );
+    // What was drawn is of the one asked for now, or it is not shown.
+    const scope = ask && counted?.scope?.kind === ask ? counted.scope : null;
     return (
       <section aria-label={t('Histogram')} className={RESET_ROOM}>
         <div
           ref={box}
           data-photo-histogram
-          className="dark relative h-20 overflow-hidden rounded-lg border bg-background text-foreground"
+          data-scope-shown={view}
+          data-within={within ? '' : undefined}
+          style={{ height: `${SCOPE_TALL[view]}rem` }}
+          className="dark relative overflow-hidden rounded-lg border bg-background text-foreground"
         >
-          {counts ? (
+          {ask ? (
+            <Scope
+              picture={(counts && scope?.picture) ?? null}
+              kind={ask}
+              under={under && { color: under.color, across: under.place.x }}
+            />
+          ) : counts ? (
             <ColorHistogram channels={counts} shown={counts.shown} />
           ) : null}
-          {counts && !blank ? <Zones photoId={photo.id} /> : null}
-          {(['shadows', 'highlights'] as const).map((end) => (
+          {!ask && counts && !blank ? <Zones photoId={photo.id} /> : null}
+          {under ? (
+            <Said color={under.color} notation={notation} view={view} />
+          ) : null}
+          {!under && within && counts ? <Selected counts={counts} /> : null}
+          <ScopeMenu />
+          {(ask ? [] : (['shadows', 'highlights'] as const)).map((end) => (
             <Corner
               key={end}
               end={end}
@@ -261,6 +384,7 @@ export const PhotoHistogram = memo(
   // is heard of where it is counted.
   (a, b) =>
     a.photo.id === b.photo.id &&
+    a.photo.area === b.photo.area &&
     holdsPhotos(a.photo) === holdsPhotos(b.photo) &&
     [true, false].every(
       (blank) => countedStep(a.photo, blank) === countedStep(b.photo, blank),

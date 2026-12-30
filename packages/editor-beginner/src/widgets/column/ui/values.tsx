@@ -55,6 +55,7 @@ import { useLayout } from '../../../shared/lib/use-layout';
 import { useColumn } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
+import { SCOPE_TALL, useScopeLook } from '../../../shared/model/scope-look';
 import { TYPE } from '../../../shared/model/typing';
 import { pressedValue } from '../../../shared/model/value-press';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
@@ -69,8 +70,8 @@ import {
 } from './features';
 import { ManyValues } from './many-values';
 
-/** The histogram over the photo's values, with the room round it. */
-const HISTOGRAM = '5.75rem';
+/** Round the box of the photo's levels over its values, in rem. */
+const ROUND_SCOPE = 0.75;
 
 /**
  * Groups whose tools are taken elsewhere than over their options: those of
@@ -417,6 +418,7 @@ export function Values({
 }) {
   const { target } = useTarget(photo);
   const view = useOpenedView(photo.id);
+  const tall = useScopeLook((s) => SCOPE_TALL[s.view]);
   // The histogram stays on top beside the photo; where the values have
   // little height, under it, it scrolls with them.
   const over =
@@ -436,7 +438,9 @@ export function Values({
           ? of
           : `${of} ${target.kind === 'step' ? target.step.id : ''} ${view}`
       }
-      style={{ '--over': over ? HISTOGRAM : '0px' } as CSSProperties}
+      style={
+        { '--over': over ? `${tall + ROUND_SCOPE}rem` : '0px' } as CSSProperties
+      }
       onPointerDownCapture={pressedValue}
       className={cn(
         // Its own height is what the curve in it is made to fit; a tool's

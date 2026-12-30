@@ -691,10 +691,12 @@ test.describe('what is lost', () => {
       await page.mouse.down();
       await page.mouse.move(x + 6, y, { steps: 3 });
       await expect(alone, name).toBeVisible();
-      const [, middle] = await shownAt(page, places);
-      // Not lost: black at the bright end, white at the dark.
+      // Not lost: black at the bright end, white at the dark. What it is
+      // busy with may be said over it for a moment.
       const plain = end === 'highlights' ? 0 : 255;
-      expect(middle, name).toEqual([plain, plain, plain]);
+      await expect
+        .poll(async () => (await shownAt(page, places))[1], { message: name })
+        .toEqual([plain, plain, plain]);
       await page.keyboard.up('Alt');
       await expect(alone, name).toHaveCount(0);
       await page.mouse.move(x + 8, y);

@@ -2479,6 +2479,34 @@ export const editorBeginner: Messages = {
     '글자가 뒤의 그림과 뚜렷이 나뉘지 않습니다.',
   'Fonts like the photo’s': '사진의 글꼴과 닮은 글꼴',
   'More text in the photo': '사진의 다른 글자',
+  'There is no earlier selection': '앞서 선택한 것이 없습니다',
+  Scopes: '스코프',
+  Vectorscope: '벡터스코프',
+  Waveform: '파형',
+  'RGB parade': 'RGB 퍼레이드',
+  'Middle twice as large': '가운데를 두 배로',
+  'Colors in numbers': '색의 숫자',
+  'Selection only': '선택한 곳만',
+  'Selection only · on the skin line': '선택한 곳만 · 피부색 선 위',
+  'Selection only · {degrees}° redder than skin':
+    '선택한 곳만 · 피부색보다 {degrees}° 붉음',
+  'Selection only · {degrees}° yellower than skin':
+    '선택한 곳만 · 피부색보다 {degrees}° 노랑',
+  'Color samples': '색 표본',
+  'Color samples on the photo': '사진 위의 색 표본',
+  'Enter puts a cross on the photo and the arrows move it. Enter again pins a sample there.':
+    'Enter로 사진에 십자를 놓고 화살표로 옮깁니다. 다시 Enter를 누르면 표본을 꽂습니다.',
+  'Press the photo to pin a sample. Its color is here in numbers while you change the photo. Drag one to move it, and press one with ⌥ to take it away.':
+    '사진을 눌러 표본을 꽂으세요. 사진을 고치는 동안 그곳의 색이 숫자로 보입니다. 끌면 옮기고, ⌥를 누른 채 누르면 지웁니다.',
+  'Press the photo to pin a sample': '사진을 눌러 표본 꽂기',
+  'Read from': '재는 크기',
+  'One pixel': '한 픽셀',
+  'Copy the color': '색 복사',
+  'Color copied': '색을 복사했습니다',
+  'The color couldn’t be copied': '색을 복사하지 못했습니다',
+  'Remove sample {number}': '표본 {number} 지우기',
+  'color sampler, info panel, eyedropper, RGB, Lab':
+    '색상 샘플러, 정보 패널, 스포이트, RGB, Lab',
   'OCR, read text, match font, copy text, convert to text layers':
     'OCR, 글자 읽기, 글자 인식, 비슷한 글꼴, 글자 복사, 텍스트로 바꾸기',
   'Mole or freckle {number}: healed': '점이나 주근깨 {number}: 고침',

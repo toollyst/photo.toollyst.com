@@ -21,6 +21,7 @@ import { Spinner } from '@photo/ui/components/spinner';
 import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
+import { SampleMarks } from '../../../features/color-samples';
 import { useStageCompare, useStageLook } from '../../../features/compare';
 import {
   Guides,
@@ -289,6 +290,7 @@ export function BeginnerStage({
             {still || away ? null : (
               <>
                 <CountMarks photo={photo} frame={frame} />
+                <SampleMarks photo={photo} frame={frame} />
                 <Guides photo={photo} frame={frame} />
               </>
             )}

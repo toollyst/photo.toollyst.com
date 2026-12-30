@@ -120,6 +120,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'dimension',
       'measure',
       'count',
+      'color-samples',
       'test',
       'select-rect',
       'select-ellipse',

@@ -6,6 +6,7 @@ import { BEND_TOOLS } from '../../../features/bend-tools';
 import { BLUR_TOOLS } from '../../../features/blur';
 import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
+import { colorSamplesTool } from '../../../features/color-samples';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { dimensionTool } from '../../../features/dimension-tool';
@@ -63,6 +64,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   dimensionTool,
   measureTool,
   countTool,
+  colorSamplesTool,
   ...AREA_TOOLS,
   ...RETOUCH_TOOLS,
   ...RESHAPE_TOOLS,

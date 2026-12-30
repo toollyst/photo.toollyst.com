@@ -67,7 +67,11 @@ export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
     },
     [PHOTO_ONLY_KEYS.save.id]: (id) => saveProject(id),
     [PHOTO_ONLY_KEYS.saveAs.id]: (id) => saveProject(id, { as: true }),
-    [RESELECT_KEY.id]: reselect,
+    [RESELECT_KEY.id]: (id) => {
+      if (!reselect(id) && !usePhotoStore.getState().photos[id]?.area) {
+        say(msg('There is no earlier selection'));
+      }
+    },
     [FILL_KEY.id]: (id) => {
       if (usePhotoStore.getState().photos[id]?.area) pressWork(id, 'fill');
     },

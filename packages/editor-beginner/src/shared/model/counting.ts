@@ -1,10 +1,13 @@
 import { pictureAfter, usePhotoStore } from '@photo/editor';
 import {
+  type CountAsk,
   type CountReport,
   type LevelCounts,
   type MarkedView,
   type Rect,
   renderEngine,
+  type ScopeAsk,
+  type Within,
 } from '@photo/engine';
 import { useEffect, useState } from 'react';
 
@@ -38,6 +41,17 @@ const AGAIN_MS = 300;
 
 const SOURCE = 'source';
 
+/** What more is asked of a picture than its levels. */
+export type More = Pick<CountAsk, 'within' | 'colors'> & {
+  scope?: ScopeAsk;
+  /** Its levels aren't wanted. */
+  bare?: boolean;
+  name: string;
+};
+
+const askedOf = ({ view, more }: Pick<Want, 'view' | 'more'>) =>
+  `${nameOf(view)} ${more?.name ?? ''}`;
+
 type Want = {
   photoId: string;
   /** The step whose picture is counted, or `source`. */
@@ -47,6 +61,8 @@ type Want = {
   view?: MarkView;
   /** With that picture, its levels too: whether there is anything to show. */
   levels?: boolean;
+  /** Beside its levels, or in their place: a scope, colors at places, all of it only within a mask. `name` tells one asking from another. */
+  more?: More;
   give: (report: CountReport, view: MarkView | undefined) => void;
   /** The picture last given, what was looked for in it, and how large it was read. */
   has: { chain: string; preview: boolean; view: string; side: number } | null;
@@ -72,7 +88,7 @@ function lacking(want: Want) {
     step !== SOURCE && !!usePhotoStore.getState().computing[photoId];
   if (moving && !live) return null;
   const side = (view ? MARKS : LEVELS)[moving ? 'moving' : 'resting'];
-  const of = nameOf(view);
+  const of = askedOf(want);
   if (
     has?.chain === now.chain &&
     has.preview === now.preview &&
@@ -119,7 +135,8 @@ function pump() {
 }
 
 async function ask(want: Want, side: number, name: string) {
-  const { photoId, step, view, levels } = want;
+  const { photoId, step, view, levels, more } = want;
+  const of = askedOf(want);
   want.askedAt = performance.now();
   want.spent = name;
   const report = await renderEngine
@@ -127,7 +144,12 @@ async function ask(want: Want, side: number, name: string) {
       key: step,
       ...(view
         ? { marks: { view, side }, ...(levels ? { side: LEVELS.moving } : {}) }
-        : { side }),
+        : {
+            ...(more?.bare ? {} : { side }),
+            ...(more?.scope ? { scope: { ...more.scope, side } } : {}),
+            ...(more?.within ? { within: more.within } : {}),
+            ...(more?.colors ? { colors: more.colors } : {}),
+          }),
     })
     .catch(() => null);
   if (!report) {
@@ -139,9 +161,10 @@ async function ask(want: Want, side: number, name: string) {
   const past = want.has?.chain === now?.chain && chain !== now?.chain;
   if (!wants.has(want) || past) {
     report.marks?.close();
+    report.scope?.picture.close();
     return;
   }
-  want.has = { chain, preview, view: nameOf(view), side };
+  want.has = { chain, preview, view: of, side };
   want.give(report, view);
   if (report.unfinished) {
     setTimeout(() => {
@@ -154,7 +177,10 @@ async function ask(want: Want, side: number, name: string) {
 
 /** Counts a picture for as long as it is wanted. */
 function wantCount(
-  asked: Pick<Want, 'photoId' | 'step' | 'live' | 'view' | 'levels' | 'give'>,
+  asked: Pick<
+    Want,
+    'photoId' | 'step' | 'live' | 'view' | 'levels' | 'more' | 'give'
+  >,
 ) {
   const want: Want = {
     ...asked,
@@ -250,4 +276,91 @@ export function watchMarks(
       wants.delete(want);
     },
   };
+}
+
+/**
+ * Has more of a photo's picture read than its levels, now and as it
+ * changes, until stopped. `ask`: something else from here; null, nothing.
+ */
+export function watchCount(
+  photoId: string,
+  step: string,
+  more: More | null,
+  give: (report: CountReport) => void,
+): { ask: (more: More | null) => void; stop: () => void } {
+  const make = (more: More) =>
+    wantCount({ photoId, step, live: true, more, give });
+  let want = more && make(more);
+  return {
+    ask(next) {
+      if (!next) {
+        if (want) wants.delete(want);
+        want = null;
+      } else if (want) {
+        want.more = next;
+        pump();
+      } else want = make(next);
+    },
+    stop() {
+      if (want) wants.delete(want);
+      want = null;
+    },
+  };
+}
+
+/** A photo's picture counted: its levels, and the scope asked for with it. */
+export type Counted = {
+  levels: LevelCounts;
+  scope: { picture: ImageBitmap; shown: number; kind: ScopeAsk } | null;
+};
+
+/**
+ * `useLevels`, with a scope of the same picture, and both only within a
+ * mask when there is one. The scope's picture is let go of once the next is
+ * here: whoever shows it draws it as it is given.
+ */
+export function useCounted(
+  photoId: string,
+  step: string | null,
+  {
+    on,
+    scope,
+    within,
+  }: {
+    on: boolean;
+    scope: ScopeAsk | null;
+    within: { mask: Within; name: string } | null;
+  },
+): Counted | null {
+  const [given, setGiven] = useState<(Counted & { photoId: string }) | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!on || !step) return;
+    let last: ImageBitmap | null = null;
+    const watch = watchCount(
+      photoId,
+      step,
+      {
+        name: `${scope?.kind} ${scope?.near} ${within?.name}`,
+        ...(scope ? { scope } : {}),
+        ...(within ? { within: within.mask } : {}),
+      },
+      ({ levels, scope: seen }) => {
+        if (!levels) return;
+        const before = last;
+        last = seen?.picture ?? null;
+        setGiven({
+          photoId,
+          levels,
+          scope: seen && scope ? { ...seen, kind: scope } : null,
+        });
+        // Once nothing draws from it any more.
+        if (before)
+          requestAnimationFrame(() => setTimeout(() => before.close()));
+      },
+    );
+    return () => watch.stop();
+  }, [photoId, step, on, scope, within]);
+  return given?.photoId === photoId ? given : null;
 }
