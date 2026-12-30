@@ -1,13 +1,15 @@
 // Laying several items out at once (docs/bench/README.md: a model worked
 // out a logo's geometry itself over seven scripts). Each item (a step, or a
 // layer standing for what is on it) keeps its own shape; the arrangement
-// only says where its box goes, and `transformSteps` moves it there.
+// only says where its box goes, and `moveAll` moves it there.
 
 import type { Rect, Size } from '@photo/engine';
 
+import { type Thing, thingsOf } from './align';
 import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { placedBounds, transformSteps } from './transform';
+import type { Edit } from './edit';
+import type { PictureAspect } from './layout';
+import { groupMove, moveAll, transformBox, unionOf } from './transform';
 
 /** How items are laid out. */
 export type Arrangement =
@@ -25,12 +27,18 @@ export type Arrangement =
   | { kind: 'center' };
 
 export type ArrangeOptions = {
-  /** The area to arrange in, 0–1 of the canvas; the whole canvas by default. */
-  within?: Rect;
+  /**
+   * The area to arrange in, 0–1 of the canvas; the whole canvas by default.
+   * `here`: round the middle of where they are, as much room as they need,
+   * so none is shrunk.
+   */
+  within?: Rect | 'here';
   /** Room between items, a share of the canvas's shorter side (0.02 by default). */
   gap?: number;
   /** The canvas in pixels, so circles are round and gaps even on any frame. */
   size?: Size;
+  /** The shape of the photos images draw whole. */
+  pictureAspect?: PictureAspect;
 };
 
 const CANVAS: Rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -43,6 +51,61 @@ const LABELS: Record<Arrangement['kind'], string> = {
   circle: 'Arrange in a circle',
   center: 'Center',
 };
+
+/** The room an arrangement takes with everything as big as it is, round the middle of `around`. */
+function roomFor(
+  how: Arrangement,
+  boxes: readonly Rect[],
+  gap: { x: number; y: number },
+  { width: W, height: H }: Size,
+  around: Rect,
+): Rect {
+  const widest = Math.max(...boxes.map((box) => box.width));
+  const tallest = Math.max(...boxes.map((box) => box.height));
+  const sum = (side: 'width' | 'height', space: number) =>
+    boxes.reduce((all, box) => all + box[side], 0) + space * (boxes.length - 1);
+  let width = around.width;
+  let height = around.height;
+  if (how.kind === 'grid') {
+    const columns = columnsOf(how, boxes.length);
+    const rows = Math.ceil(boxes.length / columns);
+    width = widest * columns + gap.x * (columns - 1);
+    height = tallest * rows + gap.y * (rows - 1);
+  } else if (how.kind === 'row') {
+    width = sum('width', gap.x);
+    height = tallest;
+  } else if (how.kind === 'column') {
+    width = widest;
+    height = sum('height', gap.y);
+  } else if (how.kind === 'circle') {
+    // Each as far across as its corners reach, side by side round the ring.
+    const reach = Math.max(
+      ...boxes.map((box) => Math.hypot(box.width * W, box.height * H)),
+    );
+    const chord = reach + gap.x * W;
+    const ring =
+      boxes.length > 1 ? chord / (2 * Math.sin(Math.PI / boxes.length)) : 0;
+    const side = 2 * ring + reach;
+    width = side / W;
+    height = side / H;
+  }
+  return {
+    x: around.x + (around.width - width) / 2,
+    y: around.y + (around.height - height) / 2,
+    width,
+    height,
+  };
+}
+
+/** How many columns a grid of `count` has: as asked, else as square as it goes. */
+const columnsOf = (
+  { columns }: Extract<Arrangement, { kind: 'grid' }>,
+  count: number,
+) =>
+  Math.max(
+    1,
+    Math.min(count, Math.round(columns ?? Math.ceil(Math.sqrt(count)))),
+  );
 
 /** Where one item's box goes, and how far it turns. */
 type Move = { ids: string[]; from: Rect; to: Rect; rotation?: number };
@@ -145,40 +208,44 @@ function circle(
 /**
  * Lays the boxes of `ids` (steps, or layers standing for what is on them)
  * out together: a grid, a row, a column, a circle, or centered as they
- * sit. Each keeps its shape (shrunk to fit only when it must); the boxes
- * move with `transformSteps`. One undo; null when nothing moves.
+ * sit. Each keeps its shape (shrunk to fit only when it must). One undo; null when nothing moves.
  */
 export function arrangeSteps(
   photo: PhotoDocument,
   ids: readonly string[],
   how: Arrangement,
-  { within = CANVAS, gap = 0.02, size = SQUARE }: ArrangeOptions = {},
+  {
+    within: asked = CANVAS,
+    gap = 0.02,
+    size,
+    pictureAspect,
+  }: ArrangeOptions = {},
 ): Edit | null {
-  const items = ids.flatMap((id) => {
-    const from = placedBounds(photo, [id], size);
-    return from && from.width > 0 && from.height > 0 ? [{ id, from }] : [];
-  });
+  const items = thingsOf(photo, ids, { frame: size, pictureAspect }).flatMap(
+    ({ id, box: from }) =>
+      from.width > 0 && from.height > 0 ? [{ id, from }] : [],
+  );
   if (!items.length) return null;
-  const short = Math.min(size.width, size.height);
+  const { width, height } = size ?? SQUARE;
+  const short = Math.min(width, height);
   const gaps = {
-    x: (gap * short) / size.width,
-    y: (gap * short) / size.height,
+    x: (gap * short) / width,
+    y: (gap * short) / height,
   };
+  const within =
+    asked === 'here'
+      ? roomFor(
+          how,
+          items.map(({ from }) => from),
+          gaps,
+          { width, height },
+          unionOf(items.map(({ from }) => from)) as Rect,
+        )
+      : asked;
   let moves: Move[];
   switch (how.kind) {
     case 'grid':
-      moves = grid(
-        items,
-        Math.max(
-          1,
-          Math.min(
-            items.length,
-            Math.round(how.columns ?? Math.ceil(Math.sqrt(items.length))),
-          ),
-        ),
-        within,
-        gaps,
-      );
+      moves = grid(items, columnsOf(how, items.length), within, gaps);
       break;
     case 'row':
     case 'column':
@@ -191,14 +258,10 @@ export function arrangeSteps(
       );
       break;
     case 'circle':
-      moves = circle(items, how, within, size);
+      moves = circle(items, how, within, { width, height });
       break;
     case 'center': {
-      const from = placedBounds(
-        photo,
-        items.map(({ id }) => id),
-        size,
-      ) as Rect;
+      const from = unionOf(items.map(({ from }) => from)) as Rect;
       moves = [
         {
           ids: items.map(({ id }) => id),
@@ -213,13 +276,55 @@ export function arrangeSteps(
       break;
     }
   }
-  const made = chained(
+  const made = moveAll(
     photo,
-    moves.map(
-      ({ ids: moved, from, to, rotation }) =>
-        (now) =>
-          transformSteps(now, moved, { from, to, rotation, size }),
-    ),
+    moves.map(({ ids: moved, from, to, rotation }) => {
+      const go = { from, to, rotation, size };
+      return {
+        ids: moved,
+        box: (box) => transformBox(box, go),
+        point: groupMove(go),
+      };
+    }),
+    size,
   );
-  return made && { ...made, label: LABELS[how.kind] };
+  return (
+    made && {
+      label: LABELS[how.kind],
+      steps: made.steps,
+      selection: photo.selection,
+      result: undefined,
+    }
+  );
+}
+
+/**
+ * The things of `ids` as they are read where they are: in rows from the
+ * top, each from the left (one beside the middle of another is in its
+ * row). What an arrangement made by hand puts first.
+ */
+export function readingOrder(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  options: Pick<ArrangeOptions, 'size' | 'pictureAspect'> = {},
+): string[] {
+  const things = thingsOf(photo, ids, {
+    frame: options.size,
+    pictureAspect: options.pictureAspect,
+  }).sort((a, b) => a.box.y + a.box.height / 2 - b.box.y - b.box.height / 2);
+  const rows: { top: number; bottom: number; things: Thing[] }[] = [];
+  for (const thing of things) {
+    const top = thing.box.y;
+    const bottom = top + thing.box.height;
+    const row = rows.at(-1);
+    // The middle of either is beside the other.
+    const beside =
+      row &&
+      ((top + bottom) / 2 < row.bottom || top < (row.top + row.bottom) / 2);
+    if (beside) row.things.push(thing);
+    else rows.push({ top, bottom, things: [thing] });
+  }
+  return rows.flatMap(({ things: row }) =>
+    row.sort((a, b) => a.box.x - b.box.x).map(({ id }) => id),
+  );
 }

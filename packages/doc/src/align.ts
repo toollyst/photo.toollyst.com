@@ -1,13 +1,26 @@
-import { getLayerSpec, type Placement, type Size } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+import {
+  getLayerSpec,
+  movesPicture,
+  type Placement,
+  placementBounds,
+  type Rect,
+  type Size,
+} from '@photo/engine';
 
+import { artboardsOf } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { followed } from './followed';
 import { drawnPlacement, type PictureAspect } from './layout';
-import { placeBox } from './linked-mask';
-import { inGroup, isStepLocked } from './read';
+import {
+  BOARD_TOOL,
+  groupChain,
+  isStepLocked,
+  keepIndex,
+  ownStepOf,
+  stepOf,
+} from './read';
 import { stepLayers } from './step-layers';
+import { moveAll, movedBy } from './transform';
 
 /** Lining items up, as Illustrator's Align does. */
 export type Alignment =
@@ -30,17 +43,18 @@ export type Alignment =
 
 /**
  * What they line up to, as Illustrator's Align To: the box around them all
- * (`selection`, one item: the canvas), the `canvas`, or one of them, the
- * key object, which stays put (its step or group id). `spacing` (0–1 of
- * the frame along the way they go) spaces them exactly that far apart
- * when distributing equal room, from the key object or the first. With
- * `frame` (the picture the layers draw on, in pixels), what is drawn lines
- * up, as Illustrator aligns what shows: text filling its box and pictures
- * drawn whole take their own shape in it (`pictureAspect` gives a
- * picture's).
+ * (`selection`, one item: the canvas), the `canvas`, the `artboard` they
+ * are on (or one, by its name), or one of them, the key object, which stays
+ * put (its step or group id). `spacing` (0–1 of the frame along the way
+ * they go) spaces them exactly that far apart when distributing equal
+ * room, from the key object or the first. `frame` is the picture the
+ * layers draw on, in pixels: with it what shows lines up, text filling its
+ * box and pictures drawn whole taking their own shape in it
+ * (`pictureAspect` gives a picture's), and turned boxes are measured true
+ * on a frame that is not square.
  */
 export type AlignOptions = {
-  to?: 'selection' | 'canvas' | (string & {});
+  to?: 'selection' | 'canvas' | 'artboard' | (string & {});
   spacing?: number;
   frame?: Size;
   pictureAspect?: PictureAspect;
@@ -79,22 +93,115 @@ export function placedBox(step: Step): Omit<Placed, 'step'> | null {
   return box ? { path: `${first.id}.${handles.prop}`, box } : null;
 }
 
+/** The layer a board's own step stands for; any other id as it is. */
+export const layerOf = (photo: PhotoDocument, id: string) => {
+  if (photo.groups[id]) return id;
+  const step = stepOf(photo, id);
+  return step?.toolId === BOARD_TOOL && step.groupId ? step.groupId : id;
+};
+
 /**
- * The steps named, a group's id naming the steps in it, that have a box. A
- * locked one stays put, for an agent as on the canvas.
+ * What the ids named reach, step by step: which of them it goes with (the
+ * outermost), and the box to move. A layer that shows what is on it moved
+ * (a smart object) goes by its own box, as the one picture it is: what is
+ * on it is left out. A step without a box is there too (`placed` null): a
+ * layer's own mask goes with the layer. A locked one stays put, for an
+ * agent as on the canvas.
  */
-export function placedOf(
+export function reachOf(
   photo: PhotoDocument,
   ids: readonly string[],
-): Placed[] {
-  const wanted = new Set(ids);
-  return photo.steps.flatMap((step) => {
-    const named =
-      wanted.has(step.id) ||
-      [...wanted].some((id) => photo.groups[id] && inGroup(photo, step, id));
-    if (!named || isStepLocked(photo, step)) return [];
-    const placed = placedBox(step);
-    return placed ? [{ step, ...placed }] : [];
+): Map<string, { of: string; placed: Placed | null }> {
+  // Thousands of steps, each asking which layers it is on.
+  keepIndex(photo);
+  const wanted = new Set(ids.map((id) => layerOf(photo, id)));
+  const pictures = new Map<string, Placed | null>();
+  /** A layer's own box, when it moves what is on it. */
+  const pictureOf = (groupId: string) => {
+    let found = pictures.get(groupId);
+    if (found !== undefined) return found;
+    found = null;
+    const own = ownStepOf(photo, groupId);
+    const [layer] = own ? (stepLayers(own) ?? []) : [];
+    const box = layer?.props.placement as Placement | undefined;
+    if (
+      own &&
+      box &&
+      movesPicture(box, layer.props.source as Rect | undefined)
+    ) {
+      found = { step: own, path: `${layer.id}.placement`, box };
+    }
+    pictures.set(groupId, found);
+    return found;
+  };
+  const out = new Map<string, { of: string; placed: Placed | null }>();
+  for (const step of photo.steps) {
+    const chain = groupChain(photo.groups, step.groupId);
+    const at = chain.findLastIndex((id) => wanted.has(id));
+    const of = at >= 0 ? chain[at] : wanted.has(step.id) ? step.id : null;
+    if (of === null || isStepLocked(photo, step)) continue;
+    const picture = chain
+      .slice(0, at + 1)
+      .findLast((id) => pictureOf(id) !== null);
+    if (picture !== undefined) {
+      const placed = pictureOf(picture);
+      if (placed?.step.id === step.id) out.set(step.id, { of, placed });
+      continue;
+    }
+    const box = placedBox(step);
+    out.set(step.id, { of, placed: box && { step, ...box } });
+  }
+  return out;
+}
+
+/** The boxes that move of the steps named, a group's id naming the steps in it. */
+export const placedOf = (
+  photo: PhotoDocument,
+  ids: readonly string[],
+): Placed[] =>
+  [...reachOf(photo, ids).values()].flatMap(({ placed }) => placed ?? []);
+
+/** One thing as it is lined up: a step, or a layer with all that is on it. */
+export type Thing = {
+  id: string;
+  /** What moves with it. */
+  items: Placed[];
+  /** The upright box round what shows of it, 0–1 of the frame. */
+  box: Rect;
+};
+
+const SQUARE: Size = { width: 1, height: 1 };
+
+/** The things `ids` name, in that order: each once, and none that is on another of them. */
+export function thingsOf(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  { frame, pictureAspect }: Pick<AlignOptions, 'frame' | 'pictureAspect'> = {},
+): Thing[] {
+  const items = new Map<string, Placed[]>();
+  for (const { of, placed } of reachOf(photo, ids).values()) {
+    if (!placed) continue;
+    const together = items.get(of);
+    if (together) together.push(placed);
+    else items.set(of, [placed]);
+  }
+  return [...new Set(ids.map((id) => layerOf(photo, id)))].flatMap((id) => {
+    const own = items.get(id);
+    if (!own) return [];
+    let [left, top] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    let [right, bottom] = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    for (const { step, box } of own) {
+      const drawn = frame
+        ? drawnPlacement(step, box, frame, pictureAspect)
+        : box;
+      const { x, y, width, height } = placementBounds(drawn, frame ?? SQUARE);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + width);
+      bottom = Math.max(bottom, y + height);
+    }
+    const box = { x: left, y: top, width: right - left, height: bottom - top };
+    return [{ id, items: own, box }];
   });
 }
 
@@ -115,33 +222,146 @@ const LABELS: Record<Alignment, string> = {
   'distribute-bottom': 'Distribute bottom edges',
 };
 
-/** The steps a key object (a step's or group's id) stands for. */
-const keyStepsOf = (photo: PhotoDocument, items: Placed[], key: string) =>
-  new Set(
-    items
-      .filter(
-        ({ step }) =>
-          step.id === key || (!!photo.groups[key] && inGroup(photo, step, key)),
-      )
-      .map(({ step }) => step.id),
-  );
+type Axis = 'x' | 'y';
+/** Where a thing starts on an axis, and how long it is there. */
+const span = (box: Rect, axis: Axis) =>
+  axis === 'x'
+    ? { from: box.x, size: box.width }
+    : { from: box.y, size: box.height };
 
-/** The box around boxes, as edges. */
-const edgesOf = (items: Placed[]) => ({
-  left: Math.min(...items.map(({ box }) => box.x)),
-  top: Math.min(...items.map(({ box }) => box.y)),
-  right: Math.max(...items.map(({ box }) => box.x + box.width)),
-  bottom: Math.max(...items.map(({ box }) => box.y + box.height)),
-});
+/** The box around boxes. */
+const around = (boxes: readonly Rect[]): Rect => {
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
+  };
+};
+
+/** The artboard a box is on, 0–1 of the frame: the one it covers most of, else the nearest. */
+function artboardUnder(
+  photo: PhotoDocument,
+  box: Rect,
+  frame: Size,
+  name?: string,
+): Rect | null {
+  const boards = artboardsOf(photo)?.boards ?? [];
+  let best: { rect: Rect; shared: number; far: number } | null = null;
+  for (const board of boards) {
+    const rect = {
+      x: board.x / frame.width,
+      y: board.y / frame.height,
+      width: board.width / frame.width,
+      height: board.height / frame.height,
+    };
+    if (name !== undefined) {
+      if (board.name === name) return rect;
+      continue;
+    }
+    const lap = (axis: Axis) => {
+      const [a, b] = [span(box, axis), span(rect, axis)];
+      return (
+        Math.min(a.from + a.size, b.from + b.size) - Math.max(a.from, b.from)
+      );
+    };
+    const [w, h] = [lap('x'), lap('y')];
+    const shared = w > 0 && h > 0 ? w * h : 0;
+    const far = Math.hypot(
+      Math.max(0, -w) * frame.width,
+      Math.max(0, -h) * frame.height,
+    );
+    if (
+      !best ||
+      shared > best.shared ||
+      (shared === best.shared && far < best.far)
+    ) {
+      best = { rect, shared, far };
+    }
+  }
+  return best?.rect ?? null;
+}
 
 /**
- * Lines up the boxes of `ids` (steps or groups): one to the canvas, two or
- * more to the box around them all, or to the canvas or a key object as
- * `options.to` says (the key stays put). Distributing spaces three or more
- * evenly between the outermost two, by the room between them or by an
- * edge; with `options.spacing`, two or more exactly that far apart.
- * Rotated boxes line up by their unturned box. Null when there is nothing
- * to move.
+ * How far each goes along an axis when spaced: `at` null by the room
+ * between them, else by that share of each. `area` is what they are spread
+ * across from edge to edge; without it the outermost two stay.
+ */
+function spread(
+  things: readonly Thing[],
+  axis: Axis,
+  at: number | null,
+  { area, spacing, key }: { area?: Rect; spacing?: number; key?: string },
+): Map<string, number> {
+  const share = at ?? 0;
+  const refOf = ({ box }: Thing) => {
+    const { from, size } = span(box, axis);
+    return from + size * share;
+  };
+  const sorted = [...things].sort((a, b) => refOf(a) - refOf(b));
+  const goes = new Map<string, number>();
+  const first = span(sorted[0].box, axis);
+  const last = span(sorted[sorted.length - 1].box, axis);
+  const ends = area
+    ? span(area, axis)
+    : { from: first.from, size: last.from + last.size - first.from };
+  if (at !== null) {
+    const start = ends.from + first.size * at;
+    const end = ends.from + ends.size - last.size * (1 - at);
+    const pitch = (end - start) / (sorted.length - 1);
+    sorted.forEach((thing, k) => {
+      goes.set(thing.id, start + pitch * k - refOf(thing));
+    });
+    return goes;
+  }
+  const filled = sorted.reduce((sum, { box }) => sum + span(box, axis).size, 0);
+  const gap = spacing ?? (ends.size - filled) / (sorted.length - 1);
+  // Exactly `spacing` apart: out from the one that stays, else the first.
+  const stays =
+    spacing === undefined
+      ? 0
+      : Math.max(
+          0,
+          sorted.findIndex(({ id }) => id === key),
+        );
+  let next =
+    spacing === undefined ? ends.from : span(sorted[stays].box, axis).from;
+  for (let k = stays; k < sorted.length; k++) {
+    const { from, size } = span(sorted[k].box, axis);
+    goes.set(sorted[k].id, next - from);
+    next += size + gap;
+  }
+  next = span(sorted[stays].box, axis).from;
+  for (let k = stays - 1; k >= 0; k--) {
+    const { from, size } = span(sorted[k].box, axis);
+    next -= size + gap;
+    goes.set(sorted[k].id, next - from);
+  }
+  return goes;
+}
+
+/** Which way each lining up goes, and the part of the things that meets the same part of what they line up to. */
+const SIDES: Partial<Record<Alignment, { axis: Axis; at: number }>> = {
+  left: { axis: 'x', at: 0 },
+  center: { axis: 'x', at: 0.5 },
+  right: { axis: 'x', at: 1 },
+  top: { axis: 'y', at: 0 },
+  middle: { axis: 'y', at: 0.5 },
+  bottom: { axis: 'y', at: 1 },
+};
+
+/**
+ * Lines up what shows of `ids` (steps, or layers with all that is on them,
+ * each as one thing): one to the canvas, two or more to the box around
+ * them all, or to the canvas, an artboard or a key object as `options.to`
+ * says (the key stays put). Distributing spaces three or more evenly
+ * between the outermost two (two or more from edge to edge of the canvas
+ * or artboard), by the room between them or by an edge; with
+ * `options.spacing`, two or more exactly that far apart. A turned, slanted
+ * or bent one goes by the upright box round what shows. Null when there is
+ * nothing to move.
  */
 export function alignSteps(
   photo: PhotoDocument,
@@ -149,132 +369,101 @@ export function alignSteps(
   how: Alignment,
   { to = 'selection', spacing, frame, pictureAspect }: AlignOptions = {},
 ): Edit | null {
-  // Lined up as drawn; each stored box then moves as its drawn one does.
-  const stored = new Map<string, Placement>();
-  // A key object lines the others up whether or not it is named among them.
-  const named = to !== 'selection' && to !== 'canvas' ? [...ids, to] : ids;
-  const items = placedOf(photo, named).map((item) => {
-    stored.set(item.step.id, item.box);
-    return frame
-      ? {
-          ...item,
-          box: drawnPlacement(item.step, item.box, frame, pictureAspect),
-        }
-      : item;
-  });
-  if (!items.length) return null;
-  const distribute = how.startsWith('distribute');
-  const spaced = spacing !== undefined && !EDGES[how];
-  if (distribute && items.length < (spaced ? 2 : 3)) return null;
+  const boards = artboardsOf(photo)?.boards ?? [];
+  const board = boards.some(({ name }) => name === to) ? to : undefined;
   const key =
-    to !== 'selection' && to !== 'canvas' ? keyStepsOf(photo, items, to) : null;
-  if (key && !key.size) return null;
-  const keyItems = key ? items.filter(({ step }) => key.has(step.id)) : [];
-  const bounds =
-    to === 'canvas' || (items.length === 1 && !key)
-      ? { left: 0, top: 0, right: 1, bottom: 1 }
-      : edgesOf(key && !distribute ? keyItems : items);
-  const moved = new Map<string, Placement>();
-  const edges = EDGES[how];
-  if (edges) {
-    const { across, at } = edges;
-    const start = across ? 'x' : 'y';
-    const size = across ? 'width' : 'height';
-    const ref = ({ box }: Placed) => box[start] + box[size] * at;
-    const sorted = [...items].sort((a, b) => ref(a) - ref(b));
-    const first = ref(sorted[0]);
-    const pitch =
-      (ref(sorted[sorted.length - 1]) - first) / (sorted.length - 1);
-    sorted.forEach(({ step, box }, k) => {
-      moved.set(step.id, {
-        ...box,
-        [start]: first + pitch * k - box[size] * at,
-      });
-    });
-  } else if (distribute) {
-    const across = how === 'distribute-horizontal';
-    const start = across ? 'x' : 'y';
-    const size = across ? 'width' : 'height';
-    const sorted = [...items].sort((a, b) => a.box[start] - b.box[start]);
-    if (spaced) {
-      // Exactly `spacing` apart, out from the key object (or the first).
-      const anchor = Math.max(
-        0,
-        key ? sorted.findIndex(({ step }) => key.has(step.id)) : 0,
-      );
-      let at = sorted[anchor].box[start];
-      for (let k = anchor; k < sorted.length; k++) {
-        moved.set(sorted[k].step.id, { ...sorted[k].box, [start]: at });
-        at += sorted[k].box[size] + spacing;
-      }
-      at = sorted[anchor].box[start];
-      for (let k = anchor - 1; k >= 0; k--) {
-        at -= sorted[k].box[size] + spacing;
-        moved.set(sorted[k].step.id, { ...sorted[k].box, [start]: at });
-      }
-    } else {
-      const span = across
-        ? bounds.right - bounds.left
-        : bounds.bottom - bounds.top;
-      const filled = sorted.reduce((sum, { box }) => sum + box[size], 0);
-      const gap = (span - filled) / (sorted.length - 1);
-      let at = across ? bounds.left : bounds.top;
-      for (const { step, box } of sorted) {
-        moved.set(step.id, { ...box, [start]: at });
-        at += box[size] + gap;
-      }
-    }
-  } else {
-    for (const { step, box } of items) {
-      if (key?.has(step.id)) continue;
-      const next = { ...box };
-      if (how === 'left') next.x = bounds.left;
-      if (how === 'right') next.x = bounds.right - box.width;
-      if (how === 'center') {
-        next.x = (bounds.left + bounds.right) / 2 - box.width / 2;
-      }
-      if (how === 'top') next.y = bounds.top;
-      if (how === 'bottom') next.y = bounds.bottom - box.height;
-      if (how === 'middle') {
-        next.y = (bounds.top + bounds.bottom) / 2 - box.height / 2;
-      }
-      moved.set(step.id, next);
-    }
-  }
-  const unchanged = items.every(({ step, box }) => {
-    const next = moved.get(step.id);
-    return (
-      !next ||
-      (Math.abs(next.x - box.x) < 1e-9 && Math.abs(next.y - box.y) < 1e-9)
-    );
+    to === 'selection' || to === 'canvas' || to === 'artboard' || board
+      ? undefined
+      : layerOf(photo, to);
+  // A key object lines the others up whether or not it is named among them.
+  const things = thingsOf(photo, key ? [...ids, key] : ids, {
+    frame,
+    pictureAspect,
   });
-  if (unchanged) return null;
-  const paths = new Map(items.map(({ step, path }) => [step.id, path]));
-  const drawnOf = new Map(items.map(({ step, box }) => [step.id, box]));
-  return {
-    label: LABELS[how],
-    steps: followed(
-      photo,
-      photo.steps.map((step) => {
-        const next = moved.get(step.id);
-        const path = paths.get(step.id);
-        const tool = getTool(step.toolId);
-        const from = stored.get(step.id);
-        const drawn = drawnOf.get(step.id);
-        if (!next || !path || !tool || !from || !drawn) return step;
-        const box =
-          drawn === from
-            ? next
-            : {
-                ...from,
-                x: from.x + next.x - drawn.x,
-                y: from.y + next.y - drawn.y,
-              };
-        // Moved only: a mask over the whole picture goes with it.
-        return placeBox(step, path, from, box);
+  if (!things.length) return null;
+  const keyThing = key ? things.find(({ id }) => id === key) : undefined;
+  if (key && !keyThing) return null;
+  const all = around(things.map(({ box }) => box));
+  const area =
+    to === 'canvas'
+      ? { x: 0, y: 0, width: 1, height: 1 }
+      : (to === 'artboard' || board) && frame
+        ? (artboardUnder(photo, all, frame, board) ?? undefined)
+        : undefined;
+  if ((to === 'artboard' || board) && !area) return null;
+  const side = SIDES[how];
+  let axis: Axis;
+  let goes: Map<string, number>;
+  if (side) {
+    axis = side.axis;
+    const target = span(
+      area ??
+        keyThing?.box ??
+        (things.length === 1 ? { x: 0, y: 0, width: 1, height: 1 } : all),
+      axis,
+    );
+    goes = new Map(
+      things.map(({ id, box }) => {
+        const { from, size } = span(box, axis);
+        return [
+          id,
+          target.from + target.size * side.at - from - size * side.at,
+        ];
       }),
-    ),
-    selection: photo.selection,
-    result: undefined,
-  };
+    );
+  } else {
+    const edges = EDGES[how];
+    const spaced = spacing !== undefined && !edges;
+    if (things.length < (spaced || area ? 2 : 3)) return null;
+    axis = (edges ? edges.across : how === 'distribute-horizontal') ? 'x' : 'y';
+    goes = spread(things, axis, edges ? edges.at : null, {
+      area,
+      ...(spaced ? { spacing } : {}),
+      key,
+    });
+  }
+  if (keyThing && side) goes.delete(keyThing.id);
+  const made = moveAll(
+    photo,
+    things.flatMap(({ id }) => {
+      const by = goes.get(id) ?? 0;
+      if (Math.abs(by) < 1e-9) return [];
+      return [
+        { ids: [id], ...movedBy(axis === 'x' ? by : 0, axis === 'y' ? by : 0) },
+      ];
+    }),
+    frame,
+  );
+  return (
+    made && {
+      label: LABELS[how],
+      steps: made.steps,
+      selection: photo.selection,
+      result: undefined,
+    }
+  );
+}
+
+/**
+ * The room between things along an axis, when it is the same between all
+ * of them (within a hundredth of a pixel), in pixels of the frame; null
+ * when it is not, or there are fewer than two.
+ */
+export function spacingOf(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  axis: 'x' | 'y',
+  frame: Size,
+  pictureAspect?: PictureAspect,
+): number | null {
+  const spans = thingsOf(photo, ids, { frame, pictureAspect })
+    .map(({ box }) => span(box, axis))
+    .sort((a, b) => a.from - b.from);
+  if (spans.length < 2) return null;
+  const length = axis === 'x' ? frame.width : frame.height;
+  const gaps = spans
+    .slice(1)
+    .map((each, k) => (each.from - spans[k].from - spans[k].size) * length);
+  const [first] = gaps;
+  return gaps.every((gap) => Math.abs(gap - first) < 0.01) ? first : null;
 }

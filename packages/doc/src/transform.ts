@@ -13,12 +13,11 @@ import {
   scaleAffine,
   translateAffine,
 } from '@photo/engine';
-import { placedOf } from './align';
-import type { PhotoDocument } from './document';
+import { layerOf, placedOf, reachOf } from './align';
+import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { followed, followsThing } from './followed';
 import { placeBox, withMovedMasks } from './linked-mask';
-import { inGroup, isStepLocked } from './read';
 
 /**
  * Several boxes moved, scaled or turned as one, as a selection's bounding
@@ -133,6 +132,70 @@ const near = (a: Placement, b: Placement) =>
   Math.abs(a.rotation - b.rotation) < 1e-9;
 
 /**
+ * Things that go together one way: `box` says where each box of theirs
+ * goes, `point` where a point of the picture on them does (0–1).
+ */
+export type ThingsMove = {
+  ids: readonly string[];
+  box: (box: Placement) => Placement;
+  point: (x: number, y: number) => [number, number];
+};
+
+const round12 = (n: number) => Math.round(n * 1e12) / 1e12;
+
+/** Moved by a share of the picture across and down. */
+export const movedBy = (
+  dx: number,
+  dy: number,
+): Pick<ThingsMove, 'box' | 'point'> => ({
+  // Floats' noise off, so edges lined up are one number.
+  box: (box) =>
+    clampPlacement({ ...box, x: round12(box.x + dx), y: round12(box.y + dy) }),
+  point: (x, y) => [x + dx, y + dy],
+});
+
+/**
+ * The steps once every one of `moves` has gone its way, at once: each box,
+ * the masks over the whole picture that go with it, and with a whole layer
+ * its own mask and its adjustments'. `boxed` are those with a box. Null
+ * when nothing moves.
+ */
+export function moveAll(
+  photo: PhotoDocument,
+  moves: readonly ThingsMove[],
+  size?: Size,
+): { steps: Step[]; boxed: string[] } | null {
+  const by = new Map(
+    moves.flatMap((move) =>
+      move.ids.map((id) => [layerOf(photo, id), move] as const),
+    ),
+  );
+  const reach = reachOf(photo, [...by.keys()]);
+  const boxed: string[] = [];
+  let moved = false;
+  const steps = photo.steps.map((step) => {
+    const at = reach.get(step.id);
+    const move = at && by.get(at.of);
+    if (!at || !move) return step;
+    if (at.placed) {
+      const { path, box } = at.placed;
+      boxed.push(step.id);
+      const next = move.box(box);
+      if (near(next, box)) return step;
+      moved = true;
+      return placeBox(step, path, box, next, size);
+    }
+    // On a layer moved whole, without a box of its own: the layer's own
+    // step, an adjustment on it; one that corrects a single thing goes
+    // with that.
+    return photo.groups[at.of] && !followsThing(photo, step)
+      ? withMovedMasks(step, move.point, size)
+      : step;
+  });
+  return moved ? { steps: followed(photo, steps, size), boxed } : null;
+}
+
+/**
  * Moves, scales and turns the boxes of `ids` (steps, or groups standing for
  * the steps on them) together, as one edit: dragging several picked items,
  * or a whole layer, on the canvas. Masks over the whole picture go with
@@ -145,44 +208,21 @@ export function transformSteps(
   ids: readonly string[],
   how: GroupTransform,
 ): Edit | null {
-  const items = placedOf(photo, ids);
-  const moved = new Map<
-    string,
-    [path: string, from: Placement, to: Placement]
-  >();
-  for (const { step, path, box } of items) {
-    const next = transformBox(box, how);
-    if (!near(next, box)) moved.set(step.id, [path, box, next]);
-  }
-  if (!moved.size) return null;
   const { from, to, rotation = 0, size } = how;
-  const placed = new Set(items.map(({ step }) => step.id));
-  const groups = ids.filter((id) => photo.groups[id]);
-  const whole = groupMove(how);
+  const made = moveAll(
+    photo,
+    [{ ids, box: (box) => transformBox(box, how), point: groupMove(how) }],
+    size,
+  );
+  if (!made) return null;
   const scaled =
     Math.abs(to.width - from.width) > 1e-9 ||
     Math.abs(to.height - from.height) > 1e-9;
   return {
     label: rotation ? 'Rotate items' : scaled ? 'Scale items' : 'Move items',
-    steps: followed(
-      photo,
-      photo.steps.map((step) => {
-        const change = moved.get(step.id);
-        if (change) return placeBox(step, ...change, size);
-        // On a layer moved whole, without a box of its own: the layer's own
-        // step, an adjustment on it; one that corrects a single thing goes
-        // with that.
-        const carried =
-          !placed.has(step.id) &&
-          groups.some((id) => inGroup(photo, step, id)) &&
-          !isStepLocked(photo, step) &&
-          !followsThing(photo, step);
-        return carried ? withMovedMasks(step, whole, size) : step;
-      }),
-      size,
-    ),
+    steps: made.steps,
     selection: photo.selection,
-    key: `transform:${items.map(({ step }) => step.id).join(',')}`,
+    key: `transform:${made.boxed.join(',')}`,
     live: true,
     result: undefined,
   };

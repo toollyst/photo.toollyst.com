@@ -11,7 +11,8 @@ import {
 import { artboardsOf } from './artboards';
 import type { DocumentLayout, PhotoDocument, PlacedGuide } from './document';
 import type { Edit } from './edit';
-import { placedItems } from './layout';
+import { type PictureAspect, placedItems } from './layout';
+import { groupChain } from './read';
 
 /*
  * Guides, the grid, units and resolution (Photoshop's View › Guides, Grid,
@@ -203,8 +204,9 @@ export function layerBounds(
   photo: PhotoDocument,
   canvas: Size,
   ids: readonly string[] | null = null,
+  pictureAspect?: PictureAspect,
 ): { id: string; box: SnapRect }[] {
-  return placedItems(photo, canvas)
+  return placedItems(photo, canvas, pictureAspect)
     .filter(
       ({ step }) =>
         !ids ||
@@ -306,16 +308,21 @@ export function snapSceneOf(
   photo: PhotoDocument,
   canvas: Size,
   moving: readonly string[] = [],
+  pictureAspect?: PictureAspect,
 ): SnapScene | null {
   const layout = layoutOf(photo);
   if (layout.snap === false) return null;
-  const groups = new Set(moving);
-  const objects = layerBounds(photo, canvas)
-    .filter(({ id }) => {
-      if (groups.has(id)) return false;
-      const step = photo.steps.find((each) => each.id === id);
-      return !(step?.groupId && groups.has(step.groupId));
-    })
+  const going = new Set(moving);
+  const onGoing = new Set(
+    photo.steps.flatMap((step) =>
+      step.groupId &&
+      groupChain(photo.groups, step.groupId).some((id) => going.has(id))
+        ? [step.id]
+        : [],
+    ),
+  );
+  const objects = layerBounds(photo, canvas, null, pictureAspect)
+    .filter(({ id }) => !going.has(id) && !onGoing.has(id))
     .map(({ box }) => box);
   return {
     canvas,

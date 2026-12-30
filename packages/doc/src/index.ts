@@ -84,6 +84,9 @@ export {
   type AlignOptions,
   alignSteps,
   placedBox,
+  spacingOf,
+  type Thing,
+  thingsOf,
 } from './align';
 export {
   type AppearanceChange,
@@ -182,6 +185,7 @@ export {
   type Arrangement,
   type ArrangeOptions,
   arrangeSteps,
+  readingOrder,
 } from './arrange';
 export {
   ARTBOARD_GAP,
@@ -1365,6 +1369,12 @@ export {
 export { type PictureOn, pictureOn } from './picture-on';
 export { placePath, turnedPlacement } from './place';
 export {
+  type PlaceNumbers,
+  type PlacePoint,
+  placeNumbers,
+  setPlaceNumbers,
+} from './place-numbers';
+export {
   DEFAULT_PRINT,
   gridOfAll,
   LEAST_TRACKING,
@@ -1479,6 +1489,7 @@ export {
   type StepRow,
   selectedBoard,
   selectedThing,
+  stepOf,
   stepRows,
   stepZone,
   zoneSpans,

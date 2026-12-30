@@ -1,4 +1,5 @@
 import {
+  type Affine,
   applyAffine,
   clampPlacement,
   flipPlacement,
@@ -6,6 +7,7 @@ import {
   type Placement,
   placementAffine,
   placementFromAffine,
+  type Rect,
   rotateAffine,
   type Size,
   scaleAffine,
@@ -13,15 +15,16 @@ import {
   translateAffine,
 } from '@photo/engine';
 
-import { placedBox, placedOf } from './align';
+import { placedBox, thingsOf } from './align';
 import type { PhotoDocument } from './document';
 import { chained, type Edit } from './edit';
 import { duplicate } from './edits';
-import { followed } from './followed';
-import { placeBox } from './linked-mask';
+import { boxMove } from './linked-mask';
 import { BOARD_TOOL } from './read';
 import {
+  moveAll,
   placedBounds,
+  type ThingsMove,
   transformSteps,
   turnedBounds,
   unionOf,
@@ -97,41 +100,95 @@ export function transformOne(
   return clampPlacement(next);
 }
 
+/** Several boxes transformed as the one thing they are, about a point of the box round what shows of them: their map, in pixels. */
+export function transformTogether(
+  around: Rect,
+  how: EachTransform,
+  share: number,
+  size: Size,
+): Affine {
+  const { width: W, height: H } = size;
+  const [ox, oy] = how.origin ?? [0.5, 0.5];
+  const px = (around.x + around.width * ox) * W;
+  const py = (around.y + around.height * oy) * H;
+  const grow = (percent = 100, flip?: boolean) =>
+    Math.max(Math.abs(1 + (percent / 100 - 1) * share), 1e-3) * (flip ? -1 : 1);
+  return multiplyAffine(
+    translateAffine(
+      px + (how.moveX ?? 0) * share * W,
+      py + (how.moveY ?? 0) * share * H,
+    ),
+    multiplyAffine(
+      scaleAffine(how.flipX ? -1 : 1, how.flipY ? -1 : 1),
+      multiplyAffine(
+        rotateAffine((how.rotate ?? 0) * share, 0, 0),
+        multiplyAffine(
+          scaleAffine(grow(how.scaleX), grow(how.scaleY)),
+          translateAffine(-px, -py),
+        ),
+      ),
+    ),
+  );
+}
+
+/** Boxes and the points on them taken by a map in pixels of the frame. */
+export const movedByMap = (
+  map: Affine,
+  size: Size,
+): Pick<ThingsMove, 'box' | 'point'> => ({
+  box: (from) => {
+    const to = placementFromAffine(
+      multiplyAffine(map, placementAffine(from, size)),
+      size,
+      from,
+    );
+    return to ? clampPlacement(to) : from;
+  },
+  point: (x, y) => {
+    const [px, py] = applyAffine(map, x * size.width, y * size.height);
+    return [px / size.width, py / size.height];
+  },
+});
+
 /**
- * Transform Each over the boxes of `ids` (steps, or groups standing for
- * the steps on them), as one edit. Locked items and text in a fixed spot
+ * Transform Each over the things of `ids` (steps, or layers with all that
+ * is on them), as one edit: one that draws in one box along its own sides,
+ * a layer of several as one thing. Locked items and text in a fixed spot
  * stay. Null when nothing moves.
  */
 export function transformEach(
   photo: PhotoDocument,
   ids: readonly string[],
   how: EachTransform,
-  size?: Size,
+  size: Size = SQUARE,
 ): Edit | null {
-  const items = placedOf(photo, ids);
   const random = how.random ? seededRandom(how.seed ?? 1) : null;
-  const moved = new Map<
-    string,
-    [path: string, from: Placement, to: Placement]
-  >();
-  for (const { step, path, box } of items) {
-    const next = transformOne(box, how, random ? random() : 1, size);
-    if (!same(next, box)) moved.set(step.id, [path, box, next]);
-  }
-  if (!moved.size) return null;
-  return {
-    label: 'Transform each',
-    steps: followed(
-      photo,
-      photo.steps.map((step) => {
-        const change = moved.get(step.id);
-        return change ? placeBox(step, ...change, size) : step;
-      }),
-      size,
-    ),
-    selection: photo.selection,
-    result: undefined,
-  };
+  const made = moveAll(
+    photo,
+    thingsOf(photo, ids, { frame: size }).map(({ id, items, box }) => {
+      const share = random ? random() : 1;
+      if (items.length === 1) {
+        const [{ box: from }] = items;
+        const to = transformOne(from, how, share, size);
+        return {
+          ids: [id],
+          box: () => to,
+          point: boxMove(from, to, size) ?? ((x, y) => [x, y]),
+        };
+      }
+      const map = transformTogether(box, how, share, size);
+      return { ids: [id], ...movedByMap(map, size) };
+    }),
+    size,
+  );
+  return (
+    made && {
+      label: 'Transform each',
+      steps: made.steps,
+      selection: photo.selection,
+      result: undefined,
+    }
+  );
 }
 
 /**
