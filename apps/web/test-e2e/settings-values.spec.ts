@@ -351,9 +351,9 @@ test('a number only passed through stays as it is: a box shows it rounded', asyn
   const id = await opened(page, 'layer:shape', { placement });
   const before = (await values(page, id)).placement;
   expect(before).toMatchObject(placement);
-  await fold(page, 'Placement').click();
-  for (const side of ['left', 'top', 'width', 'height', 'rotation']) {
-    const box = number(panelOf(page), `Placement ${side}`);
+  const place = panelOf(page).getByRole('region', { name: 'Place and size' });
+  for (const side of ['Across', 'Down', 'Width', 'Height', 'Angle']) {
+    const box = place.getByRole('textbox', { name: side });
     await box.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
