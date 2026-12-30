@@ -1,4 +1,4 @@
-import { fringeScreen } from '../../../features/area-tools';
+import { fringeScreen, savedScreen } from '../../../features/area-tools';
 import {
   EDITOR_FILL_WAYS,
   fillForm,
@@ -6,6 +6,7 @@ import {
 } from '../../../features/area-work';
 import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
+import { compsScreen } from '../../../features/layer-comps';
 import { globalLightForm } from '../../../features/layer-effects';
 import { frameForm, skewForm } from '../../../features/layer-forms';
 import {
@@ -39,6 +40,8 @@ export const EDITOR_FORMS = [
   skewForm,
   frameForm,
   globalLightForm,
+  compsScreen,
+  savedScreen,
 ];
 
 // These, unless the distribution registered its own first.

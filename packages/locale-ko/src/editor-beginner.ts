@@ -1946,4 +1946,91 @@ export const editorBeginner: Messages = {
   'Instant photo': '즉석 사진',
   'Rounded corners': '둥근 모서리',
   'Into a square': '정사각에 맞추기',
+
+  // Layer comps
+  'Keep as it is now': '지금 모습 저장',
+  'Make it as the layers are now': '지금 모습으로 바꾸기',
+  Note: '메모',
+  'What shows': '보이는 것',
+  'Where it is': '자리',
+  'How it looks': '모습',
+  'Only: {what}': '{what}만',
+  'Brings nothing back': '되돌리는 것 없음',
+  'No longer there: {names}': '지워진 레이어: {names}',
+  'Export all…': '모두 내보내기…',
+  'Keep how the layers are now, change them, and keep that too: each is a press away, and saved as a file of its own.':
+    '지금 레이어의 모습을 저장하고, 바꾼 뒤 또 저장하세요. 누르면 그 모습이 되고, 각각 파일로 내보낼 수 있습니다.',
+
+  // Saved selections
+  'Saved selections': '저장한 선택',
+  'Keep what is selected': '선택 저장',
+  'Make it what is selected now': '지금 선택으로 바꾸기',
+  'Add what is selected to it': '지금 선택을 더하기',
+  'Select a part of the photo and keep it here, to select it again.':
+    '사진의 한 부분을 선택하고 여기에 저장하면 언제든 다시 선택할 수 있습니다.',
+  'No room for another selection': '선택을 더 저장할 수 없습니다',
+  'Delete one that is kept, or save into it.':
+    '저장한 선택을 하나 지우거나 그 안에 저장하세요.',
+  'By the photo’s light': '사진의 빛으로 선택',
+  'How light it is': '밝은 정도',
+  'How red it is': '빨강 정도',
+  'How green it is': '초록 정도',
+  'How blue it is': '파랑 정도',
+  'Mix two into one': '둘을 섞어 하나로',
+  'What is selected': '지금 선택',
+  'The first': '첫째',
+  'The second': '둘째',
+  Inverted: '반전',
+  '{name}: the other way round': '{name} 반전',
+  'How they are mixed': '섞는 방식',
+  'Select it': '선택하기',
+  'Keep it': '저장하기',
+
+  // Many from a sheet
+  'Many from a sheet': '표로 여러 장',
+  'This design once for each row, a file each.':
+    '표의 줄마다 이 디자인을 한 장씩 만듭니다.',
+  'Copy cells from a spreadsheet and paste them here':
+    '스프레드시트에서 칸을 복사해 여기에 붙여 넣으세요',
+  'Its first row names the columns. A column called as a layer is goes to that layer: its words, its picture, or whether it shows.':
+    '첫 줄은 열의 이름입니다. 레이어와 이름이 같은 열은 그 레이어의 글, 그림, 보임에 저절로 이어집니다.',
+  'Open a sheet…': '표 파일 열기…',
+  'Add its pictures…': '그림 넣기…',
+  'A folder of them…': '그림 폴더…',
+  '1 picture added': '그림 1장 넣음',
+  '{count} pictures added': '그림 {count}장 넣음',
+  'Files are called by': '파일 이름',
+  'Their number': '번호',
+  'Say which layer each column goes to, over the column.':
+    '열 위에서 이을 레이어를 고르세요.',
+  '1 row won’t come out as it says': '표대로 나오지 않는 줄 1개',
+  '{count} rows won’t come out as they say': '표대로 나오지 않는 줄 {count}개',
+  'Every row has what it says': '모든 줄이 표대로 나옵니다',
+  'Looking at the rows…': '줄을 확인하는 중…',
+  'Only these': '이 줄만',
+  'Take the sheet off': '표 지우기',
+  'Make 1 picture…': '1장 만들기…',
+  'Make {count} pictures…': '{count}장 만들기…',
+  'The sheet': '표',
+  Row: '줄',
+  'Look at row {number}': '{number}번째 줄 보기',
+  'Where {column} goes': '{column} 열을 이을 곳',
+  'No layer': '잇지 않음',
+  '{layer}: shown or not': '{layer}: 보임',
+  Empty: '비어 있음',
+  'No picture is called so: add it, or open it':
+    '그 이름의 그림이 없습니다. 그림을 넣거나 여세요',
+  'Letters {percent}% as large as in the design':
+    '글자가 디자인의 {percent}% 크기로 작아집니다',
+  'Say yes or no': '예나 아니오로 쓰세요',
+  'Its layer is gone': '레이어가 지워졌습니다',
+  'Copy the cells and paste them here': '칸을 복사해 여기에 붙여 넣으세요',
+  'Or save the workbook as CSV and open that.':
+    '또는 CSV로 저장해 그 파일을 여세요.',
+  'Nothing in it to use': '쓸 수 있는 파일이 없습니다',
+  'Open a CSV or TSV sheet, and pictures it names.':
+    'CSV나 TSV 표와, 표에 이름이 있는 그림을 여세요.',
+  'No rows in that sheet': '표에 줄이 없습니다',
+  'Its first row names the columns; each row under it is one picture.':
+    '첫 줄은 열의 이름이고, 그 아래 줄마다 한 장입니다.',
 };

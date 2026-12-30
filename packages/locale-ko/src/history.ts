@@ -339,4 +339,11 @@ export const history: Messages = {
   'Mark {name}': '{name} 색 붙이기',
   'Mix {name}': '{name} 블렌드',
   'Show only {name}': '{name}만 보이기',
+  'Move layer comp': '레이어 구성 옮기기',
+  Alpha: '선택',
+  'Fill from a sheet': '표 넣기',
+  'Link a column': '열 잇기',
+  'Name the rows': '줄 이름 짓기',
+  'Change a cell': '칸 고치기',
+  'Remove the sheet': '표 지우기',
 };

@@ -43,9 +43,12 @@ function placeOf(
 export function OrderList({
   label,
   rows,
+  centered = false,
   onMove,
 }: {
   label: string;
+  /** Its grip in the middle of a row, where that is taller than a line and stays so. */
+  centered?: boolean;
   /** `name`: what its grip is called by. */
   rows: readonly { name: string; row: ReactNode }[];
   onMove: (from: number, to: number) => void;
@@ -143,7 +146,8 @@ export function OrderList({
             key={index}
             style={shift ? { transform: `translateY(${shift}px)` } : undefined}
             className={cn(
-              'relative flex min-w-0 items-start rounded-lg bg-foreground/5',
+              'relative flex min-w-0 rounded-lg bg-foreground/5',
+              centered ? 'items-center' : 'items-start',
               drag &&
                 (drag.from === index
                   ? 'z-10 bg-accent shadow-float'

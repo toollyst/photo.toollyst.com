@@ -23,6 +23,7 @@ import {
   LookSaid,
   useCompareKeys,
 } from '../../../features/compare';
+import { SheetDialog } from '../../../features/data-sheet';
 import {
   GraphSheetLarge,
   LARGE_SHEET,
@@ -329,6 +330,7 @@ export function BeginnerEditor({
             )}
           </div>
           <ImageSizeDialog photoId={photoId} />
+          <SheetDialog photoId={photoId} />
           <AreaWorkSaid />
         </div>
       </PhotoColors>

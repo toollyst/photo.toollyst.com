@@ -234,9 +234,12 @@ export const FEATURE_STATE = {
   // The light the effects share, by itself.
   'global-light': 'screen',
 
-  'layer-comps': 'S-72',
-  variables: 'S-72',
-  'data-sets': 'S-72',
+  // Lists of their own; a sheet has a window, and its columns are the variables.
+  'layer-comps': 'screen',
+  'saved-selections': 'screen',
+  'save-selection': 'on',
+  'data-sets': 'on',
+  variables: 'button',
 
   align: 'S-73',
   'transform-each': 'S-73',

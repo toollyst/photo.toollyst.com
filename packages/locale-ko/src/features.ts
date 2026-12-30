@@ -186,9 +186,15 @@ export const features: Messages = {
   Variables: '변수',
   'Name what a layer can change from one version to the next: whether it shows, a text layer’s words, an image layer’s picture.':
     '버전마다 레이어에서 바뀔 것에 이름을 붙입니다. 보일지, 글자 레이어의 글, 이미지 레이어의 그림입니다.',
-  'Data sets': '데이터 세트',
-  'A value for each variable, typed or from a spreadsheet’s rows, to show the design as each has it and save a file of each.':
-    '변수마다 값을 직접 넣거나 스프레드시트의 줄에서 가져와, 세트마다 디자인을 보고 각각 파일로 저장합니다.',
+  'Many from a sheet': '표로 여러 장',
+  'The design once for each row of a spreadsheet: its columns go to layers’ words, pictures or whether they show, and each row is a file.':
+    '스프레드시트의 줄마다 디자인을 한 장씩 만듭니다. 열은 레이어의 글, 그림, 보임에 이어지고 줄마다 파일이 됩니다.',
+  'Saved selections': '저장한 선택',
+  'Selections kept by name, to select again or add to, take from or cross with what is selected; those the photo’s light makes; two of them mixed.':
+    '이름으로 저장한 선택을 다시 선택하거나 지금 선택에 더하고 빼고 겹칩니다. 사진의 빛으로 선택하고, 둘을 섞을 수도 있습니다.',
+  'Save selection': '선택 저장',
+  'Keeps what is selected by name, to select it again.':
+    '선택한 부분을 이름으로 저장해 다시 선택할 수 있게 합니다.',
   Guides: '안내선',
   'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.':
     '맞추고 붙일 선입니다. 원하는 자리에, 열과 행으로, 또는 레이어의 가장자리에 둡니다.',

@@ -15,12 +15,12 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(182);
+    expect(named).toHaveLength(184);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(39);
+    expect(on).toHaveLength(41);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -128,6 +128,8 @@ describe('which features the editor offers', () => {
       'skew',
       'frame',
       'global-light',
+      'layer-comps',
+      'saved-selections',
     ]);
   });
 
@@ -143,13 +145,13 @@ describe('which features the editor offers', () => {
       photos: on('photos'),
       area: on('area'),
     }).toEqual({
-      photo: 9,
+      photo: 10,
       text: 1,
       shape: 7,
       layer: 11,
       several: 8,
       photos: 1,
-      area: 2,
+      area: 3,
     });
   });
 
@@ -178,6 +180,8 @@ describe('which features the editor offers', () => {
       'pass-through',
       'select-same',
       'flip',
+      // The columns of a sheet, in its window.
+      'variables',
     ]);
     const area = FEATURES.filter(({ on }) => on === 'area');
     registerFeatureForms(EDITOR_FORMS);
@@ -185,6 +189,6 @@ describe('which features the editor offers', () => {
       features.map(({ id }) => id),
     );
     registerFeatureForms([]);
-    expect(listed).toEqual(['invert-area', 'deselect']);
+    expect(listed).toEqual(['save-selection', 'invert-area', 'deselect']);
   });
 });

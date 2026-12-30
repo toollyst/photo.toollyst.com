@@ -124,6 +124,7 @@ describe('the features the column lists', () => {
       'canvas',
       'convert',
       'words',
+      'versions',
     ]);
     expect(ids(groups)).toContain('auto-settings');
     expect(ids(featureGroups(all, 'photo', ['auto-settings']))).not.toContain(
@@ -136,6 +137,7 @@ describe('the features the column lists', () => {
     expect(ids(featureGroups(featuresFor(photo), 'area'))).toEqual([]);
     runFeature('p', 'select-all');
     expect(ids(featureGroups(featuresFor(now()), 'area'))).toEqual([
+      'save-selection',
       'invert-area',
       'deselect',
     ]);
@@ -154,8 +156,8 @@ describe('the features the column lists', () => {
   test('is short of nothing: every feature on shows for what it is on', () => {
     const on = FEATURES.filter(({ id }) => isOn(id));
     for (const [target, count] of [
-      ['photo', 9],
-      ['area', 2],
+      ['photo', 10],
+      ['area', 3],
       ['photos', 1],
       ['many', 10],
       ['step', 20],

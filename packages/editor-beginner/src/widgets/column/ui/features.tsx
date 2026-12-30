@@ -21,6 +21,7 @@ import { Button } from '@photo/ui/components/button';
 import { WandSparklesIcon } from 'lucide-react';
 import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
 
+import { openSheet } from '../../../features/data-sheet';
 import { startPattern } from '../../../features/patterns';
 import {
   type FeatureForm,
@@ -58,6 +59,7 @@ function usePress(photoId: string) {
     if (running) return;
     const form = featureFormOf(id);
     if (form) return openView(photoId, id);
+    if (id === 'data-sets') return openSheet(photoId);
     if (FOUND[id]) return void pressFeature(photoId, id);
     if (id === 'replace-contents') {
       const file = await pickPicture();
@@ -68,6 +70,12 @@ function usePress(photoId: string) {
     // It opens where it repeats, and says so itself.
     if (id === 'make-pattern') {
       await startPattern(photoId);
+      return setRunning(null);
+    }
+    // Kept, it is seen among the others, to be named.
+    if (id === 'save-selection') {
+      if (await pressFeature(photoId, id))
+        openView(photoId, 'saved-selections');
       return setRunning(null);
     }
     await (id === 'match-exposure'
