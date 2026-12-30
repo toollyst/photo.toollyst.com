@@ -473,7 +473,9 @@ export {
 export { readSmallLut, type SmallLut, tableOfSmallLut } from './core/lut-small';
 export {
   type AreaMeasure,
+  type AreaPartMeasure,
   areaMeasure,
+  areaParts,
   type GrayValues,
   type LineMeasure,
   levelTurn,
@@ -674,6 +676,12 @@ export {
   whiteBalanceGains,
 } from './core/raw-develop';
 export { REPEAT_MODES, type RepeatMode } from './core/repeat';
+export {
+  type RulerSide,
+  type RulerTick,
+  rulerStep,
+  rulerTicks,
+} from './core/ruler';
 export {
   atOnce,
   type BuiltShapes,
@@ -1200,6 +1208,7 @@ export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export type { LinesWanted } from './line-worker/protocol';
 export type { ReadLut } from './lut-worker/protocol';
+export type { AreaMeasured } from './measure-worker/protocol';
 export type { FoundFace, ModelFiles } from './model-worker/protocol';
 export {
   BIREFNET_LITE,

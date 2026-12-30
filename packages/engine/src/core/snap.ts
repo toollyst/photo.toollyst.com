@@ -13,7 +13,12 @@ import type { Size } from './types';
 export type Guide = { axis: 'x' | 'y'; at: number };
 
 /** A grid: lines `every` pixels, each space cut in `subdivisions`. */
-export type SnapGrid = { every: number; subdivisions: number };
+export type SnapGrid = {
+  every: number;
+  subdivisions: number;
+  /** A place its lines go through; the canvas's top left when none. */
+  from?: { x: number; y: number };
+};
 
 export type SnapRect = { x: number; y: number; width: number; height: number };
 
@@ -217,8 +222,9 @@ function snapAxis(
   }
   if (scene.grid && scene.grid.every > 0) {
     const step = scene.grid.every / Math.max(1, scene.grid.subdivisions);
+    const from = scene.grid.from?.[axis] ?? 0;
     for (const offset of offsets) {
-      const at = box.start + offset;
+      const at = box.start + offset - from;
       consider({
         d: Math.round(at / step) * step - at,
         kind: 'grid',
@@ -289,23 +295,24 @@ export const snapPoint = (
     y: [0],
   });
 
-/** The lines of a grid over the canvas, upright then level, to draw. */
+/** The lines of a grid over the canvas, upright then level, to draw; none finer than can be told apart. */
 export function gridLines(
   grid: SnapGrid,
   canvas: Size,
 ): { x: number[]; y: number[]; major: number } {
   const step = grid.every / Math.max(1, grid.subdivisions);
-  const lines = (size: number) => {
-    const out: number[] = [];
-    if (!(step > 0)) return out;
-    for (let at = 0; at <= size + 1e-6 && out.length < 2000; at += step) {
-      out.push(Math.round(at * 1000) / 1000);
-    }
-    return out;
+  const lines = (size: number, from = 0) => {
+    if (!(step > 0) || size / step > 2000) return [];
+    const first = from - Math.floor(from / step) * step;
+    const count = Math.floor((size - first) / step + 1e-6) + 1;
+    return Array.from(
+      { length: Math.max(0, count) },
+      (_, i) => Math.round((first + i * step) * 1000) / 1000,
+    );
   };
   return {
-    x: lines(canvas.width),
-    y: lines(canvas.height),
+    x: lines(canvas.width, grid.from?.x),
+    y: lines(canvas.height, grid.from?.y),
     major: grid.every,
   };
 }

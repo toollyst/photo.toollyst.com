@@ -8,6 +8,7 @@ import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
 import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
+import type { AreaMeasured, MeasureRequest } from '../measure-worker/protocol';
 import type {
   FaceRuntime,
   FoundFace,
@@ -32,6 +33,7 @@ import { findLines } from './lines';
 import { BrushPictures, LiveBrush } from './live-brush';
 import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
+import { measureArea } from './measuring';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import { sameView } from './part-pieces';
 import type {
@@ -391,6 +393,13 @@ const lineWorker = () =>
   new Worker(new URL('../line-worker/worker.ts', import.meta.url), {
     type: 'module',
     name: 'photo-lines',
+  });
+
+/** The measure worker, one a selection: its numbers. */
+const measureWorker = () =>
+  new Worker(new URL('../measure-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-measure',
   });
 
 /** The faces worker, one a drawing: the faces its lines close off. */
@@ -885,6 +894,10 @@ export const renderEngine = {
     picture: ImageBitmap,
     want: Want,
   ): Promise<LinesFound[Want]> => findLines(lineWorker, picture, want),
+
+  /** A selection's numbers and those of each place it is in, worked out in a worker of its own. What it is given is handed over. */
+  measure: (request: MeasureRequest): Promise<AreaMeasured> =>
+    measureArea(measureWorker, request),
 
   /** Has the faces of a Live Paint's lines at hand, worked out in a worker of its own: `livePaintLayout` of it is then no wait. */
   faces: (drawing: LivePaintDrawing, signal?: AbortSignal): Promise<void> =>
