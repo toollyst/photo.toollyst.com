@@ -18,6 +18,7 @@ import {
   type AreaJob,
   type AreaReport,
   combinePaths,
+  type InstalledFace,
   isTraceStopped,
   type KnownAnswers,
   type MaskBytes,
@@ -39,6 +40,7 @@ import { translate } from '../../../shared/i18n';
 import { loadPaper } from '../../../shared/lib/paper';
 import { pixelFileOf } from '../../../shared/lib/pixel-file';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
+import { localFonts } from '../../../shared/platform';
 import { answersKnown } from '../model/answers';
 import { addAsset, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
@@ -286,6 +288,16 @@ export async function areaAnswer(
   return renderEngine.answer(photoId, job, options);
 }
 
+/** The fonts installed here but for their italics; none where they can't be told. */
+async function uprightFaces(): Promise<InstalledFace[]> {
+  const all = await localFonts()
+    ?.list()
+    .catch(() => []);
+  return (all ?? [])
+    .filter(({ style }) => !/italic|oblique/i.test(style))
+    .map(({ name, family }) => ({ name, family }));
+}
+
 /**
  * What this window does for an edit of a photo (doc's flows):
  * paper.js from the CDN to combine and reshape outlines, a font's files for letters,
@@ -340,6 +352,8 @@ export function photoPorts(
     patch: (at, after) => patchOf(photoId, at, after, document),
     around: (places, after) => aroundOf(photoId, places, after, document),
     blemishes: (faces) => renderEngine.blemishes(faces),
+    lineSet: async (line) =>
+      renderEngine.lineSet({ ...line, installed: await uprightFaces() }),
     openedLevels: () => openedLevelsOf(photoId),
     async areaOutline(job) {
       await computed();

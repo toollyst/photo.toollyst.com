@@ -338,6 +338,8 @@ export const history: Messages = {
   'Remove track': '트랙 삭제',
   'Change track': '트랙 변경',
   'Heal blemishes': '잡티 고치기',
+  'Photo text to a layer': '사진 글자를 텍스트로',
+  'Photo text to layers': '사진 글자를 모두 텍스트로',
   'Fix red eyes': '적목 고치기',
   'Take back an eye': '눈 하나 되돌리기',
   'Take back red eyes': '적목 모두 되돌리기',

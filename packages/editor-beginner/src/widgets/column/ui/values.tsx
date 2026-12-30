@@ -11,7 +11,9 @@ import {
   selectOne,
   ToolForm,
   toolCommand,
+  toolOf,
   useEscape,
+  useHeldTool,
   useKeyLabels,
   useMaskHeld,
   usePicked,
@@ -53,6 +55,7 @@ import { useLayout } from '../../../shared/lib/use-layout';
 import { useColumn } from '../../../shared/model/column';
 import { useTarget } from '../../../shared/model/looking';
 import { closeView, useOpenedView } from '../../../shared/model/opened-view';
+import { TYPE } from '../../../shared/model/typing';
 import { pressedValue } from '../../../shared/model/value-press';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
@@ -118,6 +121,7 @@ export function GroupTools({
   return all.map((each) => (
     <BarChip
       key={each.id}
+      data-group-tool={each.id}
       pressed={each.id === tool.id}
       onClick={() => each.id !== tool.id && pressTool(photoId, each.id)}
       className="shrink-0"
@@ -246,9 +250,17 @@ function MaskLine({ photo, step }: { photo: Photo; step: Step }) {
 function TargetValues({ photo }: { photo: Photo }) {
   const { target } = useTarget(photo);
   const beside = useLayout() === 'wide';
+  // Nothing is typed yet: the others that are about text are beside it.
+  const held = toolOf(useHeldTool(photo.id));
+  const typing = held?.kind === 'held' && held.id === TYPE ? held : null;
   if (target.kind === 'photo') {
     return (
       <>
+        {typing ? (
+          <div data-text-tools className="flex flex-wrap gap-1 pb-3">
+            <GroupTools photoId={photo.id} tool={typing} />
+          </div>
+        ) : null}
         <div
           className={cn(
             'pb-2',

@@ -70,6 +70,7 @@ import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';
 import { faceIn, useAxes, useFaces } from '../model/faces';
 import { Axes } from './axes';
 import { Layout } from './layout';
+import { LikeFonts } from './like-fonts';
 import { Styles } from './styles';
 import { Tabs } from './tabs';
 import { Tile } from './tile';
@@ -238,6 +239,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
         </SettingRows>
       )}
       <Styles photo={photo} step={step} typing={here} />
+      <LikeFonts photo={photo} step={step} />
       <div data-text-font className="grid grid-cols-1 gap-1.5">
         <FontPicker
           label={t('Font')}

@@ -50,6 +50,7 @@ import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
 import { LibraryFoot } from './kept';
 import { OnWhat } from './on-what';
+import { PhotoTextWay } from './photo-text-way';
 import { Tile } from './tile';
 
 const RECENT = 'recent';
@@ -401,6 +402,7 @@ export function AddPanel({
                       </section>
                     ))
                   : tilesFor(items)}
+                {tab === 'text' ? <PhotoTextWay photoId={photoId} /> : null}
                 {tab === LIBRARY ? <LibraryFoot empty={!items.length} /> : null}
               </TabsContent>
             )}

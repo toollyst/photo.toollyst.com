@@ -330,6 +330,7 @@ export const editorShell: Messages = {
   'Select what is near or far': '가까운 곳이나 먼 곳 선택',
   'Who is who': '같은 사람 찾기',
   'Find the same person across your photos': '여러 사진에서 같은 사람 찾기',
+  'Read the text in a photo and write it anew': '사진 속 글자를 읽고 다시 쓰기',
   'The model stopped. Try again.': '모델이 멈췄습니다. 다시 해 보세요.',
 
   // features/area-selection: what is found in the photo
@@ -357,6 +358,11 @@ export const editorShell: Messages = {
   'A model finds the faces the blemishes are on. It downloads once, {size}. The photo stays on this device.':
     '모델이 잡티가 있는 얼굴을 찾습니다. {size}를 한 번 내려받습니다. 사진은 이 기기에 남습니다.',
   'Ready to find blemishes': '잡티를 찾을 준비가 됐습니다',
+  'Reading the text…': '글자를 읽는 중…',
+  'A model reads the text: Korean, English and numbers. It downloads once, {size}. The photo stays on this device.':
+    '모델이 한글, 영어, 숫자를 읽습니다. 한 번만 받으면 됩니다({size}). 사진은 이 기기를 떠나지 않습니다.',
+  'Ready to read the text': '글자를 읽을 준비가 됐습니다',
+  'There is no text in the photo': '사진에 글자가 없습니다',
   'Finding red eyes…': '적목을 찾는 중…',
   'A model finds the faces the eyes are in. It downloads once, {size}. The photo stays on this device. An eye pressed by hand needs none.':
     '눈이 있는 얼굴을 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다. 눈을 직접 누를 때는 필요 없습니다.',

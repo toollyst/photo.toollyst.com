@@ -400,6 +400,9 @@ export const features: Messages = {
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
   'Heal blemishes': '잡티 고치기',
+  'Edit text in photo': '사진 속 글자 고치기',
+  'Reads the text in the photo, takes a line away and puts it there again as text to edit, in the font most like it.':
+    '사진의 글자를 읽고, 한 줄을 지운 자리에 가장 닮은 글꼴의 고칠 수 있는 텍스트를 놓습니다.',
   'Finds pimples and sores on the skin of faces and heals them together. Moles and freckles are found too, and stay unless they are pressed.':
     '얼굴 피부의 뾰루지와 상처를 찾아 한 번에 고칩니다. 점과 주근깨도 찾지만 누르지 않으면 그대로 둡니다.',
   'Visualize spots': '얼룩 시각화',

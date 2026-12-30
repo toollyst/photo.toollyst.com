@@ -1,3 +1,4 @@
+import type { FillBy } from '@photo/doc';
 import { fillFromAround, msg, type Photo, pressFeature } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
 
@@ -22,7 +23,7 @@ import { startOf } from '../ui/layer-values';
 
 /** Fills from around it, by what `fill` says, `margin` past its edge. */
 const around =
-  (fill: 'texture' | 'model') =>
+  (fill: FillBy) =>
   async (photo: Photo, { margin }: AroundFill) =>
     fillFromAround(photo.id, await aimedAt(photo), { fill, margin });
 
@@ -77,6 +78,13 @@ export const EDITOR_FILL_WAYS: readonly FillWay[] = [
     start: () => AROUND,
     Values: AroundValues,
     fill: around('texture'),
+  }),
+  fillWay<AroundFill>({
+    id: 'smooth',
+    name: msg('Smooth'),
+    start: () => AROUND,
+    Values: AroundValues,
+    fill: around('smooth'),
   }),
   fillWay<AroundFill>({
     id: 'model',

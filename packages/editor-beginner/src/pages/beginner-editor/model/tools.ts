@@ -23,6 +23,7 @@ import { paintBucketTool } from '../../../features/paint-bucket';
 import { PATH_TOOLS } from '../../../features/path-tools';
 import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { perspectiveGridTool } from '../../../features/perspective-grid';
+import { photoTextTool } from '../../../features/photo-text';
 import { pointColorTool } from '../../../features/point-color-tool';
 import { handTool, selectTool } from '../../../features/point-tools';
 import { profileBrowser } from '../../../features/profile-browser';
@@ -57,6 +58,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   oneLetterTool,
   ontoTool,
   nextBoxTool,
+  photoTextTool,
   findWordsTool,
   dimensionTool,
   measureTool,

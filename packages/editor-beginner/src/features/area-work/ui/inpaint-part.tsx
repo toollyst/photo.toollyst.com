@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  type EraseBy,
+  type FillBy,
   type FillMargin,
   marginOf,
   NEW_FILL,
@@ -25,8 +25,9 @@ import { BarChip } from '../../../shared/ui/glass';
 import { MarginLine } from '../../../shared/ui/margin-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
 
-const BY: { fill: EraseBy; name: string }[] = [
+const BY: { fill: FillBy; name: string }[] = [
   { fill: 'texture', name: msg('From around') },
+  { fill: 'smooth', name: msg('Smooth') },
   { fill: 'model', name: msg('Remove model') },
 ];
 
@@ -43,9 +44,9 @@ function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
     const mask = withMargin(step.values, next);
     if (mask) set(mask);
   };
-  const fillBy = async (fill: EraseBy) => {
+  const fillBy = async (fill: FillBy) => {
     if (fill === values.fill) return;
-    if (fill === 'texture') set({ fill });
+    if (fill !== 'model') set({ fill });
     else if (await modelsHere(itemsOf('erase'))) {
       set({ ...NEW_FILL, fill });
     } else void withThing(photo.id, 'erase', () => set({ ...NEW_FILL, fill }));

@@ -2459,6 +2459,28 @@ export const editorBeginner: Messages = {
   'Moles and freckles too': '점·주근깨도',
   'Look again': '다시 보기',
   'Go on with the blemishes': '잡티 이어서 고치기',
+  'Text in the photo': '사진 속 글자',
+  'Press a line on the photo and type.': '사진의 글줄을 누르고 바로 고치세요.',
+  'The letters are taken off the photo and set again as text, in the font most like them. More fonts like them are with the text.':
+    '사진에서 글자를 지우고, 가장 닮은 글꼴의 텍스트로 같은 자리에 다시 놓습니다. 닮은 다른 글꼴은 텍스트의 값에 있습니다.',
+  'Make all of them text': '모두 텍스트로',
+  'Copy all': '모두 복사',
+  'Copy “{text}”': '“{text}” 복사',
+  'Read again': '다시 읽기',
+  'Finding the font…': '글꼴을 찾는 중…',
+  'Finding the fonts: {done} of {all}': '글꼴을 찾는 중: {all}줄 중 {done}줄',
+  'Tab goes to its lines, Enter makes one a text to edit.':
+    'Tab으로 글줄을 옮겨 다니고, Enter로 고칠 수 있는 텍스트로 만듭니다.',
+  'Line {number}, “{text}”: edit': '{number}번째 줄 “{text}” 고치기',
+  'Text copied': '글자를 복사했습니다',
+  'The text couldn’t be copied': '글자를 복사하지 못했습니다',
+  'This text can’t be made anew': '이 글자는 다시 쓸 수 없습니다',
+  'Its letters don’t stand apart from what is behind them.':
+    '글자가 뒤의 그림과 뚜렷이 나뉘지 않습니다.',
+  'Fonts like the photo’s': '사진의 글꼴과 닮은 글꼴',
+  'More text in the photo': '사진의 다른 글자',
+  'OCR, read text, match font, copy text, convert to text layers':
+    'OCR, 글자 읽기, 글자 인식, 비슷한 글꼴, 글자 복사, 텍스트로 바꾸기',
   'Mole or freckle {number}: healed': '점이나 주근깨 {number}: 고침',
   'Blemish {number}: healed': '잡티 {number}: 고침',
   'No blemish stands out': '눈에 띄는 잡티가 없습니다',

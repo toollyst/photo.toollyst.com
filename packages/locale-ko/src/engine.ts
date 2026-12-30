@@ -703,9 +703,12 @@ export const engine: Messages = {
   'Couldn’t load the object model. Check your connection and try again.':
     '물체 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
   'Loading the depth model…': '깊이 모델 불러오는 중…',
+  'Loading the text model…': '글자 모델 불러오는 중…',
   'Finding depth…': '깊이 찾는 중…',
   'Couldn’t load the depth model. Check your connection and try again.':
     '깊이 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'Couldn’t load the text model. Check your connection and try again.':
+    '글자 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
 
   // retouching: clone, heal, inpaint, dodge
   Sample: '샘플',
@@ -727,8 +730,9 @@ export const engine: Messages = {
   'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.':
     '마스크 영역의 내용을 지우고 둘레의 그림으로 채웁니다. 영역은 마스크로 정합니다: 사각형, 타원, 브러시 획.',
   'Fill with': '채우는 방식',
-  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it.':
-    '모델은 가려진 뒤쪽을 그려 넓은 영역도 채우며, 한 번만 받습니다. 질감은 둘레를 되풀이합니다.',
+  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once.':
+    '모델은 뒤에 있던 것을 그립니다. 넓은 곳도 되고 한 번만 받습니다. 질감은 둘레를 반복하고, 매끄럽게는 둘레의 벽이나 종이나 하늘을 바로 이어 메웁니다.',
+  'Smooth from its edges': '매끄럽게',
   'Texture around it': '둘레 질감',
   'Remove model': '지우기 모델',
   'Loading the remove model…': '지우기 모델 불러오는 중…',

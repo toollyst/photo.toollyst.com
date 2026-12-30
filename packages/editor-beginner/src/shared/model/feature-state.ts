@@ -91,6 +91,8 @@ export const FEATURE_STATE = {
   // A button of the tools that mend the photo.
   'heal-blemishes': 'screen',
   'visualize-spots': 'screen',
+  // A tool of its own: a line pressed becomes a text to edit.
+  'photo-text': 'screen',
 
   // What is selected: its softness beside its size, its box a tool.
   'feather-area': 'screen',

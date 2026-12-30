@@ -39,6 +39,9 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'transform-area': msg('resize selection, turn selection'),
   erase: msg('remove tool, object removal, spot healing, content-aware'),
   heal: msg('healing brush, blemish, spot removal, skin'),
+  'photo-text': msg(
+    'OCR, read text, match font, copy text, convert to text layers',
+  ),
   clone: msg('rubber stamp, copy a part'),
   dodge: msg('lighten, darken, sponge'),
   liquify: msg('push, bloat, pucker, warp by hand'),

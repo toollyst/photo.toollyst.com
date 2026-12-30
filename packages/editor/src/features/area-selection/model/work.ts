@@ -5,6 +5,7 @@ import {
   cropToSelectionFlow,
   type EraseBy,
   eraseSelectedFlow,
+  type FillBy,
   type Flow,
   fillAroundFlow,
   foundMaskFor,
@@ -131,7 +132,7 @@ function isGoing({ photoId, step }: Going): boolean {
 /** Whether what fills isn't on this device yet: it is asked for, and `again` goes on once it is there. */
 async function waitsForModel(
   photoId: string,
-  fill: EraseBy,
+  fill: FillBy,
   again: () => void,
 ): Promise<boolean> {
   if (fill !== 'model' || (await modelsHere(itemsOf('erase')))) return false;
@@ -199,7 +200,7 @@ export async function eraseSelected(
 export const fillFromAround = async (
   photoId: string,
   at: AimedAt,
-  { fill, margin }: { fill: EraseBy; margin: number },
+  { fill, margin }: { fill: FillBy; margin: number },
 ): Promise<boolean> =>
   !!(await doing(
     photoId,

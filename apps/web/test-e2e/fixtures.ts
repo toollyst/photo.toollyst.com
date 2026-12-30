@@ -154,7 +154,7 @@ async function stubGoogleFonts(context: BrowserContext, pageFonts: boolean) {
  * A font made in code for text outlines: every letter and digit a box on
  * the baseline, 600 units of a 1000-unit em wide. Its TrueType bytes.
  */
-const standInOutlineFont = once((): Buffer => {
+export const standInOutlineFont = once((): Buffer => {
   const { Font, Glyph, Path } = require('opentype.js');
   const box = (code: number) => {
     const path = new Path();

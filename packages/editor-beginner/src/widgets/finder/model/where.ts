@@ -99,6 +99,7 @@ export const WHERE: Record<Own, Where> = {
 
   'history-brush': { tool: 'history-brush' },
   'heal-blemishes': { tool: 'blemishes' },
+  'photo-text': { tool: 'photo-text' },
   'visualize-spots': { tool: 'heal' },
 
   'feather-area': { tool: 'refine-edge' },

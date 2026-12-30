@@ -77,6 +77,7 @@ import {
   fillFrame,
   fillWithPattern,
   findBlemishesFlow,
+  findWordsFlow,
   fitArtboard,
   flipSteps,
   frameOf,
@@ -100,6 +101,7 @@ import {
   layerHolding,
   layoutGuides,
   lineAmong,
+  linesApart,
   liveMaskFromSelection,
   type MagneticLassoInput,
   type MagneticPenInput,
@@ -222,6 +224,7 @@ import {
   type VariableKind,
   warpStep,
   wholeLayerId,
+  wordsToTextFlow,
 } from '@photo/doc';
 import {
   type AreaModify,
@@ -263,6 +266,7 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { changeAction, removeAction } from '../../../entities/action';
 import {
+  commitFlow,
   layerFrame,
   openFont,
   type Photo,
@@ -932,6 +936,10 @@ export type FeatureInputs = {
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
   /** The pimples and sores of every face healed, at a sensitivity 0–100 (65); `own`: moles and freckles too. */
   'heal-blemishes': { sensitivity?: number; own?: boolean } | undefined;
+  /** The lines of text in the photo (from the top, 0 the first; all unless said) as texts to edit. */
+  'photo-text':
+    | { lines?: readonly number[]; fill?: 'model' | 'texture' }
+    | undefined;
   /** Lightroom's Visualize Spots: the specks in even parts, at a sensitivity 0–100 (50). */
   'visualize-spots': { sensitivity?: number; most?: number } | undefined;
   deselect: undefined;
@@ -1812,6 +1820,25 @@ const RUNNERS: Runners = {
         others,
       ),
     );
+  },
+  'photo-text': async ({ photo }, input) => {
+    const none = () => new FeatureNeeds(msg('There is no text in the photo'));
+    const ports = photoPorts(photo.id);
+    const found = await findWordsFlow(photo, ports);
+    if ('problem' in found) throw none();
+    const lines = await linesApart(
+      photo,
+      found.lines.filter((_, i) => input?.lines?.includes(i) ?? true),
+      ports,
+    );
+    const flow = wordsToTextFlow(
+      photo,
+      { lines, fill: input?.fill ?? 'texture' },
+      ports,
+    );
+    const made = commitFlow(photo.id, flow);
+    if (!made.done) throw none();
+    return made.result.textIds;
   },
   'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
