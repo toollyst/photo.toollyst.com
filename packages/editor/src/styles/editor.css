@@ -474,6 +474,12 @@
       ) {
       min-height: --spacing(11);
     }
+    /* A number is pressed past its box, which its line stays as tall as. */
+    & input[type='number'] {
+      margin-block: --spacing(-1);
+      border-block-width: --spacing(1);
+      background-clip: padding-box;
+    }
     /* Its own box is 12 px in its border. */
     & [role='switch']::after {
       inset-block: --spacing(-4);

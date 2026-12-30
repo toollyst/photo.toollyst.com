@@ -38,7 +38,11 @@ export function ToolSwitch({ photoId, tool, group, label }: Switching) {
   const t = useT();
   const keyOf = useKeyLabels();
   return (
-    <div role="toolbar" aria-label={t(label)} className="flex gap-1">
+    <div
+      role="toolbar"
+      aria-label={t(label)}
+      className="flex gap-1 pointer-coarse:gap-0.5"
+    >
       {toolsIn(group).map(({ id, name, icon: Icon }) => (
         <BarTile
           key={id}

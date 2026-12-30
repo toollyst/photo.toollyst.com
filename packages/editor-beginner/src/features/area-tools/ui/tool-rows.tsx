@@ -98,7 +98,7 @@ export function ToolRows({
             data-find={thing}
             aria-busy={busy === thing}
             onClick={(event) => void pressFind(photoId, thing, keysOf(event))}
-            className="h-[34px] rounded-lg px-2 text-(length:--text-ui) pointer-coarse:h-11"
+            className="h-[34px] rounded-lg px-2 text-(length:--text-ui) pointer-coarse:h-11 pointer-coarse:min-w-11"
           >
             {t(name)}
           </Button>
@@ -118,7 +118,7 @@ export function ToolRows({
               data-area-tool={tool.id}
               pressed={tool.id === held}
               onClick={() => take(tool.id)}
-              className="shrink-0 px-2"
+              className="shrink-0 px-2 pointer-coarse:min-w-11"
             >
               {t(tool.name)}
             </BarChip>
