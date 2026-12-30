@@ -149,6 +149,8 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 **인쇄 미리보기**(S-83, `editor-beginner`의 `features/print-preview`, 상태는 `shared/model/print.ts`의 `usePrint`): ⇧Y, 상단 바의 프린터 단추, 폰은 사진의 ⋯에서 켭니다. 사진은 그대로이고 무대로 오는 그림만 바뀝니다: 워커의 `frame`이 `through`(보기 에셋)를 받아 화면 크기의 그림에 표를 입히므로(`render/through.ts`) 끄는 값과 100%의 부분도 그 색입니다. 나란히 보기에서는 한쪽만 종이의 색입니다. 사진 위의 막대에서 보는 것(Colors · What changes · Inks)과 인쇄기를 고르고, 인쇄기의 칸(폰은 시트)에 종이 셋, 넣은 프로필과 Open a printer profile (.icc)…(창에 .icc·.icm을 끌어다 놓아도 됨: `handlePressFiles`), 의도, 검정 맞추기, 종이 색까지, 접어 둔 잉크 값이 있습니다. 달라지는 색은 사진의 몇 %인지 말하고 Select it이 바로 그곳을 고릅니다(워커의 `press` 요청이 센 것과 같은 마스크: `changeMask`). 잉크는 판을 켜고 끄고 합의 한도를 보며, 사진 위의 포인터나 손가락 아래 잉크 %를 말합니다(`ink-at`). CMYK TIFF는 내보내기의 "TIFF · CMYK"이고 분해는 워커에서 256줄씩 합니다(`separate`).
 
+**프로파일 지정**(S-95, 포토샵의 Assign Profile): 파일의 숫자는 그대로 두고 읽는 색 공간만 바꿉니다. 사진 쪽의 첫 단계 `assign-profile` 레이어(엔진 `layers/assign-profile`, 차례는 RAW와 노이즈 제거 사이)이고, 파일의 프로파일은 `codecs/icc-in.ts`의 `embeddedIcc`가 읽습니다. 사진의 ⋯ "색 프로파일…"은 파일에 든 프로파일의 이름과 고를 수 있는 색 공간을 보이고, 고르는 동안 사진의 색이 바뀝니다. 숫자를 바꾸는 것은 `convert-profile`입니다.
+
 ## 이미지 적용
 
 **이미지 적용**(포토샵의 Apply Image, 모델 없음): `apply-image` 레이어가 아래 그림이나 열린 다른 사진(`source: 'photo'`, `photos`, 이 사진 크기로 늘림)의 RGB·한 채널·회색(0.3·0.59·0.11)·투명도를 (반전해) 그림으로 내고, 엔진이 레이어의 블렌드·불투명도·마스크로 섞습니다. 기본 블렌드는 곱하기: 레이어 spec의 `blendDefault`가 pixel 레이어의 기본 블렌드를 바꿉니다(`layerSchema`).
