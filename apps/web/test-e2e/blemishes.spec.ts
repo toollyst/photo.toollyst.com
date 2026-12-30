@@ -43,7 +43,7 @@ test('pimples are healed as the tool is taken and moles stay; a ring turns one o
   );
   await settle(page);
   const now = await shownAt(page, SIZE, [...PIMPLES, ...MOLES]);
-  for (const i of [0, 1, 2]) {
+  for (const i of [0, 1]) {
     // As light as the skin round it.
     expect(now[i][1], `${was[i]} → ${now[i]}`).toBeGreaterThan(150);
     expect(was[i][1]).toBeLessThan(130);

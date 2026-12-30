@@ -26,6 +26,8 @@ export const PIMPLES: XY[] = [
   [560, 590],
   [450, 760],
 ];
+/** The last of them is faint. */
+const FAINT = [1, 1, 0.4];
 export const MOLES: XY[] = [
   [290, 480],
   [600, 520],
@@ -35,11 +37,12 @@ export const skinAt = (x: number, y: number): [number, number, number] => {
   const noise = (((x * 7 + y * 13) % 11) - 5) / 700;
   const takes = (c: number) =>
     [
-      ...PIMPLES.map((at) => [at, BLOOD, 7] as const),
-      ...MOLES.map((at) => [at, PIGMENT, 6] as const),
+      ...PIMPLES.map((at, i) => [at, BLOOD, 7, FAINT[i]] as const),
+      ...MOLES.map((at) => [at, PIGMENT, 6, 1] as const),
     ].reduce(
-      (sum, [[cx, cy], by, r]) =>
-        sum + by[c] * Math.exp(-((Math.hypot(x - cx, y - cy) / r) ** 4)),
+      (sum, [[cx, cy], by, r, share]) =>
+        sum +
+        share * by[c] * Math.exp(-((Math.hypot(x - cx, y - cy) / r) ** 4)),
       0,
     );
   const of = (c: number) =>

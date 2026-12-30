@@ -1742,13 +1742,15 @@ describe('every engine layer', () => {
   test('a search puts what clearly answers it first, in full; several topics come at once', async () => {
     const { help } = await connect(createMemoryWindow());
     // Words like "to" are no match: only what is near the best is listed.
-    const spots = await help('spot heal remove blemish');
+    const blemishes = await help('heal the blemishes on a face');
+    expect(blemishes.split('\n')[1]).toContain('method photo.healBlemishes');
+    // Its page follows, so no second turn asks for it.
+    expect(blemishes).toContain('photo.healBlemishes({');
+    const spots = await help('spot heal remove');
     const lines = spots.split('\n');
     expect(lines[1]).toContain('element layer:heal');
     const listed = lines.filter((line) => /^ {2}(element|method) /.test(line));
     expect(listed.length).toBeLessThan(8);
-    // Its page follows, so no second turn asks for it.
-    expect(spots).toContain('photo.addLayer({ toolId: "layer:heal"');
     // Too close to call: the list only.
     expect(await help('resize canvas')).not.toContain('values (left out');
     const both = await help('layer:text, layer:shape, newCanvas');

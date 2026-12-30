@@ -23,7 +23,7 @@ export function blemishTools(deps: Editing & WindowPorts): Tool[] {
       name: 'heal_blemishes',
       title: 'Heal blemishes',
       description:
-        'Heals the pimples and sores on the skin of every face found, each from skin near it, on one healing layer. Moles and freckles are the person’s own: they stay, and are told of in `left`, unless `own` is true. Again with other settings, it goes over the same layer. Returns stepId, how many were healed, and `left`: each one’s place (0–1) and size (of the shorter side). Heal one of them, or one that was missed, with retouch kind "spot".',
+        'Heals the pimples and sores on the skin of every face found, each from skin near it, on one healing layer. Moles and freckles are the person’s own: they stay, and are told of in `left`, unless `own` is true. Again with other settings, it goes over the same layer. Returns stepId, how many were healed, and `left`: each one’s place (0–1) and size (of the shorter side). Heal one of them, or one that was missed, with `retouch`.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
