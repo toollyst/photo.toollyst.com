@@ -112,14 +112,17 @@ export { isReference } from './lib/reference';
 export { refOf, stampOf } from './lib/remembered';
 export {
   documentPixels,
+  drawnBoxOf,
   followingProgress,
   type LayerRun,
   type RenderedFile,
   type RenderTelling,
   renderDocument,
   renderDocumentFiles,
+  renderPieces,
   renderSteps,
   renderStepsFiles,
+  renderSvgPieces,
 } from './lib/render-steps';
 export { share } from './lib/share';
 export {

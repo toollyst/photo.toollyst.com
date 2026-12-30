@@ -1,5 +1,6 @@
 import { inZoneOrder, jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
+  type DrawnOn,
   defaultValues,
   type FormValues,
   type KnownAnswers,
@@ -71,12 +72,17 @@ async function report(
   jobs: StepJob[],
   tell?: RenderTelling,
   known?: KnownAnswers,
+  pieces?: boolean,
+  /** Asks the worker of what it drew, before it lets go of it. */
+  ask?: (id: string) => Promise<void>,
 ): Promise<Rendered> {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   void renderEngine.open(id, source);
   try {
-    return await runFile(id, jobs, tell, known);
+    const made = await runFile(id, jobs, tell, known, pieces);
+    await ask?.(id);
+    return made;
   } finally {
     // Only the encoded file is kept; the worker can let go of the pixels.
     renderEngine.close(id);
@@ -89,6 +95,8 @@ async function runFile(
   jobs: StepJob[],
   tell?: RenderTelling,
   known?: KnownAnswers,
+  /** Only the files it is cut in are wanted. */
+  pieces?: boolean,
 ): Promise<Rendered> {
   let output: OutputReport | null = null;
   let failed = new Map<string, string>();
@@ -109,7 +117,7 @@ async function runFile(
       },
       onProgress: (progress) => tell?.(progress, said),
     },
-    { preview: false, known },
+    { preview: false, known, pieces },
   );
   return { output, failed };
 }
@@ -148,6 +156,8 @@ function queued<T>(
   onFailed?: (failed: ReadonlyMap<string, string>) => void,
   /** What models answered for the steps before. */
   known?: () => KnownAnswers | undefined,
+  pieces?: boolean,
+  ask?: (id: string) => Promise<void>,
 ): Promise<T> {
   return takeTurn(async () => {
     const { output, failed } = await report(
@@ -156,6 +166,8 @@ function queued<T>(
       jobs(),
       tell,
       known?.(),
+      pieces,
+      ask,
     );
     if (failed.size) onFailed?.(failed);
     return take(output);
@@ -446,4 +458,70 @@ export async function renderDocumentFiles(
     (failed) => missing?.(undrawnOf(document, (id) => failed.get(id))),
     () => (photoId ? answersKnown(photoId, document) : undefined),
   );
+}
+
+/**
+ * A document cut in the boxes its artboards say (doc's `sliceRender`), a
+ * file each, the whole never saved. With `photoId`, `source` is that open
+ * photo's own.
+ */
+export const renderPieces = (
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  options: Pick<RenderOptions, 'missing'> & { photoId?: string },
+): Promise<RenderedFile[]> => ofPieces(key, source, document, options);
+
+/** As `renderPieces`, and with `ask` what the worker says of the picture (its box, its SVG) while it has it. */
+async function ofPieces(
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  { photoId, missing }: Pick<RenderOptions, 'missing'> & { photoId?: string },
+  ask?: (id: string) => Promise<void>,
+): Promise<RenderedFile[]> {
+  for (const id of stepRefs(document.steps)) {
+    await usePhotoStore.getState().computePhoto(id);
+  }
+  tellMissing(missing, notDrawn(stepRefs(document.steps)));
+  return queued(
+    key,
+    source,
+    () => jobsOf(document),
+    (made) => filesOf(made, source),
+    undefined,
+    (failed) => missing?.(undrawnOf(document, (id) => failed.get(id))),
+    () => (photoId ? answersKnown(photoId, document) : undefined),
+    true,
+    ask,
+  );
+}
+
+/** Where a document draws something on a clear `source`: the box round it, null where nothing is. */
+export async function drawnBoxOf(
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  options: Pick<RenderOptions, 'missing'> = {},
+): Promise<DrawnOn['box']> {
+  const found: DrawnOn['box'][] = [];
+  const last = document.steps.at(-1)?.id ?? 'source';
+  await ofPieces(key, source, document, options, async (id) => {
+    found.push((await renderEngine.drawn(id, last)).box);
+  });
+  return found[0] ?? null;
+}
+
+/** The same boxes as `renderPieces`, an SVG file each: vectors where they can be. */
+export async function renderSvgPieces(
+  key: string,
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  options: Pick<RenderOptions, 'missing'> & { photoId?: string },
+): Promise<Blob[]> {
+  let pages: Blob[] = [];
+  await ofPieces(key, source, document, options, async (id) => {
+    pages = (await renderEngine.svg(id)).map(({ blob }) => blob);
+  });
+  return pages;
 }

@@ -10,6 +10,7 @@ import {
   type ExportFailure,
   type ExportPlan,
   ExportStopped,
+  type ExportTo,
   exportFiles,
 } from './export';
 
@@ -35,21 +36,25 @@ const filesWords = (count: number) =>
     ? translate('1 file exported')
     : translate('{count} files exported', { count });
 
-/** Says what came of it, with a way to the files. */
-function tell({ to }: ExportPlan, exported: Exported) {
-  const { files, skipped, entries, first, share } = exported;
-  if (!files && !skipped) return;
-  const words = [
-    skipped === 1
-      ? translate('1 photo was left out: its file is there already.')
-      : skipped
-        ? translate(
-            '{count} photos were left out: their files are there already.',
-            { count: skipped },
-          )
-        : '',
-    exportedWords(entries) ?? '',
-  ].filter(Boolean);
+const leftOut = (count: number) =>
+  count === 1
+    ? translate('1 photo was left out: its file is there already.')
+    : count
+      ? translate(
+          '{count} photos were left out: their files are there already.',
+          { count },
+        )
+      : '';
+
+/** Says what came of it, with a way to the files. `skipped`: what is said of those left out. */
+export function tellExported(
+  to: ExportTo,
+  exported: Exported,
+  skipped = leftOut(exported.skipped),
+) {
+  const { files, entries, first, share } = exported;
+  if (!files && !exported.skipped) return;
+  const words = [skipped, exportedWords(entries) ?? ''].filter(Boolean);
   const folders = saveFolders();
   const show =
     to.kind === 'folder' && folders?.show && files
@@ -138,7 +143,7 @@ export async function runExport(plan: ExportPlan): Promise<Exported | null> {
     return till;
   }
   toast.close(busy);
-  tell(plan, exported);
+  tellExported(plan.to, exported);
   const { failed } = exported;
   if (failed.length) {
     const again = toast.add({

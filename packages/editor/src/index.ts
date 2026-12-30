@@ -411,6 +411,7 @@ export {
 } from './features/compare-view';
 export { definePattern } from './features/define-pattern';
 export {
+  assetPicture,
   downloadAllPhotos,
   downloadGallery,
   downloadPhotos,
@@ -431,8 +432,8 @@ export {
   removeExportPreset,
   SAVE_FOR,
   type SaveFor,
-  type SliceFile,
   saveExportPreset,
+  sliceBoxes,
   sliceFiles,
 } from './features/download-image';
 export {
@@ -894,6 +895,7 @@ export {
   askPages,
   collagePhotos,
   exportAgain,
+  SlicesExport,
 } from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {

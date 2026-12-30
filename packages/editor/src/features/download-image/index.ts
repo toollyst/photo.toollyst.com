@@ -26,9 +26,14 @@ export {
   type SaveFor,
 } from './lib/save-for';
 export {
+  assetPicture,
   downloadSlices,
-  type SliceFile,
+  type MadeSlice,
+  makeSlices,
+  sliceBoxes,
   sliceFiles,
+  slicesTold,
+  slicesZip,
 } from './lib/slices';
 export { downloadSwatches } from './lib/swatches';
 export { dataSetPicture } from './lib/versions';

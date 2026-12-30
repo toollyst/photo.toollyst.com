@@ -66,7 +66,7 @@ export const nameOf = (id: string) =>
   useWorksStore.getState().works?.find((work) => work.id === id)?.name ??
   '';
 
-const messageOf = (error: unknown) =>
+export const messageOf = (error: unknown) =>
   notSavedSaid(error) ??
   (error instanceof Error ? error.message : String(error));
 
@@ -79,7 +79,8 @@ type Sink = {
   finish: () => Promise<Pick<Exported, 'share'> & { isThere: boolean }>;
 };
 
-function sinkFor(to: ExportTo): Sink {
+/** `zip`: what several are called as one. */
+export function sinkFor(to: ExportTo, zip = 'photos.zip'): Sink {
   if (to.kind === 'folder') {
     const folders = saveFolders();
     if (!folders) throw new Error('This device can’t write in a folder.');
@@ -107,7 +108,7 @@ function sinkFor(to: ExportTo): Sink {
       }
       const isThere = await (files.length === 1
         ? saver().save(first.blob, last(first.name))
-        : saver().save(await createZip(files), 'photos.zip'));
+        : saver().save(await createZip(files), zip));
       return { isThere };
     },
   };

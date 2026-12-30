@@ -533,3 +533,22 @@
 html[data-studio-opening] [data-studio='home'] > * {
   visibility: hidden;
 }
+
+/* What is said over the editor stands beside the dock, clear of the photo,
+   the column and a phone's sheet (`useSaidRoom`); elsewhere in the window's
+   corner. */
+[data-slot='toast-viewport'] {
+  bottom: var(--editor-said, 1rem);
+  @variant sm {
+    right: calc(var(--editor-column, 0px) + 0.875rem);
+    width: var(--editor-said-width, 24rem);
+  }
+}
+/* There a press goes through it to the photo: a corner's handle may be under
+   it. Its own buttons are pressed as ever. */
+[data-slot='toast'] {
+  pointer-events: var(--editor-said-press, auto);
+  :is(button, a) {
+    pointer-events: auto;
+  }
+}
