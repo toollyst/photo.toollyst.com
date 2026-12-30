@@ -393,6 +393,8 @@ test('what the first photo was asked is asked of each: Auto; and pixels of it go
 test('nothing is cut or pokes out: long names, a hundred steps, narrow, dark, Korean', async ({
   page,
 }) => {
+  // A hundred steps are kept, and seen in six windows: 17 s with nothing else.
+  test.slow();
   await page.goto('/');
   await importDrawn(page, [
     ...grays(120),

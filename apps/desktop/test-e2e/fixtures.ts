@@ -46,6 +46,12 @@ type Launch = (options?: {
   page: Page;
 }>;
 
+/**
+ * Hidden, but on a screen nobody has (`xvfb-run`): a hidden window is drawn
+ * about once a second there, and each click waits for two of its frames.
+ */
+const HIDDEN = process.env.XAUTHORITY?.includes('xvfb-run') ? '0' : '1';
+
 export const test = base.extend<{
   /** A fresh data folder; launch the app on it (again, to restart). */
   dataFolder: string;
@@ -108,8 +114,8 @@ export const test = base.extend<{
           PHOTO_DESKTOP_USER_DATA: options.dataFolder ?? dataFolder,
           PHOTO_DESKTOP_MCP_PORT: String(mcpPort),
           PHOTO_DESKTOP_NO_UPDATES: '1',
-          // No window on screen; PHOTO_DESKTOP_HIDDEN=0 to watch.
-          PHOTO_DESKTOP_HIDDEN: process.env.PHOTO_DESKTOP_HIDDEN ?? '1',
+          // No window on a person's screen; PHOTO_DESKTOP_HIDDEN=0 to watch.
+          PHOTO_DESKTOP_HIDDEN: process.env.PHOTO_DESKTOP_HIDDEN ?? HIDDEN,
           ...options.env,
         },
       });
