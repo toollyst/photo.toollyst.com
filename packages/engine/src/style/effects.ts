@@ -273,20 +273,42 @@ export function strokeMasks<D extends Levels>(
   };
 }
 
+/** Effects of a kind from the lowest up, as they are drawn: they are listed with the upper first. */
+export const upwards = <Effect>(effects: readonly Effect[] = []): Effect[] =>
+  [...effects].reverse();
+
+/** What several outside strokes cover together, on the shape: what casts the shadow and the glow. */
+export function covered<D extends Levels>(
+  alpha: Alpha<D>,
+  strokes: readonly { outside: Alpha<D> | null }[],
+): Alpha<D> {
+  const outsides = strokes.flatMap(({ outside }) => outside ?? []);
+  if (outsides.length < 2) return outsides[0] ?? alpha;
+  const data = outsides[0].data.slice() as D;
+  for (const { data: more } of outsides.slice(1)) {
+    for (let p = 0; p < data.length; p++) {
+      data[p] += (more[p] * (255 - data[p])) / 255;
+    }
+  }
+  return { ...alpha, data };
+}
+
 /**
  * How far past what is drawn a style reaches, in pixels: what the worker
  * keeps around the drawn box.
  */
 export function styleReach(style: LayerStyle, unit: number): number {
-  const { dropShadow, outerGlow, stroke } = style;
+  const { dropShadow = [], outerGlow, stroke = [] } = style;
   // A blur fades out over about 1.5 times its size (three box blurs).
   const reach = Math.max(
-    dropShadow ? (dropShadow.size * 1.5 + dropShadow.distance) * unit : 0,
+    ...dropShadow.map((each) => (each.size * 1.5 + each.distance) * unit),
     // A low Range keeps the far fade, which reaches further.
     outerGlow
       ? outerGlow.size * ((outerGlow.range ?? 50) < 50 ? 2 : 1.5) * unit
       : 0,
-    stroke && stroke.position !== 'inside' ? stroke.width * unit : 0,
+    ...stroke.map((each) =>
+      each.position === 'inside' ? 0 : each.width * unit,
+    ),
     style.bevel && style.bevel.kind !== 'inner'
       ? (style.bevel.size + style.bevel.soften) * unit
       : 0,
@@ -296,23 +318,26 @@ export function styleReach(style: LayerStyle, unit: number): number {
   return Math.ceil(reach) + 3;
 }
 
+const blendsOf = (effects: { blend: string }[] = []) =>
+  effects.map(({ blend }) => blend);
+
 /** Whether any effect drawn over what is under the layer mixes other than normally. */
 export function blendsUnder(style: LayerStyle): boolean {
   const faded = (style.fill ?? 100) < 100;
   const blends = [
-    style.dropShadow?.blend,
+    ...blendsOf(style.dropShadow),
     style.outerGlow?.blend,
-    style.stroke?.blend,
+    ...blendsOf(style.stroke),
     style.bevel?.highlightBlend,
     style.bevel?.shadowBlend,
     // A faded content's inside effects mix with what shows through it.
     ...(faded
       ? [
-          style.innerShadow?.blend,
+          ...blendsOf(style.innerShadow),
           style.innerGlow?.blend,
           style.satin?.blend,
-          style.colorOverlay?.blend,
-          style.gradientOverlay?.blend,
+          ...blendsOf(style.colorOverlay),
+          ...blendsOf(style.gradientOverlay),
           style.patternOverlay?.blend,
         ]
       : []),

@@ -270,6 +270,24 @@ export type AppearanceProp = Base<StoredEntry[]> & {
  */
 export type EffectsProp = Base<VectorEffect[]> & { type: 'effects' };
 
+/** One of a list of things with settings of their own: which kind it is, and what is set of it. */
+export type PropSet = {
+  of: string;
+  values: Record<string, unknown>;
+  /** The swatches its colors follow, by their settings. */
+  links?: Record<string, string>;
+};
+
+/**
+ * Any number of things, each of one of these kinds with that kind's own
+ * settings (a layer's second drop shadow), in order. What is not set of one
+ * is its default.
+ */
+export type SetsProp = Base<PropSet[]> & {
+  type: 'sets';
+  of: Readonly<Record<string, { label: string; props: PropSchema }>>;
+};
+
 /**
  * A mesh over a box (`WarpMesh`: its points in 0–1 of the box), as an
  * envelope bends what is in it.
@@ -440,6 +458,7 @@ export type PropSpec =
   | WidthsProp
   | AppearanceProp
   | EffectsProp
+  | SetsProp
   | MeshProp
   | ColorMeshProp
   | ColorPointsProp
@@ -505,31 +524,33 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                         ? StoredEntry[]
                                         : P extends EffectsProp
                                           ? VectorEffect[]
-                                          : P extends MeshProp
-                                            ? WarpMesh
-                                            : P extends PaintsProp
-                                              ? LivePaintMark[]
-                                              : P extends RunsProp
-                                                ? TextRun[]
-                                                : P extends TextProp
-                                                  ? string
-                                                  : P extends PhotosProp
-                                                    ? string[]
-                                                    : P extends AssetProp
-                                                      ? string
-                                                      : P extends AreaProp
-                                                        ? Area | null
-                                                        : P extends LandmarksProp
-                                                          ? number[]
-                                                          : P extends LensProp
-                                                            ? LensProfile | null
-                                                            : P extends ArtboardsProp
-                                                              ? Artboard[]
-                                                              : P extends PlacementsProp
-                                                                ? Placement[]
-                                                                : P extends WrapsProp
-                                                                  ? WrapObject[]
-                                                                  : never;
+                                          : P extends SetsProp
+                                            ? PropSet[]
+                                            : P extends MeshProp
+                                              ? WarpMesh
+                                              : P extends PaintsProp
+                                                ? LivePaintMark[]
+                                                : P extends RunsProp
+                                                  ? TextRun[]
+                                                  : P extends TextProp
+                                                    ? string
+                                                    : P extends PhotosProp
+                                                      ? string[]
+                                                      : P extends AssetProp
+                                                        ? string
+                                                        : P extends AreaProp
+                                                          ? Area | null
+                                                          : P extends LandmarksProp
+                                                            ? number[]
+                                                            : P extends LensProp
+                                                              ? LensProfile | null
+                                                              : P extends ArtboardsProp
+                                                                ? Artboard[]
+                                                                : P extends PlacementsProp
+                                                                  ? Placement[]
+                                                                  : P extends WrapsProp
+                                                                    ? WrapObject[]
+                                                                    : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -584,6 +605,10 @@ export const prop = {
   }),
   effects: (spec: Omit<EffectsProp, 'type'>): EffectsProp => ({
     type: 'effects',
+    ...spec,
+  }),
+  sets: (spec: Omit<SetsProp, 'type'>): SetsProp => ({
+    type: 'sets',
     ...spec,
   }),
   mesh: (spec: Omit<MeshProp, 'type'>): MeshProp => ({
@@ -714,10 +739,38 @@ const keptLength = (n: number, least: number) =>
  * number within its least and most.
  */
 export function givenValue(spec: PropSpec, value: unknown): unknown {
+  if (spec.type === 'sets' && Array.isArray(value)) {
+    return normalizeSets(spec, value, givenValue);
+  }
   const kept = normalizeValue(spec, value);
   return spec.type === 'number'
     ? clamp(kept as number, spec.min, spec.max)
     : kept;
+}
+
+/** The things of a list that are of its kinds, each with the settings it says, made valid as `each` does. */
+function normalizeSets(
+  { of }: SetsProp,
+  value: readonly unknown[],
+  each: (spec: PropSpec, value: unknown) => unknown = normalizeValue,
+): PropSet[] {
+  return value.flatMap((item): PropSet[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { of: kind, values, links } = item as Partial<PropSet>;
+    const props = typeof kind === 'string' ? of[kind]?.props : undefined;
+    if (!kind || !props || typeof values !== 'object' || !values) return [];
+    return [
+      {
+        of: kind,
+        values: Object.fromEntries(
+          Object.entries(values).flatMap(([key, one]) =>
+            props[key] ? [[key, each(props[key], one)]] : [],
+          ),
+        ),
+        ...(typeof links === 'object' && links ? { links } : {}),
+      },
+    ];
+  });
 }
 
 /**
@@ -801,6 +854,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizeAppearance(value) : spec.default;
     case 'effects':
       return Array.isArray(value) ? normalizeEffects(value) : spec.default;
+    case 'sets':
+      return Array.isArray(value) ? normalizeSets(spec, value) : spec.default;
     case 'mesh':
       // A flat mesh changes nothing: the default (a flat one too).
       return normalizeWarp(value) ?? spec.default;

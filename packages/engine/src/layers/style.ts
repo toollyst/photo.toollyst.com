@@ -12,7 +12,14 @@ import {
   stopsAsEnds,
 } from '../core/paint-geometry';
 import type { PatternName } from '../core/pattern';
-import { normalizeProps, prop } from '../schema';
+import {
+  normalizeProps,
+  type PropSchema,
+  type PropSet,
+  type PropSpec,
+  type PropsOf,
+  prop,
+} from '../schema';
 import type {
   BevelKind,
   BevelStyle,
@@ -321,7 +328,7 @@ const level = (label: string, defaultValue: number, hint?: string) =>
     visible: blendIf,
   });
 
-export const STYLE_PROPS = {
+const EFFECT_PROPS = {
   styleFill: prop.number({
     label: 'Fill opacity',
     hint: 'How much of what is on this layer shows, its effects left as they are (Photoshop’s Fill).',
@@ -860,6 +867,91 @@ export const STYLE_PROPS = {
   ),
 };
 
+/** The switches of the effects, as they are listed: the rest of the values are their details. */
+export const STYLE_SWITCHES = [
+  'styleShadow',
+  'styleGlow',
+  'styleInnerShadow',
+  'styleInnerGlow',
+  'styleStroke',
+  'styleOverlay',
+  'styleGradient',
+  'stylePattern',
+  'styleSatin',
+  'styleBevel',
+] as const;
+
+export type StyleEffect = (typeof STYLE_SWITCHES)[number];
+
+/** The effects a layer can have several of, as many as are put on it (Photoshop: ten). */
+export const MORE_EFFECTS = [
+  'styleShadow',
+  'styleInnerShadow',
+  'styleStroke',
+  'styleOverlay',
+  'styleGradient',
+] as const satisfies readonly StyleEffect[];
+
+export type MoreEffect = (typeof MORE_EFFECTS)[number];
+
+export const isMoreEffect = (effect: StyleEffect): effect is MoreEffect =>
+  (MORE_EFFECTS as readonly string[]).includes(effect);
+
+/** An effect that is on and not drawn, its settings kept (the eye in Photoshop's list). */
+const hiddenProp = (effect: StyleEffect) =>
+  prop.boolean({
+    label: `Hide the ${EFFECT_PROPS[effect].label.toLowerCase()}`,
+    default: false,
+    visible: on(effect),
+  });
+
+const HIDING = {
+  styleShadowHidden: hiddenProp('styleShadow'),
+  styleGlowHidden: hiddenProp('styleGlow'),
+  styleInnerShadowHidden: hiddenProp('styleInnerShadow'),
+  styleInnerGlowHidden: hiddenProp('styleInnerGlow'),
+  styleStrokeHidden: hiddenProp('styleStroke'),
+  styleOverlayHidden: hiddenProp('styleOverlay'),
+  styleGradientHidden: hiddenProp('styleGradient'),
+  stylePatternHidden: hiddenProp('stylePattern'),
+  styleSatinHidden: hiddenProp('styleSatin'),
+  styleBevelHidden: hiddenProp('styleBevel'),
+} satisfies Record<`${StyleEffect}Hidden`, PropSpec>;
+
+/** An effect's own settings, by its switch: its hiding, and every value named after it. */
+export const effectProps = (effect: StyleEffect): PropSchema =>
+  Object.fromEntries(
+    Object.entries({ ...EFFECT_PROPS, ...HIDING }).filter(
+      ([key]) => key !== effect && key.startsWith(effect),
+    ),
+  );
+
+export const STYLE_PROPS = {
+  ...EFFECT_PROPS,
+  ...HIDING,
+  styleHidden: prop.boolean({
+    label: 'Hide all effects',
+    hint: 'Its effects are kept and not drawn.',
+    default: false,
+  }),
+  styleScales: prop.boolean({
+    label: 'Effects grow with the layer',
+    hint: 'Made larger or smaller, the layer takes the lengths of its effects with it.',
+    default: false,
+  }),
+  styleMore: prop.sets({
+    label: 'More effects',
+    hint: 'More drop shadows, inner shadows, strokes, color and gradient overlays than one of each, under the layer’s own of that kind, the upper first.',
+    default: [],
+    of: Object.fromEntries(
+      MORE_EFFECTS.map((effect) => [
+        effect,
+        { label: EFFECT_PROPS[effect].label, props: effectProps(effect) },
+      ]),
+    ),
+  }),
+} satisfies PropSchema;
+
 /** A layer's Blend If (Blending Options), or null when it lets everything through. */
 export function blendIfOf(values: Record<string, unknown>): BlendIf | null {
   const v = normalizeProps(STYLE_PROPS, values);
@@ -928,20 +1020,6 @@ export function knockoutOf(values: Record<string, unknown>): Knockout | null {
   const knockout = values.styleKnockout;
   return knockout === 'shallow' || knockout === 'deep' ? knockout : null;
 }
-
-/** The props that switch each effect on: the rest are their details. */
-export const STYLE_SWITCHES = [
-  'styleShadow',
-  'styleGlow',
-  'styleInnerShadow',
-  'styleInnerGlow',
-  'styleStroke',
-  'styleOverlay',
-  'styleGradient',
-  'stylePattern',
-  'styleSatin',
-  'styleBevel',
-] as const;
 
 /** A shadow, outer or inner. Lengths in % of the picture's shorter side. */
 export type ShadowStyle = {
@@ -1029,48 +1107,178 @@ export type PatternStyle = {
 
 export type { BevelStyle, SatinStyle };
 
-/** The effects that are on, each with its settings. */
+/** An effect as it is listed: `hidden`, only in `listedStyle`. */
+type Listed<Effect> = Effect & { hidden?: boolean };
+
+/**
+ * The effects that are on, each with its settings; of those a layer can have
+ * several of, the top one first.
+ */
 export type LayerStyle = {
   /** Fill opacity under 100: the content fades, its effects do not. */
   fill?: number;
-  dropShadow?: ShadowStyle;
-  outerGlow?: GlowStyle;
-  innerShadow?: ShadowStyle;
-  innerGlow?: GlowStyle;
-  stroke?: StrokeStyle;
-  colorOverlay?: OverlayStyle;
-  gradientOverlay?: GradientStyle;
-  patternOverlay?: PatternStyle;
-  satin?: SatinStyle;
-  bevel?: BevelStyle;
+  dropShadow?: Listed<ShadowStyle>[];
+  outerGlow?: Listed<GlowStyle>;
+  innerShadow?: Listed<ShadowStyle>[];
+  innerGlow?: Listed<GlowStyle>;
+  stroke?: Listed<StrokeStyle>[];
+  colorOverlay?: Listed<OverlayStyle>[];
+  gradientOverlay?: Listed<GradientStyle>[];
+  patternOverlay?: Listed<PatternStyle>;
+  satin?: Listed<SatinStyle>;
+  bevel?: Listed<BevelStyle>;
+  /** None of them is drawn; only in what is listed (`listedStyle`). */
+  hidden?: boolean;
 };
 
+type StyleProps = PropsOf<typeof STYLE_PROPS>;
+
+const shadowIn = (v: StyleProps): ShadowStyle | null =>
+  v.styleShadowOpacity > 0
+    ? {
+        color: v.styleShadowColor,
+        opacity: v.styleShadowOpacity,
+        angle: v.styleShadowAngle,
+        distance: v.styleShadowDistance,
+        size: v.styleShadowSize,
+        spread: v.styleShadowSpread,
+        blend: v.styleShadowBlend,
+        contour: v.styleShadowContour,
+        knockout: v.styleShadowKnockout,
+        ...noisy(v.styleShadowNoise),
+        ...(v.styleShadowGlobal ? { global: true } : {}),
+      }
+    : null;
+
+const innerShadowIn = (v: StyleProps): ShadowStyle | null =>
+  v.styleInnerShadowOpacity > 0
+    ? {
+        color: v.styleInnerShadowColor,
+        opacity: v.styleInnerShadowOpacity,
+        angle: v.styleInnerShadowAngle,
+        distance: v.styleInnerShadowDistance,
+        size: v.styleInnerShadowSize,
+        spread: v.styleInnerShadowChoke,
+        blend: v.styleInnerShadowBlend,
+        contour: v.styleInnerShadowContour,
+        ...noisy(v.styleInnerShadowNoise),
+        ...(v.styleInnerShadowGlobal ? { global: true } : {}),
+      }
+    : null;
+
+const strokeIn = (v: StyleProps): StrokeStyle | null =>
+  v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0
+    ? {
+        color: v.styleStrokeColor,
+        opacity: v.styleStrokeOpacity,
+        width: v.styleStrokeWidth,
+        position: v.styleStrokePosition,
+        blend: v.styleStrokeBlend,
+        ...(v.styleStrokeFill === 'gradient'
+          ? {
+              gradient: {
+                from: v.styleStrokeGradientFrom,
+                to: v.styleStrokeGradientTo,
+                ...(v.styleStrokeGradientStops.length > 0 && {
+                  stops: gradientStops(
+                    v.styleStrokeGradientFrom,
+                    v.styleStrokeGradientStops,
+                    v.styleStrokeGradientTo,
+                  ),
+                }),
+                style: v.styleStrokeGradientStyle as GradientStyle['style'],
+                angle: v.styleStrokeGradientAngle,
+              },
+            }
+          : {}),
+        ...(v.styleStrokeFill === 'pattern'
+          ? {
+              pattern: {
+                pattern: v.styleStrokePattern as PatternName,
+                background: v.styleStrokePatternBackground,
+                size: v.styleStrokePatternSize,
+              },
+            }
+          : {}),
+      }
+    : null;
+
+const overlayIn = (v: StyleProps): OverlayStyle | null =>
+  v.styleOverlayOpacity > 0
+    ? {
+        color: v.styleOverlayColor,
+        opacity: v.styleOverlayOpacity,
+        blend: v.styleOverlayBlend,
+      }
+    : null;
+
+function gradientIn(v: StyleProps): GradientStyle | null {
+  if (v.styleGradientOpacity <= 0) return null;
+  const noise = noiseGradientOf(v, 'styleGradient');
+  const between = noise
+    ? []
+    : gradientStops(
+        v.styleGradientFrom,
+        v.styleGradientStops,
+        v.styleGradientTo,
+      );
+  return {
+    from: v.styleGradientFrom,
+    to: v.styleGradientTo,
+    ...(between.length > 2 ? { stops: between } : {}),
+    ...(noise ? { noise } : {}),
+    style: v.styleGradientStyle as GradientStyle['style'],
+    angle: v.styleGradientAngle,
+    scale: v.styleGradientScale,
+    reverse: v.styleGradientReverse,
+    opacity: v.styleGradientOpacity,
+    blend: v.styleGradientBlend,
+  };
+}
+
+/** What says that an effect is hidden, when it is. */
+const hiding = (v: StyleProps, key: StyleEffect) =>
+  v[`${key}Hidden`] ? { hidden: true } : {};
+
 /**
- * The effects a layer's values switch on (stored values or a layer's
- * props, missing ones at their defaults); null when none is, or every one
- * on is fully see-through.
+ * Every effect of a kind a layer has several of, the top one first: that of
+ * its own values, then those of `styleMore`.
  */
-export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
+function every<S extends object>(
+  v: StyleProps,
+  key: MoreEffect,
+  read: (props: StyleProps) => S | null,
+): Listed<S>[] | undefined {
+  const all = [
+    ...(v[key] ? [v] : []),
+    ...v.styleMore
+      .filter((each) => each.of === key)
+      .map(({ values }) => normalizeProps(STYLE_PROPS, values)),
+  ].flatMap((props) => {
+    const effect = read(props);
+    return effect ? [{ ...effect, ...hiding(props, key) }] : [];
+  });
+  return all.length ? all : undefined;
+}
+
+/**
+ * The effects a layer's values switch on, those hidden too, each said to be
+ * (stored values or a layer's props, missing ones at their defaults).
+ */
+export function listedStyle(values: Record<string, unknown>): LayerStyle {
   const v = normalizeProps(STYLE_PROPS, values);
-  const style: LayerStyle = {};
-  if (v.styleFill < 100) style.fill = v.styleFill;
-  if (v.styleShadow && v.styleShadowOpacity > 0) {
-    style.dropShadow = {
-      color: v.styleShadowColor,
-      opacity: v.styleShadowOpacity,
-      angle: v.styleShadowAngle,
-      distance: v.styleShadowDistance,
-      size: v.styleShadowSize,
-      spread: v.styleShadowSpread,
-      blend: v.styleShadowBlend,
-      contour: v.styleShadowContour,
-      knockout: v.styleShadowKnockout,
-      ...noisy(v.styleShadowNoise),
-      ...(v.styleShadowGlobal ? { global: true } : {}),
-    };
-  }
+  const style: LayerStyle = {
+    ...(v.styleFill < 100 ? { fill: v.styleFill } : {}),
+    ...(v.styleHidden ? { hidden: true } : {}),
+    dropShadow: every(v, 'styleShadow', shadowIn),
+    innerShadow: every(v, 'styleInnerShadow', innerShadowIn),
+    stroke: every(v, 'styleStroke', strokeIn),
+    colorOverlay: every(v, 'styleOverlay', overlayIn),
+    gradientOverlay: every(v, 'styleGradient', gradientIn),
+  };
   if (v.styleGlow && v.styleGlowOpacity > 0) {
     style.outerGlow = {
+      ...hiding(v, 'styleGlow'),
       color: v.styleGlowColor,
       opacity: v.styleGlowOpacity,
       size: v.styleGlowSize,
@@ -1089,22 +1297,9 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       ),
     };
   }
-  if (v.styleInnerShadow && v.styleInnerShadowOpacity > 0) {
-    style.innerShadow = {
-      color: v.styleInnerShadowColor,
-      opacity: v.styleInnerShadowOpacity,
-      angle: v.styleInnerShadowAngle,
-      distance: v.styleInnerShadowDistance,
-      size: v.styleInnerShadowSize,
-      spread: v.styleInnerShadowChoke,
-      blend: v.styleInnerShadowBlend,
-      contour: v.styleInnerShadowContour,
-      ...noisy(v.styleInnerShadowNoise),
-      ...(v.styleInnerShadowGlobal ? { global: true } : {}),
-    };
-  }
   if (v.styleInnerGlow && v.styleInnerGlowOpacity > 0) {
     style.innerGlow = {
+      ...hiding(v, 'styleInnerGlow'),
       color: v.styleInnerGlowColor,
       opacity: v.styleInnerGlowOpacity,
       size: v.styleInnerGlowSize,
@@ -1124,72 +1319,9 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       ),
     };
   }
-  if (v.styleStroke && v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0) {
-    style.stroke = {
-      color: v.styleStrokeColor,
-      opacity: v.styleStrokeOpacity,
-      width: v.styleStrokeWidth,
-      position: v.styleStrokePosition,
-      blend: v.styleStrokeBlend,
-      ...(v.styleStrokeFill === 'gradient'
-        ? {
-            gradient: {
-              from: v.styleStrokeGradientFrom,
-              to: v.styleStrokeGradientTo,
-              ...(v.styleStrokeGradientStops.length > 0 && {
-                stops: gradientStops(
-                  v.styleStrokeGradientFrom,
-                  v.styleStrokeGradientStops,
-                  v.styleStrokeGradientTo,
-                ),
-              }),
-              style: v.styleStrokeGradientStyle as GradientStyle['style'],
-              angle: v.styleStrokeGradientAngle,
-            },
-          }
-        : {}),
-      ...(v.styleStrokeFill === 'pattern'
-        ? {
-            pattern: {
-              pattern: v.styleStrokePattern as PatternName,
-              background: v.styleStrokePatternBackground,
-              size: v.styleStrokePatternSize,
-            },
-          }
-        : {}),
-    };
-  }
-  if (v.styleOverlay && v.styleOverlayOpacity > 0) {
-    style.colorOverlay = {
-      color: v.styleOverlayColor,
-      opacity: v.styleOverlayOpacity,
-      blend: v.styleOverlayBlend,
-    };
-  }
-  if (v.styleGradient && v.styleGradientOpacity > 0) {
-    const noise = noiseGradientOf(v, 'styleGradient');
-    const between = noise
-      ? []
-      : gradientStops(
-          v.styleGradientFrom,
-          v.styleGradientStops,
-          v.styleGradientTo,
-        );
-    style.gradientOverlay = {
-      from: v.styleGradientFrom,
-      to: v.styleGradientTo,
-      ...(between.length > 2 ? { stops: between } : {}),
-      ...(noise ? { noise } : {}),
-      style: v.styleGradientStyle as GradientStyle['style'],
-      angle: v.styleGradientAngle,
-      scale: v.styleGradientScale,
-      reverse: v.styleGradientReverse,
-      opacity: v.styleGradientOpacity,
-      blend: v.styleGradientBlend,
-    };
-  }
   if (v.stylePattern && v.stylePatternOpacity > 0) {
     style.patternOverlay = {
+      ...hiding(v, 'stylePattern'),
       pattern: v.stylePatternName as PatternName,
       color: v.stylePatternColor,
       background: v.stylePatternBackground,
@@ -1201,6 +1333,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
   }
   if (v.styleSatin && v.styleSatinOpacity > 0) {
     style.satin = {
+      ...hiding(v, 'styleSatin'),
       color: v.styleSatinColor,
       opacity: v.styleSatinOpacity,
       blend: v.styleSatinBlend,
@@ -1219,6 +1352,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
     (v.styleBevelHighlightOpacity > 0 || v.styleBevelShadowOpacity > 0)
   ) {
     style.bevel = {
+      ...hiding(v, 'styleBevel'),
       kind: v.styleBevelKind as BevelKind,
       technique: v.styleBevelTechnique as BevelTechnique,
       depth: v.styleBevelDepth,
@@ -1238,6 +1372,34 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       ...(v.styleBevelGlobal ? { global: true } : {}),
     };
   }
+  return style;
+}
+
+const shown = <Effect extends { hidden?: boolean }>(
+  effects: Effect[] | undefined,
+): Effect[] | undefined => {
+  const seen = effects?.filter(({ hidden }) => !hidden);
+  return seen?.length ? seen : undefined;
+};
+
+/**
+ * What of a layer's values is drawn round and on what is on it: the effects
+ * that are on and not hidden, and how it fades. Null when nothing is, or
+ * every one on is fully see-through.
+ */
+export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
+  const { hidden, fill, ...effects } = listedStyle(values);
+  const style: LayerStyle = fill === undefined ? {} : { fill };
+  if (!hidden) {
+    for (const [key, effect] of Object.entries(effects)) {
+      const drawn = Array.isArray(effect)
+        ? shown(effect as { hidden?: boolean }[])
+        : effect?.hidden
+          ? undefined
+          : effect;
+      if (drawn) Object.assign(style, { [key]: drawn });
+    }
+  }
   return Object.keys(style).length ? style : null;
 }
 
@@ -1249,7 +1411,8 @@ export const isStyled = (values: Record<string, unknown>) =>
  * The values that turn every effect off: what a layer's own pixels are
  * drawn with when its style goes into a file that draws it (Photoshop).
  */
-export const STYLE_OFF: Record<(typeof STYLE_SWITCHES)[number], false> = {
+export const STYLE_OFF: Record<StyleEffect, false> & { styleMore: [] } = {
+  styleMore: [],
   styleShadow: false,
   styleGlow: false,
   styleInnerShadow: false,
@@ -1261,6 +1424,102 @@ export const STYLE_OFF: Record<(typeof STYLE_SWITCHES)[number], false> = {
   styleSatin: false,
   styleBevel: false,
 };
+
+const shadowValues = (dropShadow: ShadowStyle) => ({
+  styleShadowColor: dropShadow.color,
+  styleShadowOpacity: dropShadow.opacity,
+  styleShadowAngle: dropShadow.angle,
+  styleShadowDistance: dropShadow.distance,
+  styleShadowSize: dropShadow.size,
+  styleShadowSpread: dropShadow.spread,
+  styleShadowBlend: dropShadow.blend,
+  styleShadowContour: dropShadow.contour,
+  styleShadowKnockout: dropShadow.knockout !== false,
+  styleShadowNoise: dropShadow.noise ?? 0,
+  styleShadowGlobal: dropShadow.global === true,
+});
+
+const innerShadowValues = (innerShadow: ShadowStyle) => ({
+  styleInnerShadowColor: innerShadow.color,
+  styleInnerShadowOpacity: innerShadow.opacity,
+  styleInnerShadowAngle: innerShadow.angle,
+  styleInnerShadowDistance: innerShadow.distance,
+  styleInnerShadowSize: innerShadow.size,
+  styleInnerShadowChoke: innerShadow.spread,
+  styleInnerShadowBlend: innerShadow.blend,
+  styleInnerShadowContour: innerShadow.contour,
+  styleInnerShadowNoise: innerShadow.noise ?? 0,
+  styleInnerShadowGlobal: innerShadow.global === true,
+});
+
+const strokeValues = (stroke: StrokeStyle) => ({
+  styleStrokeColor: stroke.color,
+  styleStrokeOpacity: stroke.opacity,
+  styleStrokeWidth: stroke.width,
+  styleStrokePosition: stroke.position,
+  styleStrokeBlend: stroke.blend,
+  styleStrokeFill: stroke.gradient
+    ? 'gradient'
+    : stroke.pattern
+      ? 'pattern'
+      : 'color',
+  ...(stroke.gradient && {
+    styleStrokeGradientFrom: stroke.gradient.from,
+    styleStrokeGradientTo: stroke.gradient.to,
+    ...(stroke.gradient.stops && {
+      styleStrokeGradientFrom: stopsAsEnds(stroke.gradient.stops).from,
+      styleStrokeGradientTo: stopsAsEnds(stroke.gradient.stops).to,
+      styleStrokeGradientStops: stopsAsEnds(stroke.gradient.stops).stops,
+    }),
+    styleStrokeGradientStyle: stroke.gradient.style,
+    styleStrokeGradientAngle: stroke.gradient.angle,
+  }),
+  ...(stroke.pattern && {
+    styleStrokePattern: stroke.pattern.pattern,
+    styleStrokePatternBackground: stroke.pattern.background,
+    styleStrokePatternSize: stroke.pattern.size,
+  }),
+});
+
+const overlayValues = (colorOverlay: OverlayStyle) => ({
+  styleOverlayColor: colorOverlay.color,
+  styleOverlayOpacity: colorOverlay.opacity,
+  styleOverlayBlend: colorOverlay.blend,
+});
+
+const gradientValues = (gradientOverlay: GradientStyle) => ({
+  styleGradientFrom: gradientOverlay.from,
+  styleGradientTo: gradientOverlay.to,
+  ...(gradientOverlay.stops && {
+    styleGradientFrom: stopsAsEnds(gradientOverlay.stops).from,
+    styleGradientTo: stopsAsEnds(gradientOverlay.stops).to,
+    styleGradientStops: stopsAsEnds(gradientOverlay.stops).stops,
+  }),
+  ...(gradientOverlay.noise &&
+    noiseGradientValues(gradientOverlay.noise, 'styleGradient')),
+  styleGradientStyle: gradientOverlay.style,
+  styleGradientAngle: gradientOverlay.angle,
+  styleGradientScale: gradientOverlay.scale,
+  styleGradientReverse: gradientOverlay.reverse,
+  styleGradientOpacity: gradientOverlay.opacity,
+  styleGradientBlend: gradientOverlay.blend,
+});
+
+/** Several of an effect as values: the first is the layer's own, the others are `styleMore`'s. */
+function severalValues<S extends object>(
+  key: MoreEffect,
+  effects: Listed<S>[] | undefined,
+  write: (effect: S) => Record<string, unknown>,
+): { own: Record<string, unknown>; more: PropSet[] } {
+  const [first, ...rest] = (effects ?? []).map((each) => ({
+    ...write(each),
+    [`${key}Hidden`]: each.hidden === true,
+  }));
+  return {
+    own: first ? { [key]: true, ...first } : {},
+    more: rest.map((values) => ({ of: key, values })),
+  };
+}
 
 /**
  * A layer style's values from the effects: the switches of those given
@@ -1279,25 +1538,29 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
     satin,
     bevel,
   } = style;
+  const shadows = severalValues('styleShadow', dropShadow, shadowValues);
+  const inner = severalValues(
+    'styleInnerShadow',
+    innerShadow,
+    innerShadowValues,
+  );
+  const strokes = severalValues('styleStroke', stroke, strokeValues);
+  const overlays = severalValues('styleOverlay', colorOverlay, overlayValues);
+  const gradients = severalValues(
+    'styleGradient',
+    gradientOverlay,
+    gradientValues,
+  );
+  const several = [shadows, inner, strokes, overlays, gradients];
   return {
     ...STYLE_OFF,
     styleFill: style.fill ?? 100,
-    ...(dropShadow && {
-      styleShadow: true,
-      styleShadowColor: dropShadow.color,
-      styleShadowOpacity: dropShadow.opacity,
-      styleShadowAngle: dropShadow.angle,
-      styleShadowDistance: dropShadow.distance,
-      styleShadowSize: dropShadow.size,
-      styleShadowSpread: dropShadow.spread,
-      styleShadowBlend: dropShadow.blend,
-      styleShadowContour: dropShadow.contour,
-      styleShadowKnockout: dropShadow.knockout !== false,
-      styleShadowNoise: dropShadow.noise ?? 0,
-      styleShadowGlobal: dropShadow.global === true,
-    }),
+    styleHidden: style.hidden === true,
+    ...Object.assign({}, ...several.map(({ own }) => own)),
+    styleMore: several.flatMap(({ more }) => more),
     ...(outerGlow && {
       styleGlow: true,
+      styleGlowHidden: outerGlow.hidden === true,
       styleGlowColor: outerGlow.color,
       styleGlowOpacity: outerGlow.opacity,
       styleGlowSize: outerGlow.size,
@@ -1308,21 +1571,9 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGlowTechnique: outerGlow.precise ? 'precise' : 'softer',
       ...glowExtraValues('styleGlow', outerGlow),
     }),
-    ...(innerShadow && {
-      styleInnerShadow: true,
-      styleInnerShadowColor: innerShadow.color,
-      styleInnerShadowOpacity: innerShadow.opacity,
-      styleInnerShadowAngle: innerShadow.angle,
-      styleInnerShadowDistance: innerShadow.distance,
-      styleInnerShadowSize: innerShadow.size,
-      styleInnerShadowChoke: innerShadow.spread,
-      styleInnerShadowBlend: innerShadow.blend,
-      styleInnerShadowContour: innerShadow.contour,
-      styleInnerShadowNoise: innerShadow.noise ?? 0,
-      styleInnerShadowGlobal: innerShadow.global === true,
-    }),
     ...(innerGlow && {
       styleInnerGlow: true,
+      styleInnerGlowHidden: innerGlow.hidden === true,
       styleInnerGlowColor: innerGlow.color,
       styleInnerGlowOpacity: innerGlow.opacity,
       styleInnerGlowSize: innerGlow.size,
@@ -1334,61 +1585,9 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerGlowTechnique: innerGlow.precise ? 'precise' : 'softer',
       ...glowExtraValues('styleInnerGlow', innerGlow),
     }),
-    ...(stroke && {
-      styleStroke: true,
-      styleStrokeColor: stroke.color,
-      styleStrokeOpacity: stroke.opacity,
-      styleStrokeWidth: stroke.width,
-      styleStrokePosition: stroke.position,
-      styleStrokeBlend: stroke.blend,
-      styleStrokeFill: stroke.gradient
-        ? 'gradient'
-        : stroke.pattern
-          ? 'pattern'
-          : 'color',
-      ...(stroke.gradient && {
-        styleStrokeGradientFrom: stroke.gradient.from,
-        styleStrokeGradientTo: stroke.gradient.to,
-        ...(stroke.gradient.stops && {
-          styleStrokeGradientFrom: stopsAsEnds(stroke.gradient.stops).from,
-          styleStrokeGradientTo: stopsAsEnds(stroke.gradient.stops).to,
-          styleStrokeGradientStops: stopsAsEnds(stroke.gradient.stops).stops,
-        }),
-        styleStrokeGradientStyle: stroke.gradient.style,
-        styleStrokeGradientAngle: stroke.gradient.angle,
-      }),
-      ...(stroke.pattern && {
-        styleStrokePattern: stroke.pattern.pattern,
-        styleStrokePatternBackground: stroke.pattern.background,
-        styleStrokePatternSize: stroke.pattern.size,
-      }),
-    }),
-    ...(colorOverlay && {
-      styleOverlay: true,
-      styleOverlayColor: colorOverlay.color,
-      styleOverlayOpacity: colorOverlay.opacity,
-      styleOverlayBlend: colorOverlay.blend,
-    }),
-    ...(gradientOverlay && {
-      styleGradient: true,
-      styleGradientFrom: gradientOverlay.from,
-      styleGradientTo: gradientOverlay.to,
-      ...(gradientOverlay.stops && {
-        styleGradientFrom: stopsAsEnds(gradientOverlay.stops).from,
-        styleGradientTo: stopsAsEnds(gradientOverlay.stops).to,
-        styleGradientStops: stopsAsEnds(gradientOverlay.stops).stops,
-      }),
-      ...(gradientOverlay.noise &&
-        noiseGradientValues(gradientOverlay.noise, 'styleGradient')),
-      styleGradientStyle: gradientOverlay.style,
-      styleGradientAngle: gradientOverlay.angle,
-      styleGradientScale: gradientOverlay.scale,
-      styleGradientReverse: gradientOverlay.reverse,
-      styleGradientOpacity: gradientOverlay.opacity,
-      styleGradientBlend: gradientOverlay.blend,
-    }),
     ...(patternOverlay && {
       stylePattern: true,
+      stylePatternHidden: patternOverlay.hidden === true,
       stylePatternName: patternOverlay.pattern,
       stylePatternColor: patternOverlay.color,
       stylePatternBackground: patternOverlay.background,
@@ -1399,6 +1598,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
     }),
     ...(satin && {
       styleSatin: true,
+      styleSatinHidden: satin.hidden === true,
       styleSatinColor: satin.color,
       styleSatinOpacity: satin.opacity,
       styleSatinBlend: satin.blend,
@@ -1410,6 +1610,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
     }),
     ...(bevel && {
       styleBevel: true,
+      styleBevelHidden: bevel.hidden === true,
       styleBevelKind: bevel.kind,
       styleBevelTechnique: bevel.technique,
       styleBevelDepth: bevel.depth,

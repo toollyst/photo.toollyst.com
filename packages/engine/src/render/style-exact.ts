@@ -7,11 +7,17 @@ import {
   paintStopValues,
 } from '../core/paint-geometry';
 import { type PatternName, patternTile } from '../core/pattern';
-import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
+import type {
+  GlowStyle,
+  GradientStyle,
+  LayerStyle,
+  StrokeStyle,
+} from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
 import {
   blendsUnder,
+  covered,
   dropShadowMask,
   glowPixels,
   innerGlowMask,
@@ -20,6 +26,7 @@ import {
   speckled,
   strokeMasks,
   styleReach,
+  upwards,
   within,
 } from '../style/effects';
 import { patternPlace, styleGradientField } from '../style/paint';
@@ -367,7 +374,7 @@ export function exactStyled(
     out = over(out, source, opacity, mode);
     if (cover) cover = over(cover, source, 100, 'source-over');
   };
-  const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+  const { outerGlow, innerGlow } = style;
   const specks = (mask: Mask, noise = 0) =>
     speckled(mask, noise, area.x, area.y);
   const glowing = (mask: Mask, glow: GlowStyle): Surface => {
@@ -394,13 +401,15 @@ export function exactStyled(
   };
   const fill = style.fill ?? 100;
   const shape = fill < 100 ? colored(alpha, '#000000') : null;
-  const strokes = stroke
-    ? strokeMasks(alpha, stroke.width, stroke.position, unit)
-    : null;
-  const caster = strokes?.outside ?? alpha;
+  // From the lowest up, as they are drawn; the first listed is the upper.
+  const strokes = upwards(style.stroke).map((stroke) => ({
+    stroke,
+    ...strokeMasks(alpha, stroke.width, stroke.position, unit),
+  }));
+  const caster = covered(alpha, strokes);
   const outside = (source: Surface) =>
     shape ? composite(source, shape, 'destination-out') : source;
-  if (dropShadow) {
+  for (const dropShadow of upwards(style.dropShadow)) {
     const shadow = colored(
       specks(dropShadowMask(caster, dropShadow, unit), dropShadow.noise),
       dropShadow.color,
@@ -418,31 +427,35 @@ export function exactStyled(
       outerGlow.blend,
     );
   }
-  let strokePaint: Paint = stroke?.color ?? '';
-  if (stroke?.gradient) {
-    strokePaint = gradientPaint(area.width, area.height, inArea, {
-      ...stroke.gradient,
-      scale: 100,
-      reverse: false,
-    });
-  } else if (stroke?.pattern) {
-    strokePaint = patternPaint(
-      area.width,
-      area.height,
-      stroke.pattern.pattern,
-      Math.max(0.5, stroke.pattern.size * unit),
-      0,
-      { x: -area.x, y: -area.y },
-      stroke.color,
-      stroke.pattern.background,
-    );
-  }
-  if (stroke && strokes?.outside) {
-    put(
-      outside(painted(strokes.outside, strokePaint)),
-      stroke.opacity,
-      stroke.blend,
-    );
+  const paintOfStroke = (stroke: StrokeStyle): Paint => {
+    if (stroke.gradient) {
+      return gradientPaint(area.width, area.height, inArea, {
+        ...stroke.gradient,
+        scale: 100,
+        reverse: false,
+      });
+    }
+    return stroke.pattern
+      ? patternPaint(
+          area.width,
+          area.height,
+          stroke.pattern.pattern,
+          Math.max(0.5, stroke.pattern.size * unit),
+          0,
+          { x: -area.x, y: -area.y },
+          stroke.color,
+          stroke.pattern.background,
+        )
+      : stroke.color;
+  };
+  for (const { stroke, outside: ring } of strokes) {
+    if (ring) {
+      put(
+        outside(painted(ring, paintOfStroke(stroke))),
+        stroke.opacity,
+        stroke.blend,
+      );
+    }
   }
   if (shape) put(content, fill, 'source-over');
   const inside = (
@@ -491,16 +504,14 @@ export function exactStyled(
       patternOverlay.blend,
     );
   }
-  if (style.gradientOverlay) {
-    const { gradientOverlay } = style;
+  for (const gradientOverlay of upwards(style.gradientOverlay)) {
     overlay(
       gradientPaint(area.width, area.height, inArea, gradientOverlay),
       gradientOverlay.opacity,
       gradientOverlay.blend,
     );
   }
-  if (style.colorOverlay) {
-    const { colorOverlay } = style;
+  for (const colorOverlay of upwards(style.colorOverlay)) {
     overlay(colorOverlay.color, colorOverlay.opacity, colorOverlay.blend);
   }
   if (style.satin) {
@@ -519,7 +530,7 @@ export function exactStyled(
       innerGlow.blend,
     );
   }
-  if (innerShadow) {
+  for (const innerShadow of upwards(style.innerShadow)) {
     inside(
       specks(innerShadowMask(alpha, innerShadow, unit), innerShadow.noise),
       innerShadow.color,
@@ -527,8 +538,8 @@ export function exactStyled(
       innerShadow.blend,
     );
   }
-  if (stroke && strokes?.inside) {
-    inside(strokes.inside, strokePaint, stroke.opacity, stroke.blend);
+  for (const { stroke, inside: rim } of strokes) {
+    if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
   }
   if (!shape) put(content, 100, 'source-over');
   if (style.bevel) {

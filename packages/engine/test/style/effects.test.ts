@@ -237,13 +237,16 @@ describe('effects', () => {
       blend: 'source-over',
     };
     const style: LayerStyle = {
-      dropShadow: { ...shadow, distance: 2, size: 4 },
-      stroke,
+      dropShadow: [
+        { ...shadow, distance: 0 },
+        { ...shadow, distance: 2, size: 4 },
+      ],
+      stroke: [stroke],
     };
     expect(styleReach(style, 10)).toBe(80 + 3);
-    expect(styleReach({ stroke: { ...stroke, position: 'inside' } }, 10)).toBe(
-      3,
-    );
+    expect(
+      styleReach({ stroke: [{ ...stroke, position: 'inside' }] }, 10),
+    ).toBe(3);
   });
 });
 
@@ -264,24 +267,28 @@ describe('layer style values', () => {
         styleStrokePosition: 'inside',
       }),
     ).toEqual({
-      dropShadow: {
-        color: '#000000',
-        opacity: 60,
-        angle: 120,
-        distance: 3,
-        size: 1.5,
-        spread: 0,
-        blend: 'multiply',
-        contour: 'linear',
-        knockout: true,
-      },
-      stroke: {
-        color: '#000000',
-        opacity: 100,
-        width: 0.6,
-        position: 'inside',
-        blend: 'source-over',
-      },
+      dropShadow: [
+        {
+          color: '#000000',
+          opacity: 60,
+          angle: 120,
+          distance: 3,
+          size: 1.5,
+          spread: 0,
+          blend: 'multiply',
+          contour: 'linear',
+          knockout: true,
+        },
+      ],
+      stroke: [
+        {
+          color: '#000000',
+          opacity: 100,
+          width: 0.6,
+          position: 'inside',
+          blend: 'source-over',
+        },
+      ],
     });
     // A Fill under 100 is a style of its own: the content fades.
     expect(layerStyle({ styleFill: 0 })).toEqual({ fill: 0 });
@@ -305,7 +312,7 @@ describe('layer style values', () => {
       styleStrokeFill: 'pattern',
       styleStrokePattern: 'stripes',
     });
-    expect(style?.stroke?.pattern).toEqual({
+    expect(style?.stroke?.[0].pattern).toEqual({
       pattern: 'stripes',
       background: '#ffffff',
       size: 2,
@@ -400,7 +407,7 @@ describe('noise, Precise glows and the satin contour', () => {
       styleSatinContour: 'ring',
     });
     expect(style?.outerGlow).toMatchObject({ precise: true, noise: 30 });
-    expect(style?.dropShadow?.noise).toBe(10);
+    expect(style?.dropShadow?.[0].noise).toBe(10);
     expect(style?.satin?.contour).toBe('ring');
     expect(layerStyle(styleValues(style as LayerStyle))).toEqual(style);
     // Left at their defaults, they say nothing.

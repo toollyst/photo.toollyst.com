@@ -1,8 +1,13 @@
 import { type NoiseGradient, noiseRamp } from '../../core/noise-gradient';
 import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
 import { type PatternName, patternTile } from '../../core/pattern';
-import type { GlowStyle, GradientStyle, LayerStyle } from '../../layers/style';
-import { blendsUnder, styleReach } from '../../style/effects';
+import type {
+  GlowStyle,
+  GradientStyle,
+  LayerStyle,
+  StrokeStyle,
+} from '../../layers/style';
+import { blendsUnder, styleReach, upwards } from '../../style/effects';
 import { patternPlace, styleGradientField } from '../../style/paint';
 import { blendPictures } from './blend';
 import { drawnBoxOf } from './bounds';
@@ -255,7 +260,7 @@ export async function styledPicture(
       out = blend(out, source, opacity, mode);
       if (cover) cover = blend(cover, source, 100, 'source-over');
     };
-    const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+    const { outerGlow, innerGlow } = style;
     const specks = (mask: Picture, noise?: number) =>
       masks.speckle(mask, noise, area.x, area.y);
     /** A glow of `mask`: in its color, or its gradient out from the edge; specked by its noise. */
@@ -276,12 +281,21 @@ export async function styledPicture(
     // What the layer draws, unfaded: where effects inside it may show when
     // its Fill fades the content, and what knocks out its drop shadow.
     const shape = fill < 100 ? alpha : null;
-    const strokes = stroke
-      ? masks.stroke(alpha, stroke.width, stroke.position, unit)
-      : null;
+    // From the lowest up, as they are drawn; the first listed is the upper.
+    const strokes = upwards(style.stroke).map((stroke) => ({
+      stroke,
+      ...masks.stroke(alpha, stroke.width, stroke.position, unit),
+    }));
     // Under the content. As in Photoshop, an outside stroke is part of the
     // shape that casts the shadow and the glow.
-    const caster = strokes?.outside ?? alpha;
+    const caster =
+      strokes
+        .flatMap((each) => each.outside ?? [])
+        .reduce<Picture | null>(
+          (under, each) =>
+            under ? blend(under, each, 100, 'source-over') : each,
+          null,
+        ) ?? alpha;
     /** `source` with none of it where the layer draws. */
     const outside = (source: Picture) =>
       shape ? composite(source, shape, 'destination-out') : source;
@@ -291,10 +305,10 @@ export async function styledPicture(
       alpha,
       out,
       cover,
-      strokes?.outside,
-      strokes?.inside,
+      caster,
+      ...strokes.flatMap((each) => [each.outside, each.inside]),
     ];
-    if (dropShadow) {
+    for (const dropShadow of upwards(style.dropShadow)) {
       const shadow = colored(
         specks(masks.dropShadow(caster, dropShadow, unit), dropShadow.noise),
         dropShadow.color,
@@ -316,34 +330,32 @@ export async function styledPicture(
     }
     // A stroke's color, or its gradient across what is drawn, or its
     // pattern from the picture's corner.
-    let strokePaint: Paint = stroke?.color ?? '';
-    if (stroke?.gradient) {
-      strokePaint = gradientPaint({
-        ...stroke.gradient,
-        scale: 100,
-        reverse: false,
-      });
-    } else if (stroke?.pattern) {
-      const side = Math.max(0.5, stroke.pattern.size * unit);
-      strokePaint = patternOver(
-        stroke.pattern.pattern,
-        side,
-        0,
-        stroke.color,
-        stroke.pattern.background,
-      );
-    }
-    const kept = () => [
-      ...live(),
-      typeof strokePaint === 'string' ? null : strokePaint,
-    ];
-    if (stroke && strokes?.outside) {
+    const paintOfStroke = (stroke: StrokeStyle): Paint => {
+      if (stroke.gradient) {
+        return gradientPaint({
+          ...stroke.gradient,
+          scale: 100,
+          reverse: false,
+        });
+      }
+      return stroke.pattern
+        ? patternOver(
+            stroke.pattern.pattern,
+            Math.max(0.5, stroke.pattern.size * unit),
+            0,
+            stroke.color,
+            stroke.pattern.background,
+          )
+        : stroke.color;
+    };
+    for (const { stroke, outside: ring } of strokes) {
+      if (!ring) continue;
       put(
-        outside(painted(strokes.outside, strokePaint)),
+        outside(painted(ring, paintOfStroke(stroke))),
         stroke.opacity,
         stroke.blend,
       );
-      settle(...kept());
+      settle(...live());
     }
     // On the content, inside its edges: on the content itself, or, when
     // its Fill fades it, over it (and what shows through it) at full
@@ -370,7 +382,7 @@ export async function styledPicture(
           mode,
         );
       }
-      settle(...kept());
+      settle(...live());
     };
     /** An overlay's paint over the shape. */
     const overlay = (paint: Paint, opacity: number, mode: string) => {
@@ -388,7 +400,7 @@ export async function styledPicture(
           'destination-in',
         );
       }
-      settle(...kept());
+      settle(...live());
     };
     if (style.patternOverlay) {
       const { patternOverlay } = style;
@@ -405,16 +417,14 @@ export async function styledPicture(
         patternOverlay.blend,
       );
     }
-    if (style.gradientOverlay) {
-      const { gradientOverlay } = style;
+    for (const gradientOverlay of upwards(style.gradientOverlay)) {
       overlay(
         gradientPaint(gradientOverlay),
         gradientOverlay.opacity,
         gradientOverlay.blend,
       );
     }
-    if (style.colorOverlay) {
-      const { colorOverlay } = style;
+    for (const colorOverlay of upwards(style.colorOverlay)) {
       overlay(colorOverlay.color, colorOverlay.opacity, colorOverlay.blend);
     }
     if (style.satin) {
@@ -425,7 +435,7 @@ export async function styledPicture(
       else if (satin.blend === 'source-over') {
         content = composite(content, sheen, 'source-atop', satin.opacity);
       } else content = blend(content, sheen, satin.opacity, satin.blend);
-      settle(...kept());
+      settle(...live());
     }
     if (innerGlow) {
       inside(
@@ -435,7 +445,7 @@ export async function styledPicture(
         innerGlow.blend,
       );
     }
-    if (innerShadow) {
+    for (const innerShadow of upwards(style.innerShadow)) {
       inside(
         specks(masks.innerShadow(alpha, innerShadow, unit), innerShadow.noise),
         innerShadow.color,
@@ -443,8 +453,8 @@ export async function styledPicture(
         innerShadow.blend,
       );
     }
-    if (stroke && strokes?.inside) {
-      inside(strokes.inside, strokePaint, stroke.opacity, stroke.blend);
+    for (const { stroke, inside: rim } of strokes) {
+      if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
     }
     if (!shape) put(content, 100, 'source-over');
     // The bevel's light and shade over everything, inside or out as its kind says.

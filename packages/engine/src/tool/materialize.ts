@@ -150,11 +150,23 @@ export function startValues(tool: AnyTool, having?: FormValues): FormValues {
   return values;
 }
 
+/** The full form made last of a request's values: a step is never changed in place. */
+const forms = new WeakMap<
+  FormValues,
+  { tool: AnyTool; all: Readonly<FormValues> }
+>();
+
 /** The full form of a request: its values over the tool's defaults. */
-export const valuesOf = (tool: AnyTool, request: ToolRequest): FormValues => ({
-  ...planOf(tool).defaults,
-  ...request.values,
-});
+export function valuesOf(
+  tool: AnyTool,
+  { values }: ToolRequest,
+): Readonly<FormValues> {
+  const known = values && forms.get(values);
+  if (known?.tool === tool) return known.all;
+  const all = { ...planOf(tool).defaults, ...values };
+  if (values) forms.set(values, { tool, all });
+  return all;
+}
 
 /**
  * What was made last of a request's values. A step is never changed in
@@ -274,9 +286,20 @@ export function editRequest(
   };
 }
 
-/** The field bound to this path, if any. */
-export const boundKey = (tool: AnyTool, path: string) =>
-  Object.keys(tool.fields).find((k) => {
-    const field = tool.fields[k];
-    return isBound(field) && field.bind === path;
-  });
+const boundPaths = new WeakMap<AnyTool, ReadonlyMap<string, string>>();
+
+/** The field bound to this path, if any: the first. */
+export function boundKey(tool: AnyTool, path: string): string | undefined {
+  let paths = boundPaths.get(tool);
+  if (!paths) {
+    paths = new Map(
+      Object.entries(tool.fields)
+        .reverse()
+        .flatMap(([key, field]): [string, string][] =>
+          isBound(field) ? [[field.bind, key]] : [],
+        ),
+    );
+    boundPaths.set(tool, paths);
+  }
+  return paths.get(path);
+}

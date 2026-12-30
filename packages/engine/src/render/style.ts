@@ -1,10 +1,16 @@
 import { noiseRamp } from '../core/noise-gradient';
 import { withStops } from '../layers/paint';
-import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
+import type {
+  GlowStyle,
+  GradientStyle,
+  LayerStyle,
+  StrokeStyle,
+} from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
 import {
   blendsUnder,
+  covered,
   dropShadowMask,
   glowPixels,
   innerGlowMask,
@@ -13,6 +19,7 @@ import {
   speckled,
   strokeMasks,
   styleReach,
+  upwards,
   within,
 } from '../style/effects';
 import { styleGradientField } from '../style/paint';
@@ -273,7 +280,7 @@ export function styled(
     draw(outContext, source, opacity, blendOp(blend));
     if (coverContext) draw(coverContext, source, 100, 'source-over');
   };
-  const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+  const { outerGlow, innerGlow } = style;
   /** An effect's mask with its noise, specked where it is in the picture. */
   const specks = (mask: Alpha, noise = 0) =>
     speckled(mask, noise, area.x, area.y);
@@ -303,19 +310,21 @@ export function styled(
   // What the layer draws, unfaded: where effects inside it may show when
   // its Fill fades the content, and what knocks out its drop shadow.
   const shape = fill < 100 ? colored(alpha, '#000000') : null;
-  const strokes = stroke
-    ? strokeMasks(alpha, stroke.width, stroke.position, unit)
-    : null;
+  // From the lowest up, as they are drawn; the first listed is the upper.
+  const strokes = upwards(style.stroke).map((stroke) => ({
+    stroke,
+    ...strokeMasks(alpha, stroke.width, stroke.position, unit),
+  }));
   // Under the content. As in Photoshop, an outside stroke is part of the
   // shape that casts the shadow and the glow (a sticker's border does).
-  const caster = strokes?.outside ?? alpha;
+  const caster = covered(alpha, strokes);
   /** `source` with none of it where the layer draws (it would show through a faded content). */
   const outside = (source: OffscreenCanvas) => {
     const context = shape && source.getContext('2d');
     if (shape && context) draw(context, shape, 100, 'destination-out');
     return source;
   };
-  if (dropShadow) {
+  for (const dropShadow of upwards(style.dropShadow)) {
     const shadow = colored(
       specks(dropShadowMask(caster, dropShadow, unit), dropShadow.noise),
       dropShadow.color,
@@ -335,22 +344,23 @@ export function styled(
   }
   // A stroke's color, or its gradient across what is drawn, or its pattern
   // from the picture's corner.
-  let strokePaint: Paint = stroke?.color ?? '';
-  if (stroke?.gradient) {
-    strokePaint = gradientPaint(
-      outContext,
-      { ...box, x: box.x - area.x, y: box.y - area.y },
-      {
-        ...stroke.gradient,
-        scale: 100,
-        reverse: false,
-        opacity: 100,
-        blend: 'source-over',
-      },
-    );
-  } else if (stroke?.pattern) {
+  const paintOfStroke = (stroke: StrokeStyle): Paint => {
+    if (stroke.gradient) {
+      return gradientPaint(
+        outContext,
+        { ...box, x: box.x - area.x, y: box.y - area.y },
+        {
+          ...stroke.gradient,
+          scale: 100,
+          reverse: false,
+          opacity: 100,
+          blend: 'source-over',
+        },
+      );
+    }
+    if (!stroke.pattern) return stroke.color;
     const side = Math.max(0.5, stroke.pattern.size * unit);
-    strokePaint =
+    return (
       patternPaint(
         outContext,
         builtInTile(
@@ -360,14 +370,17 @@ export function styled(
           stroke.pattern.background,
         ),
         { side, angle: 0, origin: { x: -area.x, y: -area.y } },
-      ) ?? stroke.color;
-  }
-  if (stroke && strokes?.outside) {
-    put(
-      outside(painted(strokes.outside, strokePaint)),
-      stroke.opacity,
-      stroke.blend,
+      ) ?? stroke.color
     );
+  };
+  for (const { stroke, outside: ring } of strokes) {
+    if (ring) {
+      put(
+        outside(painted(ring, paintOfStroke(stroke))),
+        stroke.opacity,
+        stroke.blend,
+      );
+    }
   }
   // On the content, inside its edges: on the content itself, or, when its
   // Fill fades it, over it (and what shows through it) at full strength.
@@ -418,17 +431,17 @@ export function styled(
     );
     if (paint) overlay({ ...patternOverlay, color: paint });
   }
-  if (style.gradientOverlay) {
+  for (const gradientOverlay of upwards(style.gradientOverlay)) {
     overlay({
-      ...style.gradientOverlay,
+      ...gradientOverlay,
       color: gradientPaint(
         faceContext,
         { ...box, x: box.x - area.x, y: box.y - area.y },
-        style.gradientOverlay,
+        gradientOverlay,
       ),
     });
   }
-  if (style.colorOverlay) overlay(style.colorOverlay);
+  for (const colorOverlay of upwards(style.colorOverlay)) overlay(colorOverlay);
   if (style.satin) {
     const { satin } = style;
     // Its mask is inside the shape already.
@@ -451,7 +464,7 @@ export function styled(
       innerGlow.blend,
     );
   }
-  if (innerShadow) {
+  for (const innerShadow of upwards(style.innerShadow)) {
     inside(
       specks(innerShadowMask(alpha, innerShadow, unit), innerShadow.noise),
       innerShadow.color,
@@ -459,8 +472,8 @@ export function styled(
       innerShadow.blend,
     );
   }
-  if (stroke && strokes?.inside) {
-    inside(strokes.inside, strokePaint, stroke.opacity, stroke.blend);
+  for (const { stroke, inside: rim } of strokes) {
+    if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
   }
   if (!shape) put(content, 100, 'source-over');
   // The bevel's light and shade over everything, inside or out as its kind says.
