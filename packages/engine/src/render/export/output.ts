@@ -26,6 +26,8 @@ export async function encodeOutput(
   photo: PhotoState,
   node: Node,
   live: () => boolean,
+  /** Only the pieces it is cut in: the whole isn't encoded. */
+  piecesOnly = false,
 ): Promise<OutputReport> {
   const { bitmap, settings } = node;
   if (
@@ -42,6 +44,19 @@ export async function encodeOutput(
       thumb: null,
       tiles: [],
     };
+  }
+  if (piecesOnly) {
+    const pieces = piecesOf(bitmap, settings);
+    const { width, height } = bitmap;
+    const { sourceType } = photo;
+    const tiles = await encodePieces(
+      bitmap,
+      pieces,
+      settings,
+      sourceType,
+      live,
+    );
+    if (tiles.length) return { blob: null, width, height, thumb: null, tiles };
   }
   const output = settings.output ?? DEFAULT_OUTPUT;
   const encoded = await encodeBitmap(bitmap, output, photo.sourceType);

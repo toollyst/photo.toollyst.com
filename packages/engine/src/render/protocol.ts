@@ -489,6 +489,8 @@ export type WorkerRequest =
        * run only for its file computes at full size alone.
        */
       preview?: boolean;
+      /** Only the files it is cut in are wanted (artboards, a split): the whole isn't saved. */
+      pieces?: boolean;
       /** What of the answers models gave before it may go by (`answering.ts`). */
       known?: KnownAnswers;
     }
@@ -512,6 +514,8 @@ export type WorkerRequest =
       format: string;
       quality: number;
     }
+  /** Where something is drawn on the source or a step: `DrawnOn`. */
+  | { type: 'drawn'; id: number; photoId: string; key: FrameKey }
   /**
    * The last run as an SVG file: vector layers on top stay vectors, the
    * rest goes in as pictures (see `vectorPlan`).

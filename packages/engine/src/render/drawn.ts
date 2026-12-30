@@ -117,6 +117,17 @@ export async function cutPictureOfPicture(
   return { canvas, data: () => data, box };
 }
 
+/** Where something is drawn on a picture, and the picture's size. */
+export type DrawnOn = { box: DrawnBox | null; size: Size };
+
+export function drawnOn(bitmap: ImageBitmap): DrawnOn {
+  const { width, height } = bitmap;
+  const [, context] = createCanvas(width, height);
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, 0, width, height);
+  return { box: drawnBox(data, width, height), size: { width, height } };
+}
+
 /**
  * The pixels cut to what is drawn on them (see `drawnBox`), on a canvas of
  * their own, with the box and the size of the picture they were cut from;

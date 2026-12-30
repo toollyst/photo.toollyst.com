@@ -421,16 +421,19 @@ export function svgDocument(
   parts: string[],
   page: Rect = { x: 0, y: 0, ...image },
 ) {
+  const drawn = parts.filter(Boolean);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${attrs(
       {
         width: page.width,
         height: page.height,
-        viewBox: `${page.x} ${page.y} ${page.width} ${page.height}`,
+        viewBox: `0 0 ${page.width} ${page.height}`,
       },
     )}>`,
-    ...parts.filter(Boolean),
+    ...(page.x || page.y
+      ? [`<g transform="translate(${-page.x} ${-page.y})">`, ...drawn, '</g>']
+      : drawn),
     '</svg>',
     '',
   ].join('\n');

@@ -25,6 +25,7 @@ import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
+import type { DrawnOn } from './drawn';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import { findFaces } from './faces';
@@ -1098,8 +1099,9 @@ export const renderEngine = {
    * Renders the steps. Large photos report previews first; then reports
    * arrive per step, then once for the output. `settle` is how long to wait
    * after the previews before the full-size pass, e.g. while a slider moves.
-   * `preview: false` skips the previews: a run only for its file. `known`:
-   * the answers models gave for the steps before.
+   * `preview: false` skips the previews: a run only for its file. `pieces`:
+   * only the files it is cut in, not the whole. `known`: the answers models
+   * gave for the steps before.
    */
   run(
     photoId: string,
@@ -1108,8 +1110,14 @@ export const renderEngine = {
     {
       settle = 0,
       preview = true,
+      pieces,
       known,
-    }: { settle?: number; preview?: boolean; known?: KnownAnswers } = {},
+    }: {
+      settle?: number;
+      preview?: boolean;
+      pieces?: boolean;
+      known?: KnownAnswers;
+    } = {},
   ) {
     const revision = (revisions.get(photoId) ?? 0) + 1;
     revisions.set(photoId, revision);
@@ -1124,6 +1132,7 @@ export const renderEngine = {
         steps: shortened(steps, sent.get(photoId)),
         settle,
         preview,
+        pieces,
         known,
       });
       sent.set(photoId, steps);
@@ -1154,6 +1163,10 @@ export const renderEngine = {
       preview,
       part,
     })),
+
+  /** The box round all that is drawn on the source or a step (null: nothing is), and its size. */
+  drawn: (photoId: string, key: FrameKey) =>
+    ask<DrawnOn>((id) => ({ type: 'drawn', id, photoId, key })),
 
   /** Encodes the source or a step as a file. `quality` is 1–100. */
   export: (photoId: string, key: FrameKey, format: string, quality = 92) =>

@@ -1251,6 +1251,7 @@ export {
   renderEngine,
 } from './render/client';
 export { fitSide, previewScaleOf } from './render/copy-sizes';
+export type { DrawnOn } from './render/drawn';
 export {
   PDF_MAX_PAGE_SIDE,
   type PdfImage,

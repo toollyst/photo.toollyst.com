@@ -67,10 +67,18 @@ export async function run(
   steps: StepJob[],
   settleMs: number,
   post: (msg: WorkerMessage, transfer?: Transferable[]) => void,
-  /** Whether a large photo is previewed first: for the screen, not for a file. */
-  preview = true,
-  /** The answers models gave for its steps before. */
-  known?: KnownAnswers,
+  {
+    preview = true,
+    pieces = false,
+    known,
+  }: {
+    /** Whether a large photo is previewed first: for the screen, not for a file. */
+    preview?: boolean;
+    /** Only the files it is cut in are wanted, not the whole. */
+    pieces?: boolean;
+    /** The answers models gave for its steps before. */
+    known?: KnownAnswers;
+  } = {},
 ) {
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
@@ -233,7 +241,7 @@ export async function run(
   const report =
     cached?.report ??
     (await reading([node?.bitmap], () =>
-      encodeOutput(photo, node as Node, live),
+      encodeOutput(photo, node as Node, live, pieces),
     ));
   if (!live()) return;
   photo.output = { chain, report, failed };

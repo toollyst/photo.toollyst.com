@@ -6,6 +6,7 @@ import { assetFile, setAsset } from './assets';
 import { areaFile, areaMeasured, areaRubbed, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
+import { drawnOn } from './drawn';
 import { brought, connectElsewhere, noteElsewhere } from './elsewhere';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
@@ -205,10 +206,14 @@ scope.onmessage = ({ data }) => {
       // wants carries on for it (`run.ts`).
       replaceRuns(photo);
       const { photoId, revision, settle = 0, preview = true } = data;
-      const { known } = data;
+      const { known, pieces } = data;
       photo.queue = photo.queue
         .then(() =>
-          run(photoId, photo, revision, steps, settle, post, preview, known),
+          run(photoId, photo, revision, steps, settle, post, {
+            preview,
+            pieces,
+            known,
+          }),
         )
         .catch((error) => {
           if (error === STALE || photo.revision !== revision) return;
@@ -231,6 +236,14 @@ scope.onmessage = ({ data }) => {
         );
         if (data.preview) pictureTaken(photo);
         return copy;
+      });
+      break;
+    case 'drawn':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        await photo.queue;
+        const bitmap = await frameOf(photo, data.key);
+        return reading([bitmap], async () => drawnOn(bitmap));
       });
       break;
     case 'export':
