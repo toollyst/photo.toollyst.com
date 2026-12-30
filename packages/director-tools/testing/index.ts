@@ -74,6 +74,7 @@ import {
   setArtboards,
   setKeyword,
   settle,
+  settleOn,
   slideshowLength,
   slideshowSlides,
   standByGathered,
@@ -517,11 +518,12 @@ export function createMemoryWindow(
    * editor's `layerFrame`): the photo through the canvas steps of the
    * document the caller sees.
    */
+  const sourceOf = (name: string) => ({
+    width: canvases.get(name)?.width ?? 1600,
+    height: canvases.get(name)?.height ?? 1200,
+  });
   const frameOf = (name: string) => {
-    const source = {
-      width: canvases.get(name)?.width ?? 1600,
-      height: canvases.get(name)?.height ?? 1200,
-    };
+    const source = sourceOf(name);
     const document = drafts.get(name) ?? committed.get(name) ?? EMPTY;
     return layerCanvas(document, source) ?? source;
   };
@@ -1337,7 +1339,7 @@ export function createMemoryWindow(
     },
     apply(context: ToolContext, photoId: string, edit: Edit<unknown>) {
       const now = drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY;
-      const after = settle(now, edit);
+      const after = settleOn(now, edit, sourceOf(photoId));
       window.taken.push({ photoId, label: edit.label });
       for (const [id, blob] of Object.entries(edit.assets ?? {})) {
         window.assets.set(id, blob);

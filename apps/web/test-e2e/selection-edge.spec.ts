@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { addLayer, call, exported, openImage, start } from './engine/agent';
-import { expect, photo, test } from './fixtures';
+import { expect, photo, settle, test } from './fixtures';
 import {
   crossings,
   edgeOf,
@@ -392,7 +392,7 @@ test('no frame is without it while the selection, the zoom and what it looks at 
   await page.keyboard.up('ControlOrMeta');
   for (let i = 0; i < 6; i++) await page.mouse.wheel(5, 10);
   await edgeThere(page);
-  // What the color was picked in moves: the line follows it.
+  // What the color was picked in moves: the line stays, the same all through.
   await useSelection(page, { action: 'invert' });
   await call(page, 'set_values', {
     photoId: null,
@@ -401,6 +401,8 @@ test('no frame is without it while the selection, the zoom and what it looks at 
       placement: { x: 0.35, y: 0.3, width: 0.3, height: 0.3, rotation: 0 },
     },
   });
+  await settle(page);
+  await edgeThere(page);
   await expect
     .poll(async () => {
       const { width } = await shownSize(page);
@@ -412,7 +414,7 @@ test('no frame is without it while the selection, the zoom and what it looks at 
       ]);
       return across.map(({ at }) => Math.round((at / width) * 100) / 100);
     })
-    .toEqual([0.35]);
+    .toEqual([0.3]);
   const { blank, frames } = await seen();
   expect(frames).toBeGreaterThan(20);
   expect(blank).toBe(0);

@@ -2,7 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test, ui } from '../fixtures';
 import { agentOnMask } from '../mask';
-import { edgeThere, maskOf, selectArea, useSelection } from '../selection';
+import {
+  edgeOf,
+  edgeThere,
+  maskOf,
+  selectArea,
+  useSelection,
+} from '../selection';
 import {
   addLayer,
   box,
@@ -288,6 +294,10 @@ test('an edge refined with two hundred strokes is not found again when its work 
       action: 'refine',
       refine: { radius: 1, strokes: STROKES },
     });
+  });
+  // Two hundred strokes found by the processor alone take seconds.
+  await expect(edgeOf(page)).toHaveAttribute('data-selection-edge', 'there', {
+    timeout: 20_000,
   });
   const first = await selected(page);
   await keptPictures(page, photoId, 2);
