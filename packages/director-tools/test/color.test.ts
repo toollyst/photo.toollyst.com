@@ -62,7 +62,7 @@ describe('color management for agents', () => {
     expect(documentOf(window)?.layout?.color).toEqual({ intent: 'perceptual' });
     expect(reset.data.color).toMatchObject({
       intent: 'perceptual',
-      cmyk: { dotGain: 20 },
+      cmyk: { dotGain: 17 },
     });
   });
 

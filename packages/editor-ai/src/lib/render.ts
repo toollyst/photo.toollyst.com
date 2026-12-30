@@ -1,5 +1,10 @@
 import type { ToolContext } from '@photo/director-mcp';
-import type { CheckDeps, PixelPart, RenderDeps } from '@photo/director-tools';
+import type {
+  CheckDeps,
+  PixelPart,
+  Proof,
+  RenderDeps,
+} from '@photo/director-tools';
 import {
   beforeAfterPhotos,
   bookPhotos,
@@ -17,6 +22,7 @@ import {
   type NotDrawn,
   notDrawnSaid,
   pictureWithSoon,
+  pressHere,
   printPhotos,
   proofStep,
   type RenderTelling,
@@ -25,7 +31,12 @@ import {
   slideshowPhotos,
   usePhotoStore,
 } from '@photo/editor';
-import { pickedPixels } from '@photo/engine';
+import {
+  type ColorShow,
+  inkLimitOf,
+  PLATES,
+  pickedPixels,
+} from '@photo/engine';
 
 import { sharesLocation } from '../model/agents';
 
@@ -84,6 +95,16 @@ async function keptPicture(
   return canvas.convertToBlob();
 }
 
+/** What an agent asks to see of the print, as the engine shows it. */
+function showOf(
+  proof: Proof,
+  { layout }: Parameters<RenderDeps['render']>[0]['document'],
+): ColorShow {
+  if (proof === 'over') return { over: inkLimitOf(layout?.color) };
+  const plate = PLATES.find((each) => each === proof);
+  return plate ? { plates: [plate] } : (proof as 'colors' | 'change' | 'gamut');
+}
+
 const READABLE = ['image/webp', 'image/jpeg', 'image/png'] as const;
 
 /**
@@ -108,7 +129,9 @@ export const renderForAgent: RenderDeps['render'] = async (
       });
   const small = await renderSteps(`look:${runs}:small`, full, [
     // As it prints, or what will not: a color table over the whole picture.
-    ...(proof ? [proofStep(document.layout?.color, proof)] : []),
+    ...(proof
+      ? [await proofStep(document.layout?.color, showOf(proof, document))]
+      : []),
     // A part of it: cut out at full size, so it shows in more detail.
     ...(region
       ? [{ toolId: 'layer:crop', values: { aspect: 'free', area: region } }]
@@ -151,6 +174,8 @@ export const pixelsForAgent: CheckDeps['pixels'] = async (
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   runs += 1;
+  // What is said of its ink is by its own printer.
+  await pressHere(document.layout?.color);
   const full = await renderDocument(
     `check:${runs}`,
     photo.source.blob,

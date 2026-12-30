@@ -6,9 +6,16 @@
 
 import { type Tool, tool } from '@photo/director-mcp';
 import { type ColorChange, colorSettings, setColorSettings } from '@photo/doc';
-import { INTENTS, pressProfileOf, resolveColor } from '@photo/engine';
+import {
+  INTENTS,
+  PAPERS,
+  type PrintPaper,
+  pressAsset,
+  resolveColor,
+} from '@photo/engine';
 import { z } from 'zod';
 
+import { holdAsset } from '../assets';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId } from './target';
@@ -16,7 +23,10 @@ import { PhotoId } from './target';
 /** A printer's profile as base64 bytes, kept as the press; throws when it is no such profile. */
 function pressFrom(base64: string) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  return pressProfileOf(bytes);
+  const { press, blob } = pressAsset(bytes);
+  // Its tables, held for the edit that names them (`assets.ts`).
+  holdAsset(press.asset, blob);
+  return press;
 }
 
 export function colorTools(deps: Editing): Tool[] {
@@ -26,7 +36,7 @@ export function colorTools(deps: Editing): Tool[] {
       name: 'color_settings',
       title: 'Color settings',
       description:
-        'Sets the press the photo is separated and proofed for (Custom CMYK: dot gain %, gcr or ucr, black generation, black and total ink limits %; or `profile`, a printer’s own .icc, RGB or CMYK), the rendering intent and black point compensation, and how proofs show the paper and the ink; the export format cmyk separates with it. null leaves a value; reset first puts back the defaults. Returns every setting.',
+        'Sets the press the photo is separated and proofed for (Custom CMYK: the paper, dot gain %, gcr or ucr, black generation, black and total ink limits %; or `profile`, a printer’s own .icc, RGB or CMYK), the rendering intent and black point compensation, and how proofs show the paper and the ink; the export format cmyk separates with it. render_photo’s proof shows it: colors as printed, change (what differs, stronger the more), c, m, y or k (one plate), over (past the ink limit), gamut (unprintable in gray). null leaves a value; reset first puts back the defaults. Returns every setting.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -35,6 +45,13 @@ export function colorTools(deps: Editing): Tool[] {
           reset: z.boolean().nullable().describe('Back to the defaults first.'),
           cmyk: z
             .object({
+              inks: z
+                .enum(PAPERS as [PrintPaper, ...PrintPaper[]])
+                .nullable()
+                .optional()
+                .describe(
+                  'The paper: coated, uncoated or news, its dot gain and ink limit with it unless given.',
+                ),
               dotGain: z.number().min(0).max(40).nullable(),
               separation: z.enum(['gcr', 'ucr']).nullable(),
               blackGeneration: z
@@ -86,7 +103,7 @@ export function colorTools(deps: Editing): Tool[] {
           ...(cmyk
             ? {
                 cmyk: Object.fromEntries(
-                  Object.entries(cmyk).filter(([, v]) => v !== null),
+                  Object.entries(cmyk).filter(([, v]) => v != null),
                 ),
               }
             : {}),

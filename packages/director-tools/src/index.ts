@@ -49,6 +49,7 @@ export {
   createRenderProvider,
   DEFAULT_SIZE,
   type ExportedFile,
+  type Proof,
   type RenderDeps,
   type RenderedPhoto,
 } from './render/provider';

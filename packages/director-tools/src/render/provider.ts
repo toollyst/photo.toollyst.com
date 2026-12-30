@@ -39,6 +39,19 @@ export type RenderedPhoto = {
   note?: string;
 };
 
+/** The ways a render shows how the photo prints. */
+export const PROOFS = [
+  'colors',
+  'change',
+  'c',
+  'm',
+  'y',
+  'k',
+  'over',
+  'gamut',
+] as const;
+export type Proof = (typeof PROOFS)[number];
+
 export type RenderDeps = PhotoAccess &
   MomentDeps &
   ExportDeps &
@@ -59,7 +72,7 @@ export type RenderDeps = PhotoAccess &
         /** Only this part of the picture (0–1 of it), or all of it. */
         region: Rect | null;
         /** As it prints (the document's color settings), or with what will not print in gray. */
-        proof?: 'colors' | 'gamut' | null;
+        proof?: Proof | null;
         /**
          * Made of what models answered before: none is asked, and it fails
          * (doc's `NotKept`) where one's answer isn't kept.
@@ -253,10 +266,10 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             .nullable()
             .describe('Only this part; null for all.'),
           proof: z
-            .enum(['colors', 'gamut'])
+            .enum(PROOFS)
             .nullable()
             .optional()
-            .describe('As it prints; gamut: unprintable in gray.'),
+            .describe('See color_settings.'),
           channel: z
             .string()
             .nullable()
