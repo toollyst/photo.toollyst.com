@@ -1422,6 +1422,10 @@ export function createMemoryWindow(
           window.areas.push({ photoId, job });
           return areaBoxOf(job);
         },
+        async keepTip() {
+          window.kept += 1;
+          return `kept-${window.kept}`;
+        },
         async keep() {
           window.kept += 1;
           return `kept-${window.kept}`;

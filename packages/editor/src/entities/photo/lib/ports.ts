@@ -31,6 +31,7 @@ import {
   type TracedPicture,
   type TraceJob,
   type TraceSettings,
+  tipFile,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -414,6 +415,7 @@ export function photoPorts(
       return tracePixels(photoId, [job, settings], signal);
     },
     keep: async (picture) => addAsset(await pixelFileOf(picture)),
+    keepTip: async (tip) => addAsset(await tipFile(tip)),
     // Drawn apart from the photo: a version of it, nothing about it changed.
     pixels: (document, longestSide) =>
       documentPixels(photo.source.blob, document, longestSide, photoId),

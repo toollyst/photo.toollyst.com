@@ -25,10 +25,14 @@ import {
   type SourceAsk,
   type SourceFound,
   type TextOutline,
+  TIP_MOST,
+  TIP_SIDE,
+  type Tip,
   type TracedPicture,
   type TraceJob,
   type TraceSettings,
   tipFromPixels,
+  tipOfAsset,
 } from '@photo/engine';
 
 import {
@@ -202,6 +206,8 @@ export type PhotoPorts = {
     data: Uint8ClampedArray;
     samples?: 1 | 4;
   }): Promise<string>;
+  /** A brush's tip kept as an asset (`tipFile`), every pixel as it is; its id. */
+  keepTip(tip: Tip): Promise<string>;
   /**
    * The camera data (linear pixels) of the RAW file the photo was opened
    * from, as an asset the window keeps itself (never the flow's to let go);
@@ -588,24 +594,33 @@ export async function copyFlow(
   );
 }
 
-/** The long side the picture a brush tip is made of is drawn at. */
-const TIP_DRAWN = 1024;
-
 /**
  * Photoshop's Edit › Define Brush Preset: layer `from` alone, or what
  * shows (inside the selection when there is one), drawn on white and made
  * a sampled tip, kept as a brush by `name` with `brush`'s other settings
- * (spacing 25% unless given). The result is the brush's id.
+ * (spacing 25% unless given). The tip is the photo's own pixels, a small
+ * one in the brush itself and a larger one as an asset. The result is the
+ * brush's id.
  */
 export async function defineBrushFlow(
   photo: PhotoDocument,
   { from, name, brush }: { from?: string; name?: string; brush?: Brush },
-  ports: Pick<PhotoPorts, 'pixels'>,
+  ports: Pick<PhotoPorts, 'pixels' | 'frame' | 'keepTip'>,
 ): Promise<Flow<string>> {
   const render = brushTipRender(photo, from);
   if (!render) return { problem: 'nothing' };
-  const tip = tipFromPixels(await ports.pixels(render, TIP_DRAWN));
+  const { width, height } = ports.frame;
+  const drawn = await ports.pixels(render, TIP_MOST);
+  const tip = tipFromPixels(drawn, TIP_MOST);
   if (!tip) return { problem: 'empty' };
+  const longest = Math.max(tip.width, tip.height);
+  const asset = longest > TIP_SIDE ? await ports.keepTip(tip) : null;
+  const madeSize = Math.min(
+    TIP_MOST,
+    Math.round(
+      (longest * Math.max(width, height)) / Math.max(drawn.width, drawn.height),
+    ),
+  );
   // The layer alone, or the selection what shows is cut to.
   return guarded(
     photo,
@@ -613,8 +628,14 @@ export async function defineBrushFlow(
     (now) =>
       saveBrush(now, {
         name,
-        brush: { spacing: 25, ...brush, tip: encodeTip(tip) },
+        brush: {
+          spacing: 25,
+          madeSize,
+          ...brush,
+          tip: asset ? tipOfAsset(asset) : encodeTip(tip),
+        },
       }),
+    asset ? [asset] : [],
   );
 }
 

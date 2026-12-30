@@ -130,6 +130,7 @@ const ports = {
   pixels: async () => disc(),
   measure: async () => disc(),
   keep: async () => 'kept',
+  keepTip: async () => 'tip',
   cameraData: async () => 'linear',
 };
 

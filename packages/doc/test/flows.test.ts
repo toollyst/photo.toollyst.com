@@ -143,6 +143,7 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('around');
       return [];
     },
+    keepTip: async () => 'tip',
     keep: async () => {
       asked.push('keep');
       return 'kept';

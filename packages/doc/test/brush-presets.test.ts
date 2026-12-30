@@ -1,4 +1,4 @@
-import { decodeTip } from '@photo/engine';
+import { decodeTip, type Tip } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -42,6 +42,10 @@ const disc = async () => {
   }
   return { width: 40, height: 20, data };
 };
+
+/** A photo as large as `disc` is, and where a large tip would go. */
+const FRAME = { width: 40, height: 20 };
+const keepTip = async () => 'kept';
 
 describe('brush presets', () => {
   it('are kept by name, changed by id, found by either, and deleted', () => {
@@ -122,6 +126,8 @@ describe('brush presets', () => {
       photo,
       { from: dot, name: 'Dot' },
       {
+        frame: FRAME,
+        keepTip,
         pixels: async (_document, side) => {
           asked.push(side);
           return disc();
@@ -131,7 +137,7 @@ describe('brush presets', () => {
     if (isFlowProblem(flow)) throw new Error(flow.problem);
     const edit = flow.make(photo, []);
     const kept = brushPreset(after(photo, edit), 'Dot');
-    expect(asked).toEqual([1024]);
+    expect(asked).toEqual([5000]);
     expect(kept?.style.spacing).toBe(25);
     const tip = decodeTip(kept?.style.tip as string);
     expect(tip?.width).toBeGreaterThanOrEqual(11);
@@ -140,6 +146,8 @@ describe('brush presets', () => {
       photo,
       {},
       {
+        frame: FRAME,
+        keepTip,
         pixels: async () => ({
           width: 2,
           height: 2,
@@ -149,8 +157,45 @@ describe('brush presets', () => {
     );
     expect(blank).toEqual({ problem: 'empty' });
     expect(
-      await defineBrushFlow(photo, { from: 'nope' }, { pixels: disc }),
+      await defineBrushFlow(
+        photo,
+        { from: 'nope' },
+        { frame: FRAME, keepTip, pixels: disc },
+      ),
     ).toEqual({ problem: 'nothing' });
+  });
+
+  it('a large tip is an asset of its own, every pixel as it was drawn', async () => {
+    const { photo, dot } = drawn();
+    // 200 × 1, each pixel darker than the one before, white round it.
+    const data = new Uint8ClampedArray(202 * 3 * 4).fill(255);
+    for (let x = 0; x < 200; x++) {
+      const gray = 200 - x;
+      data.set([gray, gray, gray, 255], (202 + x + 1) * 4);
+    }
+    const kept: Tip[] = [];
+    const flow = await defineBrushFlow(
+      photo,
+      { from: dot, name: 'Ramp' },
+      {
+        // The photo is twice as large as pictures are drawn.
+        frame: { width: 404, height: 6 },
+        pixels: async () => ({ width: 202, height: 3, data }),
+        keepTip: async (tip) => {
+          kept.push(tip);
+          return 'ramp';
+        },
+      },
+    );
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    expect(kept).toHaveLength(1);
+    expect([kept[0].width, kept[0].height]).toEqual([200, 1]);
+    expect([...kept[0].data]).toEqual(
+      Array.from({ length: 200 }, (_, x) => 55 + x),
+    );
+    expect(flow.assets).toEqual(['ramp']);
+    const brush = brushPreset(after(photo, flow.make(photo, [])), 'Ramp');
+    expect(brush?.style).toMatchObject({ tip: 'asset:ramp', madeSize: 400 });
   });
 
   it('go through a shared library, and taking from one keeps the photo’s fonts', () => {
