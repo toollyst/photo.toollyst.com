@@ -111,6 +111,7 @@ import {
   savedAction,
   savedActions,
   saveExportPreset,
+  selectionKept,
   setAutoSync,
   setLibraryKeyword,
   sharedLibrary,
@@ -280,8 +281,12 @@ const documentDeps: DocumentDeps = {
       }),
     };
   },
-  // A tool waits for a canvas only drawing sizes (a Trim) to be drawn.
-  frameSettled,
+  // A tool waits for a canvas only drawing sizes (a Trim) to be drawn, and for
+  // what is selected to be what it was found as.
+  frameSettled: async (photoId) => {
+    await frameSettled(photoId);
+    await selectionKept(photoId);
+  },
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
       const run = runOf(context);
@@ -289,16 +294,19 @@ const documentDeps: DocumentDeps = {
       // an agent's calls don't, however close together.
       const { key: _, ...alone } = edit;
       const before = lastEdit(photoId);
-      usePhotoStore.getState().edit(photoId, () =>
-        run
-          ? {
-              ...edit,
-              key: `${run}:${runParts.get(run) ?? 0}`,
-              // A script waits on renders, checks and models between its
-              // edits: still one undo, however long it takes.
-              mergeAnyTime: true,
-            }
-          : alone,
+      usePhotoStore.getState().edit(
+        photoId,
+        () =>
+          run
+            ? {
+                ...edit,
+                key: `${run}:${runParts.get(run) ?? 0}`,
+                // A script waits on renders, checks and models between its
+                // edits: still one undo, however long it takes.
+                mergeAnyTime: true,
+              }
+            : alone,
+        { apart: true },
       );
       noteAgentEdit(photoId, context.caller.client.name, before);
       return 'applied';

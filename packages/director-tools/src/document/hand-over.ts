@@ -24,6 +24,7 @@ import {
   sameKept,
   sameSteps,
   settle,
+  withinLocks,
 } from '@photo/doc';
 
 import { takeHeldAssets } from '../assets';
@@ -86,6 +87,10 @@ export function editHelpers(deps: Editing): EditHelpers {
     const before = photo.document;
     const made = make(before, others);
     const after = made ? settle(before, made) : null;
+    const kept = made && withinLocks(before, made).kept;
+    const locked =
+      kept &&
+      `Locked (${kept.what === 'all' ? 'all of it' : kept.what}), so left as it was: ${kept.ids.join(', ')}. layer { action: "unlock" } unlocks it; ask the person first if they locked it.`;
     if (
       !made ||
       !after ||
@@ -93,7 +98,11 @@ export function editHelpers(deps: Editing): EditHelpers {
         sameKept(after, before) &&
         (!area || sameArea(after, before)))
     ) {
-      return jsonResult({ changed: false, photoId: photo.id, note: unchanged });
+      return jsonResult({
+        changed: false,
+        photoId: photo.id,
+        note: locked || unchanged,
+      });
     }
     // Files the input made (a .cube's table) go with the edit that names them.
     const files = takeHeldAssets(documentAssets(after));
@@ -114,6 +123,7 @@ export function editHelpers(deps: Editing): EditHelpers {
         photoId: photo.id,
         did: made.label,
         proposed: taken === 'proposed',
+        ...(locked ? { note: locked } : {}),
         ...more(after, made),
         ...(area ? { area: after.area ? describeArea(after.area) : null } : {}),
         // What changed, not the whole photo: get_photo reads the rest.

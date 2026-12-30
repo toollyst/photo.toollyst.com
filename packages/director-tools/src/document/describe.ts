@@ -5,7 +5,10 @@ import {
   canvasSize,
   copiesElsewhere,
   type DocumentDiff,
+  HOLDS,
+  type Hold,
   isGrayedOut,
+  isHeld,
   isStepLocked,
   isStepOn,
   type PhotoDocument,
@@ -13,6 +16,7 @@ import {
   type StepGroup,
   type StepRow,
   stepRows,
+  tiedWith,
   zoneSpans,
 } from '@photo/doc';
 import {
@@ -154,6 +158,19 @@ function fromLine(tool: AnyTool, step: Step): JsonObject {
     : {};
 }
 
+/** The parts of it that are locked, by itself or a layer it is in, and what it is linked to; nothing in most. */
+const stateLine = (
+  photo: PhotoDocument,
+  id: string,
+  holds: readonly Hold[] = [],
+): JsonObject => {
+  const linked = tiedWith(photo, [id]);
+  return {
+    ...(holds.length ? { lockedParts: [...holds] } : {}),
+    ...(linked.length ? { linkedWith: linked } : {}),
+  };
+};
+
 /** A step in one line: its id, element and summary; hidden or locked only when so. */
 function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   const tool = getTool(step.toolId);
@@ -171,6 +188,13 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
     ...(step.enabled && isGrayedOut(photo, step) ? { note: GRAYED } : {}),
     ...(isStepLocked(photo, step) ? { locked: true } : {}),
+    ...(isStepLocked(photo, step)
+      ? {}
+      : stateLine(
+          photo,
+          step.id,
+          HOLDS.filter((hold) => isHeld(photo, step, hold)),
+        )),
     ...maskLine(photo, step),
   };
 }
@@ -202,12 +226,13 @@ function describeStep(
 }
 
 /** A group in one line: id, kind, name; hidden and locked only when so. */
-const groupLine = (group: StepGroup): JsonObject => ({
+const groupLine = (photo: PhotoDocument, group: StepGroup): JsonObject => ({
   groupId: group.id,
   kind: group.adjusts ? 'layer of adjustments' : 'layer',
   name: group.name,
   ...(group.enabled ? {} : { hidden: true }),
   ...(group.locked ? { locked: true } : {}),
+  ...stateLine(photo, group.id, group.holds),
   ...(group.mark ? { mark: group.mark } : {}),
 });
 
@@ -228,7 +253,7 @@ function describeRow(
       ? describeStep(photo, own, values).values
       : null;
   return {
-    ...groupLine(group),
+    ...groupLine(photo, group),
     ...(own ? maskLine(photo, own) : {}),
     ...(own && values === 'all'
       ? { settings: describeStep(photo, own, 'all') }
@@ -427,7 +452,7 @@ export function describeDiff(
 ): JsonObject {
   /** A layer that is in a layer says which. */
   const changedGroup = (group: StepGroup): JsonObject => ({
-    ...groupLine(group),
+    ...groupLine(after, group),
     ...(group.parent ? { in: group.parent } : {}),
   });
   const added = [

@@ -167,6 +167,9 @@ const CAPABILITIES: {
     names: [
       '"lock"',
       '"unlock"',
+      '"link"',
+      '"unlink"',
+      '"reset_transform"',
       '"duplicate"',
       '"copy_to"',
       '"ungroup"',

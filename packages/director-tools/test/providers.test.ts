@@ -485,6 +485,58 @@ describe('the rest of what a layer’s menu does', () => {
     );
   });
 
+  test('locks a part, links and resets, and says why a locked one stays', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const { textId } = await layered(call);
+    const shape = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        name: null,
+        layerId: null,
+        index: null,
+        values: {
+          placement: { x: 0.1, y: 0.1, width: 0.2, height: 0.2, rotation: 30 },
+        },
+      })
+    ).data.stepId as string;
+    const menu = (args: object) =>
+      call('layer', { photoId: null, name: null, with: null, ...args });
+    const line = async (id: string) =>
+      JSON.stringify(
+        (await call('get_photo', { photoId: null, detail: id })).data,
+      );
+    await menu({ id: shape, action: 'lock', name: 'place' });
+    expect(await line(shape)).toContain('"lockedParts":["place"]');
+    const moved = await call('set_values', {
+      photoId: null,
+      stepId: shape,
+      values: null,
+      props: {
+        'layer.placement': {
+          x: 0.5,
+          y: 0.1,
+          width: 0.2,
+          height: 0.2,
+          rotation: 0,
+        },
+      },
+    });
+    expect(moved.data).toMatchObject({ changed: false });
+    expect(String(moved.data.note)).toMatch(/Locked \(place\).*unlock/);
+    await menu({ id: shape, action: 'unlock', name: 'place' });
+    expect(await line(shape)).not.toContain('lockedParts');
+    const reset = await menu({ id: shape, action: 'reset_transform' });
+    expect(reset.data.changed).toBe(true);
+    await menu({ id: shape, action: 'link', with: [textId] });
+    expect(await line(shape)).toContain('linkedWith');
+    await menu({ id: shape, action: 'unlink' });
+    expect(await line(shape)).not.toContain('linkedWith');
+    const wrong = await menu({ id: shape, action: 'lock', name: 'color' });
+    expect(wrong.result.isError).toBe(true);
+  });
+
   test('copies a layer onto another photo as it is, the one it is of as it was', async () => {
     const window = createMemoryWindow(['beach.jpg', 'sky.jpg']);
     const { call } = await connect(window);
