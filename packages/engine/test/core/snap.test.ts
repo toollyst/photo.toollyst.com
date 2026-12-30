@@ -105,4 +105,25 @@ describe('snapping', () => {
       major: 300,
     });
   });
+
+  it('lands only the side that is pulled, and keeps no spaces with it', () => {
+    const objects = [
+      { x: 100, y: 100, width: 100, height: 100 },
+      { x: 300, y: 100, width: 100, height: 100 },
+    ];
+    // Its left is on the canvas's middle nearly; only its right is pulled.
+    const box = { x: 502, y: 100, width: 197, height: 100 };
+    const scene = { canvas: { width: 1000, height: 800 }, objects };
+    expect(snapRect(box, scene, 6, { x: [1], y: [] })).toMatchObject({
+      dx: 0,
+      dy: 0,
+      gaps: [],
+    });
+    const pulled = { x: 440, y: 100, width: 57, height: 100 };
+    expect(snapRect(pulled, scene, 6, { x: [1], y: [] })).toMatchObject({
+      dx: 3,
+      lines: [{ axis: 'x', at: 500 }],
+      gaps: [],
+    });
+  });
 });

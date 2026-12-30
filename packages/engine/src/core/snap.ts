@@ -185,16 +185,20 @@ function spacing(
   return out;
 }
 
+/** The parts of a box that land, 0–1 along it: both edges and the middle. */
+const EDGES_AND_MIDDLE = [0, 0.5, 1];
+
 /** The nearest place to land along one axis, within `tolerance`. */
 function snapAxis(
   rect: SnapRect,
   scene: SnapScene,
   axis: Axis,
   tolerance: number,
-  edges: boolean,
+  parts: readonly number[],
 ): { d: number; lines: SnapLine[]; gaps: SnapGap[] } {
+  if (!parts.length) return { d: 0, lines: [], gaps: [] };
   const box = along(rect, axis);
-  const offsets = edges ? [0, box.size / 2, box.size] : [box.size / 2];
+  const offsets = parts.map((part) => box.size * part);
   const lines = targets(scene, axis);
   let best: Candidate | null = null;
   const consider = (candidate: Candidate) => {
@@ -222,8 +226,11 @@ function snapAxis(
       });
     }
   }
-  for (const candidate of spacing(rect, scene.objects ?? [], axis)) {
-    consider(candidate);
+  // A side that is pulled changes the box, which has no space to keep yet.
+  if (parts === EDGES_AND_MIDDLE) {
+    for (const candidate of spacing(rect, scene.objects ?? [], axis)) {
+      consider(candidate);
+    }
   }
   const found = best as Candidate | null;
   if (!found) return { d: 0, lines: [], gaps: [] };
@@ -248,17 +255,21 @@ function snapAxis(
 
 /**
  * Where a box (`rect`, as it would be after the move) lands: the move to
- * add to land, and what it landed on. `edges` false snaps its middle only
- * (a turned box). Nothing within `tolerance`: no move.
+ * add to land, and what it landed on. `parts` are what of it lands, 0–1
+ * across and down it: its edges and middle, or the side that is pulled.
+ * Nothing within `tolerance`: no move.
  */
 export function snapRect(
   rect: SnapRect,
   scene: SnapScene,
   tolerance: number,
-  { edges = true }: { edges?: boolean } = {},
+  {
+    x: across = EDGES_AND_MIDDLE,
+    y: down = EDGES_AND_MIDDLE,
+  }: { x?: readonly number[]; y?: readonly number[] } = {},
 ): Snapped {
-  const x = snapAxis(rect, scene, 'x', tolerance, edges);
-  const y = snapAxis(rect, scene, 'y', tolerance, edges);
+  const x = snapAxis(rect, scene, 'x', tolerance, across);
+  const y = snapAxis(rect, scene, 'y', tolerance, down);
   return {
     dx: x.d,
     dy: y.d,
@@ -274,7 +285,8 @@ export const snapPoint = (
   tolerance: number,
 ): Snapped =>
   snapRect({ ...point, width: 0, height: 0 }, scene, tolerance, {
-    edges: false,
+    x: [0],
+    y: [0],
   });
 
 /** The lines of a grid over the canvas, upright then level, to draw. */
