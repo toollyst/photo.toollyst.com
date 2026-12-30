@@ -95,6 +95,12 @@ function readable(
   if (type === 'strokes' && !all && Array.isArray(value)) {
     return `${value.length} strokes`;
   }
+  // What a stroke was kept inside of is shapes for the canvas, not for reading.
+  if (type === 'strokes' && Array.isArray(value)) {
+    return (value as { within?: unknown }[]).map(({ within, ...stroke }) =>
+      within ? { ...stroke, within: 'a selection' } : stroke,
+    ) as JsonValue;
+  }
   // A lens's profile is its numbers: the lens says what it is.
   if (type === 'lens') {
     return (value as { name?: string } | null)?.name ?? null;

@@ -16,6 +16,7 @@ import {
   applySymbolism,
   BOARD_TOOL,
   blobBrushFlow,
+  brushOnPhoto,
   brushPreset,
   cameraRawFlow,
   curvatureFlow,
@@ -45,13 +46,18 @@ import {
 } from '@photo/doc';
 import {
   type FormValues,
+  MAX_SEGMENTS,
+  MIN_SEGMENTS,
   normalizeStroke,
+  normalizeSymmetry,
   type Stroke,
   SYMBOLISM_TOOLS,
+  SYMMETRY_KINDS,
   type SymbolismTool,
+  type SymmetryKind,
   VECTOR_LIQUIFY_TOOLS,
 } from '@photo/engine';
-import { layerMenu } from '@photo/engine-tools';
+import { layerMenu, OUR_BRUSHES, ourBrush } from '@photo/engine-tools';
 import { z } from 'zod';
 import {
   AUTO_MASK_FIELDS,
@@ -259,7 +265,7 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
               .string()
               .optional()
               .describe(
-                'A brush the photo keeps (swatches kind "brush"), by id or name: its settings, these over them.',
+                `A brush the photo keeps (swatches kind "brush"), by id or name, or one of the app’s: ${OUR_BRUSHES.map(({ id }) => id).join(', ')}. Its settings, these over them.`,
               ),
           }).nullable(),
           vector: z
@@ -378,6 +384,38 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
             .describe(
               'Illustrator’s Symbol Sprayer and symbolism tools (shift, scrunch, size, spin, stain, screen, remove), stroke size the brush.',
             ),
+          symmetry: z
+            .object({
+              kind: z.enum(
+                SYMMETRY_KINDS.filter((kind) => kind !== 'none') as [
+                  SymmetryKind,
+                  ...SymmetryKind[],
+                ],
+              ),
+              x: z.number().optional().describe('Its middle, 0–1; 0.5.'),
+              y: z.number().optional(),
+              angle: z.number().min(-180).max(180).optional(),
+              segments: z
+                .number()
+                .int()
+                .min(MIN_SEGMENTS)
+                .max(MAX_SEGMENTS)
+                .optional()
+                .describe('radial, mandala: 6.'),
+              size: z
+                .number()
+                .min(0.01)
+                .optional()
+                .describe(
+                  'circle’s radius, wavy’s length, spiral’s and parallel’s gap: of the shorter side, 0.25.',
+                ),
+            })
+            .nullish()
+            .describe('Each stroke is painted again across this.'),
+          inside: z
+            .boolean()
+            .nullish()
+            .describe('Paint only inside what is selected (select_area).'),
           strokes: z
             .array(
               strokeInput({
@@ -411,6 +449,8 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
           along,
           liquify,
           symbols,
+          symmetry,
+          inside,
           strokes,
         },
         context,
@@ -690,11 +730,17 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
         let tip = brush;
         if (brush?.preset) {
           const { photo } = photoOf(deps, context, photoId);
-          const kept = brushPreset(photo.document, brush.preset);
-          if (!kept)
-            throw new Error(`The photo keeps no brush ${brush.preset}.`);
+          const style =
+            brushPreset(photo.document, brush.preset)?.style ??
+            ourBrush(brush.preset)?.brush;
+          if (!style) {
+            throw new Error(
+              `The photo keeps no brush ${brush.preset}, and the app has none by that id.`,
+            );
+          }
           const { preset: _preset, ...rest } = brush;
-          tip = { ...kept.style, ...rest };
+          const short = Math.min(photo.frame.width, photo.frame.height);
+          tip = { ...brushOnPhoto(style, short), ...rest };
         }
         if (along) {
           const { id, frame } = photoOf(deps, context, photoId).photo;
@@ -731,6 +777,13 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
             { unchanged: 'Nothing named is a shape or path.' },
           );
         }
+        const within = inside
+          ? photoOf(deps, context, photoId).photo.document.area
+          : null;
+        if (inside && !within) {
+          throw new Error('Nothing is selected: select_area first.');
+        }
+        const across = normalizeSymmetry(symmetry);
         const given = strokes
           .map(
             ({
@@ -757,7 +810,12 @@ export function addTools(deps: Editing & WindowPorts & StraightLines): Tool[] {
                 contiguous,
               }),
           )
-          .filter((stroke): stroke is Stroke => stroke !== null);
+          .filter((stroke): stroke is Stroke => stroke !== null)
+          .map((stroke) => ({
+            ...stroke,
+            ...(across ? { symmetry: across } : {}),
+            ...(within ? { within } : {}),
+          }));
         return edit(
           context,
           photoId,

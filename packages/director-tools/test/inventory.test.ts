@@ -1042,6 +1042,11 @@ const CAPABILITIES: {
     names: ['preset', 'dual', 'dualBlend', 'flipXJitter', '"hard-mix"'],
   },
   {
+    what: 'the app’s own brushes, paint symmetry, and painting only inside the selection',
+    tool: 'paint',
+    names: ['pencil', 'symmetry', '"mandala"', 'inside', 'taperIn', 'tilt'],
+  },
+  {
     what: 'Auto Mask: strokes that stop at a color edge (Background Eraser, Color Replacement), and the tip flipped',
     tool: 'paint',
     names: ['autoMask', 'sampleOnce', 'contiguous', 'flipX'],

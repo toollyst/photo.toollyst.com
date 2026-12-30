@@ -1,3 +1,4 @@
+import type { Stroke } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, type MemoryWindow } from '../testing';
@@ -75,6 +76,46 @@ describe('painting with a brush', () => {
       (each) => each.toolId === 'layer:paint',
     );
     expect(step?.values.strokes).toMatchObject([{ brush: { aliased: true } }]);
+  });
+
+  test('paints with one of the app’s brushes, across a symmetry, inside the selection', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const paint = (more: Record<string, unknown>) =>
+      call('paint', {
+        photoId: null,
+        stepId: null,
+        layerId: null,
+        brush: { preset: 'pencil', opacity: 40 },
+        strokes: [STROKE],
+        ...more,
+      });
+    await expect(paint({ inside: true })).rejects.toThrow('select_area first');
+    await call('select_area', {
+      photoId: null,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 1],
+    });
+    const made = await paint({
+      inside: true,
+      symmetry: { kind: 'mandala', segments: 8 },
+    });
+    const now = documentOf(window);
+    const step = now?.steps.find(({ id }) => id === made.data.stepId);
+    if (!step) throw new Error('nothing was painted');
+    const [stroke] = step.values.strokes as Stroke[];
+    expect(stroke.brush?.tip).toBe('made:graphite');
+    expect(stroke.brush?.opacity).toBe(40);
+    // What it was made for is no stroke's.
+    expect(stroke.brush?.madeSize).toBeUndefined();
+    expect(stroke.symmetry).toMatchObject({
+      kind: 'mandala',
+      x: 0.5,
+      segments: 8,
+    });
+    expect(stroke.within).toEqual(now?.area);
+    await expect(paint({ brush: { preset: 'nope' } })).rejects.toThrow('nope');
   });
 });
 
