@@ -115,6 +115,22 @@ export function removeGuides(
   );
 }
 
+/** Where the rulers count from, in the canvas's pixels; null goes back to its top left. One drag is one undo. */
+export function setRulerZero(
+  photo: PhotoDocument,
+  zero: { x: number; y: number } | null,
+): Edit<true> | null {
+  const { zero: _old, ...rest } = layoutOf(photo);
+  const at = zero && { x: round(zero.x), y: round(zero.y) };
+  return withLayout(
+    photo,
+    'Zero of the rulers',
+    at && (at.x || at.y) ? { ...rest, zero: at } : rest,
+    true,
+    'ruler-zero',
+  );
+}
+
 /** Where columns or rows begin and end along a side: Photoshop's New Guide Layout. */
 function divisions(
   start: number,
@@ -329,6 +345,6 @@ export function snapSceneOf(
     guides: layout.guides ?? [],
     artboards: artboardsOf(photo)?.boards ?? [],
     objects,
-    grid: layout.grid?.visible ? layout.grid : null,
+    grid: layout.grid?.visible ? { ...layout.grid, from: layout.zero } : null,
   };
 }

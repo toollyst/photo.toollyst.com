@@ -14,6 +14,7 @@ import {
   MAX_CANVAS,
   normalizeValue,
   type Size,
+  translateAffine,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -25,6 +26,7 @@ import type {
   Step,
 } from './document';
 import { type Edit, toolStep } from './edit';
+import { layoutMoved } from './layout-moved';
 import { isStepOn, zoneSpans } from './read';
 import { reframeSelections, reframeSteps } from './reframe';
 
@@ -276,68 +278,15 @@ export function resizeCanvas(
     selection: photo.selection,
     ...(change.comps ? { comps: change.comps } : {}),
     ...reframeSelections(photo, { from, to, at: change.at }),
-    ...(photo.layout?.guides?.length ||
-    photo.layout?.perspective ||
-    photo.layout?.counts?.length ||
-    photo.layout?.slices?.length
-      ? { layout: shiftedLayout(photo.layout ?? {}, change.at) }
-      : {}),
+    ...layoutMoved(
+      photo.layout,
+      translateAffine(change.at.x, change.at.y),
+      from,
+    ),
     result:
       to.width === asked.width && to.height === asked.height
         ? to
         : { ...to, asked },
-  };
-}
-
-/** Guides, the perspective grid, the counts and the slices' boxes moved with the picture, `by` pixels. */
-function shiftedLayout(
-  layout: DocumentLayout,
-  by: { x: number; y: number },
-): DocumentLayout {
-  const { guides, perspective, counts, slices } = layout;
-  const move = <P extends { x: number; y: number }>(point: P): P => ({
-    ...point,
-    x: point.x + by.x,
-    y: point.y + by.y,
-  });
-  return {
-    ...layout,
-    ...(guides?.length
-      ? {
-          guides: guides.map((guide) => ({
-            ...guide,
-            at: guide.at + (guide.axis === 'x' ? by.x : by.y),
-          })),
-        }
-      : {}),
-    ...(slices?.length
-      ? {
-          slices: slices.map((slice) =>
-            slice.box ? { ...slice, box: move(slice.box) } : slice,
-          ),
-        }
-      : {}),
-    ...(counts?.length
-      ? {
-          counts: counts.map((group) => ({
-            ...group,
-            points: group.points.map(move),
-          })),
-        }
-      : {}),
-    ...(perspective
-      ? {
-          perspective: {
-            ...perspective,
-            left: move(perspective.left),
-            origin: move(perspective.origin),
-            ...(perspective.right ? { right: move(perspective.right) } : {}),
-            ...(perspective.vertical
-              ? { vertical: move(perspective.vertical) }
-              : {}),
-          },
-        }
-      : {}),
   };
 }
 
@@ -364,78 +313,6 @@ export function scaledArtboards(steps: Step[], by: Scale): Step[] {
     return { ...step, values: { ...step.values, boards: cleanBoards(boards) } };
   });
 }
-
-/**
- * What the layout holds in the canvas's pixels scaled with the picture:
- * guides, the slices' boxes, the counts, the perspective grid and the
- * bleed. The grid's spacing is a measure of its own and stays.
- */
-export function scaledLayout(
-  layout: DocumentLayout,
-  by: Scale,
-): DocumentLayout {
-  const { guides, perspective, counts, slices, bleed } = layout;
-  // One length for both ways: the ratio, or its middle when let go.
-  const both = by.x === by.y ? by.x : Math.sqrt(by.x * by.y);
-  const scale = <P extends { x: number; y: number }>(point: P): P => ({
-    ...point,
-    x: tidy(point.x * by.x),
-    y: tidy(point.y * by.y),
-  });
-  return {
-    ...layout,
-    ...(guides?.length
-      ? {
-          guides: guides.map((guide) => ({
-            ...guide,
-            at: tidy(guide.at * by[guide.axis]),
-          })),
-        }
-      : {}),
-    ...(slices?.length
-      ? {
-          slices: slices.map((slice) =>
-            slice.box
-              ? {
-                  ...slice,
-                  box: {
-                    ...scale(slice.box),
-                    width: tidy(slice.box.width * by.x),
-                    height: tidy(slice.box.height * by.y),
-                  },
-                }
-              : slice,
-          ),
-        }
-      : {}),
-    ...(counts?.length
-      ? {
-          counts: counts.map((group) => ({
-            ...group,
-            points: group.points.map(scale),
-          })),
-        }
-      : {}),
-    ...(bleed ? { bleed: tidy(bleed * both) } : {}),
-    ...(perspective
-      ? {
-          perspective: {
-            ...perspective,
-            left: scale(perspective.left),
-            origin: scale(perspective.origin),
-            ...(perspective.right ? { right: scale(perspective.right) } : {}),
-            ...(perspective.vertical
-              ? { vertical: scale(perspective.vertical) }
-              : {}),
-            cell: tidy(perspective.cell * both),
-          },
-        }
-      : {}),
-  };
-}
-
-/** A pixel place to a thousandth, as guides are kept. */
-const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Where a page of `size` goes after the others: to the right, or in a new row when too wide. */
 function nextPlace(

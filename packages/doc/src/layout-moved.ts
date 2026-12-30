@@ -1,0 +1,126 @@
+import { type Affine, applyAffine, type Size } from '@photo/engine';
+
+import type { DocumentLayout } from './document';
+
+/*
+ * What a layout holds in the canvas's pixels (guides, where the rulers'
+ * zero is, the slices' boxes, the counts, the perspective grid, the bleed),
+ * gone where the picture under it went: the canvas grew, was cropped,
+ * turned, mirrored or scaled. The grid's spacing is a measure of its own and
+ * stays; so does what was recorded.
+ */
+
+/** A pixel place to a thousandth, as guides are kept. */
+const tidy = (n: number) => Math.round(n * 1000) / 1000 + 0;
+
+type XY = { x: number; y: number };
+
+/** The parts of a layout that say where something is. */
+const PLACED = [
+  'guides',
+  'zero',
+  'slices',
+  'counts',
+  'perspective',
+  'bleed',
+  'scale',
+] as const satisfies readonly (keyof DocumentLayout)[];
+
+/**
+ * The layout with each place in it through `map`, from pixels of the old
+ * picture (`from` its size) to pixels of the new.
+ */
+export function mapLayout(
+  layout: DocumentLayout,
+  map: Affine,
+  from: Size,
+): DocumentLayout {
+  const { guides, zero, slices, counts, perspective, bleed, scale } = layout;
+  const [a, b, c, d] = map;
+  const through = ({ x, y }: XY): XY => {
+    const [px, py] = applyAffine(map, x, y);
+    return { x: tidy(px), y: tidy(py) };
+  };
+  const move = <P extends XY>(point: P): P => ({ ...point, ...through(point) });
+  // One length for both ways: the ratio, or its middle when let go.
+  const longer = Math.sqrt(Math.abs(a * d - b * c));
+  return {
+    ...layout,
+    ...(guides?.length
+      ? {
+          // Level or upright still, whichever it is nearer: by its middle.
+          guides: guides.map((guide) => {
+            const upright = guide.axis === 'x';
+            const at = through(
+              upright
+                ? { x: guide.at, y: from.height / 2 }
+                : { x: from.width / 2, y: guide.at },
+            );
+            const stays = Math.abs(a) >= Math.abs(b);
+            const axis = upright === stays ? 'x' : 'y';
+            return { ...guide, axis, at: at[axis] };
+          }),
+        }
+      : {}),
+    ...(zero ? { zero: through(zero) } : {}),
+    ...(slices?.length
+      ? {
+          slices: slices.map((slice) => {
+            if (!slice.box) return slice;
+            const { x, y, width, height } = slice.box;
+            const corners = [
+              [x, y],
+              [x + width, y],
+              [x, y + height],
+              [x + width, y + height],
+            ].map(([cx, cy]) => through({ x: cx, y: cy }));
+            const left = Math.min(...corners.map((each) => each.x));
+            const top = Math.min(...corners.map((each) => each.y));
+            return {
+              ...slice,
+              box: {
+                x: left,
+                y: top,
+                width: tidy(Math.max(...corners.map((each) => each.x)) - left),
+                height: tidy(Math.max(...corners.map((each) => each.y)) - top),
+              },
+            };
+          }),
+        }
+      : {}),
+    ...(counts?.length
+      ? {
+          counts: counts.map((group) => ({
+            ...group,
+            points: group.points.map(move),
+          })),
+        }
+      : {}),
+    ...(bleed ? { bleed: tidy(bleed * longer) } : {}),
+    ...(scale ? { scale: { ...scale, pixels: scale.pixels * longer } } : {}),
+    ...(perspective
+      ? {
+          perspective: {
+            ...perspective,
+            left: move(perspective.left),
+            origin: move(perspective.origin),
+            ...(perspective.right ? { right: move(perspective.right) } : {}),
+            ...(perspective.vertical
+              ? { vertical: move(perspective.vertical) }
+              : {}),
+            cell: tidy(perspective.cell * longer),
+          },
+        }
+      : {}),
+  };
+}
+
+/** The same as part of an edit: nothing where the layout says no place. */
+export const layoutMoved = (
+  layout: DocumentLayout | undefined,
+  map: Affine,
+  from: Size,
+): { layout?: DocumentLayout } =>
+  layout && PLACED.some((key) => layout[key] !== undefined)
+    ? { layout: mapLayout(layout, map, from) }
+    : {};

@@ -482,6 +482,9 @@ export type {
   FontFile,
   LayerComp,
   LayerMark,
+  MeasureKey,
+  MeasureRecord,
+  MeasureScale,
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
@@ -766,6 +769,7 @@ export {
   removeGuides,
   setGrid,
   setMeasure,
+  setRulerZero,
   snapSceneOf,
 } from './guides';
 export {
@@ -1172,9 +1176,26 @@ export {
   clearCounts,
   measuredInUnits,
   measureLine,
+  moveCount,
   removeCount,
   straightenAlong,
 } from './measure';
+export {
+  addRecords,
+  areaValues,
+  countsMeasured,
+  lineValues,
+  MEASURE_KEYS,
+  type Measured,
+  measuredIn,
+  measureUnitOf,
+  partValues,
+  recordKeys,
+  recordsCsv,
+  removeRecords,
+  renameRecord,
+  setMeasureScale,
+} from './measure-records';
 export {
   DEFAULT_MERGE,
   MERGE_KINDS,

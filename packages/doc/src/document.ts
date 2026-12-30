@@ -246,8 +246,14 @@ export type DocumentLayout = {
    * shows it (Photoshop's Color Settings, Proof Setup and Proof Colors).
    */
   color?: ColorSettings;
+  /** The rulers' zero, in the canvas's pixels; its top left when none. Places said in numbers count from it. */
+  zero?: { x: number; y: number };
   /** The Count tool's marks, by group. */
   counts?: CountGroup[];
+  /** What a length in the picture is for real (Photoshop's measurement scale): what is measured is said in it. */
+  scale?: MeasureScale;
+  /** What was measured and kept, the first first (Photoshop's Measurement Log). */
+  records?: MeasureRecord[];
   /** Parts saved as files of their own: Photoshop's slices, Illustrator's assets. */
   slices?: Slice[];
   /** The sizes and formats the slices save at (Illustrator's Asset Export settings); once, as PNG, when none. */
@@ -276,6 +282,38 @@ export type Slice = {
   /** With `of`, only that layer on clear rather than the finished picture there. */
   alone?: boolean;
 };
+
+/** So many pixels of the picture are so long, in a unit of any name ("µm", "km"). */
+export type MeasureScale = { pixels: number; length: number; unit: string };
+
+/** One line of what was measured: the numbers as they were then, in `unit` (areas in it squared). */
+export type MeasureRecord = {
+  id: string;
+  name: string;
+  of: 'line' | 'area' | 'part' | 'count';
+  unit: string;
+  values: Partial<Record<MeasureKey, number>>;
+};
+
+/** What a record can say, in the order it is read. */
+export type MeasureKey =
+  | 'count'
+  | 'length'
+  | 'dx'
+  | 'dy'
+  | 'angle'
+  | 'area'
+  | 'perimeter'
+  | 'circularity'
+  | 'x'
+  | 'y'
+  | 'width'
+  | 'height'
+  | 'gray'
+  | 'grayMin'
+  | 'grayMax'
+  | 'grayMedian'
+  | 'density';
 
 /**
  * A group of the Count tool's marks (Photoshop's Count Group): numbered in

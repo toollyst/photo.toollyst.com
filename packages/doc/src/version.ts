@@ -25,6 +25,7 @@ import type {
   DocumentVariables,
   FontFile,
   LayerComp,
+  MeasureRecord,
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
@@ -40,6 +41,7 @@ import type { ScreenScale } from './export-settings';
 import { lightOf } from './global-light';
 import { graphicLook } from './graphic-style';
 import type { LiveBlend } from './live-blend';
+import { MEASURE_KEYS } from './measure-records';
 import type { ObjectsOnPath } from './objects-on-path';
 import { cleanParents } from './read';
 
@@ -216,6 +218,10 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...(isUnit(kept.units) && kept.units !== 'px' ? { units: kept.units } : {}),
     ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
     ...(finite(kept.bleed) && kept.bleed > 0 ? { bleed: kept.bleed } : {}),
+    ...(isObject(kept.zero) && finite(kept.zero.x) && finite(kept.zero.y)
+      ? { zero: { x: kept.zero.x, y: kept.zero.y } }
+      : {}),
+    ...measuredOf(kept.scale, kept.records),
     ...perspectiveOf(kept.perspective),
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
@@ -223,6 +229,49 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...lightOf(kept.light),
     ...liveBlendsOf(kept.blends),
     ...onPathOf(kept.onPath),
+  };
+}
+
+const RECORDED = ['line', 'area', 'part', 'count'] as const;
+
+/** What a length is for real, and what was measured, as kept. */
+function measuredOf(
+  scale: unknown,
+  kept: unknown,
+): Pick<DocumentLayout, 'scale' | 'records'> {
+  const records = namedOf<MeasureRecord>(kept, (item) => {
+    const of = RECORDED.find((each) => each === item.of);
+    if (!of || !isObject(item.values)) return null;
+    const said = item.values;
+    return {
+      id: item.id as string,
+      name: nameOf(item, 'Measurement'),
+      of,
+      unit: typeof item.unit === 'string' ? item.unit : 'px',
+      values: Object.fromEntries(
+        MEASURE_KEYS.flatMap((key) =>
+          finite(said[key]) ? [[key, said[key]]] : [],
+        ),
+      ),
+    };
+  });
+  return {
+    ...(isObject(scale) &&
+    finite(scale.pixels) &&
+    scale.pixels > 0 &&
+    finite(scale.length) &&
+    scale.length > 0 &&
+    typeof scale.unit === 'string' &&
+    scale.unit.trim()
+      ? {
+          scale: {
+            pixels: scale.pixels,
+            length: scale.length,
+            unit: scale.unit.trim(),
+          },
+        }
+      : {}),
+    ...(records.length ? { records } : {}),
   };
 }
 

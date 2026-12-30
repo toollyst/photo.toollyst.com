@@ -14,6 +14,7 @@ import type { CountGroup, DocumentLayout, PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { setToolProp } from './edits';
 import { withLayout } from './guides';
+import { measuredIn } from './measure-records';
 
 /*
  * Measuring as Photoshop does it: the Ruler tool's line (its length and
@@ -22,18 +23,6 @@ import { withLayout } from './guides';
  * the Count tool's numbered marks in groups, kept in the layout over the
  * picture and never drawn in it. Each change one undo.
  */
-
-/** A length in the document's units: its own when they are a length, else pixels. */
-function unitsOf(photo: Pick<PhotoDocument, 'layout'>): {
-  unit: Exclude<Unit, '%'>;
-  ppi: number;
-} {
-  const unit = photo.layout?.units;
-  return {
-    unit: unit && unit !== '%' ? unit : 'px',
-    ppi: photo.layout?.ppi ?? DEFAULT_PPI,
-  };
-}
 
 const tidy = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -53,8 +42,8 @@ export function measureLine(
     y: p.y * frame.height,
   });
   const line = lineMeasure(px(a), px(b));
-  const { unit, ppi } = unitsOf(photo);
-  const say = (v: number) => tidy(fromPixels(v, unit, ppi) ?? v);
+  const { unit, pixel } = measuredIn(photo);
+  const say = (v: number) => tidy(v * pixel);
   return {
     dx: say(line.dx),
     dy: say(line.dy),
@@ -69,12 +58,11 @@ export function measuredInUnits(
   photo: Pick<PhotoDocument, 'layout'>,
   measured: AreaMeasure,
 ): AreaMeasure & { unit: string } {
-  const { unit, ppi } = unitsOf(photo);
-  const say = (v: number) => tidy(fromPixels(v, unit, ppi) ?? v);
-  const side = say(1);
+  const { unit, pixel } = measuredIn(photo);
+  const say = (v: number) => tidy(v * pixel);
   return {
     ...measured,
-    area: tidy(measured.area * side * side),
+    area: tidy(measured.area * pixel * pixel),
     perimeter: say(measured.perimeter),
     bounds: {
       x: say(measured.bounds.x),
@@ -85,7 +73,7 @@ export function measuredInUnits(
     ...(measured.integratedDensity === undefined
       ? {}
       : {
-          integratedDensity: tidy(measured.integratedDensity * side * side),
+          integratedDensity: tidy(measured.integratedDensity * pixel * pixel),
         }),
     unit,
   };
@@ -216,6 +204,38 @@ export function addCounts(
     group: id,
     numbers: points.map((_, i) => from + i + 1),
   });
+}
+
+/** A count (its number, 1 first) put elsewhere, in canvas pixels: one drag is one undo. */
+export function moveCount(
+  photo: PhotoDocument,
+  group: string,
+  number: number,
+  to: MeasurePoint,
+): Edit<true> | null {
+  const counts = countsOf(photo);
+  const target = counts.find((each) => each.id === group);
+  if (!target?.points[number - 1]) return null;
+  const at = {
+    x: Math.round(to.x * 100) / 100,
+    y: Math.round(to.y * 100) / 100,
+  };
+  const next = counts.map((each) =>
+    each === target
+      ? {
+          ...each,
+          points: each.points.map((p, i) => (i === number - 1 ? at : p)),
+        }
+      : each,
+  );
+  const { layout } = withCounts(photo, next, 'Move count');
+  return withLayout(
+    photo,
+    'Move count',
+    layout,
+    true,
+    `count:${group}:${number}`,
+  );
 }
 
 /** A count taken away by its number (1 first); the ones after it move up one. */

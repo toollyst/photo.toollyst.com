@@ -9,15 +9,17 @@ import {
   type FormValues,
   layerSize,
   type Size,
+  scaleAffine,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { scaledArtboards, scaledLayout } from './artboards';
+import { scaledArtboards } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { insertStep } from './edits';
 import { setMeasure } from './guides';
+import { mapLayout } from './layout-moved';
 import { isStepOn, zoneSpans } from './read';
 import { stepLayers } from './step-layers';
 
@@ -336,7 +338,7 @@ export function setImageSize(
       steps = [...steps.slice(0, start), ...made, ...steps.slice(end)];
       if (by.x !== 1 || by.y !== 1) {
         steps = scaledArtboards(steps, by);
-        layout = layout && scaledLayout(layout, by);
+        layout = layout && mapLayout(layout, scaleAffine(by.x, by.y), from);
       }
     }
   }

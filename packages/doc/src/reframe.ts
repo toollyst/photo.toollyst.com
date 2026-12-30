@@ -73,6 +73,7 @@ import { keepFrame } from './crop-frame';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
 import { withGlobalLight } from './global-light';
+import { layoutMoved } from './layout-moved';
 import { maskPixels, WHOLE } from './mask-pixels';
 import {
   BOARD_TOOL,
@@ -1211,7 +1212,8 @@ export function keepLayers(
 
 /**
  * The document an edit leaves (`settle`), its crop's frame (`keepFrame`),
- * its layers and its selections kept on the photo's pixels when the edit moves the picture under them
+ * its layers, its selections and what its layout places (guides, counts)
+ * kept on the photo's pixels when the edit moves the picture under them
  * (`keepLayers`; `source` is the photo's size). A selection the edit
  * sets is where it says; an edit already `placed` stays as it is.
  */
@@ -1242,6 +1244,9 @@ export function settleOn(
       ? { comps: reframeComps(settled, (now) => reframeSteps(now, how)) }
       : {}),
     ...reframeSelections(settled, how, edit),
+    ...(edit.layout
+      ? {}
+      : layoutMoved(settled.layout, pixelMap(how), how.from)),
   });
 }
 
