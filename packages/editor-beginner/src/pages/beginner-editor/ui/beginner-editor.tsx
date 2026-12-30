@@ -246,6 +246,8 @@ export function BeginnerEditor({
                     still={!!next}
                     glides={phone}
                     onDrawn={each === next ? drawn : undefined}
+                    // The open photos’ row lies over the top of a phone’s stage.
+                    rulerTop={phone && strip ? 48 : 0}
                     className={
                       phone
                         ? cn('px-4', strip ? 'pt-22' : 'pt-10')

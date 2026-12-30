@@ -93,6 +93,7 @@ test('a point lands on another path’s, on a guide or the grid, and else stays'
     x: [50],
     y: [],
     grid: 0,
+    zero: { x: 0, y: 0 },
   };
   expect(land({ x: 13, y: 12 }, landing, 6)).toEqual({ x: 10, y: 10 });
   expect(land({ x: 47, y: 80 }, landing, 6)).toEqual({ x: 50, y: 80 });

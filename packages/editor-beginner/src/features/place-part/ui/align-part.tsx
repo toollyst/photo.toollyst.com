@@ -39,7 +39,7 @@ import { Fragment, useState } from 'react';
 
 import { useStill } from '../../../shared/lib/use-still';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
-import { SettledNumber } from '../../../shared/ui/settled-number';
+import { LengthNumber } from '../../../shared/ui/length-number';
 import { lineUp } from '../model/line-up';
 
 type Way = { how: Alignment; name: string; icon: LucideIcon };
@@ -217,11 +217,14 @@ export function AlignPart({
             const length = axis === 'x' ? frame.width : frame.height;
             return (
               <Fragment key={axis}>
-                <SettledNumber
+                <LengthNumber
+                  photo={photo}
+                  frame={frame}
+                  axis={axis}
                   label={t(name)}
                   mark={mark}
                   open
-                  value={space === null ? null : Math.round(space * 10) / 10}
+                  value={space}
                   min={-length}
                   max={length * 10}
                   onChange={(px) =>

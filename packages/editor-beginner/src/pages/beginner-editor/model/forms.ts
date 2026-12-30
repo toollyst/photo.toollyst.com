@@ -7,9 +7,15 @@ import {
 import { canvasSizeForm, trimMarksForm } from '../../../features/artboard-tool';
 import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
+import {
+  documentScreen,
+  gridScreen,
+  guidesScreen,
+} from '../../../features/guides';
 import { compsScreen } from '../../../features/layer-comps';
 import { globalLightForm } from '../../../features/layer-effects';
 import { frameForm, skewForm } from '../../../features/layer-forms';
+import { recordScreen } from '../../../features/measure';
 import {
   offsetForm,
   simplifyForm,
@@ -48,6 +54,10 @@ export const EDITOR_FORMS = [
   eachScreen,
   canvasSizeForm,
   trimMarksForm,
+  guidesScreen,
+  gridScreen,
+  documentScreen,
+  recordScreen,
 ];
 
 // These, unless the distribution registered its own first.

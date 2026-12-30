@@ -352,4 +352,10 @@ export const history: Messages = {
   'Remove the sheet': '표 지우기',
   'Put on the line': '선에 그림 입히기',
   'Take off the line': '선에서 그림 떼기',
+  'Zero of the rulers': '눈금자의 0 옮기기',
+  'Delete measurements': '측정 지우기',
+  'Rename measurement': '측정 이름 바꾸기',
+  'Measurement scale': '실제 길이 정하기',
+  'Move count': '개수 표시 옮기기',
+  'Count places': '떨어진 곳 세기',
 };

@@ -1,5 +1,5 @@
 import { isStepOn, pathOnPicture, pathStepOf } from '@photo/doc';
-import type { Photo } from '@photo/editor';
+import { type Photo, useStageAids } from '@photo/editor';
 import type { PathXY, Size } from '@photo/engine';
 
 /** What a point put or dragged lands on when it comes near. */
@@ -11,9 +11,17 @@ export type Landing = {
   y: readonly number[];
   /** The space between the grid's lines while it shows; 0: none. */
   grid: number;
+  /** A place the grid goes through. */
+  zero: PathXY;
 };
 
-const NOWHERE: Landing = { points: [], x: [], y: [], grid: 0 };
+const NOWHERE: Landing = {
+  points: [],
+  x: [],
+  y: [],
+  grid: 0,
+  zero: { x: 0, y: 0 },
+};
 
 /**
  * Only what is there to be met: other paths' points, the guides, the grid
@@ -28,7 +36,7 @@ export function landingOf(
 ): Landing {
   const layout = photo?.layout;
   if (!photo || layout?.snap === false) return NOWHERE;
-  const guides = layout?.guides ?? [];
+  const guides = useStageAids.getState().guides ? (layout?.guides ?? []) : [];
   const grid = layout?.grid?.visible ? layout.grid : null;
   return {
     points: photo.steps.flatMap((step) =>
@@ -41,6 +49,7 @@ export function landingOf(
     x: guides.flatMap(({ axis, at }) => (axis === 'x' ? at : [])),
     y: guides.flatMap(({ axis, at }) => (axis === 'y' ? at : [])),
     grid: grid ? grid.every / Math.max(1, grid.subdivisions) : 0,
+    zero: layout?.zero ?? { x: 0, y: 0 },
   };
 }
 
@@ -55,9 +64,12 @@ export function land(at: PathXY, landing: Landing, reach: number): PathXY {
     best = point;
   }
   if (best) return best;
-  const along = (value: number, lines: readonly number[]) => {
+  const along = (value: number, lines: readonly number[], zero: number) => {
     const near = landing.grid
-      ? [...lines, Math.round(value / landing.grid) * landing.grid]
+      ? [
+          ...lines,
+          zero + Math.round((value - zero) / landing.grid) * landing.grid,
+        ]
       : lines;
     let on = value;
     let off = reach;
@@ -68,5 +80,8 @@ export function land(at: PathXY, landing: Landing, reach: number): PathXY {
     }
     return on;
   };
-  return { x: along(at.x, landing.x), y: along(at.y, landing.y) };
+  return {
+    x: along(at.x, landing.x, landing.zero.x),
+    y: along(at.y, landing.y, landing.zero.y),
+  };
 }

@@ -14,6 +14,7 @@ import { VIEW_KEYS } from '../../../features/view-zoom';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { EDITS_KEYS } from '../../../shared/model/edits-keys';
 import { FIND_KEY, RENAME_KEY } from '../../../shared/model/layer-list';
+import { STAGE_AID_KEYS } from '../../../shared/model/stage-aid-keys';
 import { DOCK_KEYS } from '../../../widgets/dock';
 
 /**
@@ -34,6 +35,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.hand,
       ...Object.values(COMPARE_KEYS),
       COLUMN_KEY,
+      ...Object.values(STAGE_AID_KEYS),
     ],
   },
   {

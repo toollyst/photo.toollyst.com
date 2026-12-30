@@ -18,7 +18,8 @@ import { IconButton } from '@photo/ui-fields';
 import { LinkIcon, UnlinkIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { SettledNumber } from '../../../shared/ui/settled-number';
+import { useFrame } from '../../../shared/lib/use-frame';
+import { LengthNumber } from '../../../shared/ui/length-number';
 
 const NO_MODEL = msg(
   'The model that finds it is not on this device ({size}), so no line shows round it.',
@@ -60,13 +61,15 @@ function NoLine({ photoId, undrawn }: { photoId: string; undrawn: Undrawn }) {
 const MOST = 300_000;
 
 /**
- * How large what is selected is and where, in the photo's pixels, each to
+ * How large what is selected is and where, in the document's unit, each to
  * be typed (of an inverted one, what it leaves out), or why no line shows
  * round it. As tall, and faint, while nothing is selected.
  */
 export function AreaSize({ photoId }: { photoId: string }) {
   const t = useT();
   const now = useSelectionBox(photoId);
+  const frame = useFrame(photoId);
+  const layout = usePhotoStore((s) => s.photos[photoId]?.layout);
   const [locked, setLocked] = useState(true);
   const refined = usePhotoStore((s) => {
     const area = s.photos[photoId]?.area;
@@ -108,7 +111,11 @@ export function AreaSize({ photoId }: { photoId: string }) {
     mark: string,
     label: string,
   ) => (
-    <SettledNumber
+    <LengthNumber
+      photo={{ layout }}
+      frame={frame}
+      axis={key === 'x' || key === 'width' ? 'x' : 'y'}
+      place={key === 'x' || key === 'y'}
       label={label}
       mark={mark}
       value={box ? box[key] : null}

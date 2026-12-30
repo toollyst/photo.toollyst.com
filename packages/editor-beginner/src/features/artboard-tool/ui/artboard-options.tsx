@@ -31,13 +31,13 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-
+import { useFrame } from '../../../shared/lib/use-frame';
 import { useStill } from '../../../shared/lib/use-still';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { LengthNumber } from '../../../shared/ui/length-number';
 import { NameField } from '../../../shared/ui/name-field';
 import { OrderList } from '../../../shared/ui/order-list';
 import { ValueLine } from '../../../shared/ui/px-slider';
-import { SettledNumber } from '../../../shared/ui/settled-number';
 import { Says } from '../../../shared/ui/ways';
 import {
   boardsOf,
@@ -173,6 +173,7 @@ function Numbers({
   picked: readonly number[];
 }) {
   const t = useT();
+  const frame = useFrame(photo.id);
   const all = boardsOf(photo);
   const boards = picked.map((i) => all[i]);
   const left = Math.min(...boards.map(({ x }) => x));
@@ -185,7 +186,11 @@ function Numbers({
   return (
     <div className="grid grid-cols-1 gap-1.5">
       <div className="grid grid-cols-4 gap-1.5 pointer-coarse:grid-cols-2">
-        <SettledNumber
+        <LengthNumber
+          photo={photo}
+          frame={frame}
+          axis="x"
+          place
           label={t('Across', undefined, 'place')}
           mark="X"
           value={left}
@@ -195,7 +200,11 @@ function Numbers({
             nudgeArtboards(photo.id, picked, { x: x - left, y: 0 })
           }
         />
-        <SettledNumber
+        <LengthNumber
+          photo={photo}
+          frame={frame}
+          axis="y"
+          place
           label={t('Down', undefined, 'place')}
           mark="Y"
           value={top}
@@ -205,7 +214,10 @@ function Numbers({
             nudgeArtboards(photo.id, picked, { x: 0, y: y - top })
           }
         />
-        <SettledNumber
+        <LengthNumber
+          photo={photo}
+          frame={frame}
+          axis="x"
           label={t('Width', undefined, 'place')}
           mark="W"
           value={width}
@@ -216,7 +228,10 @@ function Numbers({
             resizeArtboards(photo.id, picked, { width: Math.round(next) })
           }
         />
-        <SettledNumber
+        <LengthNumber
+          photo={photo}
+          frame={frame}
+          axis="y"
           label={t('Height', undefined, 'place')}
           mark="H"
           value={height}

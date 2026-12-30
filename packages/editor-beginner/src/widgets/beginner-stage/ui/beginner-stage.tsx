@@ -22,7 +22,14 @@ import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
 import { useStageCompare, useStageLook } from '../../../features/compare';
+import {
+  Guides,
+  grabGuide,
+  guideNear,
+  useRulers,
+} from '../../../features/guides';
 import { EffectOver } from '../../../features/layer-effects';
+import { CountMarks } from '../../../features/measure';
 import { editPoints } from '../../../features/path-tools';
 import {
   LayerMarks,
@@ -70,6 +77,7 @@ export function BeginnerStage({
   still = false,
   glides,
   onDrawn,
+  rulerTop = 0,
   className,
   style,
 }: {
@@ -80,6 +88,8 @@ export function BeginnerStage({
   glides?: boolean;
   /** Called once its picture shows. */
   onDrawn?: () => void;
+  /** Where the rulers begin, under what lies over the top of the stage. */
+  rulerTop?: number;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -146,6 +156,7 @@ export function BeginnerStage({
     still || cropping || !!framed || edit.overInput || edit.firstLooking;
   const away = gone || !!ground;
   const left = useShownEdge((s) => s.left === photo.id);
+  const rulers = useRulers(photo, edit.highlight, rulerTop);
 
   /** Something dragged from the Add sheet, dropped where it should go. */
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -169,12 +180,14 @@ export function BeginnerStage({
       alt={photo.name}
       busy={computing}
       zoom={photo.id}
+      rulers={away ? null : rulers}
       onDrawn={onDrawn}
       glides={glides}
       // The hand (H, or Space held) moves the view; presses reach nothing else.
       hand={(lent ?? held) === 'hand' ? 'pan' : null}
       // Its own layer: what floats over it (the dock) stays over the hand.
-      className={cn('isolate bg-dots', className)}
+      // On a phone the photo stands clear of the ruler beside it.
+      className={cn('isolate bg-dots', className, rulers && 'max-sm:pl-7')}
       style={style}
       overlay={
         // Where things dragged from the Add sheet land.
@@ -182,6 +195,25 @@ export function BeginnerStage({
           aria-label={t('Photo')}
           data-photo-shown
           className="absolute inset-0"
+          // A guide’s line shows it can be taken, where no layer is over it.
+          onPointerMove={(event) => {
+            const on = event.currentTarget;
+            const near =
+              event.pointerType === 'mouse' &&
+              !Tool &&
+              !event.buttons &&
+              guideNear(
+                photo,
+                on,
+                { x: event.clientX, y: event.clientY },
+                false,
+              );
+            on.style.cursor = near
+              ? near.axis === 'x'
+                ? 'col-resize'
+                : 'row-resize'
+              : '';
+          }}
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes(ADD_DRAG_TYPE)) return;
             event.preventDefault();
@@ -241,8 +273,16 @@ export function BeginnerStage({
               <div
                 aria-hidden="true"
                 className="absolute inset-0"
-                onPointerDown={pressPhoto}
+                onPointerDown={(event) => {
+                  if (Tool || !grabGuide(photo, event)) pressPhoto();
+                }}
               />
+            )}
+            {still || away ? null : (
+              <>
+                <CountMarks photo={photo} frame={frame} />
+                <Guides photo={photo} frame={frame} />
+              </>
             )}
             {still || coming ? null : Tool ? (
               <Tool photoId={photo.id} image={ground?.size ?? frame} />
@@ -271,6 +311,7 @@ export function BeginnerStage({
                   edit={edit}
                   lab={false}
                   onEmpty={pressPhoto}
+                  grabEmpty={(event) => grabGuide(photo, event)}
                 />
                 <EffectOver photo={photo} />
               </div>

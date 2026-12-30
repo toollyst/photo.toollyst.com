@@ -17,6 +17,8 @@ export function SettledNumber({
   open = false,
   min,
   max,
+  step = 1,
+  read,
   onChange,
   className,
 }: {
@@ -29,13 +31,17 @@ export function SettledNumber({
   open?: boolean;
   min: number;
   max: number;
+  /** What an arrow key adds, ten of it with Shift. */
+  step?: number;
+  /** Reads what a number alone doesn't say ("20mm"), before it is counted. */
+  read?: (text: string) => number | null;
   onChange: (value: number) => void;
   className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const settle = (text: string) => {
     setDraft(null);
-    const next = counted(text, value ?? 0);
+    const next = read?.(text) ?? counted(text, value ?? 0);
     if (next === null) return;
     const kept = Math.min(max, Math.max(min, next));
     if (kept !== value) onChange(kept);
@@ -68,8 +74,12 @@ export function SettledNumber({
           event.preventDefault();
           settle(
             String(
-              Number(event.currentTarget.value) +
-                way * (event.shiftKey ? 10 : 1),
+              Number(
+                (
+                  Number(event.currentTarget.value) +
+                  way * step * (event.shiftKey ? 10 : 1)
+                ).toFixed(4),
+              ),
             ),
           );
         }}

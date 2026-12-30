@@ -22,6 +22,7 @@ import { create } from 'zustand';
 import { useStill } from '../../../shared/lib/use-still';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarTile } from '../../../shared/ui/glass';
+import { LengthNumber } from '../../../shared/ui/length-number';
 import { PointPad } from '../../../shared/ui/point-pad';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { AlignPart } from './align-part';
@@ -50,7 +51,7 @@ const FIELDS: readonly {
 export const PLACE_KEY = 'placement';
 
 /**
- * Where what is picked is and how big, in the photo's pixels, each to be
+ * Where what is picked is and how big, in the document's unit, each to be
  * typed: its place by what shows of it, about one of nine points. Nothing
  * for what has no box to move.
  */
@@ -92,15 +93,13 @@ export function PlacePart({
           onChange={(next) => useHow.setState({ point: next })}
           className="row-span-3"
         />
-        {FIELDS.map(({ key, mark, name, min, max }) => (
-          <SettledNumber
-            key={key}
-            label={t(name, undefined, 'place')}
-            mark={mark}
-            value={Math.round(numbers[key] * 10) / 10}
-            min={min}
-            max={max}
-            onChange={(to) =>
+        {FIELDS.map(({ key, mark, name, min, max }) => {
+          const field = {
+            label: t(name, undefined, 'place'),
+            mark,
+            min,
+            max,
+            onChange: (to: number) => {
               usePhotoStore
                 .getState()
                 .edit(now.id, (document) =>
@@ -110,10 +109,27 @@ export function PlacePart({
                     { [key]: to },
                     { ...options, keep },
                   ),
-                )
-            }
-          />
-        ))}
+                );
+            },
+          };
+          return key === 'rotation' ? (
+            <SettledNumber
+              key={key}
+              {...field}
+              value={Math.round(numbers[key] * 10) / 10}
+            />
+          ) : (
+            <LengthNumber
+              key={key}
+              {...field}
+              photo={photo}
+              frame={options.frame}
+              axis={key === 'x' || key === 'width' ? 'x' : 'y'}
+              place={key === 'x' || key === 'y'}
+              value={numbers[key]}
+            />
+          );
+        })}
         <BarTile
           label={t('Keep proportions')}
           pressed={keep}

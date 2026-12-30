@@ -139,6 +139,11 @@ describe('which features the editor offers', () => {
       'change-artboard',
       'fit-artboard',
       'remove-artboard',
+      'guides',
+      'grid',
+      'document-settings',
+      'count',
+      'record-measurements',
     ]);
   });
 
@@ -200,6 +205,11 @@ describe('which features the editor offers', () => {
       features.map(({ id }) => id),
     );
     registerFeatureForms([]);
-    expect(listed).toEqual(['save-selection', 'invert-area', 'deselect']);
+    expect(listed).toEqual([
+      'save-selection',
+      'invert-area',
+      'deselect',
+      'record-measurements',
+    ]);
   });
 });

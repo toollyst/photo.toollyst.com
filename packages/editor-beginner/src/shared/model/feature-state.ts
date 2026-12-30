@@ -256,11 +256,11 @@ export const FEATURE_STATE = {
   'fit-artboard': 'screen',
   'remove-artboard': 'screen',
 
-  guides: 'S-81',
-  grid: 'S-81',
-  'document-settings': 'S-81',
-  count: 'S-81',
-  'record-measurements': 'S-81',
+  guides: 'screen',
+  grid: 'screen',
+  'document-settings': 'screen',
+  count: 'screen',
+  'record-measurements': 'screen',
 
   slices: 'S-82',
 

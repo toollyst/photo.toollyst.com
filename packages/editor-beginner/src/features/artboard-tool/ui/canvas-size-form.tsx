@@ -9,9 +9,9 @@ import { useEffect, useState } from 'react';
 import { featureForm } from '../../../shared/lib/feature-forms';
 import { lookAtMade, lookAway } from '../../../shared/model/made-look';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { LengthNumber } from '../../../shared/ui/length-number';
 import { ColorPicks } from '../../../shared/ui/paint-colors';
 import { PointPad } from '../../../shared/ui/point-pad';
-import { SettledNumber } from '../../../shared/ui/settled-number';
 
 const ID = 'canvas-size';
 
@@ -92,7 +92,10 @@ function CanvasSizeForm({
           onChange={(next) => onChange({ ...value, at: next })}
         />
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
-          <SettledNumber
+          <LengthNumber
+            photo={photo}
+            frame={now}
+            axis="x"
             label={t('Width', undefined, 'place')}
             mark="W"
             value={width}
@@ -113,7 +116,10 @@ function CanvasSizeForm({
             }
             className="row-span-2 size-7 pointer-coarse:size-11"
           />
-          <SettledNumber
+          <LengthNumber
+            photo={photo}
+            frame={now}
+            axis="y"
             label={t('Height', undefined, 'place')}
             mark="H"
             value={height}

@@ -52,6 +52,7 @@ import {
   RENAME_KEY,
 } from '../../../shared/model/layer-list';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
+import { flipStageAid } from '../../../shared/model/stage-aid-keys';
 import { openFinding } from '../../../widgets/layer-stack';
 
 const NOTHING = { selection: { kind: 'output' } } as const;
@@ -156,6 +157,10 @@ export function useEditorKeys(photoId: string) {
       if (command === EDITS_KEYS.merge.id && !behindModal()) {
         event.preventDefault();
         askMerge(usePhotoStore.getState().tabs);
+        return;
+      }
+      if (!behindModal() && flipStageAid(photoId, command)) {
+        event.preventDefault();
         return;
       }
       if (command === FIND_KEY.id && !behindModal()) {
