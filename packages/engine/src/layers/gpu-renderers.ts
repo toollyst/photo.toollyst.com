@@ -5,6 +5,7 @@ import { gpuAdjust } from './adjust/gpu';
 import { gpuAnimation } from './animation/gpu';
 import { gpuApplyImage } from './apply-image/gpu';
 import { gpuArtboards } from './artboards/gpu';
+import { gpuAssignProfile } from './assign-profile/gpu';
 import { gpuAudio } from './audio/gpu';
 import { gpuBalance } from './balance/gpu';
 import { gpuBitmap } from './bitmap/gpu';
@@ -161,6 +162,7 @@ const byKind: {
   crop: gpuCrop,
   colorize: gpuColorize,
   'convert-profile': gpuConvertProfile,
+  'assign-profile': gpuAssignProfile,
   curve: gpuCurve,
   cutout: gpuCutout,
   decontaminate: gpuDecontaminate,

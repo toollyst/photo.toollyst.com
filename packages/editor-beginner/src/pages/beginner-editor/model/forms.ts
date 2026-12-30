@@ -5,6 +5,7 @@ import {
   strokeForm,
 } from '../../../features/area-work';
 import { canvasSizeForm, trimMarksForm } from '../../../features/artboard-tool';
+import { profileScreen } from '../../../features/assign-profile';
 import { meshForm } from '../../../features/gradient-tool';
 import { gridSplitForm } from '../../../features/grid-split';
 import {
@@ -34,6 +35,7 @@ import { fillWays, registerFillWays } from '../../../shared/lib/fill-ways';
 /** The features that ask for something, or have a value of their own. */
 export const EDITOR_FORMS = [
   fringeScreen,
+  profileScreen,
   fillForm,
   strokeForm,
   gridSplitForm,

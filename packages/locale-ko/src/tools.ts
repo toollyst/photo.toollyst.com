@@ -290,6 +290,7 @@ export const tools: Messages = {
   Calibration: '카메라 보정',
   'Camera RAW': '카메라 RAW',
   'Convert to profile': '프로파일로 변환',
+  'Assign profile': '프로파일 지정',
   Displace: '변위',
   Offset: '오프셋',
   Shear: '기울이기 곡선',

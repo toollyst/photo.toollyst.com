@@ -2753,6 +2753,14 @@ export const engine: Messages = {
     '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
   'Apply image': '이미지 적용',
   Calibration: '카메라 보정',
+  'Assign profile': '프로파일 지정',
+  'Photoshop’s Assign Profile: the numbers in the photo’s file stay, and are taken for another RGB space’s: for a file that says no profile, or the wrong one, and looks dull or too strong.':
+    '포토샵의 프로파일 지정: 사진 파일의 숫자는 그대로 두고 다른 RGB 색 공간의 숫자로 봅니다. 프로파일이 없거나 잘못 적혀 색이 탁하거나 너무 진한 파일에 씁니다.',
+  'The space the file’s numbers were meant in.':
+    '파일의 숫자가 원래 뜻한 색 공간입니다.',
+  'The file’s own profile': '파일의 프로파일',
+  'The one it was opened by: sRGB when it says none.':
+    '열 때 쓴 프로파일입니다. 적혀 있지 않으면 sRGB입니다.',
   'Convert to profile': '프로파일로 변환',
   'Photoshop’s Convert to Profile: the picture’s colors as another RGB space’s numbers, for a file tagged with that profile (Export does). Untagged on screen they look off.':
     '포토샵의 프로파일로 변환: 그림의 색을 다른 RGB 공간의 숫자로 바꿉니다. 그 프로파일이 들어간 파일을 위한 것이고(내보내기가 넣음), 프로파일 없이 화면에서 보면 색이 다르게 보입니다.',

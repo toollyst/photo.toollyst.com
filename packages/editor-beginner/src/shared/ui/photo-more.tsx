@@ -1,5 +1,6 @@
 'use client';
 
+import { ASSIGN_TOOL } from '@photo/doc';
 import {
   askMerge,
   askMergeAgain,
@@ -8,6 +9,7 @@ import {
   askPlay,
   changeTogether,
   copyEdits,
+  isRawPhoto,
   type KeyCommand,
   mergedOf,
   PhoneSheet,
@@ -40,6 +42,7 @@ import {
   LayoutGridIcon,
   Link2Icon,
   ListVideoIcon,
+  PaletteIcon,
   PrinterCheckIcon,
   PrinterIcon,
   RotateCwIcon,
@@ -51,6 +54,7 @@ import { showPhotoValues } from '../lib/photo-layers';
 import { pasteHere } from '../model/copying';
 import { EDITS_KEYS } from '../model/edits-keys';
 import { pickFavorites } from '../model/favorites';
+import { openForm } from '../model/opened-view';
 import { togglePrint, usePrint } from '../model/print';
 import { BarTile } from './glass';
 import { SheetRow } from './more-menu';
@@ -153,6 +157,18 @@ export function PhotoMore({ photoId }: { photoId: string }) {
           },
         ]
       : []),
+    ...(isRawPhoto(photoId)
+      ? []
+      : [
+          {
+            label: t('Color profile…'),
+            icon: PaletteIcon,
+            run: () => {
+              showPhotoValues(photoId);
+              openForm(photoId, ASSIGN_TOOL);
+            },
+          },
+        ]),
     {
       label: t('Pick favorite values'),
       icon: StarIcon,

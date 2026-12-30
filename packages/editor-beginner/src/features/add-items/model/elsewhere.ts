@@ -29,6 +29,7 @@ export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
   'S-59': ['dimension'],
   'S-70': ['bitmap'],
   'S-80': ['canvas', 'artboards'],
+  'S-95': ['assign-profile'],
   'N-11': ['animation', 'timeline'],
   'N-12': ['video', 'audio'],
 };

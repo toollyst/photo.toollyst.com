@@ -295,6 +295,7 @@ export const LAYER_WHERE: Readonly<Record<string, Where>> = {
   split: { tool: 'slice' },
   pdf: EXPORT,
   'convert-profile': EXPORT,
+  'assign-profile': { opens: (id) => openForm(id, 'layer:assign-profile') },
   path: { tool: 'pen' },
   'gradient-mesh': {
     opens: (id) => pressFeatureNamed(id, 'create-gradient-mesh'),

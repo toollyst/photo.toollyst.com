@@ -1442,6 +1442,7 @@ export {
   retargetStep,
 } from './photo-refs';
 export {
+  ASSIGN_TOOL,
   CROP_TOOL,
   goesOnPhotoSide,
   isPhotoSideTool,

@@ -2,6 +2,7 @@ import { renderAdjust } from './adjust/render';
 import { renderAnimation } from './animation/render';
 import { renderApplyImage } from './apply-image/render';
 import { renderArtboards } from './artboards/render';
+import { renderAssignProfile } from './assign-profile/render';
 import { renderAudio } from './audio/render';
 import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
@@ -164,6 +165,7 @@ export const renderers: {
   'apply-image': renderApplyImage,
   calibration: renderCalibration,
   'convert-profile': renderConvertProfile,
+  'assign-profile': renderAssignProfile,
   displace: renderDisplace,
   offset: renderOffset,
   shear: renderShear,

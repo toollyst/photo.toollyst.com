@@ -26,6 +26,7 @@ import {
   slidColor,
   slidersMove,
 } from '../layers/adjust/sliders';
+import { profileReading, readRgb } from '../layers/assign-profile/reading';
 import { convertRgb, rgbConversion } from '../layers/convert-profile/linear';
 import { isMaskable, layerSchema } from '../layers/define';
 import { displaceLights } from '../layers/displace/gpu';
@@ -819,6 +820,21 @@ const EXACT: Record<
         }
         return numbers ? slidColor(color, numbers) : [...color];
       };
+    },
+  },
+  'assign-profile': {
+    cases: [
+      { space: 'adobe-rgb' },
+      { space: 'prophoto-rgb' },
+      { space: 'srgb', was: 'adobe-rgb' },
+      { space: 'display-p3', was: 'prophoto-rgb' },
+    ],
+    color: (props) => {
+      const reading = profileReading(
+        props.space as RgbSpaceId,
+        props.was as RgbSpaceId,
+      );
+      return (rgb) => readRgb(reading, rgb);
     },
   },
   'convert-profile': {

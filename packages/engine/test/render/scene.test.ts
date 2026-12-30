@@ -142,6 +142,7 @@ describe('what keeps the scene', () => {
   it('is said by the kinds that only change how it looks', () => {
     expect(kindsWith('keepsScene').sort()).toEqual([
       'adjust',
+      'assign-profile',
       'balance',
       'black-white',
       'blur',

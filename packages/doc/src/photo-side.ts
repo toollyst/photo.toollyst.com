@@ -22,11 +22,14 @@ export const DENOISE_TOOL = 'layer:denoise';
 export const LENS_TOOL = 'layer:lens-correction';
 export const WIDE_ANGLE_TOOL = 'layer:wide-angle';
 export const PERSPECTIVE_CROP_TOOL = 'layer:perspective-crop';
+/** Which profile the numbers of the photo's file are taken for. */
+export const ASSIGN_TOOL = 'layer:assign-profile';
 export const TURN_TOOL = 'layer:transform';
 export const CROP_TOOL = 'layer:crop';
 
 /** Layers the photo itself has one of, under its canvas steps. */
 const PHOTO_SIDE: ReadonlySet<string> = new Set([
+  ASSIGN_TOOL,
   DENOISE_TOOL,
   LENS_TOOL,
   WIDE_ANGLE_TOOL,
@@ -40,6 +43,8 @@ const FRAMES = 6;
 /** The order, lowest first. A canvas step of no kind here stays where it was put. */
 const RANK: Readonly<Record<string, number>> = {
   'layer:raw': 0,
+  // What the file's numbers mean, under all that works with colors.
+  [ASSIGN_TOOL]: 0.5,
   [DENOISE_TOOL]: 1,
   [LENS_TOOL]: 2,
   [WIDE_ANGLE_TOOL]: 2,

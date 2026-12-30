@@ -39,6 +39,11 @@ export {
 export { encodeGif } from './codecs/gif';
 export { withIcc } from './codecs/icc-embed';
 export {
+  type EmbeddedIcc,
+  embeddedIcc,
+  spaceOfProfile,
+} from './codecs/icc-in';
+export {
   type Mp4Audio,
   type Mp4AudioCodec,
   type Mp4AudioFrame,

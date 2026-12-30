@@ -122,6 +122,10 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     },
   ],
   colorize: [{ given: {} }, { given: { cyanRed: 30, saturation: 30 } }],
+  'assign-profile': [
+    { given: { space: 'adobe-rgb' } },
+    { given: { space: 'srgb', was: 'prophoto-rgb' } },
+  ],
   'convert-profile': [
     { given: { space: 'adobe-rgb' } },
     { given: { space: 'prophoto-rgb' } },

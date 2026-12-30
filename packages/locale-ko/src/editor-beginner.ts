@@ -1639,6 +1639,20 @@ export const editorBeginner: Messages = {
     '⌥를 누르고 당기면 그쪽만 바뀝니다.',
   'Right of the line': '선의 오른쪽',
   'Left of the line': '선의 왼쪽',
+  'Color profile': '색 프로파일',
+  'Color profile…': '색 프로파일…',
+  'As the file says': '파일에 적힌 대로',
+  'It says nothing: taken for sRGB': '적혀 있지 않아 sRGB로 봅니다',
+  'Most pictures for screens': '화면용 그림 대부분',
+  'Phones and Macs of today': '요즘 폰과 Mac',
+  'Cameras set to it, and print: looks a little dull':
+    '이 설정의 카메라와 인쇄용. 조금 탁해 보임',
+  'RAW files developed elsewhere: looks very dull':
+    '다른 앱에서 현상한 RAW. 아주 탁해 보임',
+  'For a photo that opened with its colors off. The numbers in the file stay; which colors they stand for changes.':
+    '색이 이상하게 열린 사진에 씁니다. 파일의 숫자는 그대로이고, 그 숫자가 뜻하는 색만 바뀝니다.',
+  'A RAW file has the camera’s own numbers: its colors are made from them here, by no profile.':
+    'RAW 파일에는 카메라의 숫자가 있고, 색은 여기서 만듭니다. 프로파일이 없습니다.',
   Favorites: '자주 쓰는 값',
   'Favorite: {name}': '자주 쓰는 값: {name}',
   'Pick favorite values': '자주 쓰는 값 고르기',

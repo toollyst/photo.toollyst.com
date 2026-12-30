@@ -212,6 +212,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
 const TONE_LAYERS = [
   'adjust',
   'balance',
+  'assign-profile',
   'black-white',
   'calibration',
   'channel-mixer',
