@@ -24,9 +24,7 @@ describe('a spreadsheet’s file as text', () => {
     // CP949, as Excel's plain CSV on a Korean system: "도시,가". (The letters
     // it has over EUC-KR are the browser's to read; Node reads them or not.)
     expect(
-      tableText(
-        Uint8Array.from([0xb5, 0xb5, 0xbd, 0xc3, 0x2c, 0xb0, 0xa1]),
-      ),
+      tableText(Uint8Array.from([0xb5, 0xb5, 0xbd, 0xc3, 0x2c, 0xb0, 0xa1])),
     ).toBe('도시,가');
     // Windows-1252: "été;à"
     expect(tableText(Uint8Array.from([0xe9, 0x74, 0xe9, 0x3b, 0xe0]))).toBe(
