@@ -1,7 +1,17 @@
+import { onScreen } from './area-draw';
 import { chip, keepShown, liveLook, shownApart, takeBrush } from './brush';
 import { call } from './engine/agent';
-import { expect, test } from './fixtures';
-import { drawn, openWall, retouched, setLine, stroke, WALL } from './retouch';
+import { savedProject } from './engine/kept';
+import { expect, openWithPicker, test, ui } from './fixtures';
+import {
+  drawn,
+  openWall,
+  retouched,
+  type Stroked,
+  setLine,
+  stroke,
+  WALL,
+} from './retouch';
 
 /*
  * The Brush under the hand: what it paints is seen as it is painted, and is
@@ -96,4 +106,55 @@ test('on a layer that is seen through, and taken away again, too', async ({
   expect(less.look).toBe('picture');
   expect(less.painted.many).toBeGreaterThan(0.05);
   expect(less.live.many, JSON.stringify(less.live)).toBeLessThan(0.004);
+});
+
+test('a pen’s pressure and lean stay with its stroke, in a project opened again too', async ({
+  page,
+}) => {
+  await openWall(page);
+  await takeBrush(page);
+  const { column } = ui(page);
+  await column.locator('[data-brush-in-hand]').click();
+  await column.locator('[data-brush="ours:pencil"]').click();
+  await chip(page, 'Back to the brush').click();
+  await setLine(page, 'Brush size', 40);
+  await setLine(page, 'Steady hand', 0);
+  const device = await page.context().newCDPSession(page);
+  const pen = async (type: string, at: [number, number], force: number) => {
+    const [x, y] = await onScreen(page, WALL, at);
+    await device.send('Input.dispatchMouseEvent', {
+      type: type as 'mouseMoved',
+      x,
+      y,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      force,
+      tiltX: 50,
+      tiltY: 0,
+      pointerType: 'pen',
+    });
+  };
+  await pen('mousePressed', [200, 450], 0.1);
+  for (let i = 1; i <= 30; i++) {
+    await pen('mouseMoved', [200 + i * 15, 450], 0.1 + i * 0.03);
+  }
+  expect(await liveLook(page)).toBe('paint');
+  await pen('mouseReleased', [650, 450], 0);
+  await drawn(page);
+  const [{ strokes }] = await retouched(page);
+  const [made] = strokes as (Stroked & { tilt?: number[] })[];
+  expect(made.pressure).toHaveLength(made.points.length / 2);
+  expect(made.pressure?.at(-1) ?? 0).toBeGreaterThan(0.9);
+  expect(made.tilt).toHaveLength(made.points.length);
+  // It leans to the right, by 50 of 90°.
+  expect(made.tilt?.[0]).toBeCloseTo(50 / 90, 1);
+  expect(made.tilt?.[1]).toBeCloseTo(0, 2);
+
+  const project = await savedProject(page);
+  await page.reload();
+  await page.goto('/');
+  await openWithPicker(page, [project], undefined, { opens: 1 });
+  await drawn(page);
+  expect((await retouched(page))[0].strokes).toEqual(strokes);
 });

@@ -293,7 +293,9 @@ const CHECKS: Record<Place, Check> = {
     await brush.click();
     await expect(selectionBar).toHaveAttribute('data-bar', 'brush');
     await selectionBar.getByRole('button', { name: 'Black' }).click();
-    const size = selectionBar.getByRole('slider');
+    const size = selectionBar
+      .getByRole('group', { name: 'Brush size' })
+      .getByRole('slider');
     const px = (await size.getAttribute('aria-valuetext')) ?? '';
     await size.focus();
     await page.keyboard.press('ArrowRight');

@@ -21,11 +21,16 @@ test('a tool, its options, a value, a feature, a layer, another photo and the co
   await page.keyboard.press('Enter');
   await expect(selectionBar).toHaveAttribute('data-bar', 'brush');
   await expectAllNamed(page, 'the brush');
-  const size = selectionBar.getByRole('slider');
+  const size = selectionBar
+    .getByRole('group', { name: 'Brush size' })
+    .getByRole('slider');
   await tabTo(page, size);
-  const before = Number(await size.inputValue());
+  const px = (await size.getAttribute('aria-valuetext')) ?? '';
   await page.keyboard.press('ArrowRight');
-  await expect(size).toHaveValue(String(before + 1));
+  await expect(size).toHaveAttribute(
+    'aria-valuetext',
+    `${Number.parseInt(px, 10) + 1} px`,
+  );
   await page.keyboard.press('Escape');
   await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
 
