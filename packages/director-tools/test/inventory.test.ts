@@ -704,6 +704,11 @@ const CAPABILITIES: {
     names: ['"list"', '"add"', '"remove"', '"change"', 'which', 'rect', 'gap'],
   },
   {
+    what: 'pages moved, copied and laid out with what is on them',
+    tool: 'arrange_artboards',
+    names: ['"move"', '"copy"', '"rows"', 'by', 'columns', 'art'],
+  },
+  {
     what: 'frame animation, saved as an animated GIF or PNG',
     tool: 'animation',
     names: [

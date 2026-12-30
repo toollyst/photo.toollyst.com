@@ -2,7 +2,8 @@
 // adding one beside the others (the canvas grows, what is on it stays),
 // removing, renaming, moving and resizing one; and the canvas's size
 // (Photoshop's Canvas size), what is on it kept in place, or grown round
-// every layer (Reveal All); a page fitted to its art. N pages at once
+// every layer (Reveal All); a page fitted to its art; pages moved, copied
+// and laid out with what is on them. N pages at once
 // come with new_canvas's `pages`. Edits go to the window as every other
 // edit does.
 
@@ -10,9 +11,15 @@ import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import {
   ARTBOARD_GAP,
   addArtboard,
+  artboardIndex,
+  artboardsOf,
+  copyArtboards,
   editArtboard,
   expandCanvas,
   fitArtboard,
+  heldArtboards,
+  layOutArtboards,
+  moveArtboards,
   type PhotoDocument,
   removeArtboard,
   resizeCanvas,
@@ -140,6 +147,94 @@ export function artboardTools(deps: Editing): Tool[] {
           {
             unchanged:
               'Nothing changed: no such page, or it already is that way. list shows the pages.',
+          },
+        );
+      },
+    }),
+    tool({
+      name: 'arrange_artboards',
+      title: 'Arrange artboards',
+      description:
+        'Moves a design’s pages with what is on them (hidden and locked layers too), copies them with it, or lays them all out in rows. The canvas grows to hold them, what is on it kept in place. "move": `which` pages by `by` pixels; "copy": the same, leaving them where they are (`by` null: past the right of all pages); "rows": every page in its order, `columns` a row and `gap` pixels apart. What lies across several pages stays. Returns the pages.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          action: z.enum(['move', 'copy', 'rows']).describe('What to do.'),
+          which: z
+            .array(z.union([z.string().min(1), z.number().int().min(0)]))
+            .nullable()
+            .describe(
+              'move, copy: the pages, by name or place from 0; null for all.',
+            ),
+          by: z
+            .array(z.number())
+            .length(2)
+            .nullable()
+            .describe('move, copy: [right, down] in pixels.'),
+          columns: z
+            .number()
+            .int()
+            .min(1)
+            .nullable()
+            .describe('rows: pages in a row; null for about as many as rows.'),
+          gap: z
+            .number()
+            .int()
+            .min(0)
+            .max(2000)
+            .nullable()
+            .describe(
+              `rows, copy: pixels between pages; null for ${ARTBOARD_GAP}.`,
+            ),
+          art: z
+            .boolean()
+            .nullable()
+            .describe('false: the pages alone, what is on them stays.'),
+        })
+        .describe('Which photo, and where its pages go.'),
+      run: async (
+        { photoId, action, which, by, columns, gap, art },
+        context,
+      ) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const { frame } = photo;
+        const how = { art: art ?? true };
+        const space = gap ?? ARTBOARD_GAP;
+        return edit(
+          context,
+          photo.id,
+          (document) =>
+            heldArtboards<unknown>(document, frame, (now) => {
+              const boards = artboardsOf(now)?.boards ?? [];
+              if (action === 'rows') {
+                return layOutArtboards(now, frame, {
+                  ...how,
+                  columns: columns ?? Math.ceil(Math.sqrt(boards.length)),
+                  gap: space,
+                });
+              }
+              const picked = (which ?? boards.map((_, i) => i)).map((each) => {
+                const at = artboardIndex(boards, each);
+                if (at < 0) throw new Error(`There is no page ${each}.`);
+                return at;
+              });
+              if (!picked.length) return null;
+              if (action === 'move') {
+                if (!by) throw new Error('move needs by, [right, down].');
+                const [x, y] = by;
+                return moveArtboards(now, frame, picked, { x, y }, how);
+              }
+              const left = Math.min(...picked.map((i) => boards[i].x));
+              const right = Math.max(...boards.map((b) => b.x + b.width));
+              const [x, y] = by ?? [right + space - left, 0];
+              return copyArtboards(now, frame, picked, { x, y }, how);
+            }),
+          (after) => pagesOf(after, frame),
+          {
+            unchanged:
+              'Nothing changed: no pages, or they already are that way.',
           },
         );
       },
