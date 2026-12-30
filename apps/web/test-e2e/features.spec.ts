@@ -72,9 +72,11 @@ test('lists what works on what is selected, and what else that could be', async 
     'select-subject',
     'select-sky',
     'select-all',
+    'saved-selections',
     'add-artboard',
     'stamp',
     'trace',
+    'layer-comps',
     // Recoloring comes once something has a color of its own.
     'swatches',
   ]);
