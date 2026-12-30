@@ -1,0 +1,33 @@
+name: Speed
+
+# A speed criterion of docs/build taken on a machine that does nothing else:
+# started by hand, never by a push.
+#   gh workflow run bench.yml -f spec=bench/line-up -f os=macos-latest
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: What of apps/web/test-e2e/bench to run
+        required: true
+      os:
+        description: The machine
+        type: choice
+        options: [macos-latest, ubuntu-latest]
+        default: macos-latest
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @photo/web exec playwright install chromium
+      - run: bash scripts/e2e-web.sh "$SPEC" --project=bench
+        env:
+          BENCH: '1'
+          WORKERS: '1'
+          SPEC: ${{ inputs.spec }}
