@@ -21,6 +21,7 @@ import {
   strokesPlaced,
 } from '../../../shared/model/strokes';
 import { allOver, onAllOver } from './all-over';
+import { paintableNow } from './clear';
 import { mixes, wetIn } from './wet';
 
 /*
@@ -65,6 +66,8 @@ export class LivePaint {
   readonly selected: Area | null;
   /** That, once it is drawn: undefined until then. */
   private inside: Inside | undefined;
+  /** Where its layer has something, when what is clear of it is locked. */
+  private readonly onto: ReturnType<typeof paintableNow>;
 
   constructor(
     private readonly photoId: string,
@@ -79,6 +82,15 @@ export class LivePaint {
       inside.then(
         (made) => {
           this.inside = made;
+          if (!this.over) this.show();
+        },
+        () => {},
+      );
+    }
+    this.onto = photo ? paintableNow(photo, this.selected) : null;
+    if (this.onto && this.onto.now === undefined) {
+      this.onto.cover.then(
+        () => {
           if (!this.over) this.show();
         },
         () => {},
@@ -164,17 +176,23 @@ export class LivePaint {
 
   /** What it shows by now; null while nothing is painted. */
   shown(): StrokeOnScreen | null {
-    const { painted, stroke, picture, selected, inside } = this;
+    const { painted, stroke, picture, selected, inside, onto } = this;
     if (!painted || !stroke) return null;
     const { canvas, box } = painted;
     const changed = () => painted.takeChanged();
     return {
       stroke,
       cover: { canvas, box },
-      ...(selected && inside ? { within: inside.cover } : {}),
+      ...(onto?.now
+        ? { within: onto.now }
+        : selected && inside
+          ? { within: inside.cover }
+          : {}),
       // Where it goes alone, until what it is to show is drawn.
       look:
-        (selected && !inside) || (stroke.erase && !picture)
+        (selected && !inside) ||
+        (onto && !onto.now) ||
+        (stroke.erase && !picture)
           ? { kind: 'tint' }
           : picture
             ? { kind: 'picture', picture, changed }

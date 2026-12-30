@@ -1,7 +1,6 @@
-import { paintedOn, paintStroke } from '@photo/doc';
+import { isHeld, paintedOn, paintStroke } from '@photo/doc';
 import {
   holdingLeave,
-  isStepLocked,
   isStepOn,
   layerFrame,
   msg,
@@ -44,8 +43,15 @@ export function canPaint(photoId: string): boolean {
     );
     return false;
   }
-  if (isStepLocked(photo, step)) {
+  if (isHeld(photo, step, 'content')) {
     say(msg('This layer is locked'), msg('Unlock it to paint on it.'));
+    return false;
+  }
+  if (useBrushInHand.getState().erase && isHeld(photo, step, 'clear')) {
+    say(
+      msg('The clear parts of this layer are locked'),
+      msg('Nothing can be taken off it. Paint on it, or unlock them.'),
+    );
     return false;
   }
   if (!isStepOn(photo, step)) {

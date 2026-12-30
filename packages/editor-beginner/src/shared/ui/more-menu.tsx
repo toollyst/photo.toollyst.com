@@ -54,11 +54,13 @@ import {
   CheckIcon,
   CopyCheckIcon,
   EllipsisIcon,
+  LockKeyholeIcon,
 } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
 
 import { useManyPicked } from '../lib/use-many';
 import {
+  type LayerCommand,
   layerCommands,
   SAME_WORDS,
   sameOf,
@@ -264,6 +266,18 @@ export const RIGHT_CLICK: MenuParts = {
   SubContent: ContextMenuSubContent,
 };
 
+/** A group's lines: a command, or those behind one line. */
+function linesOf(group: LayerCommand[]): (LayerCommand | LayerCommand[])[] {
+  const lines: (LayerCommand | LayerCommand[])[] = [];
+  for (const each of group) {
+    const last = lines.at(-1);
+    if (each.behind && Array.isArray(last) && last[0].behind === each.behind) {
+      last.push(each);
+    } else lines.push(each.behind ? [each] : each);
+  }
+  return lines;
+}
+
 /** What can be done with layers `ids`, in a menu; `extras` before taking them away. */
 export function LayerMenuItems({
   photo,
@@ -282,6 +296,29 @@ export function LayerMenuItems({
   const groups = layerCommands(photo, ids).filter((group) => group.length);
   const [one] = ids;
   const same = ids.length === 1 && one ? sameOf(photo, one) : [];
+  const item = ({
+    id,
+    label,
+    icon: Icon,
+    key,
+    shown,
+    destructive,
+    run,
+  }: LayerCommand) => {
+    const said = key ? keyOf(key) : shown && formatKey(shown);
+    return (
+      <Item
+        key={id}
+        data-command={id}
+        variant={destructive ? 'destructive' : 'default'}
+        onClick={run}
+      >
+        <Icon />
+        {t(label)}
+        {said ? <Shortcut>{said}</Shortcut> : null}
+      </Item>
+    );
+  };
   return groups.map((group, index) => (
     <Fragment key={group[0].id}>
       {index ? <Separator /> : null}
@@ -312,21 +349,21 @@ export function LayerMenuItems({
           <Separator />
         </>
       ) : null}
-      {group.map(({ id, label, icon: Icon, key, shown, destructive, run }) => {
-        const said = key ? keyOf(key) : shown && formatKey(shown);
-        return (
-          <Item
-            key={id}
-            data-command={id}
-            variant={destructive ? 'destructive' : 'default'}
-            onClick={run}
-          >
-            <Icon />
-            {t(label)}
-            {said ? <Shortcut>{said}</Shortcut> : null}
-          </Item>
-        );
-      })}
+      {linesOf(group).map((line) =>
+        Array.isArray(line) ? (
+          <Sub key={line[0].id}>
+            <SubTrigger data-command={line[0].behind} className="gap-2">
+              <LockKeyholeIcon />
+              {t(line[0].behind ?? '')}
+            </SubTrigger>
+            <SubContent className="w-max whitespace-nowrap">
+              {line.map(item)}
+            </SubContent>
+          </Sub>
+        ) : (
+          item(line)
+        ),
+      )}
     </Fragment>
   ));
 }

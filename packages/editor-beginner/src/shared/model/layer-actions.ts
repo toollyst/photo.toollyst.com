@@ -2,16 +2,26 @@ import {
   bakePlan,
   type FlipAxis,
   flipSteps,
+  HOLDS,
+  type Hold,
+  holdLayers,
+  holdsOf,
   isLayerLocked,
+  isTied,
+  isTurned,
   type LayerNode,
   listedAs,
   nodePath,
   onlyThingOn,
   placedBox,
+  resetTransform,
   SAME_BY,
   type SameBy,
   sameAs,
   showLayers,
+  tiedWith,
+  tieLayers,
+  untieLayers,
 } from '@photo/doc';
 import {
   bakeLayers,
@@ -41,14 +51,18 @@ import {
   ImageDownIcon,
   LibraryBigIcon,
   LibraryIcon,
+  Link2Icon,
   LockIcon,
+  LockKeyholeIcon,
   LockOpenIcon,
   MergeIcon,
   PencilLineIcon,
+  RotateCcwSquareIcon,
   ShapesIcon,
   SliceIcon,
   Trash2Icon,
   UngroupIcon,
+  Unlink2Icon,
 } from 'lucide-react';
 
 import { nameLayerInList } from './layer-list';
@@ -71,6 +85,8 @@ export type LayerCommand = {
   /** The system's own key for it, which isn't bound again. */
   shown?: string;
   destructive?: boolean;
+  /** In a menu, behind one line with those of the same: its words. */
+  behind?: string;
   run: () => void;
 };
 
@@ -91,6 +107,57 @@ const flip = (photo: Photo, ids: string[], axis: FlipAxis) =>
   usePhotoStore
     .getState()
     .edit(photo.id, (now) => flipSteps(now, ids, axis, layerFrame(now)));
+
+/** The parts of a layer that are locked alone, in people's words: to lock, and to unlock again. */
+const HOLD_WORDS: Record<Hold, [lock: string, unlock: string]> = {
+  place: [msg('Lock the place'), msg('Unlock the place')],
+  content: [msg('Lock what is on it'), msg('Unlock what is on it')],
+  clear: [msg('Lock the clear parts'), msg('Unlock the clear parts')],
+};
+
+/** Locking a part of layers, and linking them so they go together. */
+function stateCommands(photo: Photo, ids: string[]): LayerCommand[] {
+  const { edit } = usePhotoStore.getState();
+  const listed = ids.map((id) => listedAs(photo, id));
+  const others = tiedWith(photo, listed);
+  const linked = ids.filter((id) => isTied(photo, id));
+  // All of them, and nothing else, go together already.
+  const together =
+    linked.length === ids.length &&
+    tiedWith(photo, [listed[0]]).length === listed.length - 1 + others.length;
+  return [
+    ...HOLDS.map((hold): LayerCommand => {
+      const held = listed.every((id) => holdsOf(photo, id).includes(hold));
+      return {
+        id: `lock-${hold}`,
+        label: HOLD_WORDS[hold][held ? 1 : 0],
+        icon: held ? LockOpenIcon : LockKeyholeIcon,
+        behind: msg('Lock a part'),
+        run: () => edit(photo.id, (now) => holdLayers(now, ids, hold)),
+      };
+    }),
+    ...(ids.length > 1 && !together
+      ? [
+          {
+            id: 'link',
+            label: msg('Link layers'),
+            icon: Link2Icon,
+            run: () => edit(photo.id, (now) => tieLayers(now, ids)),
+          },
+        ]
+      : []),
+    ...(linked.length
+      ? [
+          {
+            id: 'unlink',
+            label: msg('Unlink'),
+            icon: Unlink2Icon,
+            run: () => edit(photo.id, (now) => untieLayers(now, ids)),
+          },
+        ]
+      : []),
+  ];
+}
 
 const holdsSeveral = (node: LayerNode | undefined) =>
   !!node?.group?.board && !node.thing;
@@ -262,6 +329,7 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
         locked ? msg('Unlock') : msg('Lock'),
         locked ? LockOpenIcon : LockIcon,
       ),
+      ...stateCommands(photo, ids),
     ],
     ...(turns && !kept
       ? [
@@ -278,6 +346,21 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
               icon: FlipVertical2Icon,
               run: () => flip(photo, ids, 'vertical'),
             },
+            ...(isTurned(photo, ids)
+              ? [
+                  {
+                    id: 'reset-transform',
+                    label: msg('Reset transform'),
+                    icon: RotateCcwSquareIcon,
+                    run: () =>
+                      usePhotoStore
+                        .getState()
+                        .edit(photo.id, (now) =>
+                          resetTransform(now, ids, layerFrame(now)),
+                        ),
+                  },
+                ]
+              : []),
           ],
         ]
       : []),

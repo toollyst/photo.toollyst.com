@@ -78,7 +78,7 @@ function isIn(node: LayerNode, state: FoundState): boolean {
     case 'hidden':
       return whose?.enabled === false;
     case 'locked':
-      return !!whose?.locked;
+      return !!whose?.locked || !!whose?.holds?.length;
     case 'masked':
       return [step, thing].some(
         (each) => (each?.values.mask ?? 'none') !== 'none',

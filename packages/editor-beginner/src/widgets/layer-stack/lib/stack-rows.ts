@@ -1,5 +1,6 @@
 import {
   groupChain,
+  type Hold,
   hasEffects,
   isGrayedOut,
   keepIndex,
@@ -40,6 +41,10 @@ export type StackRow = {
   /** Undefined for the photo, which can't be hidden or locked. */
   shown?: boolean;
   locked?: boolean;
+  /** What of it is locked alone. */
+  holds?: readonly Hold[];
+  /** It goes with others. */
+  linked?: boolean;
   /** Why it, or what is on it, couldn't be drawn (as the engine says it), each once: that isn't in the picture. */
   failed?: string[];
   /** It isn't drawn, though it isn't hidden: the photo's Black & white left it no color. */
@@ -187,6 +192,8 @@ export function rowsOf(
         ? steps.some(({ enabled }) => enabled)
         : whose?.enabled !== false,
       locked: gathers ? steps.every((each) => each.locked) : !!whose?.locked,
+      ...(!gathers && whose?.holds?.length ? { holds: whose.holds } : {}),
+      ...(!gathers && whose?.tie ? { linked: true } : {}),
       ...(why ? { failed: why } : {}),
       ...(step && !group && step.enabled && isGrayedOut(photo, step)
         ? { grayed: true }

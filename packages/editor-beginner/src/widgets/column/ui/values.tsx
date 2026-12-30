@@ -64,6 +64,7 @@ import {
   FeatureRows,
   FeatureValues,
 } from './features';
+import { ManyValues } from './many-values';
 
 /** The histogram over the photo's values, with the room round it. */
 const HISTOGRAM = '5.75rem';
@@ -312,6 +313,7 @@ function CombineMany({ photo }: { photo: Photo }) {
       {/* Other things picked line up to each other again. */}
       <AlignPart key={ids.join(' ')} photo={photo} ids={ids} />
       <PlacePart photo={photo} ids={ids} />
+      <ManyValues photo={photo} ids={ids} omit={formLeavesOut(photo)} />
       <LaidTogether photo={photo} ids={ids} />
       <CombinePart photo={photo} ids={ids} />
       <EffectsOfMany photo={photo} ids={ids} />
@@ -329,6 +331,15 @@ const maskKeys = (step: Step): readonly string[] => {
 
 /** A layer's effects and how it is laid have a part of their own. */
 const STYLE_KEYS = Object.keys(STYLE_PROPS);
+
+/** What a layer's form leaves out, for having it elsewhere in the column. */
+const formLeavesOut = (photo: Photo) => (step: Step) => [
+  ...(omittedOf(step, ownPartFor(step, photo)) ?? []),
+  ...LOOK_KEYS,
+  ...STYLE_KEYS,
+  ...maskKeys(step),
+  ...(placedBox(step) ? [PLACE_KEY] : []),
+];
 
 /** A layer's own part, and its whole form. */
 function StepValues({ photo, step }: { photo: Photo; step: Step }) {
@@ -357,13 +368,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
         photo={photo}
         step={step}
         idPrefix="column"
-        omit={[
-          ...(omittedOf(step, own) ?? []),
-          ...LOOK_KEYS,
-          ...STYLE_KEYS,
-          ...maskKeys(step),
-          ...(placedBox(step) ? [PLACE_KEY] : []),
-        ]}
+        omit={formLeavesOut(photo)(step)}
       />
     </section>
   );

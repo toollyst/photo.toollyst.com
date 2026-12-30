@@ -27,6 +27,38 @@ export const editorFinder: Messages = {
   'Save project': '프로젝트 저장',
   'Save project as…': '프로젝트 다른 이름으로 저장…',
 
+  // Locks, links and the values of several.
+  'Lock a part': '일부만 잠그기',
+  'Lock the place': '자리 잠그기',
+  'Unlock the place': '자리 잠금 풀기',
+  'Lock what is on it': '그려진 것 잠그기',
+  'Unlock what is on it': '그려진 것 잠금 풀기',
+  'Lock the clear parts': '빈 곳 잠그기',
+  'Unlock the clear parts': '빈 곳 잠금 풀기',
+  'Link layers': '서로 잇기',
+  Unlink: '잇기 풀기',
+  'Reset transform': '변형 되돌리기',
+  'Locked: {parts}': '잠김: {parts}',
+  'its place': '자리',
+  'what is on it': '그려진 것',
+  'its clear parts': '빈 곳',
+  Linked: '이어짐',
+  'The place of this layer is locked': '이 레이어의 자리가 잠겨 있습니다',
+  'What is on this layer is locked': '이 레이어에 그려진 것이 잠겨 있습니다',
+  'The clear parts of this layer are locked':
+    '이 레이어의 빈 곳이 잠겨 있습니다',
+  'Unlock it in the layer’s menu to change it.':
+    '바꾸려면 레이어 메뉴에서 잠금을 푸세요.',
+  'Unlock it in the layer’s menu to move it.':
+    '옮기려면 레이어 메뉴에서 잠금을 푸세요.',
+  'Nothing can be taken off it. Paint on it, or unlock them.':
+    '지울 수 없습니다. 덧칠하거나 잠금을 푸세요.',
+  'Values of all of them': '모두의 값',
+  'Not the same on all: {names}': '서로 다른 값: {names}',
+  'Not the same on all: {names} and {count} more':
+    '서로 다른 값: {names} 외 {count}개',
+  '{name} · several': '{name} · 여러 가지',
+
   // Copying and pasting.
   'Cut to paste': '오려두기',
   'Copy a layer first.': '레이어를 먼저 복사하세요.',

@@ -1,7 +1,14 @@
 'use client';
 
-import { nameLayer } from '@photo/doc';
-import { cn, type Photo, showAlone, usePhotoStore, useT } from '@photo/editor';
+import { type Hold, nameLayer } from '@photo/doc';
+import {
+  cn,
+  msg,
+  type Photo,
+  showAlone,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { Image } from '@photo/editor/host';
 import { IconButton } from '@photo/ui-fields';
 import {
@@ -9,7 +16,9 @@ import {
   EyeIcon,
   EyeOffIcon,
   GripVerticalIcon,
+  Link2Icon,
   LockIcon,
+  LockKeyholeIcon,
 } from 'lucide-react';
 import type { ComponentProps, MouseEvent, PointerEvent } from 'react';
 import { EffectsMark } from '../../../features/layer-effects';
@@ -54,6 +63,13 @@ const PICTURE = {
     maskPicture: 'size-6.5',
   },
 } as const;
+
+/** The parts of a layer locked alone, as its lock says them. */
+const HELD_PARTS: Record<Hold, string> = {
+  place: msg('its place'),
+  content: msg('what is on it'),
+  clear: msg('its clear parts'),
+};
 
 /** How a layer is laid, in a few words: where it isn't plainly. */
 function MixWords({ row }: { row: StackRow }) {
@@ -308,6 +324,21 @@ export function Row({
           aria-label={t('Locked')}
           data-row-locked
           className="size-3 shrink-0"
+        />
+      ) : row.holds ? (
+        <LockKeyholeIcon
+          aria-label={t('Locked: {parts}', {
+            parts: row.holds.map((hold) => t(HELD_PARTS[hold])).join(', '),
+          })}
+          data-row-holds={row.holds.join(' ')}
+          className="size-3 shrink-0 text-muted-foreground"
+        />
+      ) : null}
+      {row.linked ? (
+        <Link2Icon
+          aria-label={t('Linked')}
+          data-row-linked
+          className="size-3 shrink-0 text-muted-foreground"
         />
       ) : null}
       {layer ? (
