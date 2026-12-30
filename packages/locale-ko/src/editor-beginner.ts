@@ -2297,6 +2297,10 @@ export const editorBeginner: Messages = {
   // 안내선, 격자, 단위와 해상도
   Rulers: '눈금자',
   Snapping: '붙기',
+  'Guides are shown': '안내선을 보입니다',
+  'Guides are hidden': '안내선을 숨겼습니다',
+  'Snapping is on': '붙기를 켰습니다',
+  'Snapping is off': '붙기를 껐습니다',
   Guide: '안내선',
   'Show guides': '안내선 보이기',
   'Keep them where they are': '움직이지 않게 잠그기',

@@ -28,6 +28,8 @@ export type FindValues = {
   range: { fuzziness: number; low: number; high: number };
   people: { parts: PersonPart[] };
   depth: { near: number; far: number; feather: number };
+  /** What is sharp: more takes in softer detail (0–100). */
+  focus: { range: number };
 };
 
 export type FindKind = keyof FindValues;
@@ -38,6 +40,7 @@ export const FIND_START: FindValues = {
   range: { fuzziness: 40, low: 0, high: 100 },
   people: { parts: ['person'] },
   depth: { near: 0, far: 20, feather: 10 },
+  focus: { range: 50 },
 };
 
 const useSet = create<FindValues>(() => FIND_START);
@@ -60,6 +63,7 @@ const SOUGHT: Record<FindKind, Thing> = {
   range: 'color',
   people: 'people',
   depth: 'depth',
+  focus: 'focus',
 };
 
 /** Whether something of a kind is being looked for on a photo: the values are what it goes by. */

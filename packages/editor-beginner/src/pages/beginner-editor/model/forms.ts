@@ -1,4 +1,8 @@
-import { fringeScreen, savedScreen } from '../../../features/area-tools';
+import {
+  fringeScreen,
+  modifyScreen,
+  savedScreen,
+} from '../../../features/area-tools';
 import {
   EDITOR_FILL_WAYS,
   fillForm,
@@ -35,6 +39,7 @@ import { fillWays, registerFillWays } from '../../../shared/lib/fill-ways';
 /** The features that ask for something, or have a value of their own. */
 export const EDITOR_FORMS = [
   fringeScreen,
+  modifyScreen,
   profileScreen,
   fillForm,
   strokeForm,

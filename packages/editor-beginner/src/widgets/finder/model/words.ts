@@ -29,6 +29,10 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'select-people': msg('person, face, hair, clothes'),
   'select-object': msg('object selection, SAM, thing'),
   'select-color': msg('magic wand, color range, similar colors'),
+  'select-focus': msg('focus area, sharp, in focus'),
+  'modify-selection': msg(
+    'border, grow, similar, modify selection, expand, contract',
+  ),
   'depth-range': msg('near, far, distance'),
   mask: msg('layer mask, quick mask, hide a part, reveal'),
   'refine-edge': msg('select and mask, feather, hair, soften edge'),

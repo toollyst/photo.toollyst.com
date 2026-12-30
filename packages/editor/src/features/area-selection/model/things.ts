@@ -14,6 +14,8 @@ export type Thing =
   | 'people'
   | 'object'
   | 'color'
+  /** What is sharp. */
+  | 'focus'
   | 'depth'
   /** What a blur by depth goes by: the same model, for another thing. */
   | 'blur-depth'
@@ -88,6 +90,13 @@ export const THINGS: Record<Thing, Words> = {
     ready: COLOR,
     none: msg('No such color is in the photo'),
   },
+  focus: {
+    finding: msg('Finding what is in focus…'),
+    model: msg('Finding what is in focus…'),
+    ready: msg('Finding what is in focus…'),
+    none: msg('Nothing in the photo is that sharp'),
+    instead: msg('Take in more of it, or draw round it.'),
+  },
   depth: {
     finding: msg('Finding how far things are…'),
     model: msg(
@@ -145,7 +154,7 @@ export const PART_MISSING = {
 };
 
 const KIND: Record<
-  Exclude<Thing, 'color' | 'erase' | 'faces' | 'bodies' | 'eyes'>,
+  Exclude<Thing, 'color' | 'focus' | 'erase' | 'faces' | 'bodies' | 'eyes'>,
   AreaShape['kind']
 > = {
   subject: 'subject',

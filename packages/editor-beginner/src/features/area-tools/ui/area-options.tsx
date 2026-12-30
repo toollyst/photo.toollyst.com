@@ -36,6 +36,7 @@ import { useObjectDrag } from '../model/rub';
 import { canClose } from '../model/select';
 import { ChangeButtons, DeselectTile } from './change-buttons';
 import { FindOptions } from './find-options';
+import { FocusReach } from './focus-reach';
 import { ObjectDrag, RubButtons } from './rub-options';
 import { FINDS, ToolRows } from './tool-rows';
 
@@ -210,6 +211,7 @@ export const FinderOptions = ({
     <ToolRows photoId={photoId} finds={thing} />
     <FinderChange photoId={photoId} thing={thing} />
     <FindOptions photoId={photoId} thing={thing} />
+    <FocusReach photoId={photoId} />
   </div>
 );
 
@@ -268,6 +270,7 @@ export function AreaOptions({ photoId, way }: { photoId: string; way: Way }) {
         {way === 'magnetic' ? <EdgeRow /> : null}
         {isBox(way) ? null : <OutlineRow photoId={photoId} />}
       </div>
+      <FocusReach photoId={photoId} />
     </div>
   );
 }

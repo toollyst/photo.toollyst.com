@@ -34,6 +34,7 @@ import {
 } from './live-effects';
 import { isLivePaintStep } from './live-paint';
 import { takesMatting } from './matting';
+import { onlyBelow } from './only-below';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -43,10 +44,12 @@ import {
   groupSteps,
   onlyThingOn,
   selectedThing,
+  TEXT_TOOL,
 } from './read';
 import { colorsUsed } from './recolor';
 import { repeatOn } from './repeat';
 import { SYMBOLS_TOOL } from './symbols';
+import { textBoxes } from './text-flow';
 import { textStepProps } from './text-path';
 
 /*
@@ -752,8 +755,8 @@ const EDITS: readonly Feature[] = [
     name: 'Fonts',
     description:
       'Font files the photo holds (TTF, OTF, WOFF) for its text: any font you have, drawn, outlined and exported as the app’s own.',
-    on: 'photo',
-    group: 'library',
+    on: 'text',
+    group: 'type',
     use: 'bar',
   },
   {
@@ -918,6 +921,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'select-focus',
+    name: 'Select in focus',
+    description:
+      'Selects what is sharp, more or less of it: Photoshop’s Focus Area.',
+    on: 'photo',
+    group: 'select',
+    use: 'edit',
+  },
+  {
     id: 'select-color',
     name: 'Select color',
     description: 'Selects what has the color of the point picked.',
@@ -1067,7 +1079,17 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { layer }) => {
       const kind = layerKindOf(stepOf(photo, layer?.stepId)?.toolId ?? '');
       const spec = kind ? getLayerSpec(kind) : undefined;
-      return !!spec && isWrapping(spec);
+      // Round what nothing flows by, nothing would be seen.
+      return (
+        !!spec &&
+        isWrapping(spec) &&
+        photo.steps.some(
+          ({ id, toolId }) =>
+            id !== layer?.stepId &&
+            toolId === TEXT_TOOL &&
+            textBoxes(photo, id).length > 0,
+        )
+      );
     },
   },
   {
@@ -1479,6 +1501,7 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'bar',
+    applies: (photo, targets) => onlyBelow(photo, layerId(targets)) !== null,
   },
   {
     id: 'opacity-mask',
@@ -1488,6 +1511,8 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'bar',
+    applies: (photo, targets) =>
+      onlyBelow(photo, layerId(targets))?.how === 'inside',
   },
   {
     id: 'select-same',
@@ -1719,6 +1744,15 @@ const EDITS: readonly Feature[] = [
     on: 'area',
     group: 'area',
     use: 'stage',
+  },
+  {
+    id: 'modify-selection',
+    name: 'Border and like colors',
+    description:
+      'The selection made a band along its edge, or grown to the colors like it: those joined to it, or all of the photo.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
   },
   {
     id: 'save-selection',

@@ -67,6 +67,7 @@ export const FEATURE_STATE = {
   deselect: 'on',
   'select-subject': 'on',
   'select-sky': 'on',
+  'select-focus': 'on',
 
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
@@ -93,6 +94,7 @@ export const FEATURE_STATE = {
   // What is selected: its softness beside its size, its box a tool.
   'feather-area': 'screen',
   'transform-selection': 'screen',
+  'modify-selection': 'screen',
   // A slider of its own, listed with what the layer has (`EDITOR_FORMS`).
   decontaminate: 'screen',
   // What is done with it: buttons of their own, over how its edge is refined.

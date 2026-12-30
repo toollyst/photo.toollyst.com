@@ -1,8 +1,9 @@
 import { getFeature, isLayerLocked } from '@photo/doc';
+import type { AreaShape } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { failureSaid, usePhotoStore } from '../../../entities/photo';
-import { findArea } from '../../../features/area-selection';
+import { findArea, type Thing } from '../../../features/area-selection';
 import { selectedLayerIds } from '../../../features/edit-steps';
 import type { ExposureMatch } from '../../../features/sync-settings';
 import { translate } from '../../../shared/i18n';
@@ -62,9 +63,10 @@ function toldMatched(made: readonly ExposureMatch[]) {
 }
 
 /** What is found in the photo, by a press alone. */
-const FOUND: Partial<Record<FeatureId, 'subject' | 'sky'>> = {
-  'select-subject': 'subject',
-  'select-sky': 'sky',
+const FOUND: Partial<Record<FeatureId, AreaShape & { kind: Thing }>> = {
+  'select-subject': { kind: 'subject' },
+  'select-sky': { kind: 'sky' },
+  'select-focus': { kind: 'focus', range: 50 },
 };
 
 /** What of a layer changes nothing of it, so it can be done to a locked one. */
@@ -99,8 +101,8 @@ export async function pressFeature<Id extends FeatureId>(
     return false;
   }
   // A model may be wanted first, and it says for itself what it is doing.
-  const thing = FOUND[id];
-  if (thing) return (await findArea(photoId, thing, { kind: thing })) !== null;
+  const found = FOUND[id];
+  if (found) return (await findArea(photoId, found.kind, found)) !== null;
   const title = translate(getFeature(id)?.name ?? id);
   let spoke = false;
   // The manager has no other way to ask what was said meanwhile.

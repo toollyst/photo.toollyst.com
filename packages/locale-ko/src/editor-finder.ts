@@ -13,6 +13,20 @@ export const editorFinder: Messages = {
   App: '앱',
   'Select a picture on a layer first.': '레이어의 이미지를 먼저 고르세요.',
   'Select two or more layers first.': '레이어를 둘 이상 먼저 고르세요.',
+  'Select two or more shapes first.': '도형을 둘 이상 먼저 고르세요.',
+  'Select three or more layers first.': '레이어를 셋 이상 먼저 고르세요.',
+  'It is on top already.': '이미 맨 위에 있습니다.',
+  'There is no layer under it.': '아래에 다른 레이어가 없습니다.',
+
+  // What is in focus, and what a selection is made into.
+  'How much is in focus': '초점의 폭',
+  'Finding what is in focus…': '초점이 맞은 곳 찾는 중…',
+  'Nothing in the photo is that sharp': '사진에 그만큼 또렷한 곳이 없습니다',
+  'Take in more of it, or draw round it.':
+    '폭을 넓히거나 둘레를 그려 선택하세요.',
+  'A band along its edge': '가장자리 띠',
+  'Like colors joined to it': '이어진 비슷한 색',
+  'Like colors everywhere': '모든 비슷한 색',
   'Select a part of the photo first.': '사진의 영역을 먼저 선택하세요.',
   'Open another photo too.': '사진을 한 장 더 여세요.',
   'There is nothing here it works on.': '여기에는 이 기능을 쓸 것이 없습니다.',
@@ -21,6 +35,9 @@ export const editorFinder: Messages = {
   // Keys that came with it.
   'Actual pixels, 100%': '실제 픽셀, 100%',
   'Lost shadows and highlights': '잘린 어두운 곳과 밝은 곳',
+  'Lost shadows and highlights are marked':
+    '잘린 어두운 곳과 밝은 곳을 표시합니다',
+  'Lost shadows and highlights are not marked': '잘린 곳을 표시하지 않습니다',
   'Next tool of its group': '같은 묶음의 다음 도구',
   'Black & white, on and off': '흑백 켜고 끄기',
   Reselect: '다시 선택',
@@ -97,6 +114,9 @@ export const editorFinder: Messages = {
   'quick selection brush, paint a selection': '빠른 선택 도구, 칠해서 선택',
   'person, face, hair, clothes': '인물, 얼굴, 머리카락, 옷',
   'object selection, SAM, thing': '개체 선택, 사물',
+  'focus area, sharp, in focus': '초점 영역, 선명한 곳, 또렷한 곳',
+  'border, grow, similar, modify selection, expand, contract':
+    '테두리, 넓히기, 비슷한 색, 선택 수정, 확장, 축소',
   'magic wand, color range, similar colors':
     '자동 선택, 마술봉, 색상 범위, 비슷한 색',
   'near, far, distance': '가까운 곳, 먼 곳, 거리',

@@ -46,6 +46,7 @@ const BEFORE = ['auto-settings'] as const;
 const FOUND: Partial<Record<string, Thing>> = {
   'select-subject': 'subject',
   'select-sky': 'sky',
+  'select-focus': 'focus',
 };
 
 /** Runs features one at a time: a press while one runs does nothing. */

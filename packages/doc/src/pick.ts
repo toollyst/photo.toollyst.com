@@ -155,6 +155,7 @@ const VALUES: Partial<Record<AreaShape['kind'], readonly string[]>> = {
   range: ['fuzziness', 'low', 'high'],
   people: ['parts'],
   depth: ['near', 'far', 'feather'],
+  focus: ['range'],
 };
 
 /** Whether a shape is one whose values can be changed once it is picked. */

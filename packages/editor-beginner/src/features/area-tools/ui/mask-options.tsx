@@ -790,6 +790,17 @@ function FoundValues({ photo, row }: { photo: Photo; row: MaskRow }) {
           most={200}
         />
       );
+    case 'focus':
+      return (
+        <FoundLine
+          photo={photo}
+          row={row}
+          of="range"
+          name={t('How much is in focus')}
+          value={asked.range}
+          most={100}
+        />
+      );
     case 'depth':
       return (
         <>
@@ -878,7 +889,8 @@ function PickedLine({
   const found = rowThing(row);
   const at = atOf(row);
   const values =
-    found && ['color', 'range', 'depth', 'people'].includes(found.asked.kind);
+    found &&
+    ['color', 'range', 'depth', 'focus', 'people'].includes(found.asked.kind);
   const { shape } = row;
   return (
     <div className="flex items-center gap-1">

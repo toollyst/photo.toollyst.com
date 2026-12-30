@@ -124,6 +124,7 @@ export function rowThing(
     quick: 'color',
     range: 'color',
     depth: 'depth',
+    focus: 'focus',
   };
   const thing = things[own.kind];
   return thing ? { thing, asked: own } : null;

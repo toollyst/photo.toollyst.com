@@ -71,6 +71,7 @@ test('lists what works on what is selected, and what else that could be', async 
     'auto-settings',
     'select-subject',
     'select-sky',
+    'select-focus',
     'select-all',
     'saved-selections',
     'canvas-size',
@@ -187,6 +188,7 @@ test('a part of the photo selected: all but it, and nothing, and nothing yet tha
   await feature(page, 'select-all').click();
   await expect(title).toHaveText('Selection · Everything');
   expect(await listed(page)).toEqual([
+    'modify-selection',
     'save-selection',
     'invert-area',
     'deselect',

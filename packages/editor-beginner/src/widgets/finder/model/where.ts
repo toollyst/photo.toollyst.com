@@ -17,7 +17,6 @@ import {
   setHandPaths,
 } from '../../../features/hand-paths';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
-import { pressFeatureNamed } from '../../../shared/lib/feature-press';
 import { useBeginner } from '../../../shared/model/beginner';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
 import { openImageSize } from '../../../shared/model/image-size';
@@ -44,6 +43,8 @@ export type Where =
   | Beside
   /** In the menu of what is selected, a line for each of its ways. */
   | { menu: string }
+  /** Another feature, which is this one under its own name. */
+  | { does: FeatureId }
   /** Something else that opens, or is done. */
   | { opens: (photoId: string) => unknown };
 
@@ -100,6 +101,7 @@ export const WHERE: Record<Own, Where> = {
 
   'feather-area': { tool: 'refine-edge' },
   'transform-selection': { tool: 'transform-area' },
+  'modify-selection': 'form',
   decontaminate: 'form',
   'fill-area': work('fill'),
   'stroke-area': work('stroke'),
@@ -297,15 +299,13 @@ export const LAYER_WHERE: Readonly<Record<string, Where>> = {
   'convert-profile': EXPORT,
   'assign-profile': { opens: (id) => openForm(id, 'layer:assign-profile') },
   path: { tool: 'pen' },
-  'gradient-mesh': {
-    opens: (id) => pressFeatureNamed(id, 'create-gradient-mesh'),
-  },
+  'gradient-mesh': { does: 'create-gradient-mesh' },
   'live-paint': { tool: 'paint-bucket' },
-  instance: { opens: (id) => pressFeatureNamed(id, 'linked-copy') },
+  instance: { does: 'linked-copy' },
   symbols: { tool: 'symbol-sprayer' },
-  repeat: { opens: (id) => pressFeatureNamed(id, 'repeat-layer') },
+  repeat: { does: 'repeat-layer' },
   dimension: { tool: 'dimension' },
-  bitmap: { opens: (id) => pressFeatureNamed(id, 'rasterize') },
+  bitmap: { does: 'rasterize' },
   canvas: { opens: (id) => openForm(id, 'canvas-size') },
   artboards: { tool: 'artboard' },
   decontaminate: { opens: (id) => openForm(id, 'decontaminate') },

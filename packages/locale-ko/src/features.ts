@@ -49,6 +49,12 @@ export const features: Messages = {
   'Selects the person or thing the photo is of.':
     '사진의 주인공인 사람이나 물체를 선택합니다.',
   'Select color': '색상 선택',
+  'Select in focus': '초점이 맞은 곳 선택',
+  'Selects what is sharp, more or less of it: Photoshop’s Focus Area.':
+    '또렷한 곳을 선택하고 폭을 조절합니다. 포토샵의 초점 영역입니다.',
+  'Border and like colors': '띠와 비슷한 색',
+  'The selection made a band along its edge, or grown to the colors like it: those joined to it, or all of the photo.':
+    '선택을 가장자리의 띠로 만들거나 비슷한 색으로 넓힙니다. 이어진 곳만 또는 사진 전체입니다.',
   'Selects what has the color of the point picked.':
     '고른 점과 같은 색인 곳을 선택합니다.',
   'Select all': '모두 선택',

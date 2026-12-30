@@ -109,6 +109,7 @@ import {
   makeWithTopObject,
   maskIdOf,
   maskShape,
+  modifyArea,
   modifyMask,
   moveGuide,
   normalizeBeforeAfter,
@@ -649,6 +650,10 @@ export type FeatureInputs = {
     from?: string;
     change?: AreaChange;
   };
+  /** What is sharp: `range` 0–100, more takes in softer detail. */
+  'select-focus':
+    | { range?: number; from?: string; change?: AreaChange }
+    | undefined;
   'select-color': {
     x: number;
     y: number;
@@ -906,6 +911,11 @@ export type FeatureInputs = {
   'feather-area': { feather: number };
   /** Moved, scaled, turned or slanted, in the picture's pixels. */
   'transform-selection': AreaTransform;
+  /** A band along its edge, or grown to the colors like it. */
+  'modify-selection': Extract<
+    AreaModify,
+    { kind: 'border' | 'grow' | 'similar' }
+  >;
   'save-selection': { name?: string } | undefined;
   /** One that is kept, selected (`change`: added to what is, taken from it, crossed with it), renamed or taken away. */
   'saved-selections':
@@ -1310,6 +1320,12 @@ const RUNNERS: Runners = {
   },
   'depth-range': ({ photo }, { near, far, feather = 10, from, change }) =>
     selectArea(photo.id, { kind: 'depth', near, far, feather, from }, change),
+  'select-focus': ({ photo }, input) =>
+    selectArea(
+      photo.id,
+      { kind: 'focus', range: input?.range ?? 50, from: input?.from },
+      input?.change,
+    ),
   'select-color': (
     { photo },
     { change, tolerance = 32, contiguous = true, ...at },
@@ -1763,6 +1779,8 @@ const RUNNERS: Runners = {
     featherSelection(photo.id, feather),
   'transform-selection': ({ photo }, transform) =>
     transformSelection(photo.id, transform),
+  'modify-selection': ({ photo }, change) =>
+    edit(photo.id, (now) => modifyArea(now, change, layerFrame(now))),
   'save-selection': ({ photo }, input) => saveSelection(photo.id, input),
   'saved-selections': ({ photo }, input) =>
     'load' in input

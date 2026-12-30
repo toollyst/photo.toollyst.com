@@ -15,12 +15,12 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(184);
+    expect(named).toHaveLength(186);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
     const on = Object.keys(FEATURE_STATE).filter(isOn);
-    expect(on).toHaveLength(41);
+    expect(on).toHaveLength(42);
     // The photo's values and their dropper, and the tools that draw a
     // selection: not a line in the lists too.
     expect(
@@ -46,6 +46,7 @@ describe('which features the editor offers', () => {
       'visualize-spots',
       'feather-area',
       'transform-selection',
+      'modify-selection',
       'decontaminate',
       'live-mask',
       'installed-fonts',
@@ -162,7 +163,7 @@ describe('which features the editor offers', () => {
       photos: on('photos'),
       area: on('area'),
     }).toEqual({
-      photo: 10,
+      photo: 11,
       text: 1,
       shape: 7,
       layer: 11,
@@ -209,6 +210,7 @@ describe('which features the editor offers', () => {
     );
     registerFeatureForms([]);
     expect(listed).toEqual([
+      'modify-selection',
       'save-selection',
       'invert-area',
       'deselect',

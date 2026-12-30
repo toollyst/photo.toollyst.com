@@ -38,9 +38,20 @@ const changeOf = (photoId: string, change: AreaChange): AreaChange =>
 /** Finds by a press alone, combined as the keys held say, else as is set. */
 export function pressFind(
   photoId: string,
-  thing: 'subject' | 'background' | 'sky',
+  thing: 'subject' | 'background' | 'sky' | 'focus',
   keys: Held,
 ) {
+  const change = changeByKeys(keys) ?? useAreaTools.getState().change;
+  const how = changeOf(photoId, change);
+  if (thing === 'focus') {
+    const values = goBy(photoId, thing);
+    return findArea(
+      photoId,
+      thing,
+      async () => ({ kind: thing, ...values() }),
+      how,
+    );
+  }
   const shape: AreaShape =
     thing === 'background'
       ? {
@@ -52,8 +63,7 @@ export function pressFind(
           },
         }
       : { kind: thing };
-  const change = changeByKeys(keys) ?? useAreaTools.getState().change;
-  return findArea(photoId, thing, shape, changeOf(photoId, change));
+  return findArea(photoId, thing, shape, how);
 }
 
 /** Which of a thing's answers differ, of the one pressed on last: known once it is found. */

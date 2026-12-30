@@ -16,7 +16,12 @@ import {
   useT,
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
-import { CloudSunIcon, ImageMinusIcon, SquareUserIcon } from 'lucide-react';
+import {
+  CloudSunIcon,
+  FocusIcon,
+  ImageMinusIcon,
+  SquareUserIcon,
+} from 'lucide-react';
 import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
@@ -29,6 +34,7 @@ export const FINDS = [
   { thing: 'subject', name: msg('Subject'), icon: SquareUserIcon },
   { thing: 'background', name: msg('Background'), icon: ImageMinusIcon },
   { thing: 'sky', name: msg('Sky'), icon: CloudSunIcon },
+  { thing: 'focus', name: msg('Focus'), icon: FocusIcon },
 ] as const;
 
 const THINGS_PRESSED = FINDS.map(({ thing }) => thing);
@@ -92,7 +98,7 @@ export function ToolRows({
             data-find={thing}
             aria-busy={busy === thing}
             onClick={(event) => void pressFind(photoId, thing, keysOf(event))}
-            className="h-[34px] rounded-lg px-2.5 text-(length:--text-ui) pointer-coarse:h-11"
+            className="h-[34px] rounded-lg px-2 text-(length:--text-ui) pointer-coarse:h-11"
           >
             {t(name)}
           </Button>
