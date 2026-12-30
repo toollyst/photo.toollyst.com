@@ -1,4 +1,4 @@
-import { expect, settle, test } from './fixtures';
+import { expect, expectNoCutText, settle, test } from './fixtures';
 import {
   dragTo,
   listed,
@@ -303,6 +303,8 @@ test('⌘E merges, and says when the picture is another; so it can be as it look
   await expect.poll(() => listed(page)).toEqual(['B', 'Photo']);
   const said = page.getByText('The picture may look different now');
   await expect(said).toBeVisible();
+  // Beside the dock there is little room: its words are whole all the same.
+  await expectNoCutText(page, 'a narrow toast');
   await page.getByRole('button', { name: 'Merge as it looked' }).click();
   await expect.poll(() => listed(page)).toEqual(['B', 'Photo']);
   await expect(page.getByText('Merge as seen').first()).toHaveCount(0);

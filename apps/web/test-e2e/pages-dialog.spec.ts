@@ -481,8 +481,16 @@ test('music plays with the slides, as long as it is, and is in the video', async
       at: sound.currentTime,
       plays: !sound.paused,
     }));
-  await expect.poll(async () => (await heard()).at).toBeGreaterThan(0.5);
-  expect((await heard()).plays).toBe(true);
+  // Asked often: it is four seconds long.
+  await expect
+    .poll(
+      async () => {
+        const { at, plays } = await heard();
+        return plays && at > 0.5;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
   await made.dialog.getByRole('button', { name: 'Pause' }).click();
   expect((await heard()).plays).toBe(false);
   // It stays where it was stopped.
