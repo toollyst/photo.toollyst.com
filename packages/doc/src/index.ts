@@ -135,7 +135,6 @@ export {
   modifyArea,
   nudgeArea,
   patternPlan,
-  picturesStill,
   type StrokeLocation,
   selectAgain,
   selectArea,
@@ -469,7 +468,9 @@ export {
   flipSteps,
   isBendable,
   isLiquifyStep,
+  isTurned,
   LIQUIFY_TOOL,
+  resetTransform,
   skewSteps,
   warpStep,
 } from './distort';
@@ -499,7 +500,7 @@ export type {
   Swatch,
   VariableKind,
 } from './document';
-export { LAYER_MARKS } from './document';
+export { HOLDS, type Hold, LAYER_MARKS } from './document';
 export { isLift, isPicture, isThing, takesFringe } from './draws';
 export {
   allKept,
@@ -899,6 +900,8 @@ export {
 } from './layer-effects';
 export {
   duplicateLayers,
+  holdLayers,
+  holdsOf,
   isLayerLocked,
   type LayerMix,
   lockLayers,
@@ -1096,6 +1099,7 @@ export {
   setLivePaintGap,
   strokeEdge,
 } from './live-paint';
+export { isHeld, type Kept as KeptBack, withinLocks } from './locks';
 export { type LutPlace, lutPlace, putLut, takeLutOff } from './lut';
 export {
   MAGNETIC_SIDE,
@@ -1771,6 +1775,14 @@ export {
   takeSnapshot,
 } from './snapshot';
 export {
+  mixedKeys,
+  type Painting as PaintingOf,
+  paintingKey,
+  paintingOf,
+  paintLayers,
+  spreadOver,
+} from './spread';
+export {
   autoStack,
   expandStack,
   leaveStacks,
@@ -1906,6 +1918,7 @@ export {
   type ThreeDChange,
   takesThreeD,
 } from './three-d';
+export { isTied, tiedWith, tieLayers, untieLayers } from './ties';
 export {
   AUDIO_TOOL,
   type AudioPiece,
@@ -1954,6 +1967,7 @@ export {
   transformSteps,
   turnedBounds,
   unionOf,
+  withLinked,
 } from './transform';
 export {
   type EachTransform,

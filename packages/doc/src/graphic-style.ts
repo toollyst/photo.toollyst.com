@@ -197,6 +197,7 @@ export function defineGraphicStyle(
       );
   return {
     label: old ? `Redefine ${made.name}` : 'New graphic style',
+    overLocks: true,
     steps,
     selection: photo.selection,
     library: withStyles(

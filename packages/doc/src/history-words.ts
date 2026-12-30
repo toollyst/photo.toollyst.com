@@ -32,6 +32,15 @@ type Said = {
 
 /** Edits by name with something in the name: what they are called, and what in them has a name of its own. */
 const NAMED = [
+  // Before `Lock {name}`, which they are too.
+  'Lock the place of {name}',
+  'Unlock the place of {name}',
+  'Lock what is on {name}',
+  'Unlock what is on {name}',
+  'Lock the clear parts of {name}',
+  'Unlock the clear parts of {name}',
+  'Link {name}',
+  'Unlink {name}',
   'Action {name}',
   '{name} settings',
   '{name} strokes',

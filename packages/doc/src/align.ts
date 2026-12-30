@@ -11,14 +11,8 @@ import { artboardsOf } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { drawnPlacement, type PictureAspect } from './layout';
-import {
-  BOARD_TOOL,
-  groupChain,
-  isStepLocked,
-  keepIndex,
-  ownStepOf,
-  stepOf,
-} from './read';
+import { isHeld } from './locks';
+import { BOARD_TOOL, groupChain, keepIndex, ownStepOf, stepOf } from './read';
 import { stepLayers } from './step-layers';
 import { moveAll, movedBy } from './transform';
 
@@ -140,7 +134,7 @@ export function reachOf(
     const chain = groupChain(photo.groups, step.groupId);
     const at = chain.findLastIndex((id) => wanted.has(id));
     const of = at >= 0 ? chain[at] : wanted.has(step.id) ? step.id : null;
-    if (of === null || isStepLocked(photo, step)) continue;
+    if (of === null || isHeld(photo, step, 'place')) continue;
     const picture = chain
       .slice(0, at + 1)
       .findLast((id) => pictureOf(id) !== null);

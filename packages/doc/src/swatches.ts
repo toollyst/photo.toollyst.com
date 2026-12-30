@@ -163,6 +163,7 @@ export function changeSwatch(
       : photo.steps;
   return {
     label: 'Change swatch',
+    overLocks: true,
     steps,
     selection: photo.selection,
     library: withSwatches(
@@ -183,6 +184,7 @@ export function removeSwatch(
   if (!swatch) return null;
   return {
     label: 'Delete swatch',
+    overLocks: true,
     steps: followed(photo.steps, id, swatch.color, null),
     selection: photo.selection,
     library: withSwatches(

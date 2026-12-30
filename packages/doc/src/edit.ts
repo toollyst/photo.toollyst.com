@@ -28,6 +28,7 @@ import { handIndex } from './document-index';
 import { withGlobalLight } from './global-light';
 import { withGrownEffects } from './layer-effects';
 import { withLiveBlends } from './live-blend';
+import { withinLocks } from './locks';
 import { noiseFirst } from './noise-first';
 import { withObjectsOnPath } from './objects-on-path';
 import { photoSided } from './photo-side';
@@ -104,6 +105,12 @@ export type Edit<Result = undefined> = {
    * as it was framed): `settle` doesn't put them in the photo's own.
    */
   ordered?: true;
+  /**
+   * It reaches what is locked (`locks.ts`): what is on a page goes with it,
+   * what follows a global color with that; and a draft whose own edits were
+   * held already.
+   */
+  overLocks?: true;
 };
 
 /**
@@ -181,15 +188,28 @@ const keepsOrder = (
  * that came in where they go among them (`photo-side.ts`, and its noise
  * reduction from before under them: `noise-first.ts`), each layer's own
  * step first on it, no empty groups, and a selection that still exists.
- * One already `placed`, or `ordered`, has them in the order it gives.
+ * One already `placed`, or `ordered`, has them in the order it gives. What
+ * is locked stays as it was (`locks.ts`).
  */
 export function settle(
   photo: PhotoDocument,
-  edit: Pick<
+  given: Pick<
     Edit<unknown>,
-    'steps' | 'groups' | 'selection' | 'area' | 'placed' | 'ordered' | KeptKey
+    | 'steps'
+    | 'groups'
+    | 'selection'
+    | 'area'
+    | 'placed'
+    | 'ordered'
+    | 'overLocks'
+    | KeptKey
   >,
 ): PhotoDocument {
+  // What is locked stays as it was, whatever makes the edit.
+  const held = withinLocks(photo, given);
+  const edit = held.kept
+    ? { ...given, steps: held.steps, groups: held.groups }
+    : given;
   const same = keepsOrder(photo, edit);
   const { steps, groups } = same
     ? { steps: edit.steps, groups: photo.groups }
@@ -258,15 +278,18 @@ export function chained(
 ): Edit | null {
   let now = photo;
   const labels: string[] = [];
+  let over = false;
   for (const make of makers) {
     const made = make(now);
     if (!made) continue;
+    over ||= !!made.overLocks;
     now = settle(now, made);
     labels.push(made.label);
   }
   if (!labels.length) return null;
   return {
     label: labels.join(', '),
+    ...(over ? { overLocks: true } : {}),
     steps: now.steps,
     groups: now.groups,
     selection: now.selection,

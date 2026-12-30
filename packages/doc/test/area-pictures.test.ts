@@ -145,7 +145,7 @@ describe('the picture of what is selected', () => {
     );
   });
 
-  it('goes once a layer it looked at is another, and stays while only one over it is', async () => {
+  it('stays once a layer it looked at is another, and is found there when it is asked for again', async () => {
     let photo = after(EMPTY, put(EMPTY, 'layer:adjust'));
     const [{ id }] = photo.steps;
     photo = await kept(pick(photo, { kind: 'sky' }));
@@ -153,8 +153,10 @@ describe('the picture of what is selected', () => {
     const lit = after(over, updateStepValues(over, top, { fill: '#112233' }));
     expect(drawnFrom(lit)).toEqual(['pixels']);
     const under = after(over, updateStepValues(over, id, { exposure: 40 }));
-    expect(under.drawn).toBeUndefined();
-    expect(drawnFrom(under)).toEqual(['sky']);
+    expect(under.drawn).toEqual(photo.drawn);
+    expect(drawnFrom(under)).toEqual(['pixels']);
+    const again = after(under, selectArea(under, { kind: 'sky' }));
+    expect(drawnFrom(again)).toEqual(['sky']);
   });
 
   it('keeps what an edge is refined on beside the edge it came to', async () => {

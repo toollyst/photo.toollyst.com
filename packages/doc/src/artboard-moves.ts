@@ -15,7 +15,7 @@ import {
   resizeCanvas,
   setArtboards,
 } from './artboards';
-import type { PhotoDocument } from './document';
+import type { PhotoDocument, Step } from './document';
 import { chained, type Edit } from './edit';
 import { duplicateLayers } from './layer-list';
 import { groupChain, zoneSpans } from './read';
@@ -46,8 +46,8 @@ const lapOf = (box: Rect, board: Rect) => {
 
 /** The same picture with nothing locked: a page's art goes with it all the same. */
 function unlocked(photo: PhotoDocument): PhotoDocument {
-  const free = <T extends { locked?: boolean }>(of: T): T =>
-    of.locked ? { ...of, locked: undefined } : of;
+  const free = <T extends Pick<Step, 'locked' | 'holds'>>(of: T): T =>
+    of.locked || of.holds ? { ...of, locked: undefined, holds: undefined } : of;
   return {
     ...photo,
     steps: photo.steps.map(free),
@@ -70,7 +70,12 @@ function carried(
     gone.steps.map((step, i) => {
       const was = photo.steps[i];
       if (step === free.steps[i]) return was;
-      return was.locked ? { ...step, locked: was.locked } : step;
+      const { locked: _, holds: __, ...rest } = step;
+      return {
+        ...rest,
+        ...(was.locked ? { locked: was.locked } : {}),
+        ...(was.holds ? { holds: was.holds } : {}),
+      };
     })
   );
 }
@@ -135,7 +140,7 @@ function moved(
       : move(art, [...by.keys()][0]);
   const steps = carried(photo, moves, frame) ?? photo.steps;
   const edit = setArtboards({ ...photo, steps }, next);
-  return edit && { ...edit, selection: photo.selection };
+  return edit && { ...edit, selection: photo.selection, overLocks: true };
 }
 
 const rounded = ({ x, y }: XY): XY => ({ x: Math.round(x), y: Math.round(y) });
@@ -220,6 +225,7 @@ export function copyArtboards(
       ...(copies?.assets ? { assets: copies.assets } : {}),
       selection: photo.selection,
       label: 'Copy artboard',
+      overLocks: true,
       result: {
         boards: picked.map((_, i) => boards.length + i),
         layers: copies?.result ?? [],

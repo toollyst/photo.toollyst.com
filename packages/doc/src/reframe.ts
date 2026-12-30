@@ -49,7 +49,6 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { picturesStill } from './area';
 import { wholeAreaBox } from './area-box';
 import { drawnAs } from './area-drawn';
 import { drawnOf, type KeptPicture, picturesMoved } from './area-kept';
@@ -1230,7 +1229,7 @@ export function settleOn(
   if (!how || how === 'lost') {
     if (!settled.drawn || edit.drawn) return settled;
     // Where things went can't be told: what was selected is found there again.
-    const drawn = how ? [] : picturesStill(photo, settled);
+    const drawn = how ? [] : drawnOf(settled);
     if (drawn.length === settled.drawn.length) return settled;
     const { drawn: _, ...rest } = settled;
     return drawn.length ? { ...rest, drawn } : rest;
@@ -1269,7 +1268,7 @@ export function picturesNow(
         now,
         picturesMoved(was, now, (shape) => reframeShape(shape, how)),
       )
-    : picturesStill(was, now);
+    : drawnOf(now, was.drawn);
 }
 
 /** The selection and the saved ones on their pixels, but for those an edit set itself. */

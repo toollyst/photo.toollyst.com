@@ -1,7 +1,14 @@
-import { getLayerSpec, isStyled, layerKindOf } from '@photo/engine';
+import { getLayerSpec, isStyled, layerKindOf, sameData } from '@photo/engine';
 
 import { unitOf, unitSteps } from './bake';
-import type { LayerMark, PhotoDocument, Step, StepGroup } from './document';
+import {
+  HOLDS,
+  type Hold,
+  type LayerMark,
+  type PhotoDocument,
+  type Step,
+  type StepGroup,
+} from './document';
 import type { Edit } from './edit';
 import { duplicate, removeGroup, removeStep } from './edits';
 import { NORMAL } from './laid-blend';
@@ -62,10 +69,12 @@ export const ofLayers = (
 ): string =>
   ids.length === 1 ? nameFor(photo, ids[0]) : `${ids.length} layers`;
 
-type Changed = { enabled?: boolean; locked?: boolean };
+type Changed = Partial<
+  Pick<Step & StepGroup, 'enabled' | 'locked' | 'holds' | 'tie'>
+>;
 
 /** The listed layers `ids` with `change` on each: on a layer, or on a step in none of its own. */
-function withEach(
+export function withEach(
   photo: PhotoDocument,
   ids: readonly string[],
   change: Changed | ((layer: Step | StepGroup) => Partial<Step & StepGroup>),
@@ -138,6 +147,43 @@ export function lockLayers(
   return (
     made && {
       label: `${locked ? 'Lock' : 'Unlock'} ${ofLayers(photo, listed)}`,
+      ...made,
+      selection: photo.selection,
+      result: undefined,
+    }
+  );
+}
+
+/** What a listed layer itself has locked in part. */
+export const holdsOf = (photo: PhotoDocument, id: string): readonly Hold[] =>
+  (photo.groups[id] ?? photo.steps.find((step) => step.id === id))?.holds ?? [];
+
+const HELD: Record<Hold, string> = {
+  place: 'the place of',
+  content: 'what is on',
+  clear: 'the clear parts of',
+};
+
+/** Locks where layers are, what is drawn on them or what is clear on them; free again when they all have it, unless `on` says. */
+export function holdLayers(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  hold: Hold,
+  on?: boolean,
+): Edit | null {
+  const listed = listedOf(photo, ids);
+  const held = on ?? !listed.every((id) => holdsOf(photo, id).includes(hold));
+  const made = withEach(photo, listed, ({ holds = [] }) => {
+    const next = HOLDS.filter((each) =>
+      each === hold ? held : holds.includes(each),
+    );
+    return sameData(next, holds)
+      ? {}
+      : { holds: next.length ? next : undefined };
+  });
+  return (
+    made && {
+      label: `${held ? 'Lock' : 'Unlock'} ${HELD[hold]} ${ofLayers(photo, listed)}`,
       ...made,
       selection: photo.selection,
       result: undefined,

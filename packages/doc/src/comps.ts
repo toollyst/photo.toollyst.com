@@ -363,6 +363,7 @@ export function applyComp(photo: PhotoDocument, id: string): Edit<true> | null {
   }
   return {
     label: `Apply ${comp.name}`,
+    overLocks: true,
     steps,
     groups,
     selection: photo.selection,

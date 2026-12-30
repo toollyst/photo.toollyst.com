@@ -661,6 +661,7 @@ export function defineTextStyle(
     photo,
     {
       label: old ? `Redefine ${made.name}` : `New ${made.name}`,
+      overLocks: true,
       steps,
       selection: photo.selection,
       library,

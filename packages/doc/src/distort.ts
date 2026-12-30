@@ -342,3 +342,45 @@ export function addLiquifyStrokes(
     result: undefined,
   };
 }
+
+/** Whether any of `ids` is turned, mirrored, slanted or bent, or a layer moved or bent as one picture. */
+export const isTurned = (photo: PhotoDocument, ids: readonly string[]) =>
+  placedOf(photo, ids).some(({ step, box }) =>
+    step.toolId === BOARD_TOOL
+      ? movesPicture(box, step.values.source as Rect | undefined)
+      : box.rotation !== 0 || Object.keys(placementExtras(box)).length > 0,
+  );
+
+/**
+ * Layers as they were before they were turned, mirrored, slanted and bent:
+ * upright in their boxes; a layer moved or bent as one picture shows what
+ * is on it where it is drawn. Null when there is nothing to take off.
+ */
+export function resetTransform(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  frame: Size,
+): Edit | null {
+  if (!isTurned(photo, ids)) return null;
+  const boards = new Set<string>();
+  const moved = new Map<string, [string, Placement, Placement]>();
+  for (const { step, path, box } of placedOf(photo, ids)) {
+    if (step.toolId === BOARD_TOOL) boards.add(step.id);
+    else {
+      const { corners: _, ...uncut } = box;
+      const { x, y, width, height } = withWarp(uncut, null, frame);
+      moved.set(step.id, [path, box, { x, y, width, height, rotation: 0 }]);
+    }
+  }
+  const made = writeBoxes(photo, moved, 'Reset transform', undefined, frame);
+  return {
+    label: 'Reset transform',
+    steps: (made?.steps ?? photo.steps).map((step) => {
+      if (!boards.has(step.id)) return step;
+      const { placement: _, source: __, ...values } = step.values;
+      return { ...step, values };
+    }),
+    selection: photo.selection,
+    result: undefined,
+  };
+}

@@ -13,6 +13,7 @@ import type { PhotoDocument, Step } from './document';
 import { isPicture, isThing } from './draws';
 import { layerName } from './layer-name';
 import { type PictureAspect, showsThrough } from './layout';
+import { isHeld } from './locks';
 import {
   BOARD_TOOL,
   boardOf,
@@ -73,7 +74,7 @@ const isBent = (photo: PhotoDocument, step: Step): boolean => {
 };
 
 function onPicture(photo: PhotoDocument, step: Step): RetouchOn {
-  const held = isStepLocked(photo, step)
+  const held = isHeld(photo, step, 'content')
     ? 'locked'
     : !isStepOn(photo, step)
       ? 'hidden'
@@ -332,7 +333,7 @@ export function placeHeld(
   { groupId }: Place,
 ): 'locked' | undefined {
   const own = groupId && ownStepOf(photo, groupId);
-  return own && isStepLocked(photo, own) ? 'locked' : undefined;
+  return own && isHeld(photo, own, 'content') ? 'locked' : undefined;
 }
 
 /** What a stroke needs of a layer to be put on it, not over it: made the same way, and shown as it is. */
@@ -361,7 +362,9 @@ export function takesMore(
   { kind, same }: Going,
 ): boolean {
   if (step.toolId !== `layer:${kind}`) return false;
-  if (!isStepOn(photo, step) || isStepLocked(photo, step)) return false;
+  if (!isStepOn(photo, step) || isHeld(photo, step, 'content')) {
+    return false;
+  }
   const props = stepLayers(step)?.[0]?.props;
   return (
     !!props &&

@@ -2,6 +2,7 @@ import {
   type Affine,
   applyAffine,
   clampPlacement,
+  invertAffine,
   multiplyAffine,
   type Placement,
   placementAffine,
@@ -18,6 +19,9 @@ import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { followed, followsThing } from './followed';
 import { placeBox, withMovedMasks } from './linked-mask';
+import { isHeld } from './locks';
+import { stepLayers } from './step-layers';
+import { tiedWith } from './ties';
 
 /**
  * Several boxes moved, scaled or turned as one, as a selection's bounding
@@ -170,6 +174,15 @@ export function moveAll(
       move.ids.map((id) => [layerOf(photo, id), move] as const),
     ),
   );
+  // What is linked to a thing goes as it does, unless it goes its own way.
+  const linked = tiedWith(photo, [...by.keys()]);
+  if (linked.length) {
+    for (const [id, move] of [...by]) {
+      for (const other of tiedWith(photo, [id])) {
+        if (linked.includes(other) && !by.has(other)) by.set(other, move);
+      }
+    }
+  }
   const reach = reachOf(photo, [...by.keys()]);
   const boxed: string[] = [];
   let moved = false;
@@ -225,5 +238,64 @@ export function transformSteps(
     key: `transform:${made.boxed.join(',')}`,
     live: true,
     result: undefined,
+  };
+}
+
+/**
+ * An edit that moved one box, scaled, turned or slanted it, with the layers
+ * linked to it gone the same way: what a hand does to one of them, by its
+ * handles or its numbers, all of them do. As it is when it did anything
+ * else too, or nothing is linked to that.
+ */
+export function withLinked<Result>(
+  photo: PhotoDocument,
+  edit: Edit<Result> | null,
+  size: Size = SQUARE,
+): Edit<Result> | null {
+  if (!edit || edit.steps.length !== photo.steps.length) return edit;
+  let at = -1;
+  for (const [i, step] of edit.steps.entries()) {
+    if (step === photo.steps[i]) continue;
+    if (at >= 0 || step.id !== photo.steps[i].id) return edit;
+    at = i;
+  }
+  if (at < 0) return edit;
+  const [was, now] = [photo.steps[at], edit.steps[at]];
+  const ids = tiedWith(photo, [was.id]);
+  if (!ids.length || isHeld(photo, was, 'place')) return edit;
+  const boxOf = (step: Step) =>
+    stepLayers(step)?.[0]?.props.placement as Placement | undefined;
+  const [from, to] = [boxOf(was), boxOf(now)];
+  if (!from || !to || near(from, to)) return edit;
+  const back = invertAffine(placementAffine(from, size));
+  if (!back) return edit;
+  const map = multiplyAffine(placementAffine(to, size), back);
+  const { width: W, height: H } = size;
+  const made = moveAll(
+    { ...photo, steps: edit.steps },
+    [
+      {
+        ids,
+        box: (box) => {
+          const moved = placementFromAffine(
+            multiplyAffine(map, placementAffine(box, size)),
+            size,
+            box,
+          );
+          return moved ? clampPlacement(moved) : box;
+        },
+        point: (x, y) => {
+          const [px, py] = applyAffine(map, x * W, y * H);
+          return [px / W, py / H];
+        },
+      },
+    ],
+    size,
+  );
+  if (!made) return edit;
+  // That one is where it was put, whatever it is linked to.
+  return {
+    ...edit,
+    steps: made.steps.map((step, i) => (i === at ? now : step)),
   };
 }

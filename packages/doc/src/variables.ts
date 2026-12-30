@@ -465,9 +465,20 @@ export function applyDataSet(
         ? { missing: true as const }
         : valueEdit(variable, value, picture);
     if ('missing' in made) missing.push(variable.name);
-    else makers.push(made.make);
+    else {
+      const { make } = made;
+      makers.push((now) => {
+        const edit = make(now);
+        return edit && { ...edit, overLocks: true };
+      });
+    }
   }
   const edit = chained(photo, makers);
   if (!edit) return null;
-  return { ...edit, label: 'Apply data set', result: { missing } };
+  return {
+    ...edit,
+    overLocks: true,
+    label: 'Apply data set',
+    result: { missing },
+  };
 }

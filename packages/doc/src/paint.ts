@@ -9,16 +9,18 @@ import {
   type Stroke,
   sameData,
 } from '@photo/engine';
-
+import { clipTo } from './clip';
 import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import { chained, type Edit } from './edit';
 import { editStepProp } from './edits';
 import { addLayer } from './layers';
+import { isHeld } from './locks';
 import {
   BOARD_TOOL,
   groupChain,
   groupSpan,
   isStepOn,
+  onlyThingOn,
   selectedThing,
   zoneSpans,
 } from './read';
@@ -57,17 +59,44 @@ export function paintStroke(
   const step = paintedOn(photo);
   if (!step) {
     if (stroke.erase) return null;
-    return addLayer(
-      photo,
-      { toolId: PAINT_TOOL, name, values: { strokes: [stroke] } },
-      others,
-    );
+    const paint = {
+      toolId: PAINT_TOOL,
+      name,
+      values: { strokes: [stroke] },
+    };
+    const on = selectedThing(photo);
+    if (!on || !isHeld(photo, on, 'clear')) {
+      return addLayer(photo, paint, others);
+    }
+    // What is clear on it is locked: the paint shows only where it draws.
+    let made: string | null = null;
+    const edit = chained(photo, [
+      (now) => {
+        const added = addLayer(now, paint, others);
+        made = added?.result ?? null;
+        return added;
+      },
+      (now) =>
+        made
+          ? clipTo(now, {
+              ids: [made],
+              by:
+                on.groupId && onlyThingOn(now, on.groupId)?.id === on.id
+                  ? on.groupId
+                  : on.id,
+            })
+          : null,
+    ]);
+    return edit && made ? { ...edit, result: made } : null;
   }
+  const clear = isHeld(photo, step, 'clear');
+  // Nothing is taken off where only what is painted already may be painted on.
+  if (clear && stroke.erase) return null;
   const edit = editStepProp(
     photo,
     step.id,
     'layer.strokes',
-    [...strokesOn(step), stroke],
+    [...strokesOn(step), clear ? { ...stroke, onPaint: true } : stroke],
     { separate: true },
   );
   return edit && { ...edit, result: step.id };

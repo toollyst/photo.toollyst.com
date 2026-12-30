@@ -300,31 +300,29 @@ export function selectArea(
     // What color it loses is the whole's, whatever is added to it.
     decontaminate: change === 'replace' ? 0 : now?.decontaminate,
   });
-  return area ? areaEdit(photo, CHANGE_LABELS[change], area) : null;
+  return area
+    ? askedNow(photo, normal, areaEdit(photo, CHANGE_LABELS[change], area))
+    : null;
 }
 
-/**
- * The pictures `before` has of what it has selected that are of what `now`
- * has too: what they looked at is as it was. One that looked at a layer
- * changed since is found again. Not for a crop, which moves them.
- */
-export function picturesStill(
-  before: Looked & Pick<PhotoDocument, 'area' | 'channels'>,
-  now: Looked & Pick<PhotoDocument, 'area' | 'channels'>,
-): KeptPicture[] {
-  const drawn = drawnOf(now, before.drawn);
-  if (!drawn.length || before.steps === now.steps) return drawn;
-  const pieces = new Map(
-    areasOf(before)
-      .flatMap(piecesOf)
-      .map(({ name, area }) => [name, area]),
+/** A selection asked for now, where the picture tells it: found in the photo as it is, not what the same came to before. */
+function askedNow<Made extends Edit<unknown>>(
+  photo: PhotoDocument,
+  shape: AreaShape,
+  edit: Made,
+): Made {
+  const { drawn, channels = [] } = photo;
+  if (!drawn) return edit;
+  const saved = new Set(
+    channels.flatMap(({ area }) => piecesOf(area)).map(({ name }) => name),
   );
-  return drawn.filter(({ of }) => {
-    const piece = pieces.get(of);
-    return (
-      !!piece && sameData(areaLooks(before, piece).at, areaLooks(now, piece).at)
-    );
-  });
+  const asked = new Set(
+    piecesOf({ parts: [{ op: 'add', shape }], feather: 0, invert: false })
+      .map(({ name }) => name)
+      .filter((name) => !saved.has(name)),
+  );
+  const left = drawn.filter(({ of }) => !asked.has(of));
+  return left.length < drawn.length ? { ...edit, drawn: left } : edit;
 }
 
 /** A selection kept whole inside another, which has the color it loses. */

@@ -19,6 +19,15 @@ import type { ScreenScale } from './export-settings';
 import type { LiveBlend } from './live-blend';
 import type { ObjectsOnPath } from './objects-on-path';
 
+/**
+ * What of a layer can be locked alone, as Photoshop's locks: where it is
+ * (`place`), what is drawn on it (`content`: its words, shape, colors and
+ * strokes), and what is clear on it (`clear`: paint goes only where
+ * something is drawn already).
+ */
+export const HOLDS = ['place', 'content', 'clear'] as const;
+export type Hold = (typeof HOLDS)[number];
+
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
   id: string;
@@ -29,8 +38,12 @@ export type Step = ToolRequest & {
    * next to each other.
    */
   groupId?: string;
-  /** Kept where it is: not picked, moved or nudged on the canvas. */
+  /** Kept as it is, all of it: nothing it is set to changes, nor can it be picked on the canvas. */
   locked?: boolean;
+  /** Locked in part (`locks.ts`). */
+  holds?: readonly Hold[];
+  /** Goes with the layers of the same: moved, scaled and turned together (`links.ts`). */
+  tie?: string;
   /**
    * The photo's own Lens correction or Wide angle, put under its crops,
    * turns and sizes (`photo-side.ts`): it is worked out from the whole
@@ -119,6 +132,10 @@ export type StepGroup = {
   parent?: string;
   /** Everything in it is locked. */
   locked?: boolean;
+  /** Locked in part, all that is in it (`locks.ts`). */
+  holds?: readonly Hold[];
+  /** Goes with the layers of the same (`links.ts`). */
+  tie?: string;
   /**
    * Pass through (Photoshop's for a group): what is on it mixes with what is
    * under it as if it were not on a layer, blend modes and adjustments

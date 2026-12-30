@@ -146,7 +146,10 @@ export function diffDocuments(
         ? { locked: step.locked === true }
         : {}),
       ...(old.groupId !== step.groupId ? { regrouped: true } : {}),
-      ...(old.name !== step.name || old.mark !== step.mark
+      ...(old.name !== step.name ||
+      old.mark !== step.mark ||
+      old.tie !== step.tie ||
+      !sameData(old.holds, step.holds)
         ? { said: true }
         : {}),
     };
