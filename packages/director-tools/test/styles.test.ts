@@ -44,8 +44,8 @@ describe('layer styles', () => {
         (step) => step.groupId === layerId && step.toolId === BOARD_TOOL,
       );
     expect(layerStyle(own?.values ?? {})).toMatchObject({
-      dropShadow: { distance: 2 },
-      stroke: { color: '#ffffff', width: 1, position: 'outside' },
+      dropShadow: [{ distance: 2 }],
+      stroke: [{ color: '#ffffff', width: 1, position: 'outside' }],
     });
     const read = (await call('get_photo', { photoId: null, detail: 'layers' }))
       .data;

@@ -247,7 +247,7 @@ describe('what an agent reads', () => {
     const read = await reads(agent, photoId, made.results[0].layerId);
     expect(read.summary).toBeLessThan(2_400); // was 8 447
     expect(read.layers).toBeLessThan(3_500);
-    expect(read.one).toBeLessThan(1_100);
+    expect(read.one).toBeLessThan(1_150);
     expect(read.check).toBeLessThan(300);
   });
 });

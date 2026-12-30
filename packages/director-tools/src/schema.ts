@@ -1220,6 +1220,42 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             `Top first; [] for none. Unit: ${spec.of ? 'the picture’s shorter side' : 'the font size'}.`,
           ),
         );
+    case 'sets':
+      return z
+        .array(
+          z.object({
+            of: z
+              .enum(Object.keys(spec.of) as [string, ...string[]])
+              .describe('Which kind it is.'),
+            values: z
+              .record(z.string(), z.unknown())
+              .describe('What is set of it; the rest is as by default.'),
+          }),
+        )
+        .superRefine((items, context) => {
+          for (const [index, { of, values }] of items.entries()) {
+            const { props } = spec.of[of];
+            for (const [key, value] of Object.entries(values)) {
+              const input = props[key] && propInput(props[key]);
+              const said = input
+                ? (input.safeParse(value).error?.issues[0].message ?? '')
+                : `not a value of ${of}`;
+              if (said) {
+                context.addIssue({
+                  code: 'custom',
+                  path: [index, 'values', key],
+                  message: said,
+                });
+              }
+            }
+          }
+        })
+        .describe(
+          describe(
+            spec,
+            '[] for none; values: by the same names as the one it has.',
+          ),
+        );
     case 'effects':
       return z
         .array(EffectInput)

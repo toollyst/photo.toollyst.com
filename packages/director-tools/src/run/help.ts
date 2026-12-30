@@ -81,7 +81,7 @@ const FOLDS: Fold[] = [
     keys: Object.keys(STYLE_PROPS),
     what: 'the layer’s style',
     intro:
-      'A layer’s style, as Photoshop’s layer effects drawn from what is on it: photo.setValues({ stepId: layerId, values }) with an effect’s switch (styleShadow, styleGlow, styleInnerShadow, styleInnerGlow, styleStroke, styleOverlay) true and its values; each effect has its blend and the shadows and glows a contour. styleFill (Fill opacity) fades what is on the layer but not its effects. Lengths are % of the picture’s shorter side:',
+      'A layer’s style, as Photoshop’s layer effects drawn from what is on it: photo.setValues({ stepId: layerId, values }) with an effect’s switch (styleShadow, styleGlow, styleInnerShadow, styleInnerGlow, styleStroke, styleOverlay) true and its values; each effect has its blend and the shadows and glows a contour. Second shadows, strokes and overlays go in styleMore: [{ of: "styleStroke", values: { styleStrokeWidth: 3 } }]; …Hidden keeps an effect without drawing it. styleFill (Fill opacity) fades what is on the layer but not its effects. Lengths are % of the picture’s shorter side:',
   },
   {
     topic: 'strokes',
