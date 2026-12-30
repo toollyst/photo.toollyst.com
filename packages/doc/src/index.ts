@@ -333,6 +333,9 @@ export {
   applyComp,
   type CompUses,
   changeComp,
+  compMissing,
+  compNow,
+  moveComp,
   removeComp,
   saveComp,
 } from './comps';
@@ -372,6 +375,17 @@ export {
   readCustomShape,
   removeCustomShape,
 } from './custom-shapes';
+export {
+  type CellProblem,
+  linkColumn,
+  nameRowsBy,
+  putDataSheet,
+  removeSheet,
+  rowProblems,
+  type SheetLayer,
+  setSheetCell,
+  sheetLayers,
+} from './data-sheet';
 export { decontaminateColors } from './decontaminate';
 export {
   BLUR_TOOL,

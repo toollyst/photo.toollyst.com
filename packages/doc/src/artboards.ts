@@ -17,8 +17,13 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import type { DocumentLayout, PhotoDocument, Step } from './document';
+import { reframeComps } from './comps';
+import type {
+  DocumentLayout,
+  LayerComp,
+  PhotoDocument,
+  Step,
+} from './document';
 import { type Edit, toolStep } from './edit';
 import { isStepOn, zoneSpans } from './read';
 import { reframeSelections, reframeSteps } from './reframe';
@@ -150,7 +155,7 @@ function canvasChange(
   to: Size,
   anchor: CanvasAnchor,
   color: string | undefined,
-): { steps: Step[]; at: { x: number; y: number } } | null {
+): { steps: Step[]; comps?: LayerComp[]; at: { x: number; y: number } } | null {
   const tool = getTool(CANVAS_TOOL);
   if (!tool) return null;
   const share = anchorShare(anchor);
@@ -158,7 +163,9 @@ function canvasChange(
     x: Math.round((to.width - from.width) * share.x),
     y: Math.round((to.height - from.height) * share.y),
   };
-  let steps = reframeSteps(photo, { from, to, at });
+  const how = { from, to, at };
+  let steps = reframeSteps(photo, how);
+  const comps = reframeComps(photo, (now) => reframeSteps(now, how));
   const last = lastCanvasStep(photo);
   const kept = last ? valuesOf(tool, last) : null;
   if (
@@ -192,27 +199,31 @@ function canvasChange(
     );
     if (moved) steps = moved.steps;
   }
-  return { steps, at };
+  return { steps, at, ...(comps ? { comps } : {}) };
 }
 
 /**
  * The canvas grown to `to` (never cut) from `frame`, its picture kept at
  * the top left, and the layers kept in place on it (see `canvasChange`).
- * The steps, or null when the canvas is big enough.
+ * The steps, and the comps kept in place too; null when the canvas is big
+ * enough.
  */
 export function growCanvas(
   photo: PhotoDocument,
   frame: Size,
   to: Size,
   color?: string,
-): Step[] | null {
+): Pick<PhotoDocument, 'steps' | 'comps'> | null {
   const from = canvasSize(photo, frame);
   const size = {
     width: Math.max(from.width, Math.round(to.width)),
     height: Math.max(from.height, Math.round(to.height)),
   };
   if (size.width === from.width && size.height === from.height) return null;
-  return canvasChange(photo, from, size, 'top-left', color)?.steps ?? null;
+  const change = canvasChange(photo, from, size, 'top-left', color);
+  if (!change) return null;
+  const { steps, comps } = change;
+  return { steps, ...(comps ? { comps } : {}) };
 }
 
 /**
@@ -256,6 +267,7 @@ export function resizeCanvas(
     label: 'Canvas size',
     steps: change.steps,
     selection: photo.selection,
+    ...(change.comps ? { comps: change.comps } : {}),
     ...reframeSelections(photo, { from, to, at: change.at }),
     ...(photo.layout?.guides?.length ||
     photo.layout?.perspective ||
@@ -488,10 +500,15 @@ export function addArtboard(
       frame,
       { width: board.x + board.width, height: board.y + board.height },
       background,
-    ) ?? photo.steps;
-  const edit = setArtboards({ ...photo, steps: grown }, [...boards, board]);
+    ) ?? photo;
+  const edit = setArtboards({ ...photo, ...grown }, [...boards, board]);
   if (!edit) return null;
-  return { ...edit, label: 'Add artboard', result: board };
+  return {
+    ...edit,
+    ...(grown.comps ? { comps: grown.comps } : {}),
+    label: 'Add artboard',
+    result: board,
+  };
 }
 
 /** The page named `which`, or at that place (from 0); −1 when there is none. */

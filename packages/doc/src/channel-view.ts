@@ -39,8 +39,8 @@ const step = (
 
 /**
  * The document drawn as a channel shows: `view` is red, green, blue or
- * alpha (the transparency), selection (Quick Mask), or a saved channel's
- * id or name. Null when there is no such channel, or no selection.
+ * alpha (the transparency), luminosity (how light it is), selection (Quick
+ * Mask), or a saved channel's id or name. Null when there is no such channel, or no selection.
  */
 export function channelView(
   photo: PhotoDocument,
@@ -59,11 +59,14 @@ export function channelView(
         maskInvert: true,
       }),
     ];
-  } else if ((CHANNEL_VIEWS as readonly string[]).includes(view)) {
+  } else if (
+    view === 'luminosity' ||
+    (CHANNEL_VIEWS as readonly string[]).includes(view)
+  ) {
     added = [
       step('view-channel', 'layer:apply-image', {
         source: 'below',
-        channel: view,
+        channel: view === 'luminosity' ? 'gray' : view,
         invert: false,
         blend: 'source-over',
         opacity: 100,

@@ -35,11 +35,11 @@ function kindsOf(step: Step | undefined): VariableKind[] {
 const stepOf = (photo: PhotoDocument, id: string) =>
   photo.steps.find((step) => step.id === id);
 
-const layerExists = (photo: PhotoDocument, id: string) =>
+export const layerExists = (photo: PhotoDocument, id: string) =>
   !!stepOf(photo, id) || !!photo.groups[id];
 
 /** A name not yet taken (ignoring case): as given, or with a number after it. */
-function freeName(
+export function freeName(
   taken: readonly { name: string }[] | Set<string>,
   wanted: string,
 ) {
@@ -53,7 +53,7 @@ function freeName(
   return name;
 }
 
-const withVariables = (
+export const withVariables = (
   photo: PhotoDocument,
   variables: DocumentVariables,
   label: string,
@@ -116,7 +116,7 @@ export function defineVariable(
   return {
     ...withVariables(
       photo,
-      { list: [...list, variable], sets: setsOf(photo) },
+      { ...photo.variables, list: [...list, variable] },
       'New variable',
     ),
     result: id,
@@ -139,8 +139,8 @@ export function renameVariable(
     ...withVariables(
       photo,
       {
+        ...photo.variables,
         list: list.map((each) => (each.id === variable.id ? next : each)),
-        sets: setsOf(photo),
       },
       'Rename variable',
     ),
@@ -155,10 +155,12 @@ export function removeVariable(
 ): Edit<true> | null {
   const variable = variableOf(photo, id);
   if (!variable) return null;
+  const named = photo.variables?.named;
   return {
     ...withVariables(
       photo,
       {
+        ...(named && named !== variable.id ? { named } : {}),
         list: listOf(photo).filter((each) => each.id !== variable.id),
         sets: setsOf(photo).map((set) => {
           const { [variable.id]: _gone, ...values } = set.values;
@@ -190,20 +192,25 @@ function currentValue(
     : undefined;
 }
 
+/** What a sheet says for shown and hidden, in the languages of the screens. */
+const SHOWN = new Set(
+  'true visible yes y on show shown 1 o ○ ✓ 예 네 표시 보임'.split(' '),
+);
+const HIDDEN = new Set(
+  'false invisible no n off hide hidden 0 x × ✗ 아니오 아니요 숨김'.split(' '),
+);
+
 /** A value as a variable of its kind takes it: yes or no for visibility (true, visible, yes, 1 …), words otherwise. */
-function valueFor(kind: VariableKind, value: unknown): string | boolean | null {
+export function valueFor(
+  kind: VariableKind,
+  value: unknown,
+): string | boolean | null {
   if (kind === 'visibility') {
     if (typeof value === 'boolean') return value;
     const word = String(value ?? '')
       .trim()
       .toLowerCase();
-    if (['true', 'visible', 'yes', 'on', 'show', '1'].includes(word)) {
-      return true;
-    }
-    if (['false', 'invisible', 'no', 'off', 'hide', '0'].includes(word)) {
-      return false;
-    }
-    return null;
+    return SHOWN.has(word) ? true : HIDDEN.has(word) ? false : null;
   }
   if (typeof value !== 'string') return null;
   return kind === 'picture' ? value.trim() || null : value;
@@ -249,7 +256,7 @@ export function addDataSet(
   return {
     ...withVariables(
       photo,
-      { list: listOf(photo), sets: [...sets, set] },
+      { ...photo.variables, sets: [...sets, set] },
       'New data set',
     ),
     result: id,
@@ -283,7 +290,7 @@ export function changeDataSet(
     ...withVariables(
       photo,
       {
-        list: listOf(photo),
+        ...photo.variables,
         sets: sets.map((each) => (each.id === set.id ? next : each)),
       },
       'Change data set',
@@ -303,7 +310,7 @@ export function removeDataSet(
     ...withVariables(
       photo,
       {
-        list: listOf(photo),
+        ...photo.variables,
         sets: setsOf(photo).filter((each) => each.id !== set.id),
       },
       'Delete data set',
@@ -349,7 +356,7 @@ export function importDataSets(
   return {
     ...withVariables(
       photo,
-      { list: listOf(photo), sets: [...kept, ...made] },
+      { ...photo.variables, sets: [...kept, ...made] },
       'Import data sets',
     ),
     result: { sets: made.length, unknown },
@@ -443,13 +450,20 @@ export function applyDataSet(
   const missing: string[] = [];
   const makers: ((now: PhotoDocument) => Edit<unknown> | null)[] = [];
   for (const variable of listOf(photo)) {
-    const value = set.values[variable.id];
-    if (value === undefined) continue;
+    const raw = set.values[variable.id];
+    // A column of a sheet that goes to no layer says nothing.
+    if (raw === undefined || !variable.layer) continue;
+    const value = valueFor(variable.kind, raw);
+    // An empty picture or shown cell leaves the layer as it is.
+    if (value === null && !String(raw).trim()) continue;
     if (!layerExists(photo, variable.layer)) {
       missing.push(variable.name);
       continue;
     }
-    const made = valueEdit(variable, value, picture);
+    const made =
+      value === null
+        ? { missing: true as const }
+        : valueEdit(variable, value, picture);
     if ('missing' in made) missing.push(variable.name);
     else makers.push(made.make);
   }

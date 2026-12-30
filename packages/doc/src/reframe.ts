@@ -67,6 +67,7 @@ import {
   turnedPlacement,
   turnLinear,
 } from './canvas-turn';
+import { reframeComps } from './comps';
 import { keepFrame } from './crop-frame';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, settle } from './edit';
@@ -1159,6 +1160,10 @@ export function settleOn(
   return withGlobalLight(settled, {
     ...settled,
     steps: reframeSteps(settled, how),
+    // Those an edit sets say where things are after it.
+    ...(settled.comps && !edit.comps
+      ? { comps: reframeComps(settled, (now) => reframeSteps(now, how)) }
+      : {}),
     ...reframeSelections(settled, how, edit),
   });
 }

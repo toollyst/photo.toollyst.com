@@ -639,13 +639,19 @@ const EDITS: readonly Feature[] = [
   },
   {
     id: 'data-sets',
-    name: 'Data sets',
+    name: 'Many from a sheet',
     description:
-      'A value for each variable, typed or from a spreadsheet’s rows, to show the design as each has it and save a file of each.',
+      'The design once for each row of a spreadsheet: its columns go to layers’ words, pictures or whether they show, and each row is a file.',
     on: 'photo',
     group: 'versions',
     use: 'bar',
-    applies: (photo) => !!photo.variables?.list?.length,
+    // A photo alone has nothing its rows could change.
+    applies: ({ steps, variables }) =>
+      !!variables?.sets?.length ||
+      steps.some(({ toolId }) => {
+        const kind = layerKindOf(toolId);
+        return !!kind && getLayerSpec(kind)?.content === true;
+      }),
   },
   {
     id: 'guides',
@@ -923,6 +929,15 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'select',
     use: 'edit',
+  },
+  {
+    id: 'saved-selections',
+    name: 'Saved selections',
+    description:
+      'Selections kept by name, to select again or add to, take from or cross with what is selected; those the photo’s light makes; two of them mixed.',
+    on: 'photo',
+    group: 'select',
+    use: 'bar',
   },
   // A picture placed on the photo.
   {
@@ -1701,6 +1716,14 @@ const EDITS: readonly Feature[] = [
     on: 'area',
     group: 'area',
     use: 'stage',
+  },
+  {
+    id: 'save-selection',
+    name: 'Save selection',
+    description: 'Keeps what is selected by name, to select it again.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
   },
   {
     id: 'invert-area',

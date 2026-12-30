@@ -431,6 +431,14 @@ function compsOf(kept: unknown): LayerComp[] {
       appearance: byId(item.appearance, (value) =>
         isObject(value) ? value : undefined,
       ),
+      ...(item.whole === true ? { whole: true as const } : {}),
+      ...(isObject(item.names)
+        ? {
+            names: byId(item.names, (value) =>
+              typeof value === 'string' ? value : undefined,
+            ),
+          }
+        : {}),
     };
   });
 }
@@ -462,13 +470,16 @@ function variablesOf(kept: unknown): DocumentVariables {
     values: Object.fromEntries(
       Object.entries(set.values).filter(([id, value]) => {
         const kind = kindOf.get(id);
-        return kind === 'visibility'
-          ? typeof value === 'boolean'
-          : !!kind && typeof value === 'string';
+        return (
+          !!kind &&
+          (typeof value === 'string' ||
+            (kind === 'visibility' && typeof value === 'boolean'))
+        );
       }),
     ),
   }));
-  return { list, sets };
+  const named = typeof kept.named === 'string' && kindOf.has(kept.named);
+  return { list, sets, ...(named ? { named: kept.named as string } : {}) };
 }
 
 /** Saved selections as kept: those that still read, under unique ids. */

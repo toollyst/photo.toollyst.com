@@ -166,14 +166,14 @@ export type DocumentVariable = {
   id: string;
   name: string;
   kind: VariableKind;
-  /** The step or layer (group) id it changes. */
+  /** The step or layer (group) id it changes; empty for a sheet's column that goes to none. */
   layer: string;
 };
 
 /**
  * A data set: a value for each variable, by variable id: shown or not for
- * visibility, words for text, a photo (its id or name) for a picture.
- * Variables it has no value for stay as they are.
+ * visibility (or a sheet's word for it, as it is written), words for text,
+ * a photo (its id or name) for a picture. Variables it has no value for stay as they are.
  */
 export type DataSet = {
   id: string;
@@ -185,6 +185,8 @@ export type DataSet = {
 export type DocumentVariables = {
   list?: DocumentVariable[];
   sets?: DataSet[];
+  /** The variable whose words the sets are called by. */
+  named?: string;
 };
 
 /**
@@ -201,8 +203,12 @@ export type LayerComp = {
   visibility: Record<string, boolean>;
   /** Each step's box (`placement`, a layer's own too), by step id. */
   position: Record<string, Placement>;
-  /** Each step's opacity, blend and layer style values, by step id. */
+  /** Each step's look, by step id: the settings that are not its layer's own (`whole`), or its opacity, blend and layer style alone. */
   appearance: Record<string, Record<string, unknown>>;
+  /** It keeps all of how a layer looks, its colors and settings too: those left out were as the layer starts. One from before didn't. */
+  whole?: true;
+  /** What the layers were called, by step and layer (group) id: to say which is gone. */
+  names?: Record<string, string>;
 };
 
 /** A guide across the canvas, in its pixels. */
