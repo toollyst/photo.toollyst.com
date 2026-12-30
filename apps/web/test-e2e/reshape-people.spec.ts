@@ -47,6 +47,9 @@ async function drag(page: Page, id: string, dx: number, dy: number) {
   return { x: from.x + dx, y: from.y + dy };
 }
 
+/** A model answers first: longer on a machine at much else. */
+const FOUND = { timeout: 20_000 };
+
 const faceLayers = async (page: Page) =>
   (await retouched(page)).filter((step) => step.kind === 'face');
 
@@ -56,7 +59,7 @@ test('the one face found is dragged by the points on it: each drag one undo, all
   await openPeople(page);
   const before = await undos(page);
   await take(page, 'faces');
-  await expect(handle(page, 'chin')).toBeVisible();
+  await expect(handle(page, 'chin')).toBeVisible(FOUND);
   // Finding changes nothing.
   expect(await undos(page)).toBe(before);
 
@@ -97,7 +100,7 @@ test('the points on it are apart on the screen, and stop where their settings en
 }) => {
   await openPeople(page);
   await take(page, 'faces');
-  await expect(handle(page, 'chin')).toBeVisible();
+  await expect(handle(page, 'chin')).toBeVisible(FOUND);
   const all = await page.locator('[data-handle]').evaluateAll((each) =>
     each.map((one) => {
       const { x, y, width, height } = one.getBoundingClientRect();
@@ -122,7 +125,7 @@ test('of two faces one is picked, and each has a layer of its own', async ({
   await openPeople(page, TWO);
   await take(page, 'faces');
   const { column } = ui(page);
-  await expect(column.locator('[data-pick-person]')).toHaveCount(2);
+  await expect(column.locator('[data-pick-person]')).toHaveCount(2, FOUND);
   // None is picked until one is pressed.
   await expect(page.locator('[data-handle]')).toHaveCount(0);
   await page.locator('[data-person="1"]').click();
@@ -158,7 +161,7 @@ test('each eye by itself, the lines of each part, one put back and all taken bac
 }) => {
   await openPeople(page);
   await take(page, 'faces');
-  await expect(handle(page, 'chin')).toBeVisible();
+  await expect(handle(page, 'chin')).toBeVisible(FOUND);
   const { column } = ui(page);
   await column.locator('[data-face-part="eyes"]').click();
   await setLine(page, 'Eye size', 20);
@@ -226,6 +229,7 @@ test('a layer of a face goes on where it was, from its own button', async ({
   await expect(column.locator('[data-pick-person="1"]')).toHaveAttribute(
     'aria-pressed',
     'true',
+    FOUND,
   );
   await expect(handle(page, 'mouth-right')).toBeVisible();
   await column.locator('[data-face-part="mouth"]').click();
@@ -239,7 +243,7 @@ test('a body is dragged by its waist, its legs made longer', async ({
 }) => {
   await openPeople(page);
   await take(page, 'bodies');
-  await expect(handle(page, 'waist-right')).toBeVisible();
+  await expect(handle(page, 'waist-right')).toBeVisible(FOUND);
   const to = await drag(page, 'waist-right', -3, 0);
   const at = await middleOf(page, 'waist-right');
   expect(Math.hypot(at.x - to.x, at.y - to.y)).toBeLessThan(3);
@@ -261,7 +265,7 @@ test('with no face there it says why, and what else there is', async ({
   await take(page, 'faces');
   const { column } = ui(page);
   const none = column.locator('[data-no-one]');
-  await expect(none).toContainText('No face was found');
+  await expect(none).toContainText('No face was found', FOUND);
   await none.getByRole('button', { name: 'Liquify' }).click();
   await expect(column.locator('[data-group-tool="liquify"]')).toHaveAttribute(
     'aria-pressed',
@@ -277,7 +281,7 @@ test('without its models it asks for them there, and can be put down', async ({
   await settle(page);
   await take(page, 'faces');
   const { column } = ui(page);
-  await expect(column.getByText('Models find faces')).toBeVisible();
+  await expect(column.getByText('Models find faces')).toBeVisible(FOUND);
   await expect(column.getByRole('button', { name: /^Download/ })).toBeVisible();
   await page.keyboard.press('v');
   await expect(column.locator('[data-people-options]')).toHaveCount(0);

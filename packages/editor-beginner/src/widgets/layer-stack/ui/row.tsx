@@ -119,7 +119,7 @@ export function Row({
   const picture = PICTURE[size];
   const press = {
     className:
-      'flex min-w-0 flex-1 touch-pan-y items-center gap-2 self-stretch rounded-md ps-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      'flex min-w-0 flex-1 touch-pan-y items-center gap-2 self-stretch rounded-md ps-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:@max-[15rem]/layers:gap-1.5 pointer-coarse:@max-[15rem]/layers:ps-2',
   };
   const inside = (
     <>
@@ -167,7 +167,7 @@ export function Row({
               hidden && 'line-through',
               // Beside an upright tablet's values: the longest name of ours
               // is on one line there.
-              'pointer-coarse:@max-[15rem]/layers:text-2xs pointer-coarse:@max-[15rem]/layers:leading-4',
+              'pointer-coarse:@max-[15rem]/layers:text-2xs pointer-coarse:@max-[15rem]/layers:leading-4 pointer-coarse:@max-[15rem]/layers:tracking-tight',
             )}
           >
             {name}
