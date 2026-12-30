@@ -279,20 +279,10 @@ const DUAL: Record<DualBlend, (a: number, b: number) => number> = {
   'hard-mix': channelBlend('hard-mix'),
 };
 
-/**
- * Where a dual brush's second tip marks the box along the stroke: its own
- * dabs (size a share of the brush's, its spacing, scattering and count),
- * laid over each other at full paint. 0–1 per pixel of the box.
- */
-function dualMarks(
-  stroke: Stroke,
-  box: { x: number; y: number; width: number; height: number },
-  width: number,
-  height: number,
-  seed: number,
-): Float32Array {
+/** The stroke a dual brush's second tip marks: along the same line, by its own size, spacing and scattering. */
+export function secondStroke(stroke: Stroke): Stroke {
   const brush = stroke.brush ?? {};
-  const second: Stroke = {
+  return {
     ...stroke,
     size: Math.max(
       STROKE_SIZE.min,
@@ -307,6 +297,21 @@ function dualMarks(
       smoothing: brush.smoothing,
     },
   };
+}
+
+/**
+ * Where a dual brush's second tip marks the box along the stroke: its own
+ * dabs (size a share of the brush's, its spacing, scattering and count),
+ * laid over each other at full paint. 0–1 per pixel of the box.
+ */
+export function dualMarks(
+  stroke: Stroke,
+  box: { x: number; y: number; width: number; height: number },
+  width: number,
+  height: number,
+  seed: number,
+): Float32Array {
+  const second = secondStroke(stroke);
   const dabs = strokeDabs(second, width, height, seed * 31 + 5);
   const { sampled, cover } = brushCover(second.brush ?? {}, second);
   const out = new Float32Array(box.width * box.height);
@@ -328,54 +333,101 @@ function dualMarks(
   return out;
 }
 
-/** The paint `stroke` lays on a `width` × `height` picture, or null where nothing shows. */
-export function paintedStroke(
+/** A box of the picture, in its pixels. */
+export type Box = { x: number; y: number; width: number; height: number };
+
+/** What of a stroke's dabs is laid and worked over: its brush read once. */
+type Painting = {
+  stroke: Stroke;
+  brush: Brush;
+  sampled: boolean;
+  cover: (dx: number, dy: number, dab: Dab) => number;
+  /** The picture's shorter side. */
+  side: number;
+  texture: ReturnType<typeof brushTexture>;
+  depth: number;
+  mode: TextureMode;
+  /** How deep the texture cuts into each dab, where it cuts into each. */
+  depths: ((index: number) => number) | null;
+};
+
+/** A stroke's brush made ready to lay its dabs on a `width` × `height` picture. */
+export function paintingOf(
   stroke: Stroke,
   width: number,
   height: number,
   seed = 1,
-): Painted | null {
+): Painting {
   const brush = stroke.brush ?? {};
-  const dabs = strokeDabs(stroke, width, height, seed);
-  const { sampled, cover: coverOf } = brushCover(brush, stroke);
-  const box = dabsBox(dabs, width, height, sampled);
-  if (!box) return null;
-  const { x: x0, y: y0 } = box;
-  const x1 = x0 + box.width;
-  const y1 = y0 + box.height;
-  const w = x1 - x0;
-  const h = y1 - y0;
-  const data = new Float32Array(w * h * 4);
-  const dual = brush.dual ? dualMarks(stroke, box, width, height, seed) : null;
-  const meet = DUAL[brush.dualBlend ?? 'multiply'];
   const side = Math.min(width, height);
   const texture = brushTexture(brush, side);
   const depth = (brush.textureDepth ?? 50) / 100;
-  const mode = brush.textureMode ?? 'multiply';
   // Texture Each Tip: each dab cut as it is laid, its depth varied.
-  const eachTip = texture && brush.textureEachTip ? texture : null;
   const tipDepth = seeded(seed * 104_729 + 3);
   const jitter = (brush.textureDepthJitter ?? 0) / 100;
   const least = Math.min(depth, (brush.textureMinDepth ?? 0) / 100);
-  for (const [index, dab] of dabs.entries()) {
-    const deep = eachTip
-      ? Math.max(least, depth * (1 - jitter * tipDepth()))
-      : 0;
+  const depths: number[] = [];
+  return {
+    stroke,
+    brush,
+    ...brushCover(brush, stroke),
+    side,
+    texture,
+    depth,
+    mode: brush.textureMode ?? 'multiply',
+    depths:
+      texture && brush.textureEachTip
+        ? (index) => {
+            while (depths.length <= index)
+              depths.push(Math.max(least, depth * (1 - jitter * tipDepth())));
+            return depths[index];
+          }
+        : null,
+  };
+}
+
+/** The box of `within` a dab may touch. */
+const dabIn = (dab: Dab, within: Box, sampled: boolean) => {
+  const r = dabReach(dab, sampled);
+  return {
+    fromY: Math.max(within.y, Math.floor(dab.y - r)),
+    toY: Math.min(within.y + within.height, Math.ceil(dab.y + r)),
+    fromX: Math.max(within.x, Math.floor(dab.x - r)),
+    toX: Math.min(within.x + within.width, Math.ceil(dab.x + r)),
+  };
+};
+
+/**
+ * Lays dabs `from` up to `to` into a stroke's own paint (premultiplied, 0–1,
+ * over `onto`), nowhere but in `within`. `dual`: a dual brush's second marks
+ * over the same box as the paint.
+ */
+export function layDabs(
+  data: Float32Array,
+  onto: Box,
+  { brush, sampled, cover: coverOf, texture, mode, depths }: Painting,
+  dabs: readonly Dab[],
+  from = 0,
+  to = dabs.length,
+  within = onto,
+  dual: Float32Array | null = null,
+) {
+  const meet = DUAL[brush.dualBlend ?? 'multiply'];
+  for (let index = from; index < to; index++) {
+    const dab = dabs[index];
+    const deep = depths ? depths(index) : 0;
     if (dab.alpha <= 0) continue;
-    const r = dabReach(dab, sampled);
     const [cr, cg, cb] = dab.color.map((c) => c / 255);
-    const fromY = Math.max(y0, Math.floor(dab.y - r));
-    const toY = Math.min(y1, Math.ceil(dab.y + r));
-    const fromX = Math.max(x0, Math.floor(dab.x - r));
-    const toX = Math.min(x1, Math.ceil(dab.x + r));
+    const { fromY, toY, fromX, toX } = dabIn(dab, within, sampled);
     for (let y = fromY; y < toY; y++) {
       for (let x = fromX; x < toX; x++) {
         let cover = coverOf(x + 0.5 - dab.x, y + 0.5 - dab.y, dab);
         if (cover <= 0) continue;
         if (brush.noise) cover = noisy(cover, x, y, index);
-        const at = ((y - y0) * w + x - x0) * 4;
+        const at = ((y - onto.y) * onto.width + x - onto.x) * 4;
         if (dual) cover = meet(cover, dual[at / 4]);
-        if (eachTip) cover = textured(cover, eachTip(x, y), deep, mode);
+        if (depths && texture)
+          cover = textured(cover, texture(x, y), deep, mode);
         if (cover <= 0) continue;
         const a = cover * dab.alpha;
         const keep = 1 - a;
@@ -386,6 +438,22 @@ export function paintedStroke(
       }
     }
   }
+}
+
+/** How far a wet edge looks for where the paint thins out, in pixels. */
+const wetReach = (stroke: Stroke, side: number) =>
+  Math.max(1, (stroke.size / 100) * side * 0.12);
+
+/** How far round a pixel its paint is worked over by what is beside it. */
+export const workedOver = ({ brush, stroke, side }: Painting) =>
+  brush.wetEdges ? Math.ceil(wetReach(stroke, side) * 3) : 0;
+
+/** Works over the dabs laid in a box: the pattern in their place, wet edges, the texture, the most a stroke covers. */
+export function finishPaint(
+  data: Float32Array,
+  { x: x0, y: y0, width: w, height: h }: Box,
+  { stroke, brush, side, texture, depth, mode, depths }: Painting,
+) {
   if (brush.pattern) {
     // Pattern stamp: the paint's shape, the pattern's colors, the pattern
     // fixed to the picture as a pattern fill lays it.
@@ -425,14 +493,13 @@ export function paintedStroke(
     // Paint pools where the stroke thins out: its middle half as strong.
     const alpha = new Float32Array(w * h);
     for (let p = 0; p < alpha.length; p++) alpha[p] = data[p * 4 + 3];
-    const sigma = Math.max(1, (stroke.size / 100) * side * 0.12);
-    boxBlur(alpha, w, h, sigma, 1);
+    boxBlur(alpha, w, h, wetReach(stroke, side), 1);
     for (let p = 0; p < alpha.length; p++) {
       const k = 0.5 + 0.5 * (1 - Math.min(1, alpha[p]));
       for (let c = 0; c < 4; c++) data[p * 4 + c] *= k;
     }
   }
-  if (texture && !eachTip) {
+  if (texture && !depths) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const at = (y * w + x) * 4;
@@ -445,7 +512,26 @@ export function paintedStroke(
   }
   const opacity = (brush.opacity ?? 100) / 100;
   if (opacity < 1) for (let k = 0; k < data.length; k++) data[k] *= opacity;
-  return { x: x0, y: y0, width: w, height: h, data };
+}
+
+/** The paint `stroke` lays on a `width` × `height` picture, or null where nothing shows. */
+export function paintedStroke(
+  stroke: Stroke,
+  width: number,
+  height: number,
+  seed = 1,
+): Painted | null {
+  const painting = paintingOf(stroke, width, height, seed);
+  const dabs = strokeDabs(stroke, width, height, seed);
+  const box = dabsBox(dabs, width, height, painting.sampled);
+  if (!box) return null;
+  const data = new Float32Array(box.width * box.height * 4);
+  const dual = painting.brush.dual
+    ? dualMarks(stroke, box, width, height, seed)
+    : null;
+  layDabs(data, box, painting, dabs, 0, dabs.length, box, dual);
+  finishPaint(data, box, painting);
+  return { ...box, data };
 }
 
 const BLENDS: Record<

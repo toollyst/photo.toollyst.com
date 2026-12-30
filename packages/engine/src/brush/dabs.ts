@@ -63,9 +63,12 @@ function rgbOfHsb(h: number, s: number, v: number): [number, number, number] {
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
+/** How many points each way a line is evened out over. */
+const evenedOver = (smoothing = 0) => Math.round((smoothing / 100) * 6);
+
 /** The line, evened out over `smoothing` (a moving average of up to 6 points each way). */
 function smoothed(points: number[], smoothing: number): number[] {
-  const reach = Math.round((smoothing / 100) * 6);
+  const reach = evenedOver(smoothing);
   const count = points.length / 2;
   if (!reach || count < 3) return points;
   const out = [...points];
@@ -93,6 +96,8 @@ function traced(points: number[], pressure: number[] | undefined) {
   const xs: number[] = [points[0]];
   const ys: number[] = [points[1]];
   const ps: number[] = [pressure?.[0] ?? 1];
+  /** Which of the close points each given one is. */
+  const starts = [0];
   const at = (i: number) => {
     const k = Math.max(0, Math.min(count - 1, i));
     return [points[k * 2], points[k * 2 + 1]];
@@ -122,12 +127,13 @@ function traced(points: number[], pressure: number[] | undefined) {
       ys.push(curve(y0, y1, y2, y3));
       ps.push(p1 + (p2 - p1) * t);
     }
+    starts.push(xs.length - 1);
   }
   const along = [0];
   for (let k = 1; k < xs.length; k++) {
     along.push(along[k - 1] + Math.hypot(xs[k] - xs[k - 1], ys[k] - ys[k - 1]));
   }
-  return { xs, ys, ps, along };
+  return { xs, ys, ps, along, starts };
 }
 
 /** A color made purer (`amount` toward 1) or greyer (toward −1), its brightness kept. */
@@ -139,12 +145,23 @@ function purer(rgb: number[], amount: number): number[] {
 }
 
 /** The dabs `stroke` lays on a `width` × `height` picture; `seed` varies its randomness. */
-export function strokeDabs(
+export const strokeDabs = (
   stroke: Stroke,
   width: number,
   height: number,
   seed = 1,
-): Dab[] {
+): Dab[] => dabsSoFar(stroke, width, height, seed).dabs;
+
+/**
+ * The dabs of a stroke still being drawn: `settled` of them, from its
+ * start, are where they are however it goes on.
+ */
+export function dabsSoFar(
+  stroke: Stroke,
+  width: number,
+  height: number,
+  seed = 1,
+): { dabs: Dab[]; settled: number } {
   const brush: Brush = stroke.brush ?? {};
   const random = seeded(seed * 7919 + 17);
   const side = Math.min(width, height);
@@ -169,7 +186,12 @@ export function strokeDabs(
   const swing = (amount: number | undefined) =>
     amount ? (amount / 100) * (random() * 2 - 1) : 0;
 
+  // A curve between two points bends by the ones on each side of them.
+  const firm =
+    line.along[line.starts[px.length / 2 - 3 - evenedOver(brush.smoothing)]] ??
+    -1;
   const dabs: Dab[] = [];
+  let settled = 0;
   let k = 0;
   let index = 0;
   let distance = 0;
@@ -236,6 +258,7 @@ export function strokeDabs(
       });
     }
     index++;
+    if (distance <= firm) settled = dabs.length;
     if (distance >= total) break;
     // The last dab lands on the line's end.
     distance = Math.min(
@@ -243,5 +266,5 @@ export function strokeDabs(
       distance + Math.max(0.5, spacing * base * scale),
     );
   }
-  return dabs;
+  return { dabs, settled };
 }
