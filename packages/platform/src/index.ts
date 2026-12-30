@@ -14,7 +14,13 @@ export type {
   ClaudeDesktopCheck,
   PairedAgent,
 } from './agent-host';
-export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
+export type {
+  AppCommand,
+  AppMenu,
+  AppMenuItem,
+  AppMenuSection,
+  MenuItemWithKey,
+} from './app-menu';
 export type {
   DocumentFiles,
   DocumentMaker,

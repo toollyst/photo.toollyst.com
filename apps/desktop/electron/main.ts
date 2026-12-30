@@ -13,7 +13,11 @@ import {
   createFolderWriter,
   createMachineInfo,
   createPhotoKeeper,
+  lineKey,
+  type MenuItems,
   menuAccelerators,
+  menuItems,
+  sameLines,
   startReplacing,
   windowKey,
 } from '@photo/platform-desktop/main';
@@ -394,6 +398,48 @@ let menuKeys: ReturnType<typeof menuAccelerators> = {
   forward: 'CommandOrControl+Right',
 };
 
+/** What the editor filled the menus with last: what can be done with the photo. */
+let editorItems: MenuItems = {};
+
+/** The editor's lines of one menu, a line between its groups. */
+const linesOf = (
+  menu: keyof MenuItems,
+  end: 'line' | 'none' = 'line',
+): MenuItemConstructorOptions[] =>
+  (editorItems[menu] ?? []).flatMap((group, at, all) => [
+    ...group.map(
+      ({ id, label, key, enabled }): MenuItemConstructorOptions => ({
+        id: `do:${id}`,
+        label,
+        enabled,
+        ...lineKey(key, process.platform),
+        click: (_, __, { triggeredByAccelerator }) => {
+          showWindow();
+          main?.webContents.send(
+            CHANNELS.menuCommand,
+            `${triggeredByAccelerator ? 'key' : 'do'}:${id}`,
+          );
+        },
+      }),
+    ),
+    ...(end === 'line' || at < all.length - 1
+      ? [{ type: 'separator' } as const]
+      : []),
+  ]);
+
+/** Fills the menus with what the editor says; made again only when a line is another. */
+function fillMenus(sent: unknown, chooseFiles: () => void) {
+  const next = menuItems(sent);
+  const same = sameLines(next, editorItems);
+  editorItems = next;
+  if (!same) return buildMenu(chooseFiles);
+  const menu = Menu.getApplicationMenu();
+  for (const { id, enabled } of Object.values(next).flat(2)) {
+    const line = menu?.getMenuItemById(`do:${id}`);
+    if (line) line.enabled = enabled;
+  }
+}
+
 function buildMenu(chooseFiles: () => void) {
   const showConnections = () =>
     main?.webContents.send(CHANNELS.agents.showConnections);
@@ -447,6 +493,7 @@ function buildMenu(chooseFiles: () => void) {
           click: chooseFiles,
         },
         { type: 'separator' },
+        ...linesOf('file'),
         {
           id: 'export-svg',
           label: 'Export as SVG…',
@@ -462,11 +509,12 @@ function buildMenu(chooseFiles: () => void) {
         { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],
     },
-    // Text editing only: the editor's own keys (⌘Z, ⌘R, ⌘J …) reach the page.
+    // The editor's own keys (⌘Z, ⌘J …) reach the page, which acts on them.
     // Select All is the text's where the keyboard is in some, else the photo's.
     {
       label: 'Edit',
       submenu: [
+        ...linesOf('edit'),
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
@@ -484,9 +532,21 @@ function buildMenu(chooseFiles: () => void) {
           : [{ role: 'selectAll', visible: false } as const]),
       ],
     },
+    ...(['layer', 'select'] as const).flatMap(
+      (menu): MenuItemConstructorOptions[] =>
+        editorItems[menu]?.length
+          ? [
+              {
+                label: menu === 'layer' ? 'Layer' : 'Select',
+                submenu: linesOf(menu, 'none'),
+              },
+            ]
+          : [],
+    ),
     {
       label: 'View',
       submenu: [
+        ...linesOf('view'),
         { role: 'togglefullscreen' },
         // Not in the app people install.
         ...(app.isPackaged
@@ -607,6 +667,9 @@ if (!app.requestSingleInstanceLock()) {
       menuKeys = menuAccelerators(keys, menuKeys);
       buildMenu(chooseFiles);
     });
+    listen(CHANNELS.menuItems, (_, sections: unknown) =>
+      fillMenus(sections, chooseFiles),
+    );
     createWindow();
     void checkForUpdates();
     app.on('activate', () => {

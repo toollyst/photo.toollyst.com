@@ -126,6 +126,7 @@ const bridge: DesktopBridge = {
     };
   },
   setMenuKeys: (keys) => ipcRenderer.send(CHANNELS.menuKeys, keys),
+  setMenuItems: (sections) => ipcRenderer.send(CHANNELS.menuItems, sections),
   onClosing(asker) {
     closingAsker = asker;
     return () => {

@@ -301,6 +301,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     menu: {
       listen: (listener) => bridge().onMenuCommand(listener),
       showKeys: (keys) => bridge().setMenuKeys(keys),
+      showItems: (sections) => bridge().setMenuItems(sections),
     },
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),

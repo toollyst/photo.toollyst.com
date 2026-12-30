@@ -11,7 +11,26 @@ export type AppCommand =
   | 'select-all'
   /** Back and Forward through what the studio showed (Home, photos). */
   | 'back'
-  | 'forward';
+  | 'forward'
+  /** An item the editor put in (`showItems`): picked, or by the key it shows. */
+  | `do:${string}`
+  | `key:${string}`;
+
+/** One line of a menu the editor fills. */
+export type AppMenuItem = {
+  id: string;
+  /** As it is read. */
+  label: string;
+  /** Its binding in the editor's form (`shift+mod+g`); null: none. */
+  key: string | null;
+  enabled: boolean;
+};
+
+/** What the editor puts in one of the app's menus: groups, a line between them. */
+export type AppMenuSection = {
+  menu: 'file' | 'edit' | 'layer' | 'select' | 'view';
+  groups: readonly (readonly AppMenuItem[])[];
+};
 
 /**
  * The app's menu bar (the desktop app's app, File and Help menus): it asks the editor to
@@ -25,6 +44,8 @@ export interface AppMenu {
    * item left out keeps its key.
    */
   showKeys?(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
+  /** Fills the menus with what can be done with the photo now, in place of what was there. */
+  showItems?(sections: readonly AppMenuSection[]): void;
 }
 
 /** The menu's items that have a key. */

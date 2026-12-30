@@ -59,6 +59,8 @@ export const CHANNELS = {
   menuCommand: 'menu:command',
   /** window → main: the menu bar's keys, as the person bound them. */
   menuKeys: 'menu:keys',
+  /** window → main: what the editor's menus hold. */
+  menuItems: 'menu:items',
   closing: {
     /** main → window: the app is about to close the window or quit; may it? */
     ask: 'closing:ask',

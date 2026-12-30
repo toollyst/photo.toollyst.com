@@ -36,6 +36,12 @@ export {
   findClaudeDesktop,
 } from './claude-desktop';
 export { createMachineInfo } from './machine';
+export {
+  lineKey,
+  type MenuItems,
+  menuItems,
+  sameLines,
+} from './menu-items';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 export { createFolderWriter } from './save-folders';
 
