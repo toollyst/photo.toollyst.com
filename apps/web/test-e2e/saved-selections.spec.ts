@@ -46,12 +46,16 @@ test('kept, let go of and selected again; another added, taken and crossed by th
     .getByRole('button', { name: /^More about/ })
     .click();
   await page.getByRole('menuitem', { name: 'Rename' }).click();
+  // The menu gives the keyboard over as it closes.
+  await expect(page.locator('input:focus')).toBeVisible();
   await page.keyboard.type('Left');
   await page.keyboard.press('Enter');
   await selectBand(page, 0.25, 0.5);
   await saved(page)
     .getByRole('button', { name: 'Keep what is selected' })
     .click();
+  // The menu gives the keyboard over as it closes.
+  await expect(page.locator('input:focus')).toBeVisible();
   await page.keyboard.type('Middle');
   await page.keyboard.press('Enter');
   await expect(rows(page)).toHaveCount(2);
@@ -74,6 +78,8 @@ test('kept, let go of and selected again; another added, taken and crossed by th
     .getByRole('combobox', { name: 'The second' })
     .selectOption({ label: 'Middle' });
   await saved(page).getByRole('button', { name: 'Keep it' }).click();
+  // The menu gives the keyboard over as it closes.
+  await expect(page.locator('input:focus')).toBeVisible();
   await page.keyboard.type('Light in the middle');
   await page.keyboard.press('Enter');
   await pick(page, 'Light in the middle').click();

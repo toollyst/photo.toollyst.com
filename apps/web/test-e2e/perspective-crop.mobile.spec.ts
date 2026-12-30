@@ -70,6 +70,12 @@ async function fingerOn(page: Page) {
   };
 }
 
+async function takePerspective(page: Page) {
+  await takePhotoTool(page, 'Crop');
+  await ui(page).column.getByRole('button', { name: 'Tool: Crop' }).tap();
+  await page.getByRole('menuitem', { name: 'Perspective crop' }).tap();
+}
+
 test('the corners go with a finger, what it hides shown large, and every option is in the sheet', async ({
   page,
 }) => {
@@ -86,8 +92,7 @@ test('the corners go with a finger, what it hides shown large, and every option 
     timeout: 15_000,
   });
   const before = await photoBox(page);
-  await takePhotoTool(page, 'Crop');
-  await ui(page).column.getByRole('button', { name: 'Perspective crop' }).tap();
+  await takePerspective(page);
   await expect(stage(page)).toBeVisible();
   await settle(page);
   // Nothing of the photo moves for it.
@@ -149,8 +154,7 @@ test('corners put close together are still pressed one by one', async ({
   await expect(page.locator('[data-slot="toast"]')).toHaveCount(0, {
     timeout: 15_000,
   });
-  await takePhotoTool(page, 'Crop');
-  await ui(page).column.getByRole('button', { name: 'Perspective crop' }).tap();
+  await takePerspective(page);
   await expect(stage(page)).toBeVisible();
   // Without a drag: a corner pressed, then where it goes.
   await corner(page, 0).tap();

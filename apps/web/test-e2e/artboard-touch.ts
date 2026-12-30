@@ -46,8 +46,15 @@ export function artboardsByFinger({ phone }: { phone: boolean }) {
         .getByRole('button', { name: words.crop, exact: true })
         .first()
         .tap();
-      await editor
-        .getByRole('button', { name: words.artboard, exact: true })
+      if (phone) {
+        // More of them than a phone's row holds: a list of them.
+        await editor.getByRole('button', { name: /^(Tool|도구): / }).tap();
+      }
+      await (phone ? page : editor)
+        .getByRole(phone ? 'menuitem' : 'button', {
+          name: words.artboard,
+          exact: true,
+        })
         .tap();
       await check('none');
       await page.locator('[data-artboard-side="right"]').tap();

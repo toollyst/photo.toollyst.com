@@ -29,6 +29,9 @@ const dots = {
   }),
 };
 
+// The photo is found again when its work opens.
+test.use({ diskProfile: true });
+
 async function open(page: Page) {
   await start(page);
   await openFromDisk(page, dots);

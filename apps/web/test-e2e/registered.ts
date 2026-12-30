@@ -147,6 +147,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'crop',
       'perspective-crop',
       'artboard',
+      'slice',
       'white-balance',
       'curve-pick',
       'color-pull',

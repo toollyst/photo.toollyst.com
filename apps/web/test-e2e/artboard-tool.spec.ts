@@ -241,7 +241,7 @@ test('a side is dragged, what is on the page staying; with ⇧ it keeps its shap
   await expect.poll(async () => (await boards(page)).length).toBe(1);
   const handle = async (signs: string, to: XY, keys: string[] = []) => {
     const at = await page
-      .locator(`[data-artboard-handle="${signs}"]`)
+      .locator(`[data-box-handle="artboard ${signs}"]`)
       .boundingBox();
     if (!at) throw new Error('no handle');
     for (const key of keys) await page.keyboard.down(key);
@@ -259,7 +259,7 @@ test('a side is dragged, what is on the page staying; with ⇧ it keeps its shap
   expect(width / height).toBeCloseTo(2, 1);
   // A press beside it lets go of it.
   await press(page, [1000, 700]);
-  await expect(page.locator('[data-artboard-handle]')).toHaveCount(0);
+  await expect(page.locator('[data-box-handle]')).toHaveCount(0);
 });
 
 const feature = (page: Page, id: string) =>

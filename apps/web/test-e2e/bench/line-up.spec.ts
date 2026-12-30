@@ -98,6 +98,8 @@ test('a thousand layers', async ({ page }) => {
     await page.mouse.up();
     await page.keyboard.press('ControlOrMeta+z');
     await settle(page).catch(() => undefined);
+    await page.getByRole('button', { name: 'Values under the list' }).click();
+    await settle(page).catch(() => undefined);
     const started = Date.now();
     await ui(page).column.getByRole('button', { name: 'Align left' }).click();
     await page.evaluate(
@@ -105,6 +107,7 @@ test('a thousand layers', async ({ page }) => {
     );
     console.log(`S-73 ${count} lined up in ${Date.now() - started} ms`);
     await page.keyboard.press('ControlOrMeta+z');
+    await page.getByRole('button', { name: 'Only the list' }).click();
     await settle(page).catch(() => undefined);
   }
 });

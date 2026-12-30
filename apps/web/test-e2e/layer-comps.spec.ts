@@ -157,6 +157,8 @@ test('what of it comes back is chosen, a layer gone is named, and it is made aga
   await menu('Make it as the layers are now', 'menuitem');
   await expect(one).not.toContainText('No longer there');
   await menu('Note', 'menuitem');
+  // The menu gives the keyboard over as it closes.
+  await expect(page.locator('input:focus')).toBeVisible();
   await page.keyboard.type('For the shop');
   await page.keyboard.press('Enter');
   await expect(one).toContainText('For the shop');
