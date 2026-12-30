@@ -25,12 +25,14 @@ export type GraphTable = {
 type Cell = { text: string; quoted: boolean };
 
 /** The separator a sheet's first line uses: tab, then comma, then semicolon. */
-function separatorOf(line: string): string {
+function separatorOf(text: string): string {
   let inQuotes = false;
   const counts: Record<string, number> = { '\t': 0, ',': 0, ';': 0 };
-  for (const char of line) {
+  for (const char of text) {
     if (char === '"') inQuotes = !inQuotes;
-    else if (!inQuotes && char in counts) counts[char] += 1;
+    else if (inQuotes) continue;
+    else if (isBreak(char)) break;
+    else if (char in counts) counts[char] += 1;
   }
   if (counts['\t']) return '\t';
   if (counts[',']) return ',';
@@ -38,32 +40,74 @@ function separatorOf(line: string): string {
   return '\t';
 }
 
-/** One line's cells, with quotes ("a, b", "" for a quote) read as CSV has them. */
-function cellsOf(line: string, separator: string): Cell[] {
-  const cells: Cell[] = [];
-  let text = '';
-  let quoted = false;
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (inQuotes) {
-      if (char === '"' && line[i + 1] === '"') {
-        text += '"';
-        i += 1;
-      } else if (char === '"') inQuotes = false;
-      else text += char;
-    } else if (char === '"' && !text.trim()) {
-      inQuotes = true;
-      quoted = true;
-      text = '';
-    } else if (char === separator) {
-      cells.push({ text: quoted ? text : text.trim(), quoted });
-      text = '';
-      quoted = false;
-    } else text += char;
+const isBreak = (char: string) => char === '\n' || char === '\r';
+
+/** Where the quote opened just before `from` closes its cell; -1 when it doesn't: then it is only a mark. */
+function closing(text: string, from: number, separator: string): number {
+  for (let i = text.indexOf('"', from); i >= 0; i = text.indexOf('"', i + 1)) {
+    if (text[i + 1] === '"') {
+      i += 1;
+      continue;
+    }
+    let after = i + 1;
+    while (text[after] === ' ') after += 1;
+    const next = text[after];
+    const ends = next === undefined || next === separator || isBreak(next);
+    return ends ? i : -1;
   }
-  cells.push({ text: quoted ? text : text.trim(), quoted });
-  return cells;
+  return -1;
+}
+
+/**
+ * A sheet's rows, with quotes ("a, b", "" for a quote) read as CSV has
+ * them: a line break in quotes is in its cell. Empty lines are left out,
+ * and what a file may start with: a byte order mark, and Excel's line that
+ * names the separator.
+ */
+function rowsOf(sheet: string): { rows: Cell[][]; separator: string } {
+  const named = /^\uFEFF?sep=(.)\r?\n/i.exec(sheet);
+  const text = sheet.slice(named?.[0].length ?? 0).replace(/^\uFEFF/, '');
+  const separator = named?.[1] ?? separatorOf(text.replace(/^\s*\n/, ''));
+  const rows: Cell[][] = [];
+  let row: Cell[] = [];
+  let cell = '';
+  let quoted = false;
+  let isEmpty = true;
+  const endCell = () => {
+    row.push({ text: quoted ? cell : cell.trim(), quoted });
+    cell = '';
+    quoted = false;
+  };
+  const endRow = () => {
+    endCell();
+    if (!isEmpty) rows.push(row);
+    row = [];
+    isEmpty = true;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (isBreak(char)) {
+      if (char === '\r' && text[i + 1] === '\n') i += 1;
+      endRow();
+      continue;
+    }
+    if (char.trim()) isEmpty = false;
+    if (char === separator) {
+      endCell();
+      continue;
+    }
+    const end =
+      char === '"' && !cell.trim() ? closing(text, i + 1, separator) : -1;
+    if (end < 0) {
+      cell += char;
+      continue;
+    }
+    quoted = true;
+    cell = text.slice(i + 1, end).replaceAll('""', '"');
+    i = end;
+  }
+  endRow();
+  return { rows, separator };
 }
 
 /**
@@ -91,12 +135,7 @@ function typedDecimals(text: string): number {
  * semicolon separated, quotes read as CSV has them); empty lines left out.
  */
 export function parseTable(text: string): string[][] {
-  const lines = String(text)
-    .split(/\r\n|\r|\n/)
-    .filter((line) => line.trim());
-  if (!lines.length) return [];
-  const separator = separatorOf(lines[0]);
-  return lines.map((line) => cellsOf(line, separator).map((cell) => cell.text));
+  return rowsOf(String(text)).rows.map((row) => row.map((cell) => cell.text));
 }
 
 /**
@@ -105,12 +144,8 @@ export function parseTable(text: string): string[][] {
  * of numbers there are.
  */
 function readSheet(text: string) {
-  const lines = String(text)
-    .split(/\r\n|\r|\n/)
-    .filter((line) => line.trim());
-  if (!lines.length) return null;
-  const separator = separatorOf(lines[0]);
-  const rows = lines.map((line) => cellsOf(line, separator));
+  const { rows, separator } = rowsOf(String(text));
+  if (!rows.length) return null;
   const isNumber = (cell: Cell | undefined) =>
     !!cell && !cell.quoted && cellNumber(cell.text, separator) !== null;
   const isWord = (cell: Cell | undefined) =>

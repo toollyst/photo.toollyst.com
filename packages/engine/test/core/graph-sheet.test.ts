@@ -23,6 +23,42 @@ import {
 const SHEET = ',2025,2026\nQ1,12,15\nQ2,18,21.50';
 const roundTrip = (text: string) => graphSheetText(graphSheetOf(text));
 
+describe('a sheet’s text', () => {
+  it('has line breaks in quoted cells, and quotes that are only marks', () => {
+    const words = '"one\ntwo ""three"""';
+    expect(
+      parseTable(`name,words\r\n"Kim, A",${words}\r\n\r\n24" screen,x\n`),
+    ).toEqual([
+      ['name', 'words'],
+      ['Kim, A', 'one\ntwo "three"'],
+      ['24" screen', 'x'],
+    ]);
+    expect(parseTable('a,b\n"never closed,c\n"d",e')).toEqual([
+      ['a', 'b'],
+      ['"never closed', 'c'],
+      ['d', 'e'],
+    ]);
+  });
+
+  it('starts as files do: with a mark, or a line that names the separator', () => {
+    expect(parseTable('\uFEFFa;b\n1;2')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
+    expect(parseTable('sep=;\na;b,c\n1;2')).toEqual([
+      ['a', 'b,c'],
+      ['1', '2'],
+    ]);
+  });
+
+  it('is read in no time however long', () => {
+    const long = Array.from({ length: 100_000 }, (_, i) => `${i},"a, b",c`);
+    const start = performance.now();
+    expect(parseTable(long.join('\n'))).toHaveLength(100_000);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
 describe('a graph’s data as a sheet', () => {
   it('says the same after it is read and written again', () => {
     for (const text of [
