@@ -547,8 +547,27 @@ html[data-studio-opening] [data-studio='home'] > * {
 /* There a press goes through it to the photo: a corner's handle may be under
    it. Its own buttons are pressed as ever. */
 [data-slot='toast'] {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
   pointer-events: var(--editor-said-press, auto);
   :is(button, a) {
     pointer-events: auto;
+  }
+}
+/* A narrow one has its button under the words, which keep the line to
+   themselves beside the icon and the cross. */
+[data-slot='toast-content'] {
+  @container (width < 22rem) {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    > div {
+      flex-basis: calc(100% - 4.5rem);
+    }
+    > [data-slot='toast-close'] {
+      order: 1;
+    }
+    > [data-slot='toast-action'] {
+      order: 2;
+    }
   }
 }
