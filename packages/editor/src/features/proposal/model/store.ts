@@ -9,6 +9,7 @@ import {
 import { create } from 'zustand';
 import {
   keepEditAssets,
+  type Photo,
   photoDocument,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -83,7 +84,7 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
     const proposal = get().proposals[photoId];
     if (!proposal) return;
     get().discard(photoId);
-    usePhotoStore.getState().edit(photoId, (photo) => {
+    const make = (photo: Photo) => {
       // What it changed, onto the photo as it is: what the person changed
       // meanwhile stays. Only while it still stands.
       const merged = rebaseDraft(
@@ -100,11 +101,14 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
             area: merged.area ?? null,
             ...allKept(merged),
             result: undefined,
-            // Each drafted edit kept the layers on its crops.
-            placed: true,
+            // Each drafted edit kept the layers on its crops, and what is
+            // locked as it was then.
+            placed: true as const,
+            overLocks: true as const,
           }
         : null;
-    });
+    };
+    usePhotoStore.getState().edit(photoId, make, { apart: true });
   },
 
   discard: (photoId) =>

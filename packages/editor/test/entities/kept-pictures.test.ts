@@ -107,7 +107,7 @@ describe('what a selection came to', () => {
     expect(assetsOf('b')).toEqual(['sky-1']);
   });
 
-  it('stays as a layer it looked at is only finished, and goes as that is changed', () => {
+  it('stays as a layer it looked at is finished or changed, and goes as it is asked for again', () => {
     store().addPhotos([photo('d')]);
     const id = store().edit('d', (doc, others) =>
       insertStep(doc, { toolId: 'layer:adjust', index: 0, others }),
@@ -133,6 +133,8 @@ describe('what a selection came to', () => {
       selection: doc.selection,
       result: undefined,
     }));
+    expect(assetsOf('d')).toEqual(['sky-1']);
+    pick('d', 'sky');
     expect(assetsOf('d')).toEqual([]);
     // As it was, what it came to is that again.
     store().undo('d');

@@ -170,3 +170,10 @@ export type PhotoNode =
       frame: Frame;
       input: Frame;
     };
+
+/** Layers whose values are set together: those shown are of `lead`. */
+export type Together = {
+  photoId: string;
+  lead: string;
+  ids: readonly string[];
+};

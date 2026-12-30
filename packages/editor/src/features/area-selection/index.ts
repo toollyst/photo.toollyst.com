@@ -121,6 +121,7 @@ export {
   drawWithViews,
   type HeldMask,
   type MaskOf,
+  selectionKept,
   type Undrawn,
   useSelectionMask,
   useUndrawnOf,

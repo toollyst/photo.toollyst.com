@@ -1,5 +1,6 @@
 import {
   areaAsKept,
+  areaSeen,
   askedOfShort,
   canvasChange,
   coverMaskFlow,
@@ -13,7 +14,7 @@ import {
   picturesNow,
   piecesToDraw,
 } from '@photo/doc';
-import type { Area, AreaShape } from '@photo/engine';
+import { type Area, type AreaShape, sameData } from '@photo/engine';
 
 import {
   letAssetsGo,
@@ -31,8 +32,9 @@ import { asDrawn, maskKey, useHeldMasks, waitForKept } from './masks';
  * What a selection and a mask came to is kept with them once the hand
  * rests, so nothing under them, no crop and no opening again has it found
  * another time: the pictures of what is selected (`doc`'s `area-kept.ts`),
- * and an edge refined on a mask. A crop that comes first is waited for by
- * neither: the selection is drawn as it was before it, and goes with it.
+ * and an edge refined on a mask. A crop, or a change to what it was found
+ * in, that comes first is waited for by neither: the selection is drawn as
+ * it was before that, and goes with it.
  * And once a crop let out shows more than what was found, that is found
  * there as well. All of it is part of the edit that was made, never one of
  * its own; until then, all is drawn from its values: slower, never wrong.
@@ -47,7 +49,7 @@ const SELECTED = 900;
 type Now = {
   timer: ReturnType<typeof setTimeout> | undefined;
   working: boolean;
-  /** The photo before a crop that came while its selection was not drawn yet. */
+  /** The photo before a crop, or a change to what its selection was found in, that came while that was not drawn yet. */
   before: Photo | null;
   /** What was asked for, and isn't again: a step, as it was then, and pieces of a selection, by name. */
   asked: { steps: WeakSet<object>; selected: string };
@@ -232,13 +234,18 @@ function look(photoId: string, rest = RESTED) {
   now.timer = setTimeout(() => void keepWhatRests(photoId), rest);
 }
 
-/** A crop moved a photo whose selection was not drawn yet: it is drawn as it was, first. */
-async function noteCrop(photo: Photo, was: Photo) {
+/** Whether what is selected is found in the same as before. */
+const looksSame = ({ area, ...photo }: Photo, was: Photo) =>
+  !area || sameData(areaSeen(photo, area).at, areaSeen(was, area).at);
+
+/** The photo a selection was found in changed before it was drawn: it is drawn as it was, first. */
+async function noteChange(photo: Photo, was: Photo) {
   const now = nowOf(photo.id);
-  if (now.before || photo.area === was.area || !was.area) return;
+  if (now.before || !photo.area || !was.area) return;
   if (photo.steps === was.steps || !piecesToDraw(was).length) return;
   const how = canvasChange(was, photo, photo.source);
-  if (!how || how === 'lost') return;
+  if (how === 'lost') return;
+  if (photo.area === was.area ? looksSame(photo, was) : !how) return;
   now.before = was;
   waitForKept(photo.id, true);
   if (await canDraw(was)) return look(photo.id, 0);
@@ -255,7 +262,7 @@ export function startKeepingPictures(): () => void {
         for (const photo of Object.values(state.photos)) {
           const was = before.photos[photo.id];
           if (photo === was) continue;
-          if (was) void noteCrop(photo, was);
+          if (was) void noteChange(photo, was);
           look(photo.id, photo.area === was?.area ? RESTED : SELECTED);
         }
         for (const id of photosNow.keys()) {

@@ -22,7 +22,6 @@ import {
   keptOf,
   type LeftEdits,
   moveIntoBoard,
-  picturesStill,
   removeStep,
   replayChange,
   sameArea,
@@ -30,6 +29,7 @@ import {
   samePicture,
   settleOn,
   snapshotAssets,
+  spreadOver,
   stepRefs,
   toggleLock,
   updateStepValues,
@@ -37,6 +37,8 @@ import {
   waitsForModel,
   withEdit,
   withFolds,
+  withinLocks,
+  withLinked,
 } from '@photo/doc';
 import {
   type DocumentReport,
@@ -52,6 +54,7 @@ import {
   releaseImageAsset,
 } from '../../../shared/lib/image';
 import { forgetHand } from '../../../shared/tools';
+import { layerFrame } from '../lib/frame';
 import { share } from '../lib/share';
 import { letGoOfThumb } from '../lib/step-thumb';
 import { forgetAssets, isAssetHeld, keepEditAssets } from './assets';
@@ -59,6 +62,7 @@ import { autoSync, setAutoSync } from './auto-sync';
 import { forgetCameraData } from './camera-data';
 import { type Drag, dragOn } from './drag';
 import { forgetDrawn, noteAdded, noteDrawn } from './first-drawing';
+import { sayKeptBack } from './kept-back';
 import { editedSinceOpen, forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import {
@@ -71,6 +75,7 @@ import {
   pastAssets,
 } from './past';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
+import { togetherOn } from './together';
 import type {
   EditNote,
   HistoryEntry,
@@ -157,6 +162,8 @@ type PhotoActions = {
   edit: <Result>(
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
+    /** An agent's: what it changes goes on no other layer picked, and says nothing here. */
+    options?: { apart?: boolean },
   ) => Result | undefined;
   /**
    * Puts in what was worked out of the photo as it is (what a selection
@@ -627,9 +634,21 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
   const edit = <Result>(
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
+    { apart = false }: { apart?: boolean } = {},
   ): Result | undefined => {
     const photo = get().photos[photoId];
-    return photo ? commit(photoId, make(photo, othersOf(photoId))) : undefined;
+    if (!photo) return undefined;
+    const made = make(photo, othersOf(photoId));
+    if (!made || apart) return commit(photoId, made);
+    const together = togetherOn(photoId);
+    const frame = layerFrame(photo);
+    const linked = withLinked(photo, made, frame);
+    const all = together
+      ? spreadOver(photo, linked, together.lead, together.ids, frame)
+      : linked;
+    const { kept } = withinLocks(photo, all ?? made);
+    if (kept) sayKeptBack(kept);
+    return commit(photoId, all);
   };
 
   const restore = (photoId: string, snapshot: PipelineSnapshot) => {
@@ -649,10 +668,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     // What the same selection came to since goes on being that, on the same crops.
     const drawn =
       photo.drawn && !canvasChange(photo, snapshot, photo.source)
-        ? drawnOf(snapshot, [
-            ...(snapshot.drawn ?? []),
-            ...picturesStill(photo, snapshot),
-          ])
+        ? drawnOf(snapshot, [...(snapshot.drawn ?? []), ...photo.drawn])
         : snapshot.drawn;
     set((state) => ({
       photos: {

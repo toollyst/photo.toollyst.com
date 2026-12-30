@@ -245,6 +245,7 @@ export {
   photoAssets,
   usePhotoStore,
 } from './model/store';
+export { setTogether } from './model/together';
 export type {
   Frame,
   HistoryEntry,

@@ -330,10 +330,21 @@ function leave(watch: Watch) {
 const coming = new Set<string>();
 const comes = (photoId: string) => coming.has(photoId);
 
+const waiting = new Map<string, (() => void)[]>();
+/** Resolves once what a photo has selected is kept, where what it was found in changed before it was: what is done with it is done with that. */
+export const selectionKept = (photoId: string): Promise<void> =>
+  comes(photoId)
+    ? new Promise((go) => {
+        waiting.set(photoId, [...(waiting.get(photoId) ?? []), go]);
+      })
+    : Promise.resolve();
+
 /** The mask of a photo's selection waits for what is kept of it, until told it is there. */
 export function waitForKept(photoId: string, waits: boolean) {
   if (waits) coming.add(photoId);
   else if (coming.delete(photoId)) {
+    for (const go of waiting.get(photoId) ?? []) go();
+    waiting.delete(photoId);
     const watch = watches.get(maskKey(photoId, 'photo'));
     if (watch) look(watch);
   }

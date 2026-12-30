@@ -3,6 +3,7 @@ import {
   artworkBox,
   type GroupTransform,
   inGroup,
+  isHeld,
   MATCH_TOOL,
   placedBox,
   showsThrough,
@@ -272,6 +273,8 @@ export function useStageEdit(
           return (
             !item.through &&
             !!step &&
+            // One whose place is locked stays: the box is of those that go.
+            !isHeld(photo, step, 'place') &&
             // What is on a layer, and on the layers in it.
             wanted.some(({ id, groupId }) =>
               groupId ? inGroup(photo, step, groupId) : id === step.id,

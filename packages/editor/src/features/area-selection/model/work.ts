@@ -32,6 +32,7 @@ import { msg } from '../../../shared/i18n';
 import { modelsHere } from '../../../shared/models';
 import { making, sayNotDone } from '../lib/making';
 import { withThing } from './find';
+import { selectionKept } from './masks';
 import { itemsOf } from './things';
 import { type AimedAt, areaUsesOf } from './uses';
 
@@ -81,6 +82,7 @@ async function doing<R>(
   flow: (doing: Doing) => Promise<Flow<R> | null>,
   made?: (result: R) => void,
 ): Promise<UseOn | null> {
+  await selectionKept(photoId);
   const photo = photoOf(photoId);
   if (!photo?.area) return null;
   let on: UseOn | null = null;

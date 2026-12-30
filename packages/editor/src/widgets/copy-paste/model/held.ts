@@ -23,7 +23,7 @@ import {
   photoPorts,
   usePhotoStore,
 } from '../../../entities/photo';
-import { making } from '../../../features/area-selection';
+import { making, selectionKept } from '../../../features/area-selection';
 import { selectOne, usePicked } from '../../../features/edit-steps';
 import { msg, translate } from '../../../shared/i18n';
 import { clipboard } from '../../../shared/platform';
@@ -192,6 +192,7 @@ export function copyArea(photoId: string): Promise<boolean> {
 
 const areaCopied = (photoId: string): Promise<boolean> =>
   making(msg('Copying what is selected…'), async () => {
+    await selectionKept(photoId);
     const photo = photoOf(photoId);
     if (!photo?.area) return null;
     const flow = await maskedLayerFlow(photo, photoPorts(photoId));
