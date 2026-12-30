@@ -14,6 +14,7 @@ import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { useScreenRatio } from '../../../shared/lib/hooks/use-screen-ratio';
 import { cn } from '../../../shared/lib/utils';
+import { useTools } from '../../../shared/tools';
 import { canGlide, glide, seenAt } from '../lib/glide';
 import { besidePanes } from '../lib/panes';
 import { onPixels, outToPixels } from '../lib/pixels';
@@ -398,6 +399,9 @@ export function ImageStage({
   // Moved on the page with nothing about its size changed: where it is goes
   // for which of the screen's pixels the picture is on.
   useLayoutEffect(() => {
+    // Nothing moves the stage while something on it is dragged: reading
+    // where it is would lay the page out once more at every move.
+    if (useTools.getState().dragging) return;
     const at = stageRef.current?.getBoundingClientRect();
     if (!at || !area || gliding.current) return;
     const { left, top } = at;

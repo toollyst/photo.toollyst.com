@@ -10,6 +10,7 @@ import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
+import { withThumb } from '../lib/step-thumb';
 import { answersKnown, noteAnswers } from './answers';
 import { photosOpened } from './closed-photos';
 import {
@@ -97,6 +98,11 @@ function undrawnIn(
  * changes the store a few times a run, not once a layer.
  */
 const RESULTS_EVERY_MS = 50;
+/**
+ * While a value is dragged: the stage needs the run's last picture, which
+ * goes in as it comes, and what is below it can wait for the hand.
+ */
+const DRAGGED_RESULTS_EVERY_MS = 400;
 
 type Pending = {
   /** The run's document: what they are the pictures of. */
@@ -120,7 +126,7 @@ function flushResults(photoId: string) {
   const steps = Object.fromEntries(
     Object.entries(waiting.steps).map(([id, { thumb, ...result }]) => [
       id,
-      { ...result, thumbUrl: URL.createObjectURL(thumb) },
+      withThumb(result, thumb),
     ]),
   );
   usePhotoStore
@@ -138,7 +144,12 @@ function dropResults(photoId: string) {
   pending.delete(photoId);
 }
 
-function waitingFor(photoId: string, of: Photo, then: () => void): Pending {
+function waitingFor(
+  photoId: string,
+  of: Photo,
+  every: number,
+  then: () => void,
+): Pending {
   let waiting = pending.get(photoId);
   if (!waiting) {
     waiting = {
@@ -146,7 +157,7 @@ function waitingFor(photoId: string, of: Photo, then: () => void): Pending {
       steps: {},
       previews: new Set(),
       then,
-      timer: setTimeout(() => flushResults(photoId), RESULTS_EVERY_MS),
+      timer: setTimeout(() => flushResults(photoId), every),
     };
     pending.set(photoId, waiting);
   }
@@ -363,7 +374,14 @@ async function run(photoId: string) {
             report.stepId,
             (report.failed ?? []).map(({ stepId }) => stepId),
           );
-          const waiting = waitingFor(photoId, photo, noteDrawn);
+          const waiting = waitingFor(
+            photoId,
+            photo,
+            settle > 0 ? DRAGGED_RESULTS_EVERY_MS : RESULTS_EVERY_MS,
+            noteDrawn,
+          );
+          // The one the stage shows doesn't wait with those below it.
+          const seen = settle > 0 && report.stepId === last;
           if (store().results[photoId]?.previews?.[report.stepId]) {
             waiting.previews.add(report.stepId);
           }
@@ -382,6 +400,7 @@ async function run(photoId: string) {
           ) {
             // The store has it already: only what it is of may be another.
             if (!queued) noteStepsMadeFrom(photoId, photo, [report.stepId]);
+            if (seen) flushResults(photoId);
             return;
           }
           waiting.steps[report.stepId] = {
@@ -392,6 +411,7 @@ async function run(photoId: string) {
             summary,
             chain: report.chain,
           };
+          if (seen) flushResults(photoId);
         },
         onUndrawn: (failed) => {
           if (current()) {

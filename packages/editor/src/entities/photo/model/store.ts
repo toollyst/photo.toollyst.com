@@ -53,6 +53,7 @@ import {
 } from '../../../shared/lib/image';
 import { forgetHand } from '../../../shared/tools';
 import { share } from '../lib/share';
+import { letGoOfThumb } from '../lib/step-thumb';
 import { forgetAssets, isAssetHeld, keepEditAssets } from './assets';
 import { autoSync, setAutoSync } from './auto-sync';
 import { forgetCameraData } from './camera-data';
@@ -384,7 +385,7 @@ export function photoAssets(state: PhotoState, photoId: string): Set<string> {
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   if (!results) return;
   for (const [stepId, result] of Object.entries(results.steps)) {
-    if (!keep?.has(stepId)) letGoOfUrl(result.thumbUrl);
+    if (!keep?.has(stepId)) letGoOfThumb(result);
   }
   if (keep) return;
   if (results.output) releaseImageAsset(results.output);
@@ -1094,7 +1095,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         const previous = results.steps[stepId];
-        if (previous) letGoOfUrl(previous.thumbUrl);
+        if (previous) letGoOfThumb(previous);
         return {
           results: {
             ...state.results,
@@ -1112,7 +1113,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         for (const stepId of Object.keys(steps)) {
           const previous = results.steps[stepId];
-          if (previous) letGoOfUrl(previous.thumbUrl);
+          if (previous) letGoOfThumb(previous);
         }
         let previews = results.previews;
         if (previews && donePreviews.some((id) => previews?.[id])) {

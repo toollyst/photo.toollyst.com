@@ -34,7 +34,9 @@ export function inputAt(
         key: step.id,
         width: preview.width,
         height: preview.height,
-        thumbUrl: result?.thumbUrl ?? inputAt(photo, results, i).thumbUrl,
+        get thumbUrl() {
+          return (result ?? inputAt(photo, results, i)).thumbUrl;
+        },
         version: `${soFarName(preview.chain, preview.soFar)}:preview`,
         preview: true,
       };
@@ -44,7 +46,9 @@ export function inputAt(
         key: step.id,
         width: result.width,
         height: result.height,
-        thumbUrl: result.thumbUrl,
+        get thumbUrl() {
+          return result.thumbUrl;
+        },
         version: result.chain,
       };
     }
@@ -91,14 +95,14 @@ export function rowThumbs(
 ) => string {
   // `reaching[i]`: the thumbnail of `inputAt(photo, results, i)`, which
   // is the closest step before with a result (its preview or not).
-  const reaching: string[] = [photo.source.thumbUrl];
+  const reaching: { thumbUrl: string }[] = [photo.source];
   photo.steps.forEach((step, i) => {
-    reaching.push(results?.steps[step.id]?.thumbUrl ?? reaching[i]);
+    reaching.push(results?.steps[step.id] ?? reaching[i]);
   });
   return (row) =>
     row.kind === 'group'
-      ? reaching[row.end + 1]
-      : (results?.steps[row.step.id]?.thumbUrl ?? reaching[row.index]);
+      ? reaching[row.end + 1].thumbUrl
+      : (results?.steps[row.step.id] ?? reaching[row.index]).thumbUrl;
 }
 
 export function outputOf(
