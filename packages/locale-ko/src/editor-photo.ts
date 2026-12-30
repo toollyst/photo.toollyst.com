@@ -721,4 +721,14 @@ export const editorPhoto: Messages = {
   'Keep this color': '이 색을 견본으로',
   'Picked lately': '최근 색',
   'Change the swatches': '견본 고치기',
+  'It is not a library file.': '라이브러리 파일이 아닙니다.',
+  'The photo is not open.': '사진이 열려 있지 않습니다.',
+  'There is nothing on it to keep.': '둘 것이 없습니다.',
+  'It is drawn from another layer. Keep that one with it, or make it pixels first.':
+    '다른 레이어를 보고 그려집니다. 그 레이어도 함께 두거나, 먼저 픽셀로 만드세요.',
+  '1 item came into the library': '라이브러리에 1개가 들어왔습니다',
+  '{count} items came into the library':
+    '라이브러리에 {count}개가 들어왔습니다',
+  'The library has all of it already': '라이브러리에 이미 모두 있습니다',
+  'Add has them, under Library.': '추가의 라이브러리에 있습니다.',
 };

@@ -10,6 +10,7 @@ import { ADD_DRAG_TYPE, type AddItem } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
 import { removeShape } from '../../../shared/model/own-shapes';
 import { TilePicture } from '../../../shared/ui/tile-picture';
+import { KeptLook, KeptMenu } from './kept';
 
 /** A text's own words in its font, at a tile's size. */
 function FontLook({ font }: { font: NonNullable<AddItem['font']> }) {
@@ -65,7 +66,9 @@ export function Tile({
       className={cn('size-6 text-foreground', reason && 'size-5 opacity-50')}
     />
   ) : null;
-  const { own } = item;
+  const { own, kept } = item;
+  // A name someone gave is whole, however long.
+  const given = own?.name ?? kept?.name;
   const tile = (
     <button
       type="button"
@@ -93,8 +96,7 @@ export function Tile({
       onClick={onAdd}
       className={cn(
         'relative flex min-w-0 flex-col items-center rounded-xl bg-accent/50 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        // A name someone gave is whole, however long.
-        own ? 'min-h-[92px] w-full' : 'h-[92px]',
+        given !== undefined ? 'min-h-[92px] w-full' : 'h-[92px]',
         reason ? 'cursor-default' : 'hover:bg-accent hover:text-foreground',
         option?.selected && 'bg-accent text-foreground ring-2 ring-ring',
       )}
@@ -119,7 +121,9 @@ export function Tile({
         </>
       ) : (
         <>
-          {item.preview ? (
+          {kept ? (
+            <KeptLook entry={kept} />
+          ) : item.preview ? (
             <TilePicture
               id={item.id}
               pictures={pictures}
@@ -131,9 +135,9 @@ export function Tile({
               {icon}
             </span>
           )}
-          {own ? (
+          {given !== undefined ? (
             <span className="px-1.5 py-1.5 text-center text-xs leading-4 [overflow-wrap:anywhere]">
-              {own.name}
+              {given}
             </span>
           ) : (
             <span className="text-xs leading-7 whitespace-nowrap">
@@ -144,6 +148,7 @@ export function Tile({
       )}
     </button>
   );
+  if (kept && !option) return <KeptMenu entry={kept}>{tile}</KeptMenu>;
   if (!own || option) return tile;
   return (
     <div className="group relative min-w-0">

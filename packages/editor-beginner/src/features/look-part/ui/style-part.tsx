@@ -22,8 +22,9 @@ import {
 import { selectedIn } from '../../../shared/lib/selected-in';
 import { openView } from '../../../shared/model/opened-view';
 import { BarChip } from '../../../shared/ui/glass';
+import { KeepOwn } from '../../../shared/ui/keep-own';
 import { NameField } from '../../../shared/ui/name-field';
-import { ownPaints, Round } from './round';
+import { ownPaints, Round } from '../../../shared/ui/round';
 
 /**
  * Looks kept by name, to put on other layers: what follows one changes as
@@ -107,6 +108,7 @@ export function StylePart({ photo, step }: { photo: Photo; step: Step }) {
                 {t('Make it like this layer')}
               </BarChip>
             ) : null}
+            <KeepOwn photo={photo} kind="graphicStyles" own={followed.id} />
             <BarChip
               onClick={() =>
                 edit(photo.id, (now) => unlinkGraphicStyle(now, [step.id]))

@@ -26,6 +26,7 @@ import { useRef, useState } from 'react';
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
 import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
 import { BarChip } from '../../../shared/ui/glass';
+import { KeepOwn } from '../../../shared/ui/keep-own';
 import { NameField } from '../../../shared/ui/name-field';
 import { ColorGuide } from './color-guide';
 
@@ -126,6 +127,7 @@ function SwatchesScreen({ photo }: { photo: Photo }) {
             >
               {t('What it is on follows it')}
             </BarChip>
+            <KeepOwn photo={photo} kind="swatches" own={now.id} />
             <BarChip
               onClick={() => {
                 setPicked(null);

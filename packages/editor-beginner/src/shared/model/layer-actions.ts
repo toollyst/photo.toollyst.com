@@ -25,6 +25,7 @@ import {
   runLayerAction,
   translate,
   usePhotoStore,
+  useSharedLibrary,
 } from '@photo/editor';
 import {
   ArrowDownIcon,
@@ -36,6 +37,8 @@ import {
   FlipVertical2Icon,
   GroupIcon,
   ImageDownIcon,
+  LibraryBigIcon,
+  LibraryIcon,
   LockIcon,
   LockOpenIcon,
   MergeIcon,
@@ -47,6 +50,7 @@ import {
 } from 'lucide-react';
 
 import { nameLayerInList } from './layer-list';
+import { keepInLibrary } from './library';
 import { isShapely, keepShape } from './own-shapes';
 import { makeAssets } from './slice-picks';
 
@@ -86,6 +90,41 @@ const flip = (photo: Photo, ids: string[], axis: FlipAxis) =>
 
 const holdsSeveral = (node: LayerNode | undefined) =>
   !!node?.group?.board && !node.thing;
+
+/** Layers kept in the library: one that came from there, also over the one it is of. */
+function libraryCommands(
+  photo: Photo,
+  ids: string[],
+  first: { name?: string } | undefined,
+): LayerCommand[] {
+  const name = first?.name || translate('Layer');
+  const from =
+    ids.length === 1 ? photo.groups[listedAs(photo, ids[0])]?.from : undefined;
+  const isThere = useSharedLibrary
+    .getState()
+    .entries?.some(({ id }) => id === from?.id);
+  return [
+    ...(from && isThere
+      ? [
+          {
+            id: 'library-update',
+            label: msg('Update the one in the library'),
+            icon: LibraryBigIcon,
+            run: () => void keepInLibrary(photo, ids, name, from.id),
+          },
+        ]
+      : []),
+    {
+      id: 'library-keep',
+      label:
+        from && isThere
+          ? msg('Keep as another in the library')
+          : msg('Keep in the library'),
+      icon: LibraryIcon,
+      run: () => void keepInLibrary(photo, ids, name),
+    },
+  ];
+}
 
 /** What can be done with layers `ids` of a photo, in groups. */
 export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
@@ -187,6 +226,7 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
             },
           ]
         : []),
+      ...libraryCommands(photo, ids, layers[0]),
       {
         id: 'asset',
         label: msg('Make a file of its own'),

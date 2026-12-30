@@ -266,7 +266,7 @@ export const FEATURE_STATE = {
 
   'color-settings': 'screen',
 
-  libraries: 'S-84',
+  libraries: 'screen',
 
   mockup: 'N-05',
 

@@ -30,6 +30,7 @@ import {
   useLargeSheetOf,
 } from '../../../features/graph-part';
 import { ImageSizeDialog } from '../../../features/image-size';
+import { LibraryNews } from '../../../features/library-news';
 import { PatternBar } from '../../../features/patterns';
 import {
   PrintBar,
@@ -314,6 +315,7 @@ export function BeginnerEditor({
                 <CompareBar photo={photo} />
                 <PrintBar photo={photo} />
                 <PatternBar photo={photo} />
+                <LibraryNews photo={photo} />
               </div>
               {phone ? (
                 <>

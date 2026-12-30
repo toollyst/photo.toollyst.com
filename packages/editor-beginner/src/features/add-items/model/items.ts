@@ -3,6 +3,7 @@ import {
   type CustomShapePreset,
   DENOISE_TOOL,
   LENS_TOOL,
+  type LibraryEntry,
   MATCH_TOOL,
   ownStep,
   WIDE_ANGLE_TOOL,
@@ -22,6 +23,7 @@ import {
   translate,
   usePhotoStore,
   usePicked,
+  useSharedLibrary,
 } from '@photo/editor';
 import {
   type FormValues,
@@ -73,6 +75,7 @@ import { pickLutFor } from '../../../shared/model/lut-pick';
 import { useOwnShapes } from '../../../shared/model/own-shapes';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
+import { LIBRARY_ID, libraryItems } from './library-items';
 import { addOver, addOverEdit, addOwn, lutTarget } from './over';
 import { addOwnPicture } from './own-picture';
 import {
@@ -126,6 +129,8 @@ export type AddItem = {
   previewOn?: (photoId: string) => Promise<Preview>;
   /** The shape of the person's own it is. */
   own?: CustomShapePreset;
+  /** What of the library it is. */
+  kept?: LibraryEntry;
   /** Opens a screen of its own: there are no values to show for it yet. */
   screen?: boolean;
   /**
@@ -877,6 +882,12 @@ export function itemById(id: string): AddItem | undefined {
       (each) => `${SHAPE_ID}${each.id}` === id,
     );
     return shape && ownShapeItem(shape);
+  }
+  if (id.startsWith(LIBRARY_ID)) {
+    const entries = useSharedLibrary.getState().entries ?? [];
+    return libraryItems(
+      entries.filter((each) => `${LIBRARY_ID}${each.id}` === id),
+    )[0];
   }
   const kind = id.split(':')[1];
   return (

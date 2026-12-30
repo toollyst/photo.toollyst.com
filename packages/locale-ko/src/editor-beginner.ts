@@ -2378,4 +2378,41 @@ export const editorBeginner: Messages = {
     '사진에서 끌면 분할 영역이 됩니다. 저마다 파일 하나로 저장되고, 나란히 붙이면 다시 사진이 됩니다.',
   'Slices on the photo': '사진 위의 분할 영역',
   'Make a file of its own': '에셋으로 만들기',
+  Library: '라이브러리',
+  'Text style': '글자 스타일',
+  'Select what to put it on first': '입힐 것을 먼저 고르세요',
+  '{name} can’t go on what is selected':
+    '고른 것에는 {name} 항목을 입힐 수 없습니다',
+  '{name} is among the photo’s colors':
+    '사진의 색에 {name} 항목이 들어갔습니다',
+  'Couldn’t update it from the library': '라이브러리를 따라가지 못했습니다',
+  'Changed in the library': '라이브러리에서 바뀐 것',
+  '{name} changed in the library.': '라이브러리의 {name} 항목이 바뀌었습니다.',
+  '{count} things changed in the library.':
+    '라이브러리에서 {count}개가 바뀌었습니다.',
+  'What you changed here is undone by updating.':
+    '따라가면 여기서 고친 것은 없어집니다.',
+  'See it': '보기',
+  'Use the new one': '새것으로',
+  'Leave as it is': '그대로 두기',
+  'Keep in the library': '라이브러리에 두기',
+  'Update the one in the library': '라이브러리의 것도 고치기',
+  'Keep as another in the library': '라이브러리에 따로 두기',
+  '{name} is in the library': '{name} 항목을 라이브러리에 두었습니다',
+  'Add has it on every photo, under Library.':
+    '어느 사진에서나 추가의 라이브러리에 있습니다.',
+  'Couldn’t keep it in the library': '라이브러리에 두지 못했습니다',
+  'Couldn’t change the library': '라이브러리를 고치지 못했습니다',
+  '{name} is gone from the library': '{name} 항목을 라이브러리에서 뺐습니다',
+  'Photos that have it keep it.': '이미 쓴 사진에는 그대로 있습니다.',
+  'Couldn’t save the library': '라이브러리를 저장하지 못했습니다',
+  'In the library': '라이브러리에 있음',
+  Aa: '가나',
+  'More of {name}': '{name} 더 보기',
+  'Take out of the library': '라이브러리에서 빼기',
+  'Logos, colors and styles you keep are here on every photo. A layer’s menu has Keep in the library.':
+    '둔 로고, 색, 스타일이 어느 사진에서나 여기에 있습니다. 레이어의 메뉴에 “라이브러리에 두기”가 있습니다.',
+  'Open a library file…': '라이브러리 파일 열기…',
+  'Save it as a file…': '파일로 저장…',
+  'Library file': '라이브러리 파일',
 };

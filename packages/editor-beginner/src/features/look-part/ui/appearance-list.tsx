@@ -22,10 +22,10 @@ import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
 import { gradientCss } from '../../../shared/ui/gradient-bar';
 import { OrderList } from '../../../shared/ui/order-list';
+import { ownPaints, Round } from '../../../shared/ui/round';
 import { RowHead } from '../../../shared/ui/row-head';
 import { said, type Unit } from '../model/unit';
 import { EntryValues } from './entry-values';
-import { ownPaints, Round } from './round';
 
 /**
  * What a layer is painted with besides its own fill and outline, drawn in

@@ -35,8 +35,8 @@ import {
   SwatchBookIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-
 import { layerPx, pickedOf } from '../../../shared/model/letters';
+import { keepOwnInLibrary } from '../../../shared/model/library';
 import {
   focusTyping,
   type Typing,
@@ -256,6 +256,20 @@ export function Styles({
                   className="whitespace-nowrap pointer-coarse:h-11"
                 >
                   {t('Rename the style')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    void keepOwnInLibrary(
+                      photo.id,
+                      kind === 'character'
+                        ? 'characterStyles'
+                        : 'paragraphStyles',
+                      style.id,
+                    )
+                  }
+                  className="whitespace-nowrap pointer-coarse:h-11"
+                >
+                  {t('Keep in the library')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"

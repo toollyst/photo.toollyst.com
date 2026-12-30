@@ -36,6 +36,7 @@ import {
   type AddItem,
   addItem,
   findItems,
+  libraryItems,
   moveIn,
   ownShapeItems,
   recentItems,
@@ -43,13 +44,16 @@ import {
 import type { TilePictures } from '../../../shared/lib/tile-picture';
 import { isOnArea } from '../../../shared/model/area-work';
 import { useBeginner } from '../../../shared/model/beginner';
+import { useLibraryEntries } from '../../../shared/model/library';
 import { readOwnShapes, useOwnShapes } from '../../../shared/model/own-shapes';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
+import { LibraryFoot } from './kept';
 import { OnWhat } from './on-what';
 import { Tile } from './tile';
 
 const RECENT = 'recent';
+const LIBRARY = 'library';
 
 /** The sheet's own rows over the tiles on a phone, their gaps and its edges. */
 const PHONE_ROWS = 240;
@@ -119,17 +123,20 @@ export function AddPanel({
 
   const alone = usePhotoStore((s) => !s.tabs.some((id) => id !== photoId));
 
+  const entries = useLibraryEntries();
+  const library = useMemo(() => libraryItems(entries), [entries]);
   const tabs = [
     ...(recent.length
       ? [{ id: RECENT, name: msg('Recent'), items: recent }]
       : []),
     ...ADD_TABS,
+    { id: LIBRARY, name: msg('Library'), items: library },
   ];
-  const library = usePhotoStore((s) => s.photos[photoId]?.library);
+  const ofPhoto = usePhotoStore((s) => s.photos[photoId]?.library);
   const kept = useOwnShapes((s) => s.shapes);
   const ownShapes = useMemo(
-    () => ownShapeItems(kept, library),
-    [kept, library],
+    () => ownShapeItems(kept, ofPhoto),
+    [kept, ofPhoto],
   );
   // Read again as the sheet opens.
   useEffect(() => {
@@ -138,7 +145,7 @@ export function AddPanel({
   const finding = typed.trim() !== '';
   const shown = tabs.find((each) => each.id === tab);
   const items = finding
-    ? findItems([...ADD_ITEMS, ...ownShapes], typed, t)
+    ? findItems([...ADD_ITEMS, ...ownShapes, ...library], typed, t)
     : tab === 'shapes'
       ? [...(shown?.items ?? []), ...ownShapes]
       : (shown?.items ?? []);
@@ -392,6 +399,7 @@ export function AddPanel({
                       </section>
                     ))
                   : tilesFor(items)}
+                {tab === LIBRARY ? <LibraryFoot empty={!items.length} /> : null}
               </TabsContent>
             )}
           </div>

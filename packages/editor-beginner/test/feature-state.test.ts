@@ -146,6 +146,7 @@ describe('which features the editor offers', () => {
       'record-measurements',
       'slices',
       'color-settings',
+      'libraries',
     ]);
   });
 

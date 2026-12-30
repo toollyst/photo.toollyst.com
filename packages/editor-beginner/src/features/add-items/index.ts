@@ -11,5 +11,6 @@ export {
   ownShapeItems,
   recentItems,
 } from './model/items';
+export { libraryItems } from './model/library-items';
 export { recentIds } from './model/recent';
 export { findItems, moveIn } from './model/search';

@@ -361,4 +361,6 @@ export const history: Messages = {
   'Measurement scale': '실제 길이 정하기',
   'Move count': '개수 표시 옮기기',
   'Count places': '떨어진 곳 세기',
+  'Update from library': '라이브러리 따라가기',
+  'Keep in the library': '라이브러리에 두기',
 };
