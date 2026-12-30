@@ -3,8 +3,6 @@
 import {
   cn,
   FeedbackButton,
-  isTypingTarget,
-  keyCommand,
   openNewCanvas,
   openPhotosFromPicker,
   PHOTO_KEYS,
@@ -84,26 +82,6 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   const keyOf = useKeyLabels();
   // In state, not a ref: the grid measures itself against it once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-
-  // Open a photo and New canvas (⌘O, ⌘N by default), while Home shows.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      // A key bound without ⌘ or ⌥ is the words' while typing.
-      const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
-      if (plain && isTypingTarget(event.target)) return;
-      const id = keyCommand(event);
-      if (id === PHOTO_KEYS.open.id) {
-        event.preventDefault();
-        void openPhotosFromPicker();
-      } else if (id === PHOTO_KEYS.newCanvas.id) {
-        event.preventDefault();
-        openNewCanvas();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   // Photos looked at large are over all of it.
   const isLooking = useLook((s) => s.set !== null);

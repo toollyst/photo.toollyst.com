@@ -52,6 +52,7 @@ import { MergeDialog } from '../../../widgets/merge-photos';
 import { PasteDialog, PlayDialog } from '../../../widgets/put-on-photos';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
+import { useOpeningKeys } from '../lib/opening-keys';
 import { startStudioPaths } from '../model/navigation';
 
 /** A swatch file's swatches on the photo shown; how many came in. */
@@ -109,6 +110,7 @@ export function StudioShell({
   useEffect(() => startKeymap(), []);
   usePastePhotos();
   useUndoRedoShortcuts();
+  useOpeningKeys();
   // Back and Forward by their keys, outside text fields (the desktop app).
   useHistoryKeys();
   // LUTs dropped, pasted or opened: on the photo shown, or among those kept.
