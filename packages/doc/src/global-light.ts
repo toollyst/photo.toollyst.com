@@ -5,7 +5,7 @@
 // kept in its layout, and each settle sets the linked values to it. Changing
 // a linked angle on one layer moves the light, so all of them follow.
 
-import { GLOBAL_LIGHT, GLOBAL_LIGHT_VALUES } from '@photo/engine';
+import { GLOBAL_LIGHT, GLOBAL_LIGHT_VALUES, type PropSet } from '@photo/engine';
 
 import type { DocumentLayout, PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
@@ -49,8 +49,45 @@ export function lightOf(kept: unknown): Pick<DocumentLayout, 'light'> {
   return same(light, GLOBAL_LIGHT) ? {} : { light };
 }
 
-const linked = (step: Step) =>
-  SWITCHES.some(([on]) => step.values[on] === true);
+type Values = Readonly<Record<string, unknown>>;
+
+const setsOf = (values: Values): readonly PropSet[] =>
+  Array.isArray(values.styleMore) ? values.styleMore : [];
+
+/** All that can use the light on a step: its own effects, and each more of one, with the switch of it and where its light is. */
+const usersOf = (step: Step) => [
+  ...SWITCHES.map(([on, keys]) => ({
+    on,
+    keys,
+    values: step.values as Values,
+  })),
+  ...setsOf(step.values).flatMap(({ of, values }) =>
+    SWITCHES.filter(([on]) => on === `${of}Global`).map(([on, keys]) => ({
+      on,
+      keys,
+      values: values as Values,
+    })),
+  ),
+];
+
+/** Whether an effect of a step uses the document's light. */
+export const usesGlobalLight = (step: Step) =>
+  usersOf(step).some(({ on, values }) => values[on] === true);
+
+/** Values with the light in each effect of theirs that uses it; the same when it is. */
+function lit<V extends Values>(values: V, light: GlobalLight, of?: string): V {
+  let next = values;
+  for (const [on, keys] of SWITCHES) {
+    if (next[on] !== true || (of && on !== `${of}Global`)) continue;
+    for (const part of PARTS) {
+      const key = keys[part];
+      if (key && next[key] !== light[part]) {
+        next = { ...next, [key]: light[part] };
+      }
+    }
+  }
+  return next;
+}
 
 /**
  * The light an edit leaves: the layout's when the edit set it, else that
@@ -61,17 +98,22 @@ function lightAfter(before: PhotoDocument, after: PhotoDocument): GlobalLight {
   const was = globalLightOf(before);
   const set = globalLightOf(after);
   if (!same(set, was)) return set;
-  const prior = new Map(before.steps.map((step) => [step.id, step]));
+  const steps = new Map(before.steps.map((step) => [step.id, step]));
   for (const step of after.steps) {
-    const old = prior.get(step.id);
+    const old = steps.get(step.id);
     if (!old || old === step) continue;
-    for (const [on, keys] of SWITCHES) {
-      if (step.values[on] !== true || old.values[on] !== true) continue;
+    const earlier = usersOf(old);
+    // As many as before: one more, or in another order, moves no light.
+    const users = usersOf(step);
+    if (users.length !== earlier.length) continue;
+    for (const [i, { on, keys, values }] of users.entries()) {
+      const { on: before, values: prior } = earlier[i];
+      if (before !== on || values[on] !== true || prior[on] !== true) continue;
       let light = was;
       for (const part of PARTS) {
         const key = keys[part];
-        const value = key ? step.values[key] : undefined;
-        if (key && typeof value === 'number' && value !== old.values[key]) {
+        const value = key ? values[key] : undefined;
+        if (key && typeof value === 'number' && value !== prior[key]) {
           light = { ...light, [part]: value };
         }
       }
@@ -92,18 +134,17 @@ export function withGlobalLight(
 ): PhotoDocument {
   const light = lightAfter(before, after);
   const kept = globalLightOf(after);
-  if (same(light, kept) && !after.steps.some(linked)) return after;
+  if (same(light, kept) && !after.steps.some(usesGlobalLight)) return after;
   let changed = false;
   const steps = after.steps.map((step) => {
-    let values = step.values;
-    for (const [on, keys] of SWITCHES) {
-      if (values[on] !== true) continue;
-      for (const part of PARTS) {
-        const key = keys[part];
-        if (key && values[key] !== light[part]) {
-          values = { ...values, [key]: light[part] };
-        }
-      }
+    let values = lit(step.values, light);
+    const sets = setsOf(values);
+    const more = sets.map((each) => {
+      const next = lit(each.values, light, each.of);
+      return next === each.values ? each : { ...each, values: next };
+    });
+    if (more.some((each, k) => each !== sets[k])) {
+      values = { ...values, styleMore: more };
     }
     if (values === step.values) return step;
     changed = true;

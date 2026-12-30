@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  documentText,
   groupSpan,
   groupSteps,
   keepIndex,
@@ -12,6 +13,7 @@ import {
   ownStepOf,
   type PhotoDocument,
   type Step,
+  savedDocument,
   zoneSpans,
 } from '../src';
 
@@ -145,4 +147,16 @@ describe('what is kept of a document that is shown', () => {
     keepIndex(apart);
     expect(read(apart)).toEqual(before);
   });
+});
+
+it('is the same in its file, each step put into words once', () => {
+  const photo = made(5);
+  const saved = savedDocument({ ...photo, layout: { ppi: 300 } });
+  const [first, ...rest] = photo.steps;
+  const other = { ...saved, steps: [...rest, { ...first, enabled: false }] };
+  for (const each of [saved, other, { ...saved, steps: [] }]) {
+    expect(JSON.parse(documentText(each))).toEqual(
+      JSON.parse(JSON.stringify(each)),
+    );
+  }
 });

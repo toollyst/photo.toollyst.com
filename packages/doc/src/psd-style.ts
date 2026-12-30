@@ -9,17 +9,20 @@ import {
   FULL_RANGE,
   GLOBAL_LIGHT,
   type GlowStyle,
+  type GradientStyle,
   givenProps,
   isFullRange,
   type LayerStyle,
   type NoiseGradient,
+  type OverlayStyle,
   type ShadowStyle,
   type Size,
   STYLE_PROPS,
+  type StrokeStyle,
   styleValues,
 } from '@photo/engine';
 
-type GradientOverlayKind = NonNullable<LayerStyle['gradientOverlay']>['style'];
+type GradientOverlayKind = GradientStyle['style'];
 
 import type { GlobalLight } from './global-light';
 import {
@@ -88,6 +91,9 @@ const rangeFromPsd = (range: number | undefined) => {
 const satinContour = (contour: string) =>
   contour === 'linear' ? {} : { contour };
 
+/** Whether an effect's eye is open, as a file says it. */
+const eye = ({ hidden }: { hidden?: boolean }) => ({ enabled: !hidden });
+
 /** A preset contour as a file's: its name and its curve, 0–255. */
 function contourToPsd(name: string): PsdContour {
   const known = CONTOURS.find((each) => each === name) ?? 'linear';
@@ -122,19 +128,29 @@ const gradientStops = (gradient: {
 /** Pixels of the file per % of its shorter side. */
 const unitOf = (file: Size) => Math.min(file.width, file.height) / 100;
 
-const on = <T extends { enabled?: boolean }>(effect: T | undefined) =>
-  effect && effect.enabled !== false ? effect : undefined;
+type PsdEffect = { enabled?: boolean; present?: boolean };
 
-/** The first of a kind that is on; more than one said. */
-function first<T extends { enabled?: boolean }>(
+/**
+ * An effect that is in the file: on, or put there and hidden by its eye. One
+ * that only says how it would be isn't there.
+ */
+const on = <T extends PsdEffect>(effect: T | undefined) =>
+  effect && (effect.enabled !== false || effect.present === true)
+    ? effect
+    : undefined;
+
+/** What says that a file's effect is hidden, when it is. */
+const hiding = ({ enabled }: PsdEffect) =>
+  enabled === false ? { hidden: true } : {};
+
+/** All of a kind that are there, the upper first, as a style's. */
+function every<T extends PsdEffect, S extends object>(
   effects: T[] | undefined,
-  skip: (phrase: string) => void,
-): T | undefined {
-  const shown = (effects ?? []).filter((effect) => effect.enabled !== false);
-  if (shown.length > 1) {
-    skip('more than one shadow, stroke or color overlay of a kind');
-  }
-  return shown[0];
+  read: (effect: T) => S,
+): (S & { hidden?: boolean })[] {
+  return (effects ?? []).flatMap((effect) =>
+    on(effect) ? [{ ...read(effect), ...hiding(effect) }] : [],
+  );
 }
 
 /**
@@ -148,7 +164,7 @@ export function styleFromPsd(
   skip: (phrase: string) => void,
   light: GlobalLight = GLOBAL_LIGHT,
 ): FormValues | null {
-  if (!effects || effects.disabled) return null;
+  if (!effects) return null;
   const length = (units: PsdUnits | undefined) =>
     ((units?.value ?? 0) * (effects.scale ?? 1)) / unitOf(file);
   const color = (value: Parameters<typeof colorFromPsd>[0], fallback: string) =>
@@ -184,26 +200,26 @@ export function styleFromPsd(
   });
 
   const style: LayerStyle = {};
-  const dropShadow = first(effects.dropShadow, skip);
-  if (dropShadow) {
-    style.dropShadow = {
-      ...shadowOf(dropShadow),
-      knockout: dropShadow.layerConceals !== false,
-    };
-  }
-  const innerShadow = first(effects.innerShadow, skip);
-  if (innerShadow) style.innerShadow = shadowOf(innerShadow);
+  const dropShadow = every(effects.dropShadow, (shadow) => ({
+    ...shadowOf(shadow),
+    knockout: shadow.layerConceals !== false,
+  }));
+  if (dropShadow.length) style.dropShadow = dropShadow;
+  const innerShadow = every(effects.innerShadow, shadowOf);
+  if (innerShadow.length) style.innerShadow = innerShadow;
   const outerGlow = on(effects.outerGlow);
-  if (outerGlow) style.outerGlow = glowOf(outerGlow);
+  if (outerGlow) {
+    style.outerGlow = { ...glowOf(outerGlow), ...hiding(outerGlow) };
+  }
   const innerGlow = on(effects.innerGlow);
   if (innerGlow) {
     style.innerGlow = {
       ...glowOf(innerGlow),
+      ...hiding(innerGlow),
       source: innerGlow.source === 'center' ? 'center' : 'edge',
     };
   }
-  const stroke = first(effects.stroke, skip);
-  if (stroke) {
+  const stroke = every(effects.stroke, (stroke): StrokeStyle => {
     if (stroke.fillType === 'pattern') skip('pattern strokes (as a color)');
     if (stroke.fillType === 'gradient' && stroke.gradient?.type === 'noise') {
       skip('noise gradient strokes (as a color)');
@@ -217,7 +233,7 @@ export function styleFromPsd(
       at: Math.max(0, Math.min(1, stop.location)),
       color: color(stop.color, '#000000'),
     }));
-    style.stroke = {
+    return {
       color: color(stroke.color, '#000000'),
       opacity: Math.round((stroke.opacity ?? 1) * 100),
       width: length(stroke.size),
@@ -239,58 +255,63 @@ export function styleFromPsd(
         },
       }),
     };
-  }
-  const fill = first(effects.solidFill, skip);
-  if (fill) {
+  });
+  if (stroke.length) style.stroke = stroke;
+  const colorOverlay = every(effects.solidFill, (fill): OverlayStyle => {
     const blend = canvasBlendFromPsd(fill.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
-    style.colorOverlay = {
+    return {
       color: color(fill.color, '#ff0000'),
       opacity: Math.round((fill.opacity ?? 1) * 100),
       blend: blend ?? 'source-over',
     };
-  }
-  const gradient = first(effects.gradientOverlay, skip);
-  if (gradient) {
-    const blend = canvasBlendFromPsd(gradient.blendMode);
-    if (!blend) skip('blend modes of layer styles (as Normal)');
-    const file = gradient.gradient;
-    const noise = file?.type === 'noise' ? noiseGradientFromPsd(file) : null;
-    if (
-      file?.type === 'solid' &&
-      (file.opacityStops ?? []).some((stop) => stop.opacity < 1)
-    ) {
-      skip('see-through gradient overlays (solid)');
-    }
-    const ends = file ? gradientStops(file) : [];
-    const stops = ends.map((stop) => ({
-      at: Math.max(0, Math.min(1, stop.location)),
-      color: color(stop.color, '#000000'),
-    }));
-    style.gradientOverlay = {
-      from: stops[0]?.color ?? '#000000',
-      to: stops.at(-1)?.color ?? '#ffffff',
-      ...(stops.length > 2 && {
-        stops: [
-          { at: 0, color: stops[0].color },
-          ...stops,
-          { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
-        ],
-      }),
-      ...(noise && { noise }),
-      style: gradientKind(gradient.type),
-      angle: gradient.angle ?? 90,
-      scale: gradient.scale ?? 100,
-      reverse: gradient.reverse === true,
-      opacity: Math.round((gradient.opacity ?? 1) * 100),
-      blend: blend ?? 'source-over',
-    };
-  }
+  });
+  if (colorOverlay.length) style.colorOverlay = colorOverlay;
+  const gradientOverlay = every(
+    effects.gradientOverlay,
+    (gradient): GradientStyle => {
+      const blend = canvasBlendFromPsd(gradient.blendMode);
+      if (!blend) skip('blend modes of layer styles (as Normal)');
+      const file = gradient.gradient;
+      const noise = file?.type === 'noise' ? noiseGradientFromPsd(file) : null;
+      if (
+        file?.type === 'solid' &&
+        (file.opacityStops ?? []).some((stop) => stop.opacity < 1)
+      ) {
+        skip('see-through gradient overlays (solid)');
+      }
+      const ends = file ? gradientStops(file) : [];
+      const stops = ends.map((stop) => ({
+        at: Math.max(0, Math.min(1, stop.location)),
+        color: color(stop.color, '#000000'),
+      }));
+      return {
+        from: stops[0]?.color ?? '#000000',
+        to: stops.at(-1)?.color ?? '#ffffff',
+        ...(stops.length > 2 && {
+          stops: [
+            { at: 0, color: stops[0].color },
+            ...stops,
+            { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
+          ],
+        }),
+        ...(noise && { noise }),
+        style: gradientKind(gradient.type),
+        angle: gradient.angle ?? 90,
+        scale: gradient.scale ?? 100,
+        reverse: gradient.reverse === true,
+        opacity: Math.round((gradient.opacity ?? 1) * 100),
+        blend: blend ?? 'source-over',
+      };
+    },
+  );
+  if (gradientOverlay.length) style.gradientOverlay = gradientOverlay;
   const satin = on(effects.satin);
   if (satin) {
     const blend = canvasBlendFromPsd(satin.blendMode);
     if (!blend) skip('blend modes of layer styles (as Normal)');
     style.satin = {
+      ...hiding(satin),
       color: color(satin.color, '#000000'),
       opacity: Math.round((satin.opacity ?? 0.5) * 100),
       blend: blend ?? 'multiply',
@@ -313,6 +334,7 @@ export function styleFromPsd(
       skip('stroke embosses (as an inner bevel)');
     }
     style.bevel = {
+      ...hiding(bevel),
       kind: kinds[bevel.style ?? 'inner bevel'] ?? 'inner',
       technique: bevel.technique?.startsWith('chisel') ? 'chisel' : 'smooth',
       depth: bevel.strength ?? 100,
@@ -335,6 +357,7 @@ export function styleFromPsd(
   }
   if (on(effects.patternOverlay)) skip('pattern overlays');
   if (!Object.keys(style).length) return null;
+  if (effects.disabled) style.hidden = true;
   // In range, as a form would keep them.
   return givenProps(STYLE_PROPS, styleValues(style)) as FormValues;
 }
@@ -463,11 +486,8 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     jitter: (each.jitter ?? 0) / 100,
   });
   const { dropShadow, innerShadow, outerGlow, innerGlow, stroke } = style;
-  const { gradientOverlay, satin, bevel } = style;
-  const overlay = style.colorOverlay;
-  const gradientOf = (
-    each: NonNullable<typeof gradientOverlay>,
-  ): PsdGradientOverlay => ({
+  const { colorOverlay, gradientOverlay, satin, bevel } = style;
+  const gradientOf = (each: GradientStyle): PsdGradientOverlay => ({
     present: true,
     showInDialog: true,
     enabled: true,
@@ -511,10 +531,17 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     shadowOpacity: each.shadowOpacity / 100,
   });
   return {
-    ...(gradientOverlay && { gradientOverlay: [gradientOf(gradientOverlay)] }),
+    ...(style.hidden && { disabled: true }),
+    ...(gradientOverlay && {
+      gradientOverlay: gradientOverlay.map((each) => ({
+        ...gradientOf(each),
+        ...eye(each),
+      })),
+    }),
     ...(satin && {
       satin: {
         ...shown(satin.opacity, satin.color),
+        ...eye(satin),
         blendMode: blendToPsd(satin.blend),
         angle: satin.angle,
         distance: px(satin.distance),
@@ -523,49 +550,58 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
         contour: contourToPsd(satin.contour ?? 'linear'),
       },
     }),
-    ...(bevel && { bevel: bevelOf(bevel) }),
+    ...(bevel && { bevel: { ...bevelOf(bevel), ...eye(bevel) } }),
     ...(dropShadow && {
-      dropShadow: [
-        { ...shadow(dropShadow), layerConceals: dropShadow.knockout !== false },
-      ],
+      dropShadow: dropShadow.map((each) => ({
+        ...shadow(each),
+        ...eye(each),
+        layerConceals: each.knockout !== false,
+      })),
     }),
-    ...(innerShadow && { innerShadow: [shadow(innerShadow)] }),
-    ...(outerGlow && { outerGlow: glow(outerGlow) }),
+    ...(innerShadow && {
+      innerShadow: innerShadow.map((each) => ({
+        ...shadow(each),
+        ...eye(each),
+      })),
+    }),
+    ...(outerGlow && { outerGlow: { ...glow(outerGlow), ...eye(outerGlow) } }),
     ...(innerGlow && {
-      innerGlow: { ...glow(innerGlow), source: innerGlow.source ?? 'edge' },
+      innerGlow: {
+        ...glow(innerGlow),
+        ...eye(innerGlow),
+        source: innerGlow.source ?? 'edge',
+      },
     }),
     ...(stroke && {
-      stroke: [
-        {
-          ...shown(stroke.opacity, stroke.color),
-          blendMode: blendToPsd(stroke.blend),
-          size: px(stroke.width),
-          position: stroke.position,
-          ...(stroke.gradient
-            ? {
-                fillType: 'gradient' as const,
-                gradient: {
-                  ...(stroke.gradient.stops
-                    ? colorsToPsd(stroke.gradient.stops)
-                    : twoColors(stroke.gradient.from, stroke.gradient.to)),
-                  style: stroke.gradient.style,
-                  angle: stroke.gradient.angle,
-                  scale: 100,
-                  reverse: false,
-                  align: true,
-                },
-              }
-            : { fillType: 'color' as const }),
-        },
-      ],
+      stroke: stroke.map((each) => ({
+        ...shown(each.opacity, each.color),
+        ...eye(each),
+        blendMode: blendToPsd(each.blend),
+        size: px(each.width),
+        position: each.position,
+        ...(each.gradient
+          ? {
+              fillType: 'gradient' as const,
+              gradient: {
+                ...(each.gradient.stops
+                  ? colorsToPsd(each.gradient.stops)
+                  : twoColors(each.gradient.from, each.gradient.to)),
+                style: each.gradient.style,
+                angle: each.gradient.angle,
+                scale: 100,
+                reverse: false,
+                align: true,
+              },
+            }
+          : { fillType: 'color' as const }),
+      })),
     }),
-    ...(overlay && {
-      solidFill: [
-        {
-          ...shown(overlay.opacity, overlay.color),
-          blendMode: blendToPsd(overlay.blend),
-        },
-      ],
+    ...(colorOverlay && {
+      solidFill: colorOverlay.map((each) => ({
+        ...shown(each.opacity, each.color),
+        ...eye(each),
+        blendMode: blendToPsd(each.blend),
+      })),
     }),
   };
 }

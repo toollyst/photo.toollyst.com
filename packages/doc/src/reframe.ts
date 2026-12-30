@@ -24,10 +24,12 @@ import {
   multiplyAffine,
   type NumberProp,
   normalizeAreaShape,
+  normalizeProps,
   type PathData,
   type PathXY,
   type Placement,
   type PropSchema,
+  type PropSet,
   type PropSpec,
   parseAspect,
   pixelRect,
@@ -329,6 +331,22 @@ export function reframeValue(
       return spec.of
         ? scaleAppearance(value, lengthScale(how, spec.of))
         : value;
+    case 'sets':
+      return (value as PropSet[]).map((item) => {
+        const schema = spec.of[item.of]?.props;
+        if (!schema) return item;
+        const all = {
+          ...normalizeProps(schema, item.values),
+          [item.of]: true,
+        };
+        const moved = { ...item.values };
+        for (const [key, prop] of Object.entries(schema)) {
+          if (prop.visible && !prop.visible(all)) continue;
+          const next = reframeValue(prop, all[key], how, all);
+          if (next !== all[key]) moved[key] = next;
+        }
+        return { ...item, values: moved };
+      });
     case 'effects':
       // Live effects' lengths are % of the shorter side.
       return scaleEffects(value, lengthScale(how, 'short'));

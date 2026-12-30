@@ -1,4 +1,4 @@
-import { blendIfOf, layerStyle, STYLE_PROPS } from '@photo/engine';
+import { blendIfOf, layerStyle, listedStyle, STYLE_PROPS } from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
@@ -95,25 +95,29 @@ describe('styleFromPsd', () => {
     );
     expect(said).toEqual([]);
     expect(layerStyle(values ?? {})).toEqual({
-      dropShadow: {
-        color: '#0a141e',
-        opacity: 50,
-        angle: 90,
-        distance: 2,
-        size: 3,
-        spread: 25,
-        blend: 'multiply',
-        contour: 'linear',
-        knockout: true,
-      },
-      stroke: {
-        color: '#ffffff',
-        opacity: 100,
-        width: 1.5,
-        position: 'inside',
-        blend: 'source-over',
-      },
-      colorOverlay: { color: '#0000ff', opacity: 100, blend: 'screen' },
+      dropShadow: [
+        {
+          color: '#0a141e',
+          opacity: 50,
+          angle: 90,
+          distance: 2,
+          size: 3,
+          spread: 25,
+          blend: 'multiply',
+          contour: 'linear',
+          knockout: true,
+        },
+      ],
+      stroke: [
+        {
+          color: '#ffffff',
+          opacity: 100,
+          width: 1.5,
+          position: 'inside',
+          blend: 'source-over',
+        },
+      ],
+      colorOverlay: [{ color: '#0000ff', opacity: 100, blend: 'screen' }],
     });
     // Every effect it does not turn on is off, so nothing is left over.
     expect(values).toMatchObject({ styleGlow: false, styleInnerGlow: false });
@@ -153,7 +157,9 @@ describe('styleFromPsd', () => {
       );
       expect(said).toEqual([]);
       const style = layerStyle(values ?? {});
-      expect(style?.gradientOverlay).toMatchObject({ style: type, angle: 30 });
+      expect(style?.gradientOverlay).toMatchObject([
+        { style: type, angle: 30 },
+      ]);
       expect(style && styleToPsd(style, FILE)?.gradientOverlay?.[0]?.type).toBe(
         type,
       );
@@ -162,12 +168,9 @@ describe('styleFromPsd', () => {
 
   it('is nothing when no effect is on, and says what it leaves out', () => {
     expect(styleFromPsd(undefined, FILE, () => {})).toBeNull();
+    // One the file only says how it would be isn't there.
     expect(
-      styleFromPsd(
-        { disabled: true, dropShadow: [{ enabled: true }] },
-        FILE,
-        () => {},
-      ),
+      styleFromPsd({ dropShadow: [{ enabled: false }] }, FILE, () => {}),
     ).toBeNull();
     const said: string[] = [];
     const values = styleFromPsd(
@@ -190,7 +193,6 @@ describe('styleFromPsd', () => {
       (phrase) => said.push(phrase),
     );
     expect(said).toEqual([
-      'more than one shadow, stroke or color overlay of a kind',
       'blend modes of layer styles (as Normal)',
       'contours of their own (as Linear)',
       'pattern strokes (as a color)',
@@ -591,9 +593,11 @@ describe('Noise, glow technique and range and the satin contour in Photoshop fil
 
 describe('A gradient overlay of many colors, or noise, in Photoshop files', () => {
   const roundTrip = (values: Record<string, unknown>) => {
-    const style = layerStyle({ styleGradient: true, ...values });
-    if (!style) throw new Error('no style');
-    const effects = styleToPsd(style, FILE);
+    const style = layerStyle({ styleGradient: true, ...values }) ?? {};
+    const effects = styleToPsd(
+      listedStyle({ styleGradient: true, ...values }),
+      FILE,
+    );
     const bytes = writePsdUint8Array({
       ...FILE,
       children: [{ ...square(), effects } as never],
@@ -606,7 +610,13 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
     const back = styleFromPsd(read.children?.[0]?.effects, FILE, (phrase) =>
       said.push(phrase),
     );
-    return { style, effects, back: layerStyle(back ?? {}), said };
+    return {
+      style,
+      effects,
+      back: layerStyle(back ?? {}),
+      listed: listedStyle(back ?? {}),
+      said,
+    };
   };
 
   it('keeps every color, at its place 0–1 along the file’s gradient', () => {
@@ -615,7 +625,7 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
       styleGradientStops: [{ at: 40, color: '#00ff00' }],
       styleGradientTo: '#0000ff',
     });
-    expect(style.gradientOverlay?.stops).toHaveLength(3);
+    expect(style.gradientOverlay?.[0].stops).toHaveLength(3);
     const file = effects.gradientOverlay?.[0]?.gradient;
     expect(file?.colorStops?.map((stop) => stop.location)).toEqual([0, 0.4, 1]);
     expect(said).toEqual([]);
@@ -631,9 +641,37 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
       styleStrokeGradientStops: [{ at: 25, color: '#00ff00' }],
       styleStrokeGradientTo: '#0000ff',
     });
-    expect(style.stroke?.gradient?.stops).toHaveLength(3);
+    expect(style.stroke?.[0].gradient?.stops).toHaveLength(3);
     expect(said).toEqual([]);
     expect(back).toEqual(style);
+  });
+
+  it('keeps several of an effect in their order, the hidden ones hidden', () => {
+    const { effects, listed, said } = roundTrip({
+      styleGradient: false,
+      styleStroke: true,
+      styleStrokeWidth: 1,
+      styleShadow: true,
+      styleShadowHidden: true,
+      styleHidden: true,
+      styleMore: [
+        { of: 'styleStroke', values: { styleStrokeWidth: 3 } },
+        {
+          of: 'styleStroke',
+          values: { styleStrokeWidth: 6, styleStrokeHidden: true },
+        },
+        { of: 'styleShadow', values: { styleShadowDistance: 4 } },
+        { of: 'styleOverlay', values: { styleOverlayColor: '#00ff00' } },
+      ],
+    });
+    expect(effects.disabled).toBe(true);
+    expect(said).toEqual([]);
+    expect(listed).toMatchObject({
+      hidden: true,
+      stroke: [{ width: 1 }, { width: 3 }, { width: 6, hidden: true }],
+      dropShadow: [{ hidden: true }, { distance: 4 }],
+      colorOverlay: [{ color: '#00ff00' }],
+    });
   });
 
   it('keeps a noise gradient’s ranges and variation', () => {
@@ -646,7 +684,7 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
       styleGradientRestrict: true,
       styleGradientSeed: 42,
     });
-    expect(style.gradientOverlay?.noise).toMatchObject({
+    expect(style.gradientOverlay?.[0].noise).toMatchObject({
       roughness: 80,
       model: 'hsb',
       low: [0, 30, 0],

@@ -3,7 +3,6 @@ import {
   type FormValues,
   FULL_PLACEMENT,
   GLOBAL_LIGHT,
-  GLOBAL_LIGHT_VALUES,
   GOOGLE_FONTS,
   hasItalics,
   lutFileBytes,
@@ -22,7 +21,7 @@ import { maskValues } from './area';
 import { BITMAP_TOOL, bitmapStep } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { type Edit, toolStep } from './edit';
-import type { GlobalLight } from './global-light';
+import { type GlobalLight, usesGlobalLight } from './global-light';
 import { placePath, turnedPlacement } from './place';
 import {
   blendFromPsd,
@@ -884,9 +883,7 @@ export function psdLayers(
     steps.push(...made.steps);
     layerIds.push(made.groupId);
   }
-  const lit = steps.some((step) =>
-    Object.keys(GLOBAL_LIGHT_VALUES).some((on) => step.values[on] === true),
-  );
+  const lit = steps.some((step) => usesGlobalLight(step));
   return {
     steps,
     groups,

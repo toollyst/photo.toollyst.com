@@ -3,8 +3,11 @@ import {
   getLayerSpec,
   layerKindOf,
   layerSchema,
+  normalizeProps,
+  type PropSet,
   type PropSpec,
   resolveEntry,
+  type SetsProp,
   storedEntry,
 } from '@photo/engine';
 
@@ -36,6 +39,7 @@ export type ColorKept = { color: string; swatch: string | null };
 type Change = (place: ColorPlace) => ColorKept | null;
 
 type Item = Record<string, unknown>;
+type Links = Readonly<Record<string, string>>;
 
 const isItem = (value: unknown): value is Item =>
   typeof value === 'object' && value !== null;
@@ -77,15 +81,75 @@ function inList(
   return next.some((item, i) => item !== value[i]) ? next : value;
 }
 
+/** A color that is a setting by itself: what it is now, and its swatch among `links`; null as it was. */
+function inSetting(
+  place: ColorPlace,
+  links: Links,
+  key: string,
+  change: Change,
+): { color: string; links: Links } | null {
+  const kept = change(place);
+  if (!kept) return null;
+  if (kept.swatch === place.swatch) return { color: kept.color, links };
+  const { [key]: _gone, ...rest } = links;
+  return {
+    color: kept.color,
+    links: kept.swatch ? { ...rest, [key]: kept.swatch } : rest,
+  };
+}
+
+/** One of a list of things with settings of their own, its colors asked about as a layer's are. */
+function inSet(
+  spec: SetsProp,
+  item: Item,
+  index: number,
+  under: string,
+  used: boolean,
+  change: Change,
+): Item {
+  const { of, values, links: kept = {} } = item as PropSet;
+  const props = spec.of[of]?.props;
+  if (!props) return item;
+  const all: Item = { ...normalizeProps(props, values), [of]: true };
+  const next: Item = {};
+  let links: Links = kept;
+  for (const [key, prop] of Object.entries(props)) {
+    const at = `${under}.${index}.${key}`;
+    const shown = used && prop.visible?.(all) !== false;
+    if (prop.type !== 'color') {
+      const made = inValue(prop, all[key], at, shown, change);
+      if (made !== all[key]) next[key] = made;
+      continue;
+    }
+    const color = all[key] as string;
+    const swatch = links[key] ?? null;
+    const made = inSetting(
+      { at, color, swatch, used: shown },
+      links,
+      key,
+      change,
+    );
+    if (made && made.color !== color) next[key] = made.color;
+    if (made) links = made.links;
+  }
+  if (!Object.keys(next).length && links === kept) return item;
+  const { links: _old, ...rest } = item;
+  return {
+    ...rest,
+    values: { ...values, ...next },
+    ...(Object.keys(links).length ? { links } : {}),
+  };
+}
+
 /** The colors in a value that isn't one itself. */
 function inValue(
-  type: PropSpec['type'],
+  spec: PropSpec | { type: 'stops' },
   value: unknown,
   key: string,
   used: boolean,
   change: Change,
 ): unknown {
-  switch (type) {
+  switch (spec.type) {
     case 'stops':
     case 'colorPoints':
     case 'runs':
@@ -105,7 +169,7 @@ function inValue(
         next = inItem(next, 'color', 'swatch', at, shown, change);
         next = inItem(next, 'end', 'endSwatch', `${at}.end`, graded, change);
         const stops = inValue(
-          'stops',
+          { type: 'stops' },
           entry.stops,
           `${at}.stops`,
           graded,
@@ -116,6 +180,10 @@ function inValue(
         const made = resolveEntry(next);
         return made ? storedEntry(made) : stored;
       });
+    case 'sets':
+      return inList(value, (item, i) =>
+        inSet(spec, item, i, key, used, change),
+      );
     case 'colorMesh': {
       if (!isItem(value)) return value;
       const mesh = value as ColorMesh;
@@ -158,18 +226,21 @@ export function mapColors(step: Step, change: Change): Step {
     const used = prop.visible?.(full) !== false;
     const value = full[key];
     if (prop.type !== 'color') {
-      const next = inValue(prop.type, value, key, used, change);
+      const next = inValue(prop, value, key, used, change);
       if (next !== value) values[key] = next;
       continue;
     }
     if (typeof value !== 'string') continue;
     const swatch = links[key] ?? null;
-    const kept = change({ at: key, color: value, swatch, used });
+    const kept = inSetting(
+      { at: key, color: value, swatch, used },
+      links,
+      key,
+      change,
+    );
     if (!kept) continue;
     if (kept.color !== value) values[key] = kept.color;
-    if (kept.swatch === swatch) continue;
-    const { [key]: _gone, ...rest } = links;
-    links = kept.swatch ? { ...rest, [key]: kept.swatch } : rest;
+    links = kept.links;
   }
   if (!Object.keys(values).length && links === linked) return step;
   const next: Step = { ...step, values: { ...step.values, ...values } };

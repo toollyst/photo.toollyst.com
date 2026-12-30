@@ -55,15 +55,35 @@ export const DOCUMENT_VERSION = 11;
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
 
-/** The document as it is kept: a copy, with this version. */
+/** The document as it is kept, with this version: its own steps, never changed in place. */
 export const savedDocument = (document: PhotoDocument): SavedDocument => ({
   version: DOCUMENT_VERSION,
-  steps: structuredClone(document.steps),
-  groups: structuredClone(document.groups),
-  selection: structuredClone(document.selection),
-  ...(document.area ? { area: structuredClone(document.area) } : {}),
-  ...structuredClone(keptOf(document)),
+  steps: document.steps,
+  groups: document.groups,
+  selection: document.selection,
+  ...(document.area ? { area: document.area } : {}),
+  ...keptOf(document),
 });
+
+const texts = new WeakMap<Step, string>();
+
+const textOf = (step: Step): string => {
+  const known = texts.get(step);
+  if (known !== undefined) return known;
+  const text = JSON.stringify(step);
+  texts.set(step, text);
+  return text;
+};
+
+/**
+ * A document as its file has it (JSON). It is written after every edit,
+ * thousands of layers and all, on the screen's own thread: a step is put
+ * into words once, for as long as it is that step.
+ */
+export function documentText({ steps, ...rest }: SavedDocument): string {
+  const others = JSON.stringify(rest).slice(1);
+  return `{"steps":[${steps.map(textOf).join(',')}],${others}`;
+}
 
 const PARAGRAPH = new Set<string>(PARAGRAPH_KEYS);
 const CHARACTER = new Set<string>(CHARACTER_KEYS);

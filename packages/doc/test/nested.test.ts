@@ -278,10 +278,12 @@ describe('layers in layers', () => {
     expect((own?.start ?? 0) > (span?.end ?? 0)).toBe(true);
   });
 
-  it('moves a step up into the layer above it, as ⌘] does', () => {
-    const { photo, inner, ids } = nested();
+  it('moves a thing over the layer above it, as ⌘] does, not into it', () => {
+    const { photo, outer, inner, ids } = nested();
     const moved = after(photo, moveLayersBy(photo, [ids.square], 1));
-    expect(groupOf(moved, ids.square)).toBe(inner);
+    expect(groupOf(moved, ids.square)).toBe(outer);
+    const at = moved.steps.findIndex((step) => step.id === ids.square);
+    expect(at).toBe((groupSpan(moved, inner)?.end ?? 0) + 1);
   });
 
   it('duplicates and removes a layer with the layers in it', () => {

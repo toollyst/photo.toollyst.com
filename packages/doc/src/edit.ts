@@ -25,6 +25,7 @@ import type {
   StepGroup,
 } from './document';
 import { withGlobalLight } from './global-light';
+import { withGrownEffects } from './layer-effects';
 import { withLiveBlends } from './live-blend';
 import { noiseFirst } from './noise-first';
 import { withObjectsOnPath } from './objects-on-path';
@@ -184,7 +185,10 @@ export function settle(
       ),
     }),
   );
-  return withObjectsOnPath(photo, withCopies(photo, now));
+  return withObjectsOnPath(
+    photo,
+    withCopies(photo, withGrownEffects(photo, now)),
+  );
 }
 
 /** Each layer's steps together, in the zone of layers (`boardsTogether`). */

@@ -25,7 +25,10 @@ import {
  */
 
 /** The layers `ids` stand for, each once, without what is in another of them. */
-function listedOf(photo: PhotoDocument, ids: readonly string[]): string[] {
+export function listedOf(
+  photo: PhotoDocument,
+  ids: readonly string[],
+): string[] {
   const steps = new Map(photo.steps.map((step) => [step.id, step]));
   const all = [...new Set(ids.map((id) => listedAs(photo, id)))].filter(
     (id) => photo.groups[id] || steps.has(id),

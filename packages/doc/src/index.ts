@@ -817,6 +817,20 @@ export {
 export { laidBlends } from './laid-blend';
 export { layerCanvas } from './layer-canvas';
 export {
+  type CopiedEffects,
+  changeLayerEffects,
+  copyLayerEffects,
+  EFFECT_ORDER,
+  type EffectAt,
+  hasEffects,
+  type LayerEffect,
+  type LayerEffects,
+  type LayerEffectsChange,
+  layerEffects,
+  litEffects,
+  takesLayerEffects,
+} from './layer-effects';
+export {
   duplicateLayers,
   isLayerLocked,
   type LayerMix,
@@ -1863,6 +1877,7 @@ export {
 } from './variables';
 export {
   DOCUMENT_VERSION,
+  documentText,
   isOtherVersion,
   NEWER_VERSION,
   OLDER_VERSION,

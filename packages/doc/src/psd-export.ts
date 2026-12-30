@@ -8,12 +8,13 @@ import {
   type LayerStyle,
   layerKindOf,
   layerStyle,
+  listedStyle,
   movesPicture,
   type Placement,
   pictureMap,
   type Rect,
   type Size,
-  STYLE_OFF,
+  styleValues,
 } from '@photo/engine';
 import { stepName } from '@photo/engine-tools';
 
@@ -142,12 +143,9 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
             // pattern to name, and it changes no shape the rest follow.
             ...(isStyled(each.values)
               ? {
-                  ...STYLE_OFF,
+                  // Pattern strokes too.
+                  ...styleValues({ stroke: patternStrokes(each.values) }),
                   stylePattern: each.values.stylePattern,
-                  // A pattern stroke too.
-                  ...(each.values.styleStrokeFill === 'pattern'
-                    ? { styleStroke: each.values.styleStroke }
-                    : {}),
                   // Its Fill is the file's too.
                   styleFill: 100,
                 }
@@ -160,13 +158,22 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
   ),
 });
 
-/** A layer's style as the file's effects: all but the pattern overlay and a pattern stroke, drawn in. */
+/** A layer's strokes in a pattern: the file has none to name. */
+const patternStrokes = (values: Record<string, unknown>) =>
+  layerStyle(values)?.stroke?.filter(({ pattern }) => pattern);
+
+/** A layer's style as the file's effects, the hidden ones too: all but the pattern overlay and pattern strokes, drawn in. */
 function fileStyle(values: Record<string, unknown>): LayerStyle | null {
-  const style = layerStyle(values);
-  if (!style) return null;
-  const { patternOverlay: _drawn, stroke, ...rest } = style;
-  const kept = stroke && !stroke.pattern ? { ...rest, stroke } : rest;
-  return Object.keys(kept).length ? kept : null;
+  const { patternOverlay: _drawn, stroke, ...rest } = listedStyle(values);
+  const lines = stroke?.filter(({ pattern }) => !pattern);
+  const kept = {
+    ...Object.fromEntries(
+      Object.entries(rest).filter(([, effect]) => effect !== undefined),
+    ),
+    ...(lines?.length ? { stroke: lines } : {}),
+  };
+  const { hidden: _, ...effects } = kept as LayerStyle;
+  return Object.keys(effects).length ? kept : null;
 }
 
 /**
@@ -369,7 +376,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       placement.warp ||
       (own.values.mask ?? 'none') !== 'none' ||
       style?.patternOverlay ||
-      style?.stroke?.pattern
+      patternStrokes(own.values)?.length
     ) {
       return undefined;
     }
@@ -422,7 +429,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       fromBelow(group) ||
       (own.values.mask ?? 'none') !== 'none' ||
       style?.patternOverlay ||
-      style?.stroke?.pattern ||
+      patternStrokes(own.values)?.length ||
       (placement &&
         movesPicture(placement, own.values.source as Rect | undefined)) ||
       // Read as if the picture were square: the shares read back the same at any size.
