@@ -20,6 +20,7 @@ import { isBendable } from './distort';
 import type { PhotoDocument } from './document';
 import { photoFields } from './edit';
 import { canFrame, frameOf } from './frames';
+import { usesGlobalLight } from './global-light';
 import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
@@ -1599,6 +1600,7 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'effects',
     use: 'bar',
+    applies: (photo) => photo.steps.some(usesGlobalLight),
   },
   {
     id: 'graphic-style',

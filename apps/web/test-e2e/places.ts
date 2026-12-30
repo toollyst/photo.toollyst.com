@@ -422,16 +422,15 @@ const CHECKS: Record<Place, Check> = {
       const sheet = page.getByRole('dialog', { name: 'Layers' });
       await expect(sheet).toContainText('This pattern has no picture.');
       await sheet.getByRole('button', { name: 'Shape' }).click();
+      const mix = sheet.getByRole('toolbar', { name: 'Layers selected' });
       for (const [press, then] of [
         ['Lock', 'Unlock'],
         ['Unlock', 'Lock'],
         ['Hide', 'Show'],
         ['Show', 'Hide'],
       ]) {
-        await sheet.getByRole('button', { name: press, exact: true }).click();
-        await expect(
-          sheet.getByRole('button', { name: then, exact: true }),
-        ).toBeVisible();
+        await mix.getByRole('button', { name: press }).click();
+        await expect(mix.getByRole('button', { name: then })).toBeVisible();
       }
       await sheet.getByRole('button', { name: 'Duplicate' }).click();
       await expect(sheet.getByRole('listitem')).toHaveCount(4);
@@ -444,14 +443,15 @@ const CHECKS: Record<Place, Check> = {
     const row = layers.getByRole('listitem').first();
     await expect(row).toContainText('Shape');
     await row.getByRole('button').first().click();
+    const mix = layers.getByRole('toolbar', { name: 'Layers selected' });
     for (const [press, then] of [
       ['Lock', 'Unlock'],
       ['Unlock', 'Lock'],
       ['Hide', 'Show'],
       ['Show', 'Hide'],
     ]) {
-      await row.getByRole('button', { name: press }).click();
-      await expect(row.getByRole('button', { name: then })).toBeVisible();
+      await mix.getByRole('button', { name: press }).click();
+      await expect(mix.getByRole('button', { name: then })).toBeVisible();
     }
     await row.click({ button: 'right' });
     await page.getByRole('menuitem', { name: /^Duplicate/ }).click();
