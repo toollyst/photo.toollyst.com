@@ -61,9 +61,13 @@ for (const [language, path] of [
         expect(await wrappedLabels(page), name).toEqual([]);
         // The library is empty yet: its two buttons, no tiles.
         const empty = /^(Library|라이브러리)$/.test(await tab.innerText());
-        expect(await lowest(page.locator('[data-tiles] button')), name).toBe(
-          empty ? 44 : 92,
-        );
+        expect(
+          await lowest(
+            // The way to the photo's own text is a row, not a tile.
+            page.locator('[data-tiles] button:not([data-photo-text-way])'),
+          ),
+          name,
+        ).toBe(empty ? 44 : 92);
         // From the bottom, the same height whatever it shows.
         const box = await sheet.boundingBox();
         expect(box?.height, name).toBe(height);
