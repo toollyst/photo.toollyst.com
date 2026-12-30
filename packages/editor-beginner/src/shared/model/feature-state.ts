@@ -241,9 +241,10 @@ export const FEATURE_STATE = {
   'data-sets': 'on',
   variables: 'button',
 
-  align: 'S-73',
-  'transform-each': 'S-73',
-  arrange: 'S-73',
+  // Over what is picked; and what is seen on the photo as it is set.
+  align: 'button',
+  'transform-each': 'screen',
+  arrange: 'screen',
 
   'brush-presets': 'S-74',
   'custom-shapes': 'S-74',

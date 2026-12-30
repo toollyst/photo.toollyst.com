@@ -1,6 +1,6 @@
 'use client';
 
-import { layerMaskId, type Step } from '@photo/doc';
+import { layerMaskId, placedBox, type Step } from '@photo/doc';
 import {
   cn,
   type HeldTool,
@@ -44,6 +44,7 @@ import { LaidTogether } from '../../../features/laid-together';
 import { EffectsOfMany, EffectsPart } from '../../../features/layer-effects';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
 import { OnlyBelow } from '../../../features/only-below';
+import { AlignPart, PLACE_KEY, PlacePart } from '../../../features/place-part';
 import { WrapPart } from '../../../features/text-layout';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
@@ -308,6 +309,9 @@ function CombineMany({ photo }: { photo: Photo }) {
   const ids = usePicked((s) => s.ids);
   return (
     <>
+      {/* Other things picked line up to each other again. */}
+      <AlignPart key={ids.join(' ')} photo={photo} ids={ids} />
+      <PlacePart photo={photo} ids={ids} />
       <LaidTogether photo={photo} ids={ids} />
       <CombinePart photo={photo} ids={ids} />
       <EffectsOfMany photo={photo} ids={ids} />
@@ -343,6 +347,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
           <own.Part photo={photo} step={step} />
         </div>
       ) : null}
+      <PlacePart photo={photo} ids={[step.id]} />
       <div className="pr-6 pointer-coarse:pr-11">
         <LookPart key={step.id} photo={photo} step={step} />
       </div>
@@ -357,6 +362,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
           ...LOOK_KEYS,
           ...STYLE_KEYS,
           ...maskKeys(step),
+          ...(placedBox(step) ? [PLACE_KEY] : []),
         ]}
       />
     </section>

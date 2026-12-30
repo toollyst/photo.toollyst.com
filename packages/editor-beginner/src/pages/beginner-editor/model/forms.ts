@@ -14,6 +14,7 @@ import {
   simplifyForm,
   strokePathForm,
 } from '../../../features/path-forms';
+import { arrangeScreen, eachScreen } from '../../../features/place-part';
 import { recolorScreen } from '../../../features/recolor-screen';
 import { swatchesScreen } from '../../../features/swatches-screen';
 import { traceForm, tracePictureForm } from '../../../features/vector-trace';
@@ -42,6 +43,8 @@ export const EDITOR_FORMS = [
   globalLightForm,
   compsScreen,
   savedScreen,
+  arrangeScreen,
+  eachScreen,
 ];
 
 // These, unless the distribution registered its own first.

@@ -130,6 +130,8 @@ describe('which features the editor offers', () => {
       'global-light',
       'layer-comps',
       'saved-selections',
+      'transform-each',
+      'arrange',
     ]);
   });
 
@@ -182,6 +184,8 @@ describe('which features the editor offers', () => {
       'flip',
       // The columns of a sheet, in its window.
       'variables',
+      // Over what is picked.
+      'align',
     ]);
     const area = FEATURES.filter(({ on }) => on === 'area');
     registerFeatureForms(EDITOR_FORMS);

@@ -3,15 +3,18 @@
 import { cn } from '@photo/editor';
 import { useState } from 'react';
 
+import { counted } from '../lib/counted';
+
 /**
  * A number typed whole before it does anything: Enter, or leaving it, sets
- * it; Escape leaves it as it was. For what each number on the way would
+ * it; Escape leaves it as it was; a small sum ("+20", "*2") is counted. For what each number on the way would
  * change for good (a size scaled to 1 pixel on the way to 1200).
  */
 export function SettledNumber({
   label,
   mark,
   value,
+  open = false,
   min,
   max,
   onChange,
@@ -20,8 +23,10 @@ export function SettledNumber({
   label: string;
   /** What stands in it before the number. */
   mark: string;
-  /** Null: there is none, and none can be set. */
+  /** Null: there is none, and none can be set but where it is `open`. */
   value: number | null;
+  /** Without a value one can still be set: those there are differ. */
+  open?: boolean;
   min: number;
   max: number;
   onChange: (value: number) => void;
@@ -30,8 +35,8 @@ export function SettledNumber({
   const [draft, setDraft] = useState<string | null>(null);
   const settle = (text: string) => {
     setDraft(null);
-    const next = Number(text);
-    if (text.trim() === '' || !Number.isFinite(next)) return;
+    const next = counted(text, value ?? 0);
+    if (next === null) return;
     const kept = Math.min(max, Math.max(min, next));
     if (kept !== value) onChange(kept);
   };
@@ -47,7 +52,7 @@ export function SettledNumber({
         type="text"
         inputMode="decimal"
         aria-label={label}
-        disabled={value === null}
+        disabled={value === null && !open}
         value={draft ?? (value === null ? '' : String(value))}
         onFocus={(event) => event.target.select()}
         onChange={(event) => setDraft(event.target.value)}
