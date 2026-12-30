@@ -160,7 +160,12 @@ export {
   paintEdge,
 } from './area-edge';
 export { drawPieces, piecesToDraw } from './area-keep';
-export { drawnOf, type KeptPicture, underEdge } from './area-kept';
+export {
+  covers,
+  drawnOf,
+  type KeptPicture,
+  underEdge,
+} from './area-kept';
 export { USUAL_MARGIN } from './area-margin';
 export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
 export {

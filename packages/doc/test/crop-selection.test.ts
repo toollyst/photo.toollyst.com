@@ -1,4 +1,4 @@
-import type { AreaJob, Rect } from '@photo/engine';
+import type { Area, AreaJob, Rect } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +7,7 @@ import {
   cropToSelectionFlow,
   isFlowProblem,
   type PhotoDocument,
+  piecesToDraw,
   selectArea,
   settleOn,
 } from '../src';
@@ -35,6 +36,39 @@ const ports = (bounds: Rect | null) => {
   };
 };
 
+/** A subject whose edge was found again, both kept as they came to. */
+function selectedBySubject(): PhotoDocument {
+  const area: Area = {
+    parts: [{ op: 'add', shape: { kind: 'subject', upTo: 'photo' } }],
+    feather: 0,
+    invert: false,
+    modify: [
+      {
+        kind: 'edge',
+        specks: 0,
+        even: 0,
+        radius: 0.5,
+        contrast: 0,
+        move: 0,
+        soft: true,
+        upTo: 'photo',
+      },
+    ],
+  };
+  const photo = { ...EMPTY, area };
+  return {
+    ...photo,
+    drawn: piecesToDraw(photo).map(({ name }) => ({
+      of: name,
+      shape: {
+        kind: 'pixels',
+        asset: name,
+        bounds: { x: 0.1, y: 0.2, width: 0.8, height: 0.7 },
+      },
+    })),
+  };
+}
+
 describe('crop to the selection', () => {
   it('cuts the canvas to the box round the selection, the selection kept on what it was on', async () => {
     const photo = selected(EMPTY, {
@@ -54,7 +88,8 @@ describe('crop to the selection', () => {
     expect(asked[0].parts[0].shape).toMatchObject({ kind: 'rect' });
     const edit = flow.make(photo, []);
     expect(edit?.label).toBe('Crop');
-    const now = after(photo, edit);
+    if (!edit) throw new Error('no crop');
+    const now = settleOn(photo, edit, FRAME);
     expect(crops(now)).toHaveLength(1);
     expect(crops(now)[0].values).toMatchObject({
       area: { x: 0.25, y: 0.5, width: 0.5, height: 0.25 },
@@ -71,6 +106,20 @@ describe('crop to the selection', () => {
       kind: 'rect',
       rect: { x: 0, y: 0, width: 1, height: 1 },
     });
+  });
+
+  it('what the selection came to goes with it: nothing is found again', () => {
+    const photo = selectedBySubject();
+    const edit = cropToRect(
+      photo,
+      FRAME,
+      { x: 0.1, y: 0.2, width: 0.8, height: 0.7 },
+      [],
+    );
+    if (!edit) throw new Error('no crop');
+    const now = settleOn(photo, edit, FRAME);
+    expect(now.drawn).toHaveLength(2);
+    expect(piecesToDraw(now)).toEqual([]);
   });
 
   it('takes the box within the free crop that makes the canvas', () => {

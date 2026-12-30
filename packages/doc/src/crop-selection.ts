@@ -7,14 +7,14 @@ import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import { CROP_TOOL, framesPicture } from './photo-side';
 import { isStepOn, zoneSpans } from './read';
-import { reframeArea } from './reframe';
 
 /*
  * Photoshop's Image › Crop with a selection: the canvas cut to the box
  * round the selection (all it covers, however softly), the selection kept
  * where it was on the picture. It is a Crop layer: the last canvas step
  * when that is a free crop (the box taken within it), else a new one after
- * the canvas steps. The layers keep their pixels (`settleOn`).
+ * the canvas steps. The layers and the selection keep their pixels
+ * (`settleOn`).
  */
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -75,20 +75,11 @@ export function cropToRect(
     ['layer.aspect', 'free'],
   ]);
   if (!set) return null;
-  // The selection stays on what it was on.
-  const kept = photo.area
-    ? reframeArea(photo.area, {
-        from: frame,
-        to: { width: width * frame.width, height: height * frame.height },
-        at: { x: -x * frame.width, y: -y * frame.height },
-      })
-    : undefined;
   return {
     label: 'Crop',
     steps: set.steps,
     ...(now.groups !== photo.groups ? { groups: now.groups } : {}),
     selection: photo.selection,
-    ...(kept ? { area: kept } : {}),
     // Of the picture as it is framed: over what frames it.
     ...(on.some(framesPicture) ? { ordered: true as const } : {}),
     result: stepId,

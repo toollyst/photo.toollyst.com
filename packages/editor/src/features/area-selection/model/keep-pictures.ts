@@ -4,6 +4,7 @@ import {
   askedOfShort,
   canvasChange,
   coverMaskFlow,
+  covers,
   drawPieces,
   type Flow,
   hasLooseEdge,
@@ -120,8 +121,15 @@ async function keepSelected(photoId: string, photo: Photo) {
     isWanted,
   );
   const latest = photoOf(photoId);
+  const own = new Map(latest?.drawn?.map(({ of, shape }) => [of, shape]));
   const pictures = latest
-    ? picturesNow(photo, latest, latest.source, drawn)
+    ? picturesNow(photo, latest, latest.source, drawn).filter(
+        // One of less of the picture than what is there says nothing more.
+        ({ of, shape }) => {
+          const there = own.get(of);
+          return !there || covers(shape) || !covers(there);
+        },
+      )
     : [];
   if (latest && pictures.length) {
     const put = () =>
@@ -132,9 +140,8 @@ async function keepSelected(photoId: string, photo: Photo) {
         drawn: [...pictures, ...(as.drawn ?? [])],
         result: undefined,
       }));
-    const had = new Set(latest.drawn?.map(({ of }) => of));
     // Found further than it was, it is another mask.
-    if (pictures.some(({ of }) => had.has(of))) put();
+    if (pictures.some(({ of }) => own.has(of))) put();
     else asDrawn(photoId, put);
   }
   letAssetsGo(assets);
@@ -243,6 +250,8 @@ async function noteChange(photo: Photo, was: Photo) {
   const now = nowOf(photo.id);
   if (now.before || !photo.area || !was.area) return;
   if (photo.steps === was.steps || !piecesToDraw(was).length) return;
+  // All of it is there, as after an Undo.
+  if (!piecesToDraw(photo).length) return;
   const how = canvasChange(was, photo, photo.source);
   if (how === 'lost') return;
   if (photo.area === was.area ? looksSame(photo, was) : !how) return;
