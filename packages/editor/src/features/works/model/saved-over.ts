@@ -72,7 +72,7 @@ async function worksBeforeOver(over: ProjectOver) {
   const projectAt = async (ref: string) => {
     const file = await photoSources().open(ref);
     if (!(file instanceof File)) throw new Error('The project is not there.');
-    return unpackProject(file, await roomToOpen());
+    return unpackProject(file, ...(await roomToOpen()));
   };
   for (const id of await closedOn(over)) {
     await rewriteClosedRecord(id, async (record) => {

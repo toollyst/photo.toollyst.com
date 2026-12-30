@@ -68,12 +68,13 @@ export async function roomForFiles(): Promise<number> {
 }
 
 /**
- * The same for a project the person opens: on a disk nearly full a tenth of
- * what is left at the least, so a small one opens there too.
+ * The same for a project the person opens, and what it can't do without may
+ * take on a disk nearly full (a tenth of what is left): a small one opens
+ * there too.
  */
-export async function roomToOpen(): Promise<number> {
+export async function roomToOpen(): Promise<[room: number, least: number]> {
   const free = await freeDisk();
   return free === null
-    ? Number.POSITIVE_INFINITY
-    : Math.max(roomOnDisk(free), Math.floor(free / 10));
+    ? [Number.POSITIVE_INFINITY, 0]
+    : [roomOnDisk(free), Math.floor(free / 10)];
 }

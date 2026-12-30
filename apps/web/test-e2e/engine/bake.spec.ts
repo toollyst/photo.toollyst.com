@@ -222,10 +222,10 @@ test.describe('on a disk', () => {
 test('a project the disk has no room for says so, never that it is damaged', async ({
   page,
 }) => {
-  // Less free than what the system keeps (`roomOnDisk`).
+  // Less free than what the system keeps (`roomOnDisk`), then next to none.
   await page.addInitScript(() => {
     StorageManager.prototype.estimate = async () => ({
-      quota: 3 * 1024 ** 3,
+      quota: Number(sessionStorage.getItem('free') ?? 3 * 1024 ** 3),
       usage: 0,
     });
   });
@@ -247,15 +247,21 @@ test('a project the disk has no room for says so, never that it is damaged', asy
   const [file] = project.content as unknown as {
     resource?: { blob: string };
   }[];
-  await paste(page, [
-    {
-      name: 'full.toollyst',
-      mimeType: '',
-      buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
-    },
-  ]);
+  const again = () =>
+    paste(page, [
+      {
+        name: 'full.toollyst',
+        mimeType: '',
+        buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
+      },
+    ]);
+  // A small one opens on a disk nearly full.
+  await again();
+  await expect.poll(async () => (await photos(page)).length).toBe(2);
+  await page.evaluate(() => sessionStorage.setItem('free', '1000'));
+  await again();
   await expect(
     page.getByRole('dialog', { name: "Couldn't open full.toollyst" }),
   ).toContainText('There isn’t room on the disk to open this project.');
-  expect(await photos(page)).toHaveLength(1);
+  expect(await photos(page)).toHaveLength(2);
 });

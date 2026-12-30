@@ -69,7 +69,7 @@ export async function readLinkedParts(
         .catch(() => [])
     : null;
   const project = links.some(([, link]) => link.part.kind === 'project')
-    ? await unpackProject(file, await roomToOpen()).catch(() => null)
+    ? await unpackProject(file, ...(await roomToOpen())).catch(() => null)
     : null;
   for (const [id, link] of links) {
     const { part } = link;

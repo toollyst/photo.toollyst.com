@@ -177,7 +177,7 @@ function converted({
  */
 export async function pictureOf(file: File, inProject?: string): Promise<Blob> {
   if (isProjectFile(file)) {
-    const project = await unpackProject(file, await roomToOpen());
+    const project = await unpackProject(file, ...(await roomToOpen()));
     if (!inProject) return project.source.blob;
     const other = project.photos?.[inProject];
     if (!other) throw new Error('The photo isn’t in that project file.');

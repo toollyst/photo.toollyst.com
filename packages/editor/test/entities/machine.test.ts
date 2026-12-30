@@ -72,15 +72,15 @@ describe('the room for a file', () => {
   it('leaves the system its margin', async () => {
     withFree(100 * GIB);
     expect(await roomForFiles()).toBe(90 * GIB);
-    expect(await roomToOpen()).toBe(90 * GIB);
+    expect((await roomToOpen())[0]).toBe(90 * GIB);
     withFree(null);
-    expect(await roomToOpen()).toBe(Number.POSITIVE_INFINITY);
+    expect((await roomToOpen())[0]).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('is there for a small project to open on a disk nearly full', async () => {
     withFree(3 * GIB);
     expect(await roomForFiles()).toBe(0);
-    expect(await roomToOpen()).toBe(Math.floor((3 * GIB) / 10));
+    expect(await roomToOpen()).toEqual([0, Math.floor((3 * GIB) / 10)]);
   });
 });
 

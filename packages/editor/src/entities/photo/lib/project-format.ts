@@ -298,11 +298,13 @@ function filesNamed(raw: unknown, named = new Set<string>()): Set<string> {
 /**
  * Reads a project file. Throws saying why when it can't, and when what it
  * says it unpacks to is more than `room` bytes (the disk's); of what models
- * answered the largest is left out where only that doesn't fit.
+ * answered the largest is left out where only that doesn't fit. `least`:
+ * bytes what it can't do without may take even so.
  */
 export async function unpackProject(
   file: Blob,
   room = Number.POSITIVE_INFINITY,
+  least = 0,
 ): Promise<Project> {
   let files: Map<string, Blob>;
   let raw: unknown;
@@ -324,7 +326,7 @@ export async function unpackProject(
     throw new Error(DAMAGED);
   }
   // What it says it unpacks to must fit before anything is unpacked.
-  if (needs > room) throw new Error(NO_ROOM);
+  if (needs > Math.max(room, least)) throw new Error(NO_ROOM);
   // What models answered comes while there is room, the small ones first:
   // without it, the model is asked again.
   more.sort((a, b) => a.unpacked - b.unpacked);

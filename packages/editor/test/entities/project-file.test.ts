@@ -355,6 +355,9 @@ describe('the disk a project needs (RT-130)', () => {
     await expect(unpackProject(file, 10)).rejects.toThrow(
       'There isn’t room on the disk to open this project.',
     );
+    // What it can't do without may take a little even so.
+    const read = await unpackProject(file, 10, 1024 ** 2);
+    expect(read.document).toEqual(DOCUMENT);
   });
 
   it('opens without what models drew when only that has no room: it is drawn again (S-14)', async () => {
