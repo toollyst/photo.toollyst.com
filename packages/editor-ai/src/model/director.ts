@@ -68,6 +68,7 @@ import {
   levelsOf,
   loadLutLibrary,
   loadWorks,
+  measureSelected,
   measureSelection,
   metadataPresets,
   newCanvas,
@@ -466,6 +467,8 @@ const documentDeps: DocumentDeps = {
       : found;
   },
   findLenses: findLensProfiles,
+  measureArea: (_context, photoId, least) =>
+    measureSelected(photoId, { parts: { least } }),
   level: (context, photoId) => findLevel(photoId, lookFor(context, photoId)),
   perspective: (context, photoId, by, at) =>
     findPerspective(photoId, by, {

@@ -79,6 +79,7 @@ import type {
   AreaAnswer,
   AreaAsk,
   AreaJob,
+  AreaMeasured,
   CullReading,
   Person,
   Rect,
@@ -307,6 +308,8 @@ export type MemoryWindow = DocumentDeps &
   CheckDeps &
   WorkspaceDeps &
   ModelsDeps & {
+    /** What is measured of the selection (`measureArea`), pixels aside. */
+    measuredArea: AreaMeasured | null;
     /** The on-device model items, as `models` reads them. */
     modelItems_: ModelItemView[];
     /** What the picture says of a place on it (`PhotoPorts.answer`): `seenIn`, unless a test says. */
@@ -809,6 +812,9 @@ export function createMemoryWindow(
           : null,
     // A photo that leans by 2°, and walls that lean in, floors that fan a
     // little: as sliders, 1°, 20 and 10.
+    /** What `measureArea` says is selected: none until a test says so. */
+    measuredArea: null,
+    measureArea: async () => window.measuredArea,
     level: async () => ({ found: 2 }),
     perspective: async (_context, photoId, by, at) => {
       const document =

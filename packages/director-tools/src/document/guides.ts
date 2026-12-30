@@ -18,6 +18,7 @@ import {
   setGrid,
   setMeasure,
   setPerspectiveGrid,
+  setRulerZero,
 } from '@photo/doc';
 import { DEFAULT_PPI, parseLength, type Size, UNITS } from '@photo/engine';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ export function guideTools(deps: Editing): Tool[] {
       name: 'guides',
       title: 'Guides and grid',
       description:
-        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings" (and the global light); "perspective" sets the perspective grid (null removes; reshape `plane` puts layers on it). Returns the layout.',
+        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings" (and the global light); "zero" sets where the rulers count from (null the top left); "perspective" sets the perspective grid (null removes; reshape `plane` puts layers on it). Returns the layout.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -65,7 +66,13 @@ export function guideTools(deps: Editing): Tool[] {
           'grid',
           'settings',
           'perspective',
+          'zero',
         ]),
+        zero: z
+          .object({ x: Length, y: Length })
+          .nullable()
+          .optional()
+          .describe('Where the rulers and places in numbers count from.'),
         guides: z
           .array(z.object({ axis: z.enum(['x', 'y']), at: Length }))
           .nullable()
@@ -225,6 +232,16 @@ export function guideTools(deps: Editing): Tool[] {
                 );
                 return lit ?? measured;
               }
+              case 'zero':
+                return setRulerZero(
+                  now,
+                  input.zero
+                    ? {
+                        x: pixels(now, input.zero.x, size.width) ?? 0,
+                        y: pixels(now, input.zero.y, size.height) ?? 0,
+                      }
+                    : null,
+                );
               case 'perspective':
                 return setPerspectiveGrid(now, input.perspective, size);
             }

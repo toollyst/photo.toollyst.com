@@ -764,9 +764,14 @@ const CAPABILITIES: {
     names: ['line', 'selection'],
   },
   {
-    what: 'the Count tool',
+    what: 'measurements kept with the photo: lines, the selection and each place of it, counts; a real length; as a table',
+    tool: 'measurements',
+    names: ['"line"', '"parts"', '"counts"', '"scale"', 'csv', 'least'],
+  },
+  {
+    what: 'the Count tool, and a mark on each separate place selected',
     tool: 'count',
-    names: ['"add"', '"clear"', '"group"', 'marker', 'visible'],
+    names: ['"add"', '"places"', '"clear"', '"group"', 'marker', 'visible'],
   },
   {
     what: 'Straighten Layer for the canvas; the photo leveled and its walls stood up by its own lines, and turned and mirrored as it is seen',

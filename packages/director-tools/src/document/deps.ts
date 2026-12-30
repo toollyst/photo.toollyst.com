@@ -38,7 +38,13 @@ import type {
   Stood,
   SyncPart,
 } from '@photo/doc';
-import type { CullReading, FontAxes, LensProfile, Lut } from '@photo/engine';
+import type {
+  AreaMeasured,
+  CullReading,
+  FontAxes,
+  LensProfile,
+  Lut,
+} from '@photo/engine';
 import type { ModelsDeps } from '../models/provider';
 import type { MergeDeps } from './merge';
 
@@ -566,6 +572,16 @@ export type NoLines =
   | 'gone';
 
 /** How a photo is straightened by what shows in it, looked for by the window in the document the caller sees. */
+/** A selection measured by the window, in the picture's pixels. */
+export type AreaMeasuring = {
+  /** What is selected on the photo, all of it and each place it is in of `least` pixels or more; null when nothing is. */
+  measureArea(
+    context: ToolContext,
+    photoId: string,
+    least: number,
+  ): Promise<AreaMeasured | null>;
+};
+
 export type StraightLines = {
   /** How far it leans, clockwise, in degrees, before it is straightened (`levelBy`). */
   level(
@@ -658,6 +674,7 @@ export type DocumentDeps = Editing &
   InstalledFonts &
   LensProfiles &
   StraightLines &
+  AreaMeasuring &
   TextChecking &
   ActionKeeping &
   WindowPorts &

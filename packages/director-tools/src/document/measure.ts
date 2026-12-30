@@ -3,25 +3,41 @@
 // line, by what shows in it, or a quarter. The Ruler's readings are check's `measure`. Edits go to the window
 // as every other edit does.
 
-import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
+import {
+  type JsonObject,
+  jsonResult,
+  type Tool,
+  tool,
+} from '@photo/director-mcp';
 import {
   addCountGroup,
   addCounts,
+  addRecords,
+  areaValues,
   changeCountGroup,
   clearCounts,
+  countsMeasured,
   type Edit,
   foundBy,
   levelBy,
+  lineValues,
+  type Measured,
   type PhotoDocument,
+  partValues,
+  recordsCsv,
   removeCount,
+  removeRecords,
+  renameRecord,
+  setMeasureScale,
   setPerspective,
   straightenAlong,
   turnOf,
   turnPhoto,
 } from '@photo/doc';
+import { lineMeasure } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, StraightLines } from './deps';
+import type { AreaMeasuring, Editing, StraightLines } from './deps';
 import { editHelpers } from './hand-over';
 import { TOLD, whyNot } from './straight';
 import { PhotoId, photoOf } from './target';
@@ -31,19 +47,31 @@ const Point = z.object({ x: z.number(), y: z.number() });
 /** What each of these asks to be found for the photo's own Lens correction. */
 const STANDS = { auto: 'auto', upright: 'vertical', full: 'full' } as const;
 
-export function measureTools(deps: Editing & StraightLines): Tool[] {
+export function measureTools(
+  deps: Editing & StraightLines & AreaMeasuring,
+): Tool[] {
   const { edit } = editHelpers(deps);
+  const measured = async (
+    ...[context, photoId, least]: Parameters<AreaMeasuring['measureArea']>
+  ) => {
+    const made = await deps.measureArea(context, photoId, least);
+    if (!made?.whole) {
+      throw new Error('Nothing is selected (select_area first).');
+    }
+    return { whole: made.whole, parts: made.parts };
+  };
   return [
     tool({
       name: 'count',
       title: 'Count',
       description:
-        'The Count tool: numbered marks over the picture, never drawn in it. "add" `points` (canvas pixels) to `group` (id or name; the last, or a new one); "remove" number `number`; "clear" a group (or all); "group" makes one (`name`, `color`); "change" a group (`name`, `color`, `visible`, `marker`, `label` px) or `remove` it. Returns the numbers given.',
+        'The Count tool: numbered marks over the picture, never drawn in it. "add" `points` (canvas pixels) to `group` (id or name; the last, or a new one); "places" marks each separate place the selection is in, of `least` pixels or more (select_area by color: cells, seeds, people); "remove" number `number`; "clear" a group (or all); "group" makes one (`name`, `color`); "change" a group (`name`, `color`, `visible`, `marker`, `label` px) or `remove` it. Returns the numbers given.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
         photoId: PhotoId,
-        action: z.enum(['add', 'remove', 'clear', 'group', 'change']),
+        action: z.enum(['add', 'places', 'remove', 'clear', 'group', 'change']),
+        least: z.number().min(1).nullable().optional(),
         group: z.string().nullable(),
         points: z.array(Point).nullable(),
         number: z.number().int().min(1).nullable(),
@@ -57,6 +85,11 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
       run: async (input, context) => {
         const given = <T>(value: T | null) =>
           value === null ? undefined : value;
+        const { photo } = photoOf(deps, context, input.photoId);
+        const places =
+          input.action === 'places'
+            ? (await measured(context, photo.id, input.least ?? 10)).parts
+            : [];
         return edit(
           context,
           input.photoId,
@@ -66,6 +99,12 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
                 if (!input.points?.length)
                   throw new Error('add takes `points`.');
                 return addCounts(now, input.points, given(input.group));
+              case 'places':
+                return addCounts(
+                  now,
+                  places.map(({ center }) => center),
+                  given(input.group),
+                );
               case 'remove':
                 if (!input.group || !input.number) {
                   throw new Error('remove takes `group` and `number`.');
@@ -97,6 +136,110 @@ export function measureTools(deps: Editing & StraightLines): Tool[] {
                 ? (made.result as JsonObject)
                 : {},
           { unchanged: 'Nothing changed: no such group or number.' },
+        );
+      },
+    }),
+    tool({
+      name: 'measurements',
+      title: 'Measurement record',
+      description:
+        'What is measured, kept with the photo as lines of a table (Photoshop’s Measurement Log). "line" `from`–`to` (0–1); "selection": its area, perimeter, circularity, bounds, grays; "parts": a line for each separate place selected, of `least` pixels or more; "counts": each count group; "rename" `ids[0]` to `name`; "remove" `ids` (null all); "scale": `scale.pixels` are `scale.length` `scale.unit` for real (null: the photo’s units), said so from then on; "list". Returns the records, as CSV text with `csv`.',
+      scope: 'propose',
+      readOnly: false,
+      input: z.object({
+        photoId: PhotoId,
+        action: z.enum([
+          'line',
+          'selection',
+          'parts',
+          'counts',
+          'rename',
+          'remove',
+          'scale',
+          'list',
+        ]),
+        from: Point.nullable().optional(),
+        to: Point.nullable().optional(),
+        least: z.number().min(1).nullable().optional(),
+        ids: z.array(z.string()).nullable().optional(),
+        name: z.string().nullable().optional(),
+        scale: z
+          .object({
+            pixels: z.number().positive(),
+            length: z.number().positive(),
+            unit: z.string(),
+          })
+          .nullable()
+          .optional(),
+        csv: z.boolean().nullable().optional(),
+      }),
+      run: async (input, context) => {
+        const { photo } = photoOf(deps, context, input.photoId);
+        const { action, from, to, name } = input;
+        const told = ({ layout }: PhotoDocument): JsonObject =>
+          input.csv
+            ? { csv: recordsCsv(layout?.records ?? []) }
+            : {
+                records: (layout?.records ?? []) as unknown as JsonObject[],
+                ...(layout?.scale ? { scale: { ...layout.scale } } : {}),
+              };
+        if (action === 'list') return jsonResult(told(photo.document));
+        const lines: Measured[] = [];
+        if (action === 'line') {
+          if (!from || !to) throw new Error('line takes `from` and `to`.');
+          const { width, height } = photo.frame;
+          const on = ({ x, y }: typeof from) => ({
+            x: x * width,
+            y: y * height,
+          });
+          lines.push({
+            of: 'line',
+            name: name ?? undefined,
+            values: lineValues(lineMeasure(on(from), on(to))),
+          });
+        } else if (action === 'selection' || action === 'parts') {
+          const { whole, parts } = await measured(
+            context,
+            photo.id,
+            input.least ?? 10,
+          );
+          lines.push(
+            ...(action === 'parts'
+              ? parts.map((part) => ({
+                  of: 'part' as const,
+                  values: partValues(part),
+                }))
+              : [
+                  {
+                    of: 'area' as const,
+                    name: name ?? undefined,
+                    values: areaValues(whole),
+                  },
+                ]),
+          );
+        } else if (action === 'counts') {
+          lines.push(...countsMeasured(photo.document));
+        }
+        return edit(
+          context,
+          photo.id,
+          (now): Edit<unknown> | null => {
+            switch (action) {
+              case 'rename':
+                if (!input.ids?.[0] || !name) {
+                  throw new Error('rename takes `ids` and `name`.');
+                }
+                return renameRecord(now, input.ids[0], name);
+              case 'remove':
+                return removeRecords(now, input.ids ?? null);
+              case 'scale':
+                return setMeasureScale(now, input.scale ?? null);
+              default:
+                return addRecords(now, lines);
+            }
+          },
+          told,
+          { unchanged: 'Nothing changed: nothing there to keep or to change.' },
         );
       },
     }),

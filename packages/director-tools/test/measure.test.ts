@@ -162,4 +162,60 @@ describe('measuring for agents', () => {
     expect(said.data.note).toContain('no line in the photo');
     expect(documentOf(window)?.steps).toEqual([]);
   });
+
+  test('keeps what it measured with the photo, in a real length, as a table', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const say = (given: Record<string, unknown>) =>
+      call('measurements', { photoId: null, ...given });
+    await say({
+      action: 'scale',
+      scale: { pixels: 160, length: 1, unit: 'm' },
+    });
+    // The window's canvas is 1600 × 1200.
+    await say({
+      action: 'line',
+      from: { x: 0, y: 0 },
+      to: { x: 0.5, y: 0 },
+      name: 'Wall',
+    });
+    const part = {
+      area: 25600,
+      perimeter: 640,
+      circularity: 0.785,
+      bounds: { x: 0, y: 0, width: 160, height: 160 },
+      center: { x: 80, y: 60 },
+    };
+    await expect(say({ action: 'parts' })).rejects.toThrow(
+      /Nothing is selected/,
+    );
+    window.measuredArea = {
+      whole: part,
+      parts: [part, { ...part, center: { x: 400, y: 300 } }],
+    };
+    const { data } = await say({ action: 'parts' });
+    expect(data.records).toMatchObject([
+      { name: 'Wall', of: 'line', unit: 'm', values: { length: 5, angle: 0 } },
+      { name: 'Part 1', values: { area: 1, perimeter: 4, width: 1 } },
+      { name: 'Part 2', of: 'part' },
+    ]);
+    const [, second] = data.records as { id: string }[];
+    const left = await say({ action: 'remove', ids: [second.id] });
+    expect(left.data.records).toHaveLength(2);
+    const table = await say({ action: 'list', csv: true });
+    expect(String(table.data.csv).split('\r\n')[1]).toMatch(/^Wall,5,/);
+
+    // A mark on each place of the selection.
+    const counted = await call('count', { ...COUNT, action: 'places' });
+    expect(counted.data.numbers).toEqual([1, 2]);
+    expect(documentOf(window)?.layout?.counts?.[0].points).toEqual([
+      { x: 80, y: 60 },
+      { x: 400, y: 300 },
+    ]);
+    await say({ action: 'counts' });
+    expect(documentOf(window)?.layout?.records?.at(-1)).toMatchObject({
+      of: 'count',
+      values: { count: 2 },
+    });
+  });
 });
