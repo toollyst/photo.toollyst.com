@@ -41,12 +41,14 @@ import {
   MergeIcon,
   PencilLineIcon,
   ShapesIcon,
+  SliceIcon,
   Trash2Icon,
   UngroupIcon,
 } from 'lucide-react';
 
 import { nameLayerInList } from './layer-list';
 import { isShapely, keepShape } from './own-shapes';
+import { makeAssets } from './slice-picks';
 
 /*
  * What can be done with the layers selected, in one list: the menu of a
@@ -185,6 +187,16 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
             },
           ]
         : []),
+      {
+        id: 'asset',
+        label: msg('Make a file of its own'),
+        icon: SliceIcon,
+        run: () =>
+          makeAssets(
+            photo.id,
+            ids.map((id) => listedAs(photo, id)),
+          ),
+      },
       {
         id: 'show',
         label: shown ? msg('Hide') : msg('Show'),

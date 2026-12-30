@@ -144,6 +144,7 @@ describe('which features the editor offers', () => {
       'document-settings',
       'count',
       'record-measurements',
+      'slices',
     ]);
   });
 

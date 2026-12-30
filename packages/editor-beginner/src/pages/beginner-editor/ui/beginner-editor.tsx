@@ -171,11 +171,14 @@ export function BeginnerEditor({
     : sheet
       ? sheetHeight + OVER_SHEET
       : PHONE_FLOOR;
-  useSaidRoom({
-    right: column && layout === 'wide' ? columnWidth(width, windowWidth) : 0,
-    below: column && layout === 'upright' ? BELOW : 0,
-    floor,
-  });
+  useSaidRoom(
+    {
+      right: column && layout === 'wide' ? columnWidth(width, windowWidth) : 0,
+      below: column && layout === 'upright' ? BELOW : 0,
+      floor,
+    },
+    { width: windowWidth, phone },
+  );
   if (!photo) return null;
 
   return (

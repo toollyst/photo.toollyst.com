@@ -2316,4 +2316,26 @@ export const editorBeginner: Messages = {
   'Count on the photo': '사진에서 세기',
   'Enter puts a cross on the photo and the arrows move it. Enter again counts what is there.':
     'Enter를 누르면 사진에 십자가 놓이고 화살표로 옮깁니다. 다시 Enter를 누르면 그 자리를 셉니다.',
+  // Slices and assets
+  'There are no guides on this photo': '이 사진에 안내선이 없습니다',
+  'As it is, 1×': '그대로 1×',
+  Sizes: '배율',
+  'Ends its name': '이름 끝에 붙임',
+  'Add a size': '배율 추가',
+  'What is divided': '나눌 것',
+  'All of it': '사진 전체',
+  'The one picked': '고른 영역',
+  'Draws nothing': '그린 것 없음',
+  'Its layer alone, on clear': '레이어만 투명한 바탕에',
+  'Just this large': '꼭 이 크기로',
+  'A layer on its own': '레이어를 에셋으로',
+  'Along the guides': '안내선대로',
+  'Divide in columns and rows': '열과 행으로 나누기',
+  'Sizes and format': '배율과 형식',
+  'Sizes of its own': '이것만 다른 배율로',
+  'The files there will be': '나올 파일',
+  'Drag on the photo to draw a slice. Each is saved as a file of its own, and side by side they are the photo again.':
+    '사진에서 끌면 분할 영역이 됩니다. 저마다 파일 하나로 저장되고, 나란히 붙이면 다시 사진이 됩니다.',
+  'Slices on the photo': '사진 위의 분할 영역',
+  'Make a file of its own': '에셋으로 만들기',
 };

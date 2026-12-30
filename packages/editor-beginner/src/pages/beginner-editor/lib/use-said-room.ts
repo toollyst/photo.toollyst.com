@@ -13,27 +13,47 @@ export type Room = {
   floor: number;
 };
 
+/** Half the dock's length, and how far from the window's bottom its top is. */
+const DOCK = { half: 194, top: 82 };
+/** The room at each end of a toast beside the dock, and the least one is wide. */
+const APART = 14;
+const LEAST = 252;
+
 /**
  * Says on the page the room round the stage, for what lies over the editor
  * from elsewhere (the AI's scene and its notice): `--editor-column` and
  * `--editor-below` are what the scene stays off, `--editor-floor` how far
- * from the window's bottom the photo's own room ends.
+ * from the window's bottom the photo's own room ends. What is said of a
+ * photo (the toasts) stands `--editor-said` from the bottom and is
+ * `--editor-said-width` wide: beside the dock, clear of every button; over
+ * it where there is no room. What it covers of the photo is still pressed
+ * (`--editor-said-press`).
  */
-export function useSaidRoom({ right, below, floor }: Room) {
+export function useSaidRoom(
+  { right, below, floor }: Room,
+  { width, phone }: { width: number; phone: boolean },
+) {
+  const beside = (width - right) / 2 - DOCK.half - 2 * APART;
+  const isBeside = !phone && beside >= LEAST;
+  const said = below + floor + (phone ? 8 : isBeside ? 16 : DOCK.top);
+  const wide = Math.min(384, isBeside ? beside : 384);
   useLayoutEffect(() => {
     const { style } = document.documentElement;
-    const said = {
-      '--editor-column': right,
-      '--editor-below': below,
-      '--editor-floor': below + floor,
+    const says = {
+      '--editor-column': `${right}px`,
+      '--editor-below': `${below}px`,
+      '--editor-floor': `${below + floor}px`,
+      '--editor-said': `${said}px`,
+      '--editor-said-width': `${wide}px`,
+      '--editor-said-press': 'none',
     };
-    for (const [name, px] of Object.entries(said)) {
-      style.setProperty(name, `${px}px`);
+    for (const [name, value] of Object.entries(says)) {
+      style.setProperty(name, value);
     }
     return () => {
-      for (const name of Object.keys(said)) style.removeProperty(name);
+      for (const name of Object.keys(says)) style.removeProperty(name);
     };
-  }, [right, below, floor]);
+  }, [right, below, floor, said, wide]);
 }
 
 /** Tells the column when another tool is in hand on the photo. */

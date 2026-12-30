@@ -29,6 +29,7 @@ import { profileBrowser } from '../../../features/profile-browser';
 import { RESHAPE_TOOLS } from '../../../features/reshape-tools';
 import { RETOUCH_TOOLS } from '../../../features/retouch-tools';
 import { shapeBuilderTool } from '../../../features/shape-builder';
+import { sliceTool } from '../../../features/slice-tool';
 import { symbolSprayerTool } from '../../../features/symbol-sprayer';
 import { nextBoxTool, ontoTool } from '../../../features/text-layout';
 import { textTool } from '../../../features/text-tool';
@@ -67,6 +68,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   cropTool,
   perspectiveCropTool,
   artboardTool,
+  sliceTool,
   whiteBalanceTool,
   curvePickTool,
   colorPullTool,

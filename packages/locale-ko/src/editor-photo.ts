@@ -118,6 +118,11 @@ export const editorPhoto: Messages = {
   'Couldn’t export the photos': '사진을 내보내지 못했습니다',
   'Saving the slices…': '분할 영역 저장 중…',
   'Couldn’t save the slices': '분할 영역을 저장하지 못했습니다',
+  '1 file was left out: it is there already.':
+    '파일 1개는 이미 있어서 뺐습니다.',
+  '{count} files were left out: they are there already.':
+    '파일 {count}개는 이미 있어서 뺐습니다.',
+  'Export 1 file': '파일 1개 내보내기',
   'Making the book…': '책 만드는 중…',
   'Making before and after…': '전과 후를 만드는 중…',
   'Before and after saved': '전과 후를 저장했습니다',

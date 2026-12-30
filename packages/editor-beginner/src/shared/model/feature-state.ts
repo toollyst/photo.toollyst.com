@@ -262,7 +262,7 @@ export const FEATURE_STATE = {
   count: 'screen',
   'record-measurements': 'screen',
 
-  slices: 'S-82',
+  slices: 'screen',
 
   'color-settings': 'S-83',
 
