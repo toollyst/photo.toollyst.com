@@ -111,7 +111,7 @@ test('its scene is over the photo alone; the column pressed closes it, and the s
     await resize(app, page, width, height);
     if (!(await scene(page).isVisible())) {
       await orb(page).click();
-      await page.getByRole('button', { name: 'Review' }).click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
     }
     await expect(review(page)).toBeVisible();
     // The words' own fade over: they are where they stay.
@@ -152,7 +152,7 @@ test('its scene is over the photo alone; the column pressed closes it, and the s
     await page.keyboard.press('Escape');
   }
   await orb(page).click();
-  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('button', { name: 'Keep all' }).click();
   await expect(layerRows(page)).toHaveCount(2);
   await agent.close();
