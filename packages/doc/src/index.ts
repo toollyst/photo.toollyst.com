@@ -137,6 +137,7 @@ export {
   patternPlan,
   picturesStill,
   type StrokeLocation,
+  selectAgain,
   selectArea,
   shownEnd,
   simpleAreaMask,

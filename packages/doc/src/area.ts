@@ -485,6 +485,12 @@ export function nudgeArea(
 export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
   photo.area ? areaEdit(photo, 'Deselect', null) : null;
 
+/** Selects what was selected before nothing was (Photoshop's Reselect). */
+export const selectAgain = (
+  photo: PhotoDocument,
+  area: Area,
+): Edit<true> | null => (photo.area ? null : areaEdit(photo, 'Reselect', area));
+
 /* ---------- drawing it ---------- */
 
 /** A shape or change with what it looks at as steps (`SampledJob`). */

@@ -22,6 +22,7 @@ import {
   maskWithArea,
   reframeArea,
   sameArea,
+  selectAgain,
   selectArea,
   simpleAreaMask,
   transformSelection,
@@ -84,6 +85,11 @@ describe('selecting an area', () => {
     const none = apply(one, clearArea(one));
     expect(none.area).toBeUndefined();
     expect(clearArea(none)).toBeNull();
+    // And what it was is selected again, only where nothing is.
+    const area = one.area;
+    if (!area) throw new Error('nothing selected');
+    expect(apply(none, selectAgain(none, area)).area).toEqual(area);
+    expect(selectAgain(one, area)).toBeNull();
     expect(invertArea(none)).toBeNull();
   });
 
