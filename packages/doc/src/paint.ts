@@ -1,4 +1,5 @@
 import {
+  type Brush,
   defaultsOf,
   getLayerSpec,
   layerKindOf,
@@ -175,4 +176,14 @@ export function paintedAllOver(
     },
   });
   return next && { steps: next.photo.steps, groups: next.photo.groups };
+}
+
+/** A brush as a stroke on a photo so many pixels on its shorter side has it: nothing of what it was made for. */
+export function brushOnPhoto(
+  { madeSize: _size, grainWide, ...brush }: Brush,
+  short: number,
+): Brush {
+  return grainWide
+    ? { ...brush, textureScale: Math.round((1e6 * grainWide) / short) / 1e4 }
+    : brush;
 }

@@ -128,7 +128,13 @@ export function brushTipRender(
       ...(!from && photo.area
         ? [
             white(
-              { mask: 'area', maskSelection: photo.area, maskInvert: true },
+              {
+                mask: 'area',
+                maskSelection: photo.area,
+                maskInvert: true,
+                // Cut where the selection is: its softness is its own.
+                maskFeather: 0,
+              },
               'brush:outside',
             ),
           ]

@@ -302,6 +302,7 @@
                       "@photo/**",
                       "!@photo/engine",
                       "!@photo/engine-tools",
+                      "!@photo/test-assets/abr",
                       "react",
                       "react-dom",
                       "zustand"

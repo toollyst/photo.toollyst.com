@@ -50,8 +50,8 @@ export const ALLOWED = {
   engine: ['config'],
   'engine-tools': ['engine', 'config'],
   // The photo's document and its pure edits, over the engine's layers and
-  // the catalog's tools.
-  doc: ['engine', 'engine-tools', 'config'],
+  // the catalog's tools; its tests read brush files made in code.
+  doc: ['engine', 'engine-tools', 'test-assets', 'config'],
   // The MCP machine knows no photo; its transports and the photo's tools
   // stand on it.
   'director-mcp': ['config'],

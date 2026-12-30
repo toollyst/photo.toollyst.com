@@ -1,4 +1,12 @@
 export {
+  type AbrFile,
+  type AbrLeft,
+  type BrushGiven,
+  brushesOfAbr,
+  oldAbr,
+  tipsOfAbr,
+} from './abr';
+export {
   ANIMATION_TOOL,
   type Animation,
   type AnimationFormat,
@@ -221,6 +229,7 @@ export {
   BITMAP_TOOL,
   bakeLayers,
   bakePlan,
+  brushAssets,
   canBake,
   documentAssets,
   libraryAssets,
@@ -283,6 +292,11 @@ export {
   normalizeBookSettings,
 } from './book';
 export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
+export {
+  BRUSH_ART,
+  type BrushArtKey,
+  layBrushArt,
+} from './brush-art';
 export {
   type Brushed,
   brushArea,
@@ -1225,6 +1239,7 @@ export {
   startOver,
 } from './own-values';
 export {
+  brushOnPhoto,
   PAINT_TOOL,
   paintedAllOver,
   paintedOn,

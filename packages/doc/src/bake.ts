@@ -2,6 +2,7 @@ import {
   type AreaJob,
   areaAssets,
   assetRefs,
+  type Brush,
   type FormValues,
   getLayerSpec,
   layerKindOf,
@@ -10,6 +11,7 @@ import {
   type Placement,
   type StepJob,
   stableStringify,
+  tipAssets,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -136,6 +138,10 @@ const lookAssets = (values: Record<string, unknown>): string[] =>
     })),
   );
 
+/** The assets a brush is made of: its tips and its texture, those that are pictures. */
+export const brushAssets = (brush: Brush): string[] =>
+  tipAssets([{ erase: false, size: 1, points: [], brush }]);
+
 /**
  * The assets a library's named styles use (a pattern's picture, a font
  * file a text style sets): what goes with them from one photo to another.
@@ -147,7 +153,11 @@ export function libraryAssets(library: DocumentLibrary): string[] {
         ...(library.characterStyles ?? []),
         ...(library.paragraphStyles ?? []),
         ...(library.graphicStyles ?? []),
-      ].flatMap((named) => lookAssets(named.style)),
+      ]
+        .flatMap((named) => lookAssets(named.style))
+        .concat(
+          (library.brushes ?? []).flatMap(({ style }) => brushAssets(style)),
+        ),
     ),
   ];
 }

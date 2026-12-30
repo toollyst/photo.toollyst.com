@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@photo/config": "workspace:*",
+    "@photo/test-assets": "workspace:*",
     "@types/react": "^19.3.0",
     "ag-psd": "31.0.2",
     "paper": "0.16.0"

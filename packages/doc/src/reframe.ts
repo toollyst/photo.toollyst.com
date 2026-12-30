@@ -38,6 +38,7 @@ import {
   type SelectProp,
   type Size,
   type Stroke,
+  type Symmetry,
   sameData,
   scaleAffine,
   scaleAppearance,
@@ -616,6 +617,45 @@ function reframeStrokes<Each extends Pick<Stroke, 'size' | 'points' | 'from'>>(
   });
 }
 
+/** What a stroke is painted again across, on its pixels: as its layer's own (`paint`'s props) goes. */
+function reframeSymmetry(symmetry: Symmetry, how: Reframe): Symmetry {
+  const schema = getLayerSpec('paint')?.props ?? {};
+  const props: Record<string, unknown> = {
+    symmetry: symmetry.kind,
+    symmetryX: symmetry.x * 100,
+    symmetryY: symmetry.y * 100,
+    symmetryAngle: symmetry.angle,
+    symmetrySize: symmetry.size * 100,
+  };
+  const now = { ...props };
+  for (const key of ['symmetry', 'symmetryAngle', 'symmetrySize']) {
+    now[key] = reframeValue(schema[key], props[key], how, props);
+  }
+  reframePairs(schema, props, how, (key, value) => {
+    now[key] = value;
+  });
+  return {
+    ...symmetry,
+    kind: now.symmetry as Symmetry['kind'],
+    x: Number(now.symmetryX) / 100,
+    y: Number(now.symmetryY) / 100,
+    angle: Number(now.symmetryAngle),
+    size: Number(now.symmetrySize) / 100,
+  };
+}
+
+/** What each stroke was kept inside of, on its pixels too: the same of them all stays one. */
+function keptInside(strokes: Stroke[], how: Reframe): Stroke[] {
+  const made = new Map<Area, Area>();
+  return strokes.map((stroke) => {
+    const { within } = stroke;
+    if (!within) return stroke;
+    const area = made.get(within) ?? reframeArea(within, how);
+    made.set(within, area);
+    return { ...stroke, within: area };
+  });
+}
+
 /** The same of strokes painted with a brush: its tip and what it copies go with them. */
 const brushed = (
   strokes: Stroke[],
@@ -623,7 +663,12 @@ const brushed = (
   elsewhere = false,
 ): Stroke[] => {
   const { turned } = how;
-  const at = reframeStrokes(strokes, how, elsewhere);
+  const at = keptInside(reframeStrokes(strokes, how, elsewhere), how).map(
+    (stroke) =>
+      stroke.symmetry
+        ? { ...stroke, symmetry: reframeSymmetry(stroke.symmetry, how) }
+        : stroke,
+  );
   return turned
     ? at.map(({ fromTransform, ...stroke }) => ({
         ...stroke,

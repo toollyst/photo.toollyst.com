@@ -2,9 +2,10 @@
   "name": "@photo/test-assets",
   "private": true,
   "type": "module",
-  "description": "Test images made in code (PNG, a HEIC header): the web and desktop E2E use the same ones, and no binary fixture is checked in; and keys as the app shows them on this machine. Node only.",
+  "description": "Test images made in code (PNG, a HEIC header, Photoshop brush files): the web and desktop E2E use the same ones, and no binary fixture is checked in; and keys as the app shows them on this machine. Node only.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./abr": "./src/abr.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
