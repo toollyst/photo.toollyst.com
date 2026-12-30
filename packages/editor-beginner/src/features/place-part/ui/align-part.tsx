@@ -44,7 +44,7 @@ import { lineUp } from '../model/line-up';
 
 type Way = { how: Alignment; name: string; icon: LucideIcon };
 
-const SIDES: readonly Way[] = [
+export const SIDES: readonly Way[] = [
   { how: 'left', name: msg('Align left'), icon: AlignStartVerticalIcon },
   { how: 'center', name: msg('Align centers'), icon: AlignCenterVerticalIcon },
   { how: 'right', name: msg('Align right'), icon: AlignEndVerticalIcon },
@@ -95,7 +95,7 @@ const EDGES: readonly (readonly Way[])[] = [
   ],
 ];
 
-const SPACES = [
+export const SPACES = [
   {
     axis: 'x',
     how: 'distribute-horizontal',

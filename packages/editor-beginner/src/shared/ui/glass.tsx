@@ -3,7 +3,12 @@
 import { cn, HELD_CLASS, useHeldName, type Without } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { IconButton } from '@photo/ui-fields';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import type {
+  ComponentProps,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from 'react';
 
 /** Glass over the photo: the dots show through, softly. */
 export const GLASS =
@@ -35,6 +40,14 @@ export function GlassBar({
     </div>
   );
 }
+
+/**
+ * For a button that opens what Enter then closes: back on it, an Enter still
+ * held down doesn't open it again.
+ */
+export const notHeld = (event: KeyboardEvent) => {
+  if (event.repeat) event.preventDefault();
+};
 
 /** A thin line between groups of a bar. */
 export const BarSeparator = () => (

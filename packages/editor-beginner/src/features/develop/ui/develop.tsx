@@ -407,7 +407,13 @@ const Group = memo(function Group({
           ? pointsOf(photo).length
           : changedIn(rows, values) + second.length + (on ? 1 : 0)
       }
-      onOpenChange={(open) => setGroupsOpen(DEVELOP_FOLDS, [group.id], open)}
+      onOpenChange={(open, all) =>
+        setGroupsOpen(
+          DEVELOP_FOLDS,
+          all ? developGroups(raw, inGray).map(({ id }) => id) : [group.id],
+          open,
+        )
+      }
       onReset={() => putBack(photo.id, back, { over })}
       without={{ photoId: photo.id, reset: () => ({ values: back, over }) }}
       aside={

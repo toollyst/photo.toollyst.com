@@ -6,7 +6,6 @@ import {
   type FeatureId,
   isRawPhoto,
   type Photo,
-  pickPicture,
   pressFeature,
   type Thing,
   type Translate,
@@ -21,12 +20,11 @@ import { Button } from '@photo/ui/components/button';
 import { WandSparklesIcon } from 'lucide-react';
 import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
 
-import { openSheet } from '../../../features/data-sheet';
-import { startPattern } from '../../../features/patterns';
 import {
   type FeatureForm,
   featureFormOf,
 } from '../../../shared/lib/feature-forms';
+import { pressFeatureNamed } from '../../../shared/lib/feature-press';
 import { toolsInOrder } from '../../../shared/lib/tool-order';
 import {
   type FeatureGroup,
@@ -57,32 +55,13 @@ function usePress(photoId: string) {
   /** `parts`: what of Auto; all of it when left out. */
   const press = async (id: FeatureId, parts?: readonly AutoPart[]) => {
     if (running) return;
-    const form = featureFormOf(id);
-    if (form) return openView(photoId, id);
-    if (id === 'data-sets') return openSheet(photoId);
+    if (featureFormOf(id)) return openView(photoId, id);
+    // It says for itself what it needs, and one takes the other's place.
     if (FOUND[id]) return void pressFeature(photoId, id);
-    if (id === 'replace-contents') {
-      const file = await pickPicture();
-      if (file) await pressFeature(photoId, id, { file });
-      return;
-    }
     setRunning(id);
-    // It opens where it repeats, and says so itself.
-    if (id === 'make-pattern') {
-      await startPattern(photoId);
-      return setRunning(null);
-    }
-    // Kept, it is seen among the others, to be named.
-    if (id === 'save-selection') {
-      if (await pressFeature(photoId, id))
-        openView(photoId, 'saved-selections');
-      return setRunning(null);
-    }
-    await (id === 'match-exposure'
-      ? pressFeature(photoId, id, { to: others })
-      : id === 'auto-settings'
-        ? pressFeature(photoId, id, parts && { parts: [...parts] })
-        : pressFeature(photoId, id));
+    await (parts
+      ? pressFeature(photoId, 'auto-settings', { parts: [...parts] })
+      : pressFeatureNamed(photoId, id));
     setRunning(null);
   };
   return { running, press, others: others.length };

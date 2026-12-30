@@ -68,6 +68,7 @@ import {
 } from '../../../widgets/column';
 import { Dock } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
+import { FindButton, Finder } from '../../../widgets/finder';
 import {
   PhotoStrip,
   StripButton,
@@ -81,6 +82,7 @@ import { useSteadyPhoto } from '../lib/use-steady-photo';
 import { useTellSizesNotDrawn } from '../lib/use-tell-sizes-not-drawn';
 import '../model/forms';
 import '../model/parts';
+import '../model/presses';
 import '../model/tools';
 import '../model/words';
 import { PhotoColors } from '../../../shared/ui/photo-colors';
@@ -226,6 +228,7 @@ export function BeginnerEditor({
                 </span>
               </>
             }
+            find={<FindButton />}
             end={
               phone ? null : <ColumnButton photoId={photoId} shown={column} />
             }
@@ -339,6 +342,7 @@ export function BeginnerEditor({
                 />
               )}
               <AddSheet photoId={photoId} />
+              <Finder photoId={photoId} />
               <GraphSheetLarge
                 photo={photo}
                 className={strip ? 'bottom-41' : 'bottom-23'}

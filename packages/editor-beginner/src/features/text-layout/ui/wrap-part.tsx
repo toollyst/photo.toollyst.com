@@ -40,6 +40,7 @@ export function WrapPart({ photo, step }: { photo: Photo; step: Step }) {
   return (
     <section
       aria-label={t('Text around it')}
+      data-text-wrap
       className="grid grid-cols-1 gap-1 pr-6 pb-3 pointer-coarse:pr-11"
     >
       <h3 className="m-0 flex h-9 items-end pb-1 text-xs font-medium whitespace-nowrap">

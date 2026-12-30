@@ -36,6 +36,8 @@ type TopBarProps = {
   view?: ReactNode;
   /** After it: Export. */
   actions?: ReactNode;
+  /** Before Feedback and Settings: finding anything by its name. */
+  find?: ReactNode;
   /** At the very end: the column's own button. */
   end?: ReactNode;
   /**
@@ -59,6 +61,7 @@ export function TopBar({
   inset,
   view,
   actions,
+  find,
   end,
   tight = false,
   className,
@@ -113,7 +116,9 @@ export function TopBar({
          */}
         <Separator orientation="vertical" className="my-3.5" />
         <div className="-mx-1 flex gap-0.5">
-          <FeedbackButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
+          {find}
+          {/* No room for it on the narrowest phones: it is in Settings › About, and found by its name. */}
+          <FeedbackButton className="max-[400px]:hidden size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
           <SettingsButton className="size-8 rounded-lg text-muted-foreground pointer-coarse:size-11" />
           {end}
         </div>

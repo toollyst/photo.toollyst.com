@@ -14,7 +14,34 @@ export type Findable = {
 /** Without its spaces: `스테인드글라스` finds 스테인드 글라스. */
 const joined = (text: string) => text.replace(/\s+/g, '');
 
-const norm = (text: string) => text.normalize('NFC').toLowerCase().trim();
+/** The consonants as a keyboard types them alone, in the order they start a syllable. */
+const CONSONANTS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const FIRST = 0x1100;
+
+const known = new Map<string, string>();
+/**
+ * As texts are compared: small letters, and a syllable by the letters it is
+ * made of, so one still being typed finds what it will be (`흐`, `흐ㄹ`,
+ * `흐리` all find 흐림).
+ */
+function norm(text: string): string {
+  let now = known.get(text);
+  if (now === undefined) {
+    now = text
+      .replace(/[ㄱ-ㅎ]/g, (letter) => {
+        const at = CONSONANTS.indexOf(letter);
+        return at < 0 ? letter : String.fromCharCode(FIRST + at);
+      })
+      .normalize('NFD')
+      .toLowerCase()
+      .trim();
+    known.set(text, now);
+  }
+  return now;
+}
+
+/** The letters its syllables start with, one that isn't Korean as it is: ㅎㄹ for 흐림. */
+const initials = (text: string) => text.replace(/[\u1161-\u11ff]/g, '');
 
 /** A text as the screen says it and in English. */
 const both = (text: string, t: Translate) => [norm(t(text)), norm(text)];
@@ -39,6 +66,13 @@ function rank(item: Findable, typed: string, t: Translate): number | null {
   const options = (item.options ?? []).flatMap((option) => both(option, t));
   const every = [...names, ...words, ...options];
   const all = every.join('\n');
+  // Consonants alone: what starts the syllables of its name.
+  if (/^[\u1100-\u1112\s]{2,}$/.test(query)) {
+    const at = names.map((name) => joined(initials(name)));
+    const bare = joined(query);
+    if (at.some((name) => name.startsWith(bare))) return 2;
+    return at.some((name) => name.includes(bare)) ? 4 : null;
+  }
   // The same but for its spaces is the same: how people type a name.
   const bare = joined(query);
   const is = (text: string) => joined(text) === bare;

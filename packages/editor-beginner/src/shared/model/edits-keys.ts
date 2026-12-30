@@ -1,5 +1,26 @@
 import { type KeyCommand, msg } from '@photo/editor';
 
+/** The photo itself: made better by itself, in black and white, kept as a project. */
+export const PHOTO_ONLY_KEYS = {
+  auto: { id: 'edits.auto', what: msg('Auto'), keys: ['mod+u'] },
+  white: {
+    id: 'edits.auto-white',
+    what: msg('Auto white balance'),
+    keys: ['shift+mod+u'],
+  },
+  gray: {
+    id: 'edits.gray',
+    what: msg('Black & white, on and off'),
+    keys: ['alt+shift+mod+b'],
+  },
+  save: { id: 'edits.save', what: msg('Save project'), keys: ['mod+s'] },
+  saveAs: {
+    id: 'edits.save-as',
+    what: msg('Save project as…'),
+    keys: ['shift+mod+s'],
+  },
+} as const satisfies Record<string, KeyCommand>;
+
 /** The photo's edits copied, and put on photos: as on Home. */
 export const EDITS_KEYS = {
   copy: { id: 'edits.copy', what: msg('Copy edits'), keys: ['shift+mod+c'] },

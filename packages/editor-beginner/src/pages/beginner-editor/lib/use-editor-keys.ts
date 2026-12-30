@@ -2,15 +2,11 @@
 
 import {
   AREA_KEYS,
-  askExport,
-  askMerge,
-  askPages,
-  askPaste,
   behindModal,
-  copyEdits,
   dropPieces,
   finishPieces,
   heldTool,
+  invertMask,
   isSupportedImage,
   isTypingTarget,
   keyCommand,
@@ -36,24 +32,13 @@ import { deletePicked } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
 import { pointsGone } from '../../../shared/lib/lent-hand';
 import { isOnArea } from '../../../shared/model/area-work';
-import {
-  showColumnForLayer,
-  showTab,
-  toggleColumn,
-  useColumn,
-  windowLayout,
-} from '../../../shared/model/column';
+import { showColumnForLayer, toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
-import { EDITS_KEYS } from '../../../shared/model/edits-keys';
 import { selectedLayers } from '../../../shared/model/layer-actions';
-import {
-  FIND_KEY,
-  nameLayerInList,
-  RENAME_KEY,
-} from '../../../shared/model/layer-list';
+import { nameLayerInList, RENAME_KEY } from '../../../shared/model/layer-list';
 import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
 import { flipStageAid } from '../../../shared/model/stage-aid-keys';
-import { openFinding } from '../../../widgets/layer-stack';
+import { KEY_RUNS } from '../model/key-runs';
 
 const NOTHING = { selection: { kind: 'output' } } as const;
 
@@ -134,41 +119,15 @@ export function useEditorKeys(photoId: string) {
       }
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
       const command = keyCommand(event);
-      if (command === EDITS_KEYS.copy.id && !behindModal()) {
+      const run = KEY_RUNS[command ?? ''];
+      if (run && !behindModal()) {
         event.preventDefault();
-        void copyEdits(photoId);
-        return;
-      }
-      if (command === EDITS_KEYS.paste.id && !behindModal()) {
-        event.preventDefault();
-        askPaste([photoId]);
-        return;
-      }
-      if (command === EDITS_KEYS.export.id && !behindModal()) {
-        event.preventDefault();
-        askExport([photoId]);
-        return;
-      }
-      if (command === EDITS_KEYS.pages.id && !behindModal()) {
-        event.preventDefault();
-        askPages([photoId]);
-        return;
-      }
-      if (command === EDITS_KEYS.merge.id && !behindModal()) {
-        event.preventDefault();
-        askMerge(usePhotoStore.getState().tabs);
+        // Held down, it is one press.
+        if (!event.repeat) void run(photoId);
         return;
       }
       if (!behindModal() && flipStageAid(photoId, command)) {
         event.preventDefault();
-        return;
-      }
-      if (command === FIND_KEY.id && !behindModal()) {
-        event.preventDefault();
-        showTab('layers');
-        if (windowLayout() === 'phone') useColumn.setState({ stack: true });
-        else showColumnForLayer();
-        openFinding();
         return;
       }
       if (command === RENAME_KEY.id && !behindModal()) {
@@ -186,7 +145,10 @@ export function useEditorKeys(photoId: string) {
         event.preventDefault();
         // The app's menu asks for all of it the same way, by the same key.
         if (feature === 'select-all') selectAllHere();
-        else if (usePhotoStore.getState().photos[photoId]?.area) {
+        // The mask in hand, never what is selected beside it.
+        else if (feature === 'invert-area' && maskHeld(photoId)) {
+          invertMask(photoId);
+        } else if (usePhotoStore.getState().photos[photoId]?.area) {
           void pressFeature(photoId, feature);
         }
         return;

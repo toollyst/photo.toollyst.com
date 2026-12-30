@@ -42,6 +42,8 @@ test('every feature’s button is drawn in one place, and pressed one way', () =
     'features/path-forms/ui/stroke-path-form.tsx',
     'features/patterns/model/make.ts',
     'pages/beginner-editor/lib/use-editor-keys.ts',
+    // By its name, wherever that stands.
+    'shared/lib/feature-press.ts',
     features,
   ]);
   expect(using(/runFeature\(/)).toEqual([]);

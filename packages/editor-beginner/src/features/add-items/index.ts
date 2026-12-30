@@ -13,4 +13,4 @@ export {
 } from './model/items';
 export { libraryItems } from './model/library-items';
 export { recentIds } from './model/recent';
-export { findItems, moveIn } from './model/search';
+export { type Findable, findItems, moveIn } from './model/search';

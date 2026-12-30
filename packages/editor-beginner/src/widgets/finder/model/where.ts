@@ -1,0 +1,327 @@
+import {
+  askExport,
+  askPages,
+  askPaste,
+  askPlay,
+  changeTogether,
+  copyEdits,
+  type FeatureId,
+  goHome,
+  usePhotoStore,
+} from '@photo/editor';
+import { pressWork } from '../../../features/area-work';
+import { openSheet } from '../../../features/data-sheet';
+import {
+  type EraserWay,
+  type PencilWay,
+  setHandPaths,
+} from '../../../features/hand-paths';
+import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
+import { pressFeatureNamed } from '../../../shared/lib/feature-press';
+import { useBeginner } from '../../../shared/model/beginner';
+import type { FEATURE_STATE } from '../../../shared/model/feature-state';
+import { openImageSize } from '../../../shared/model/image-size';
+import { openForm } from '../../../shared/model/opened-view';
+
+/*
+ * Where each feature with a screen or a button of its own is, for finding
+ * it by its name. The rest are pressed by name (`pressFeatureNamed`). A
+ * feature that gets a screen doesn't compile until it says where that is.
+ */
+
+/** What is with the values of the layer selected: brought into view, by what marks it there. */
+type Beside = { beside: string };
+
+export type Where =
+  /** What it asks for opens in place of the values (`registerFeatureForms`). */
+  | 'form'
+  /** A tool, taken in hand; with `way`, set first to what of it does this. */
+  | { tool: string; way?: () => void }
+  /** What a command's key does. */
+  | { key: string }
+  /** A group of the photo's own values. */
+  | { group: string }
+  | Beside
+  /** In the menu of what is selected, a line for each of its ways. */
+  | { menu: string }
+  /** Something else that opens, or is done. */
+  | { opens: (photoId: string) => unknown };
+
+type State = typeof FEATURE_STATE;
+/** The features that have a screen or a button of their own. */
+type Own = {
+  [Id in keyof State]: State[Id] extends 'screen' | 'button' ? Id : never;
+}[keyof State];
+
+const pencil = (way: PencilWay): Where => ({
+  tool: 'pencil',
+  way: () => setHandPaths({ pencil: way }),
+});
+const eraser = (way: EraserWay): Where => ({
+  tool: 'path-eraser',
+  way: () => setHandPaths({ eraser: way }),
+});
+const build = (way: BuildWay): Where => ({
+  tool: 'shape-builder',
+  way: () => useBuildWay.setState({ way }),
+});
+const work = (id: Parameters<typeof pressWork>[1]): Where => ({
+  opens: (photoId) => pressWork(photoId, id),
+});
+const pages = (kind: Parameters<typeof askPages>[1]): Where => ({
+  opens: (photoId) => askPages([photoId], kind),
+});
+const add = (tab: string): Where => ({
+  opens: () => useBeginner.getState().showAdd(tab),
+});
+/** Over many photos: with those on Home. */
+const HOME: Where = { opens: () => goHome() };
+const EFFECTS: Where = { beside: '[data-effects]' };
+
+export const WHERE: Record<Own, Where> = {
+  'camera-raw': { group: 'light' },
+  'pick-white-balance': { tool: 'white-balance' },
+  'lens-profile': { group: 'lens' },
+  'focus-blur': { tool: 'blur-focus' },
+  straighten: { tool: 'crop' },
+
+  'select-rect': { tool: 'select-rect' },
+  'select-ellipse': { tool: 'select-ellipse' },
+  'select-lasso': { tool: 'select-lasso' },
+  'magnetic-lasso': { tool: 'magnetic-lasso' },
+  'quick-selection': { tool: 'quick-selection' },
+  'select-people': { tool: 'select-people' },
+  'select-object': { tool: 'select-object' },
+  'select-color': { tool: 'select-color' },
+  'depth-range': { tool: 'depth-range' },
+
+  'history-brush': { tool: 'history-brush' },
+  'visualize-spots': { tool: 'heal' },
+
+  'feather-area': { tool: 'refine-edge' },
+  'transform-selection': { tool: 'transform-area' },
+  decontaminate: 'form',
+  'fill-area': work('fill'),
+  'stroke-area': work('stroke'),
+  'retouch-area': work('move'),
+  'delete-area': work('erase'),
+  'mask-from-area': work('mask'),
+  'copy-area': work('layer'),
+  'crop-to-selection': work('crop'),
+
+  'live-mask': { tool: 'mask' },
+  clip: { beside: '[data-only-below]' },
+  'release-clip': { beside: '[data-only-below]' },
+  'opacity-mask': { beside: '[data-only-below]' },
+
+  'installed-fonts': { beside: '[data-text-font]' },
+  'font-files': { beside: '[data-text-font]' },
+  'variable-font': { beside: '[data-font-axes]' },
+  'tab-stops': { beside: '[data-text-tabs]' },
+  'touch-type': { tool: 'one-letter' },
+
+  perspective: { tool: 'corners' },
+  warp: { tool: 'warp' },
+  'envelope-distort': { tool: 'warp' },
+  'three-d': { tool: 'three-d' },
+  'vector-puppet-warp': { tool: 'pins' },
+  'liquify-tools': { tool: 'liquify' },
+  'perspective-grid': { tool: 'perspective-grid' },
+  'attach-to-perspective': { tool: 'perspective-grid' },
+  'straighten-warp': { tool: 'planes' },
+  face: { tool: 'faces' },
+  body: { tool: 'bodies' },
+
+  'assisted-culling': HOME,
+  'keyword-list': HOME,
+  'metadata-presets': HOME,
+  'capture-time': HOME,
+  people: HOME,
+
+  'copy-to-all': {
+    opens: async (photoId) => {
+      const others = usePhotoStore
+        .getState()
+        .tabs.filter((id) => id !== photoId);
+      if (await copyEdits(photoId, true)) askPaste(others);
+    },
+  },
+  'sync-settings': { key: 'edits.paste' },
+  'auto-sync': { opens: () => changeTogether(true) },
+  'develop-presets': { key: 'edits.paste' },
+
+  actions: { opens: (photoId) => askPlay([photoId]) },
+
+  'export-photos': { key: 'edits.export' },
+  'export-all': {
+    opens: () => askExport(usePhotoStore.getState().tabs),
+  },
+
+  print: pages('print'),
+  book: pages('book'),
+  'web-gallery': pages('gallery'),
+  'before-after': pages('before-after'),
+  slideshow: pages('slideshow'),
+
+  pen: { tool: 'pen' },
+  curvature: { tool: 'curvature' },
+  'edit-points': { tool: 'edit-points' },
+  'average-points': { tool: 'edit-points' },
+
+  pencil: pencil('line'),
+  shaper: pencil('shape'),
+  'blob-brush': pencil('blob'),
+  'magnetic-pen': pencil('edge'),
+  'path-eraser': eraser('erase'),
+  'erase-shapes': eraser('erase'),
+  'smooth-tool': eraser('smooth'),
+  'join-tool': eraser('join'),
+
+  combine: { menu: 'combine' },
+  'shape-builder': build('join'),
+  knife: build('cut'),
+  'part-in-front': build('front'),
+  'line-tools': { tool: 'line-shapes' },
+  'split-into-grid': 'form',
+  'offset-path': 'form',
+  'simplify-path': 'form',
+  'stroke-path': 'form',
+
+  'live-paint-bucket': { tool: 'paint-bucket' },
+  'live-paint-gaps': { tool: 'paint-bucket' },
+
+  'spray-symbols': { tool: 'symbol-sprayer' },
+  symbolism: { tool: 'symbol-sprayer' },
+
+  'symbol-overrides': { beside: '[data-original]' },
+  'nine-slice': { beside: '[data-original]' },
+
+  appearance: { beside: '[data-appearance]' },
+  'live-effects': EFFECTS,
+  'graphic-style': { beside: '[data-styles]' },
+  swatches: 'form',
+  'brush-presets': { tool: 'brush' },
+  'custom-shapes': add('shapes'),
+  'color-guide': { opens: (photoId) => openForm(photoId, 'swatches') },
+  recolor: 'form',
+
+  trace: 'form',
+  'trace-picture': 'form',
+
+  'text-on-path': { tool: 'text-onto' },
+  'area-type': { tool: 'text-onto' },
+  'area-type-options': { beside: '[data-text-layout]' },
+  'thread-text': { tool: 'next-text-box' },
+  'text-wrap': { beside: '[data-text-wrap]' },
+  'text-effects': EFFECTS,
+  'change-case': { menu: 'case' },
+
+  'find-replace': { tool: 'find-words' },
+  'check-spelling': { tool: 'find-words' },
+  'find-font': { tool: 'find-words' },
+
+  'pass-through': { beside: '[data-layer-mix]' },
+  'select-same': { menu: 'same' },
+  flip: { menu: 'flip' },
+  skew: 'form',
+  frame: 'form',
+
+  'global-light': 'form',
+
+  'layer-comps': 'form',
+  'saved-selections': 'form',
+  variables: { opens: openSheet },
+
+  align: { menu: 'align' },
+  'transform-each': 'form',
+  arrange: 'form',
+
+  'canvas-size': 'form',
+  'trim-marks': 'form',
+  'change-artboard': { tool: 'artboard' },
+  'fit-artboard': { tool: 'artboard' },
+  'remove-artboard': { tool: 'artboard' },
+
+  guides: 'form',
+  grid: 'form',
+  'document-settings': 'form',
+  count: { tool: 'count' },
+  'record-measurements': 'form',
+
+  slices: { tool: 'slice' },
+
+  'color-settings': { key: 'view.print' },
+
+  libraries: add('library'),
+};
+
+/** The group of the photo's values a tool's button is in: opened with it. */
+export const TOOL_GROUPS: Readonly<Record<string, string>> = {
+  'white-balance': 'color',
+  'curve-pick': 'curve',
+  'color-pull': 'mixer',
+  'point-pick': 'point-color',
+  'perspective-lines': 'perspective',
+};
+
+const EXPORT: Where = {
+  opens: () => useBeginner.getState().setSheet('export'),
+};
+
+/**
+ * The layers another screen adds than the Add sheet (`ELSEWHERE`), and the
+ * photo's own: where each is.
+ */
+export const LAYER_WHERE: Readonly<Record<string, Where>> = {
+  crop: { tool: 'crop' },
+  transform: { tool: 'crop' },
+  'perspective-crop': { tool: 'perspective-crop' },
+  clone: { tool: 'clone' },
+  heal: { tool: 'heal' },
+  inpaint: { tool: 'erase' },
+  patch: { tool: 'patch' },
+  dodge: { tool: 'dodge' },
+  liquify: { tool: 'liquify' },
+  puppet: { tool: 'pins' },
+  'perspective-warp': { tool: 'planes' },
+  face: { tool: 'faces' },
+  body: { tool: 'bodies' },
+  'red-eye': { tool: 'red-eye' },
+  upscale: { opens: openImageSize },
+  stack: { key: 'edits.merge' },
+  panorama: { key: 'edits.merge' },
+  collage: { opens: () => askPages(usePhotoStore.getState().tabs, 'collage') },
+  encode: EXPORT,
+  split: { tool: 'slice' },
+  pdf: EXPORT,
+  'convert-profile': EXPORT,
+  path: { tool: 'pen' },
+  'gradient-mesh': {
+    opens: (id) => pressFeatureNamed(id, 'create-gradient-mesh'),
+  },
+  'live-paint': { tool: 'paint-bucket' },
+  instance: { opens: (id) => pressFeatureNamed(id, 'linked-copy') },
+  symbols: { tool: 'symbol-sprayer' },
+  repeat: { opens: (id) => pressFeatureNamed(id, 'repeat-layer') },
+  dimension: { tool: 'dimension' },
+  bitmap: { opens: (id) => pressFeatureNamed(id, 'rasterize') },
+  canvas: { opens: (id) => openForm(id, 'canvas-size') },
+  artboards: { tool: 'artboard' },
+  decontaminate: { opens: (id) => openForm(id, 'decontaminate') },
+};
+
+/** The layers whose screens are still to be made (docs/build). */
+export const LAYERS_TO_COME: ReadonlySet<string> = new Set([
+  'light-wrap',
+  'harmonize',
+  'cast-shadow',
+  'match-grain',
+  'match-focus',
+  'animation',
+  'timeline',
+  'video',
+  'audio',
+]);
+
+export const whereIs = (id: FeatureId): Where | undefined =>
+  (WHERE as Partial<Record<FeatureId, Where>>)[id];

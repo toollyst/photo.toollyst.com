@@ -1,4 +1,4 @@
-import type { Photo } from '@photo/editor';
+import { type KeyCommand, msg, type Photo } from '@photo/editor';
 import type { ClipView } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -27,6 +27,20 @@ export const useClipping = create<{
 
 export const toggleClipping = (end: End) =>
   useClipping.setState((now) => ({ [end]: !now[end] }));
+
+/** Both ends marked, or neither where either is. */
+export const flipClipping = () =>
+  useClipping.setState(({ shadows, highlights }) => {
+    const on = !(shadows || highlights);
+    return { shadows: on, highlights: on };
+  });
+
+/** Lightroom's is J, a tool's here: the person gives it one. */
+export const CLIPPING_KEY: KeyCommand = {
+  id: 'view.clipping',
+  what: msg('Lost shadows and highlights'),
+  keys: [],
+};
 
 const views: readonly ClipView[] = [
   { shadows: true, highlights: true },

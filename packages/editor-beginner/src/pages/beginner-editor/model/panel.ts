@@ -1,6 +1,7 @@
 import { definePanel, msg } from '@photo/editor';
 import { ImageIcon } from 'lucide-react';
 
+import { AppMenus } from '../../../widgets/finder';
 import { BeginnerEditor } from '../ui/beginner-editor';
 import { BEGINNER_KEYS } from './keys';
 
@@ -14,5 +15,6 @@ export const beginnerPanel = definePanel({
   title: msg('Editor'),
   icon: ImageIcon,
   places: { editor: BeginnerEditor },
+  boot: AppMenus,
   keys: BEGINNER_KEYS,
 });

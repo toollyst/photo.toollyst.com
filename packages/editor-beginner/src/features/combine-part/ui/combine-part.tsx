@@ -30,7 +30,11 @@ import { BarChip } from '../../../shared/ui/glass';
 type CombineOp = PathOp | PathfinderOp;
 
 /** One shape of all, by what most want first; then the ones that leave several. */
-const OPS: readonly { op: CombineOp; name: string; icon: LucideIcon }[] = [
+export const COMBINE_WAYS: readonly {
+  op: CombineOp;
+  name: string;
+  icon: LucideIcon;
+}[] = [
   { op: 'unite', name: msg('Add together'), icon: SquaresUniteIcon },
   { op: 'subtract', name: msg('Cut out the front'), icon: SquaresSubtractIcon },
   {
@@ -70,7 +74,7 @@ export function CombinePart({
         {t('Combine shapes')}
       </h3>
       <div className="flex flex-wrap gap-1">
-        {OPS.map(({ op, name, icon: Icon }) => {
+        {COMBINE_WAYS.map(({ op, name, icon: Icon }) => {
           const look = () =>
             lookAtMade(photo.id, op, () => combinedOutlines(photo.id, ids, op));
           return (

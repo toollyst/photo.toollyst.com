@@ -135,7 +135,11 @@ export function Layout({ photo, step }: { photo: Photo; step: Step }) {
   const repeated = values.repeat === true || values.position !== 'free';
   if (repeated) return null;
   return (
-    <section aria-label={t('Layout')} className="grid grid-cols-1 gap-2">
+    <section
+      aria-label={t('Layout')}
+      data-text-layout
+      className="grid grid-cols-1 gap-2"
+    >
       {hidden ? (
         <div
           role="status"

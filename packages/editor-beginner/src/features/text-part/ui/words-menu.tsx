@@ -30,7 +30,7 @@ import {
 import { FIND_WORDS, openWords } from '../../../shared/model/words';
 import { Tile } from './tile';
 
-const CASES: readonly { to: TextCase; name: string }[] = [
+export const CASES: readonly { to: TextCase; name: string }[] = [
   { to: 'upper', name: msg('CAPITAL LETTERS') },
   { to: 'lower', name: msg('small letters') },
   { to: 'title', name: msg('Each Word Capital') },

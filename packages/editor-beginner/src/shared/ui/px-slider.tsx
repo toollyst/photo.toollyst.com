@@ -178,6 +178,7 @@ function Line({
       <label
         {...held}
         htmlFor={id}
+        onDoubleClick={() => changed && onReset()}
         className={cn(
           'min-w-24 shrink-0 text-(length:--text-ui) whitespace-nowrap',
           photoId !== undefined && HELD_CLASS,

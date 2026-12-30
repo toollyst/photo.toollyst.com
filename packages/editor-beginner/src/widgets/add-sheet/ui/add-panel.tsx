@@ -108,7 +108,9 @@ export function AddPanel({
   // As it was when the sheet opened: using one moves nothing under a hand.
   const [recent] = useState(recentItems);
   const [tab, setTab] = useState(
-    returnTo.current?.tab ?? (recent.length ? RECENT : ADD_TABS[0].id),
+    useBeginner.getState().tab ??
+      returnTo.current?.tab ??
+      (recent.length ? RECENT : ADD_TABS[0].id),
   );
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);

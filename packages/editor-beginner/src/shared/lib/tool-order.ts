@@ -1,5 +1,8 @@
 import {
   type HeldTool,
+  heldTool,
+  type KeyCommand,
+  msg,
   SELECT,
   type Tool,
   type ToolGroup,
@@ -44,3 +47,20 @@ export const toolsInOrder = (): Tool[] =>
   ([SELECT, ...MAKING, ...PHOTO_GROUPS, ...WITH_VALUES] as const).flatMap(
     inGroup,
   );
+
+/** Goes round the tools of the one in hand's group. */
+export const NEXT_TOOL_KEY: KeyCommand = {
+  id: 'tool.next',
+  what: msg('Next tool of its group'),
+  keys: ['`'],
+};
+
+/** The tool after the one in hand in its group, those that work on this photo alone; null when it has no other. */
+export function nextToolOf(photoId: string): string | null {
+  const now = heldTool(photoId);
+  const group = tools().find(({ id }) => id === now)?.group;
+  if (!group) return null;
+  const all = toolsIn(group).filter((tool) => tool.fits?.(photoId) ?? true);
+  const next = all[(all.findIndex(({ id }) => id === now) + 1) % all.length];
+  return next && next.id !== now ? next.id : null;
+}

@@ -1,0 +1,25 @@
+import { settings } from '@photo/editor/platform';
+
+/** What was found and done last, by its id: this device's, the newest first. */
+const KEY = 'toollyst:find-recent';
+const KEPT = 6;
+
+/** The ids kept; none when the storage is blocked or holds something else. */
+export function recentlyFound(): string[] {
+  try {
+    const kept = JSON.parse(settings().get(KEY) ?? '[]') as unknown;
+    if (!Array.isArray(kept)) return [];
+    return [...new Set(kept)].filter((id) => typeof id === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function noteFound(id: string) {
+  const ids = [id, ...recentlyFound().filter((each) => each !== id)];
+  try {
+    settings().set(KEY, JSON.stringify(ids.slice(0, KEPT)));
+  } catch {
+    // Blocked: nothing is listed as recent.
+  }
+}

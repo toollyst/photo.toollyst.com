@@ -26,7 +26,7 @@ const ALSO: Readonly<Record<string, Partial<Record<Target['kind'], string>>>> =
   };
 
 /** The photo's groups, what is done most first; the rest as they are listed. */
-const PHOTO_ORDER = [
+export const PHOTO_ORDER: readonly string[] = [
   'adjust',
   'effects',
   'retouch',

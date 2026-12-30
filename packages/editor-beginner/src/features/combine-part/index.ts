@@ -1,1 +1,1 @@
-export { CombinePart } from './ui/combine-part';
+export { COMBINE_WAYS, CombinePart } from './ui/combine-part';

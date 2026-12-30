@@ -1,0 +1,56 @@
+import {
+  askExport,
+  askMerge,
+  askPages,
+  askPaste,
+  copyEdits,
+  pressFeature,
+  RESELECT_KEY,
+  reselect,
+  saveProject,
+  usePhotoStore,
+} from '@photo/editor';
+
+import { turnGray } from '../../../features/develop';
+import { pressTool } from '../../../shared/lib/photo-layers';
+import { NEXT_TOOL_KEY, nextToolOf } from '../../../shared/lib/tool-order';
+import { CLIPPING_KEY, flipClipping } from '../../../shared/model/clipping';
+import {
+  showColumnForLayer,
+  showTab,
+  useColumn,
+  windowLayout,
+} from '../../../shared/model/column';
+import { EDITS_KEYS, PHOTO_ONLY_KEYS } from '../../../shared/model/edits-keys';
+import { FIND_KEY } from '../../../shared/model/layer-list';
+import { openFinding } from '../../../widgets/layer-stack';
+
+function findLayers() {
+  showTab('layers');
+  if (windowLayout() === 'phone') useColumn.setState({ stack: true });
+  else showColumnForLayer();
+  openFinding();
+}
+
+/** What a command of the photo does, whatever is selected: its key's, and its name's. */
+export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
+  {
+    [EDITS_KEYS.copy.id]: (id) => copyEdits(id),
+    [EDITS_KEYS.paste.id]: (id) => askPaste([id]),
+    [EDITS_KEYS.export.id]: (id) => askExport([id]),
+    [EDITS_KEYS.pages.id]: (id) => askPages([id]),
+    [EDITS_KEYS.merge.id]: () => askMerge(usePhotoStore.getState().tabs),
+    [PHOTO_ONLY_KEYS.auto.id]: (id) => pressFeature(id, 'auto-settings'),
+    [PHOTO_ONLY_KEYS.white.id]: (id) =>
+      pressFeature(id, 'auto-settings', { parts: ['white-balance'] }),
+    [PHOTO_ONLY_KEYS.gray.id]: turnGray,
+    [CLIPPING_KEY.id]: flipClipping,
+    [PHOTO_ONLY_KEYS.save.id]: (id) => saveProject(id),
+    [PHOTO_ONLY_KEYS.saveAs.id]: (id) => saveProject(id, { as: true }),
+    [RESELECT_KEY.id]: reselect,
+    [NEXT_TOOL_KEY.id]: (id) => {
+      const next = nextToolOf(id);
+      if (next) pressTool(id, next);
+    },
+    [FIND_KEY.id]: findLayers,
+  };

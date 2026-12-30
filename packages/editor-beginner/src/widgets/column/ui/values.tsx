@@ -338,7 +338,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
     <section aria-label={t(getTool(step.toolId)?.name ?? msg('Layer'))}>
       {own ? (
         // As wide as the form's rows, clear of the room for their resets.
-        <div className="pr-6 pb-4 pointer-coarse:pr-11">
+        <div data-own-part className="pr-6 pb-4 pointer-coarse:pr-11">
           {own.name ? (
             <h3 className="flex h-10 items-center text-xs font-medium whitespace-nowrap">
               {t(own.name)}

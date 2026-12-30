@@ -19,10 +19,11 @@ import {
 import { VIEW_KEYS } from '../model/keys';
 
 /** What each view command does to the view. */
-const ZOOMS: ReadonlyMap<string, ZoomTo> = new Map([
+const ZOOMS: ReadonlyMap<string, ZoomTo> = new Map<string, ZoomTo>([
   [VIEW_KEYS.zoomIn.id, 'in'],
   [VIEW_KEYS.zoomOut.id, 'out'],
   [VIEW_KEYS.fit.id, 'fit'],
+  [VIEW_KEYS.whole.id, 1],
 ]);
 
 /** Space takes the hand where it would not press a button: on the stage or the page. */

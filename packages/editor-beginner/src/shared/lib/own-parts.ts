@@ -15,6 +15,8 @@ export type OwnPart = {
   when: (step: Step, photo: Photo) => boolean;
   Part: ComponentType<{ photo: Photo; step: Step }>;
   omit?: readonly string[] | ((step: Step) => readonly string[]);
+  /** The ids of the controls of what it shows itself, by setting: to go to one by its name. */
+  controls?: Readonly<Record<string, string>>;
 };
 
 let registered: readonly OwnPart[] = [];

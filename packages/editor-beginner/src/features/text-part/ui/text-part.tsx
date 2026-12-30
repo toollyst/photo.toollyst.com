@@ -238,7 +238,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
         </SettingRows>
       )}
       <Styles photo={photo} step={step} typing={here} />
-      <div className="grid grid-cols-1 gap-1.5">
+      <div data-text-font className="grid grid-cols-1 gap-1.5">
         <FontPicker
           label={t('Font')}
           value={String(font.value)}
@@ -396,6 +396,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
         <WordsMenu photo={photo} step={step} typing={here} />
         {here ? (
           <Tile
+            data-text-tabs
             label={t('Tab ruler')}
             pressed={ruler}
             icon={<ArrowRightToLineIcon />}
@@ -473,4 +474,10 @@ export const textPart: OwnPart = {
     'areaAlign',
     'areaGutter',
   ],
+  controls: {
+    size: 'letters-size',
+    letterSpacing: 'letters-spacing',
+    lineHeight: 'letters-lines',
+    color: 'letters-color',
+  },
 };

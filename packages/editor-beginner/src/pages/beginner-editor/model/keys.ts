@@ -4,6 +4,7 @@ import {
   type KeyGroup,
   LAYER_KEYS,
   msg,
+  RESELECT_KEY,
 } from '@photo/editor';
 
 import { REFINE_KEYS } from '../../../features/area-tools';
@@ -12,8 +13,11 @@ import { CROP_KEYS } from '../../../features/crop-tool';
 import { PRINT_KEY } from '../../../features/print-preview';
 import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
+import { NEXT_TOOL_KEY } from '../../../shared/lib/tool-order';
+import { CLIPPING_KEY } from '../../../shared/model/clipping';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
-import { EDITS_KEYS } from '../../../shared/model/edits-keys';
+import { EDITS_KEYS, PHOTO_ONLY_KEYS } from '../../../shared/model/edits-keys';
+import { FIND_ANY_KEY } from '../../../shared/model/find-key';
 import { FIND_KEY, RENAME_KEY } from '../../../shared/model/layer-list';
 import { STAGE_AID_KEYS } from '../../../shared/model/stage-aid-keys';
 import { DOCK_KEYS } from '../../../widgets/dock';
@@ -25,28 +29,35 @@ import { DOCK_KEYS } from '../../../widgets/dock';
 export const BEGINNER_KEYS: KeyGroup[] = [
   {
     name: msg('Tools'),
-    keys: DOCK_KEYS,
+    keys: [...DOCK_KEYS, NEXT_TOOL_KEY],
   },
   {
     name: msg('View'),
     keys: [
+      FIND_ANY_KEY,
       VIEW_KEYS.zoomIn,
       VIEW_KEYS.zoomOut,
       VIEW_KEYS.fit,
+      VIEW_KEYS.whole,
       VIEW_KEYS.hand,
       ...Object.values(COMPARE_KEYS),
       PRINT_KEY,
+      CLIPPING_KEY,
       COLUMN_KEY,
       ...Object.values(STAGE_AID_KEYS),
     ],
   },
   {
     name: msg('Photo'),
-    keys: Object.values(EDITS_KEYS),
+    keys: [...Object.values(PHOTO_ONLY_KEYS), ...Object.values(EDITS_KEYS)],
   },
   {
     name: msg('Selection'),
-    keys: [...Object.values(AREA_KEYS), ...Object.values(REFINE_KEYS)],
+    keys: [
+      ...Object.values(AREA_KEYS),
+      RESELECT_KEY,
+      ...Object.values(REFINE_KEYS),
+    ],
   },
   {
     name: msg('Layers'),

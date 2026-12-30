@@ -1,0 +1,652 @@
+import {
+  FEATURES,
+  type Feature,
+  type FeatureContext,
+  type FeatureTarget,
+  featuresFor,
+  GRAY_TOOL,
+  getFeature,
+  ownStep,
+  selectedThing,
+} from '@photo/doc';
+import {
+  AREA_KEYS,
+  canBeClear,
+  changeTextCase,
+  combineShapes,
+  type FeatureId,
+  goHome,
+  heldTool,
+  isRawPhoto,
+  type KeyRow,
+  keyRows,
+  LAYER_KEYS,
+  msg,
+  openFeedback,
+  openSettings,
+  type Photo,
+  pressCommand,
+  setGroupsOpen,
+  settingsSections,
+  shownGroups,
+  type Tool,
+  toolCommand,
+  usePhotoStore,
+  usePicked,
+} from '@photo/editor';
+import {
+  fieldSpec,
+  layerKindOf,
+  materialize,
+  STYLE_PROPS,
+  valuesOf,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+import {
+  BoxSelectIcon,
+  CaseSensitiveIcon,
+  CopyCheckIcon,
+  DownloadIcon,
+  EyeIcon,
+  HouseIcon,
+  type LucideIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  WandSparklesIcon,
+} from 'lucide-react';
+import type { ComponentType } from 'react';
+
+import {
+  ADD_ITEMS,
+  type AddItem,
+  addItem,
+  type Findable,
+} from '../../../features/add-items';
+import { COMBINE_WAYS } from '../../../features/combine-part';
+import { photoValues } from '../../../features/develop';
+import { LOOK_KEYS } from '../../../features/look-part';
+import { lineUp, PLACE_KEY, SIDES, SPACES } from '../../../features/place-part';
+import { CASES } from '../../../features/text-part';
+import { featureFormOf } from '../../../shared/lib/feature-forms';
+import { pressFeatureNamed } from '../../../shared/lib/feature-press';
+import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
+import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
+import { toolsInOrder } from '../../../shared/lib/tool-order';
+import { isOnArea } from '../../../shared/model/area-work';
+import { useBeginner } from '../../../shared/model/beginner';
+import { showColumnForLayer } from '../../../shared/model/column';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
+import { PHOTO_ORDER } from '../../../shared/model/feature-list';
+import { FEATURE_STATE, isOn } from '../../../shared/model/feature-state';
+import {
+  layerCommands,
+  SAME_WORDS,
+  sameOf,
+  selectedLayers,
+  selectSame,
+} from '../../../shared/model/layer-actions';
+import { lookAt } from '../../../shared/model/looking';
+import { leaveViews, openForm } from '../../../shared/model/opened-view';
+import { controlEnding, type Find, reveal } from '../lib/reveal';
+import {
+  LAYER_WHERE,
+  LAYERS_TO_COME,
+  TOOL_GROUPS,
+  type Where,
+  whereIs,
+} from './where';
+import { FOUND_WORDS } from './words';
+
+/*
+ * Everything that can be asked for by its name: the tools, what the photo
+ * and what is selected can have done to them, every value, what can be
+ * added, the view and the app. It is made from the lists the screens are
+ * made from, so a new tool, feature or value is here by itself.
+ */
+
+/** What kind of thing it is, said at the end of its line. */
+export type Kind = 'tool' | 'do' | 'value' | 'add' | 'view' | 'app';
+
+export const KIND_NAMES: Record<Kind, string> = {
+  tool: msg('Tool'),
+  do: msg('Action'),
+  value: msg('Value'),
+  add: msg('Add'),
+  view: msg('View'),
+  app: msg('App'),
+};
+
+export type Command = Findable & {
+  id: string;
+  kind: Kind;
+  icon?: ComponentType<{ className?: string }>;
+  /** What it is a part of, in place of its kind: Light, Text. */
+  place?: string;
+  /** The command whose key does it. */
+  key?: string;
+  /** Why it can't be done now, in English. */
+  why?: string;
+  /** The features it is, for what lists them all. */
+  features?: readonly string[];
+  run: () => unknown;
+};
+
+/** What a feature is for has to be there first. */
+const FIRST: Record<FeatureTarget, string | undefined> = {
+  photo: undefined,
+  layer: msg('Select a layer first.'),
+  picture: msg('Select a picture on a layer first.'),
+  text: msg('Select a text first.'),
+  shape: msg('Select a shape first.'),
+  several: msg('Select two or more layers first.'),
+  area: msg('Select a part of the photo first.'),
+  photos: msg('Open another photo too.'),
+};
+const NOT_HERE = msg('There is nothing here it works on.');
+
+/** Keys that work while they are held, or only with a tool in hand: nothing to press by name. */
+const NOT_BY_NAME = new Set([
+  'view.hand',
+  'view.before',
+  'view.without',
+  'tool.next',
+]);
+const WITH_A_TOOL = /^(brush|retouch|crop|refine)\./;
+
+const FEATURE_KEYS: Partial<Record<FeatureId, string>> = {
+  'select-all': AREA_KEYS['select-all'].id,
+  deselect: AREA_KEYS.deselect.id,
+  'invert-area': AREA_KEYS['invert-area'].id,
+  'merge-down': LAYER_KEYS.merge.id,
+  merge: LAYER_KEYS.merge.id,
+  stamp: LAYER_KEYS.stamp.id,
+  'auto-settings': 'edits.auto',
+};
+
+const words = (id: string) => FOUND_WORDS[id];
+
+const groupSection = (id: string) =>
+  document.querySelector(`[data-setting-group="${CSS.escape(id)}"]`);
+
+/** Takes a tool in hand; one that is there already stays. */
+function take(photoId: string, id: string) {
+  if (heldTool(photoId) === id) return;
+  const group = TOOL_GROUPS[id];
+  if (group) {
+    showPhotoValues(photoId);
+    setGroupsOpen(DEVELOP_FOLDS, [group], true);
+    // The keyboard stays the tool's.
+    reveal(() => groupSection(group), { focus: false });
+  }
+  pressTool(photoId, id);
+}
+
+/** Shows the values of what is selected, and brings a part of them into view. */
+function showBeside(photoId: string, find: Find, other?: Find) {
+  if (heldTool(photoId) !== 'select') pressTool(photoId, 'select');
+  leaveViews();
+  lookAt(photoId, { kind: 'step' });
+  showColumnForLayer();
+  reveal(find, { other });
+}
+
+function goTo(photoId: string, id: FeatureId | null, where: Where) {
+  if (where === 'form') {
+    if (!id) return;
+    // A tool's options stand where it opens: it is put down for it.
+    openForm(photoId, id);
+    return showColumnForLayer();
+  }
+  if ('tool' in where) {
+    where.way?.();
+    return take(photoId, where.tool);
+  }
+  if ('key' in where) return pressCommand(where.key);
+  if ('group' in where) return showGroup(photoId, where.group);
+  if ('beside' in where) {
+    return showBeside(photoId, () => document.querySelector(where.beside));
+  }
+  if ('opens' in where) return where.opens(photoId);
+}
+
+/** Opens a group of the photo's own values, or one value in it, to be typed. */
+function showGroup(
+  photoId: string,
+  id: string,
+  folds: readonly string[] = [id],
+  control: string | null = null,
+) {
+  showPhotoValues(photoId);
+  leaveViews();
+  setGroupsOpen(DEVELOP_FOLDS, folds, true);
+  reveal(() => (control ? controlEnding(control) : groupSection(id)), {
+    other: () => groupSection(id),
+  });
+}
+
+type Context = Pick<FeatureContext, 'picked' | 'photos' | 'clear'> & {
+  /** A finger, which has another way for some of the tools. */
+  finger?: boolean;
+};
+
+/** Of each tool what else it is called by, and the features it is. */
+function toolFeatures() {
+  const all = new Map<string, Feature[]>();
+  for (const feature of FEATURES) {
+    const where = whereIs(feature.id as FeatureId);
+    if (typeof where !== 'object' || !('tool' in where)) continue;
+    const tool = toolsInOrder().find(({ id }) => id === where.tool);
+    if (where.way && tool?.name !== feature.name) continue;
+    all.set(where.tool, [...(all.get(where.tool) ?? []), feature]);
+  }
+  return all;
+}
+
+const layersOf = (where: (at: Where) => boolean) =>
+  Object.entries(LAYER_WHERE).flatMap(([kind, at]) =>
+    where(at) ? [`layer:${kind}`] : [],
+  );
+
+/** Whether a finger has another way for it. */
+const forMouse = (tool: Tool) => tool.kind === 'held' && !!tool.mouseOnly;
+
+function toolCommands(
+  photo: Photo,
+  whyNot: WhyNot,
+  finger: boolean,
+): Command[] {
+  const features = toolFeatures();
+  return toolsInOrder().flatMap((tool): Command[] => {
+    if (finger && forMouse(tool)) return [];
+    const own = features.get(tool.id) ?? [];
+    const layers = layersOf(
+      (at) => typeof at === 'object' && 'tool' in at && at.tool === tool.id,
+    );
+    const fits = tool.kind !== 'held' || (tool.fits?.(photo.id) ?? true);
+    const [first] = own;
+    return [
+      {
+        id: `tool:${tool.id}`,
+        kind: 'tool',
+        name: tool.name,
+        words: [
+          words(tool.id) ?? '',
+          ...own.map(({ name }) => name),
+          ...layers.flatMap((id) => getFeature(id)?.name ?? []),
+        ],
+        icon: tool.icon,
+        key: toolCommand(tool.id),
+        why: fits ? undefined : ((first && whyNot(first)) ?? NOT_HERE),
+        features: [...own.map(({ id }) => id), ...layers],
+        run: () => take(photo.id, tool.id),
+      },
+    ];
+  });
+}
+
+/** The values of the photo itself. */
+const ownValues = (photo: Photo): Command[] =>
+  photoValues(isRawPhoto(photo.id), !!ownStep(photo, GRAY_TOOL)?.enabled).map(
+    ({ id, name, group, folds, control }) => ({
+      id: `value:${id}`,
+      kind: 'value',
+      name,
+      words: words(`value:${id}`),
+      place: control ? group.label : undefined,
+      icon: SlidersHorizontalIcon,
+      features:
+        control || (id !== 'light' && id !== 'lens')
+          ? undefined
+          : [id === 'light' ? 'camera-raw' : 'lens-profile'],
+      run: () => showGroup(photo.id, group.id, folds, control),
+    }),
+  );
+
+/** Set in a part of its own, which is found by what it does: effects, the mask, the box. */
+const elsewhere = (key: string) =>
+  key in STYLE_PROPS ||
+  key === PLACE_KEY ||
+  LOOK_KEYS.some((look) => look === key) ||
+  key.startsWith('mask');
+
+/** The values of the layer selected. */
+function layerValues(photo: Photo): Command[] {
+  const step = selectedThing(photo);
+  const tool = step && getTool(step.toolId);
+  if (!step || !tool) return [];
+  const kind = layerKindOf(step.toolId) ?? '';
+  const props = {
+    ...valuesOf(tool, step),
+    ...materialize(tool, step)[0].props,
+  };
+  return shownGroups(tool, props).flatMap((group) =>
+    group.keys
+      .filter((key) => !elsewhere(key))
+      .map((key) => ({
+        id: `layer-value:${kind}.${key}`,
+        kind: 'value' as const,
+        name: fieldSpec(tool, key).label,
+        place: tool.name,
+        icon: SlidersHorizontalIcon,
+        run: () => {
+          setGroupsOpen(kind, [group.id], true);
+          const own = ownPartFor(step, photo);
+          const id = own?.controls?.[key];
+          showBeside(
+            photo.id,
+            () =>
+              controlEnding(`${step.id}-${key}`) ??
+              (id && document.getElementById(id)),
+            // Among what its own part shows, or with what it is set by.
+            () =>
+              document.querySelector(
+                omittedOf(step, own)?.includes(key)
+                  ? '[data-own-part]'
+                  : `[data-step="${CSS.escape(step.id)}"]`,
+              ),
+          );
+        },
+      })),
+  );
+}
+
+type WhyNot = (feature: Feature) => string | undefined;
+
+/** What can be done with several things picked together. */
+function togetherCommands(photo: Photo, picked: readonly string[]): Command[] {
+  const several = picked.length > 1;
+  const why = several ? undefined : FIRST.several;
+  const ids = [...picked];
+  return [
+    ...COMBINE_WAYS.map(({ op, name, icon }) => ({
+      id: `combine:${op}`,
+      kind: 'do' as const,
+      name,
+      of: 'Combine shapes',
+      words: words(`combine:${op}`),
+      icon,
+      why,
+      features: ['combine'],
+      run: () => combineShapes(photo.id, ids, op),
+    })),
+    ...[...SIDES, ...SPACES].map(({ how, name, icon }) => ({
+      id: `align:${how}`,
+      kind: 'do' as const,
+      name: name,
+      of: 'Align',
+      icon,
+      why: alignable(photo, ids) ? undefined : FIRST.layer,
+      features: ['align'],
+      run: () =>
+        lineUp(photo, alignable(photo, ids) ?? [], how, {
+          to: several ? 'selection' : 'canvas',
+        }),
+    })),
+  ];
+}
+
+/** The letters of the text selected, or of all the photo's. */
+function caseCommands(photo: Photo): Command[] {
+  const text = (id: string) =>
+    photo.steps.find((step) => step.id === id)?.toolId === 'layer:text';
+  const one = selectedThing(photo)?.id;
+  const ids =
+    one && text(one)
+      ? [one]
+      : photo.steps.flatMap(({ id }) => (text(id) ? [id] : []));
+  return CASES.map(({ to, name }) => ({
+    id: `case:${to}`,
+    kind: 'do',
+    name,
+    of: 'Change case',
+    icon: CaseSensitiveIcon,
+    why: ids.length ? undefined : msg('Add a text first.'),
+    features: ['change-case'],
+    run: () => changeTextCase(photo.id, to, ids),
+  }));
+}
+
+/** What is lined up: what is picked together, else the one selected on the photo. */
+function alignable(photo: Photo, picked: readonly string[]) {
+  if (picked.length > 1) return picked;
+  const step = selectedThing(photo);
+  return step ? [step.id] : null;
+}
+
+/** What the menu of the layers selected has. */
+function layerMenuCommands(photo: Photo, ids: string[]): Command[] {
+  const [one] = ids;
+  return [
+    ...layerCommands(photo, ids)
+      .flat()
+      .map(
+        ({ id, label, icon, key, run }): Command => ({
+          id: `layer:${id}`,
+          kind: 'do',
+          name: label,
+          icon,
+          key,
+          features: id.startsWith('flip') ? ['flip'] : undefined,
+          run,
+        }),
+      ),
+    ...(one && ids.length === 1
+      ? sameOf(photo, one).map(
+          ({ by }): Command => ({
+            id: `same:${by}`,
+            kind: 'do',
+            name: SAME_WORDS[by],
+            of: 'Select the same',
+            icon: CopyCheckIcon,
+            features: ['select-same'],
+            run: () => selectSame(photo, one, by),
+          }),
+        )
+      : []),
+  ];
+}
+
+/** What is selected first, then the photo's as the column lists them. */
+const placeOf = ({ on, group }: Feature) =>
+  on === 'photo' ? PHOTO_ORDER.indexOf(group) + 1 : 0;
+const IN_ORDER = FEATURES.toSorted((a, b) => placeOf(a) - placeOf(b));
+
+/** Every feature that isn't a tool, a value or in the menus above. */
+function featureCommands(
+  photo: Photo,
+  whyNot: WhyNot,
+  has: ReadonlySet<string>,
+): Command[] {
+  return IN_ORDER.flatMap((feature): Command[] => {
+    const id = feature.id as FeatureId;
+    if (has.has(id)) return [];
+    const where = whereIs(id);
+    const layer = LAYER_WHERE[id.slice('layer:'.length)];
+    if (id.startsWith('layer:') && !layer && !isOn(id)) return [];
+    const at = where ?? layer;
+    if (!at && !isOn(id)) return [];
+    // Found with the key it is.
+    if (typeof at === 'object' && 'key' in at) return [];
+    return [
+      {
+        id: `do:${id}`,
+        kind: 'do',
+        name: feature.name,
+        words: words(id),
+        icon: feature.on === 'area' ? BoxSelectIcon : WandSparklesIcon,
+        key: FEATURE_KEYS[id],
+        why: layer ? undefined : whyNot(feature),
+        features: [id],
+        run: () =>
+          featureFormOf(id)
+            ? goTo(photo.id, id, 'form')
+            : at && !isOn(id)
+              ? goTo(photo.id, id, at)
+              : pressFeatureNamed(photo.id, id),
+      },
+    ];
+  });
+}
+
+/** The features a key's command is. */
+const keyFeatures = (key: string): Feature[] =>
+  FEATURES.filter(({ id }) => {
+    const at =
+      whereIs(id as FeatureId) ?? LAYER_WHERE[id.slice('layer:'.length)];
+    return typeof at === 'object' && 'key' in at && at.key === key;
+  });
+
+/** What a key does that nothing above does. */
+function keyCommands(
+  has: ReadonlySet<string>,
+  layered: boolean,
+  photos: number,
+): Command[] {
+  const own = (row: KeyRow): row is KeyRow & { id: string } =>
+    !!row.id &&
+    !row.place &&
+    !NOT_BY_NAME.has(row.id) &&
+    !WITH_A_TOOL.test(row.id) &&
+    !has.has(row.id) &&
+    row.id !== toolCommand('adjust');
+  return keyRows()
+    .filter(own)
+    .map(({ id, what }) => {
+      const layers = id.startsWith('layer.') && id !== 'layer.find';
+      const features = keyFeatures(id);
+      return {
+        id: `key:${id}`,
+        kind: id.startsWith('view.')
+          ? 'view'
+          : /^(app|photo)\./.test(id)
+            ? 'app'
+            : 'do',
+        name: what,
+        words: [words(id) ?? '', ...features.map(({ name }) => name)],
+        icon: id.startsWith('view.') ? EyeIcon : WandSparklesIcon,
+        key: id,
+        features: features.map((feature) => feature.id),
+        why:
+          layers && !layered
+            ? FIRST.layer
+            : id === 'edits.merge' && photos < 2
+              ? FIRST.photos
+              : undefined,
+        run: () => pressCommand(id),
+      };
+    });
+}
+
+/** Why an item of the Add sheet can't be added here. */
+const addWhy = (item: AddItem, photo: Photo, photos: number) =>
+  item.needs === 'photo' && photos < 2
+    ? FIRST.photos
+    : item.needs === 'raw' && !isRawPhoto(photo.id)
+      ? msg('Open a RAW photo first')
+      : undefined;
+
+const addCommands = (photo: Photo, photos: number): Command[] =>
+  ADD_ITEMS.map((item) => ({
+    id: `add:${item.id}`,
+    kind: 'add',
+    name: item.name,
+    words: item.words,
+    options: item.options,
+    of: item.of,
+    icon: item.icon ?? PlusIcon,
+    why: addWhy(item, photo, photos),
+    features: item.kind ? [`layer:${item.kind}`] : undefined,
+    run: () => addItem(photo.id, item, undefined, isOnArea(photo.id)),
+  }));
+
+const app = (
+  id: string,
+  name: string,
+  icon: LucideIcon,
+  run: () => unknown,
+): Command => ({ id, kind: 'app', name, words: words(id), icon, run });
+
+const appCommands = (): Command[] => [
+  app('app:export', msg('Export'), DownloadIcon, () =>
+    useBeginner.getState().setSheet('export'),
+  ),
+  app('app:home', msg('Home'), HouseIcon, () => goHome()),
+  ...settingsSections().map(({ id, title, icon }) => ({
+    ...app(`settings:${id}`, title, icon as LucideIcon, () => openSettings(id)),
+    place: msg('Settings'),
+    of: 'Settings',
+  })),
+  app('app:feedback', msg('Send feedback'), MessageSquareIcon, () =>
+    openFeedback(),
+  ),
+];
+
+const isLayer = (id: string) => id.startsWith('do:layer:');
+
+/**
+ * Every command for a photo as it stands, those that can't be done now
+ * saying why. In the order they are listed where nothing is typed.
+ */
+export function commandsFor(photo: Photo, context: Context = {}): Command[] {
+  const { picked = [], photos = 1, finger = false } = context;
+  const offered = new Set(featuresFor(photo, context).map(({ id }) => id));
+  const there = new Set(
+    FEATURES.filter(({ id }) => offered.has(id)).map(({ on }) => on),
+  );
+  const whyNot: WhyNot = ({ id, on }) =>
+    offered.has(id) ? undefined : (!there.has(on) && FIRST[on]) || NOT_HERE;
+  const ids = selectedLayers(photo, picked.length > 1 ? picked : null);
+  const tools = toolCommands(photo, whyNot, finger);
+  const values = [...layerValues(photo), ...ownValues(photo)];
+  const menu = [
+    ...layerMenuCommands(photo, ids),
+    ...togetherCommands(photo, picked),
+    ...caseCommands(photo),
+  ];
+  const added = addCommands(photo, photos);
+  const has = new Set(
+    [...tools, ...values, ...menu, ...added].flatMap(
+      ({ features }) => features ?? [],
+    ),
+  );
+  const features = featureCommands(photo, whyNot, has);
+  const keyed = new Set(
+    [...tools, ...menu, ...features].flatMap(({ key }) => key ?? []),
+  );
+  return [
+    ...menu,
+    ...tools,
+    ...values,
+    ...features.filter(({ id }) => !isLayer(id)),
+    ...keyCommands(keyed, ids.length > 0, photos),
+    // What another screen lays, after what is done.
+    ...features.filter(({ id }) => isLayer(id)),
+    ...appCommands(),
+    ...added,
+  ];
+}
+
+/** The features that nothing finds yet, their screens to be made. */
+export const waits = (id: string): boolean =>
+  id.startsWith('layer:')
+    ? LAYERS_TO_COME.has(id.slice('layer:'.length))
+    : /^[SAN]-\d+$/.test((FEATURE_STATE as Record<string, string>)[id] ?? '');
+
+/** The commands of a photo as it stands now; `without`: those there are with no photo, none of them to be done. */
+export function commandsNow(
+  photoId: string | null,
+  without?: Photo,
+): Command[] {
+  const { photos, tabs } = usePhotoStore.getState();
+  const photo = (photoId ? photos[photoId] : undefined) ?? without;
+  const { photoId: of, ids } = usePicked.getState();
+  return photo
+    ? commandsFor(photo, {
+        picked: of === photo.id ? ids : [],
+        photos: tabs.length,
+        clear: canBeClear,
+        finger: window.matchMedia('(pointer: coarse)').matches,
+      })
+    : [];
+}

@@ -32,7 +32,12 @@ import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
 import { dockGroups } from '../../../shared/lib/tool-order';
 import { fading, useAside } from '../../../shared/lib/use-aside';
 import { useBeginner } from '../../../shared/model/beginner';
-import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
+import {
+  BarSeparator,
+  BarTile,
+  GlassBar,
+  notHeld,
+} from '../../../shared/ui/glass';
 
 /** Its own rows of the keymap, beside the tools'; Adjust waits for a key. */
 export const DOCK_KEYS: KeyCommand[] = [
@@ -159,6 +164,7 @@ export function Dock({
         pressed={adding}
         icon={<PlusIcon className="size-[18px]" />}
         className={look('add')}
+        onKeyDown={notHeld}
         onClick={() => toggleAdd(photoId)}
       />
       <BarSeparator />
