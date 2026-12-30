@@ -145,6 +145,11 @@ export const FEATURE_GROUPS: readonly {
   { id: 'automate', label: 'Automate', on: 'photo' },
 ];
 
+/** Whether a step draws something of its own. */
+const drawsContent = ({ toolId }: PhotoDocument['steps'][number]) => {
+  const kind = layerKindOf(toolId);
+  return !!kind && getLayerSpec(kind)?.content === true;
+};
 /** Whether a layer has something of its own to draw, not a change to the photo alone. */
 const holdsContent = (
   photo: PhotoDocument,
@@ -153,10 +158,7 @@ const holdsContent = (
   (layer.groupId
     ? groupSteps(photo, layer.groupId)
     : photo.steps.filter(({ id }) => id === layer.stepId)
-  ).some(({ toolId }) => {
-    const kind = layerKindOf(toolId);
-    return !!kind && getLayerSpec(kind)?.content === true;
-  });
+  ).some(drawsContent);
 
 /** Layers that change the photo's colors and light, not an effect over it. */
 const ADJUSTMENTS = new Set([
@@ -599,6 +601,7 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'add',
     use: 'edit',
+    applies: (photo) => photo.steps.some(drawsContent),
   },
   {
     id: 'fit-artboard',

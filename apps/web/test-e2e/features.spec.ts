@@ -73,6 +73,7 @@ test('lists what works on what is selected, and what else that could be', async 
     'select-sky',
     'select-all',
     'saved-selections',
+    'canvas-size',
     'add-artboard',
     'stamp',
     'trace',
@@ -86,6 +87,8 @@ test('lists what works on what is selected, and what else that could be', async 
   );
   expect(await listed(page)).not.toContain('auto-settings');
   expect(await listed(page)).not.toContain('add-artboard');
+  // The photo's, and round the layer selected.
+  expect(await listed(page)).toContain('trim-marks');
   await add(page, 'layer:text', { text: 'Hello' });
   expect(await listed(page)).toContain('text-to-shapes');
   expect(await listed(page)).not.toContain('to-path');
