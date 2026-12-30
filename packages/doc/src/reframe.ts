@@ -1124,6 +1124,8 @@ export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
     for (let i = chain.length - 1; i >= 0; i--) {
       const move = moves.get(chain[i]);
       if (!move) continue;
+      // Laid on that one as it shows: at places of the photo.
+      if (step.onShown && step.groupId === chain[i]) continue;
       const own = step.toolId === BOARD_TOOL && step.groupId === chain[i];
       return reframeStep(step, move, own ? how : move);
     }

@@ -374,6 +374,8 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       !placement ||
       !movesPicture(placement, source) ||
       placement.warp ||
+      // Painted on once it was moved: the file's object is what is under that.
+      groupSteps(photo, group.id).some((step) => step.onShown) ||
       (own.values.mask ?? 'none') !== 'none' ||
       style?.patternOverlay ||
       patternStrokes(own.values)?.length

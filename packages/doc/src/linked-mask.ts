@@ -3,11 +3,15 @@ import {
   type Area,
   type AreaShape,
   applyAffine,
+  applyHomography,
+  changeLooks,
   type EdgeStroke,
   editRequest,
   getLayerSpec,
   invertAffine,
+  invertHomography,
   isAreaKept,
+  isDistorted,
   isOfPhoto,
   isOwnArea,
   type LayerData,
@@ -15,14 +19,19 @@ import {
   layerIs,
   mapArea,
   mapPath,
+  nearestPlace,
   type PathData,
   type PathXY,
   type Placement,
+  pictureMap,
   placementAffine,
   type Rect,
   type Size,
   type Stroke,
+  sameData,
   shapePath,
+  squareToQuad,
+  warpPoint,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -42,8 +51,13 @@ import { stepLayers } from './step-layers';
  * subject, a color, a clip) is of the picture, and stays.
  */
 
-/** A map of 0–1 points of the picture. */
-type PointMap = (x: number, y: number) => [number, number];
+/**
+ * A map of 0–1 points of the picture. One that bends it isn't the same
+ * everywhere: `middle` is the place that tells how what is one shape goes.
+ */
+export type PointMap = ((x: number, y: number) => [number, number]) & {
+  middle?: readonly [number, number];
+};
 
 const SQUARE: Size = { width: 1, height: 1 };
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -68,16 +82,122 @@ export function boxMove(
   };
 }
 
-/** How much lengths grow under the map: the root of its area's change. */
-function lengthScale(map: PointMap) {
+const WHOLE_PART: Rect = { x: 0, y: 0, width: 1, height: 1 };
+
+/** How far apart the points a bend is told by are: a small part of the picture. */
+const NEAR = 1e-3;
+
+/** The map near a place, as canvas a b c d e f in 0–1 units. */
+function affineNear(map: PointMap, [x, y]: readonly [number, number]): Affine {
+  const [lx, ly] = map(x - NEAR, y);
+  const [rx, ry] = map(x + NEAR, y);
+  const [tx, ty] = map(x, y - NEAR);
+  const [bx, by] = map(x, y + NEAR);
+  const [ox, oy] = map(x, y);
+  const [a, b] = [(rx - lx) / (2 * NEAR), (ry - ly) / (2 * NEAR)];
+  const [c, d] = [(bx - tx) / (2 * NEAR), (by - ty) / (2 * NEAR)];
+  return [a, b, c, d, ox - a * x - c * y, oy - b * x - d * y];
+}
+
+/** How much lengths grow under the map: the root of its area's change, near a place where it bends. */
+function lengthScale(map: PointMap, at = map.middle) {
+  if (map.middle && at) {
+    const [a, b, c, d] = affineNear(map, at);
+    return Math.sqrt(Math.abs(a * d - b * c));
+  }
   const [ox, oy] = map(0, 0);
   const [ax, ay] = map(1, 0);
   const [bx, by] = map(0, 1);
   return Math.sqrt(Math.abs((ax - ox) * (by - oy) - (ay - oy) * (bx - ox)));
 }
 
+/**
+ * Where a picture's point is and where it goes: what `from` draws at a point
+ * of the picture, `to` draws at the other. Either may be in perspective or
+ * bent by a mesh. A point off the picture goes as its nearest edge does.
+ * `parts`: the parts of the picture that fill each, when not the same one.
+ * Null when one of the boxes is flat.
+ */
+export function bentMove(
+  from: Placement,
+  to: Placement,
+  frame: Size,
+  [was, now]: readonly [Rect, Rect] = [WHOLE_PART, WHOLE_PART],
+): PointMap | null {
+  const back = invertAffine(placementAffine(from, frame));
+  const quad = from.corners ? squareToQuad(from.corners) : null;
+  const flat = quad ? invertHomography(quad) : null;
+  if (!back || (from.corners && !flat)) return null;
+  const { warp } = from;
+  const go = pictureMap(to, frame);
+  const forth = (s: number, t: number): [number, number] => {
+    const [x, y] = go(s, t);
+    return [x / frame.width, y / frame.height];
+  };
+  const on = (n: number) => Math.min(1, Math.max(0, n));
+  // Past its edge a picture goes on as it was going there.
+  const reach = (s: number, t: number): [number, number] => {
+    const [cs, ct] = [on(s), on(t)];
+    if (cs === s && ct === t) return forth(s, t);
+    const [ox, oy] = forth(cs, ct);
+    const hs = cs > 0.5 ? -NEAR : NEAR;
+    const ht = ct > 0.5 ? -NEAR : NEAR;
+    const [ax, ay] = forth(cs + hs, ct);
+    const [bx, by] = forth(cs, ct + ht);
+    const [ds, dt] = [(s - cs) / hs, (t - ct) / ht];
+    return [
+      ox + (ax - ox) * ds + (bx - ox) * dt,
+      oy + (ay - oy) * ds + (by - oy) * dt,
+    ];
+  };
+  const place = (u: number, v: number): [number, number] => {
+    if (!warp) return [u, v];
+    const { s, t } = nearestPlace(warp, u, v);
+    // What is left between it and the point, in the mesh's own steps there.
+    const [x, y] = warpPoint(warp, s, t);
+    if (Math.hypot(x - u, y - v) < 1e-6) return [s, t];
+    const hs = s > 0.5 ? -NEAR : NEAR;
+    const ht = t > 0.5 ? -NEAR : NEAR;
+    const [ax, ay] = warpPoint(warp, s + hs, t);
+    const [bx, by] = warpPoint(warp, s, t + ht);
+    const [a, b] = [(ax - x) / hs, (ay - y) / hs];
+    const [c, d] = [(bx - x) / ht, (by - y) / ht];
+    const det = a * d - b * c;
+    if (Math.abs(det) < 1e-9) return [s, t];
+    return [
+      s + (d * (u - x) - c * (v - y)) / det,
+      t + (a * (v - y) - b * (u - x)) / det,
+    ];
+  };
+  const map = (x: number, y: number): [number, number] => {
+    let [u, v] = applyAffine(back, x * frame.width, y * frame.height);
+    if (flat) [u, v] = applyHomography(flat, u, v);
+    const [s, t] = place(u, v);
+    return reach(
+      (was.x + s * was.width - now.x) / now.width,
+      (was.y + t * was.height - now.y) / now.height,
+    );
+  };
+  const [mx, my] = pictureMap(from, frame)(0.5, 0.5);
+  return Object.assign(map, {
+    middle: [mx / frame.width, my / frame.height] as const,
+  });
+}
+
+/** Where what is on a picture goes when its box goes from `from` to `to`, bent or not, and the part of it that fills them (`parts`). */
+export const placedMove = (
+  from: Placement,
+  to: Placement,
+  frame: Size = SQUARE,
+  parts?: readonly [Rect, Rect],
+): PointMap | null =>
+  isDistorted(from) || isDistorted(to) || (parts && !sameData(...parts))
+    ? bentMove(from, to, frame, parts)
+    : boxMove(from, to, frame);
+
 /** Whether the map keeps a rect a rect: no turn but quarter turns, no slant. */
 function keepsRects(map: PointMap) {
+  if (map.middle) return false;
   const [ox, oy] = map(0, 0);
   const [ax, ay] = map(1, 0);
   const [bx, by] = map(0, 1);
@@ -101,6 +221,7 @@ function mapRect(rect: Rect, map: PointMap): Rect {
 
 /** The map as canvas a b c d e f, in 0–1 units: read far apart, as what it says is rounded. */
 const affineOf = (map: PointMap): Affine => {
+  if (map.middle) return affineNear(map, map.middle);
   const far = 10_000;
   const [ox, oy] = map(0, 0);
   const [ax, ay] = map(far, 0);
@@ -130,12 +251,60 @@ function framePath(
   }));
 }
 
+/** Points of a stroke further apart than this have more between them before it is bent, in shares of the picture. */
+const STEP = 0.01;
+
+/** The same stroke with points close together, what a pen said at each with them. */
+function dense(stroke: Stroke): Stroke {
+  const { points, pressure, tilt } = stroke;
+  const count = points.length / 2;
+  const out: { points: number[]; pressure: number[]; tilt: number[] } = {
+    points: [],
+    pressure: [],
+    tilt: [],
+  };
+  for (let i = 0; i < count; i++) {
+    const last = i === count - 1;
+    const [x, y] = [points[i * 2], points[i * 2 + 1]];
+    const n = last
+      ? 1
+      : Math.max(
+          1,
+          Math.ceil(
+            Math.hypot(points[i * 2 + 2] - x, points[i * 2 + 3] - y) / STEP,
+          ),
+        );
+    for (let k = 0; k < n; k++) {
+      const at = (list: number[], each: number, of: number) => {
+        const from = list[i * each + of];
+        const to = last ? from : list[(i + 1) * each + of];
+        return from + ((to - from) * k) / n;
+      };
+      out.points.push(at(points, 2, 0), at(points, 2, 1));
+      if (pressure) out.pressure.push(at(pressure, 1, 0));
+      if (tilt) out.tilt.push(at(tilt, 2, 0), at(tilt, 2, 1));
+    }
+  }
+  return {
+    ...stroke,
+    points: out.points,
+    ...(pressure ? { pressure: out.pressure } : {}),
+    ...(tilt ? { tilt: out.tilt } : {}),
+  };
+}
+
 function mapStrokes(strokes: Stroke[], map: PointMap): Stroke[] {
-  const grow = lengthScale(map);
-  return strokes.map((stroke) => {
+  const same = map.middle ? 1 : lengthScale(map);
+  return strokes.map((each) => {
+    const stroke = map.middle ? dense(each) : each;
+    const half = 2 * Math.floor(stroke.points.length / 4);
+    const grow = map.middle
+      ? lengthScale(map, [stroke.points[half], stroke.points[half + 1]])
+      : same;
     const points: number[] = [];
     for (let i = 0; i + 1 < stroke.points.length; i += 2) {
-      points.push(...map(stroke.points[i], stroke.points[i + 1]));
+      const [x, y] = map(stroke.points[i], stroke.points[i + 1]);
+      points.push(...(map.middle ? [round(x), round(y)] : [x, y]));
     }
     return {
       ...stroke,
@@ -153,7 +322,22 @@ const areaOf = (shape: AreaShape): Area => ({
 });
 
 /** How a mask goes with its layer: the map, and whether what is of the photo under it goes too. */
-type Going = { by: Affine; map: PointMap; all: boolean };
+type Going = {
+  by: Affine;
+  map: PointMap;
+  all: boolean;
+  /** Moved by itself: what is found in the picture goes too, as it was found where it was. */
+  alone?: true;
+};
+
+/** A shape of a mask moved by a map of 0–1 of the picture, whatever it is told by. */
+export function shapeMoved(shape: AreaShape, by: Affine): AreaShape {
+  const map: PointMap = (x, y) => {
+    const [u, v] = applyAffine(by, x, y);
+    return [round(u), round(v)];
+  };
+  return movedShape(shape, { by, map, all: true, alone: true }) ?? shape;
+}
 
 /** Kept pixels with what was looked for moved by the map too. */
 const askedAt = (shape: AreaShape, { by, map }: Going): AreaShape =>
@@ -179,7 +363,10 @@ function movedShape(shape: AreaShape, going: Going): AreaShape | null {
       if (keepsRects(map)) return { ...shape, rect: mapRect(shape.rect, map) };
       break;
     case 'area': {
-      const area = movedArea(shape.area, going);
+      // An edge found in the picture is found where it was.
+      const looks = going.alone && shape.area.modify?.some(changeLooks);
+      const area = looks ? null : movedArea(shape.area, going);
+      if (!area && going.alone) break;
       if (!area) return null;
       // Some of it went and some stayed: what was drawn of it is of neither.
       return isOwnArea(shape.area, all)
@@ -204,7 +391,7 @@ function movedShape(shape: AreaShape, going: Going): AreaShape | null {
         }
       : askedAt(shape, going),
   );
-  return isAreaKept(alone)
+  return isAreaKept(alone) || going.alone
     ? (mapArea(alone, by)?.parts[0].shape ?? null)
     : null;
 }
@@ -265,6 +452,8 @@ export function movedMask(
   /** What is of the photo under it goes too: it is of a thing that moves, whose picture the mask is on. */
   all = false,
 ): [prop: string, value: unknown][] {
+  // Let go of its layer, it stays where it is.
+  if (props.maskStays) return [];
   switch (props.mask) {
     case 'rect':
     case 'ellipse': {
@@ -335,12 +524,15 @@ function movedRetouch(
   // In % of the shorter side, along the picture as it lies.
   const short = Math.min(width, height);
   const [x, y] = [props.byX, props.byY].map((n) => (Number(n) * short) / 100);
-  const [ox, oy] = map(0, 0);
-  const [tx, ty] = map(x / width, y / height);
+  const [a, b, c, d] = affineOf(map);
+  const [tx, ty] = [
+    (a * x) / width + (c * y) / height,
+    (b * x) / width + (d * y) / height,
+  ];
   return [
     ...moved,
-    ['byX', round((100 * (tx - ox) * width) / short)],
-    ['byY', round((100 * (ty - oy) * height) / short)],
+    ['byX', round((100 * tx * width) / short)],
+    ['byY', round((100 * ty * height) / short)],
   ];
 }
 

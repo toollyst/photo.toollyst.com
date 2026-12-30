@@ -919,6 +919,7 @@ export {
   tracePath,
 } from './core/vector-path';
 export {
+  nearestPlace,
   pulledWarp,
   putWarpPoint,
   regridWarp,

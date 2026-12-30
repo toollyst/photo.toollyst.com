@@ -54,6 +54,12 @@ export type Step = ToolRequest & {
    */
   photoSide?: true;
   /**
+   * It works on its layer as that one shows (`onShown` of a job): a hand's
+   * strokes on a picture its layer moves or bends as one, kept at the places
+   * of the photo they were painted at. They come last on the layer.
+   */
+  onShown?: true;
+  /**
    * What a crop was last set to by hand, while the photo under it leans
    * another way than it did then: its frame at any tilt is worked out from
    * this (`crop-frame.ts`), never from the last one.

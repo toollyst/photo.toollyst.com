@@ -14,6 +14,7 @@ import {
 } from '@photo/engine';
 
 import { layersDrawn } from './area-drawn';
+import { boardMove } from './board-move';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
 import { asLaid, blendLaid, laidBlends } from './laid-blend';
@@ -154,6 +155,7 @@ export function jobOf(
     id: step.id,
     enabled: isStepOn(photo, step, below),
     ...(photoSideRank(step) ? { photoSide: true as const } : {}),
+    ...(step.onShown && step.groupId ? { onShown: true as const } : {}),
     ...(board ? { board } : {}),
     ...(board && fromBelow(photo.groups[board]) ? { boardFrom: 'below' } : {}),
     ...(inner.length
@@ -193,6 +195,12 @@ const unmixed = (step: Step): Step =>
       }
     : step;
 
+/** A layer's own step with only what moves its picture; null when nothing does. */
+const onlyMoves = (board: Step): Step | null => {
+  const box = boardMove(board);
+  return box && { ...board, values: { ...box } };
+};
+
 /** The groups with `group` shown. */
 const shownGroups = (
   groups: PhotoDocument['groups'],
@@ -231,15 +239,24 @@ export function aloneJobs(
     const steps = groupSteps(photo, group.id);
     const own = (each: Step) =>
       each.groupId === group.id && each.toolId === BOARD_TOOL;
-    if (bare) {
+    const board = steps.find(own);
+    const outer = parentOf(photo.groups, group.id);
+    // One that moves what is on it draws it where it shows, by nothing else
+    // of its own.
+    const moved = bare && board ? onlyMoves(board) : null;
+    if (bare && !moved) {
       // What is on it loose; the layers inside it as layers.
       return steps
         .filter((each) => !own(each))
         .map((each) => jobOf(shown, each, seen, group.id));
     }
-    const outer = parentOf(photo.groups, group.id);
     return steps.map((each) =>
-      jobOf(shown, own(each) ? { ...each, enabled: true } : each, seen, outer),
+      jobOf(
+        shown,
+        own(each) ? { ...(moved ?? each), enabled: true } : each,
+        seen,
+        outer,
+      ),
     );
   }
   if (!step) return [];

@@ -565,7 +565,12 @@ export function boardsTogether(
   const out: Step[] = [];
   const flatten = (node: Node) => {
     if (node.step) out.push(node.step);
-    for (const kid of node.kids) flatten(kid);
+    const { kids } = node;
+    // What works on a layer as it shows is over all that is on it.
+    const last = node === root ? [] : kids.filter((kid) => kid.step?.onShown);
+    for (const kid of kids)
+      if (!kid.step?.onShown || node === root) flatten(kid);
+    for (const kid of last) flatten(kid);
   };
   flatten(root);
   return out;

@@ -7,7 +7,6 @@ export const HELD_WORDS: Readonly<
 > = {
   locked: msg('The layer it would go on is locked.'),
   hidden: msg('The layer it would go on is hidden.'),
-  bent: msg('A picture that is bent can’t be painted on yet.'),
 };
 
 /** A stroke outside what is selected. */

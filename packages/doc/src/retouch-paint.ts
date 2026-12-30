@@ -18,6 +18,7 @@ import { getTool } from '@photo/engine-tools';
 
 import { unseenBy } from './area';
 import { overRetouched } from './area-uses';
+import { laidOnShown, outerMove } from './board-move';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { removeStep } from './edits';
@@ -180,7 +181,10 @@ export function laidAt(
 ): { photo: PhotoDocument; id: string } | null {
   const tool = getTool(choice.toolId);
   if (!tool) return null;
-  const step = toolStep(tool, choice.values, others, place.groupId);
+  const made = toolStep(tool, choice.values, others, place.groupId);
+  const step = laidOnShown(photo, place.groupId)
+    ? { ...made, onShown: true as const }
+    : made;
   const steps = [...photo.steps];
   steps.splice(place.index, 0, step);
   const { area, channels } = unseenBy(photo, steps, [step.id]);
@@ -313,7 +317,9 @@ export function paintedLayers(
 ): Step[] {
   const picture =
     on.on === 'layer' && photo.steps.find((step) => step.id === on.stepId);
-  const board = picture ? boardOf(photo, picture)?.id : undefined;
+  const board = picture
+    ? (outerMove(photo, picture.groupId) ?? boardOf(photo, picture)?.id)
+    : undefined;
   if (picture && !board) return [];
   return photo.steps.filter(
     (step) =>

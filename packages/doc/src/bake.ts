@@ -14,7 +14,7 @@ import {
   tipAssets,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import { boardMove } from './board-move';
 import type {
   DocumentLibrary,
   PhotoDocument,
@@ -542,10 +542,18 @@ export function bakeLayers(
     if (!pixels) return null;
     const replaced = new Set(contents.map((step) => step.id));
     const last = stepIndex(photo, (contents.at(-1) as Step).id);
+    // Drawn where the layer had moved it: there is nothing left to move.
+    const stays = (step: Step): Step => {
+      if (step.toolId !== BOARD_TOOL || step.groupId !== unit.group.id) {
+        return step;
+      }
+      const { placement: _box, source: _part, ...values } = step.values;
+      return boardMove(step) ? { ...step, values } : step;
+    };
     return {
       label,
       steps: photo.steps.flatMap((step, index) =>
-        index === last ? [pixels] : replaced.has(step.id) ? [] : [step],
+        index === last ? [pixels] : replaced.has(step.id) ? [] : [stays(step)],
       ),
       selection: { kind: 'step', stepId: pixels.id },
       result: pixels.id,

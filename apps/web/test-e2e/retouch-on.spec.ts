@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-
+import type { XY } from './area-draw';
 import { apart, apartBy, idle, keepPicture } from './area-work';
 import { addLayer, call, openImage, setValues } from './engine/agent';
 import { openThings, THINGS_SIZE } from './find';
@@ -140,9 +140,99 @@ test('with a text selected it is the photo, under every adjustment and the text;
   for (const color of colors) expect(Math.min(...color)).toBeGreaterThan(60);
 });
 
-test('a locked, a hidden and a bent picture say why, and nothing is painted', async ({
-  page,
-}) => {
+/** Where a place of the picture shows, once its corners are elsewhere: the picture is 300 × 200. */
+function onQuad(
+  [x0, y0, x1, y1, x2, y2, x3, y3]: readonly number[],
+  [px, py]: XY,
+): XY {
+  const [dx1, dx2, dx3] = [x1 - x2, x3 - x2, x0 - x1 + x2 - x3];
+  const [dy1, dy2, dy3] = [y1 - y2, y3 - y2, y0 - y1 + y2 - y3];
+  const den = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / den;
+  const h = (dx1 * dy3 - dx3 * dy1) / den;
+  const [u, v] = [px / 300, py / 200];
+  const w = g * u + h * v + 1;
+  const x = ((x1 - x0 + g * x1) * u + (x3 - x0 + h * x3) * v + x0) / w;
+  const y = ((y1 - y0 + g * y1) * u + (y3 - y0 + h * y3) * v + y0) / w;
+  return [Math.round(x * 900), Math.round(y * 600)];
+}
+
+const QUADS = [
+  [0.15, 0.4, 0.5, 0.48, 0.5, 0.8, 0.15, 0.9],
+  [0.45, 0.2, 0.85, 0.1, 0.9, 0.75, 0.5, 0.6],
+] as const;
+/** The spot of the picture, in its own pixels. */
+const MARK: XY = [150, 100];
+
+for (const whole of [false, true]) {
+  test(`${whole ? 'a layer bent as one' : 'a bent picture'} is mended where it is, and stays mended bent again and moved`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const { stepId, layerId } = await laidPicture(page);
+    const id = whole ? layerId : stepId;
+    const bend = (corners: readonly number[]) =>
+      call(page, 'reshape', {
+        photoId: null,
+        ids: [id],
+        flip: null,
+        skew: null,
+        corners,
+        warp: null,
+      });
+    const spot = async (at: XY) => {
+      const [color] = await shownAt(page, WALL, [at]);
+      return color;
+    };
+    await bend(QUADS[0]);
+    await call(page, 'select', { photoId: null, id: stepId, same: null });
+    await idle(page);
+    const at = onQuad(QUADS[0], MARK);
+    expect(Math.max(...(await spot(at)))).toBeLessThan(40);
+    await keepPicture(page, 'before');
+    await takeRetouch(page, 'heal');
+    await expect(aim(page)).toHaveAttribute('data-retouch-aim', 'layer');
+    await setLine(page, 'Brush size', 34);
+    await press(page, WALL, at);
+    await drawn(page);
+    const mended = await spot(at);
+    expect(mended[0]).toBeGreaterThan(180);
+    await keepPicture(page, 'mended');
+    // The wall round the picture is as it was.
+    const xs = [0, 2, 4, 6].map((i) => QUADS[0][i] * 900);
+    const ys = [1, 3, 5, 7].map((i) => QUADS[0][i] * 600);
+    expect(
+      await apart(page, 'before', 'mended', [
+        Math.min(...xs) - 1,
+        Math.min(...ys) - 1,
+        Math.max(...xs) + 1,
+        Math.max(...ys) + 1,
+      ]),
+    ).toMatchObject({ outside: 0 });
+
+    await page.keyboard.press('v');
+    await bend(QUADS[1]);
+    await drawn(page);
+    const moved = await spot(onQuad(QUADS[1], MARK));
+    expect(moved[0]).toBeGreaterThan(180);
+    expect(Math.min(...moved)).toBeGreaterThan(40);
+    await call(page, 'transform', {
+      photoId: null,
+      ids: [id],
+      to: null,
+      by: [-0.3, 0.1],
+      scale: null,
+      rotate: null,
+    });
+    await drawn(page);
+    const [x, y] = onQuad(QUADS[1], MARK);
+    const gone = await spot([x - 270, y + 60]);
+    expect(gone[0]).toBeGreaterThan(180);
+    expect(Math.min(...gone)).toBeGreaterThan(40);
+  });
+}
+
+test('a locked picture says why, and nothing is painted', async ({ page }) => {
   await page.goto('/');
   const { stepId, layerId } = await laidPicture(page);
   const layer = (action: string) =>
@@ -167,16 +257,6 @@ test('a locked, a hidden and a bent picture say why, and nothing is painted', as
   };
   await layer('lock');
   await nothing('locked');
-  await layer('unlock');
-  await call(page, 'reshape', {
-    photoId: null,
-    ids: [stepId],
-    flip: null,
-    skew: null,
-    corners: [0.2, 0.5, 0.5, 0.55, 0.5, 0.8, 0.2, 0.9],
-    warp: null,
-  });
-  await nothing('bent');
 });
 
 test('inside what is selected alone, to the byte; three pressed at once on a subject all go in; let out, it is painted past it', async ({

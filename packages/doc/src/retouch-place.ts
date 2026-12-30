@@ -1,24 +1,19 @@
-import {
-  isDistorted,
-  type PixelBox,
-  type Placement,
-  type Size,
-  sameData,
-} from '@photo/engine';
+import { type PixelBox, type Size, sameData } from '@photo/engine';
 
-import { placedBox } from './align';
 import { shownBox } from './area-box';
 import { overRetouched, photoIndex } from './area-uses';
+import { laidOnShown, outerMove } from './board-move';
 import type { PhotoDocument, Step } from './document';
 import { isPicture, isThing } from './draws';
 import { layerName } from './layer-name';
-import { type PictureAspect, showsThrough } from './layout';
+import type { PictureAspect } from './layout';
 import { isHeld } from './locks';
 import {
   BOARD_TOOL,
   boardOf,
   groupChain,
   groupSpan,
+  inGroup,
   isStepLocked,
   isStepOn,
   ownStepOf,
@@ -64,13 +59,7 @@ export type RetouchOn = {
   /** The picture, or the retouching layer it goes over. */
   stepId: string | null;
   /** Why nothing can be painted there. */
-  held?: 'locked' | 'hidden' | 'bent';
-};
-
-/** A picture bent, or on a layer that shows it elsewhere than it is kept: a place on it isn't one of the photo's. */
-const isBent = (photo: PhotoDocument, step: Step): boolean => {
-  const box = placedBox(step)?.box as Placement | undefined;
-  return showsThrough(photo, step) || (!!box && isDistorted(box));
+  held?: 'locked' | 'hidden';
 };
 
 function onPicture(photo: PhotoDocument, step: Step): RetouchOn {
@@ -78,9 +67,7 @@ function onPicture(photo: PhotoDocument, step: Step): RetouchOn {
     ? 'locked'
     : !isStepOn(photo, step)
       ? 'hidden'
-      : isBent(photo, step)
-        ? 'bent'
-        : undefined;
+      : undefined;
   return {
     on: 'layer',
     name: layerName(photo, step),
@@ -98,7 +85,10 @@ function pictureUnder(photo: PhotoDocument, step: Step): Step | null {
     photo.steps
       .slice(0, at)
       .findLast(
-        (each) => each.groupId === board.id && isPictureStep(photo, each),
+        (each) =>
+          (each.groupId === board.id ||
+            (step.onShown && inGroup(photo, each, board.id))) &&
+          isPictureStep(photo, each),
       ) ?? null
   );
 }
@@ -176,6 +166,10 @@ export function strokesPlace(
   });
   if (on === 'layer' && step) {
     const picture = pictureIn(photo, step);
+    // On a layer that moves its picture, over all of that as it shows.
+    const moved = outerMove(photo, picture.groupId);
+    const span = moved && groupSpan(photo, moved);
+    if (span) return at(span.end + 1, moved);
     const { groupId } = picture;
     const from = stepIndex(photo, picture.id) + 1;
     return at(overRetouched(photo, from, groupId), groupId);
@@ -196,6 +190,7 @@ export function sampleAt(
   { groupId }: Place,
 ): 'all' | 'layer' {
   if (!groupId || photo.groups[groupId]?.adjusts) return 'all';
+  if (laidOnShown(photo, groupId)) return 'layer';
   return photo.steps.some(
     (step) => step.groupId === groupId && isThingStep(step),
   )
@@ -365,6 +360,8 @@ export function takesMore(
   if (!isStepOn(photo, step) || isHeld(photo, step, 'content')) {
     return false;
   }
+  // Laid before its layer moved its picture, it is of places on that one.
+  if (!!step.onShown !== laidOnShown(photo, step.groupId)) return false;
   const props = stepLayers(step)?.[0]?.props;
   return (
     !!props &&

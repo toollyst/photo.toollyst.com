@@ -85,6 +85,11 @@ export type StepJob = {
    */
   nested?: NestedBoard[];
   /**
+   * It works on the layer it is on as that one shows: after its board is
+   * moved or bent as one picture (`placement`), at places of the photo.
+   */
+  onShown?: true;
+  /**
    * What a clipping mask (`mask: 'layer'`) of this step's layers clips by:
    * the steps that draw it, by the id the mask names. Carried in the job so
    * the step's cache key changes whenever they do.

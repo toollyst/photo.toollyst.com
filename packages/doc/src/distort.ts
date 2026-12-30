@@ -44,7 +44,8 @@ export const LIQUIFY_TOOL = 'layer:liquify';
  * masks over the whole picture going with them; null when none changed.
  * A box grown to hold its bent picture (`from` null) moves no mask: the
  * picture stays where it was. `size` is the frame in pixels, for masks of
- * turned or slanted boxes.
+ * turned or slanted boxes; `drawn`, the boxes that draw their picture
+ * smaller than they are (`followed`).
  */
 function writeBoxes(
   photo: PhotoDocument,
@@ -52,6 +53,7 @@ function writeBoxes(
   label: string,
   key?: string,
   size?: Size,
+  drawn?: ReadonlyMap<string, Placement>,
 ): Edit | null {
   if (!moved.size) return null;
   return {
@@ -63,6 +65,7 @@ function writeBoxes(
         return change ? placeBox(step, ...change, size) : step;
       }),
       size,
+      drawn,
     ),
     selection: photo.selection,
     ...(key ? { key, live: true } : {}),
@@ -211,6 +214,8 @@ export function distortStep(
     new Map([[step.id, [path, null, next]]]),
     points ? 'Distort' : 'Remove perspective',
     `distort:${step.id}`,
+    frame,
+    new Map([[step.id, start]]),
   );
 }
 
@@ -307,6 +312,8 @@ export function warpStep(
     new Map([[step.id, [path, null, next]]]),
     mesh ? 'Warp' : 'Remove warp',
     `warp:${step.id}`,
+    frame,
+    new Map([[step.id, start]]),
   );
 }
 
@@ -373,13 +380,18 @@ export function resetTransform(
     }
   }
   const made = writeBoxes(photo, moved, 'Reset transform', undefined, frame);
+  const steps = made?.steps ?? photo.steps;
   return {
     label: 'Reset transform',
-    steps: (made?.steps ?? photo.steps).map((step) => {
-      if (!boards.has(step.id)) return step;
-      const { placement: _, source: __, ...values } = step.values;
-      return { ...step, values };
-    }),
+    steps: followed(
+      { ...photo, steps },
+      steps.map((step) => {
+        if (!boards.has(step.id)) return step;
+        const { placement: _, source: __, ...values } = step.values;
+        return { ...step, values };
+      }),
+      frame,
+    ),
     selection: photo.selection,
     result: undefined,
   };

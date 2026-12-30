@@ -25,6 +25,7 @@ import { getTool } from '@photo/engine-tools';
 
 import { placedBox } from './align';
 import { artboardAt } from './artboards';
+import { boardMove } from './board-move';
 import type { PhotoDocument, Step } from './document';
 import { BOARD_TOOL, groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
 import { stepLayers } from './step-layers';
@@ -84,18 +85,14 @@ function movingBoards(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
 ): { placement: Placement; area: Rect }[] {
-  const board = getTool(BOARD_TOOL);
-  if (!board) return [];
   return groupChain(photo.groups, step.groupId).flatMap((id) => {
     // A layer's own transform is its box already.
     if (step.toolId === BOARD_TOOL && step.groupId === id) return [];
+    // At places of the photo already, after that layer moved its picture.
+    if (step.onShown && step.groupId === id) return [];
     const own = ownStepOf(photo, id);
-    if (!own) return [];
-    const { placement, source } = valuesOf(board, own);
-    const area = source as Rect;
-    return movesPicture(placement as Placement, area)
-      ? [{ placement: placement as Placement, area }]
-      : [];
+    const move = own && boardMove(own);
+    return move ? [{ placement: move.placement, area: move.source }] : [];
   });
 }
 

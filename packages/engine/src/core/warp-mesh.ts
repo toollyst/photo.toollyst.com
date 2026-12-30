@@ -101,6 +101,16 @@ export function warpPlace(
   x: number,
   y: number,
 ): { s: number; t: number } | null {
+  const { s, t, off } = nearestPlace(mesh, x, y);
+  return off < 0.01 ? { s, t } : null;
+}
+
+/** The place of the picture a mesh has nearest a point, and how far from it that is. */
+export function nearestPlace(
+  mesh: WarpMesh,
+  x: number,
+  y: number,
+): { s: number; t: number; off: number } {
   const off = (s: number, t: number) => {
     const [u, v] = warpPoint(mesh, s, t);
     return [u - x, v - y];
@@ -130,5 +140,5 @@ export function warpPlace(
     s = Math.min(1, Math.max(0, s - (d * ex - b * ey) / det));
     t = Math.min(1, Math.max(0, t - (a * ey - c * ex) / det));
   }
-  return Math.hypot(...off(s, t)) < 0.01 ? { s, t } : null;
+  return { s, t, off: Math.hypot(...off(s, t)) };
 }

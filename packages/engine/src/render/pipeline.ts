@@ -829,15 +829,21 @@ export async function computeBoard(
   // picture under it, so it is the board's own masks' alone: those on it
   // read the board's pixels, as they do in the photo.
   const inside: Work = work.seen ? { ...work, seen: undefined } : work;
-  try {
-    for (let i = 0; i < jobs.length; ) {
-      const job = jobs[i];
+  const own = owned ? first.layers[0] : undefined;
+  const spec = getLayerSpec('board');
+  const props = normalizeProps(
+    spec ? layerSchema(spec) : {},
+    own?.kind === 'board' ? own.props : {},
+  );
+  const draw = async (on: StepJob[]) => {
+    for (let i = 0; i < on.length; ) {
+      const job = on[i];
       const inner = boardAt(job, depth + 1);
       let end = i + 1;
       if (inner) {
         while (
-          end < jobs.length &&
-          boardAt(jobs[end], depth + 1)?.board === inner.board
+          end < on.length &&
+          boardAt(on[end], depth + 1)?.board === inner.board
         ) {
           end++;
         }
@@ -847,7 +853,7 @@ export async function computeBoard(
         inner
           ? computeBoard(
               input,
-              jobs.slice(i, end),
+              on.slice(i, end),
               inside,
               scale,
               depth + 1,
@@ -863,15 +869,31 @@ export async function computeBoard(
       buffer = { bitmap: computed.bitmap, settings: computed.settings };
       i = end;
     }
+  };
+  // Moved, scaled or bent as one picture (a smart object's transform):
+  // the part of it its `source` names, into its box.
+  const place = () => {
+    const placement = props.placement as Placement;
+    const source = props.source as Rect | undefined;
+    if (!placement || !movesPicture(placement, source)) return;
+    const placed = toBitmap(
+      drawPlaced(
+        source ? partOf(buffer.bitmap, source) : buffer.bitmap,
+        placement,
+        buffer.bitmap,
+      ),
+    );
+    letGoOf(buffer.bitmap);
+    buffer = { ...buffer, bitmap: placed };
+  };
+  const isOnShown = (job: StepJob) => !!job.onShown && !boardAt(job, depth + 1);
+  try {
+    await draw(jobs.filter((job) => !isOnShown(job)));
+    place();
+    await draw(jobs.filter(isOnShown));
   } finally {
     if (seen && seen !== base.bitmap && seen !== around) seen.close();
   }
-  const own = owned ? first.layers[0] : undefined;
-  const spec = getLayerSpec('board');
-  const props = normalizeProps(
-    spec ? layerSchema(spec) : {},
-    own?.kind === 'board' ? own.props : {},
-  );
   const refused = notOnCanvas(String(props.blend));
   if (refused) {
     // A mode only the GPU engine has: the board shows its error, not
@@ -883,21 +905,6 @@ export async function computeBoard(
       settings: base.settings,
       passthrough: true,
     };
-  }
-  // Moved, scaled or bent as one picture (a smart object's transform):
-  // the part of it its `source` names, into its box.
-  const placement = props.placement as Placement;
-  const source = props.source as Rect | undefined;
-  if (placement && movesPicture(placement, source)) {
-    const placed = toBitmap(
-      drawPlaced(
-        source ? partOf(buffer.bitmap, source) : buffer.bitmap,
-        placement,
-        buffer.bitmap,
-      ),
-    );
-    letGoOf(buffer.bitmap);
-    buffer = { ...buffer, bitmap: placed };
   }
   let mask: OffscreenCanvas | null;
   try {
