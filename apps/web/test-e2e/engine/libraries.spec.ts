@@ -17,7 +17,14 @@ const SWATCHES = {
   to: null,
 };
 
-const LIBRARY = { photoId: null, ids: null, kinds: null };
+const LIBRARY = {
+  photoId: null,
+  ids: null,
+  kinds: null,
+  layers: null,
+  name: null,
+  at: null,
+};
 
 test('a swatch saved to the library is used in another photo, after a reload', async ({
   page,
