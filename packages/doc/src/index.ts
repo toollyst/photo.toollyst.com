@@ -196,13 +196,19 @@ export {
   readingOrder,
 } from './arrange';
 export {
+  type ArtboardSide,
+  addArtboardBeside,
   copyArtboards,
+  drawArtboard,
+  heldArtboards,
   holdArtboards,
   layOutArtboards,
   moveArtboards,
   onArtboards,
   orderArtboard,
+  removeArtboards,
   sizeArtboards,
+  type WithArtboards,
 } from './artboard-moves';
 export {
   ARTBOARD_GAP,
@@ -1897,7 +1903,12 @@ export {
   transformOf,
   transformOne,
 } from './transform-each';
-export { createTrimMarks, type TrimMarks } from './trim-marks';
+export {
+  createTrimMarks,
+  type TrimMarks,
+  trimMarksOf,
+  trimMarksPath,
+} from './trim-marks';
 export {
   NOT_TURNED,
   onItsSide,

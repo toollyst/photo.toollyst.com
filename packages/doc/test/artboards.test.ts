@@ -1,4 +1,4 @@
-import { MAX_ARTBOARDS, valuesOf } from '@photo/engine';
+import { anchorShare, MAX_ARTBOARDS, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
@@ -379,12 +379,40 @@ describe('canvas size', () => {
       anchor: 'left',
       color: 'transparent',
     });
-    // Another anchor is another step, after the first.
+    // From another side, too: the step says where the picture is then. It
+    // was at the left, 100 px down the middle.
+    const place = (doc: PhotoDocument) => {
+      const { width, height, anchor, shiftX, shiftY } = valuesOfStep(
+        doc,
+        CANVAS_TOOL,
+      ) as { [key: string]: number } & { anchor: string };
+      const share = anchorShare(anchor);
+      return [
+        (width - PHOTO.width) * share.x + shiftX,
+        (height - PHOTO.height) * share.y + shiftY,
+      ];
+    };
+    const before = place(twice);
     const other = after(
       twice,
-      resizeCanvas(twice, PHOTO, { width: 1500, height: 900, anchor: 'top' }),
+      resizeCanvas(twice, PHOTO, {
+        width: 1600,
+        height: 900,
+        anchor: 'bottom-right',
+      }),
     );
-    expect(tools(other)).toEqual([CANVAS_TOOL, CANVAS_TOOL]);
+    expect(tools(other)).toEqual([CANVAS_TOOL]);
+    expect(place(other)).toEqual([before[0] + 100, before[1] + 300]);
+    // Another color is another step.
+    const colored = after(
+      other,
+      resizeCanvas(other, PHOTO, {
+        width: 1700,
+        height: 900,
+        color: '#ff0000',
+      }),
+    );
+    expect(tools(colored)).toEqual([CANVAS_TOOL, CANVAS_TOOL]);
   });
 
   it('moves the artboards and the selected area with the picture', () => {

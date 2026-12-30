@@ -2,7 +2,7 @@ import { MAX_CANVAS } from '../../core/geometry';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';
-import { ANCHOR_OPTIONS } from '../options';
+import { ANCHOR_OPTIONS, anchorShare } from '../options';
 
 export const canvas = defineLayer({
   kind: 'canvas',
@@ -31,6 +31,24 @@ export const canvas = defineLayer({
       default: 'center',
       options: ANCHOR_OPTIONS,
     }),
+    // Grown first to one side and then to another: where the picture is
+    // then, told by one step.
+    shiftX: prop.number({
+      label: 'Moved across',
+      hint: 'How far right of the anchor the picture is, in pixels.',
+      default: 0,
+      min: -MAX_CANVAS,
+      max: MAX_CANVAS,
+      unit: 'px',
+    }),
+    shiftY: prop.number({
+      label: 'Moved down',
+      hint: 'How far under the anchor the picture is, in pixels.',
+      default: 0,
+      min: -MAX_CANVAS,
+      max: MAX_CANVAS,
+      unit: 'px',
+    }),
     color: prop.color({
       label: 'New space',
       hint: 'What fills the canvas around the picture.',
@@ -49,5 +67,22 @@ export function canvasSizeAt(
   return {
     width: Math.max(1, Math.round(values.width * scale)),
     height: Math.max(1, Math.round(values.height * scale)),
+  };
+}
+
+/** Where the picture's top left is on the canvas, in the same pixels. */
+export function canvasPlaceAt(
+  values: Pick<
+    PropsOf<typeof canvas.props>,
+    'width' | 'height' | 'anchor' | 'shiftX' | 'shiftY'
+  >,
+  input: Size,
+  scale: number,
+): { x: number; y: number } {
+  const { width, height } = canvasSizeAt(values, scale);
+  const share = anchorShare(values.anchor);
+  return {
+    x: Math.round((width - input.width) * share.x + values.shiftX * scale),
+    y: Math.round((height - input.height) * share.y + values.shiftY * scale),
   };
 }

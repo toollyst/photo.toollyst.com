@@ -1,4 +1,9 @@
-import type { Artboard, Rect, Size } from '@photo/engine';
+import {
+  type Artboard,
+  MAX_ARTBOARDS,
+  type Rect,
+  type Size,
+} from '@photo/engine';
 
 import { thingsOf } from './align';
 import {
@@ -100,12 +105,15 @@ export function onArtboards(
   return out;
 }
 
+/** What goes with the pages: what is on them, nothing, or the layers named (one page's, in one move). */
+export type WithArtboards = boolean | readonly string[];
+
 /** Each of `boards` moved by `by`, what is on it with it (`art`); null when nothing moves. */
 function moved(
   photo: PhotoDocument,
   drawnFrame: Size,
   by: ReadonlyMap<number, XY>,
-  art: boolean,
+  art: WithArtboards,
 ): Edit | null {
   const boards = artboardsOf(photo)?.boards ?? [];
   const frame = canvasSize(photo, drawnFrame);
@@ -113,13 +121,18 @@ function moved(
     const { x = 0, y = 0 } = by.get(i) ?? {};
     return x || y ? { ...board, x: board.x + x, y: board.y + y } : board;
   });
-  const on = art ? onArtboards(photo, drawnFrame) : [];
-  const moves: ThingsMove[] = on.flatMap((ids, i) => {
+  const move = (ids: readonly string[], i: number): ThingsMove[] => {
     const { x = 0, y = 0 } = by.get(i) ?? {};
     return ids.length && (x || y)
-      ? [{ ids, ...movedBy(x / frame.width, y / frame.height) }]
+      ? [{ ids: [...ids], ...movedBy(x / frame.width, y / frame.height) }]
       : [];
-  });
+  };
+  const moves =
+    typeof art === 'boolean'
+      ? art
+        ? onArtboards(photo, drawnFrame).flatMap(move)
+        : []
+      : move(art, [...by.keys()][0]);
   const steps = carried(photo, moves, frame) ?? photo.steps;
   const edit = setArtboards({ ...photo, steps }, next);
   return edit && { ...edit, selection: photo.selection };
@@ -127,13 +140,17 @@ function moved(
 
 const rounded = ({ x, y }: XY): XY => ({ x: Math.round(x), y: Math.round(y) });
 
-/** Moves pages `which` (places from 0) by so many pixels, what is on them with them unless `art` is false. */
+/**
+ * Moves pages `which` (places from 0) by so many pixels, what is on them
+ * with them unless `art` is false, or the layers it names, known since the
+ * hand took them.
+ */
 export function moveArtboards(
   photo: PhotoDocument,
   drawnFrame: Size,
   which: readonly number[],
   by: XY,
-  { art = true }: { art?: boolean } = {},
+  { art = true }: { art?: WithArtboards } = {},
 ): Edit | null {
   const whole = rounded(by);
   const edit = moved(
@@ -152,17 +169,19 @@ export function moveArtboards(
   );
 }
 
-/** Copies pages `which`, so many pixels away, with what is on them; the result is where the copies are among the pages. */
+/** Copies pages `which`, so many pixels away, with what is on them; the result is where the copies are among the pages, and the layers copied. */
 export function copyArtboards(
   photo: PhotoDocument,
   drawnFrame: Size,
   which: readonly number[],
   by: XY,
   { art = true }: { art?: boolean } = {},
-): Edit<number[]> | null {
+): Edit<{ boards: number[]; layers: string[] }> | null {
   const boards = artboardsOf(photo)?.boards ?? [];
   const picked = which.filter((i) => boards[i]);
-  if (!picked.length) return null;
+  if (!picked.length || boards.length + picked.length > MAX_ARTBOARDS) {
+    return null;
+  }
   const frame = canvasSize(photo, drawnFrame);
   const { x, y } = rounded(by);
   const on = art ? onArtboards(photo, drawnFrame) : [];
@@ -201,7 +220,10 @@ export function copyArtboards(
       ...(copies?.assets ? { assets: copies.assets } : {}),
       selection: photo.selection,
       label: 'Copy artboard',
-      result: picked.map((_, i) => boards.length + i),
+      result: {
+        boards: picked.map((_, i) => boards.length + i),
+        layers: copies?.result ?? [],
+      },
     }
   );
 }
@@ -245,6 +267,78 @@ export function layOutArtboards(
       live: true,
     }
   );
+}
+
+export type ArtboardSide = 'left' | 'right' | 'up' | 'down';
+
+/**
+ * A page as large as page `which` on one side of it, `gap` pixels away, or
+ * past the pages that are there already. A canvas without pages is the
+ * first. The result is its place among them; null when there are too many.
+ */
+export function addArtboardBeside(
+  photo: PhotoDocument,
+  drawnFrame: Size,
+  which: number,
+  side: ArtboardSide,
+  gap: number = ARTBOARD_GAP,
+): Edit<number> | null {
+  const boards = artboardsOf(photo)?.boards ?? [
+    {
+      name: freeArtboardName([]),
+      x: 0,
+      y: 0,
+      ...canvasSize(photo, drawnFrame),
+    },
+  ];
+  const from = boards[which];
+  if (!from || boards.length >= MAX_ARTBOARDS) return null;
+  const by = {
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+  }[side];
+  const { width, height } = from;
+  let at = { x: from.x, y: from.y };
+  const step = { x: by.x * (width + gap), y: by.y * (height + gap) };
+  do {
+    at = { x: at.x + step.x, y: at.y + step.y };
+  } while (boards.some((board) => lapOf({ ...at, width, height }, board) > 0));
+  const board = { name: freeArtboardName(boards), ...at, width, height };
+  const edit = setArtboards(photo, [...boards, board]);
+  return edit && { ...edit, label: 'Add artboard', result: boards.length };
+}
+
+/** A page drawn: what `box` covers, in whole pixels. The result is its place among them. */
+export function drawArtboard(
+  photo: PhotoDocument,
+  box: Rect,
+): Edit<number> | null {
+  const boards = artboardsOf(photo)?.boards ?? [];
+  if (boards.length >= MAX_ARTBOARDS) return null;
+  const [x, y] = [Math.round(box.x), Math.round(box.y)];
+  const width = Math.round(box.x + box.width) - x;
+  const height = Math.round(box.y + box.height) - y;
+  if (width < 1 || height < 1) return null;
+  const edit = setArtboards(photo, [
+    ...boards,
+    { name: freeArtboardName(boards), x, y, width, height },
+  ]);
+  return edit && { ...edit, label: 'Add artboard', result: boards.length };
+}
+
+/** Pages `which` taken away; what was on them stays. */
+export function removeArtboards(
+  photo: PhotoDocument,
+  which: readonly number[],
+): Edit | null {
+  const boards = artboardsOf(photo)?.boards ?? [];
+  const edit = setArtboards(
+    photo,
+    boards.filter((_, i) => !which.includes(i)),
+  );
+  return edit && { ...edit, label: 'Remove artboard' };
 }
 
 /** Pages `which` another size, each from its top left. */
@@ -324,4 +418,22 @@ export function holdArtboards(
     grow(right, bottom, 'top-left'),
   ]);
   return edit && { ...edit, label: 'Canvas size', result };
+}
+
+/** `make`'s change of the pages and the canvas grown to hold every one of them, as one. */
+export function heldArtboards<R>(
+  photo: PhotoDocument,
+  drawnFrame: Size,
+  make: (now: PhotoDocument) => Edit<R> | null,
+): Edit<R> | null {
+  let made: Edit<R> | null = null;
+  const edit = chained(photo, [
+    (now) => {
+      made = make(now);
+      return made;
+    },
+    (now) => holdArtboards(now, drawnFrame),
+  ]);
+  const own = made as Edit<R> | null;
+  return edit && own && { ...edit, label: own.label, result: own.result };
 }

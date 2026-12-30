@@ -39,30 +39,34 @@ const PPI = 96;
 type XY = { x: number; y: number };
 const line = (...points: XY[]) => ({ closed: false, points });
 
-/**
- * Illustrator's Create Trim Marks round the art of `ids` (layers or
- * boards), or everything drawn when none: a path layer of the marks on
- * top. One undo; the new step. Null when nothing is drawn there.
- */
-export function createTrimMarks(
+/** The marks' lengths where none is said, for the document's resolution. */
+export function trimMarksOf(photo: PhotoDocument): Required<TrimMarks> {
+  const inch = photo.layout?.ppi ?? PPI;
+  return {
+    length: inch / 4,
+    offset: inch / 12,
+    width: (0.3 / 72) * inch,
+    color: '#000000',
+    japanese: false,
+    bleed: photo.layout?.bleed ?? (3 / 25.4) * inch,
+  };
+}
+
+/** The marks round the art of `ids`, or everything drawn: lines in the canvas's pixels. Null when nothing is drawn there. */
+export function trimMarksPath(
   photo: PhotoDocument,
   drawnFrame: Size,
   ids: readonly string[] | undefined,
   marks: TrimMarks = {},
-  others: string[] = [],
-): Edit<string> | null {
+): PathData | null {
   // The canvas the layers draw on, as the document says (`fit-canvas.ts`).
   const frame = canvasSize(photo, drawnFrame);
   const bounds = drawnBounds(photo, frame, ids?.length ? ids : undefined);
   if (!bounds) return null;
-  const inch = photo.layout?.ppi ?? PPI;
-  const length = Math.max(1, marks.length ?? inch / 4);
-  const offset = Math.max(0, marks.offset ?? inch / 12);
-  const width = Math.max(0.05, marks.width ?? (0.3 / 72) * inch);
-  const bleed = Math.max(
-    0,
-    marks.bleed ?? photo.layout?.bleed ?? (3 / 25.4) * inch,
-  );
+  const usual = trimMarksOf(photo);
+  const length = Math.max(1, marks.length ?? usual.length);
+  const offset = Math.max(0, marks.offset ?? usual.offset);
+  const bleed = Math.max(0, marks.bleed ?? usual.bleed);
   const { left, top, right, bottom } = bounds;
   const path: PathData = [];
   // Each corner, its marks pointing away along x (sx) and y (sy).
@@ -123,6 +127,25 @@ export function createTrimMarks(
       );
     }
   }
+  return path;
+}
+
+/**
+ * Illustrator's Create Trim Marks round the art of `ids` (layers or
+ * boards), or everything drawn when none: a path layer of the marks on
+ * top. One undo; the new step. Null when nothing is drawn there.
+ */
+export function createTrimMarks(
+  photo: PhotoDocument,
+  drawnFrame: Size,
+  ids: readonly string[] | undefined,
+  marks: TrimMarks = {},
+  others: string[] = [],
+): Edit<string> | null {
+  const frame = canvasSize(photo, drawnFrame);
+  const path = trimMarksPath(photo, drawnFrame, ids, marks);
+  if (!path) return null;
+  const width = Math.max(0.05, marks.width ?? trimMarksOf(photo).width);
   const short = Math.min(frame.width, frame.height);
   return addLayer(
     // On top of everything, whatever is selected.

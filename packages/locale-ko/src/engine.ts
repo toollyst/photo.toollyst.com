@@ -1619,6 +1619,10 @@ export const engine: Messages = {
   Anchor: '기준점',
   'Where the picture stays as the canvas changes.':
     '캔버스가 바뀔 때 그림이 머무는 자리입니다.',
+  'How far right of the anchor the picture is, in pixels.':
+    '사진이 기준 위치에서 오른쪽으로 간 거리입니다(픽셀).',
+  'How far under the anchor the picture is, in pixels.':
+    '사진이 기준 위치에서 아래로 간 거리입니다(픽셀).',
   'New space': '새 공간',
   'What fills the canvas around the picture.':
     '그림 둘레의 캔버스를 채우는 색입니다.',

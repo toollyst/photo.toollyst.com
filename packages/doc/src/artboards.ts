@@ -144,8 +144,7 @@ export function canvasSize(photo: PhotoDocument, frame: Size): Size {
 /**
  * The steps with the canvas `to` pixels big, from `from` (what the layers
  * drew on), the picture at `anchor`: the last canvas step when it is a
- * Canvas size at that anchor (and of that `color`, when one is given),
- * else a new one after the canvas steps, `color` (white when none) in the
+ * Canvas size (of that `color`, when one is given), else a new one after the canvas steps, `color` (white when none) in the
  * new space. The layers keep their pixels and the artboards move with the
  * picture; `at` is where the old canvas's top left lands.
  */
@@ -168,14 +167,22 @@ function canvasChange(
   const comps = reframeComps(photo, (now) => reframeSteps(now, how));
   const last = lastCanvasStep(photo);
   const kept = last ? valuesOf(tool, last) : null;
-  if (
-    last &&
-    kept?.anchor === anchor &&
-    (color === undefined || kept.color === color)
-  ) {
+  if (last && kept && (color === undefined || kept.color === color)) {
+    // The step's own anchor stays: the picture lands `at` further along.
+    const own = anchorShare(String(kept.anchor));
     steps = steps.map((step) =>
       step.id === last.id
-        ? { ...step, values: { ...step.values, ...to } }
+        ? {
+            ...step,
+            values: {
+              ...step.values,
+              ...to,
+              shiftX:
+                Number(kept.shiftX) + at.x - (to.width - from.width) * own.x,
+              shiftY:
+                Number(kept.shiftY) + at.y - (to.height - from.height) * own.y,
+            },
+          }
         : step,
     );
   } else {

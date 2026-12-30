@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addArtboardBeside,
   addLayer,
   artboardsOf,
   copyArtboards,
+  drawArtboard,
   type Edit,
   holdArtboards,
   layOutArtboards,
@@ -13,6 +15,7 @@ import {
   orderArtboard,
   type PhotoDocument,
   placedBox,
+  removeArtboards,
   setArtboards,
   settleOn,
   showLayers,
@@ -117,7 +120,8 @@ describe('pages with what is on them', () => {
   it('is copied with it, hidden and locked as it was', () => {
     const edit = copyArtboards(photo, FRAME, [0], { x: 500, y: 0 });
     const after = done(photo, edit);
-    expect(edit?.result).toEqual([2]);
+    expect(edit?.result.boards).toEqual([2]);
+    expect(edit?.result.layers).toHaveLength(3);
     expect(artboardsOf(after)?.boards[2]).toMatchObject({
       name: 'Artboard 3',
       x: 500,
@@ -168,6 +172,40 @@ describe('pages with what is on them', () => {
 
 describe('pages alone', () => {
   const photo = done(EMPTY, setArtboards(EMPTY, BOARDS));
+  const places = (of: PhotoDocument) =>
+    artboardsOf(of)?.boards.map(({ x, y, width, height }) => [
+      x,
+      y,
+      width,
+      height,
+    ]);
+
+  it('are added beside one, past those that are there, and drawn', () => {
+    const beside = addArtboardBeside(photo, FRAME, 0, 'right', 100);
+    // The second is there: past it.
+    expect(places(done(photo, beside))?.[2]).toEqual([1000, 0, 400, 400]);
+    expect(beside?.result).toBe(2);
+    const above = addArtboardBeside(photo, FRAME, 1, 'up', 40);
+    expect(places(done(photo, above))?.[2]).toEqual([500, -440, 400, 400]);
+    // Without pages the canvas is the first.
+    const first = done(EMPTY, addArtboardBeside(EMPTY, FRAME, 0, 'down', 100));
+    expect(places(first)).toEqual([
+      [0, 0, 1000, 400],
+      [0, 500, 1000, 400],
+    ]);
+    const drawn = done(
+      EMPTY,
+      drawArtboard(EMPTY, { x: 10.4, y: 20.6, width: 99.8, height: 50 }),
+    );
+    expect(places(drawn)).toEqual([[10, 21, 100, 50]]);
+  });
+
+  it('are taken away together', () => {
+    expect(places(done(photo, removeArtboards(photo, [0])))).toEqual([
+      [500, 0, 400, 400],
+    ]);
+    expect(places(done(photo, removeArtboards(photo, [0, 1])))).toBeUndefined();
+  });
 
   it('have the canvas grow round them, what is on it where it was', () => {
     const moved = done(
