@@ -7,6 +7,7 @@ import {
 } from '@photo/doc';
 import {
   getLayerSpec,
+  layerKindOf,
   type Placement,
   placementBounds,
   placementHits,
@@ -29,8 +30,33 @@ export type PlacedItem = {
   through?: true;
 };
 
+/** The boxes of steps drawn as they are stored, by the step: one that nothing else makes another of. */
+const stored = new WeakMap<Photo['steps'][number], Placement>();
+
 /** The box an overlay's handles draw: its stored one, in the shape of what it holds. */
 export function drawnPlacement(
+  step: Photo['steps'][number],
+  image: Size,
+  pictureAspect: (photoId: string) => number,
+): Placement | null {
+  const known = stored.get(step);
+  if (known) return known;
+  const own = getLayerSpec(layerKindOf(step.toolId) ?? '')?.handles;
+  const placed = drawnIn(step, image, pictureAspect);
+  // Not one in a fixed spot, nor in the shape of its letters or picture.
+  if (
+    placed &&
+    own?.type === 'transform' &&
+    !own.anchor &&
+    !own.aspect &&
+    !own.shapeOf
+  ) {
+    stored.set(step, placed);
+  }
+  return placed;
+}
+
+function drawnIn(
   step: Photo['steps'][number],
   image: Size,
   pictureAspect: (photoId: string) => number,

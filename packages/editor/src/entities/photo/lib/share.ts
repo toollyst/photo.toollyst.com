@@ -37,9 +37,8 @@ function sameBytes(a: ArrayBufferView, b: ArrayBufferView): boolean {
 }
 
 /**
- * Parts already copied in this pass of copies (`share`'s `checked`): one
- * edit's copy of the photo before it and after it reach the same parts,
- * and nothing changes them in between, so the second finds them at once.
+ * Parts already copied (`share`'s `checked`) that nothing changes in place
+ * after: a copy made later that reaches them finds them at once.
  */
 type Checked = WeakSet<object> | undefined;
 
@@ -102,8 +101,8 @@ function shareObject(
  * part equal to the same part of `previous` (an earlier copy), or to the
  * copy last made of that part, is that copy itself. All of `previous` when
  * nothing differs. Copies made with the same `checked` trust each other's
- * work: a part copied once is that copy again, unchecked (for copies made
- * one after another, with nothing changing the parts in between).
+ * work: a part copied once is that copy again, unchecked (for parts that
+ * nothing changes in place).
  */
 export function share<T>(next: T, previous: unknown, checked?: Checked): T {
   if (typeof next !== 'object' || next === null) {

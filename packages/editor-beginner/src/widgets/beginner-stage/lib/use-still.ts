@@ -64,8 +64,12 @@ export function useStill(
   const computing = usePhotoStore((s) => !!s.computing[id]);
   const [still, setStill] = useState<Kept | null>(null);
 
+  // Nothing bends it: not asked of a photo that a layer is dragged on,
+  // which would tell a thousand layers apart from as they were.
+  const asked = !!bending || !!still;
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it is drawn from
   const { without, key } = useMemo(() => {
+    if (!asked) return { without: { steps, groups }, key: '' };
     const without = {
       steps: !stepId
         ? steps
@@ -80,7 +84,7 @@ export function useStill(
     };
     const who = person ? JSON.stringify(person) : '';
     return { without, key: `${photoKey(photo, without)} ${layer} ${who}` };
-  }, [id, steps, groups, stepId, layer, plain, person]);
+  }, [asked, id, steps, groups, stepId, layer, plain, person]);
 
   // Bent by the hand that is on it: what was under the bend is as it was.
   const same =

@@ -105,11 +105,20 @@ export type Baked = {
   smoothed?: boolean;
 };
 
+/** The assets of layers, by the layers a step is made of (`stepLayers` keeps them). */
+const ownAssets = new WeakMap<object, readonly string[]>();
+
 /** Asset ids the steps draw, hidden ones too: what the document needs kept. */
 export function stepAssets(steps: Step[]): string[] {
   const ids = new Set<string>();
   for (const step of steps) {
-    for (const id of assetRefs(stepLayers(step) ?? [])) ids.add(id);
+    const layers = stepLayers(step);
+    if (!layers) continue;
+    // Asked at every edit, of all there are: each step's own are the same
+    // for as long as its layers are.
+    const own = ownAssets.get(layers) ?? assetRefs(layers);
+    ownAssets.set(layers, own);
+    for (const id of own) ids.add(id);
   }
   return [...ids];
 }

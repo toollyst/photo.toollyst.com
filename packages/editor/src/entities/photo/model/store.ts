@@ -356,6 +356,13 @@ const syncedKey = (from: string, key: string) => `auto-sync:${from}:${key}`;
 const changeOf = (photoId: string, { id, key }: HistoryEntry) =>
   key?.startsWith('auto-sync:') ? key : syncedKey(photoId, key ?? id);
 
+/**
+ * The parts of photos the history has copied, one for all edits: a document
+ * is never changed in place, so a part it has seen is the copy it has, and
+ * an edit among a thousand layers costs what it changed.
+ */
+const copiedParts = new WeakSet<object>();
+
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
 /** Assets a photo uses: in its steps and channels, and in what its history and its snapshots bring back. */
@@ -426,12 +433,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     if (!photo || !edit) return undefined;
     keepEditAssets(edit.assets);
     // The latest copy in the history: the photo as it was, most often.
-    // The copy after it finds the parts the edit kept already copied.
-    const checked = new WeakSet<object>();
     const before = snapshotOf(
       photo,
       undoStack[photoId]?.at(-1)?.after ?? redoStack[photoId]?.at(-1)?.before,
-      checked,
+      copiedParts,
     );
     const updated: Photo = {
       ...photo,
@@ -442,7 +447,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       ...settleOn(photo, edit, photo.source),
       updatedAt: Date.now(),
     };
-    const after = snapshotOf(updated, before, checked);
+    const after = snapshotOf(updated, before, copiedParts);
     // The resolution sizes a PDF output's pages, so it draws again too.
     const stepsSame = samePicture(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,

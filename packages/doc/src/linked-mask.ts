@@ -356,10 +356,12 @@ export function withMovedMasks(
   frame: Size = SQUARE,
   layerIds?: ReadonlySet<string>,
   all = false,
+  /** The step with something else changed, that keeps its masks: they go on it. */
+  onto = step,
 ): Step {
   const tool = getTool(step.toolId);
-  if (!tool) return step;
-  let next = step;
+  if (!tool) return onto;
+  let next = onto;
   for (const layer of stepLayers(step) ?? []) {
     if (layerIds && !layerIds.has(layer.id)) continue;
     if (!getLayerSpec(layer.kind)) continue;
@@ -393,5 +395,8 @@ export function placeBox(
   const placed = { ...step, ...editRequest(tool, step, path, to) };
   const map = from && boxMove(from, to, frame);
   const [layerId] = path.split('.');
-  return map ? withMovedMasks(placed, map, frame, new Set([layerId])) : placed;
+  // Read from the step as it was: what it was made of is known already.
+  return map
+    ? withMovedMasks(step, map, frame, new Set([layerId]), false, placed)
+    : placed;
 }
