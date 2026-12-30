@@ -97,3 +97,5 @@
 - [US12045963](https://patents.google.com/patent/US12045963B2/en) 물체의 관계에 따라 고치기
 - [US9430715](https://patents.google.com/patent/US9430715B1/en) 드리운 그림자 찾기
 - [US8345114](https://patents.google.com/patent/US8345114) 얼굴의 잡티(A-08. 이미 만들었고, 원문으로 한 번 더 봄)
+- [US12175574](https://patents.google.com/patent/US12175574B2/en) 그림의 글자와 모양을 다시 만들어 레이어로(A-12. 만드는 중이고, 원문으로 한 번 더 봄)
+- [US12277688](https://patents.google.com/patent/US12277688B2/en) 글자를 지우고 배경 메우기(A-12)
