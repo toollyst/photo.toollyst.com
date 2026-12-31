@@ -1179,6 +1179,14 @@ export function layoutRich(
     };
     return [edge(drawn[0], 'first'), edge(drawn[drawn.length - 1], 'last')];
   };
+  /** The letter spacing after a wrapped line's last letter: its ink, not that, ends at the margin. */
+  const trailOf = (pieces: RichPiece[]) => {
+    const letters = pieces.filter((piece) => !piece.tab && !isBlank(piece));
+    const last = letters[letters.length - 1];
+    if (wrap === null || !last) return 0;
+    const { props: own, scale, stretch } = rich.styles[last.style];
+    return (px * scale * stretch * Number(own.letterSpacing ?? 0)) / 100;
+  };
   for (const line of placed) {
     const left = indentOf(line);
     const room =
@@ -1191,6 +1199,7 @@ export function layoutRich(
       paragraph.hang && wrap !== null && !vertical
         ? hangsOf(line.pieces)
         : [0, 0];
+    const trail = trailOf(line.pieces);
     const align = paragraph.align;
     const justified =
       align === 'justify-all' ||
@@ -1203,7 +1212,7 @@ export function layoutRich(
     ) {
       const spacing = justifiedSpacing(
         line.pieces,
-        room + before + after,
+        room + before + after + trail,
         paragraph,
         {
           blank: isBlank,
@@ -1215,7 +1224,7 @@ export function layoutRich(
       );
       line.width = lay(line.pieces, spacing);
       // With no space in it to widen, its letters are set apart instead.
-      const over = room + before + after - line.width;
+      const over = room + before + after + trail - line.width;
       if (over > 1e-6 && !line.pieces.some(isBlank)) {
         line.pieces = setApart(line.pieces, over, measured);
         line.width += over;
@@ -1239,9 +1248,9 @@ export function layoutRich(
     line.start =
       left +
       (lastAlign === 'right'
-        ? extra + after
+        ? extra + after + trail
         : lastAlign === 'center'
-          ? (extra + after - before) / 2
+          ? (extra + after - before + trail) / 2
           : -before);
   }
   // To the bottom of the lowest line's letters (vertical type: the left of

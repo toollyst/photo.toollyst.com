@@ -205,6 +205,14 @@ const leftOf = (align: TextPlan['align'], x: number, width: number) =>
   align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
 
 /**
+ * Letter spacing comes after a line's last letter too: how much before the
+ * line the ink ends, so by how much a line set to the right goes on, and
+ * a centered one by half.
+ */
+const trailOf = (props: Props, px: number) =>
+  (px * Number(props.letterSpacing ?? 0)) / 100;
+
+/**
  * Where a block filling its box (`box` wide and tall, at font size `px`)
  * sits along it: by an Align asked for, at its start or its end
  * (vertical type: its top or bottom), else in the middle (RT-24).
@@ -222,11 +230,7 @@ function filledRect(
       : props.align === 'right' || props.align === 'justify-right'
         ? 'right'
         : 'center';
-  // Letter spacing comes after the last letter too: the ink ends that
-  // much before the block does.
-  const trail = isVertical(props)
-    ? 0
-    : (px * Number(props.letterSpacing ?? 0)) / 100;
+  const trail = isVertical(props) ? 0 : trailOf(props, px);
   const along = (room: number, size: number) =>
     way === 'left'
       ? -room / 2 + pad
@@ -996,13 +1000,14 @@ function planRich(
     layout = layoutAt(px, null, align);
     const block = sizeOf(layout);
     const margin = (short * Number(props.margin)) / 100;
+    const trail = vertical ? 0 : trailOf(props, px);
     rect = {
       x:
         column === 'left'
           ? margin
           : column === 'right'
-            ? width - margin - block.width
-            : (width - block.width) / 2,
+            ? width - margin - block.width + trail
+            : (width - block.width + trail) / 2,
       y:
         row === 'top'
           ? margin
@@ -1385,6 +1390,7 @@ export function planText(
         lineHeightOf(style),
       );
       const align = auto('left');
+      const trail = trailOf(props, px);
       const rect = vertical
         ? {
             x: box.width / 2 - pad - flow.height,
@@ -1393,8 +1399,8 @@ export function planText(
               align === 'left'
                 ? -box.height / 2 + pad
                 : align === 'right'
-                  ? box.height / 2 - pad
-                  : 0,
+                  ? box.height / 2 - pad + trail
+                  : trail / 2,
               flow.width,
             ),
             width: flow.height,
@@ -1406,8 +1412,8 @@ export function planText(
               align === 'left'
                 ? -box.width / 2 + pad
                 : align === 'right'
-                  ? box.width / 2 - pad
-                  : 0,
+                  ? box.width / 2 - pad + trail
+                  : trail / 2,
               flow.width,
             ),
             y: -box.height / 2 + pad,
@@ -1448,13 +1454,14 @@ export function planText(
       ? [position, 'center']
       : ['middle', position];
   const margin = (short * Number(props.margin)) / 100;
+  const trail = vertical ? 0 : trailOf(props, px);
   // The block sits by its position; its lines line up by Align.
   const left =
     column === 'left'
       ? margin
       : column === 'right'
-        ? width - margin - block.width
-        : (width - block.width) / 2;
+        ? width - margin - block.width + trail
+        : (width - block.width + trail) / 2;
   const top =
     row === 'top'
       ? margin
