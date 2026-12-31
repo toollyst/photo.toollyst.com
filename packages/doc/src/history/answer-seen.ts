@@ -59,13 +59,13 @@ const boardsOf = ({ board, boardFrom, nested = [] }: StepJob) =>
 const isBoardStep = ({ layers }: StepJob) => layers[0]?.kind === 'board';
 
 /** Whether a layer reads what is under the board it is on. */
-const seesThrough = (layer: LayerData): boolean =>
+export const seesThrough = (layer: LayerData): boolean =>
   layer.kind === 'board'
     ? !!layer.props.styleKnockout && layer.props.styleKnockout !== 'none'
     : readsUnder(layer);
 
 /** Whether a job may: a layer it draws or clips by reads the photo where that one lies. */
-const readsBelow = ({ layers, clips }: StepJob) =>
+export const readsBelow = ({ layers, clips }: StepJob) =>
   Object.keys(clips ?? {}).length > 0 || layers.some(seesThrough);
 
 /** What sizes the canvas under job `at`: its crops and turns, and what they are drawn on. */

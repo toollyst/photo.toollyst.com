@@ -311,7 +311,7 @@ function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
 }
 
 /** Whether a unit changes with what is under it: its blend, or a correction. */
-function reachesUnder(photo: PhotoDocument, unit: Unit): boolean {
+export function reachesUnder(photo: PhotoDocument, unit: Unit): boolean {
   if (!draws(unit)) return true;
   const laid = laidBlends(photo);
   const [own] = unitSteps(unit);

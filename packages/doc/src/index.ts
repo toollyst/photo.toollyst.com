@@ -1252,6 +1252,12 @@ export {
 } from './mask/only-below';
 export { partInFront } from './mask/part-in-front';
 export {
+  type PieceState,
+  type PlayPiece,
+  pieceAt,
+  playPieces,
+} from './motion/playback';
+export {
   AUDIO_TOOL,
   addMotion,
   addTransition,
