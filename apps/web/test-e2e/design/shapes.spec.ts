@@ -159,3 +159,83 @@ test('with the keyboard alone: taken, a kind picked, drawn between two crosses',
   expect(values).toMatchObject({ shape: 'ellipse' });
   expect(box[2] - box[0]).toBeGreaterThan(20);
 });
+
+/** The points inside the corners of the shape selected. */
+const corners = (page: Page) =>
+  page.getByTestId('place-handles').locator('[data-grip]');
+
+/** Pulls a point by so many pixels of the screen. */
+async function pull(page: Page, at: number, by: XY) {
+  const box = await corners(page).nth(at).boundingBox();
+  if (!box) throw new Error('no corner');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + by[0], y + by[1], { steps: 8 });
+  await page.mouse.up();
+}
+
+test('the points in a rectangle’s corners round them all, one pressed first or with ⌥ that one alone', async ({
+  page,
+}) => {
+  await open(page);
+  await drag(page, [100, 100], [400, 300]);
+  await rested(page);
+  await page.keyboard.press('v');
+  await expect(corners(page)).toHaveCount(4);
+  const before = await undos(page);
+  await pull(page, 0, [40, 40]);
+  let { values } = await last(page);
+  expect(values.corners ?? 'same').toBe('same');
+  const round = Number(values.radius);
+  expect(round).toBeGreaterThan(5);
+  expect(await undos(page)).toBe(before + 1);
+  // The corner itself is cut, the middle of its side isn't.
+  const [corner, side] = await colorsAt(page, [
+    [103 / 600, 103 / 400],
+    [250 / 600, 103 / 400],
+  ]);
+  expect(corner).toEqual([16, 16, 16]);
+  expect(side).toEqual([255, 255, 255]);
+
+  await page.keyboard.down('Alt');
+  await pull(page, 2, [-30, -30]);
+  await page.keyboard.up('Alt');
+  ({ values } = await last(page));
+  expect(values).toMatchObject({ corners: 'each', radiusTopLeft: round });
+  expect(Number(values.radiusBottomRight)).toBeGreaterThan(round);
+
+  // Back to all alike, one is pressed, and goes by itself with the keys too.
+  await page.keyboard.press('ControlOrMeta+z');
+  await rested(page);
+  await corners(page).nth(1).click();
+  await expect(page.locator('[data-corner="alone"]')).toHaveCount(1);
+  expect((await last(page)).values.corners ?? 'same').toBe('same');
+  await corners(page).nth(1).press('Shift+ArrowUp');
+  ({ values } = await last(page));
+  expect(values).toMatchObject({
+    corners: 'each',
+    radiusTopLeft: round,
+    radiusBottomLeft: round,
+  });
+  expect(Number(values.radiusTopRight)).toBeCloseTo(round + 10, 1);
+});
+
+test('a star has one, and a shape too small for them none', async ({
+  page,
+}) => {
+  await open(page);
+  await kind(page, 'star').click();
+  await drag(page, [100, 80], [400, 320]);
+  await rested(page);
+  await page.keyboard.press('v');
+  await expect(corners(page)).toHaveCount(1);
+  await pull(page, 0, [0, 30]);
+  expect(Number((await last(page)).values.radius)).toBeGreaterThan(1);
+  await page.keyboard.press('u');
+  await kind(page, 'rect').click();
+  await drag(page, [450, 50], [480, 80]);
+  await rested(page);
+  await page.keyboard.press('v');
+  await expect(corners(page)).toHaveCount(0);
+});

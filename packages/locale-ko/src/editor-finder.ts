@@ -104,6 +104,8 @@ export const editorFinder: Messages = {
     '직접 선택, 기준점, 고정점, 손잡이, 노드',
   'gradient tool, fade': '그라데이션, 서서히',
   'fill tool, bucket, live paint': '채우기 도구, 페인트통, 라이브 페인트',
+  'colorize, focal point, hand coloring, tint a part':
+    '색 입히기, 초점, 흑백 사진, 손으로 색칠',
   'shape tool, rectangle, ellipse, polygon, star, box, circle':
     '모양 도구, 사각형, 네모, 타원, 원, 다각형, 별, 상자',
   'line tool, arc, spiral, polar grid': '선 도구, 호, 나선, 원형 격자',

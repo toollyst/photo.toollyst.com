@@ -8,6 +8,7 @@ import {
   msg,
   type Photo,
   type ToolStageProps,
+  useFinger,
   usePhotoStore,
   useT,
   useTools,
@@ -17,7 +18,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { handleRoom, type Spot } from '../../../shared/lib/stage/handle-room';
 import { useBox } from '../../../shared/lib/use/use-box';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFraming } from '../../../shared/model/framing';
 import { useSeen } from '../../../shared/model/stage/seen';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';

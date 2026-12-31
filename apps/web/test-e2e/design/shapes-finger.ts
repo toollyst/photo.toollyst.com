@@ -1,4 +1,4 @@
-import { start } from '../engine/agent';
+import { addLayer, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -66,4 +66,67 @@ export function shapesByFinger() {
       });
     });
   }
+  test('a finger rounds a rectangle by the points in its corners', async ({
+    page,
+  }) => {
+    await start(page);
+    await blank(page, ...SIZE, '#101010');
+    await expect(ui(page).stage).toBeVisible();
+    await expect(page.locator('[data-slot="toast"]')).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
+    });
+    await rested(page);
+    const corners = page.locator('[data-corner]');
+    await expect(corners).toHaveCount(4);
+    // Each has a finger's room to itself, and leaves the box's own corners theirs.
+    const taken = await corners.evaluateAll((all) => {
+      const box = document
+        .querySelector('[aria-roledescription="movable box"]')
+        ?.getBoundingClientRect();
+      const at = (x: number, y: number) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest('[data-grip]')
+          ?.querySelector('[data-corner]') ?? null;
+      return {
+        own: all.every((each) => {
+          const { x, y, width, height } = each.getBoundingClientRect();
+          const [cx, cy] = [x + width / 2, y + height / 2];
+          return [
+            [0, 0],
+            [-20, 0],
+            [20, 0],
+            [0, -20],
+            [0, 20],
+          ].every(([dx, dy]) => at(cx + dx, cy + dy) === each);
+        }),
+        boxes: box
+          ? [
+              at(box.left, box.top),
+              at(box.right, box.top),
+              at(box.left, box.bottom),
+              at(box.right, box.bottom),
+            ].filter(Boolean).length
+          : -1,
+      };
+    });
+    expect(taken).toEqual({ own: true, boxes: 0 });
+    const { touch, lift } = await hand(page);
+    const box = await corners.first().boundingBox();
+    if (!box) throw new Error('no corner');
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch('touchStart', [from]);
+    for (const by of [10, 20, 30]) {
+      await touch('touchMove', [{ x: from.x + by, y: from.y + by }]);
+    }
+    await lift([{ x: from.x + 30, y: from.y + 30 }]);
+    await rested(page);
+    const [{ values }] = await retouched(page);
+    expect(values.corners ?? 'same').toBe('same');
+    expect(Number(values.radius)).toBeGreaterThan(5);
+  });
 }

@@ -31,6 +31,7 @@ export function Grip({
   at,
   value,
   onPress,
+  onClick,
   onStep,
   className,
   children,
@@ -38,6 +39,8 @@ export function Grip({
   at: Pixels;
   value: GripValue;
   onPress: (event: React.PointerEvent<HTMLElement>) => void;
+  /** It was pressed and let go of, dragged or not. */
+  onClick?: () => void;
   /** The keys moved it by so many of its unit. */
   onStep: (by: number) => void;
   className?: string;
@@ -56,6 +59,7 @@ export function Grip({
       aria-valuetext={value.text}
       title={`${value.label} · ${value.text}`}
       onPointerDown={onPress}
+      onClick={onClick}
       onKeyDown={(event) => {
         const way = WAYS[event.key];
         if (!way || event.metaKey || event.ctrlKey || event.altKey) return;

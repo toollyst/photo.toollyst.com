@@ -7,6 +7,7 @@ import {
   type Photo,
   type ToolStageProps,
   translate,
+  useFinger,
   usePhotoStore,
   useShownPicture,
   useT,
@@ -19,7 +20,6 @@ import { type Handle, moved, placeOf } from '../../../shared/lib/stage/corners';
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { handleRoom, type Spot } from '../../../shared/lib/stage/handle-room';
 import { useBox } from '../../../shared/lib/use/use-box';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useWholes } from '../../../shared/model/stage/whole';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { LineLoupe, type LoupeAt } from '../../../shared/ui/stage/loupe';

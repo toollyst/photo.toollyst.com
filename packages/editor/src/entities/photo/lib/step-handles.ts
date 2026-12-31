@@ -12,6 +12,7 @@ import {
   type Placement,
   parseAspect,
   type Rect,
+  type RoundedCorner,
   readPath,
   type Size,
   type StagePlace,
@@ -91,6 +92,9 @@ type Across = [x: string, y: string];
  * `StagePlace`), as they are now: places 0–1 of the picture, lengths in %
  * of its shorter side, and the props each is held in.
  */
+/** What a value is written as, by its props' paths. */
+type Setting = (value: number) => [path: string, value: unknown][];
+
 export type StepPlace = { /** What is there, in English. */ label: string } & (
   | {
       type: 'point';
@@ -157,6 +161,18 @@ export type StepPlace = { /** What is there, in English. */ label: string } & (
         /** Where it is told, in pixels of an image so large. */
         at: (image: Size) => PathXY | null;
         value: (image: Size, at: PathXY) => number;
+      };
+    }
+  | {
+      type: 'corners';
+      box: Placement;
+      /** Of an image so large. */
+      of: (image: Size) => {
+        size: Size;
+        corners: (Omit<RoundedCorner, 'all' | 'alone'> & {
+          all: Setting;
+          alone?: Setting;
+        })[];
       };
     }
   | { type: 'pins'; prop: string; pins: readonly FieldPin[] }
@@ -299,6 +315,30 @@ export function stepPlaces(
                 },
               }
             : {}),
+        };
+      }
+      case 'corners': {
+        const box = props[place.box] as Placement;
+        const setting =
+          (set: (round: number) => Record<string, unknown>): Setting =>
+          (value) =>
+            Object.entries(set(value)).map(([prop, to]) => [path(prop), to]);
+        return {
+          type: 'corners',
+          label,
+          box,
+          of: (image) => {
+            const size = {
+              width: box.width * image.width,
+              height: box.height * image.height,
+            };
+            const corners = place.of(props, size).map((corner) => ({
+              ...corner,
+              all: setting(corner.all),
+              alone: corner.alone && setting(corner.alone),
+            }));
+            return { size, corners };
+          },
         };
       }
       case 'pins':

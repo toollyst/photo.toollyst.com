@@ -5,6 +5,7 @@ import {
   follow,
   msg,
   translate,
+  useFinger,
   useShownPicture,
   useT,
 } from '@photo/editor';
@@ -13,7 +14,6 @@ import { toast } from '@photo/ui/components/toast';
 import { useRef, useState } from 'react';
 
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { ARROWS } from '../../../shared/ui/key-cross';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { LineLoupe, type LoupeAt } from '../../../shared/ui/stage/loupe';

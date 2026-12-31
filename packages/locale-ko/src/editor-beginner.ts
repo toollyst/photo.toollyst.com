@@ -368,6 +368,11 @@ export const editorBeginner: Messages = {
   'For sharing and posting.': '공유하고 올리기에 좋습니다.',
   'Sharp edges, keeps transparency.': '가장자리가 선명하고 투명함을 지킵니다.',
   'Smaller files for the web.': '웹용으로 더 작은 파일입니다.',
+  'Kind of PDF': 'PDF 종류',
+  'For a print shop: type and shapes stay sharp.':
+    '인쇄소용. 글자와 도형이 또렷하게 남습니다.',
+  'For a print shop: one flat page in its inks.':
+    '인쇄소용. 잉크 색으로 나눠 그림 한 장으로 합칩니다.',
   'One page, ready to print.': '인쇄할 수 있는 한 쪽입니다.',
   'Opens in Photoshop with every layer.':
     '모든 레이어째 Photoshop에서 열립니다.',
@@ -1437,6 +1442,10 @@ export const editorBeginner: Messages = {
   'Closer in the middle': '가운데로 모으기',
   'What a drag draws': '끌어서 그릴 것',
   Sides: '변의 수',
+  'Put colors on the photo': '사진에 색 찍기',
+  'Press a place on the photo, then pick its color. What is near it and as light takes it. Drag its ring for how far it reaches.':
+    '사진에서 칠할 곳을 누르고 색을 고르세요. 그 둘레에서 밝기가 비슷한 곳이 그 색이 됩니다. 고리를 끌면 번지는 범위가 바뀝니다.',
+  'Press a place on the photo': '사진에서 칠할 곳을 누르세요',
   'Drag from one end to the other. Hold ⇧ for an eighth of a turn.':
     '한쪽 끝에서 다른 끝으로 끄세요. ⇧를 누르면 45°씩 맞춥니다.',
   'Drag a box, or press for one as large as the last. Hold ⇧ for as wide as high, ⌥ from its middle.':

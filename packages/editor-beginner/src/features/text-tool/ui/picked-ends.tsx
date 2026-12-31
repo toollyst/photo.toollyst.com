@@ -1,10 +1,10 @@
 'use client';
 
+import { useFinger } from '@photo/editor';
 import type { Size, TextLetters } from '@photo/engine';
 import type { CSSProperties } from 'react';
 
 import { dragOnStage } from '../../../shared/lib/stage/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { pickLetters, type Typing } from '../../../shared/model/tools/typing';
 
 /** The two ends of what is picked, each a knob for a finger to drag. */

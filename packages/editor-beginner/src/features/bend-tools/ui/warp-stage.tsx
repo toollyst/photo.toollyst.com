@@ -4,6 +4,7 @@ import {
   follow,
   type Photo,
   type ToolStageProps,
+  useFinger,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -24,7 +25,6 @@ import {
 
 import { pictureUnder, type XY } from '../../../shared/lib/stage/drag-on-stage';
 import { useStageFocus } from '../../../shared/lib/stage/stage-places';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   type Bent,

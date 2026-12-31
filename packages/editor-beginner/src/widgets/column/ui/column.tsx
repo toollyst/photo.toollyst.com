@@ -7,6 +7,7 @@ import {
   msg,
   type Photo,
   putDown,
+  useFinger,
   useHeldTool,
   useT,
 } from '@photo/editor';
@@ -14,7 +15,6 @@ import { Button } from '@photo/ui/components/button';
 import { type ComponentType, useRef } from 'react';
 
 import { useBox } from '../../../shared/lib/use/use-box';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useStill } from '../../../shared/lib/use/use-still';
 import {
   COLUMN,

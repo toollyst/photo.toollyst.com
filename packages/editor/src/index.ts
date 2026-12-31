@@ -703,6 +703,7 @@ export {
 } from './shared/lib/format';
 export { fromZero } from './shared/lib/from-zero';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
+export { useFinger } from './shared/lib/hooks/use-finger';
 export {
   HELD_CLASS,
   type Hold,

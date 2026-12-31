@@ -8,6 +8,7 @@ import {
   overBent,
   type Photo,
   type ToolStageProps,
+  useFinger,
   usePhotoStore,
   useScreenRatio,
   useStageView,
@@ -38,7 +39,6 @@ import {
 } from 'react';
 
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import { atNow } from '../../../shared/model/stage/aim';
 import { type Bending, setBending } from '../../../shared/model/tools/bending';

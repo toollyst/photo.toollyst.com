@@ -1357,6 +1357,8 @@ export const engine: Messages = {
   'How far the star’s inner corners reach in, as a share of its size.':
     '별의 안쪽 꼭짓점이 들어가는 깊이이며, 크기에 대한 비율입니다.',
   'Round corners': '둥근 모서리',
+  'Or pull the point in a corner on the photo. Press it first, or hold ⌥, for that one alone.':
+    '사진 위에서 모서리 안쪽의 점을 끌어도 됩니다. 점을 먼저 누르거나 ⌥를 누른 채 끌면 그 모서리만 둥글어집니다.',
   'Every corner alike, or each rounded its own way.':
     '모든 모서리를 같게 하거나, 모서리마다 따로 둥글게 합니다.',
   'All alike': '모두 같게',

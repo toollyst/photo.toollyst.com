@@ -1,9 +1,8 @@
 'use client';
 
-import { usePhotoStore, useT } from '@photo/editor';
+import { useFinger, usePhotoStore, useT } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useRowWindow } from '../../../shared/lib/use/use-row-window';
 import {
   type Moment,

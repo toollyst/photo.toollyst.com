@@ -5,6 +5,7 @@ import {
   msg,
   type Photo,
   type ToolStageProps,
+  useFinger,
   usePhotoStore,
   useStageView,
   useT,
@@ -31,7 +32,6 @@ import {
 } from 'react';
 
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import { ARROWS } from '../../../shared/ui/key-cross';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';

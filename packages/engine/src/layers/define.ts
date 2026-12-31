@@ -41,6 +41,24 @@ export type HandlePoint = {
 /** Whether a place is there with a layer's values; always when left out. */
 type Shown = { visible?: (props: Record<string, unknown>) => boolean };
 
+/** A corner of what a layer draws in its box, and how round it is. */
+export type RoundedCorner = {
+  /** Which it is, in English. */
+  label: string;
+  /** Where it is, in pixels from the box's corner. */
+  at: { x: number; y: number };
+  /** The way in from it, one pixel long. */
+  inward: { x: number; y: number };
+  /** How far in the middle of its rounding is, for a radius of one pixel. */
+  reach: number;
+  /** How round it is, % of the box's shorter side, and the most it can be. */
+  round: number;
+  most: number;
+  /** What is set to round it by so much with those that are as it, and by itself; `alone` left out: it is always one of them. */
+  all: (round: number) => Record<string, unknown>;
+  alone?: (round: number) => Record<string, unknown>;
+};
+
 /**
  * What a layer's values draw on the picture, dragged there: props by name.
  * The stage draws and drags each by what it is, never by the layer's kind.
@@ -100,6 +118,13 @@ export type StagePlace = Shown & {
         down: string;
         columns: string;
         rows: string;
+      }
+    /** Corners rounded by a place inside each, pulled in from it. */
+    | {
+        type: 'corners';
+        /** The transform prop its box is. */
+        box: string;
+        of: (props: Record<string, unknown>, box: Size) => RoundedCorner[];
       }
     /** A `pins` prop: places, each with how much, 0–100. */
     | { type: 'pins'; prop: string }

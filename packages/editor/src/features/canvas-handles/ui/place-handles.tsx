@@ -7,6 +7,7 @@ import { follow, type StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { heldIn, hundredths, type Pixels } from '../lib/place-geometry';
 import { useStageRoom } from '../lib/use-stage-room';
+import { CornerHandles } from './corner-handles';
 import { EndsHandles } from './ends-handles';
 import { aside } from './light-line';
 import { PathPlaces } from './path-places';
@@ -171,6 +172,16 @@ export function PlaceHandles({
                   <EndsHandles
                     key={place.label}
                     ends={place}
+                    image={image}
+                    at={at}
+                    {...holding}
+                  />
+                );
+              case 'corners':
+                return (
+                  <CornerHandles
+                    key={place.label}
+                    rounded={place}
                     image={image}
                     at={at}
                     {...holding}

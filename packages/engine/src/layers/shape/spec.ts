@@ -8,6 +8,7 @@ import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
 import { threeDProps } from '../three-d';
+import { shapeCorners } from './geometry';
 import { shapeOutline, shapeVector } from './vector';
 
 const outlined = (values: Record<string, unknown>) =>
@@ -40,6 +41,17 @@ export const shape = defineLayer({
   overlay: true,
   laysOver: hasNoAppearance,
   handles: { type: 'transform', prop: 'placement' },
+  places: [
+    {
+      type: 'corners',
+      label: 'Round corners',
+      box: 'placement',
+      // Bent or turned in space, they aren't where the box has them.
+      visible: ({ threeD, warp }) => threeD === 'none' && warp === 'none',
+      of: (props, box) =>
+        shapeCorners(props as Parameters<typeof shapeCorners>[0], box),
+    },
+  ],
   props: {
     shape: prop.select({
       label: 'Shape',
@@ -155,6 +167,7 @@ export const shape = defineLayer({
     }),
     radius: prop.number({
       label: 'Round corners',
+      hint: 'Or pull the point in a corner on the photo. Press it first, or hold ⌥, for that one alone.',
       default: 0,
       min: 0,
       max: 50,
