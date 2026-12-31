@@ -98,7 +98,8 @@ export function movedByFinger(widths: readonly number[]) {
             byY: -10,
           });
         await drawn(page);
-        expect(await photoBox(page)).toEqual(place);
+        // The sheet gone, the photo glides back.
+        await expect.poll(() => photoBox(page)).toEqual(place);
         // The line round what was selected isn't left where that was.
         await expect(page.locator('[data-selection-edge]')).toBeHidden();
 
