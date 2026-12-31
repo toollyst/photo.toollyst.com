@@ -711,6 +711,14 @@ const SHAPES: { [Kind in Shape]: Extract<AreaShape, { kind: Kind }> } = {
     high: 100,
   },
   people: { kind: 'people', person: 0, parts: [], box: RIGHT_TOP },
+  named: {
+    kind: 'named',
+    words: 'cup',
+    boxes: [
+      { x: 0.2, y: 0.3, width: 0.1, height: 0.2 },
+      { x: 0.6, y: 0.5, width: 0.2, height: 0.1 },
+    ],
+  },
   object: {
     kind: 'object',
     rect: RIGHT_TOP,
@@ -797,6 +805,8 @@ function spots(shape: AreaShape): number[][] {
         middle(shape.rect),
         ...(shape.at ? [Object.values(shape.at)] : []),
       ];
+    case 'named':
+      return shape.boxes.map(middle);
     case 'quick':
     case 'paint':
       return shape.strokes.flatMap(({ points }) => pairs(points));

@@ -7,6 +7,7 @@ import type {
   AreaAsk,
 } from '../../selection/answers';
 import { type DepthMap, depthOn } from '../../selection/depth';
+import { thingsSeen } from '../../selection/objects';
 import { onUnder, underOf } from '../bake';
 import { reading } from '../cache';
 import { createCanvas } from '../canvas';
@@ -22,8 +23,10 @@ import { cachedWords, lineStrip } from '../words';
 import { type Asker, answeringOf, askerFor, selecting } from './answering';
 import { cachedDepth, depthSize } from './depth';
 import { pixelsHash } from './model-pictures';
+import { namedIn } from './named';
 import {
   cachedObjectAt,
+  cachedObjectMask,
   cachedObjectUnder,
   lookedAtForThings,
   passedObjectAt,
@@ -112,6 +115,20 @@ async function answered(
       return pixelsOf(picture);
     case 'noise':
       return { kind: 'noise', noise: await noiseIn(picture) };
+    case 'named':
+      return {
+        kind: 'named',
+        things: await namedIn(picture, ask.words, status, asker),
+      };
+    case 'outline': {
+      const { boxes, at } = ask;
+      const seen = thingsSeen(boxes, picture)[at];
+      if (seen) {
+        const { box, view } = seen;
+        await cachedObjectMask(picture, box, undefined, status, asker, view);
+      }
+      return { kind: 'outline' };
+    }
     case 'words':
       return {
         kind: 'words',

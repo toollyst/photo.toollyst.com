@@ -532,6 +532,7 @@ function shapeJob(photo: Looked, shape: AreaShape): AreaShapeJob {
     case 'sky':
     case 'people':
     case 'object':
+    case 'named':
     case 'depth':
     case 'color':
     case 'range':

@@ -26,6 +26,9 @@ export const AREA_OPS = ['add', 'subtract', 'intersect'] as const;
 /** Add: also this. Subtract: not this. Intersect: only where this is too. */
 export type AreaOp = (typeof AREA_OPS)[number];
 
+/** A thing found by its name; `off`: found, and left out of the selection. */
+export type NamedBox = Rect & { off?: true };
+
 /**
  * An outline's edge: smooth, or, with `antialias` false, each pixel all in
  * or all out (Photoshop's Anti-alias off). Said only by a shape without it.
@@ -116,6 +119,12 @@ export type AreaShape =
       take?: ObjectTake;
       over?: true;
     } & Sampled)
+  /**
+   * Things found by their name: `words`, as a person said them, and the
+   * box (0–1) of each, its edge found in it as an object's is. In what it
+   * looks at.
+   */
+  | ({ kind: 'named'; words: string; boxes: NamedBox[] } & Sampled)
   /**
    * Depth Range: what lies between `near` and `far` (0 the nearest of the
    * picture, 100 the farthest, as a depth model finds them), fading out
@@ -436,6 +445,7 @@ const LOOKING: ReadonlySet<string> = new Set<AreaShape['kind']>([
   'object',
   'depth',
   'color',
+  'named',
   'range',
   'focus',
   'quick',
@@ -761,6 +771,23 @@ export function normalizeAreaShape(value: unknown): AreaShape | null {
         rect,
         ...(strokes.length ? { strokes } : {}),
         ...(over ? { over } : {}),
+        ...sampled,
+      };
+    }
+    case 'named': {
+      const words = typeof raw.words === 'string' ? raw.words.trim() : '';
+      if (!words) return null;
+      return {
+        kind: 'named',
+        words: words.slice(0, WORDS_MOST),
+        // Not looked for yet, it has none.
+        boxes: (Array.isArray(raw.boxes) ? raw.boxes : [])
+          .filter(isRect)
+          .slice(0, NAMED_MOST)
+          .map((box: NamedBox) => ({
+            ...anywhereRect(box),
+            ...(box.off === true ? { off: true as const } : {}),
+          })),
         ...sampled,
       };
     }
@@ -1111,6 +1138,10 @@ export function areaAssets(area: Area | null | undefined): string[] {
   });
 }
 
+/** The most letters a thing is asked for in, and the most of it at once. */
+const WORDS_MOST = 200;
+export const NAMED_MOST = 100;
+
 /** The items of the models each shape is found by (`models/catalog.ts`). */
 const AREA_MODELS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
   subject: ['cutout'],
@@ -1118,6 +1149,7 @@ const AREA_MODELS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
   // The faces tell people who touch apart.
   people: ['people', 'faces'],
   object: ['objects'],
+  named: ['names', 'objects'],
   depth: ['depth'],
 };
 

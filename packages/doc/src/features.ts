@@ -932,6 +932,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'select-named',
+    name: 'Find by name',
+    description:
+      'Selects things by what they are called, in Korean or English: every chair, a red umbrella. Each can be left out or put back.',
+    on: 'photo',
+    group: 'select',
+    use: 'bar',
+  },
+  {
     id: 'depth-range',
     name: 'Depth range',
     description: 'Selects what lies between two depths, from near to far.',

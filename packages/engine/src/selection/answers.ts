@@ -1,4 +1,4 @@
-import type { ObjectTake, PersonPart } from '../core/area/area';
+import type { NamedBox, ObjectTake, PersonPart } from '../core/area/area';
 import type { Size, Stroke } from '../core/types';
 import type { TextBox } from '../reading/lines';
 import type { Strip } from '../reading/strip';
@@ -9,6 +9,7 @@ import type { DepthFocus, DepthSpan } from './depth-focus';
 import type { DepthColors } from './depth-view';
 import type { EdgeView } from './edge';
 import type { PhotoNoise } from './edging/noise';
+import type { NamedThing } from './named/found';
 import type { ObjectAnswers, strokeAsk } from './objects';
 import type { People, PeopleFound } from './people';
 import type { SpreadStroke } from './spread/strokes';
@@ -43,6 +44,10 @@ export type AreaAsk =
   | { kind: 'pixels' }
   /** How much of it is only noise; `from`: read from another than what is looked at. */
   | { kind: 'noise'; from?: NoiseJob }
+  /** The things of a name in it (`selection/named`). */
+  | { kind: 'named'; words: string }
+  /** The edge of the `at`th of the things of a name, for the selection of them all: found, and kept for it. */
+  | { kind: 'outline'; boxes: NamedBox[]; at: number }
   /** The lines of text in it, and what they say. */
   | { kind: 'words' }
   /** A line of it, level: `high` pixels tall, at most `most` wide. */
@@ -62,6 +67,8 @@ export type AreaAnswer =
       data: Uint8ClampedArray<ArrayBuffer>;
     }
   | { kind: 'noise'; noise: PhotoNoise }
+  | { kind: 'named'; things: NamedThing[] }
+  | { kind: 'outline' }
   | ({ kind: 'words' } & Words)
   | { kind: 'strip'; strip: Strip }
   | { kind: 'color'; color: string };

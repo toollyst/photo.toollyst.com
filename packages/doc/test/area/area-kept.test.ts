@@ -183,6 +183,7 @@ const SHAPES: { [K in AreaShape['kind']]: Extract<AreaShape, { kind: K }> } = {
   sky: { kind: 'sky' },
   people: { kind: 'people', person: null, parts: ['hair'] },
   object: { kind: 'object', rect: BOX, strokes: STROKES },
+  named: { kind: 'named', words: 'cup', boxes: [BOX] },
   depth: { kind: 'depth', near: 10, far: 40, feather: 10 },
   focus: { kind: 'focus', range: 50 },
   quick: { kind: 'quick', strokes: STROKES },

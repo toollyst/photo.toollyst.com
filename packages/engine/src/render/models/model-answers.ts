@@ -46,9 +46,10 @@ export function madeOf(name: string, picture: object) {
 /**
  * An item's model's answers by the picture, and by what was asked of it:
  * each worked out the first time, not kept when that fails, and all gone
- * once the model is another (removed, or updated).
+ * once the model is another (removed, or updated). Of a picture, the
+ * `most` asked for last, where each is large.
  */
-export function rememberedOf<T>(item: string) {
+export function rememberedOf<T>(item: string, most = Number.POSITIVE_INFINITY) {
   let known = new WeakMap<object, Map<string, Promise<T>>>();
   whenForgotten(item, () => {
     known = new WeakMap();
@@ -64,6 +65,14 @@ export function rememberedOf<T>(item: string) {
         pending = work();
         all.set(ask, pending);
         pending.catch(() => all.delete(ask));
+      } else {
+        // Asked for again: the last one now.
+        all.delete(ask);
+        all.set(ask, pending);
+      }
+      for (const old of all.keys()) {
+        if (all.size <= most) break;
+        all.delete(old);
       }
       return pending;
     },

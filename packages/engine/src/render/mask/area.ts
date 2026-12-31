@@ -39,6 +39,7 @@ import {
   answerOf,
   maskOnGrid,
   strokeAsk,
+  thingsSeen,
   underStroke,
 } from '../../selection/objects';
 import { peopleMask, personIn } from '../../selection/people';
@@ -496,6 +497,28 @@ async function shapeCanvas(
         cachedObjectMask(pixels, box, shape.strokes, sources.status, asker),
       );
       return gridCanvas(mask, width, height, mask.view);
+    }
+    case 'named': {
+      await sampled(shape, picture, sources, async (pixels, asker) => {
+        const on = thingsSeen(shape.boxes, pixels).filter(({ off }) => !off);
+        // Those seen together one after another: what a view shows is kept a while.
+        for (const { box, view } of on.sort(
+          (a, b) => a.view.x - b.view.x || a.view.y - b.view.y,
+        )) {
+          const mask = await cachedObjectMask(
+            pixels,
+            box,
+            undefined,
+            sources.status,
+            asker,
+            view,
+          );
+          const drawn = gridCanvas(mask, width, height, mask.view);
+          context.drawImage(drawn, 0, 0);
+          drawn.width = 0;
+        }
+      });
+      return canvas;
     }
     case 'depth': {
       const depth = await sampled(shape, picture, sources, (pixels, asker) =>

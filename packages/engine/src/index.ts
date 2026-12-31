@@ -146,6 +146,7 @@ export {
   isOwnArea,
   isOwnMask,
   isVectorArea,
+  type NamedBox,
   newAreaModify,
   newAreaShape,
   normalizeArea,
@@ -1264,6 +1265,7 @@ export {
   type MagneticOptions,
   magneticPath,
 } from './selection/magnetic';
+export { type NamedThing, overlap } from './selection/named/found';
 export {
   answerOf,
   strokeAsk,

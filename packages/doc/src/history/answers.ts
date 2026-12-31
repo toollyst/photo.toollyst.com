@@ -127,6 +127,8 @@ const ASKED_AS: Partial<Record<AreaShape['kind'], readonly string[]>> = {
   people: ['people'],
   // At a point or under a stroke, and in a box.
   object: ['thing', 'object'],
+  // What the photo was seen to have, and each of them in its box.
+  named: ['names', 'object'],
 };
 /** Of the things pressed and brushed over, this many are kept, the last ones; of each other kind, those of two pictures. */
 const THINGS_KEPT = 8;
@@ -138,8 +140,11 @@ const MANY: ReadonlySet<string> = new Set([
   STROKES,
 ]);
 
+/** Kinds of answers, and how many more of each than is usual are asked for. */
+type Kinds = Map<string, number>;
+
 /** The kinds of answers a selection is found by, or what is kept of it was. */
-function askedIn(area: Area | null | undefined, kinds: Set<string>) {
+function askedIn(area: Area | null | undefined, kinds: Kinds) {
   const of = (shape: AreaShape): void => {
     switch (shape.kind) {
       case 'area':
@@ -154,7 +159,11 @@ function askedIn(area: Area | null | undefined, kinds: Set<string>) {
         if (shape.found) of(shape.found);
         break;
       default:
-        for (const kind of ASKED_AS[shape.kind] ?? []) kinds.add(kind);
+        for (const kind of ASKED_AS[shape.kind] ?? []) {
+          // Each of the things found by a name has one of its own.
+          const more = shape.kind === 'named' ? shape.boxes.length : 0;
+          kinds.set(kind, (kinds.get(kind) ?? 0) + more);
+        }
     }
   };
   for (const { shape } of area?.parts ?? []) of(shape);
@@ -163,7 +172,7 @@ function askedIn(area: Area | null | undefined, kinds: Set<string>) {
       change.kind === 'edge' &&
       change.strokes?.some(({ brush }) => brush === 'find')
     ) {
-      kinds.add(STROKES);
+      kinds.set(STROKES, 0);
     }
   }
 }
@@ -178,7 +187,7 @@ function askedStill(
   asked: PhotoAnswers['asked'] = [],
 ): ModelAnswer[] {
   if (!asked.length) return [];
-  const kinds = new Set<string>();
+  const kinds: Kinds = new Map();
   askedIn(area, kinds);
   for (const channel of channels) askedIn(channel.area, kinds);
   for (const { values } of steps) {
@@ -188,8 +197,8 @@ function askedStill(
   const left = new Map<string, number>();
   const last = [...asked].reverse().filter(({ ask }) => {
     const [kind] = ask.split(' ', 1);
-    const count =
-      left.get(kind) ?? (MANY.has(kind) ? THINGS_KEPT : PICTURES_KEPT);
+    const usual = MANY.has(kind) ? THINGS_KEPT : PICTURES_KEPT;
+    const count = left.get(kind) ?? usual + (kinds.get(kind) ?? 0);
     left.set(kind, count - 1);
     return kinds.has(kind) && count > 0;
   });

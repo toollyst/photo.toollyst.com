@@ -1,5 +1,6 @@
 import {
   type AnswerJob,
+  type Area,
   type AreaAnswer,
   type AreaShape,
   normalizeArea,
@@ -21,6 +22,7 @@ import {
   reframeArea,
   retakeFlow,
   selectArea,
+  thingsCalled,
   transformSelection,
 } from '../../src';
 import { add, after, EMPTY, layered } from '../fixtures';
@@ -482,6 +484,86 @@ describe('the values of what was just picked', () => {
     const sky = after(EMPTY, selectArea(EMPTY, SKY));
     expect(await retakeFlow(sky, 'whole', ports)).toEqual({
       problem: 'nothing',
+    });
+  });
+});
+
+describe('things found by their name', () => {
+  const RED = { x: 0.6, y: 0.1, width: 0.2, height: 0.2 };
+  const TALL = { x: 0.1, y: 0.1, width: 0.3, height: 0.8 };
+  /** The model's answer, surest first, and what it was asked. */
+  const names = (...boxes: (typeof RED)[]) => {
+    const asked: AnswerJob[] = [];
+    const answer = async (job: AnswerJob): Promise<AreaAnswer> => {
+      asked.push(job);
+      return {
+        kind: 'named',
+        things: boxes.map((box, i) => ({ box, sure: 0.9 - i / 10 })),
+      };
+    };
+    return { asked, answer };
+  };
+  const WORDS: AreaShape = { kind: 'named', words: 'umbrella', boxes: [] };
+
+  it('are kept with the words, from left to right, on the photo they were found in', async () => {
+    const ports = names(RED, TALL);
+    const made = await pickFlow(EMPTY, WORDS, 'replace', ports);
+    if ('problem' in made) throw new Error(made.problem);
+    expect(shapeOf(after(EMPTY, made.make(EMPTY, [])))).toEqual({
+      kind: 'named',
+      words: 'umbrella',
+      boxes: [TALL, RED],
+      upTo: 'photo',
+    });
+    expect(ports.asked.map(({ ask }) => ask)).toEqual([
+      { kind: 'named', words: 'umbrella' },
+    ]);
+    // The same, told and not selected.
+    expect(
+      (await thingsCalled(EMPTY, { words: 'umbrella' }, ports)).map(
+        ({ box }) => box,
+      ),
+    ).toEqual([TALL, RED]);
+  });
+
+  it('that are none are nothing to select', async () => {
+    expect(await pickFlow(EMPTY, WORDS, 'replace', names())).toEqual({
+      problem: 'empty',
+    });
+  });
+
+  it('are left out and put back as one edit after another, and stay out when they are found again and as the canvas turns', async () => {
+    const made = await pickFlow(EMPTY, WORDS, 'replace', names(RED, TALL));
+    if ('problem' in made) throw new Error(made.problem);
+    const both = after(EMPTY, made.make(EMPTY, []));
+    const without = after(
+      both,
+      changePick(both, { boxes: [TALL, { ...RED, off: true }] }),
+    );
+    expect(shapeOf(without)).toMatchObject({
+      boxes: [{ x: 0.1 }, { off: true }],
+    });
+    // Found a little apart, and one more.
+    const near = { ...RED, x: 0.61 };
+    const more = { x: 0.85, y: 0.5, width: 0.1, height: 0.1 };
+    const again = await pickFlow(
+      without,
+      shapeOf(without) as AreaShape,
+      'replace',
+      names(near, TALL, more),
+    );
+    if ('problem' in again) throw new Error(again.problem);
+    expect(again.shape).toMatchObject({
+      boxes: [TALL, { ...near, off: true }, more],
+    });
+    const cropped = reframeArea(without.area as Area, {
+      from: { width: 200, height: 100 },
+      to: { width: 100, height: 100 },
+      at: { x: -100, y: 0 },
+    });
+    expect(lastPick(cropped)).toMatchObject({
+      words: 'umbrella',
+      boxes: [{ x: -0.8 }, { x: 0.2, off: true }],
     });
   });
 });

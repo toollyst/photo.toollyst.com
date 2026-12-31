@@ -933,6 +933,14 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
       return { ...shape, strokes: brushed(shape.strokes, how) };
     case 'people':
       return shape.box ? { ...shape, box: pixelBox(how, shape.box) } : shape;
+    case 'named':
+      return {
+        ...shape,
+        boxes: shape.boxes.map((each) => ({
+          ...each,
+          ...(isLevel(how) ? box(how, each) : pixelBox(how, each)),
+        })),
+      };
     case 'object':
       if (shape.at) {
         return {

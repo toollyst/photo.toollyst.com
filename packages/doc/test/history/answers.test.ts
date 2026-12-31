@@ -304,6 +304,29 @@ describe('what was found for no layer', () => {
     expect(answerKeys(answersIn(masked, all))).toEqual(['subject-1']);
   });
 
+  it('of things found by their name is kept for each of them, however many', () => {
+    const boxes = Array.from({ length: 20 }, (_, i) => ({
+      x: i / 20,
+      y: 0,
+      width: 0.04,
+      height: 0.1,
+    }));
+    const all = list([
+      answer('names', 'names-1'),
+      ...boxes.map((_, i) => answer(`object ${i}`, `object-${i}`)),
+    ]);
+    const { area: _, ...photo } = selecting('sky');
+    const named: PhotoDocument = {
+      ...photo,
+      area: {
+        parts: [{ op: 'add', shape: { kind: 'named', words: 'chair', boxes } }],
+        feather: 0,
+        invert: false,
+      },
+    };
+    expect(answersIn(named, all).asked).toHaveLength(21);
+  });
+
   it('is read as it was written', () => {
     const all = list([answer('thing abc', 'thing-1')]);
     expect(readAnswers(JSON.parse(JSON.stringify(all)))).toEqual(all);

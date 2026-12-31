@@ -4,10 +4,14 @@ import {
   type AreaAsk,
   type AreaShape,
   answerOf,
+  type NamedBox,
+  type NamedThing,
   newAreaShape,
   normalizeAreaShape,
   type ObjectTake,
+  overlap,
   personIn,
+  type Rect,
   type Sampled,
   sameData,
 } from '@photo/engine';
@@ -41,6 +45,12 @@ export type PickMade = Prepared<true> & {
 
 type Found = { shape: AreaShape; takes?: ObjectTake[] };
 
+/** Two boxes over each other by this are of one thing. */
+const SAME = 0.5;
+/** From left to right, as people are counted. */
+const across = (a: Rect, b: Rect) =>
+  a.x + a.width / 2 - (b.x + b.width / 2) || a.y - b.y;
+
 /** The shape with what is found of it; null when nothing is there. */
 export async function foundIn(
   photo: Pick<PhotoDocument, 'steps' | 'groups'> & { below?: string },
@@ -60,6 +70,22 @@ export async function foundIn(
         box && { shape: { ...shape, take, rect: box }, takes: answers.takes }
       );
     }
+    case 'named': {
+      const { words } = shape;
+      const { things } = await ask<'named'>({ kind: 'named', words });
+      const left = shape.boxes.filter(({ off }) => off);
+      const boxes = things
+        .map(({ box }) => box)
+        .sort(across)
+        // Found again, what was left out stays out.
+        .map(
+          (box): NamedBox =>
+            left.some((each) => overlap(each, box) >= SAME)
+              ? { ...box, off: true }
+              : box,
+        );
+      return boxes.length ? { shape: { ...shape, boxes } } : null;
+    }
     case 'people': {
       if (shape.person === null) return { shape };
       const { people } = await ask<'people'>({ kind: 'people' });
@@ -76,6 +102,21 @@ export async function foundIn(
     default:
       return { shape };
   }
+}
+
+/** The things called so on the picture as it shows (or on the layer `from`), and how sure the model is of each, from left to right. */
+export async function thingsCalled(
+  photo: PhotoDocument,
+  { words, from }: { words: string; from?: string },
+  { answer }: Pick<PhotoPorts, 'answer'>,
+): Promise<NamedThing[]> {
+  const shape = { kind: 'named' as const, words, boxes: [], from };
+  const looking = sampledNow<AreaShape>(photo, shape) as Sampled | null;
+  if (!looking) return [];
+  const { things } = (await answer(
+    answerJob(photo, { kind: 'named', words }, looking),
+  )) as AnswerTo<'named'>;
+  return things.toSorted((a, b) => across(a.box, b.box));
 }
 
 /** What a shape looks at, for the guard. */
@@ -155,6 +196,7 @@ const VALUES: Partial<Record<AreaShape['kind'], readonly string[]>> = {
   people: ['parts'],
   depth: ['near', 'far', 'feather'],
   focus: ['range'],
+  named: ['boxes'],
 };
 
 /** Whether a shape is one whose values can be changed once it is picked. */

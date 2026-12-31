@@ -33,6 +33,11 @@ export function mapAsked(
         ...(shape.at ? { at: point(shape.at) } : {}),
         ...(shape.strokes ? { strokes: strokes(shape.strokes) } : {}),
       };
+    case 'named':
+      return {
+        ...shape,
+        boxes: shape.boxes.map((each) => ({ ...each, ...box(each) })),
+      };
     case 'people':
       return shape.box ? { ...shape, box: box(shape.box) } : shape;
     case 'color':

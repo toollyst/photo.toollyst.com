@@ -1,4 +1,8 @@
-import { OBJECT_TAKES, type ObjectTake } from '../core/area/area';
+import {
+  type NamedBox,
+  OBJECT_TAKES,
+  type ObjectTake,
+} from '../core/area/area';
 import { modelView } from '../core/model-view';
 import { FULL_RECT } from '../core/place/geometry';
 import type { Rect, Size, Stroke } from '../core/types';
@@ -56,6 +60,89 @@ type Point = { x: number; y: number };
  */
 export const objectView = (box: Rect, size: Size): Rect =>
   modelView(box, size, { room: CONTEXT, whole: WHOLE });
+
+/** A thing looked at with others is this much smaller at the most, in what the model sees, than alone. */
+const SHARED = 2;
+
+/**
+ * Where the model looks for each of many things: those near one another in
+ * one view, for a look is the slow part (on a processor, 13 seconds) and
+ * finding each in it is not. A thing is no more than `SHARED` times smaller
+ * there than in a view of its own: measured on 45 things with their true
+ * outlines, it is found as well (docs/build/items/A-05.md).
+ */
+export function objectViews(boxes: readonly Rect[], size: Size): Rect[] {
+  const { width, height } = size;
+  const own = boxes.map((box) => objectView(box, size));
+  const side = (view: Rect) =>
+    Math.max(view.width * width, view.height * height);
+  const views: Rect[] = [];
+  const left = new Set(boxes.keys());
+  // The largest first: what lies about it is seen with it.
+  const order = [...left].sort((a, b) => side(own[b]) - side(own[a]));
+  for (const first of order) {
+    if (!left.delete(first)) continue;
+    let [all, view, least] = [boxes[first], own[first], side(own[first])];
+    const together = [first];
+    const away = (i: number) =>
+      Math.hypot(
+        (boxes[i].x - boxes[first].x) * width,
+        (boxes[i].y - boxes[first].y) * height,
+      );
+    for (const i of [...left].sort((a, b) => away(a) - away(b))) {
+      const both = around(all, boxes[i]);
+      const longer = Math.max(both.width * width, both.height * height, 1);
+      // As much room round them as the largest alone has.
+      const room = (CONTEXT * longest(boxes[first], size)) / longer;
+      const seen = modelView(both, size, { room, whole: WHOLE });
+      const smallest = Math.min(least, side(own[i]));
+      if (side(seen) > SHARED * smallest) continue;
+      [all, view, least] = [both, seen, smallest];
+      together.push(i);
+      left.delete(i);
+    }
+    for (const i of together) views[i] = view;
+  }
+  return views;
+}
+
+/** The things of a name on the picture, each with where the model looks for it: by all of them, so one left out changes nothing for the rest. */
+export function thingsSeen(
+  boxes: readonly NamedBox[],
+  size: Size,
+): { box: Rect; off: boolean; view: Rect }[] {
+  const things = boxes.flatMap(({ off, x, y, width, height }) => {
+    const left = Math.max(0, x);
+    const top = Math.max(0, y);
+    const box = {
+      x: left,
+      y: top,
+      width: Math.min(1, x + width) - left,
+      height: Math.min(1, y + height) - top,
+    };
+    return box.width > 0 && box.height > 0 ? [{ box, off: !!off }] : [];
+  });
+  const views = objectViews(
+    things.map(({ box }) => box),
+    size,
+  );
+  return things.map((thing, i) => ({ ...thing, view: views[i] }));
+}
+
+const longest = (box: Rect, { width, height }: Size) =>
+  Math.max(box.width * width, box.height * height);
+
+/** The box round two. */
+function around(a: Rect, b: Rect): Rect {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
 
 /** Points (0–1) spread evenly along brush strokes, at most MAX_POINTS. */
 export function strokePoints(strokes: readonly Stroke[] = []): Point[] {

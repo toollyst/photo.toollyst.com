@@ -85,6 +85,7 @@ export {
   type AreaChange,
   type AreaFill,
   type AreaMask,
+  answerJob,
   areaAsKept,
   areaAsMade,
   areaFillFor,
@@ -220,6 +221,7 @@ export {
   type PickMade,
   pickFlow,
   retakeFlow,
+  thingsCalled,
 } from './area/pick';
 export { type PictureOn, pictureOn } from './area/picture-on';
 export {

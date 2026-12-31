@@ -156,6 +156,7 @@ export type AreaShapeJob =
             | 'channel'
             | 'sky'
             | 'people'
+            | 'named'
             | 'object'
             | 'depth';
         }

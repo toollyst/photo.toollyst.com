@@ -443,6 +443,51 @@ export const SAM21_TINY: ModelEntry = {
   ],
 };
 
+/** The multilingual OWLv2, pinned. */
+const OWLV2 =
+  'https://huggingface.co/northlight-ai/owlv2-multilingual-base-patch16-onnx/resolve/cbc617df45f5086f6e6ab74ba7da6cd0c89f8c33';
+
+/**
+ * OWLv2 base (Google, Apache-2.0) with its words learned anew in sixteen
+ * languages (Northlight, Apache-2.0; its text data all of licenses that
+ * allow commercial use): things in a picture by their name. One graph looks
+ * at the picture, once; the other reads the words, whose pieces are told by
+ * the list of merges.
+ */
+export const OWLV2_WORDS: ModelEntry = {
+  id: 'owlv2-base-16-languages-i8-1',
+  item: 'names',
+  model: 'OWLv2 base, 16 languages',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/northlight-ai/owlv2-multilingual-base-patch16-onnx/blob/cbc617df45f5086f6e6ab74ba7da6cd0c89f8c33/LICENSES.md',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'look.onnx',
+      url: `${OWLV2}/onnx/vision_detector_quantized.onnx`,
+      sha256:
+        '6f1380a3d9b408c57608de82805d190d984d34494a87d001b71b3d01e456c537',
+      bytes: 110_618_188,
+    },
+    {
+      name: 'words.onnx',
+      url: `${OWLV2}/onnx/text_model_quantized.onnx`,
+      sha256:
+        '60dce1d510051da1e047546999fdc82acca52a3552262afd15ecbf003afddbd0',
+      bytes: 64_395_486,
+    },
+    {
+      name: 'merges.txt',
+      url: `${OWLV2}/merges.txt`,
+      sha256:
+        '9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a',
+      bytes: 524_619,
+    },
+  ],
+};
+
 /**
  * SFace (OpenCV Zoo, Apache-2.0): a MobileFaceNet that gives a face (set
  * upright at 112 px by its eyes, nose and mouth) 128 numbers; faces of one
@@ -570,6 +615,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Select a thing by drawing a box or brushing over it',
     features: ['Object Selection Tool', 'Select Objects'],
     models: [SAM21_TINY],
+  },
+  {
+    id: 'names',
+    name: 'Things by name',
+    does: 'Select things by what they are called',
+    features: ['Find by name'],
+    models: [OWLV2_WORDS],
   },
   {
     id: 'identity',

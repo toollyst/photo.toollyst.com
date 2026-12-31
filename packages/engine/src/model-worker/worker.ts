@@ -1,7 +1,13 @@
 import { handMoved } from '../render/screen/hand';
 import { findBodies } from './bodies';
 import { findFaces } from './faces';
-import { answerModel, connectModels, forgetModel, modelOf } from './files';
+import {
+  answerModel,
+  connectModels,
+  forgetModel,
+  modelFiles,
+  modelOf,
+} from './files';
 import { loadedModels } from './held';
 import { findIdentities } from './identities';
 import { openModel, runModel } from './onnx';
@@ -71,6 +77,10 @@ function serve(port: MessagePort) {
     try {
       if (data.type === 'open') {
         reply({ id: data.id, value: await openModel(data.item, data.file) });
+      } else if (data.type === 'text') {
+        const { files } = await modelFiles(data.item, data.file);
+        const value = new TextDecoder().decode(files[data.file]);
+        reply({ id: data.id, value });
       } else if (data.type === 'model-of') {
         reply({ id: data.id, value: await modelOf(data.item) });
       } else if (data.type === 'make-room') {

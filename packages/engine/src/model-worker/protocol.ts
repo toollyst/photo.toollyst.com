@@ -46,6 +46,8 @@ export type ModelPortRequest =
       feeds: Record<string, TensorData>;
       patient: boolean;
     }
+  /** The text of the item's `file`th file: a list its graphs go by. */
+  | { id: number; type: 'text'; item: string; file: number }
   /** Which model the item runs with on this device, by id. */
   | { id: number; type: 'model-of'; item: string }
   /** The people in a picture (transferred): `PeopleFound`. */

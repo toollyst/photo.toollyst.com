@@ -1,7 +1,7 @@
 import type { Area, AreaShape } from '../../core/area/area';
 import type { Affine } from '../../core/place/affine';
 import type { Rect, Size } from '../../core/types';
-import { objectView, pointView } from '../objects';
+import { objectView, objectViews, pointView } from '../objects';
 
 /*
  * How far a selection's edge is looked round by itself (the Auto button, an
@@ -15,6 +15,7 @@ import { objectView, pointView } from '../objects';
 const CELLS: Partial<Record<AreaShape['kind'], number>> = {
   people: 256,
   object: 256,
+  named: 256,
   sky: 320,
   depth: 518,
   subject: 1024,
@@ -37,11 +38,15 @@ const scaleOf = ([a, b, c, d]: Affine) => Math.sqrt(Math.abs(a * d - b * c));
 function cellOf(shape: AreaShape, size: Size): number | null {
   const cells = CELLS[shape.kind];
   if (!cells) return null;
-  if (shape.kind !== 'object') {
-    return Math.max(size.width, size.height) / cells;
+  const across = (view: Rect) =>
+    Math.max(view.width * size.width, view.height * size.height) / cells;
+  if (shape.kind === 'object') {
+    return across(shape.at ? pointView(size) : objectView(shape.rect, size));
   }
-  const view: Rect = shape.at ? pointView(size) : objectView(shape.rect, size);
-  return Math.max(view.width * size.width, view.height * size.height) / cells;
+  if (shape.kind === 'named') {
+    return Math.max(0, ...objectViews(shape.boxes, size).map(across));
+  }
+  return Math.max(size.width, size.height) / cells;
 }
 
 /** The largest cell anything of an area is told by, and whether all of it is told by some. */

@@ -115,6 +115,10 @@ export function modelOf(item: string): Promise<string> {
   return name;
 }
 
+/** The text of one of the item's files, which its graphs go by. */
+export const modelText = (item: string, file: number): Promise<string> =>
+  ask((id) => ({ id, type: 'text', item, file }));
+
 /**
  * The item's model ready to run on this device: which model it is (its id),
  * the runtime and the session. `loading` is said while it loads. A model of

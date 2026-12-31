@@ -187,6 +187,7 @@ function maskOfWhat(step: Step, mask: string): string {
   }
   if (!shape) return mask;
   if (shape.kind === 'people') return `people ${shape.person ?? 'all'}`;
+  if (shape.kind === 'named') return `named ${shape.words}`;
   return shape.kind;
 }
 

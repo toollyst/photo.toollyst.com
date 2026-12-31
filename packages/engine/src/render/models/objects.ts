@@ -86,7 +86,9 @@ async function embeddingsOf(
   });
 }
 
-const looked = rememberedOf<Embeddings>('objects');
+/** What it saw is 17 MB a view: the few looked at last, one of them the whole picture's that a pointer goes over. */
+const LOOKS_KEPT = 4;
+const looked = rememberedOf<Embeddings>('objects', LOOKS_KEPT);
 const found = rememberedOf<ObjectMask>('objects');
 
 const cachedEmbeddings = (
@@ -168,8 +170,8 @@ async function objectMask(
   rect: Rect,
   strokes: readonly Stroke[] | undefined,
   status: RenderContext['status'],
+  view = objectView(rect, input),
 ): Promise<ObjectMask> {
-  const view = objectView(rect, input);
   // The box and the points as the model saw them: in its view's units.
   const points = strokePoints(strokes).map((point) => pointInView(point, view));
   const box = inView(rect, view);
@@ -355,11 +357,13 @@ export async function cachedObjectMask(
   strokes: readonly Stroke[] | undefined,
   status: RenderContext['status'],
   asker?: Asker,
+  /** Where it looks for it, with others there (`objectViews`), instead of round it alone. */
+  view?: Rect,
 ): Promise<ObjectMask> {
-  const asked = [rect, strokes ?? []];
+  const asked = [rect, strokes ?? [], ...(view ? [view] : [])];
   const find = () =>
     found.of(input, JSON.stringify(asked), () =>
-      objectMask(input, rect, strokes, status),
+      objectMask(input, rect, strokes, status, view),
     );
   if (!asker) return find();
   const question = await questionOf('object', input, asked);
