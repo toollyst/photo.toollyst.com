@@ -56,11 +56,16 @@
 - **바꾼 범위만, 끝에 전체**(사용자, 2026-10-19): 변경마다 영향받는 패키지의 시험만(`pnpm test:affected` = `turbo run test --affected`, E2E는 바뀐 화면·엔진의 것). 사이클·단계가 끝날 때 `pnpm verify`와 웹·desktop E2E 전체를 한 번.
 - 시험은 다른 패키지의 typecheck를 기다리지 않습니다(`turbo.json`의 `test`에 `^typecheck` 없음). typecheck는 따로 돌고 `verify`가 둘 다 봅니다.
 - **시험 파일은 그 패키지의 시험·typecheck에만 입력입니다**(2026-12-23): `turbo.json`의 `transit`·`build`·`build:site`의 `inputs`가 `test/`, `test-e2e/`, `bench/`와 시험 설정을 뺍니다. 그래서 `engine`의 시험 하나를 고치면 그 패키지의 시험과 typecheck만 다시 돌고, 기대는 패키지와 빌드는 캐시에서 나옵니다. 다른 패키지가 쓰는 도우미(`engine/testing`, `platform/contract`)는 입력으로 남습니다. 패키지끼리 이어지는 것은 `^transit` 하나이고, typecheck도 서로 기다리지 않습니다(소스를 그대로 읽으므로 앞선 결과가 필요 없음).
-- `doc`의 시험은 파일끼리 모듈을 나눠 씁니다(`isolate: false`): 순수 함수의 시험이고, 파일마다 엔진을 새로 불러오는 것이 시간의 절반을 넘었습니다. 그래서 `doc`의 시험은 전역이나 모듈의 상태를 바꾼 채 두지 않습니다.
+- **모든 패키지의 단위 시험은 파일끼리 모듈을 나눠 씁니다**(2026-12-31, `@photo/config/vitest`의 `unitTests`): 파일마다 엔진의 모듈 천 개를 새로 불러오는 것이 시간의 절반을 넘었습니다. 세상을 바꾸는 파일(`vi.mock`·`vi.stubGlobal`·`setState`·`registerPlatform`·`layerTool`)은 글을 읽어 저절로 자기 세상을 갖고, 그 밖의 까닭이면 주석에 `@vitest-isolate`라고 적습니다. 변환한 모듈은 디스크에 남아(`fsModuleCache`) 파일 하나를 다시 돌리면 3초입니다. 픽셀 배열의 `toEqual`은 바이트로 견줍니다.
+- **느린 시험은 재서 고칩니다**(사용자, 2026-12-31: 시험 줄이기가 아니라 최적화): 제품의 셈이 느리면 제품을(렌즈 흐림 3배), 시험의 그림이나 재는 도구가 느리면 그것을(같은 답이 나오는지 옛것과 견준 뒤) 고칩니다.
+- **CI의 E2E는 걸리는 시간으로 고르게 나눕니다**(`scripts/e2e-part.mjs`): Playwright의 `--shard`는 시험의 수로 나눠서 가장 긴 것이 가장 짧은 것의 1.5배였습니다. 스펙마다의 시간은 `apps/web/test-e2e/timings.json`이고, 새 스펙이 많아져 고르지 않으면 `node scripts/e2e-timings.mjs <CI 실행 번호>`로 다시 가져옵니다.
+- E2E가 기다리는 것은 시간이 아니라 상태입니다: 바쁜지는 `notBusy(page)`(프레임마다 봄), 값은 `expect.poll`(20 ms부터), 알림의 Undo는 `undoSaid(page)`(독의 Undo와 헷갈리지 않음).
 - 웹 E2E는 둘로 돕니다: `pnpm test:e2e:engine`(엔진 스펙 154개)과 `pnpm test:e2e:screens`(화면 119개: desktop·mobile·tablet 프로젝트). 화면만 바꿨으면 screens, 엔진·문서·도구만 바꿨으면 둘 다(화면도 엔진 위에 있음). turbo는 둘을 나누지 못하므로(둘 다 `@photo/web`) 고르는 것은 사람입니다.
 - **웹 E2E는 테스트마다 trace를 녹화하지 않습니다**(2026-12-23, `trace: 'on-first-retry'`): 성공하는 테스트까지 녹화하느라 시간의 3분의 1이 들었습니다. 실패를 들여다볼 때는 그 테스트만 `--trace on`으로 다시 돌립니다. 엔진 스펙은 화면을 보지 않으므로 페이지 자신의 Google Fonts도 받지 않습니다(프로젝트 옵션 `pageFonts: false`). 엔진 스펙의 시간은 대부분 페이지를 여는 준비라서, 기계가 한가하면 `--workers`를 늘리는 것이 가장 빠릅니다(기본은 코어의 절반).
 - **desktop E2E도 trace는 재시도만 녹화합니다**(2026-12-23). 화면이 없는 Linux(클라우드, CI)에서는 `xvfb-run -a`로 돌리면 시험이 스스로 창을 띄웁니다(2026-12-30, 전에는 변수를 손으로 주어야 해서 CI가 빠뜨림. 시험마다 5–7배 빨라짐): 숨긴 창은 거기서 초당 한 번쯤만 그려, Playwright가 클릭마다(두 프레임 동안 멈춰 있는지 봄) 2초를 기다립니다. 가상 화면이라 창이 떠도 보는 사람이 없습니다. Mac에서도 그런지는 재지 않았습니다.
 - 잰 시간은 §5에 적고, 늘어나면 까닭을 봅니다(조용한 때 재기: 기계가 바쁘면 2–3배).
+
+- **저절로 늘어나는 것은 `pnpm check:packages`가 막습니다**(`scripts/check-tidy.mjs`, 2026-12-31): 한 폴더에 바로 놓인 소스 60개, 밖에서 아무도 쓰지 않는 공개 이름(`--fix`가 거둠), `AGENTS.md`의 길이(200줄 25 KB).
 
 ## 5. 잰 것
 

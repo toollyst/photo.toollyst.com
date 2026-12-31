@@ -19,7 +19,7 @@
     "test:e2e:site": "pnpm test:e2e --filter=@photo/web -- --project=site --project=site-mobile --project=site-tablet",
     "lint": "biome check",
     "format": "biome check --write",
-    "check:packages": "node scripts/check-packages.mjs && node --test scripts/check-packages.test.mjs",
+    "check:packages": "node scripts/check-packages.mjs && node scripts/check-tidy.mjs && node --test scripts/check-packages.test.mjs scripts/check-tidy.test.mjs scripts/e2e-part.test.mjs",
     "check:assets": "node --test scripts/publish-assets-check.test.mjs",
     "check:loop": "node scripts/check-build-loop.mjs && node --test scripts/check-build-loop.test.mjs",
     "verify": "pnpm lint && pnpm check:loop && pnpm check:packages && pnpm check:assets && pnpm typecheck && pnpm test && pnpm build",

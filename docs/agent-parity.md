@@ -24,7 +24,7 @@
 
 ## 3. 단계
 
-한 줄 = 커밋 하나 또는 몇 개. 단계마다 `director-tools` 단위 테스트, `apps/web/test-e2e/agent.spec.ts`(같은 페이지 클라이언트), 필요하면 `apps/desktop/test-e2e`(HTTP)를 더합니다.
+한 줄 = 커밋 하나 또는 몇 개. 단계마다 `director-tools` 단위 테스트, `apps/web/test-e2e/screens/agent.spec.ts`(같은 페이지 클라이언트), 필요하면 `apps/desktop/test-e2e`(HTTP)를 더합니다.
 
 ### P1 편집을 사람만큼 (작음, 엔진·UI 변화 없음)
 

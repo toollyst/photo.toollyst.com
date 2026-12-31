@@ -16,9 +16,9 @@ release 1 (docs/release-plan.md).
   `features/add-layer/lib/draw.ts:96-130` (`drawPath`, a third `THIN`).
 - **B. Mapping every point of a path, eight times**: `area.ts:210`,
   `paths.ts:172`, `path-points.ts:150,174,271`, `svg-import.ts:133`, engine
-  `svg/import/geometry.ts:103`, `core/vector-path.ts:149`.
+  `svg/import/geometry.ts:103`, `core/path/vector-path.ts:149`.
 - **C. Affine math twice** (done, A): `svg/import/geometry.ts:15-35` (`Matrix`,
-  `multiply`, `applyMatrix`) and `core/placement.ts:17,183,189` (`Affine`,
+  `multiply`, `applyMatrix`) and `core/place/placement.ts:17,183,189` (`Affine`,
   `applyAffine`, `invertAffine`).
 - **D. Bounds of a turned box, four times**: only `transform.ts:36`
   `turnedBounds` (via `placementBounds`) knows skew, corners and warp;
@@ -42,8 +42,8 @@ release 1 (docs/release-plan.md).
 - **H. Raster work in the worker**: drawing on clear `worker.ts:777`
   `drawAlone`, `:1197` `svgPicture` (re-implements `compose`), the `clear`
   branch of `:1497` `bake`; crop-to-drawn + PNG `worker.ts:1385` `cutOut` =
-  `render/svg.ts:68` `pictureMarkup`; mask drawing `render/mask.ts:129-148,
-  164-200` = `render/area.ts:58-137`.
+  `render/svg.ts:68` `pictureMarkup`; mask drawing `render/mask/mask.ts:129-148,
+  164-200` = `render/mask/area.ts:58-137`.
 - **I. Paint geometry twice** (done, A): `layers/paint.ts:12-45` (gradient, dashes) and
   `svg/vectors.ts:59-100`.
 - **J. MCP providers**: edit-and-diff four times (`document/write.ts:205`,
@@ -66,7 +66,7 @@ release 1 (docs/release-plan.md).
 
 `VECTOR_KINDS` (`svg/vectors.ts:22`: shape, path, fill) disagrees with
 `drawsVectors` (`jobs.ts:112-118`: shape, path). Hard-coded kind lists:
-`PICTURE_KINDS` (`core/placement.ts:44`), `RETOUCH_KINDS` (`retouch.ts:22`),
+`PICTURE_KINDS` (`core/place/placement.ts:44`), `RETOUCH_KINDS` (`retouch.ts:22`),
 `CONTENT` (`layers.ts:9`), `SHAPE`/`PATH` in `paths.ts:31`, `text-path.ts:28`,
 `path-points.ts:35`. Kind chains: `vectorMarkup` (`svg/vectors.ts:~290`),
 `outlineOf` (`paths.ts:43`), `svgVectors` (`worker.ts:1247`). These belong on
@@ -97,13 +97,13 @@ edit combinator outside doc.
 
 | # | What | Files | Guards | After |
 | --- | --- | --- | --- | --- |
-| C | **Done** (see "C, done" below). doc core: `mapPath` in `core/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | doc src and tests, engine `core/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | doc Vitest; director-tools inventory/tokens; e2e quick/samples | — |
+| C | **Done** (see "C, done" below). doc core: `mapPath` in `core/path/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | doc src and tests, engine `core/path/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | doc Vitest; director-tools inventory/tokens; e2e quick/samples | — |
 | B | **Done** (the export loop is `render/export/vector-file.ts`: `writeVectorFile` + a `VectorWriter`; `drawOnClear` in `pipeline.ts`, `cropToDrawn` in `drawn.ts`, `fillBox`/`softenAndInvert` in `mask.ts`). Split the worker: `render/cache.ts` (pins, trim using `jobRefs`), `render/pipeline.ts` (`compose`, `computeBoard`, `drawOnClear`), `render/export/{svg,pdf,tiles}.ts`, `render/bake.ts`; one `cropToDrawn()`; shared mask shapes for `mask.ts` and `area.ts` | engine `src/render/*` only | engine render/svg tests; e2e bake, svg, areas | — |
-| A ✅ | Done: `core/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
+| A ✅ | Done: `core/place/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/place/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/path/vector-path.ts`) | engine svg and placement tests | — |
 | D | **Done** (see "D, done" below). MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in doc for editor and MCP; `arrange` (grid, circle, center) as a tool | director-tools, `testing/index.ts`, editor-ai `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, doc | director-tools tests; e2e agent | C |
 | F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, doc | svg tests, doc, locale-ko | A, C |
 | F4b | **Done** (see "F4b, done" below). Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
-| F4a | **Done** (2026-10-08). PSD import/export with ag-psd 31.0.2 from jsDelivr. Import: doc `psd-import.ts` (`psdPixels` → the window's assets → `psdLayers` → `importPsdLayers`, one `Edit` like `importSvgLayers`), boards per top-level layer, `bitmapStep`, `pointTextValues` (shared with SVG import), masks by `maskValues` (`pixels`, `path`) and clips as `mask: 'layer'`, mixes as `mixValues`' keys; `openClearPhoto` shared with SVG. Export: `psdExportPlan` (boards by `aloneJobs`, adjustments as the picture up to them) drawn by the worker's existing `bake` request (`drawOnClear` + `cropToDrawn`, no new worker request), written on the main thread in `download-image/lib/psd.ts`; `exportedFile(…, 'psd')`. director-tools untouched: `format: "psd"` and `.psd` in `open_image` are the integrator's one-liners | doc, editor | `test/psd.test.ts` (with ag-psd's own writer/reader); e2e `psd.spec.ts` | B, C |
+| F4a | **Done** (2026-10-08). PSD import/export with ag-psd 31.0.2 from jsDelivr. Import: doc `psd-import.ts` (`psdPixels` → the window's assets → `psdLayers` → `importPsdLayers`, one `Edit` like `importSvgLayers`), boards per top-level layer, `bitmapStep`, `pointTextValues` (shared with SVG import), masks by `maskValues` (`pixels`, `path`) and clips as `mask: 'layer'`, mixes as `mixValues`' keys; `openClearPhoto` shared with SVG. Export: `psdExportPlan` (boards by `aloneJobs`, adjustments as the picture up to them) drawn by the worker's existing `bake` request (`drawOnClear` + `cropToDrawn`, no new worker request), written on the main thread in `download-image/lib/psd.ts`; `exportedFile(…, 'psd')`. director-tools untouched: `format: "psd"` and `.psd` in `open_image` are the integrator's one-liners | doc, editor | `test/files/psd.test.ts` (with ag-psd's own writer/reader); e2e `psd.spec.ts` | B, C |
 
 Gaps that fall out: board bent like a picture (F + B; left in F, see below), SVG import radial
 gradients and clip paths (done in A; its point mapping now uses C's
@@ -114,7 +114,7 @@ gradients and clip paths (done in A; its point mapping now uses C's
 
 What each shared piece replaced (B, A, F, E, G, K, L and part of D above):
 
-- **B**: engine `mapPath` (and `mapPoint`) in `core/vector-path.ts`, used by
+- **B**: engine `mapPath` (and `mapPoint`) in `core/path/vector-path.ts`, used by
   `pathInto`, `area.ts`, `paths.ts`, `path-points.ts` (three), and
   `svg-import.ts`.
 - **A**: `placePath(path, frame, turn?)` and `turnedPlacement` in
@@ -281,7 +281,7 @@ in the plan or the kinds changed.
   each kind's `vector` (F), `fillOf`/`gradientLine`/`dashPattern` through
   the marks (A), `placementLinear` for the box, `tracePath` for vector
   masks, `drawOnClear` + `cutToDrawn` for pictures.
-- **Extracted, now shared**: `core/arcs.ts` (`arcCubics`, `cornerArc`,
+- **Extracted, now shared**: `core/path/arcs.ts` (`arcCubics`, `cornerArc`,
   `traceRoundRect`) from `PathRecorder`, used by it, `PdfPathWriter` and
   `SvgPathWriter`'s round rectangle; `basePicture` (plain color, JPEG or
   lossless) from the SVG writer; `cutToDrawn` under `cropToDrawn`;
