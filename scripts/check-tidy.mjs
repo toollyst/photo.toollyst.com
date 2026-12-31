@@ -34,6 +34,32 @@ export function crowded(files, most = FOLDER) {
   );
 }
 
+/**
+ * What a document says is not there yet, without the item that will make it
+ * (docs/build: N-15) — such a line outlives the feature it waits for, and
+ * whoever reads it takes what is there for missing.
+ */
+export function unowned(text) {
+  return text.split('\n').flatMap((line, index) =>
+    line
+      .split(/(?<=[.다])\s+(?=\S)| \| /)
+      .filter(
+        (each) =>
+          /아직(?=\s*(?:[.)|:,(]|$)|입니다)|아직 (?:(?!않은|없는|없을|못한)[^.]){0,40}?(?:없음|없습니다|않음|않습니다|못함|못합니다)/.test(
+            each,
+          ) && !/\b[A-Z]{1,2}-\d+/.test(each),
+      )
+      .map((each) => [index + 1, each]),
+  );
+}
+
+/** The roadmap's table of features, whose rows say how far each is (§2). */
+const tableOf = (roadmap) => {
+  const from = roadmap.indexOf('\n## 2');
+  const to = roadmap.indexOf('\n## 3', from);
+  return roadmap.slice(0, from).replace(/[^\n]/g, '') + roadmap.slice(from, to);
+};
+
 const bare = (code) =>
   code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const listed = (text) =>
@@ -190,6 +216,16 @@ function main(fix) {
     problems.push(
       `${index} offers what nobody takes: ${[...names].sort().join(', ')} (--fix takes them off)`,
     );
+  }
+  for (const file of files) {
+    const roadmap = file === 'docs/roadmap.md';
+    if (!roadmap && !/^docs\/features\/[^/]+\.md$/.test(file)) continue;
+    const text = read(root, file);
+    for (const [line, said] of unowned(roadmap ? tableOf(text) : text)) {
+      problems.push(
+        `${file}:${line} says "아직" with no item to make it: say it as it is, or name the item (N-15): ${said.slice(0, 120)}`,
+      );
+    }
   }
   const agents = read(root, 'AGENTS.md');
   const lines = agents.split('\n').length - 1;

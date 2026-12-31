@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { crowded, offered, taken, without } from './check-tidy.mjs';
+import { crowded, offered, taken, unowned, without } from './check-tidy.mjs';
 
 test('a folder is told by the source files right in it', () => {
   const files = [
@@ -58,4 +58,15 @@ test('names taken off, and a statement left empty', () => {
   assert.deepEqual([...offered(left)], ['one']);
   assert.ok(left.includes("from 'elsewhere'"));
   assert.ok(!left.includes('./b'));
+});
+
+test('what a document says is not there yet has the item that will make it', () => {
+  const said = (text) => unowned(text).map(([line]) => line);
+  assert.deepEqual(said('하늘 사진 모음은 아직 | 다음'), [1]);
+  assert.deepEqual(said('됩니다.\n화면은 아직입니다. 끝.'), [2]);
+  assert.deepEqual(said('자간은 아직 그대로이고 화면이 없습니다.'), [1]);
+  assert.deepEqual(said('하늘 사진 모음은 아직(N-14).'), []);
+  // What is going on at the moment, not a gap.
+  assert.deepEqual(said('답이 아직 없으면 기다립니다.'), []);
+  assert.deepEqual(said('아직 채우지 않은 나머지는 보이지 않습니다.'), []);
 });
