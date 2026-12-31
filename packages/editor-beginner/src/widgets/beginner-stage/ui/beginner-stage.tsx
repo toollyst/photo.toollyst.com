@@ -33,6 +33,7 @@ import {
 import { PaceOver } from '../../../features/laid-together';
 import { EffectOver } from '../../../features/layer-effects';
 import { CountMarks } from '../../../features/measure';
+import { MotionOver, useMomentShown } from '../../../features/motion';
 import { editPoints } from '../../../features/path-tools';
 import {
   LayerMarks,
@@ -118,6 +119,9 @@ export function BeginnerStage({
   // Each letter is seen as it comes: nothing over them says there is more to draw.
   const typing = useTyping(photo.id) !== null;
   const compared = useComparing(photo.id) !== null;
+  // A moment of its timeline in its place, worked on there; a tool takes it back.
+  const moment =
+    useMomentShown(photo) && !Tool && !still && !compared && !printing;
   useWatchedPattern(photo.id);
   const pattern = useEditedPattern(photo.id)?.swatch ?? null;
   const dragging = useTools((s) => s.dragging);
@@ -144,7 +148,7 @@ export function BeginnerStage({
     pattern
       ? selectOne(photo.id, { kind: 'group', groupId: pattern })
       : selectPhoto(photo.id);
-  useNudgeKeys(photo, edit, !still && !selecting && !compared);
+  useNudgeKeys(photo, edit, !still && !selecting && !compared && !moment);
   const spots = useSpotsShown(photo.id);
   const stage = useStrokesStage(photo, edit.image);
   const { ground: framed, coming } = useGround(
@@ -160,7 +164,7 @@ export function BeginnerStage({
   /** What is drawn about the photo has no place on what shows. */
   const gone =
     still || cropping || !!framed || edit.overInput || edit.firstLooking;
-  const away = gone || !!ground;
+  const away = gone || !!ground || moment;
   const left = useShownEdge((s) => s.left === photo.id);
   const rulers = useRulers(photo, edit.highlight, rulerTop);
 
@@ -297,7 +301,7 @@ export function BeginnerStage({
                 <Guides photo={photo} frame={frame} />
               </>
             )}
-            {still || coming ? null : Tool ? (
+            {still || coming || moment ? null : Tool ? (
               <Tool photoId={photo.id} image={ground?.size ?? frame} />
             ) : (
               // biome-ignore lint/a11y/noStaticElementInteractions: a hand's way to what the tool's key and button do
@@ -334,6 +338,15 @@ export function BeginnerStage({
               <TextRoomOver photo={photo} />
             )}
           </div>
+          {moment ? (
+            // biome-ignore lint/a11y/noStaticElementInteractions: a hand's way to what the tool's key and button do
+            <div
+              className="contents"
+              onDoubleClick={(event) => typeInSelected(photo.id, event)}
+            >
+              <MotionOver photo={photo} />
+            </div>
+          ) : null}
           {still ? null : <ColorDropper photo={photo} />}
           {still || away ? null : <LayerMarks photo={photo} />}
           {/* What an agent proposes. */}

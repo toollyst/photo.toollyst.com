@@ -883,3 +883,16 @@ export {
   useTogether,
 } from './widgets/put-on-photos';
 export { settingsSections } from './widgets/settings-dialog';
+// The video timeline, played.
+export {
+  loopTimeline,
+  paintFrame,
+  paintNow,
+  pauseTimeline,
+  playTimeline,
+  seekTimeline,
+  togglePlaying,
+  tryTimeline,
+  usePlayer,
+  watchTimeline,
+} from './features/play-timeline';

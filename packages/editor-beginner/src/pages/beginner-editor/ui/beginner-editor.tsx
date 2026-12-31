@@ -31,6 +31,12 @@ import {
 } from '../../../features/graph-part';
 import { ImageSizeDialog } from '../../../features/image-size';
 import { LibraryNews } from '../../../features/library-news';
+import {
+  MotionButton,
+  MotionPanel,
+  useMotion,
+  useMotionKeys,
+} from '../../../features/motion';
 import { PatternBar } from '../../../features/patterns';
 import {
   PrintBar,
@@ -93,6 +99,8 @@ import { LayersAndHistory, PhoneLayers } from './layers-and-history';
 const STRIP = 72;
 /** What stays under the photo on a phone: the dock (`h-20`), the row (`h-13`), and a little air. */
 const PHONE_FLOOR = 80 + 52 + 14;
+/** The timeline or the frames under the photo (`h-56`). */
+const MOTION = 224;
 /** Between a phone's photo and its sheet. */
 const OVER_SHEET = 16;
 
@@ -164,6 +172,7 @@ export function BeginnerEditor({
   useZoomKeys(photoId);
   useCompareKeys(photoId);
   usePrintKeys(photoId);
+  useMotionKeys(photoId);
   useToolChanges(photoId);
   useEffect(() => startMaskSession(photoId), [photoId]);
   const photo = usePhotoStore((s) => s.photos[photoId]);
@@ -176,18 +185,22 @@ export function BeginnerEditor({
     useColumnShown(photoId, startsFolded(layout, windowWidth)) && !phone;
   const width = useColumn((s) => s.width);
   const strip = useStripShown();
-  const sheet = useSheetShown(photoId) && phone;
+  const moves = useMotion((s) => s.on);
+  const sheet = useSheetShown(photoId) && phone && !moves;
   const [sheetHeight, setSheetHeight] = useState(0);
   const numbers = !!useLargeSheetOf(photo);
   const floor = !phone
     ? (strip ? STRIP : 0) + (numbers ? LARGE_SHEET : 0)
-    : sheet
-      ? sheetHeight + OVER_SHEET
-      : PHONE_FLOOR;
+    : moves
+      ? OVER_SHEET
+      : sheet
+        ? sheetHeight + OVER_SHEET
+        : PHONE_FLOOR;
   useSaidRoom(
     {
       right: column && layout === 'wide' ? columnWidth(width, windowWidth) : 0,
-      below: column && layout === 'upright' ? BELOW : 0,
+      below:
+        (column && layout === 'upright' ? BELOW : 0) + (moves ? MOTION : 0),
       floor,
     },
     { width: windowWidth, phone },
@@ -227,6 +240,7 @@ export function BeginnerEditor({
                 <span className="-mx-1.5 flex gap-0.5">
                   <CompareButton photoId={photoId} />
                   {phone ? null : <PrintButton photoId={photoId} />}
+                  <MotionButton />
                 </span>
               </>
             }
@@ -241,114 +255,117 @@ export function BeginnerEditor({
               layout === 'upright' && 'flex-col',
             )}
           >
-            <div
-              className={cn(
-                '@container relative flex min-h-0 min-w-0 flex-1 flex-col',
-                // The sheet goes under the screen's edge.
-                phone && 'overflow-hidden',
-              )}
-            >
-              {/*
-               * The photo coming is drawn out of sight, in the same place, and
-               * keeps its element as it takes over.
-               */}
-              {(next ? [photo, next] : [photo]).map((each) => (
-                <div
-                  key={each.id}
-                  inert={each === next}
-                  className={cn(
-                    'flex min-h-0 flex-col',
-                    each === next ? 'invisible absolute inset-0' : 'flex-1',
-                  )}
-                >
-                  <BeginnerStage
-                    photo={each}
-                    still={!!next}
-                    glides={phone}
-                    onDrawn={each === next ? drawn : undefined}
-                    // The open photos’ row lies over the top of a phone’s stage.
-                    rulerTop={phone && strip ? 48 : 0}
-                    className={
-                      phone
-                        ? cn('px-4', strip ? 'pt-22' : 'pt-10')
-                        : 'px-6 pt-16'
-                    }
-                    style={
-                      {
-                        paddingBottom: phone ? floor : 96 + floor,
-                        // Clear of the button that brings the strip back.
-                        '--name-end': phone && !strip ? '3rem' : undefined,
-                      } as CSSProperties
-                    }
-                  />
-                </div>
-              ))}
-              {phone && !strip ? (
-                // Where the strip's own button was, which hid it.
-                <div className="absolute top-0 right-2 z-10 flex">
-                  <StripButton photoId={current} />
-                </div>
-              ) : null}
-              {strip ? (
-                <PhotoStrip
-                  photoId={current}
-                  at={phone ? 'top' : 'bottom'}
-                  className={cn(
-                    'absolute inset-x-0',
-                    phone ? 'top-0' : 'bottom-0',
-                  )}
-                />
-              ) : null}
-              {/* What goes on, off the photo at any zoom: one over the other when both do. */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <div
                 className={cn(
-                  'absolute grid justify-items-center gap-1',
-                  phone && !strip
-                    ? // Beside the button that brings the strip back.
-                      'pointer-events-none inset-x-0 top-0.5 pr-14 pl-2 *:pointer-events-auto'
-                    : cn(
-                        'left-1/2 -translate-x-1/2',
-                        phone ? 'top-12.5' : 'top-2',
-                      ),
+                  '@container relative flex min-h-0 min-w-0 flex-1 flex-col',
+                  // The sheet goes under the screen's edge.
+                  phone && 'overflow-hidden',
                 )}
               >
-                <RecordingPill />
-                <TogetherPill />
-                <FindingPill photoId={photoId} />
-                <LongLayerPill photoId={photoId} />
-                <LookSaid photo={photo} />
-                <CompareBar photo={photo} />
-                <PrintBar photo={photo} />
-                <PatternBar photo={photo} />
-                <LibraryNews photo={photo} />
-              </div>
-              {phone ? (
-                <>
-                  {/* Under the sheet, out of the keyboard's way too. */}
-                  <PhoneFloor inert={sheet}>
-                    <PhoneRow photo={photo} layers={PhoneLayers} />
-                    <Dock
-                      photoId={photoId}
-                      className="h-20 max-w-none items-start rounded-none border-t bg-sidebar px-2.5 pt-2 shadow-none ring-0 backdrop-blur-none"
+                {/*
+                 * The photo coming is drawn out of sight, in the same place, and
+                 * keeps its element as it takes over.
+                 */}
+                {(next ? [photo, next] : [photo]).map((each) => (
+                  <div
+                    key={each.id}
+                    inert={each === next}
+                    className={cn(
+                      'flex min-h-0 flex-col',
+                      each === next ? 'invisible absolute inset-0' : 'flex-1',
+                    )}
+                  >
+                    <BeginnerStage
+                      photo={each}
+                      still={!!next}
+                      glides={phone}
+                      onDrawn={each === next ? drawn : undefined}
+                      // The open photos’ row lies over the top of a phone’s stage.
+                      rulerTop={phone && strip ? 48 : 0}
+                      className={
+                        phone
+                          ? cn('px-4', strip ? 'pt-22' : 'pt-10')
+                          : 'px-6 pt-16'
+                      }
+                      style={
+                        {
+                          paddingBottom: phone ? floor : 96 + floor,
+                          // Clear of the button that brings the strip back.
+                          '--name-end': phone && !strip ? '3rem' : undefined,
+                        } as CSSProperties
+                      }
                     />
-                  </PhoneFloor>
-                  <ValueSheet photo={photo} onHeight={setSheetHeight} />
-                </>
-              ) : (
-                <Dock
-                  photoId={photoId}
+                  </div>
+                ))}
+                {phone && !strip ? (
+                  // Where the strip's own button was, which hid it.
+                  <div className="absolute top-0 right-2 z-10 flex">
+                    <StripButton photoId={current} />
+                  </div>
+                ) : null}
+                {strip ? (
+                  <PhotoStrip
+                    photoId={current}
+                    at={phone ? 'top' : 'bottom'}
+                    className={cn(
+                      'absolute inset-x-0',
+                      phone ? 'top-0' : 'bottom-0',
+                    )}
+                  />
+                ) : null}
+                {/* What goes on, off the photo at any zoom: one over the other when both do. */}
+                <div
                   className={cn(
-                    'absolute left-1/2 -translate-x-1/2',
-                    strip ? 'bottom-23' : 'bottom-5',
+                    'absolute grid justify-items-center gap-1',
+                    phone && !strip
+                      ? // Beside the button that brings the strip back.
+                        'pointer-events-none inset-x-0 top-0.5 pr-14 pl-2 *:pointer-events-auto'
+                      : cn(
+                          'left-1/2 -translate-x-1/2',
+                          phone ? 'top-12.5' : 'top-2',
+                        ),
                   )}
+                >
+                  <RecordingPill />
+                  <TogetherPill />
+                  <FindingPill photoId={photoId} />
+                  <LongLayerPill photoId={photoId} />
+                  <LookSaid photo={photo} />
+                  <CompareBar photo={photo} />
+                  <PrintBar photo={photo} />
+                  <PatternBar photo={photo} />
+                  <LibraryNews photo={photo} />
+                </div>
+                {phone && moves ? null : phone ? (
+                  <>
+                    {/* Under the sheet, out of the keyboard's way too. */}
+                    <PhoneFloor inert={sheet}>
+                      <PhoneRow photo={photo} layers={PhoneLayers} />
+                      <Dock
+                        photoId={photoId}
+                        className="h-20 max-w-none items-start rounded-none border-t bg-sidebar px-2.5 pt-2 shadow-none ring-0 backdrop-blur-none"
+                      />
+                    </PhoneFloor>
+                    <ValueSheet photo={photo} onHeight={setSheetHeight} />
+                  </>
+                ) : (
+                  <Dock
+                    photoId={photoId}
+                    className={cn(
+                      'absolute left-1/2 -translate-x-1/2',
+                      strip ? 'bottom-23' : 'bottom-5',
+                    )}
+                  />
+                )}
+                <AddSheet photoId={photoId} />
+                <Finder photoId={photoId} />
+                <GraphSheetLarge
+                  photo={photo}
+                  className={strip ? 'bottom-41' : 'bottom-23'}
                 />
-              )}
-              <AddSheet photoId={photoId} />
-              <Finder photoId={photoId} />
-              <GraphSheetLarge
-                photo={photo}
-                className={strip ? 'bottom-41' : 'bottom-23'}
-              />
+              </div>
+              {moves ? <MotionPanel photo={photo} className="h-56" /> : null}
             </div>
             {!column ? null : layout === 'wide' ? (
               <Column

@@ -10,6 +10,7 @@ import {
 import { REFINE_KEYS } from '../../../features/area-tools';
 import { COMPARE_KEYS } from '../../../features/compare';
 import { CROP_KEYS } from '../../../features/crop-tool';
+import { MOTION_KEY } from '../../../features/motion';
 import { PRINT_KEY } from '../../../features/print-preview';
 import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { VIEW_KEYS } from '../../../features/view-zoom';
@@ -46,6 +47,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.hand,
       ...Object.values(COMPARE_KEYS),
       PRINT_KEY,
+      MOTION_KEY,
       CLIPPING_KEY,
       COLUMN_KEY,
       ...Object.values(STAGE_AID_KEYS),

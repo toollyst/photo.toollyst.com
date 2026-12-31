@@ -124,6 +124,17 @@ export function setAnimation(
   };
 }
 
+/** When each frame starts, in seconds, and at the end how long they all are; null when the photo has none. */
+export function frameStarts(photo: PhotoDocument): number[] | null {
+  const frames = animationOf(photo)?.animation.frames;
+  if (!frames) return null;
+  const starts = [0];
+  for (const { delay } of frames) {
+    starts.push(starts[starts.length - 1] + delay / 1000);
+  }
+  return starts;
+}
+
 const framesNow = (photo: PhotoDocument) =>
   animationOf(photo)?.animation.frames ?? [];
 

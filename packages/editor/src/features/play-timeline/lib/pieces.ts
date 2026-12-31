@@ -1,6 +1,6 @@
 import {
+  type BakePlan,
   type PhotoDocument,
-  type PlayPiece,
   pieceAt,
   playPieces,
   type Timeline,
@@ -21,8 +21,6 @@ import { pixelsOf, throughView } from '../../../entities/photo';
  * other a moment at a time.
  */
 
-type Drawn = { key: string; picture: ImageBitmap | null };
-
 export type PieceSet = {
   size: Size;
   /** Lays the moment `t` on a canvas of `size`. */
@@ -34,32 +32,55 @@ export type PieceSet = {
 
 export class Pieces {
   /** Pictures drawn, by what they are drawn by and how large. */
-  #drawn = new Map<string, Promise<Drawn>>();
+  #drawn = new Map<string, Promise<ImageBitmap | null>>();
   /** What a layer is tinted on. */
   #tint: OffscreenCanvas | null = null;
 
   async #draw(
     photoId: string,
-    key: string,
-    { plan }: PlayPiece,
+    plan: BakePlan,
     frame: Size,
     size: Size,
-  ): Promise<Drawn> {
+  ): Promise<ImageBitmap | null> {
     const report = await renderEngine.bake(photoId, plan);
-    if (!report) return { key, picture: null };
+    if (!report) return null;
     const pixels = await pixelsOf(report.blob, report.frame ?? frame, report);
-    const picture = await createImageBitmap(pixels, {
+    return createImageBitmap(pixels, {
       resizeWidth: size.width,
       resizeHeight: size.height,
       resizeQuality: 'high',
     });
-    return { key, picture };
   }
 
-  /**
-   * The pictures of a document as it is now, those that are the same as
-   * before as they were; null where it can't be played by them.
-   */
+  /** The pictures of these plans at `size`, those that are the same as before as they were; the rest are let go. */
+  draw(
+    photoId: string,
+    plans: readonly BakePlan[],
+    frame: Size,
+    size: Size,
+  ): Promise<ImageBitmap | null>[] {
+    const before = this.#drawn;
+    const now = new Map<string, Promise<ImageBitmap | null>>();
+    this.#drawn = now;
+    const made = plans.map((plan) => {
+      const key = stableStringify([photoId, size, plan]);
+      const picture =
+        now.get(key) ??
+        before.get(key) ??
+        this.#draw(photoId, plan, frame, size);
+      // One that failed is drawn again the next time.
+      picture.catch(() => now.delete(key));
+      now.set(key, picture);
+      return picture;
+    });
+    for (const [key, gone] of before) {
+      if (now.has(key)) continue;
+      gone.then((picture) => picture?.close()).catch(() => {});
+    }
+    return made;
+  }
+
+  /** What plays a document as it is now; null where it can't be played by pieces. */
   async ready(
     photoId: string,
     photo: PhotoDocument,
@@ -69,25 +90,13 @@ export class Pieces {
   ): Promise<PieceSet | null> {
     const pieces = playPieces(photo, frame);
     if (!pieces) return null;
-    const keys = pieces.map(({ plan }) =>
-      stableStringify([photoId, size, plan]),
-    );
-    const before = this.#drawn;
-    this.#drawn = new Map();
-    pieces.forEach((piece, i) => {
-      const key = keys[i];
-      const made =
-        before.get(key) ?? this.#draw(photoId, key, piece, frame, size);
-      // One that failed is drawn again the next time.
-      made.catch(() => this.#drawn.delete(key));
-      this.#drawn.set(key, made);
-    });
-    for (const [key, gone] of before) {
-      if (this.#drawn.has(key)) continue;
-      gone.then(({ picture }) => picture?.close()).catch(() => {});
-    }
     const drawn = await Promise.all(
-      keys.map((key) => this.#drawn.get(key) as Promise<Drawn>),
+      this.draw(
+        photoId,
+        pieces.map(({ plan }) => plan),
+        frame,
+        size,
+      ),
     );
     const view = timeline.tracks.find(({ id }) => id === VIEW_TRACK);
     return {
@@ -99,7 +108,7 @@ export class Pieces {
           fadeColor: timeline.fadeColor,
           draw: () => {
             pieces.forEach(({ moves }, i) => {
-              const { picture } = drawn[i];
+              const picture = drawn[i];
               if (!picture) return;
               if (!moves) {
                 context.drawImage(picture, 0, 0);
@@ -147,7 +156,7 @@ export class Pieces {
 
   close() {
     for (const each of this.#drawn.values()) {
-      each.then(({ picture }) => picture?.close()).catch(() => {});
+      each.then((picture) => picture?.close()).catch(() => {});
     }
     this.#drawn.clear();
   }

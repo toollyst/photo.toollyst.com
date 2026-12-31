@@ -1,0 +1,408 @@
+'use client';
+
+import {
+  easeKeys,
+  keyMoments,
+  removeKeys,
+  setTimeline,
+  timelineOf,
+} from '@photo/doc';
+import {
+  cn,
+  type Photo,
+  seekTimeline,
+  selectOne,
+  usePicked,
+  usePlayer,
+  useT,
+} from '@photo/editor';
+import { type KeyEase, VIEW_TRACK } from '@photo/engine';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@photo/ui/components/native-select';
+import { IconButton, NumberInput } from '@photo/ui-fields';
+import { Trash2Icon } from 'lucide-react';
+import {
+  type PointerEvent,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import { selectedLayers } from '../../../shared/model/layer-actions';
+import { clock, markStep } from '../lib/snap';
+import { useMomentValues } from '../lib/use-moment-values';
+import {
+  editMotion,
+  lengthOf,
+  motionRows,
+  removeTimeline,
+  topIds,
+  useMotion,
+} from '../model/motion';
+import { MomentValues } from './moment-values';
+import { Movements } from './movements';
+import { MotionFrame } from './panel';
+import { TimelineRow } from './timeline-row';
+import { Transitions } from './transitions';
+import { TOUCH, Transport } from './transport';
+
+/** Room past the timeline's end, in px. */
+const PAST = 24;
+const FPS = [12, 15, 24, 25, 30, 60];
+
+/** What can be done with the keys picked. */
+function KeyTools({ photoId }: { photoId: string }) {
+  const t = useT();
+  const keys = useMotion((s) => s.keys);
+  const words: Record<KeyEase, string> = {
+    smooth: t('Smoothly'),
+    linear: t('Evenly'),
+    hold: t('At once'),
+  };
+  if (!keys.length) return null;
+  return (
+    <div className="flex items-center gap-1">
+      <NativeSelect
+        size="sm"
+        aria-label={t('How it goes on to the next')}
+        defaultValue=""
+        onChange={(event) => {
+          const ease = event.target.value as KeyEase;
+          editMotion(photoId, (now) => easeKeys(now, keys, ease));
+        }}
+        className="text-xs"
+      >
+        <NativeSelectOption value="" disabled>
+          {t('Pace')}
+        </NativeSelectOption>
+        {(Object.keys(words) as KeyEase[]).map((ease) => (
+          <NativeSelectOption key={ease} value={ease}>
+            {words[ease]}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <IconButton
+        label={t('Take the keyframes off')}
+        icon={<Trash2Icon />}
+        onClick={() => {
+          editMotion(photoId, (now) => removeKeys(now, keys));
+          useMotion.setState({ keys: [] });
+        }}
+        className={TOUCH}
+      />
+    </div>
+  );
+}
+
+/** The seconds over the rows; pressed or dragged along, the moment shown goes there. */
+function Ruler({
+  scale,
+  duration,
+  fps,
+}: {
+  scale: number;
+  duration: number;
+  fps: number;
+}) {
+  const t = useT();
+  const time = usePlayer((s) => s.time);
+  const ruler = useRef<HTMLDivElement>(null);
+  const step = markStep(scale);
+  const marks = Array.from(
+    { length: Math.floor(duration / step + 1e-6) + 1 },
+    (_, i) => i * step,
+  );
+  const go = (event: { clientX: number }) => {
+    const left = ruler.current?.getBoundingClientRect().left ?? 0;
+    const at = (event.clientX - left) / scale;
+    seekTimeline(Math.round(at * fps) / fps);
+  };
+  const press = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    go(event);
+  };
+  return (
+    <div
+      ref={ruler}
+      role="slider"
+      tabIndex={0}
+      aria-label={t('Moment shown')}
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuenow={Math.round(time * 1000) / 1000}
+      aria-valuetext={clock(time)}
+      onPointerDown={press}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) go(event);
+      }}
+      onKeyDown={(event) => {
+        const by = event.shiftKey ? 10 : 1;
+        const to =
+          event.key === 'ArrowRight'
+            ? time + by / fps
+            : event.key === 'ArrowLeft'
+              ? time - by / fps
+              : event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? duration
+                  : null;
+        if (to === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        seekTimeline(to);
+      }}
+      className="relative h-6 cursor-ew-resize touch-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-9"
+      style={{ width: duration * scale + PAST }}
+    >
+      {marks.map((mark) => (
+        <span
+          key={mark}
+          aria-hidden="true"
+          className="absolute bottom-0 h-2 border-l border-border pl-1 font-mono text-2xs leading-none text-faint"
+          style={{ left: mark * scale }}
+        >
+          <span className="absolute bottom-1.5 left-1 whitespace-nowrap">
+            {clock(mark)}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Where it stands, over every row. */
+function Playhead({ scale }: { scale: number }) {
+  const time = usePlayer((s) => s.time);
+  return (
+    <span
+      aria-hidden="true"
+      data-playhead
+      className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-brand before:absolute before:top-0 before:left-1/2 before:size-2.5 before:-translate-x-1/2 before:rounded-b-full before:bg-brand"
+      style={{ transform: `translateX(${time * scale}px)` }}
+    />
+  );
+}
+
+/**
+ * The timeline under the photo: when each layer is there, how it moves, and
+ * the moment shown. What isn't on it yet is there all along, and gets a
+ * place on it as it is moved.
+ */
+export function Timeline({
+  photo,
+  className,
+}: {
+  photo: Photo;
+  className?: string;
+}) {
+  const t = useT();
+  const { duration, fps } = lengthOf(photo);
+  const rows = useMemo(() => motionRows(photo), [photo]);
+  const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : null));
+  const selected = topIds(
+    photo,
+    selectedLayers(photo, picked?.length ? picked : null),
+  );
+  const ids = rows.map(({ id }) => id).filter((id) => selected.includes(id));
+  const has = !!timelineOf(photo);
+
+  // All of it fits, until it is looked at nearer.
+  const area = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(600);
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const read = () => setWidth(element.clientWidth);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const fit = Math.max(1, width - PAST) / duration;
+  const near = useMotion((s) => s.scale);
+  const scale = Math.max(fit, near ?? 0);
+
+  const stick = useCallback(
+    (except: readonly string[]) => [
+      0,
+      duration,
+      usePlayer.getState().time,
+      ...rows
+        .filter(({ id }) => !except.includes(id))
+        .flatMap(({ start, end, track }) => [
+          start,
+          end,
+          ...keyMoments(track).map(({ t: at }) => at),
+        ]),
+    ],
+    [rows, duration],
+  );
+  const nameOf = ({ id, name }: { id: string; name: string }) =>
+    id === VIEW_TRACK ? t('Whole picture') : t(name);
+  const select = (id: string) =>
+    selectOne(
+      photo.id,
+      id === VIEW_TRACK
+        ? { kind: 'output' }
+        : photo.groups[id]
+          ? { kind: 'group', groupId: id }
+          : { kind: 'step', stepId: id },
+    );
+  const isView = useMotion((s) => s.view);
+  const moving = ids.length ? ids : isView ? [VIEW_TRACK] : [];
+
+  const values = useMomentValues(photo, moving);
+
+  return (
+    <MotionFrame
+      photo={photo}
+      mode="timeline"
+      className={className}
+      onDelete={() => {
+        const { keys } = useMotion.getState();
+        if (!keys.length) return false;
+        editMotion(photo.id, (now) => removeKeys(now, keys));
+        useMotion.setState({ keys: [] });
+        return true;
+      }}
+      tools={
+        <>
+          <Transport duration={duration} />
+          <Movements photo={photo} ids={moving} />
+          <Transitions photo={photo} ids={moving} />
+          <MomentValues values={values} />
+          <KeyTools photoId={photo.id} />
+        </>
+      }
+      end={
+        <>
+          <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground max-sm:hidden">
+            {t('Near')}
+            <input
+              type="range"
+              min={0}
+              max={100}
+              aria-label={t('How near the timeline is')}
+              value={Math.round((Math.log(scale / fit) / Math.log(20)) * 100)}
+              onChange={(event) =>
+                useMotion.setState({
+                  scale: fit * 20 ** (Number(event.target.value) / 100),
+                })
+              }
+              className="w-20 accent-brand"
+            />
+          </label>
+          <NumberInput
+            label={t('How long it is')}
+            unit="s"
+            min={0.1}
+            max={36_000}
+            step={0.5}
+            value={duration}
+            onChange={(seconds) =>
+              editMotion(photo.id, (now) =>
+                setTimeline(now, { duration: seconds }),
+              )
+            }
+            className="w-20 shrink-0"
+          />
+          <NativeSelect
+            size="sm"
+            aria-label={t('Frames a second')}
+            value={String(fps)}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              editMotion(photo.id, (now) => setTimeline(now, { fps: next }));
+            }}
+            className="shrink-0"
+          >
+            {FPS.map((each) => (
+              <NativeSelectOption key={each} value={String(each)}>
+                {each} fps
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <IconButton
+            label={t('Take the timeline off')}
+            icon={<Trash2Icon />}
+            disabled={!has}
+            onClick={() => removeTimeline(photo.id)}
+            className={cn('shrink-0', TOUCH)}
+          />
+        </>
+      }
+    >
+      <div className="flex min-h-0 flex-1 scrollbar-thin overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent">
+        <div className="w-40 shrink-0 border-r max-sm:w-24">
+          <div className="sticky top-0 z-20 h-6 bg-sidebar pointer-coarse:h-9" />
+          {rows.map((row) => {
+            const isOn =
+              row.id === VIEW_TRACK
+                ? isView && !ids.length
+                : selected.includes(row.id);
+            return (
+              <button
+                key={row.id}
+                type="button"
+                title={nameOf(row)}
+                aria-pressed={isOn}
+                onClick={() => {
+                  useMotion.setState({ view: row.id === VIEW_TRACK });
+                  select(row.id);
+                }}
+                className={cn(
+                  'flex h-8 w-full items-center overflow-hidden border-b border-border/60 px-2 text-left text-xs whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11',
+                  isOn && 'bg-accent text-accent-foreground',
+                )}
+              >
+                {nameOf(row)}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          ref={area}
+          className="relative min-w-0 flex-1 scrollbar-thin overflow-x-auto overflow-y-hidden scrollbar-thumb-border scrollbar-track-transparent"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) {
+              useMotion.setState({ keys: [] });
+            }
+          }}
+        >
+          <div className="relative" style={{ width: duration * scale + PAST }}>
+            <Ruler scale={scale} duration={duration} fps={fps} />
+            {rows.map((row) => (
+              <TimelineRow
+                key={row.id}
+                photo={photo}
+                row={row}
+                name={nameOf(row)}
+                ids={ids}
+                isSelected={
+                  row.id === VIEW_TRACK
+                    ? isView && !ids.length
+                    : selected.includes(row.id)
+                }
+                scale={scale}
+                duration={duration}
+                fps={fps}
+                stick={stick}
+                onSelect={() => {
+                  useMotion.setState({ view: row.id === VIEW_TRACK });
+                  select(row.id);
+                }}
+              />
+            ))}
+            <Playhead scale={scale} />
+          </div>
+        </div>
+      </div>
+    </MotionFrame>
+  );
+}

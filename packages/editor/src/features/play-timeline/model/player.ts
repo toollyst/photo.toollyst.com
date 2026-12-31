@@ -1,4 +1,4 @@
-import { type Timeline, timelineOf } from '@photo/doc';
+import { framePlan, frameStarts, type Timeline, timelineOf } from '@photo/doc';
 import { fitSide, frameCount, type Size } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -12,8 +12,8 @@ import {
 import { type PieceSet, Pieces } from '../lib/pieces';
 
 /*
- * Plays a photo's video timeline on a canvas, at its own pace from the
- * first press: each layer that moves is a picture drawn once (`Pieces`).
+ * Plays a photo's video timeline, or its frames, on a canvas, at its own
+ * pace from the first press: each layer that moves is a picture drawn once (`Pieces`).
  * Where the layers can't be taken apart so, each frame is drawn whole ahead
  * of time, and playing starts once they all are. Time goes by the sound
  * when there is one, so what is seen and heard stay together.
@@ -45,14 +45,58 @@ const { getState: now, setState: set } = usePlayer;
 
 /** As large as a stage is looked at while it plays, on its long side. */
 const PLAYED = 1600;
+/** Bytes frames drawn whole take together at the most: a long video is played smaller. */
+const HELD = 768 * 2 ** 20;
 /** Seconds a sound is started ahead, so it starts when it says. */
 const AHEAD = 0.05;
 
 type Painter = {
   size: Size;
   paint: PieceSet['paint'];
-  /** Frames are drawn ahead: this one is there. */
-  has?: (frame: number) => boolean;
+  /** A frame of an animation, once it is drawn. */
+  picture?: (index: number) => ImageBitmap | null | undefined;
+};
+
+/** What is played: how long it is, and which picture of it shows when. */
+type Film = {
+  duration: number;
+  total: number;
+  indexAt: (t: number) => number;
+  startOf: (index: number) => number;
+};
+
+function filmOf(photo: Photo | undefined): Film | null {
+  const timeline = photo && timelineOf(photo)?.timeline;
+  if (timeline) {
+    const { duration, fps } = timeline;
+    return {
+      duration,
+      total: frameCount(duration, fps),
+      indexAt: (t) => Math.floor(t * fps + 1e-6),
+      startOf: (index) => index / fps,
+    };
+  }
+  const starts = photo && frameStarts(photo);
+  if (!starts) return null;
+  const total = starts.length - 1;
+  return {
+    duration: starts[total],
+    total,
+    indexAt: (t) => {
+      const next = starts.findIndex((start) => start > t + 1e-6);
+      return next < 0 ? total - 1 : next - 1;
+    },
+    startOf: (index) => starts[index],
+  };
+}
+
+/** As large as it is played: the stage's size, less where every picture of it is held. */
+const heldSize = (full: Size, total: number): Size => {
+  const size = fitSide(full, PLAYED);
+  const most = Math.sqrt(HELD / 4 / total / (size.width * size.height));
+  return most < 1
+    ? fitSide(full, Math.max(size.width, size.height) * most)
+    : size;
 };
 
 let pieces: Pieces | null = null;
@@ -68,8 +112,14 @@ let turn = 0;
 /** Called with each moment to be seen. */
 const watching = new Set<() => void>();
 
-const photoOf = (photoId: string | null) =>
-  photoId ? usePhotoStore.getState().photos[photoId] : undefined;
+/** The photo as something not done yet would have it, while that is tried. */
+let trial: Photo | null = null;
+
+const photoOf = (photoId: string | null) => {
+  if (!photoId) return undefined;
+  if (trial?.id === photoId) return trial;
+  return usePhotoStore.getState().photos[photoId];
+};
 
 function drop() {
   for (const picture of frames?.values() ?? []) picture.close();
@@ -105,7 +155,6 @@ async function wholeFrames(
   }
   return {
     size,
-    has: (i) => own.has(i),
     paint: (to, t) => {
       const picture = own.get(
         Math.min(total - 1, Math.max(0, Math.floor(t * timeline.fps + 1e-6))),
@@ -115,24 +164,74 @@ async function wholeFrames(
   };
 }
 
+/** The frames of an animation, each a picture of its own; those that are the same are drawn once. */
+async function stills(
+  photo: Photo,
+  own: Pieces,
+  film: Film,
+  full: Size,
+  size: Size,
+  isStill: () => boolean,
+): Promise<Painter> {
+  const pictures = new Map<number, ImageBitmap | null>();
+  const { total } = film;
+  const made: Painter = {
+    size,
+    picture: (index) => pictures.get(index),
+    paint: (to, t) => {
+      const picture = pictures.get(film.indexAt(t));
+      to.clearRect(0, 0, size.width, size.height);
+      if (picture) to.drawImage(picture, 0, 0);
+    },
+  };
+  const plans = Array.from({ length: total }, (_, i) => framePlan(photo, i));
+  await Promise.all(
+    own.draw(photo.id, plans, full, size).map(async (drawing, i) => {
+      const picture = await drawing;
+      if (!isStill()) return;
+      pictures.set(i, picture);
+      if (pictures.size < total) {
+        // Those that are there are seen meanwhile, once more than one is left.
+        painter = made;
+        set({ waiting: { done: pictures.size, total } });
+      } else set({ waiting: null });
+      for (const see of watching) see();
+    }),
+  );
+  return made;
+}
+
 /** Gets the photo's timeline ready to be seen, as it is now. */
 function prepare(photo: Photo): Promise<Painter | null> {
-  if (painted?.photo.steps === photo.steps && painted.photo.id === photo.id) {
+  if (
+    painted?.photo.id === photo.id &&
+    painted.photo.steps === photo.steps &&
+    painted.photo.groups === photo.groups
+  ) {
     return painted.done;
   }
   turn += 1;
   const own = turn;
   const isStill = () => own === turn;
   const make = async (): Promise<Painter | null> => {
-    const found = timelineOf(photo);
-    if (!found) return null;
-    const { timeline } = found;
+    const film = filmOf(photo);
+    if (!film) {
+      painter = null;
+      return null;
+    }
+    const timeline = timelineOf(photo)?.timeline;
     const full = layerFrame(photo);
-    const size = fitSide(full, PLAYED);
+    const held = heldSize(full, film.total);
     pieces ??= new Pieces();
-    const made =
-      (await pieces.ready(photo.id, photo, timeline, full, size)) ??
-      (await wholeFrames(photo, timeline, size, isStill));
+    const made = timeline
+      ? ((await pieces.ready(
+          photo.id,
+          photo,
+          timeline,
+          full,
+          fitSide(full, PLAYED),
+        )) ?? (await wholeFrames(photo, timeline, held, isStill)))
+      : await stills(photo, pieces, film, full, held, isStill);
     if (!isStill()) return null;
     painter = made;
     for (const see of watching) see();
@@ -155,15 +254,28 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     set({ photoId, time: 0, waiting: null });
   }
   watching.add(see);
-  const follow = () => {
+  const follow = (was?: Photo) => {
     const photo = photoOf(photoId);
-    if (photo) void prepare(photo).catch(() => {});
+    if (!photo) return;
+    void prepare(photo).catch(() => {});
+    const film = filmOf(photo);
+    if (!film) {
+      pauseTimeline();
+      set({ time: 0, waiting: null });
+    } else if (now().time > film.startOf(film.total - 1)) {
+      set({ time: film.startOf(film.total - 1) });
+    }
+    // Longer or shorter now, it goes on by the new length.
+    if (now().isPlaying && was && filmOf(was)?.duration !== film?.duration) {
+      void start().catch(() => pauseTimeline());
+    }
   };
   follow();
   const stop = usePhotoStore.subscribe((state, before) => {
-    if (state.photos[photoId]?.steps !== before.photos[photoId]?.steps) {
-      follow();
-    }
+    if (trial?.id === photoId) return;
+    const is = state.photos[photoId];
+    const was = before.photos[photoId];
+    if (is?.steps !== was?.steps || is?.groups !== was?.groups) follow(was);
   });
   return () => {
     stop();
@@ -176,27 +288,73 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     drop();
     pieces?.close();
     pieces = null;
+    trial = null;
+    before = null;
     set({ photoId: null, waiting: null });
   };
 }
 
-/** Draws the moment it stands at; false while there is nothing to draw it by. */
-export function paintNow(canvas: HTMLCanvasElement): boolean {
+let before: { time: number; loops: boolean } | null = null;
+
+/**
+ * Plays the photo as an edit not made yet would have it, over and over,
+ * and shows it from `from`; null: as it is again, where it stood.
+ */
+export function tryTimeline(photo: Photo | null, from = 0) {
+  if (!photo) {
+    if (!trial) return;
+    const { id } = trial;
+    trial = null;
+    pauseTimeline();
+    if (before) set(before);
+    before = null;
+    const own = photoOf(id);
+    if (own) void prepare(own).catch(() => {});
+    return;
+  }
+  before ??= { time: now().time, loops: now().loops };
+  trial = photo;
+  pauseTimeline();
+  set({ time: from, loops: true });
+  playTimeline();
+}
+
+/** Draws the moment it stands at, or `at`; false while there is nothing to draw it by. */
+export function paintNow(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  at = now().time,
+): boolean {
   if (!painter) return false;
   const { size } = painter;
   if (canvas.width !== size.width) canvas.width = size.width;
   if (canvas.height !== size.height) canvas.height = size.height;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d') as
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
+    | null;
   if (!context) return false;
-  painter.paint(context, now().time);
+  painter.paint(context, at);
+  return true;
+}
+
+/** Draws frame `index` of an animation in the canvas' own size; false while it isn't drawn. */
+export function paintFrame(canvas: HTMLCanvasElement, index: number): boolean {
+  const picture = painter?.picture?.(index);
+  const context = picture && canvas.getContext('2d');
+  if (!context) return false;
+  const { width, height } = canvas;
+  context.clearRect(0, 0, width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(picture, 0, 0, width, height);
   return true;
 }
 
 /** Goes to a moment, playing on from there when it plays. */
 export function seekTimeline(time: number) {
-  const photo = photoOf(now().photoId);
-  const duration = (photo && timelineOf(photo)?.timeline.duration) ?? 0;
-  set({ time: Math.min(duration, Math.max(0, time)) });
+  // Before anything is on it, a moment can still be gone to.
+  const film = filmOf(photoOf(now().photoId));
+  const most = film ? film.startOf(film.total - 1) : time;
+  set({ time: Math.max(0, Math.min(most, time)) });
   for (const see of watching) see();
   if (now().isPlaying) void start();
 }
@@ -224,15 +382,17 @@ const elapsed = () =>
 async function start() {
   const { photoId, time, loops } = now();
   const photo = photoOf(photoId);
-  const found = photo && timelineOf(photo);
-  if (!photo || !found) return;
-  const { duration, fps } = found.timeline;
+  const film = filmOf(photo);
+  if (!photo || !film) return;
+  const { duration } = film;
   silence();
   cancelAnimationFrame(frame);
-  const at = time >= duration - 1 / fps ? 0 : time;
+  const at = time >= film.startOf(film.total - 1) ? 0 : time;
   const [ready, sound] = await Promise.all([
     prepare(photo),
-    timelineSound(photo, duration).catch(() => undefined),
+    timelineOf(photo)
+      ? timelineSound(photo, duration).catch(() => undefined)
+      : undefined,
   ]);
   if (!ready || !now().isPlaying) return;
   if (sound) {
@@ -259,13 +419,14 @@ async function start() {
     } else {
       const t = gone % duration;
       // A frame at a time, as the video has them.
-      const index = Math.floor(gone * fps + 1e-6);
+      const shown = film.indexAt(t);
+      const index = Math.floor(gone / duration) * film.total + shown;
       if (index !== last) {
         if (last >= 0 && index > last + 1) {
           set({ missed: now().missed + (index - last - 1) });
         }
         last = index;
-        set({ time: Math.floor(t * fps + 1e-6) / fps });
+        set({ time: film.startOf(shown) });
         for (const see of watching) see();
       }
       frame = requestAnimationFrame(tick);
