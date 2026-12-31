@@ -157,6 +157,8 @@ export type Paint =
       of: 'shown' | 'hidden';
       strength: number;
       strokes: readonly Stroke[];
+      /** The pixels strokes with an auto mask look at (kept, `keepAnswer`): until they are there these cover all under them. */
+      look?: number | null;
     };
 
 /** `Paint` as it is asked of the selection worker: for the pixels of the screen. */

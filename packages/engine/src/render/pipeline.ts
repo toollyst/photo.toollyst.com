@@ -38,7 +38,7 @@ import {
   unspill,
   unspillRows,
 } from './cache';
-import { createCanvas, toBitmap } from './canvas';
+import { createCanvas, stacked, toBitmap } from './canvas';
 import { thumbnailOf } from './encode';
 import {
   keepInside,
@@ -190,8 +190,8 @@ export async function computeStep(
                 // mask it is, so a live area's shapes sampled from it
                 // don't read it as another layer.
                 spec.overlay
-                  ? { ...sources, own: out, self: step.id }
-                  : { ...sources, self: step.id },
+                  ? { ...sources, own: out, below: under, self: step.id }
+                  : { ...sources, below: under, self: step.id },
                 context.asker && {
                   ...context.asker,
                   ...(sources.seen
@@ -828,14 +828,6 @@ const thereFor = ({ seen }: Work, { bitmap }: Node, jobs: StepJob[]) =>
     ? seen
     : null;
 
-/** `top` drawn over `bottom`, as new pixels; both stay open. */
-function stacked(bottom: ImageBitmap, top: ImageBitmap): ImageBitmap {
-  const [canvas, context] = createCanvas(bottom.width, bottom.height);
-  context.drawImage(bottom, 0, 0);
-  context.drawImage(top, 0, 0);
-  return canvas.transferToImageBitmap();
-}
-
 /**
  * The board a job is on at `depth`: 0 its outermost (`board`), then each
  * board inside that one (`nested`).
@@ -1013,6 +1005,7 @@ export async function computeBoard(
             scale,
           ),
           own: buffer.bitmap,
+          below: around,
           self: first.id,
         },
         work.answers && {

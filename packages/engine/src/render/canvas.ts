@@ -113,3 +113,11 @@ export function withPixels(
   context.putImageData(image, 0, 0);
   return canvas;
 }
+
+/** `top` drawn over `bottom`, as new pixels; both stay open. */
+export function stacked(bottom: ImageBitmap, top: ImageBitmap): ImageBitmap {
+  const [canvas, context] = createCanvas(bottom.width, bottom.height);
+  context.drawImage(bottom, 0, 0);
+  context.drawImage(top, 0, 0);
+  return canvas.transferToImageBitmap();
+}

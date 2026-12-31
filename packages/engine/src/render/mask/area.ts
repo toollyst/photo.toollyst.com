@@ -9,6 +9,7 @@ import {
   isOver,
   type Over,
   type Sampled,
+  strokesLook,
 } from '../../core/area/area';
 import {
   areaMatrixFrom,
@@ -17,7 +18,7 @@ import {
 } from '../../core/area/area-transform';
 import { pathExtent } from '../../core/path/vector-path';
 import { mapped } from '../../core/pixels/mapped';
-import type { Rect, Size, Stroke } from '../../core/types';
+import type { Rect, Size } from '../../core/types';
 import { cachedSubjectMask, maskCanvas } from '../../layers/cutout/segment';
 import { subjectAlpha } from '../../layers/cutout/subject-alpha';
 import type { RenderContext } from '../../layers/define';
@@ -54,7 +55,11 @@ import { NOT_WANTED, taken } from '../breath';
 import { letGoOf } from '../cache';
 import { createCanvas } from '../canvas';
 import { APART, type Asker, lookingAt, SELECTED } from '../models/answering';
-import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
+import {
+  paintMaskStrokes,
+  pixelsSeen,
+  strokesSeeing,
+} from '../models/auto-mask';
 import { cachedDepth } from '../models/depth';
 import { hairIn } from '../models/hair';
 import {
@@ -125,6 +130,8 @@ export type AreaSources = {
   ): Promise<T>;
   /** In a layer's live mask, what the layer draws, alone: kept by the caller. */
   own?: ImageBitmap;
+  /** In the live mask of what is on a layer, what is under that layer: kept by the caller. The picture is its own then. */
+  below?: ImageBitmap | null;
   /**
    * In a layer's live mask, another layer drawn alone, as the step carries
    * it (`MaskSources.clip`): the caller's to close; null when it is missing.
@@ -389,39 +396,48 @@ async function drawMoved(
  * mask had it) reads the picture too.
  */
 async function painted(
-  strokes: Stroke[],
+  { strokes, jobs }: Extract<AreaShapeJob, { kind: 'paint' }>,
   picture: ImageBitmap,
-  { own }: AreaSources,
+  sources: AreaSources,
   under?: { canvas: () => Promise<OffscreenCanvas>; name: string | null },
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
-  const seen = own ?? picture;
-  const paint = (context: OffscreenCanvasRenderingContext2D, done: number) =>
-    paintMaskStrokes(
-      context,
-      strokes.slice(done),
-      width,
-      height,
-      lazyPixels(seen),
-      !!under,
+  const see = {
+    own: sources.own,
+    alone: jobs && (() => sources.layer(jobs)),
+    below: sources.below,
+  };
+  return strokesSeeing(strokes, picture, see, async (seen) => {
+    const paint = (context: OffscreenCanvasRenderingContext2D, done: number) =>
+      paintMaskStrokes(
+        context,
+        strokes.slice(done),
+        width,
+        height,
+        pixelsSeen(seen),
+        !!under,
+      );
+    if (under && under.name === null) {
+      const canvas = await under.canvas();
+      paint(contextOf(canvas), 0);
+      return canvas;
+    }
+    const keys = strokeKeys(
+      `area paint ${width}x${height}${under ? ` on ${under.name}` : ''}`,
+      strokes,
+      (index) =>
+        strokes[index].autoMask === undefined
+          ? ''
+          : pictureKey(seen(strokes[index])),
     );
-  if (under && under.name === null) {
-    const canvas = await under.canvas();
-    paint(contextOf(canvas), 0);
-    return canvas;
-  }
-  const keys = strokeKeys(
-    `area paint ${width}x${height}${under ? ` on ${under.name}` : ''}`,
-    strokes,
-    (index) => (strokes[index].autoMask === undefined ? '' : pictureKey(seen)),
-  );
-  const start = resumedCanvas<null>(keys, width, height);
-  if (under && !start.done) {
-    start.context.drawImage(await under.canvas(), 0, 0);
-  }
-  paint(start.context, start.done);
-  await keepCanvas(keys, start.from, start.canvas, null);
-  return start.canvas;
+    const start = resumedCanvas<null>(keys, width, height);
+    if (under && !start.done) {
+      start.context.drawImage(await under.canvas(), 0, 0);
+    }
+    paint(start.context, start.done);
+    await keepCanvas(keys, start.from, start.canvas, null);
+    return start.canvas;
+  });
 }
 
 /** One shape, opaque where it is, on a canvas the picture's size. */
@@ -454,7 +470,7 @@ async function shapeCanvas(
       fillRadial(context, shape.rect, shape.feather, width, height);
       return canvas;
     case 'paint':
-      return painted(shape.strokes, picture, sources);
+      return painted(shape, picture, sources);
     case 'pixels': {
       // Kept with the asset: drawn, never closed.
       const pixels = await assetPixels(shape.asset);
@@ -1098,7 +1114,7 @@ async function folded(
   const canvas =
     shape && isOver(shape)
       ? shape.kind === 'paint'
-        ? await painted(shape.strokes, picture, sources, {
+        ? await painted(shape, picture, sources, {
             canvas: () => folded(before, picture, sources),
             name: areaNamed(before),
           })
@@ -1127,7 +1143,9 @@ function contextOf(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
 /** What parts make, by name, where it is the same whatever is on the picture and all of it is here; null for any other. */
 function areaNamed(parts: AreaDraw['parts']): string | null {
   const area = { parts, feather: 0, invert: false } as unknown as Area;
-  return isAreaKept(area) && areaAssets(area).every(isAssetHere)
+  return isAreaKept(area) &&
+    !strokesLook(area) &&
+    areaAssets(area).every(isAssetHere)
     ? areaName(area)
     : null;
 }
@@ -1138,7 +1156,9 @@ export function keysOfKept(
   { width, height }: Size,
 ): string[] | null {
   const area = { parts, modify, feather, invert } as unknown as Area;
-  return isAreaKept(area) && areaAssets(area).every(isAssetHere)
+  return isAreaKept(area) &&
+    !strokesLook(area) &&
+    areaAssets(area).every(isAssetHere)
     ? strokeKeys(`area mask ${width}x${height}`, [area])
     : null;
 }

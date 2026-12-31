@@ -150,6 +150,11 @@ export type Stroke = {
   autoMask?: number;
   /** With `autoMask`: compared with the color where the stroke began, not as it goes. */
   sampleOnce?: boolean;
+  /**
+   * With `autoMask`, on the mask of a layer that draws something: compared
+   * with what shows under that layer, not with what it draws.
+   */
+  autoMaskUnder?: boolean;
   /** With `autoMask`: only what joins the stroke's path (Photoshop's Limits: Contiguous). */
   contiguous?: boolean;
   /** Paint only: painted again across these, in place of its layer's own symmetry. */

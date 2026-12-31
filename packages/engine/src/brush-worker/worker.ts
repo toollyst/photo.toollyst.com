@@ -1,3 +1,4 @@
+import { LikeLive } from '../brush/like';
 import { type Live, LiveMix, type LivePiece, LiveStroke } from '../brush/live';
 import type { Pickup } from '../brush/mixer';
 import type { Box } from '../brush/paint';
@@ -70,7 +71,7 @@ class Kept {
 
 type Going = {
   begun: Begun;
-  /** What it picks up from, of a mixer brush. */
+  /** What a mixer brush picks up from, or one that reaches only like colors looks at. */
   under: Uint8ClampedArray | null;
   copies: { live: Live; kept: Kept }[];
 };
@@ -99,12 +100,13 @@ function imageOf({ width, height, data }: LivePiece): ImageData {
 }
 
 function begin(begun: Begun) {
-  const { mixer, within } = begun;
+  const { mixer, like, within } = begun;
+  const shown = mixer?.under ?? like?.under;
   let under: Uint8ClampedArray | null = null;
-  if (mixer?.under) {
+  if (shown) {
     const context = contextOf(within.width, within.height, true);
-    context.drawImage(mixer.under, 0, 0, within.width, within.height);
-    mixer.under.close();
+    context.drawImage(shown, 0, 0, within.width, within.height);
+    shown.close();
     under = context.getImageData(0, 0, within.width, within.height).data;
   }
   going.set(begun.id, { begun, under, copies: [] });
@@ -112,17 +114,16 @@ function begin(begun: Begun) {
 
 /** One more copy of a stroke, painted by itself. */
 function copyOf({ begun, under }: Going): Live {
-  const { size, seed, within, mixer } = begun;
-  return mixer
-    ? new LiveMix(
-        size.width,
-        size.height,
-        seed,
-        within,
-        under,
-        mixer.dirty ? carried : null,
-      )
-    : new LiveStroke(size.width, size.height, seed, within);
+  const { size, seed, within, mixer, like } = begun;
+  const { width, height } = size;
+  if (mixer) {
+    const dirty = mixer.dirty ? carried : null;
+    return new LiveMix(width, height, seed, within, under, dirty);
+  }
+  const live = new LiveStroke(width, height, seed, within);
+  return like && under
+    ? new LikeLive(live, width, height, within, under)
+    : live;
 }
 
 scope.onmessage = ({ data }) => {

@@ -14,6 +14,7 @@ import {
   normalizeAreaShape,
   type Sampled,
   stableStringify,
+  strokesLook,
 } from '@photo/engine';
 
 import {
@@ -38,7 +39,13 @@ import type { Flow, PhotoPorts, Prepared } from '../flows';
 import { isPicture, isThing, takesFringe } from '../layers/draws';
 import { stepLayers } from '../step-layers';
 import { maskStepOf } from './clip';
-import { changeMask, type MaskStart, maskHost, selectMask } from './mask-host';
+import {
+  changeMask,
+  type MaskStart,
+  maskHost,
+  openedMask,
+  selectMask,
+} from './mask-host';
 import {
   contentOf,
   emptied,
@@ -548,11 +555,26 @@ export async function selectMaskFlow(
   ports: Pick<PhotoPorts, 'maskAsset'>,
 ): Promise<Flow<true>> {
   const start = await cutoutStart(photo, id, ports);
+  const mask = openedMask(photo, id, start)?.mask;
+  const area = mask && maskArea(mask);
+  // Strokes held to like colors look at what the layer is on: selected, they
+  // would look at all that shows.
+  const looks = !!area && strokesLook(area);
+  const drawn = looks
+    ? await pixelsOf(underMask(photo, mask.stepId), area, ports)
+    : null;
+  if (looks && !drawn) return { problem: 'empty' };
   return guarded(
     photo,
-    { also: (now) => cutoutName(now, id) },
-    (now) => selectMask(now, id, start),
-    startAssets(start),
+    {
+      also: (now) => [
+        cutoutName(now, id),
+        looks &&
+          areaLooks(underMask(now, mask.stepId), alone({ kind: 'subject' })).at,
+      ],
+    },
+    (now) => selectMask(now, id, start, drawn),
+    [...startAssets(start), drawn?.asset],
   );
 }
 

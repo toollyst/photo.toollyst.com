@@ -207,6 +207,24 @@ export function paintedAllOver(
   return next && { steps: next.photo.steps, groups: next.photo.groups };
 }
 
+/**
+ * What is under the paint a stroke goes on, by itself: what one that
+ * reaches only like colors looks at (`Stroke.autoMask`). Null where the
+ * stroke paints nothing.
+ */
+export function underPaint(
+  photo: PhotoDocument,
+  stroke: Stroke,
+): Pick<PhotoDocument, 'steps' | 'groups'> | null {
+  const next = withStroke(photo, stroke);
+  if (!next) return null;
+  const { steps, groups } = next.photo;
+  let at = steps.findIndex((each) => each.id === next.stepId);
+  // Nor the layers it is the first on: they have nothing yet.
+  while (steps[at - 1]?.toolId === BOARD_TOOL) at--;
+  return { steps: steps.slice(0, at), groups };
+}
+
 /** A brush as a stroke on a photo so many pixels on its shorter side has it: nothing of what it was made for. */
 export function brushOnPhoto(
   { madeSize: _size, grainWide, ...brush }: Brush,

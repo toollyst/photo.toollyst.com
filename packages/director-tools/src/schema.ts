@@ -820,7 +820,7 @@ export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
       .array(z.number())
       .min(2)
       .describe(
-        'Where the brush goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]. One pair is a dot.',
+        'Where it goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]; one pair, a dot.',
       ),
     size: z
       .number()
@@ -837,19 +837,28 @@ export const AUTO_MASK_FIELDS = {
     .min(1)
     .max(100)
     .nullish()
-    .describe('Auto Mask: only colors this ΔE near those under it; 25 usual.'),
+    .describe('Auto Mask: only colors this near (ΔE); 25 usual.'),
+};
+
+/** A mask's: what its auto mask looks at. */
+const AUTO_MASK_UNDER = {
+  autoMaskUnder: z
+    .boolean()
+    .nullish()
+    .describe('autoMask by what is under it.'),
 };
 
 /** Paint's: Photoshop's Sampling: Once and Limits: Contiguous. */
 export const SAMPLE_ONCE = {
-  sampleOnce: z
-    .boolean()
-    .nullish()
-    .describe('With autoMask: against the color where it began.'),
-  contiguous: z
-    .boolean()
-    .nullish()
-    .describe('With autoMask: only what joins its path.'),
+  sampleOnce: z.boolean().nullish().describe('autoMask by where it began.'),
+  contiguous: z.boolean().nullish().describe('autoMask joined to its path.'),
+};
+
+/** All of a kept stroke's, a mask's too. */
+const MASK_LIKE_FIELDS = {
+  ...AUTO_MASK_FIELDS,
+  ...SAMPLE_ONCE,
+  ...AUTO_MASK_UNDER,
 };
 
 /**
@@ -1133,9 +1142,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             erase: z
               .boolean()
               .nullish()
-              .describe(
-                'True takes away what earlier strokes painted; left out, false.',
-              ),
+              .describe('Takes away what earlier strokes painted.'),
             color: z
               .string()
               .regex(/^#[0-9a-fA-F]{6}$/)
@@ -1146,17 +1153,15 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .min(0)
               .max(100)
               .nullable()
-              .describe(
-                'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
-              ),
+              .describe('Edge fade, 0 hard (null) to 100 soft.'),
             pressure: PressureInput.nullable().optional(),
             tilt: TiltInput.nullable().optional(),
             // Paint and brush masks: retouching copies or pushes instead.
-            ...(spec.holds?.length ? {} : AUTO_MASK_FIELDS),
+            ...(spec.holds?.length ? {} : MASK_LIKE_FIELDS),
             brush: BrushInput.nullable()
               .optional()
               .describe(
-                'Paint only: a brush (spacing, flow, jitter, texture …); null or left out for a plain round one.',
+                'Paint only: a brush (spacing, flow, texture …); null, a plain round one.',
               ),
             ...(spec.holds?.includes('source') ? SOURCE_FIELDS : {}),
             ...(spec.holds?.includes('warp') ? WARP_FIELDS : {}),

@@ -12,6 +12,7 @@ import {
   settleOn,
   strokesOn,
   TURN_TOOL,
+  underPaint,
 } from '../../src';
 import { after, EMPTY } from '../fixtures';
 
@@ -103,6 +104,27 @@ describe('painting', () => {
     });
     expect(strokes[1].brush?.scatter).toBeUndefined();
     expect(strokes[1].brush?.opacity).toBeUndefined();
+  });
+});
+
+describe('what is under paint', () => {
+  const text = { toolId: 'layer:text', name: 'Text' };
+
+  it('is the photo without it, whether its layer is there yet or not', () => {
+    const none = { ...EMPTY, selection: { kind: 'output' } as const };
+    const photo = {
+      ...after(none, addLayer(none, text, [])),
+      selection: { kind: 'output' } as const,
+    };
+    const before = underPaint(photo, line);
+    expect(before?.steps.map(({ id }) => id)).toEqual(
+      photo.steps.map(({ id }) => id),
+    );
+    const one = painted(photo);
+    const after1 = underPaint(one, line);
+    expect(after1?.steps).toEqual(before?.steps);
+    expect(underPaint(painted(one), line)?.steps).toEqual(before?.steps);
+    expect(underPaint(none, { ...line, erase: true })).toBeNull();
   });
 });
 

@@ -160,6 +160,7 @@ export {
   type RangePreset,
   type Sampled,
   shapeLooks,
+  strokesLook,
 } from './core/area/area';
 export { areaHolds } from './core/area/area-holds';
 export {
@@ -171,6 +172,7 @@ export {
   reframeMatrix,
   transformArea,
 } from './core/area/area-transform';
+export { AUTO_MASK_TOLERANCE } from './core/area/auto-mask';
 export { copiedBox } from './core/area/copy-box';
 export {
   decodeTip,

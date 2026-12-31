@@ -280,6 +280,7 @@ export function normalizeStroke(
     brush,
     autoMask,
     sampleOnce,
+    autoMaskUnder,
     contiguous,
   } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
@@ -346,6 +347,9 @@ export function normalizeStroke(
       : {}),
     ...(Number.isFinite(autoMask) && sampleOnce === true
       ? { sampleOnce: true }
+      : {}),
+    ...(Number.isFinite(autoMask) && autoMaskUnder === true
+      ? { autoMaskUnder: true }
       : {}),
     ...(Number.isFinite(autoMask) && contiguous === true
       ? { contiguous: true }

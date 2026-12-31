@@ -1,4 +1,5 @@
 import {
+  type Area,
   type AreaShape,
   type FormValues,
   getLayerSpec,
@@ -187,14 +188,18 @@ export function changeMask(
     : null;
 }
 
-/** The mask selected, as it shows: in place of the selection. Null when there is none. */
+/** The mask selected, as it shows: in place of the selection; `drawn`: as the pixels it came to. Null when there is none. */
 export function selectMask(
   photo: PhotoDocument,
   id: string,
   start?: MaskStart | null,
+  drawn?: AreaShape | null,
 ): Edit<true> | null {
   const mask = openedMask(photo, id, start)?.mask;
-  const area = mask && maskArea(mask);
+  if (!mask) return null;
+  const area: Area | null = drawn
+    ? { parts: [{ op: 'add', shape: drawn }], feather: 0, invert: false }
+    : maskArea(mask);
   return area
     ? {
         label: 'Select mask',

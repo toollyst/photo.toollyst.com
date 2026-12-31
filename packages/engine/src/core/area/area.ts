@@ -535,6 +535,22 @@ export const isAreaAlone = (area: Area): boolean => everyShape(area, ALONE);
 /** Whether the area is the same whatever is on the picture: nothing in it looks at that. */
 export const isAreaKept = (area: Area): boolean => everyShape(area, KEPT);
 
+/** Whether strokes painted in the area reach only colors like the one under them (`Stroke.autoMask`): kept, what they come to is what the picture has there. */
+export const strokesLook = (area: Area): boolean =>
+  area.parts.some(({ shape }) => {
+    switch (shape.kind) {
+      case 'paint':
+        return shape.strokes.some(({ autoMask }) => autoMask !== undefined);
+      case 'area':
+      case 'moved':
+        return strokesLook(shape.area);
+      case 'calc':
+        return strokesLook(shape.source) || strokesLook(shape.onto);
+      default:
+        return false;
+    }
+  });
+
 /** Whether kept pixels are of the photo under the layer, wherever they went since. */
 export function isOfPhoto(shape: AreaShape): boolean {
   if (shape.kind === 'pixels') return shape.stays === true;

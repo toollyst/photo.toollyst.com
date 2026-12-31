@@ -11,7 +11,11 @@ import type { Within } from '../blur';
 import { letGoOf } from '../cache';
 import { createCanvas } from '../canvas';
 import type { Asker } from '../models/answering';
-import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
+import {
+  paintMaskStrokes,
+  pixelsSeen,
+  strokesSeeing,
+} from '../models/auto-mask';
 import type { AreaDraw } from '../protocol';
 import { pictureKey, strokeKeys } from '../strokes/stroke-cache';
 import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
@@ -72,6 +76,8 @@ export type MaskSources = {
    * out, they look at what the layer changes.
    */
   own?: ImageBitmap;
+  /** On a layer, what is under that: the layer's input is its own then, without it. */
+  below?: ImageBitmap | null;
   /** The masked layer's step id: what a live area's shapes name when they look at `own`. */
   self?: string;
   /**
@@ -89,6 +95,9 @@ export type MaskSources = {
 export const MISSING_LAYER = 'The layer this mask clips by is missing.';
 export const MISSING_PIXELS = 'This mask’s pixels are missing.';
 export const MISSING_AREA = 'This mask’s area is missing.';
+
+/** What is under the picture a mask is on; nothing where another stands for that. */
+const belowOf = ({ seen, below }: MaskSources) => (seen ? null : below);
 
 const NO_SOURCES: MaskSources = {
   clip: async () => null,
@@ -226,6 +235,7 @@ export async function maskShape(
         layer: async () => null,
         under: (_jobs, use) => use(seen),
         own: sources.own,
+        below: belowOf(sources),
         clip: sources.clip,
         asker,
         status,
@@ -237,22 +247,26 @@ export async function maskShape(
     case 'brush': {
       // Painted stroke by stroke over what the strokes before painted; an
       // auto mask's stroke reads the picture too.
-      const picture = sources.own ?? sources.seen ?? (await pixels());
+      const picture = sources.seen ?? (await pixels());
       const strokes = values.maskStrokes;
-      const keys = strokeKeys(`mask ${width}x${height}`, strokes, (index) =>
-        strokes[index].autoMask !== undefined ? pictureKey(picture) : '',
-      );
-      const start = resumedCanvas<null>(keys, width, height);
-      canvas = start.canvas;
-      context = start.context;
-      paintMaskStrokes(
-        context,
-        strokes.slice(start.done),
-        width,
-        height,
-        lazyPixels(picture),
-      );
-      await keepCanvas(keys, start.from, canvas, null);
+      const see = { own: sources.own, below: belowOf(sources) };
+      canvas = await strokesSeeing(strokes, picture, see, async (seen) => {
+        const keys = strokeKeys(`mask ${width}x${height}`, strokes, (index) =>
+          strokes[index].autoMask !== undefined
+            ? pictureKey(seen(strokes[index]))
+            : '',
+        );
+        const start = resumedCanvas<null>(keys, width, height);
+        paintMaskStrokes(
+          start.context,
+          strokes.slice(start.done),
+          width,
+          height,
+          pixelsSeen(seen),
+        );
+        await keepCanvas(keys, start.from, start.canvas, null);
+        return start.canvas;
+      });
       break;
     }
     case 'path':

@@ -582,8 +582,18 @@ export const withPart = (
     parts: [...mask.parts, writePart(op, shape, mask.invert)],
   });
 
-/** A stroke on a mask: where it goes, how wide and soft (0–100), how much of what is there it takes, and whether it hides. */
-export type MaskStroke = Pick<Stroke, 'size' | 'points' | 'soft' | 'cover'> & {
+/** A stroke on a mask: where it goes, how wide and soft (0–100), how much of what is there it takes, whether it reaches only like colors, and whether it hides. */
+export type MaskStroke = Pick<
+  Stroke,
+  | 'size'
+  | 'points'
+  | 'soft'
+  | 'cover'
+  | 'autoMask'
+  | 'autoMaskUnder'
+  | 'sampleOnce'
+  | 'contiguous'
+> & {
   hide: boolean;
 };
 

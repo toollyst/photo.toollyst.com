@@ -34,10 +34,10 @@ export type BrushView = {
   own: Size;
 };
 
-/** What a stroke is besides its line: painted again across axes, or mixing with what is there. */
+/** What a stroke is besides its line: painted again across axes, mixing with what is there, or only on what is like it. */
 export type BrushWay = Pick<
   Extract<BrushWorkerRequest, { type: 'begin' }>,
-  'symmetry' | 'mixer'
+  'symmetry' | 'mixer' | 'like'
 >;
 
 /** The box round two, either of which may be none. */
@@ -86,7 +86,7 @@ export class PaintedStroke {
     /** More of it is there. */
     private readonly grew: () => void,
     way: BrushWay = {},
-    /** What shows of the photo, for a mixer brush: drawn as `within` of the picture it is painted on. */
+    /** What it reads of the photo, for a mixer brush or one that reaches only like colors: drawn as `within` of the picture it is painted on. */
     shown?: (within: Rect) => ImageBitmap | null,
   ) {
     const { photo, own } = view;
@@ -123,16 +123,16 @@ export class PaintedStroke {
       width: width / this.size.width,
       height: height / this.size.height,
     };
-    const { mixer } = way;
+    const { mixer, like } = way;
+    // Of the whole photo, 0–1; the worker takes it to its own pixels.
+    const under = (mixer || like) && (shown?.(this.box) ?? null);
     ask({
       type: 'begin',
       size: this.size,
       within: this.within,
       ...way,
-      // Of the whole photo, 0–1; the worker takes it to its own pixels.
-      ...(mixer
-        ? { mixer: { ...mixer, under: shown?.(this.box) ?? null } }
-        : {}),
+      ...(mixer && under !== undefined ? { mixer: { ...mixer, under } } : {}),
+      ...(like && under !== undefined ? { like: { under } } : {}),
     });
   }
 
@@ -283,6 +283,7 @@ export class LiveBrush {
       grew,
       symmetry,
       mixer,
+      like,
     }: {
       widest: number;
       seed: number;
@@ -290,6 +291,8 @@ export class LiveBrush {
       symmetry?: Symmetry;
       /** What shows in a part of the photo (0–1), for a mixer brush to pick up from. */
       mixer?: { shown?: (part: Rect) => ImageBitmap | null; dirty: boolean };
+      /** What is under its layer in a part of the photo (0–1), for one that reaches only like colors. */
+      like?: (part: Rect) => ImageBitmap | null;
     },
   ): PaintedStroke {
     const id = this.nextId++;
@@ -303,7 +306,8 @@ export class LiveBrush {
           request.type === 'begin'
             ? { ...request, id, seed }
             : { ...request, id };
-        const under = told.type === 'begin' && told.mixer?.under;
+        const under =
+          told.type === 'begin' && (told.mixer?.under ?? told.like?.under);
         worker.postMessage(told, under ? [under] : []);
         if (request.type !== 'end') return;
         this.most = stroke.pace();
@@ -313,8 +317,9 @@ export class LiveBrush {
       {
         ...(symmetry ? { symmetry } : {}),
         ...(mixer ? { mixer: { under: null, dirty: mixer.dirty } } : {}),
+        ...(like ? { like: { under: null } } : {}),
       },
-      mixer?.shown,
+      mixer?.shown ?? like,
     );
     this.strokes.set(id, stroke);
     return stroke;

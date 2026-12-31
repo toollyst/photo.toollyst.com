@@ -41,7 +41,7 @@ import type { PhotoDocument, Step } from '../document';
 import { type Edit, toolStep } from '../edit';
 import type { PhotoPorts } from '../flows';
 import { aloneJobs, jobOf } from '../jobs';
-import { takesFringe } from '../layers/draws';
+import { drawsOwn, takesFringe } from '../layers/draws';
 import { addLayer, nextLayerName } from '../layers/layers';
 import { placePath } from '../layers/place';
 import { maskStepOf } from '../mask/clip';
@@ -556,9 +556,19 @@ function shapeJob(photo: Looked, shape: AreaShape): AreaShapeJob {
     case 'lasso':
     case 'linear':
     case 'radial':
-    case 'paint':
     case 'pixels':
       return shape;
+    case 'paint': {
+      // On a layer that draws something they look at that, before its mask.
+      const own = shape.strokes.some(
+        ({ autoMask, autoMaskUnder }) =>
+          autoMask !== undefined && !autoMaskUnder,
+      );
+      const step = own && photo.steps.find((each) => each.id === photo.below);
+      return step && drawsOwn(photo, step)
+        ? { ...shape, jobs: fromJobs(photo, step.id) }
+        : shape;
+    }
   }
 }
 

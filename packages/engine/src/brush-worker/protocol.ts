@@ -24,6 +24,8 @@ export type BrushWorkerRequest =
       symmetry?: Symmetry;
       /** A mixer brush: what it picks up from besides what it lays (handed over, `within` of the picture), and whether it keeps what the last had on it. */
       mixer?: { under: ImageBitmap | null; dirty: boolean };
+      /** It reaches only what is like the color under it (`Stroke.autoMask`): what it looks at, handed over, `within` of the picture. */
+      like?: { under: ImageBitmap | null };
     }
   /** It as it is by now. */
   | { type: 'go'; id: number; stroke: Stroke }

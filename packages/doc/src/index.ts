@@ -1764,6 +1764,7 @@ export {
   paintShowsPlain,
   paintStroke,
   strokesOn,
+  underPaint,
 } from './retouch/paint';
 export {
   isFound,

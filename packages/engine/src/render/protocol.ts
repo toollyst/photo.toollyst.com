@@ -162,7 +162,9 @@ export type AreaShapeJob =
         }
       >
     >
-  | Extract<AreaShape, { kind: 'paint' | 'pixels' }>
+  | Extract<AreaShape, { kind: 'pixels' }>
+  /** Looked at by strokes with an auto mask alone (`Stroke.autoMask`). */
+  | (Extract<AreaShape, { kind: 'paint' }> & Pick<SampledJob, 'jobs'>)
   | { kind: 'area'; area: AreaDraw }
   | { kind: 'moved'; area: AreaDraw; matrix: Affine };
 

@@ -27,6 +27,7 @@ import type { Laid } from '../selection/spread/lay';
 import type { SpreadStroke } from '../selection/spread/strokes';
 import type { EdgePaintJob, Edging } from './edging';
 import { afterFrame } from './marching';
+import { MaskView } from './mask-view';
 import { Rubbing, type SpreadPaint } from './rubbing';
 
 /*
@@ -73,6 +74,9 @@ class Kept {
   private grids: { of: string; data: Uint8ClampedArray } | null = null;
   /** The pixels a color picks, written over by the next. */
   private chosen: { of: string; mask: Uint8Array<ArrayBuffer> } | null = null;
+
+  /** A mask as the last two views of it show it, the last one last. */
+  private readonly views = new Map<string, MaskView>();
 
   /** Strokes rubbed over it, where it is a picture's pixels. */
   private rubbing: Rubbing | null = null;
@@ -229,43 +233,37 @@ class Kept {
     return mask;
   }
 
-  /** A layer's mask as a view shows it, with what was painted on it since. */
+  /** A layer's mask as a view shows it, with what was painted on it since; `look`: what strokes with an auto mask look at. */
   mask(
     what: Extract<Paint, { kind: 'mask' }>,
     size: Size,
     view: EdgeView,
-  ): Uint8Array | Uint8ClampedArray {
+    look: Kept | undefined,
+  ): Uint8ClampedArray {
     const { answer } = this;
     if (answer.kind !== 'mask') {
       throw new Error('This is painted from another answer.');
     }
-    const { width, height } = view;
-    const of = `${view.left} ${view.top} ${view.scaleX} ${view.scaleY} ${width}×${height}`;
-    if (this.grids?.of !== of) {
+    // The part on the stage and all of it small are painted in turn.
+    const { left, top, scaleX, scaleY, width, height } = view;
+    const of = `${left} ${top} ${scaleX} ${scaleY} ${width}×${height}`;
+    let shown = this.views.get(of);
+    if (!shown) {
       // One kept as a single pixel, all of it or nothing, is as good as whole.
       const { data } = seenWhole(answer.data, answer, {
         ...view,
-        scaleX: (view.scaleX * size.width) / answer.width,
-        scaleY: (view.scaleY * size.height) / answer.height,
+        scaleX: (scaleX * size.width) / answer.width,
+        scaleY: (scaleY * size.height) / answer.height,
       });
-      this.grids = { of, data: new Uint8ClampedArray(data.buffer) };
+      const mask = new Uint8ClampedArray(data.buffer);
+      shown = new MaskView(mask, size, view);
+      const [first] = this.views.keys();
+      if (this.views.size > 1) this.views.delete(first);
     }
-    const { data } = this.grids;
-    if (!what.strokes.length) return data;
-    const pixels = new ImageData(width, height);
-    for (let i = 0; i < data.length; i++) pixels.data[i * 4 + 3] = data[i];
-    const context = contextOf(new OffscreenCanvas(width, height), true);
-    context.putImageData(pixels, 0, 0);
-    context.translate(view.left, view.top);
-    paintStrokes(
-      context,
-      what.strokes,
-      size.width * view.scaleX,
-      size.height * view.scaleY,
-      { boxed: true },
-    );
-    const painted = context.getImageData(0, 0, width, height).data;
-    return Uint8ClampedArray.from(data, (_, i) => painted[i * 4 + 3]);
+    this.views.delete(of);
+    this.views.set(of, shown);
+    const seen = look?.answer.kind === 'pixels' ? look.answer : null;
+    return shown.painted(what.strokes, seen);
   }
 
   /** What is at a point (0–1): which person, or how far; null when nothing is. */
@@ -387,12 +385,15 @@ export class Painting {
     const kept = this.answers.get(id);
     if (!canvas || !kept) return false;
     if (what.kind === 'mask') {
+      const look = this.answers.get(what.look ?? -1);
       const paint = (view: EdgeView) => {
-        const mask = kept.mask(what, size, view);
-        const data =
-          what.as === 'cover' && what.of === 'shown'
-            ? mask.map((value) => 255 - value)
-            : mask;
+        const mask = kept.mask(what, size, view, look);
+        // What hides shows where that is what is covered.
+        const turned = what.as === 'cover' && what.of === 'shown';
+        const data = turned ? new Uint8ClampedArray(mask.length) : mask;
+        if (turned) {
+          for (let i = 0; i < data.length; i++) data[i] = 255 - mask[i];
+        }
         return paintSeen({ data }, what.as, channelsOf(color), what.strength);
       };
       const small = canvases[2];
