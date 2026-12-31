@@ -9,6 +9,7 @@ import {
   photosRead,
   readDocument,
   type SavedDocument,
+  snapshotAssets,
 } from '@photo/doc';
 import { renderEngine, type Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -368,8 +369,15 @@ async function photoOf(
     ...madeAsset(record.source),
     ...(record.history?.past.assets ?? []),
   ];
-  for (const id of record.assets) {
-    if (others.includes(id) || assetBlob(id)) continue;
+  // The record is written after the layers: one a save cut short left behind
+  // doesn't name yet what they draw (or names it as its history's).
+  const named = new Set([
+    ...record.assets.filter((id) => !others.includes(id)),
+    ...documentAssets(document),
+    ...snapshotAssets(snapshots ?? []),
+  ]);
+  for (const id of named) {
+    if (assetBlob(id)) continue;
     const blob = await readWorkAsset(record.id, id);
     if (blob) addAsset(blob, id);
   }
