@@ -5,7 +5,10 @@
   "description": "Shared tsconfig and unit test config. Biome has one config, at the root.",
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json",
-    "./vitest": "./vitest.mjs",
+    "./vitest": {
+      "types": "./vitest.d.mts",
+      "default": "./vitest.mjs"
+    },
     "./vitest-setup": "./vitest-setup.mjs"
   },
   "scripts": {

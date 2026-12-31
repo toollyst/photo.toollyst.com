@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -15,6 +17,22 @@ import { fileURLToPath } from 'node:url';
 const OWN_WORLD =
   /\bvi\.(mock|doMock|resetModules|spyOn|stubGlobal)\(|\.setState\(|\bregisterPlatform\(|\blayerTool\(|@vitest-isolate\b/;
 
+const PACKAGES = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Where the turned modules are kept: a place for each way the packages open
+ * (their package.json files), since a kept module remembers the file each
+ * of its imports was.
+ */
+function modulesAt() {
+  const hash = createHash('sha256');
+  for (const file of globSync('*/package.json', { cwd: PACKAGES }).sort()) {
+    hash.update(readFileSync(join(PACKAGES, file)));
+  }
+  const name = hash.digest('hex').slice(0, 12);
+  return join(PACKAGES, 'config/node_modules/.vitest-modules', name);
+}
+
 /** @param {import('vitest/node').InlineConfig} more What only this package's tests need. */
 export function unitTests(more = {}) {
   const include = ['test/**/*.test.ts'];
@@ -25,6 +43,7 @@ export function unitTests(more = {}) {
   const shared = files.filter((file) => !own.includes(file));
   const config = {
     fsModuleCache: true,
+    fsModuleCachePath: modulesAt(),
     pool: 'threads',
     setupFiles: [fileURLToPath(new URL('./vitest-setup.mjs', import.meta.url))],
     ...more,
