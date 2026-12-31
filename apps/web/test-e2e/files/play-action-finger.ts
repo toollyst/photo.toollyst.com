@@ -117,11 +117,16 @@ export async function playByFinger(
   await touch('touchEnd');
   await expect.poll(names).not.toEqual(before);
   await expect(steps).toHaveCount(2);
-  await steps
-    .nth(0)
-    .getByRole('button', { name: /^More for/ })
-    .tap();
-  await page.getByRole('menuitem', { name: 'Move down' }).tap();
+  // A press right on the heels of a drag is still the drag's.
+  const down = page.getByRole('menuitem', { name: 'Move down' });
+  await expect(async () => {
+    await steps
+      .nth(0)
+      .getByRole('button', { name: /^More for/ })
+      .tap();
+    await expect(down).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await down.tap();
   await expect.poll(names).toEqual(before);
 
   await dialog.getByRole('button', { name: 'Play on 2 photos' }).tap();
