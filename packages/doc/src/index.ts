@@ -1943,6 +1943,13 @@ export {
   removeCustomShape,
 } from './vector/custom-shapes';
 export {
+  type DrawnShape,
+  drawShape,
+  pointsOn,
+  type ShapeInput,
+  shapeLines,
+} from './vector/draw-shape';
+export {
   type BlobInput,
   blobBrushFlow,
   type CurvatureInput,

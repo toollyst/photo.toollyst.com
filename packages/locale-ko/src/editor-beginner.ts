@@ -1436,6 +1436,13 @@ export const editorBeginner: Messages = {
   Spokes: '살',
   'Closer in the middle': '가운데로 모으기',
   'What a drag draws': '끌어서 그릴 것',
+  Sides: '변의 수',
+  'Drag from one end to the other. Hold ⇧ for an eighth of a turn.':
+    '한쪽 끝에서 다른 끝으로 끄세요. ⇧를 누르면 45°씩 맞춥니다.',
+  'Drag a box, or press for one as large as the last. Hold ⇧ for as wide as high, ⌥ from its middle.':
+    '상자를 끌어 그리세요. 누르기만 하면 바로 전과 같은 크기로 그립니다. ⇧는 가로세로 같게, ⌥는 가운데부터입니다.',
+  'Color of the shape': '도형의 색',
+  'Draw shapes on the photo': '사진에 도형 그리기',
   'The line cut nothing': '선이 자른 것이 없습니다',
   'Draw it right across a filled shape.':
     '채운 모양을 끝까지 가로질러 그으세요.',

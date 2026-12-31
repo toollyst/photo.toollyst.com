@@ -2,7 +2,6 @@ import { placePath } from '@photo/doc';
 import {
   getLayerSpec,
   type PathPoint,
-  type Rect,
   type Size,
   type Stroke,
   valuesOf,
@@ -66,32 +65,6 @@ export function placeText(
     },
     key,
   );
-}
-
-const SHAPE_NAMES = {
-  rect: msg('Rectangle'),
-  ellipse: msg('Ellipse'),
-  line: msg('Line'),
-};
-
-/** A shape drawn by dragging, filled with `color` (a line's stroke). */
-export function drawShape(
-  photo: Photo,
-  shape: 'rect' | 'ellipse' | 'line',
-  rect: Rect,
-  color: string,
-): string | null {
-  return addLayer(photo, {
-    name: SHAPE_NAMES[shape],
-    toolId: 'layer:shape',
-    values: {
-      shape,
-      placement: { ...rect, rotation: 0 },
-      ...(shape === 'line'
-        ? { stroke: color, strokeWidth: 1 }
-        : { fill: color }),
-    },
-  });
 }
 
 /** The picture in its own 0–1 units, as the pen gives its points. */

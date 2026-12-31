@@ -113,6 +113,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'paint-bucket',
       'symbol-sprayer',
       'shape-builder',
+      'shapes',
       'line-shapes',
       'text',
       'photo-text',

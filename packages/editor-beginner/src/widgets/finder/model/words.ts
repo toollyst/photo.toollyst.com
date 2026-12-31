@@ -15,6 +15,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'edit-points': msg('direct selection, anchor points, handles, node'),
   gradient: msg('gradient tool, fade'),
   'paint-bucket': msg('fill tool, bucket, live paint'),
+  shapes: msg('shape tool, rectangle, ellipse, polygon, star, box, circle'),
   'line-shapes': msg('line tool, arc, spiral, polar grid'),
   text: msg('type tool, letters, title, words'),
   'one-letter': msg('kerning, turn a letter'),

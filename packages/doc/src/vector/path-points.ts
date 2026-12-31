@@ -470,10 +470,16 @@ export function pathOnPicture(
   const step = photo.steps.find((each) => each.id === stepId);
   const found = step && pathOf(step, livePaint);
   if (found) return inPixels(found, frame).path;
-  const outline = isShapeStep(step) ? outlineOf(step, frame) : null;
-  return outline
-    ? inPixels({ path: outline.path, placement: outline.box }, frame).path
-    : null;
+  return isShapeStep(step) ? outlineInPixels(step, frame) : null;
+}
+
+/** A shape's outline in pixels of the picture; null for what has none. */
+export function outlineInPixels(step: Step, frame: Size): PathData | null {
+  const outline = outlineOf(step, frame);
+  return (
+    outline &&
+    inPixels({ path: outline.path, placement: outline.box }, frame).path
+  );
 }
 
 /**

@@ -1,11 +1,16 @@
-import { follow, panStage } from '@photo/editor';
+import { follow, goesFree, panStage } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
 import { feltAs } from '../../model/tools/pen-curve';
 
 export type XY = { x: number; y: number };
 /** The keys that say more of a press. */
-export type Held = { shift: boolean; alt: boolean };
+export type Held = {
+  shift: boolean;
+  alt: boolean;
+  /** ⌘ is held: nothing is landed on. */
+  free?: boolean;
+};
 
 /** Where the pointer is on the photo, in the picture's pixels, past its edges too. */
 export type Where = {
@@ -32,7 +37,13 @@ export type Moved = Where & {
 export const keysOf = (event: {
   shiftKey: boolean;
   altKey: boolean;
-}): Held => ({ shift: event.shiftKey, alt: event.altKey });
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): Held => ({
+  shift: event.shiftKey,
+  alt: event.altKey,
+  free: goesFree(event),
+});
 
 /** Which way a pen leans on the photo, and how far: 0 upright, 1 flat. */
 export function leanOf(event: PointerEvent | React.PointerEvent): XY {

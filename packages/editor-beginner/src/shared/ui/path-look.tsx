@@ -32,7 +32,14 @@ export function LookChips() {
 }
 
 /** How thick a line is, in pixels of the photo; the narrow ones have as much of the slider as the wide. */
-export function LineWidth({ photoId }: { photoId: string }) {
+export function LineWidth({
+  photoId,
+  off,
+}: {
+  photoId: string;
+  /** There is no line; left out: as the look says. */
+  off?: boolean;
+}) {
   const t = useT();
   const id = useId();
   const short = usePhotoStore((s) => {
@@ -53,7 +60,7 @@ export function LineWidth({ photoId }: { photoId: string }) {
       unit="px"
       least={1}
       most={most}
-      disabled={look === 'fill'}
+      disabled={off ?? look === 'fill'}
       toSlider={(px) => Math.log(px) / span}
       fromSlider={(at) => Math.round(Math.exp(at * span))}
       onChange={(px) =>
