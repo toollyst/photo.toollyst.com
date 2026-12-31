@@ -139,11 +139,15 @@ export function* sharpKeptLevels(
     highlights,
     level,
   );
-  const giving: Planes = { width, height, data: lit.data };
+  const light = lit.data;
+  const giving: Planes = { width, height, data: light };
   const weights = isSolid ? null : new Float32Array(data.length);
   for (let p = 0, i = 0; p < amount.length; p++, i += 4) {
     const weight = amount[p] + LEAST;
-    for (let c = 0; c < 4; c++) giving.data[i + c] *= weight;
+    light[i] *= weight;
+    light[i + 1] *= weight;
+    light[i + 2] *= weight;
+    light[i + 3] *= weight;
     if (weights) weights[i] = weight * 255;
   }
   for (let k = 1; k <= LEVELS; k++) {
@@ -159,7 +163,10 @@ export function* sharpKeptLevels(
       : null;
     for (let i = 0; i < blurred.length; i += 4) {
       const by = 255 / (given ? given[i] : blurred[i + 3]);
-      for (let c = 0; c < 4; c++) blurred[i + c] *= by;
+      blurred[i] *= by;
+      blurred[i + 1] *= by;
+      blurred[i + 2] *= by;
+      blurred[i + 3] *= by;
     }
     const copy = new Uint8ClampedArray(data.length);
     fromPlanes({ width, height, data: blurred }, copy, true);

@@ -24,13 +24,23 @@ export function toPlanes(
     throw new Error('Planes in linear light are made from bytes.');
   }
   const out = new Float32Array(data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3] / 255;
-    for (let c = 0; c < 3; c++) {
-      const v = linear ? LINEAR_OF_BYTE[data[i + c]] * 255 : data[i + c];
-      out[i + c] = v * a;
+  // A loop each: one that reads both ways is slow at either.
+  if (linear) {
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3] / 255;
+      out[i] = LINEAR_OF_BYTE[data[i]] * 255 * a;
+      out[i + 1] = LINEAR_OF_BYTE[data[i + 1]] * 255 * a;
+      out[i + 2] = LINEAR_OF_BYTE[data[i + 2]] * 255 * a;
+      out[i + 3] = data[i + 3];
     }
-    out[i + 3] = data[i + 3];
+  } else {
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3] / 255;
+      out[i] = data[i] * a;
+      out[i + 1] = data[i + 1] * a;
+      out[i + 2] = data[i + 2] * a;
+      out[i + 3] = data[i + 3];
+    }
   }
   return { width, height, data: out };
 }
@@ -53,9 +63,14 @@ export function fromPlanes(planes: Planes, data: Levels, linear = false): void {
       data[i + 2] = 0;
       continue;
     }
-    for (let c = 0; c < 3; c++) {
-      const v = (from[i + c] * 255) / a;
-      data[i + c] = linear ? byteOfLinear(v / 255) : v;
+    if (linear) {
+      data[i] = byteOfLinear((from[i] * 255) / a / 255);
+      data[i + 1] = byteOfLinear((from[i + 1] * 255) / a / 255);
+      data[i + 2] = byteOfLinear((from[i + 2] * 255) / a / 255);
+    } else {
+      data[i] = (from[i] * 255) / a;
+      data[i + 1] = (from[i + 1] * 255) / a;
+      data[i + 2] = (from[i + 2] * 255) / a;
     }
   }
 }
