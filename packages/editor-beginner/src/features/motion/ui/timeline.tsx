@@ -17,10 +17,16 @@ import {
   useT,
 } from '@photo/editor';
 import { type KeyEase, VIEW_TRACK } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
 import {
   NativeSelect,
   NativeSelectOption,
 } from '@photo/ui/components/native-select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@photo/ui/components/popover';
 import { IconButton, NumberInput } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import {
@@ -51,8 +57,131 @@ import { Transitions } from './transitions';
 import { TOUCH, Transport } from './transport';
 
 /** Room past the timeline's end, in px. */
-const PAST = 24;
+const PAST = 44;
+/** Room before its start, for a mark there. */
+const START = 10;
 const FPS = [12, 15, 24, 25, 30, 60];
+
+/** How near the timeline is looked at, from all of it. */
+function Near({
+  fit,
+  scale,
+  className,
+}: {
+  fit: number;
+  scale: number;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <label
+      className={cn(
+        'shrink-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground',
+        className,
+      )}
+    >
+      {t('Near')}
+      <input
+        type="range"
+        min={0}
+        max={100}
+        aria-label={t('How near the timeline is')}
+        value={Math.round((Math.log(scale / fit) / Math.log(20)) * 100)}
+        onChange={(event) =>
+          useMotion.setState({
+            scale: fit * 20 ** (Number(event.target.value) / 100),
+          })
+        }
+        className="w-24 accent-brand"
+      />
+    </label>
+  );
+}
+
+/** How long it is and how many frames a second, and taking it away. */
+function Settings({
+  photo,
+  fit,
+  scale,
+}: {
+  photo: Photo;
+  fit: number;
+  scale: number;
+}) {
+  const t = useT();
+  const { duration, fps } = lengthOf(photo);
+  const line =
+    'flex items-center justify-between gap-3 whitespace-nowrap text-muted-foreground';
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0 font-mono text-2xs tabular-nums pointer-coarse:h-11"
+          />
+        }
+      >
+        <span className="sr-only">{t('Timeline settings')}</span>
+        {t('{seconds} s · {fps} fps', { seconds: duration, fps })}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        side="top"
+        aria-label={t('Timeline settings')}
+        className="grid w-64 gap-2 p-3 text-xs"
+      >
+        <div className={line}>
+          {t('Length')}
+          <NumberInput
+            label={t('How long it is')}
+            unit="s"
+            min={0.1}
+            max={36_000}
+            step={0.5}
+            value={duration}
+            onChange={(seconds) =>
+              editMotion(photo.id, (now) =>
+                setTimeline(now, { duration: seconds }),
+              )
+            }
+            className="w-24"
+          />
+        </div>
+        <div className={line}>
+          {t('Frames a second')}
+          <NativeSelect
+            size="sm"
+            aria-label={t('Frames a second')}
+            value={String(fps)}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              editMotion(photo.id, (now) => setTimeline(now, { fps: next }));
+            }}
+          >
+            {FPS.map((each) => (
+              <NativeSelectOption key={each} value={String(each)}>
+                {each}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <Near fit={fit} scale={scale} className="flex justify-between" />
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!timelineOf(photo)}
+          onClick={() => removeTimeline(photo.id)}
+          className="text-xs pointer-coarse:h-11"
+        >
+          <Trash2Icon aria-hidden />
+          {t('Take the timeline off')}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** What can be done with the keys picked. */
 function KeyTools({ photoId }: { photoId: string }) {
@@ -210,7 +339,6 @@ export function Timeline({
     selectedLayers(photo, picked?.length ? picked : null),
   );
   const ids = rows.map(({ id }) => id).filter((id) => selected.includes(id));
-  const has = !!timelineOf(photo);
 
   // All of it fits, until it is looked at nearer.
   const area = useRef<HTMLDivElement>(null);
@@ -224,7 +352,7 @@ export function Timeline({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const fit = Math.max(1, width - PAST) / duration;
+  const fit = Math.max(1, width - START - PAST) / duration;
   const near = useMotion((s) => s.scale);
   const scale = Math.max(fit, near ?? 0);
 
@@ -282,59 +410,8 @@ export function Timeline({
       }
       end={
         <>
-          <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground max-sm:hidden">
-            {t('Near')}
-            <input
-              type="range"
-              min={0}
-              max={100}
-              aria-label={t('How near the timeline is')}
-              value={Math.round((Math.log(scale / fit) / Math.log(20)) * 100)}
-              onChange={(event) =>
-                useMotion.setState({
-                  scale: fit * 20 ** (Number(event.target.value) / 100),
-                })
-              }
-              className="w-20 accent-brand"
-            />
-          </label>
-          <NumberInput
-            label={t('How long it is')}
-            unit="s"
-            min={0.1}
-            max={36_000}
-            step={0.5}
-            value={duration}
-            onChange={(seconds) =>
-              editMotion(photo.id, (now) =>
-                setTimeline(now, { duration: seconds }),
-              )
-            }
-            className="w-20 shrink-0"
-          />
-          <NativeSelect
-            size="sm"
-            aria-label={t('Frames a second')}
-            value={String(fps)}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              editMotion(photo.id, (now) => setTimeline(now, { fps: next }));
-            }}
-            className="shrink-0"
-          >
-            {FPS.map((each) => (
-              <NativeSelectOption key={each} value={String(each)}>
-                {each} fps
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <IconButton
-            label={t('Take the timeline off')}
-            icon={<Trash2Icon />}
-            disabled={!has}
-            onClick={() => removeTimeline(photo.id)}
-            className={cn('shrink-0', TOUCH)}
-          />
+          <Near fit={fit} scale={scale} className="hidden @4xl:flex" />
+          <Settings photo={photo} fit={fit} scale={scale} />
         </>
       }
     >
@@ -375,7 +452,10 @@ export function Timeline({
             }
           }}
         >
-          <div className="relative" style={{ width: duration * scale + PAST }}>
+          <div
+            className="relative"
+            style={{ width: duration * scale + PAST, marginLeft: START }}
+          >
             <Ruler scale={scale} duration={duration} fps={fps} />
             {rows.map((row) => (
               <TimelineRow

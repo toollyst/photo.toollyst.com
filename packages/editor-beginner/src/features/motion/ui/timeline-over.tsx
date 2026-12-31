@@ -5,6 +5,7 @@ import {
   layerFrame,
   type Photo,
   selectOne,
+  takeApart,
   usePicked,
   usePlayer,
 } from '@photo/editor';
@@ -15,7 +16,7 @@ import {
   VIEW_TRACK,
   viewAt,
 } from '@photo/engine';
-import type { PointerEvent } from 'react';
+import { type PointerEvent, useEffect } from 'react';
 
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import {
@@ -69,6 +70,8 @@ export function TimelineOver({ photo }: { photo: Photo }) {
     selectedLayers(photo, picked?.length ? picked : null),
   );
   const rows = motionRows(photo);
+  const near = selected.join();
+  useEffect(() => takeApart(near ? near.split(',') : []), [near]);
   const only = selected.length === 1 ? selected[0] : null;
   const row = only
     ? rows.find(({ id }) => id === only)

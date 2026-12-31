@@ -1275,7 +1275,9 @@ export {
 export {
   type PieceState,
   type PlayPiece,
+  framePieces,
   pieceAt,
+  pieceInFrame,
   playPieces,
 } from './motion/playback';
 export {

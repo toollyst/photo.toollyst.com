@@ -16,7 +16,7 @@ const CORNERS = [
   '-bottom-1 -left-1 cursor-nesw-resize',
 ];
 const KNOB =
-  'absolute border-[1.5px] border-brand bg-background pointer-coarse:size-5';
+  "absolute border-[1.5px] border-brand bg-background pointer-coarse:size-4 pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5 pointer-coarse:before:content-['']";
 
 /**
  * A layer as it is at the moment shown, its outline with handles: dragged

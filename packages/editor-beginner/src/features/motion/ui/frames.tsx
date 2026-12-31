@@ -10,6 +10,7 @@ import {
 import {
   cn,
   follow,
+  frameKey,
   layerFrame,
   type Photo,
   paintFrame,
@@ -65,10 +66,12 @@ function Picture({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    let last: string | undefined;
     const see = () => {
-      if (canvas.current && !usePlayer.getState().isPlaying) {
-        paintFrame(canvas.current, index);
-      }
+      const key = frameKey(index);
+      if (!canvas.current || !key || key === last) return;
+      last = key;
+      paintFrame(canvas.current, index);
     };
     see();
     return watchTimeline(photoId, see);

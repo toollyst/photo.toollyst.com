@@ -885,12 +885,14 @@ export {
 export { settingsSections } from './widgets/settings-dialog';
 // The video timeline, played.
 export {
+  frameKey,
   loopTimeline,
   paintFrame,
   paintNow,
   pauseTimeline,
   playTimeline,
   seekTimeline,
+  takeApart,
   togglePlaying,
   tryTimeline,
   usePlayer,

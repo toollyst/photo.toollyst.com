@@ -2,6 +2,7 @@ import {
   AUDIO_TOOL,
   audioMix,
   momentKey,
+  type PhotoDocument,
   type Timeline,
   timelinePlan,
   videoMoments,
@@ -79,6 +80,8 @@ export function momentPainter(
   timeline: Timeline,
   frame: Size,
   size: Size,
+  /** The photo as something not done yet would have it; the open one when left out. */
+  trial?: PhotoDocument,
 ) {
   const view = timeline.tracks.find((track) => track.id === VIEW_TRACK);
   let drawn: { key: string; picture: ImageBitmap } | null = null;
@@ -109,7 +112,7 @@ export function momentPainter(
     return stills;
   };
   const pictureAt = async (t: number) => {
-    const photo = usePhotoStore.getState().photos[photoId];
+    const photo = trial ?? usePhotoStore.getState().photos[photoId];
     if (!photo) throw new Error('This photo is not open.');
     const key = momentKey(photo, t);
     if (drawn?.key === key) return drawn.picture;

@@ -1,7 +1,12 @@
 import {
+  animationOf,
   type BakePlan,
+  framePieces,
   type PhotoDocument,
+  type PieceState,
+  type PlayPiece,
   pieceAt,
+  pieceInFrame,
   playPieces,
   type Timeline,
 } from '@photo/doc';
@@ -21,18 +26,28 @@ import { pixelsOf, throughView } from '../../../entities/photo';
  * other a moment at a time.
  */
 
+type Surface = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 export type PieceSet = {
   size: Size;
   /** Lays the moment `t` on a canvas of `size`. */
-  paint: (
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    t: number,
-  ) => void;
+  paint: (context: Surface, t: number) => void;
+};
+
+export type FrameSet = {
+  size: Size;
+  /** Lays frame `index` on a canvas of `size`. */
+  paint: (context: Surface, index: number) => void;
+  /** Another once the frame looks otherwise. */
+  keyOf: (index: number) => string;
 };
 
 export class Pieces {
   /** Pictures drawn, by what they are drawn by and how large. */
   #drawn = new Map<string, Promise<ImageBitmap | null>>();
+  /** The pictures the frames were last made of, and how many times those were others. */
+  #laid: readonly (ImageBitmap | null)[] = [];
+  #times = 0;
   /** What a layer is tinted on. */
   #tint: OffscreenCanvas | null = null;
 
@@ -80,24 +95,18 @@ export class Pieces {
     return made;
   }
 
-  /** What plays a document as it is now; null where it can't be played by pieces. */
-  async ready(
+  /** What plays a timeline as it is now; null where it can't be played by pieces. `apart`: layers about to be moved. */
+  async timeline(
     photoId: string,
     photo: PhotoDocument,
     timeline: Timeline,
     frame: Size,
     size: Size,
+    apart: readonly string[],
   ): Promise<PieceSet | null> {
-    const pieces = playPieces(photo, frame);
-    if (!pieces) return null;
-    const drawn = await Promise.all(
-      this.draw(
-        photoId,
-        pieces.map(({ plan }) => plan),
-        frame,
-        size,
-      ),
-    );
+    const made = playPieces(photo, frame, apart) ?? playPieces(photo, frame);
+    if (!made) return null;
+    const lay = this.#layer(made, await this.#all(photoId, made, frame, size));
     const view = timeline.tracks.find(({ id }) => id === VIEW_TRACK);
     return {
       size,
@@ -106,30 +115,75 @@ export class Pieces {
           frame: size,
           size,
           fadeColor: timeline.fadeColor,
-          draw: () => {
-            pieces.forEach(({ moves }, i) => {
-              const picture = drawn[i];
-              if (!picture) return;
-              if (!moves) {
-                context.drawImage(picture, 0, 0);
-                return;
-              }
-              const state = pieceAt(moves, t, timeline.duration, size);
-              if (!state?.alpha) return;
-              context.save();
-              if (state.affine) context.transform(...state.affine);
-              context.globalAlpha = Math.min(1, state.alpha);
-              context.drawImage(
-                state.cover?.amount
-                  ? this.#tinted(picture, state.cover)
-                  : picture,
-                0,
-                0,
-              );
-              context.restore();
-            });
-          },
+          draw: () =>
+            lay(context, (moves) => pieceAt(moves, t, timeline.duration, size)),
         }),
+    };
+  }
+
+  /** What shows an animation's frames as they are now, each made of the same pictures; null where they can't be. */
+  async frames(
+    photoId: string,
+    photo: PhotoDocument,
+    frame: Size,
+    size: Size,
+    apart: readonly string[],
+  ): Promise<FrameSet | null> {
+    const made = framePieces(photo, frame, apart) ?? framePieces(photo, frame);
+    if (!made) return null;
+    const pictures = await this.#all(photoId, made, frame, size);
+    const lay = this.#layer(made, pictures);
+    const frames = animationOf(photo)?.animation.frames ?? [];
+    // Another number once anything is drawn otherwise.
+    if (
+      pictures.length !== this.#laid.length ||
+      pictures.some((picture, i) => picture !== this.#laid[i])
+    ) {
+      this.#laid = pictures;
+      this.#times += 1;
+    }
+    const times = this.#times;
+    return {
+      size,
+      keyOf: (index) => `${times} ${JSON.stringify(frames[index]?.changes)}`,
+      paint: (context, index) =>
+        lay(context, (moves) => pieceInFrame(photo, moves, index, size)),
+    };
+  }
+
+  #all(photoId: string, made: readonly PlayPiece[], frame: Size, size: Size) {
+    const plans = made.map(({ plan }) => plan);
+    return Promise.all(this.draw(photoId, plans, frame, size));
+  }
+
+  /** Lays pieces over each other, each as it is then; null: not there. */
+  #layer(
+    made: readonly PlayPiece[],
+    pictures: readonly (ImageBitmap | null)[],
+  ) {
+    return (
+      context: Surface,
+      stateOf: (moves: NonNullable<PlayPiece['moves']>) => PieceState | null,
+    ) => {
+      made.forEach(({ moves }, i) => {
+        const picture = pictures[i];
+        if (!picture) return;
+        if (!moves) {
+          context.drawImage(picture, 0, 0);
+          return;
+        }
+        const state = stateOf(moves);
+        if (!state?.alpha) return;
+        context.save();
+        if (state.affine) context.transform(...state.affine);
+        context.globalAlpha = Math.min(1, state.alpha);
+        context.drawImage(
+          state.cover?.amount ? this.#tinted(picture, state.cover) : picture,
+          0,
+          0,
+        );
+        context.restore();
+      });
     };
   }
 

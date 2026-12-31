@@ -95,12 +95,14 @@ export function MotionFrame({
         event.stopPropagation();
       }}
     >
-      <div className="flex h-11 shrink-0 scrollbar-none items-center gap-3 overflow-x-auto border-b px-2 pointer-coarse:h-13">
-        {isNew ? <ModeSwitch mode={mode} /> : null}
-        {tools}
-        <span className="flex-1" />
-        {end}
-        <div className="flex shrink-0 gap-0.5">
+      <div className="flex h-11 shrink-0 items-center border-b px-2 pointer-coarse:h-13">
+        <div className="@container flex min-w-0 flex-1 scrollbar-none items-center gap-3 self-stretch overflow-x-auto">
+          {isNew ? <ModeSwitch mode={mode} /> : null}
+          {tools}
+          <span className="flex-1" />
+          {end}
+        </div>
+        <div className="ml-2 flex shrink-0 gap-0.5 border-l pl-2">
           <IconButton
             label={t('See the moments before and after')}
             icon={<LayersIcon />}

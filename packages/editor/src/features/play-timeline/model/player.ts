@@ -1,5 +1,5 @@
 import { framePlan, frameStarts, type Timeline, timelineOf } from '@photo/doc';
-import { fitSide, frameCount, type Size } from '@photo/engine';
+import { fitSide, frameCount, type Size, stableStringify } from '@photo/engine';
 import { create } from 'zustand';
 
 import {
@@ -9,7 +9,7 @@ import {
   timelineSound,
   usePhotoStore,
 } from '../../../entities/photo';
-import { type PieceSet, Pieces } from '../lib/pieces';
+import { type FrameSet, type PieceSet, Pieces } from '../lib/pieces';
 
 /*
  * Plays a photo's video timeline, or its frames, on a canvas, at its own
@@ -53,8 +53,10 @@ const AHEAD = 0.05;
 type Painter = {
   size: Size;
   paint: PieceSet['paint'];
-  /** A frame of an animation, once it is drawn. */
-  picture?: (index: number) => ImageBitmap | null | undefined;
+  /** Draws every frame there is ahead, where a moment is drawn whole. */
+  all?: () => Promise<void>;
+  /** The frames of an animation. */
+  frames?: FrameSet;
 };
 
 /** What is played: how long it is, and which picture of it shows when. */
@@ -99,11 +101,29 @@ const heldSize = (full: Size, total: number): Size => {
     : size;
 };
 
+/** A timeline with nothing on it. */
+const NOTHING: Timeline = {
+  duration: 5,
+  fps: 30,
+  height: null,
+  format: 'mp4',
+  quality: 80,
+  fadeColor: '#000000',
+  tracks: [],
+};
+
 let pieces: Pieces | null = null;
 let painter: Painter | null = null;
 /** What `painter` paints; another document is another. */
-let painted: { photo: Photo; done: Promise<Painter | null> } | null = null;
-let frames: Map<number, ImageBitmap> | null = null;
+let painted: {
+  photo: Photo;
+  apart: readonly string[];
+  done: Promise<Painter | null>;
+} | null = null;
+/** Layers with a picture of their own, though nothing moves them yet. */
+let apart: readonly string[] = [];
+/** What moments drawn whole are held by. */
+let whole: { close: () => void } | null = null;
 let audio: AudioContext | null = null;
 let source: AudioBufferSourceNode | null = null;
 let clock: { from: number; at: number } | null = null;
@@ -122,11 +142,11 @@ const photoOf = (photoId: string | null) => {
 };
 
 function drop() {
-  for (const picture of frames?.values() ?? []) picture.close();
-  frames = null;
+  whole?.close();
+  whole = null;
 }
 
-/** Every frame drawn whole, one after another. */
+/** Each moment drawn whole: the one shown as it is asked for, and all of them before it plays. */
 async function wholeFrames(
   photo: Photo,
   timeline: Timeline,
@@ -134,32 +154,73 @@ async function wholeFrames(
   isStill: () => boolean,
 ): Promise<Painter | null> {
   drop();
-  const own = new Map<number, ImageBitmap>();
-  frames = own;
-  const total = frameCount(timeline.duration, timeline.fps);
-  const whole = momentPainter(photo.id, timeline, layerFrame(photo), size);
   const canvas = new OffscreenCanvas(size.width, size.height);
   const context = canvas.getContext('2d');
   if (!context) return null;
-  try {
-    for (let i = 0; i < total; i++) {
-      if (!isStill()) return null;
-      await whole.paint(i / timeline.fps, context);
-      own.set(i, await createImageBitmap(canvas));
-      set({ waiting: { done: i + 1, total } });
-      for (const see of watching) see();
+  const own = new Map<number, ImageBitmap>();
+  const maker = momentPainter(
+    photo.id,
+    timeline,
+    layerFrame(photo),
+    size,
+    photo,
+  );
+  whole = {
+    close: () => {
+      maker.close();
+      for (const picture of own.values()) picture.close();
+      own.clear();
+    },
+  };
+  const total = frameCount(timeline.duration, timeline.fps);
+  const indexAt = (t: number) =>
+    Math.min(total - 1, Math.max(0, Math.floor(t * timeline.fps + 1e-6)));
+  /** One at a time: they are drawn on the one canvas. */
+  let line: Promise<unknown> = Promise.resolve();
+  const draw = (index: number) => {
+    const drawing = line.then(async () => {
+      if (own.has(index) || !isStill()) return;
+      await maker.paint(index / timeline.fps, context);
+      const picture = await createImageBitmap(canvas);
+      if (isStill()) own.set(index, picture);
+      else picture.close();
+    });
+    line = drawing.catch(() => {});
+    return drawing;
+  };
+  let wanted: number | null = null;
+  const ask = async (index: number) => {
+    const isBusy = wanted !== null;
+    wanted = index;
+    if (isBusy) return;
+    while (wanted !== null) {
+      const next: number = wanted;
+      await draw(next).catch(() => {});
+      if (wanted === next) wanted = null;
+      if (!own.has(next)) return;
     }
-  } finally {
-    whole.close();
-    if (isStill()) set({ waiting: null });
-  }
+    for (const see of watching) see();
+  };
+  await draw(indexAt(now().time));
+  let last: ImageBitmap | undefined;
   return {
     size,
     paint: (to, t) => {
-      const picture = own.get(
-        Math.min(total - 1, Math.max(0, Math.floor(t * timeline.fps + 1e-6))),
-      );
-      if (picture) to.drawImage(picture, 0, 0);
+      const index = indexAt(t);
+      const picture = own.get(index);
+      if (!picture) void ask(index);
+      last = picture ?? last;
+      if (last?.width) to.drawImage(last, 0, 0);
+    },
+    all: async () => {
+      try {
+        for (let i = 0; i < total && isStill() && now().isPlaying; i++) {
+          await draw(i);
+          set({ waiting: { done: i + 1, total } });
+        }
+      } finally {
+        if (isStill()) set({ waiting: null });
+      }
     },
   };
 }
@@ -168,37 +229,28 @@ async function wholeFrames(
 async function stills(
   photo: Photo,
   own: Pieces,
-  film: Film,
   full: Size,
   size: Size,
-  isStill: () => boolean,
-): Promise<Painter> {
-  const pictures = new Map<number, ImageBitmap | null>();
-  const { total } = film;
-  const made: Painter = {
+  total: number,
+): Promise<FrameSet> {
+  const plans = Array.from({ length: total }, (_, i) => framePlan(photo, i));
+  let done = 0;
+  const pictures = await Promise.all(
+    own.draw(photo.id, plans, full, size).map(async (drawing) => {
+      const picture = await drawing;
+      done += 1;
+      if (total > 1) set({ waiting: done < total ? { done, total } : null });
+      return picture;
+    }),
+  );
+  return {
     size,
-    picture: (index) => pictures.get(index),
-    paint: (to, t) => {
-      const picture = pictures.get(film.indexAt(t));
-      to.clearRect(0, 0, size.width, size.height);
+    keyOf: (index) => stableStringify(plans[index]),
+    paint: (to, index) => {
+      const picture = pictures[index];
       if (picture) to.drawImage(picture, 0, 0);
     },
   };
-  const plans = Array.from({ length: total }, (_, i) => framePlan(photo, i));
-  await Promise.all(
-    own.draw(photo.id, plans, full, size).map(async (drawing, i) => {
-      const picture = await drawing;
-      if (!isStill()) return;
-      pictures.set(i, picture);
-      if (pictures.size < total) {
-        // Those that are there are seen meanwhile, once more than one is left.
-        painter = made;
-        set({ waiting: { done: pictures.size, total } });
-      } else set({ waiting: null });
-      for (const see of watching) see();
-    }),
-  );
-  return made;
 }
 
 /** Gets the photo's timeline ready to be seen, as it is now. */
@@ -206,7 +258,8 @@ function prepare(photo: Photo): Promise<Painter | null> {
   if (
     painted?.photo.id === photo.id &&
     painted.photo.steps === photo.steps &&
-    painted.photo.groups === photo.groups
+    painted.photo.groups === photo.groups &&
+    painted.apart === apart
   ) {
     return painted.done;
   }
@@ -215,23 +268,32 @@ function prepare(photo: Photo): Promise<Painter | null> {
   const isStill = () => own === turn;
   const make = async (): Promise<Painter | null> => {
     const film = filmOf(photo);
-    if (!film) {
-      painter = null;
-      return null;
-    }
-    const timeline = timelineOf(photo)?.timeline;
     const full = layerFrame(photo);
-    const held = heldSize(full, film.total);
+    const size = fitSide(full, PLAYED);
+    const held = heldSize(full, film?.total ?? 1);
     pieces ??= new Pieces();
-    const made = timeline
-      ? ((await pieces.ready(
-          photo.id,
-          photo,
-          timeline,
-          full,
-          fitSide(full, PLAYED),
-        )) ?? (await wholeFrames(photo, timeline, held, isStill)))
-      : await stills(photo, pieces, film, full, held, isStill);
+    const own = pieces;
+    const { id } = photo;
+    let made: Painter | null = null;
+    if (film && !timelineOf(photo)) {
+      const frames =
+        (await own.frames(id, photo, full, size, apart)) ??
+        (await stills(photo, own, full, held, film.total));
+      made = {
+        size: frames.size,
+        frames,
+        paint: (to, t) => {
+          to.clearRect(0, 0, frames.size.width, frames.size.height);
+          frames.paint(to, film.indexAt(t));
+        },
+      };
+    } else if (film || apart.length) {
+      // With nothing on it yet, what is about to be moved is drawn ahead.
+      const timeline = timelineOf(photo)?.timeline ?? NOTHING;
+      made = await own.timeline(id, photo, timeline, full, size, apart);
+      if (!made && film)
+        made = await wholeFrames(photo, timeline, held, isStill);
+    }
     if (!isStill()) return null;
     painter = made;
     for (const see of watching) see();
@@ -241,8 +303,18 @@ function prepare(photo: Photo): Promise<Painter | null> {
   done.catch(() => {
     if (isStill()) painted = null;
   });
-  painted = { photo, done };
+  painted = { photo, apart, done };
   return done;
+}
+
+/** These layers are about to be moved: they follow the hand from the first. */
+export function takeApart(ids: readonly string[]) {
+  if (ids.join() === apart.join()) return;
+  apart = ids;
+  // Drawn whole, nothing is by itself.
+  if (painter?.all) return;
+  const photo = photoOf(now().photoId);
+  if (photo) void prepare(photo).catch(() => {});
 }
 
 /** Follows a photo while its timeline is looked at; returns how to stop. */
@@ -266,7 +338,8 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
       set({ time: film.startOf(film.total - 1) });
     }
     // Longer or shorter now, it goes on by the new length.
-    if (now().isPlaying && was && filmOf(was)?.duration !== film?.duration) {
+    const isOther = !!was && filmOf(was)?.duration !== film?.duration;
+    if (now().isPlaying && (isOther || painter?.all)) {
       void start().catch(() => pauseTimeline());
     }
   };
@@ -290,6 +363,7 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     pieces = null;
     trial = null;
     before = null;
+    apart = [];
     set({ photoId: null, waiting: null });
   };
 }
@@ -337,16 +411,22 @@ export function paintNow(
   return true;
 }
 
-/** Draws frame `index` of an animation in the canvas' own size; false while it isn't drawn. */
-export function paintFrame(canvas: HTMLCanvasElement, index: number): boolean {
-  const picture = painter?.picture?.(index);
-  const context = picture && canvas.getContext('2d');
-  if (!context) return false;
-  const { width, height } = canvas;
-  context.clearRect(0, 0, width, height);
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(picture, 0, 0, width, height);
-  return true;
+/** What frame `index` looks like, in a word: another once it is to be drawn again. Undefined while it can't be. */
+export const frameKey = (index: number) => painter?.frames?.keyOf(index);
+
+/** Draws frame `index` of an animation in the canvas' own size. */
+export function paintFrame(canvas: HTMLCanvasElement, index: number) {
+  const frames = painter?.frames;
+  const context = frames && canvas.getContext('2d');
+  if (!context) return;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.scale(
+    canvas.width / frames.size.width,
+    canvas.height / frames.size.height,
+  );
+  context.imageSmoothingQuality = 'medium';
+  frames.paint(context, index);
 }
 
 /** Goes to a moment, playing on from there when it plays. */
@@ -395,6 +475,10 @@ async function start() {
       : undefined,
   ]);
   if (!ready || !now().isPlaying) return;
+  await ready.all?.();
+  // Called off meanwhile, or the photo is another now: that is played.
+  if (!now().isPlaying) return;
+  if (painter !== ready) return start();
   if (sound) {
     audio ??= new AudioContext();
     await audio.resume();

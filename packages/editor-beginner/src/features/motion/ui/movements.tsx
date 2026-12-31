@@ -14,6 +14,8 @@ import {
   cn,
   msg,
   type Photo,
+  playTimeline,
+  seekTimeline,
   tryTimeline,
   usePhotoStore,
   useT,
@@ -26,7 +28,7 @@ import {
 } from '@photo/ui/components/popover';
 import { NumberInput } from '@photo/ui-fields';
 import { WandSparklesIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { editMotion } from '../model/motion';
 
@@ -84,10 +86,14 @@ export function Movements({
 }) {
   const t = useT();
   const [isOpen, setIsOpen] = useState(false);
+  /** How far it is from its button to the panel's side: beside the photo, not over it. */
+  const [aside, setAside] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
   const [seconds, setSeconds] = useState(0.6);
   const [apart, setApart] = useState(0.15);
   /** What has been put on since it opened: marked, and taken off by another press. */
   const [on, setOn] = useState<Moves>({});
+  const byFinger = useRef(false);
   const timing = { seconds, ...(ids.length > 1 ? { apart: 0 } : {}) };
 
   // Whatever closes it, the photo is as it is.
@@ -117,6 +123,13 @@ export function Movements({
       }),
     );
   };
+  const played = (from: 'start' | 'end') => {
+    const now = usePhotoStore.getState().photos[photo.id];
+    if (!now) return;
+    const { start, end } = clipSpan(now, ids[0]);
+    seekTimeline(from === 'start' ? start : Math.max(start, end - seconds * 2));
+    playTimeline();
+  };
   const tile = (
     key: string,
     name: string,
@@ -136,7 +149,15 @@ export function Movements({
         if (event.currentTarget.matches(':focus-visible')) seen(moves, from);
       }}
       onBlur={() => tryTimeline(null)}
-      onClick={() => put(moves)}
+      onPointerUp={({ pointerType }) => {
+        byFinger.current = pointerType === 'touch';
+      }}
+      onClick={() => {
+        put(moves);
+        // With no hover to have seen it by, it is played once it is put on.
+        if (byFinger.current) played(from);
+        byFinger.current = false;
+      }}
       className={TILE}
     >
       {name}
@@ -147,13 +168,19 @@ export function Movements({
       open={isOpen}
       onOpenChange={(open) => {
         setIsOpen(open);
-        if (open) setOn({});
-        else tryTimeline(null);
+        if (open) {
+          setOn({});
+          const left = (element?: Element | null) =>
+            element?.getBoundingClientRect().left ?? 0;
+          const panel = button.current?.closest('[data-motion-panel]');
+          setAside(left(panel) - left(button.current) + 8);
+        } else tryTimeline(null);
       }}
     >
       <PopoverTrigger
         render={
           <Button
+            ref={button}
             variant="secondary"
             size="sm"
             disabled={!ids.length}
@@ -166,10 +193,11 @@ export function Movements({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        alignOffset={aside}
         side="top"
         aria-label={t('Add motion')}
         className={cn(
-          'grid max-h-(--available-height) w-80 scrollbar-thin gap-3 overflow-y-auto p-2 scrollbar-thumb-border scrollbar-track-transparent',
+          'grid max-h-(--available-height) w-80 max-sm:max-h-64 scrollbar-thin gap-3 overflow-y-auto p-2 scrollbar-thumb-border scrollbar-track-transparent',
         )}
       >
         <Part name={t('Comes in')}>

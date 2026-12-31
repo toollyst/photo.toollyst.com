@@ -5,6 +5,7 @@ import {
   type StepJob,
   type TimelineTrack,
   trackAt,
+  translateAffine,
   VIEW_TRACK,
 } from '@photo/engine';
 import type { PhotoDocument } from '../document';
@@ -13,7 +14,7 @@ import { aloneJobs, jobOf } from '../jobs';
 import { groupAffine, placedBounds } from '../layers/transform';
 import { groupSteps, isStepOn, ownStepOf, stepRows, zoneSpans } from '../read';
 import { type BakePlan, reachesUnder, type Unit } from '../retouch/bake';
-import { opacityOf, withOpacity } from './animation';
+import { animationOf, opacityOf, withOpacity } from './animation';
 import { timelineOf, VIDEO_TOOL } from './timeline';
 
 /*
@@ -65,13 +66,55 @@ const readBy = (jobs: readonly StepJob[]): string[] =>
 
 /**
  * The pictures a timeline is played by, bottom first; null when a moment
- * has to be drawn whole.
+ * has to be drawn whole. `also`: layers with a picture of their own though
+ * nothing moves them yet, so they can be at once.
  */
 export function playPieces(
   photo: PhotoDocument,
   size?: Size,
+  also: readonly string[] = [],
 ): PlayPiece[] | null {
-  const found = timelineOf(photo);
+  const tracks = timelineOf(photo)?.timeline.tracks ?? [];
+  return piecesOf(photo, tracks, size, also);
+}
+
+/** The pictures an animation's frames are made of, as `playPieces`: what no frame changes is drawn together. */
+export function framePieces(
+  photo: PhotoDocument,
+  size?: Size,
+  also: readonly string[] = [],
+): PlayPiece[] | null {
+  const frames = animationOf(photo)?.animation.frames ?? [];
+  const ids = new Set(
+    frames.flatMap(({ changes }) => changes.map(({ id }) => id)),
+  );
+  // One a frame shows is drawn, though it is hidden in the document.
+  const shown: PhotoDocument = {
+    ...photo,
+    steps: photo.steps.map((step) =>
+      ids.has(step.id) && !step.enabled ? { ...step, enabled: true } : step,
+    ),
+    groups: Object.fromEntries(
+      Object.entries(photo.groups).map(([id, group]) => [
+        id,
+        ids.has(id) && !group.enabled ? { ...group, enabled: true } : group,
+      ]),
+    ),
+  };
+  return piecesOf(
+    shown,
+    [...ids].map((id) => ({ id })),
+    size,
+    also,
+  );
+}
+
+function piecesOf(
+  photo: PhotoDocument,
+  all: readonly TimelineTrack[],
+  size: Size | undefined,
+  also: readonly string[],
+): PlayPiece[] | null {
   const [start, end] = zoneSpans(photo).layer;
   const under = (to: number) =>
     photo.steps.slice(0, to).map((step) => jobOf(photo, step));
@@ -80,13 +123,13 @@ export function playPieces(
     moves: null,
   });
   const tracks = new Map(
-    (found?.timeline.tracks ?? [])
-      .filter(({ id }) => id !== VIEW_TRACK)
-      .map((track) => [track.id, track]),
+    all.filter(({ id }) => id !== VIEW_TRACK).map((track) => [track.id, track]),
   );
   // A layer's own step stands for the layer.
   const trackOf = (id: string) =>
-    tracks.get(id) ?? tracks.get(ownStepOf(photo, id)?.id ?? '');
+    tracks.get(id) ??
+    tracks.get(ownStepOf(photo, id)?.id ?? '') ??
+    (also.includes(id) ? { id } : undefined);
   const units = unitsOf(photo);
   const moving = new Set(units.flatMap(({ id }) => (trackOf(id) ? [id] : [])));
   const isMoving = (id: string) => {
@@ -215,5 +258,26 @@ export function pieceAt(
         : null,
     alpha: ((state.opacity ?? opacity) / 100) * (color ? 1 : state.fade),
     cover: color ? { color, amount: 1 - state.fade } : null,
+  };
+}
+
+/** How a piece is in frame `index` of an animation; null where it is hidden. The frames' own reading (`frameDocument`). */
+export function pieceInFrame(
+  photo: PhotoDocument,
+  { id, opacity }: NonNullable<PlayPiece['moves']>,
+  index: number,
+  size: Size,
+): PieceState | null {
+  const change = animationOf(photo)?.animation.frames[index]?.changes.find(
+    (each) => each.id === id || each.id === ownStepOf(photo, id)?.id,
+  );
+  const own = photo.groups[id] ?? photo.steps.find((each) => each.id === id);
+  if (change?.hidden ?? !own?.enabled) return null;
+  const { dx = 0, dy = 0 } = change ?? {};
+  return {
+    affine:
+      dx || dy ? translateAffine(dx * size.width, dy * size.height) : null,
+    alpha: (change?.opacity ?? opacity) / 100,
+    cover: null,
   };
 }

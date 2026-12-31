@@ -102,7 +102,7 @@ export function TopBar({
       >
         {photo?.name}
       </h1>
-      <div className="col-start-3 flex items-center justify-end gap-3.5 self-stretch">
+      <div className="col-start-3 flex items-center justify-end gap-3.5 self-stretch max-sm:gap-2 max-[400px]:gap-1">
         {view}
         {tight ? null : (
           <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">

@@ -222,7 +222,7 @@ export function BeginnerEditor({
             photoId={photoId}
             inset={inset}
             actions={<ExportButton photoId={photoId} />}
-            tight={windowWidth < 800}
+            tight={windowWidth < 880}
             view={
               <>
                 {phone ? null : <StripButton photoId={current} />}

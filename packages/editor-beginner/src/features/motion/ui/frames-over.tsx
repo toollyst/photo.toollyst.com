@@ -5,10 +5,11 @@ import {
   layerFrame,
   type Photo,
   selectOne,
+  takeApart,
   usePicked,
   usePlayer,
 } from '@photo/editor';
-import type { PointerEvent } from 'react';
+import { type PointerEvent, useEffect } from 'react';
 
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import { boxOf, cornersOf, inBox } from '../lib/pose';
@@ -34,6 +35,8 @@ export function FramesOver({ photo }: { photo: Photo }) {
     photo,
     selectedLayers(photo, picked?.length ? picked : null),
   ).filter((id) => rows.some((row) => row.id === id));
+  const near = ids.join();
+  useEffect(() => takeApart(near ? near.split(',') : []), [near]);
   const box = !isPlaying && ids.length ? boxOf(shown, ids, size) : null;
 
   const start = () => {

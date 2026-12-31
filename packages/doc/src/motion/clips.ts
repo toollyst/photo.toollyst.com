@@ -234,6 +234,18 @@ export function keyAt(
     ];
   }
   if (!Object.keys(keys).length) return null;
+  // A place is both ways at once: the one with no keys yet is held where
+  // the other has them, so that only this moment's place is another.
+  for (const [one, other] of [
+    ['x', 'y'],
+    ['y', 'x'],
+  ] as const) {
+    if (!keys[one] || track.keys?.[one]?.length) continue;
+    const held = (track.keys?.[other] ?? [])
+      .filter((key) => !isAt(key.t, t))
+      .map((key) => ({ ...key, value: 0 }));
+    keys[one] = [...held, ...keys[one]].sort((a, b) => a.t - b.t);
+  }
   const edit = setTrack(photo, id, { keys });
   return edit && { ...edit, label: 'Keyframe' };
 }
