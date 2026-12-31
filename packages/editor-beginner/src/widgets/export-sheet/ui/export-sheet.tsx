@@ -87,13 +87,29 @@ const FORMATS: { id: Format; name: string; hint: string }[] = [
   },
 ];
 
-const isImage = (format: Format): format is ImageFormat =>
+/** What a PDF is for: anyone, or a print shop that takes only PDF/X. */
+type PdfKind = 'pdf' | 'pdfx' | 'pdfx1a';
+const PDF_KINDS: { id: PdfKind; name: string; hint: string }[] = [
+  { id: 'pdf', name: 'PDF', hint: msg('One page, ready to print.') },
+  {
+    id: 'pdfx',
+    name: 'PDF/X-4',
+    hint: msg('For a print shop: type and shapes stay sharp.'),
+  },
+  {
+    id: 'pdfx1a',
+    name: 'PDF/X-1a',
+    hint: msg('For a print shop: one flat page in its inks.'),
+  },
+];
+
+const isImage = (format: Format | PdfKind): format is ImageFormat =>
   format.startsWith('image/');
 
 /** How much a format and size weigh, from the file itself, a moment after a change. */
 function useWeight(
   photoId: string,
-  format: Format,
+  format: Format | PdfKind,
   size: SaveFor,
   on: boolean,
 ) {
@@ -102,7 +118,7 @@ function useWeight(
     null,
   );
   const key = `${photoId}|${format}|${size}|${updatedAt}`;
-  // A PSD or a project file is built only when saved: no guess for them.
+  // A PSD, a PDF/X or a project file is built only when saved: no guess for them.
   const measured = on && (isImage(format) || format === 'pdf');
   useEffect(() => {
     if (!measured) return;
@@ -199,6 +215,45 @@ function NotInFile({
   );
 }
 
+/** One of a few, side by side. */
+function Choices<Id extends string>({
+  name,
+  all,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  name: string;
+  all: readonly { id: Id; name: string }[];
+  value: Id;
+  onChange: (id: Id) => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  return (
+    <ToggleGroup
+      aria-label={name}
+      value={[value]}
+      onValueChange={(next) => {
+        if (next[0]) onChange(next[0] as Id);
+      }}
+      disabled={disabled}
+      variant="outline"
+      className="w-full"
+    >
+      {all.map((each) => (
+        <ToggleGroupItem
+          key={each.id}
+          value={each.id}
+          className="flex-1 whitespace-nowrap"
+        >
+          {t(each.name)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
 function ExportPanel({
   photoId,
   open,
@@ -243,7 +298,7 @@ function ExportPanel({
     setBusy(null);
     setFrames(null);
   };
-  const weight = useWeight(photoId, format, size, open);
+  const [pdf, setPdf] = useState<PdfKind>('pdf');
   const sized = isImage(format);
   // A project file keeps every layer, drawn or not.
   const whole = format === 'project';
@@ -257,13 +312,19 @@ function ExportPanel({
     return !press || !('model' in press) || press.model === 'cmyk';
   });
 
+  // PDF/X-1a is of inks alone.
+  const kinds = PDF_KINDS.filter(({ id }) => inks || id !== 'pdfx1a');
+  const kind = kinds.find(({ id }) => id === pdf) ?? kinds[0];
+  const file = format === 'pdf' ? kind.id : format;
+  const weight = useWeight(photoId, file, size, open);
+
   const save = async () => {
     setBusy('save');
     const mine = ++wanted.current;
     const isCanceled = () => mine !== wanted.current;
     making.current = new AbortController();
     try {
-      if (format === 'project') {
+      if (file === 'project') {
         const saved = await holdingLeave('export', () =>
           saveProject(photoId, { as: true }),
         );
@@ -271,7 +332,7 @@ function ExportPanel({
         return;
       }
       const { blob, name, smaller } = await holdingLeave('export', () =>
-        exportedFile(photoId, sized ? size : 'original', format, undefined, {
+        exportedFile(photoId, sized ? size : 'original', file, undefined, {
           signal: making.current?.signal,
           onFrame: (done, total) => {
             if (!isCanceled()) setFrames({ done, total });
@@ -367,7 +428,7 @@ function ExportPanel({
                 {t(name)}
               </span>
               <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {t(hint)}
+                {t(id === 'pdf' ? kind.hint : hint)}
               </span>
             </span>
           </label>
@@ -375,29 +436,24 @@ function ExportPanel({
       </RadioGroup>
       <div className="grid grid-cols-1 gap-2">
         <span className="text-xs font-medium text-muted-foreground">
-          {t('Size')}
+          {format === 'pdf' ? t('Kind of PDF') : t('Size')}
         </span>
-        <ToggleGroup
-          aria-label={t('Size')}
-          value={[size]}
-          onValueChange={(value) => {
-            const [next] = value as SaveFor[];
-            if (next) setSize(next);
-          }}
-          disabled={!sized}
-          variant="outline"
-          className="w-full"
-        >
-          {SAVE_FOR.map((option) => (
-            <ToggleGroupItem
-              key={option.id}
-              value={option.id}
-              className="flex-1 whitespace-nowrap"
-            >
-              {t(option.label)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        {format === 'pdf' ? (
+          <Choices
+            name={t('Kind of PDF')}
+            all={kinds}
+            value={kind.id}
+            onChange={setPdf}
+          />
+        ) : (
+          <Choices
+            name={t('Size')}
+            all={SAVE_FOR.map(({ id, label }) => ({ id, name: label }))}
+            value={size}
+            onChange={setSize}
+            disabled={!sized}
+          />
+        )}
         <p className="min-h-4 text-xs text-muted-foreground">
           {weight === null
             ? ''
