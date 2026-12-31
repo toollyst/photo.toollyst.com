@@ -9,8 +9,8 @@ import { UNSURE } from './trimap';
  */
 
 /** Pixels a side of a square, and over how many one goes over into the next. */
-export const SIDE = 512;
-export const LAP = 64;
+export const SIDE = 384;
+export const LAP = 48;
 
 /** Where the squares begin along a side, evenly. */
 export function startsAlong(length: number): number[] {

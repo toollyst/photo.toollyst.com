@@ -15,6 +15,9 @@ export const IN = 255;
 /** Of the band, the share that is outside the edge is all of it; inside, hair hides less. */
 const INSIDE = 0.6;
 
+/** Cells along the picture's own edge that say what those in from them do: a model's answer fades out there, where nothing ends. */
+const RIM = 2;
+
 /**
  * The trimap of a mask, a byte a cell: `reach` cells outside its edge are
  * asked about, and fewer inside; `asked`: cells that are too, wherever they
@@ -28,9 +31,14 @@ export function trimapOf(
 ): Uint8Array {
   const isIn = new Uint8Array(mask.length);
   const isOut = new Uint8Array(mask.length);
-  for (let p = 0; p < mask.length; p++) {
-    if (mask[p] >= 128) isIn[p] = 1;
-    else isOut[p] = 1;
+  const within = (at: number, length: number) =>
+    Math.max(Math.min(RIM, length - 1), Math.min(length - 1 - RIM, at));
+  for (let y = 0, p = 0; y < height; y++) {
+    const row = within(y, height) * width;
+    for (let x = 0; x < width; x++, p++) {
+      if (mask[row + within(x, width)] >= 128) isIn[p] = 1;
+      else isOut[p] = 1;
+    }
   }
   const far = Math.ceil(reach) + 1;
   const none = far * far * 4;

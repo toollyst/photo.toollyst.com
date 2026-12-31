@@ -63,6 +63,14 @@ describe('what a model that tells hair is asked', () => {
     );
   });
 
+  it('not where the picture ends, though a mask fades out there', () => {
+    const large = { width: 60, height: 40 };
+    const faded = leftOf(60, large);
+    for (let y = 0; y < 40; y++) faded.fill(60, y * 60 + 58, y * 60 + 60);
+    faded.fill(60, 0, 60);
+    expect(trimapOf(faded, large, 10)).toEqual(new Uint8Array(2400).fill(IN));
+  });
+
   it('closer up only what the look before was not sure of, and a little round it', () => {
     const trimap = new Uint8Array(180).fill(UNSURE);
     for (let y = 0; y < 3; y++) trimap[y * 60] = IN;
