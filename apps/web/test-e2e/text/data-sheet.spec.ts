@@ -269,7 +269,9 @@ test('a hundred rows make a hundred files, and stop when told to; the window nev
   await expect(page.getByText(/^[1-9]\d? of 100$/)).toBeVisible({
     timeout: 20_000,
   });
-  await page.getByRole('button', { name: 'Stop' }).click();
+  // By its key: a press waits for the notice to come to rest, by when a fast
+  // machine has made them all.
+  await page.getByRole('button', { name: 'Stop' }).press('Enter');
   await expect(page.getByText('Exporting…')).toBeHidden();
   await settle(page);
 });

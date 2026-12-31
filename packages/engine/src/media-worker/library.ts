@@ -9,8 +9,8 @@ import { importCode, workerCode } from '../core/import-code';
  * decode, have a decoder each beside it, asked for with a file that needs it.
  */
 
-const CDN = 'https://cdn.jsdelivr.net/npm';
-const MEDIA_URL = `${CDN}/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs`;
+const MEDIA_URL =
+  'https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
 
 type Library = typeof Mediabunny;
 
@@ -34,13 +34,13 @@ type Extra = {
 };
 
 const PRORES: Extra = {
-  url: `${CDN}/@mediabunny/prores@1.66.8/dist/bundles/mediabunny-prores.min.js`,
+  url: 'https://cdn.jsdelivr.net/npm/@mediabunny/prores@1.66.8/dist/bundles/mediabunny-prores.min.js',
   hash: 'f91d6b0356895d3b7c3b61d2636025d0daf64bb51dfa259f8540b158bb5a5cfb',
   name: 'MediabunnyProres',
   start: 'registerProresDecoder',
 };
 const AC3: Extra = {
-  url: `${CDN}/@mediabunny/ac3@1.66.8/dist/bundles/mediabunny-ac3.min.js`,
+  url: 'https://cdn.jsdelivr.net/npm/@mediabunny/ac3@1.66.8/dist/bundles/mediabunny-ac3.min.js',
   hash: 'cf82ae7947a07602f93719a4f8d7efd0bd6542484dd43702917c52f7e855c93c',
   name: 'MediabunnyAc3',
   start: 'registerAc3Decoder',
