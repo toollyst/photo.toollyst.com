@@ -10,6 +10,7 @@ import {
   insertStep,
   invertArea,
   type PhotoDocument,
+  picturesNow,
   piecesToDraw,
   readDocument,
   saveChannel,
@@ -223,6 +224,25 @@ describe('the picture of what is selected', () => {
       expect(cropped.area).not.toEqual(photo.area);
       expect(drawnFrom(cropped)).toEqual(['moved', 'pixels']);
     }
+  });
+
+  it('drawn of what was selected before a crop is of that alone: not of what a quicker hand selected since', async () => {
+    const start = pick(EMPTY, { kind: 'subject' });
+    const { drawn } = await drawPieces(start, window());
+    const now = crop(start, box(0.1, 0, 0.5, 1));
+    const twice = crop(now, box(0.2, 0.1, 0.3, 0.7));
+    for (const photo of [now, twice]) {
+      const [picture] = picturesNow(start, photo, SIZE, drawn);
+      expect(drawnFrom({ ...photo, drawn: [picture] })).toEqual([
+        'moved',
+        'pixels',
+      ]);
+    }
+    const other = after(now, selectArea(now, { kind: 'sky' }));
+    expect(picturesNow(start, other, SIZE, drawn)).toEqual([]);
+    // Of the one that is there still, beside another.
+    const both = after(now, selectArea(now, { kind: 'sky' }, 'add'));
+    expect(picturesNow(start, both, SIZE, drawn)).toEqual([]);
   });
 
   it('is written and read with the document', async () => {

@@ -1294,12 +1294,30 @@ export function picturesNow(
   const how = canvasChange(before, now, source);
   if (how === 'lost') return [];
   const was = { ...before, drawn: [...made] };
-  return how
-    ? drawnOf(
-        now,
-        picturesMoved(was, now, (shape) => reframeShape(shape, how)),
-      )
-    : drawnOf(now, was.drawn);
+  if (!how) return drawnOf(now, was.drawn);
+  // Changed since, by a hand quicker than this, it is of none of them.
+  const kept = <T extends Area | undefined>(area: T, then: T): T =>
+    area && then && isAlike(reframeArea(area, how), then) ? then : area;
+  const is = {
+    area: kept(before.area, now.area),
+    channels: before.channels?.map((channel, i) => ({
+      ...channel,
+      area: kept(channel.area, now.channels?.[i]?.area ?? channel.area),
+    })),
+  };
+  return drawnOf(
+    now,
+    picturesMoved(was, is, (shape) => reframeShape(shape, how)),
+  );
+}
+
+/** Two areas that are one, to what the numbers of a few crops one after another may be apart. */
+function isAlike(a: Area, b: Area): boolean {
+  const told = (area: Area) =>
+    JSON.stringify(area, (_, value) =>
+      typeof value === 'number' ? Math.round(value * 1e6) / 1e6 + 0 : value,
+    );
+  return told(a) === told(b);
 }
 
 /** The selection and the saved ones on their pixels, but for those an edit set itself. */
