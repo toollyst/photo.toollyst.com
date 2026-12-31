@@ -344,6 +344,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **패턴**: 채우기의 패턴 칸(`shared/ui/pattern-picker.tsx`)은 준비된 것, 이 사진에서 만든 것(`patternsMade`, 그림은 `shared/model/tools/pattern-pictures.ts`가 무늬 한 칸을 그려 지님), 사진 파일을 그림으로 보여 줍니다. 만든 것을 처음 고르면 그린 크기로 놓습니다.
 - **패턴 고치기**(`shared/model/tools/pattern-edit.ts`, 띠는 `features/patterns`): 만들자마자, 또는 패턴 칸의 "패턴 고치기"로 엽니다. 숨은 패턴의 레이어를 보이게 하고, 무대는 `doc`의 `patternSurround`(그 패턴을 사진 전체에 깔고 자기 자리에 원본을 둔 다른 그림, 칸은 그리는 크기의 정수 픽셀이라 줄이 없음)를 바탕으로 깝니다. 여느 도구로 고치고, 그동안 새로 그린 것은 그 편집의 일부로 패턴에 들어갑니다(`keep`). 완료·Escape·다른 레이어 고르기로 끝나고, 끝낸 것을 되돌리면 다시 이어집니다.
 - **블렌드와 선 위에 놓기**(`features/laid-together`): 도형 둘을 고르고 `live-blend`, 선 하나와 여럿을 고르고 `objects-on-path`(고른 것 가운데 가장 긴 선: `lineAmong`). 그 가운데 어느 것을 골라도 칸이 나와 수·간격·따라갈 선·돌리기·방향, 시작 자리·놓이는 모습을 바꾸고 놓아줍니다.
+- **블렌드의 완급**(N-06, [docs/build/items/N-06.md](../build/items/N-06.md)): 블렌드의 어느 것을 골라도 길과 손잡이 둘이 사진 위에 나옵니다(`ui/pace-over.tsx`). 끝마다 하나이고, 자기 끝에 가까울수록 그쪽에 모입니다. 칸(`ui/pace-values.tsx`)에서는 함께·자리·크기와 모양·색 가운데 무엇이 갈지, 고르게·첫 것 쪽·끝 것 쪽·양쪽·가운데, 숫자(−100–100)를 정합니다. "크기가 달라도 빈틈 고르게"는 가운데가 아니라 보이는 빈틈을 나눕니다.
 - **내용 바꾸기**: 픽셀 레이어와 고급 개체의 기능 `replace-contents`가 사진 파일을 물어 그 자리에 넣습니다.
 - **시험**: `linked-copy`·`repeat`·`symbol-sprayer`·`patterns`·`together`.spec.ts, `reuse.{mobile,tablet}.spec.ts`; 빠르기는 `bench/reuse.spec.ts`.
 
