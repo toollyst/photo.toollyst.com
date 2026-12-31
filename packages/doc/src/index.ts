@@ -837,7 +837,6 @@ export {
 } from './layers/arrange';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './layers/blend';
 export {
-  type BlendPace,
   EVEN,
   PACED,
   type Pace,
