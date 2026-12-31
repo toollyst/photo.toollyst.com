@@ -185,6 +185,7 @@ export {
   findAgain,
   findArea,
   findFlow,
+  findGround,
   findRowAgain,
   findSeen,
   finishMask,

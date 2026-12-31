@@ -1289,6 +1289,11 @@ const CAPABILITIES: {
     names: ['"fit_background"'],
   },
   {
+    what: 'a picture as tall as it is for real where it stands, by the photo’s horizon',
+    tool: 'real_size',
+    names: ['meters', 'horizon', 'camera'],
+  },
+  {
     what: 'replace the sky with another photo’s, as layers',
     tool: 'replace_sky',
     names: [

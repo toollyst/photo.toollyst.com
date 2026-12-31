@@ -344,6 +344,12 @@ export const editorShell: Messages = {
   'A model finds the sky. It downloads once, {size}. The photo stays on this device.':
     '하늘을 찾는 모델을 한 번 받습니다 · {size} · 사진은 기기를 떠나지 않습니다',
   'Ready to find the sky': '하늘을 찾을 준비가 됐습니다',
+  'Finding the horizon…': '지평선을 찾는 중…',
+  'A model finds the ground. It downloads once, {size}. The photo stays on this device.':
+    '모델이 땅을 찾습니다. 한 번만 내려받고({size}), 사진은 기기를 떠나지 않습니다.',
+  'Ready to find the horizon': '지평선을 찾을 준비가 됐습니다',
+  'No ground was found': '땅을 찾지 못했습니다',
+  'Drag the horizon to where it is.': '지평선을 있는 자리로 끌어 옮기세요.',
   'No sky was found': '하늘을 찾지 못했습니다',
   'Press it with Color, or draw round it.':
     '색 도구로 누르거나 둘레를 그리세요.',

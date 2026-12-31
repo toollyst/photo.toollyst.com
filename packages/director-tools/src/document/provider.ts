@@ -34,6 +34,7 @@ import { photoTools } from './photos';
 import { placeTools } from './place';
 import { placesFor } from './places';
 import { readTools } from './read';
+import { realSizeTools } from './real-size';
 import { recentTools } from './recent';
 import { retouchTools } from './retouch';
 import { sharedLibraryTools } from './shared-library';
@@ -79,6 +80,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...photoTextTools(deps),
         ...bodyTools(deps),
         ...skyTools(deps),
+        ...realSizeTools(deps),
         ...areaTools(deps),
         ...photoTools(deps),
         ...mergeTools(deps),

@@ -5,7 +5,7 @@ import type { DocumentLayout } from '../document';
 /*
  * What a layout holds in the canvas's pixels (guides, where the rulers'
  * zero is, the slices' boxes, the counts, the
- * color samples, the perspective grid, the bleed),
+ * color samples, the perspective grid, the horizon, the bleed),
  * gone where the picture under it went: the canvas grew, was cropped,
  * turned, mirrored or scaled. The grid's spacing is a measure of its own and
  * stays; so does what was recorded.
@@ -35,6 +35,7 @@ const PLACED = [
   'counts',
   'samples',
   'perspective',
+  'ground',
   'bleed',
   'scale',
 ] as const satisfies readonly (keyof DocumentLayout)[];
@@ -56,6 +57,7 @@ export function mapLayout(
     counts,
     samples,
     perspective,
+    ground,
     bleed,
     scale,
   } = layout;
@@ -67,8 +69,18 @@ export function mapLayout(
   const move = <P extends XY>(point: P): P => ({ ...point, ...through(point) });
   // One length for both ways: the ratio, or its middle when let go.
   const longer = Math.sqrt(Math.abs(a * d - b * c));
+  const { ground: _old, ...rest } = layout;
   return {
-    ...layout,
+    ...rest,
+    // A picture on its side, or upside down, has no ground under it.
+    ...(ground && d > Math.abs(b)
+      ? {
+          ground: {
+            ...ground,
+            horizon: through({ x: from.width / 2, y: ground.horizon }).y,
+          },
+        }
+      : {}),
     ...(guides?.length
       ? {
           // Level or upright still, whichever it is nearer: by its middle.

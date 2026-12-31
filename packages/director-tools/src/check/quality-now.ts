@@ -1,6 +1,7 @@
 import type { PhotoDocument } from '@photo/doc';
 import { sameData } from '@photo/engine';
 
+import { laidPictures } from './laid-on';
 import {
   changedIn,
   closerAt,
@@ -37,18 +38,23 @@ export async function qualityNow(
     parts?: PixelPart[],
   ) => Promise<PhotoPixels>,
 ): Promise<Quality> {
-  const [after, was] = await Promise.all(
-    [document, before].map((each) => look(each, QUALITY_SIDE)),
-  );
+  const pictures = laidPictures(document, before);
+  const [after, own, put] = await Promise.all([
+    look(document, QUALITY_SIDE),
+    look(before, QUALITY_SIDE),
+    pictures && look(pictures, QUALITY_SIDE),
+  ]);
   // A design on a blank canvas has no photo to keep.
-  if (blankCanvas(was)) return NO_QUALITY;
+  if (blankCanvas(own)) return NO_QUALITY;
+  // A picture put on it was as it is without what fits it there.
+  const was = put ?? own;
   const mended = mendedOf(document);
   if (!mended) return qualityOf(after, was);
   const drawn = async (each: PhotoDocument) =>
     sameData(each, document)
       ? after
       : sameData(each, before)
-        ? was
+        ? own
         : look(each, QUALITY_SIDE);
   const [whole, bare] = await Promise.all(
     [mended.with, mended.without].map(drawn),

@@ -60,6 +60,7 @@ import {
   type PhotoStack,
   type PrintSettings,
   peopleIn,
+  placedBounds,
   placedItems,
   playAction,
   printPages,
@@ -296,15 +297,20 @@ export function seenIn(ask: AreaAsk): AreaAnswer {
 
 /**
  * The box (0–1) a selection covers, as the window would measure it: the
- * boxes and ellipses it adds, not inverted; any other, all of the picture.
+ * boxes, ellipses and layers (their boxes) it adds, not inverted; any other,
+ * all of the picture.
  */
-function areaBoxOf(job: AreaJob): Rect | null {
-  const boxes = job.parts.map((part) =>
-    part.op === 'add' &&
-    (part.shape.kind === 'rect' || part.shape.kind === 'ellipse')
-      ? part.shape.rect
-      : null,
-  );
+function areaBoxOf(job: AreaJob, photo?: PhotoDocument): Rect | null {
+  const boxes = job.parts.map(({ op, shape }) => {
+    if (op !== 'add') return null;
+    if (shape.kind === 'rect' || shape.kind === 'ellipse') return shape.rect;
+    return shape.kind === 'layer' && photo
+      ? placedBounds(
+          photo,
+          shape.jobs.map(({ id }) => id),
+        )
+      : null;
+  });
   if (job.invert || !boxes.length || boxes.some((box) => !box)) {
     return { x: 0, y: 0, width: 1, height: 1 };
   }
@@ -1476,7 +1482,10 @@ export function createMemoryWindow(
         // What a selection of plain boxes covers; others as all of it.
         async areaBounds(job) {
           window.areas.push({ photoId, job });
-          return areaBoxOf(job);
+          return areaBoxOf(
+            job,
+            window.drafts.get(photoId) ?? window.committed.get(photoId),
+          );
         },
         async keepTip() {
           window.kept += 1;

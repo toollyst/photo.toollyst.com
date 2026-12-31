@@ -74,6 +74,7 @@ export {
   useFinding,
   withThing,
 } from './model/find';
+export { findGround } from './model/ground';
 export { selectionHolds } from './model/holds';
 export { startKeepingPictures } from './model/keep-pictures';
 export {

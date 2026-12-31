@@ -26,6 +26,7 @@ it('all a layout has is read back as it was kept', () => {
     ppi: 300,
     bleed: 9,
     perspective,
+    ground: { horizon: 180, camera: 1.5 },
     color: { intent: 'absolute', blackPoint: false },
     zero: { x: 5, y: 6 },
     counts: [

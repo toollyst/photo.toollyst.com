@@ -155,6 +155,7 @@ import {
   putTextOnPath,
   type RawSettings,
   type Recolor,
+  realSizeFlow,
   releaseCompoundPath,
   releaseFromPath,
   releaseLivePaint,
@@ -310,6 +311,7 @@ import {
   eraseSelected,
   featherSelection,
   fillSelection,
+  findGround,
   focusByHand,
   invertByHand,
   loadSelection,
@@ -819,6 +821,8 @@ export type FeatureInputs = {
   'release-compound-path': undefined;
   rasterize: undefined;
   'fit-background': undefined;
+  /** As tall (meters) as this; null finds the ground alone. */
+  'real-size': number | null;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
   /**
@@ -1614,6 +1618,19 @@ const RUNNERS: Runners = {
     const id = layer && fitLayerOf(photo, layer.groupId ?? layer.id);
     if (!id) throw new FeatureNeeds(msg('Select a picture first.'));
     return edit(photo.id, (now) => fitToBackground(now, id));
+  },
+  'real-size': async ({ photo, targets }, meters) => {
+    const layer = targets.layer;
+    const id = layer && fitLayerOf(photo, layer.groupId ?? layer.id);
+    if (!id) throw new FeatureNeeds(msg('Select a picture first.'));
+    if (meters === null) return findGround(photo.id, id);
+    const flow = await realSizeFlow(
+      photo,
+      id,
+      { meters },
+      photoPorts(photo.id),
+    );
+    return commitFlow(photo.id, flow);
   },
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),

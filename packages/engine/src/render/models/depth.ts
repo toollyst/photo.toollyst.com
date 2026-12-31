@@ -1,6 +1,6 @@
 import type { RenderContext } from '../../layers/define';
 import { DEPTH_ANYTHING_V2_SMALL } from '../../models/catalog';
-import { type DepthMap, normalizeDepth } from '../../selection/depth';
+import { type DepthMap, scaledDepth } from '../../selection/depth';
 import { type Asker, answered } from './answering';
 import { rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';
@@ -68,7 +68,7 @@ async function depthMap(
   return {
     width: dims[dims.length - 1],
     height: dims[dims.length - 2],
-    data: normalizeDepth(data),
+    ...scaledDepth(data),
   };
 }
 
@@ -78,11 +78,11 @@ const maps = rememberedOf<DepthMap>('depth');
 const MAPS = planesKept<DepthMap>({
   to: ({ data, ...size }) => ({ about: size, planes: { data } }),
   from({ about, planes: { data } }) {
-    const { width, height } = about as DepthMap;
+    const { width, height, endless } = about as DepthMap;
     if (!(data instanceof Float32Array) || data.length !== width * height) {
       throw new Error('not a depth');
     }
-    return { width, height, data };
+    return { width, height, data, endless };
   },
 });
 

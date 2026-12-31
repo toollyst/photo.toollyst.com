@@ -396,5 +396,7 @@ export const history: Messages = {
   'Take off mockup': '목업 떼어 내기',
   'Remove the sky': '하늘 빼기',
   'Fit to the background': '배경에 맞추기',
+  'Real size': '실제 크기',
+  'Horizon line': '지평선',
   'Not fitted': '배경에 맞추기 끄기',
 };

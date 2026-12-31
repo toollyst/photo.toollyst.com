@@ -1,11 +1,12 @@
 import { clearPng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
 
-import { call, openImage, start } from '../engine/agent';
+import { call, keepModels, openImage, start } from '../engine/agent';
+import { keptFinders, standInFoundModels } from '../files/found-models';
 import { expect, pixelPng, settle, type TestFile, ui } from '../fixtures';
 import { steps } from '../screens/add-sheet';
 import { openValues, pickStep } from '../screens/column';
-import type { Rgb } from './sky';
+import { landscape, type Rgb } from './sky';
 
 /*
  * A figure cut out of another photo, clean, sharp and cool, put in a room
@@ -125,6 +126,43 @@ export async function openRoom(page: Page, of: Room = ROOMS[0], path?: string) {
     photoId: null,
     toolId: 'layer:image',
     values: { photos: [figure], placement: { ...STANDS, rotation: 0 } },
+    layerId: null,
+  });
+  await pickStep(page, added.stepId as string);
+  await expect(ui(page).stage).toBeVisible();
+  await settle(page);
+  return {
+    photoId,
+    stepId: added.stepId as string,
+    layerId: added.layerId as string,
+  };
+}
+
+/** The figure on a field: its box, 0–1, as its picture is shaped; its head at 0.367 and its feet at 0.837 of it down. */
+const ON_FIELD = { x: 0.4, y: 0.35, width: 0.2222, height: 0.5 };
+
+/**
+ * Opens a field with the figure put on it, its picture selected, and the
+ * model that tells how far things are stood in: the ground ends at
+ * `horizon` (null: a wall is all there is). `hasModel` false: not here yet.
+ */
+export async function openField(
+  page: Page,
+  {
+    horizon = 0.4,
+    hasModel = true,
+    path,
+  }: { horizon?: number | null; hasModel?: boolean; path?: string } = {},
+) {
+  await standInFoundModels(page, { horizon });
+  if (hasModel) await keepModels(page, keptFinders(['depth']));
+  await start(page, path);
+  const figure = await openImage(page, FIGURE);
+  const photoId = await openImage(page, landscape());
+  const added = await call(page, 'add_layer', {
+    photoId: null,
+    toolId: 'layer:image',
+    values: { photos: [figure], placement: { ...ON_FIELD, rotation: 0 } },
     layerId: null,
   });
   await pickStep(page, added.stepId as string);

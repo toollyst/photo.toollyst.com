@@ -1257,6 +1257,7 @@ export {
   seenOver,
 } from './selection/edging/seen-at';
 export { EDGE_PAINTS, type EdgePaint } from './selection/edging/views';
+export { horizonOf } from './selection/horizon';
 export { thinLine } from './selection/line';
 export { type FindWay, Magnet } from './selection/magnet';
 export {

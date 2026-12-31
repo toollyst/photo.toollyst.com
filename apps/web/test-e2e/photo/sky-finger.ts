@@ -13,7 +13,7 @@ import {
 import { expectFingerSized } from '../polish';
 import { steps } from '../screens/add-sheet';
 import { openValues } from '../screens/column';
-import { fitPart, fitsOn, openRoom } from './cut-out';
+import { fitPart, fitsOn, openField, openRoom } from './cut-out';
 import { NIGHT, openSkies, SUNSET, skyPart } from './sky';
 
 const WORDS = {
@@ -24,6 +24,9 @@ const WORDS = {
     fit: 'All at once',
     shadow: 'Shadow on the ground',
     end: 'Where the shadow ends',
+    measure: 'Measure',
+    height: 'Height in meters',
+    line: /^Horizon line:/,
   },
   '/ko': {
     all: '모든 기능',
@@ -32,6 +35,9 @@ const WORDS = {
     fit: '한 번에',
     shadow: '바닥의 그림자',
     end: '그림자의 끝',
+    measure: '재기',
+    height: '키(미터)',
+    line: /^지평선:/,
   },
 } as const;
 
@@ -106,6 +112,40 @@ export function skiesByFinger() {
       await expect(
         ui(page).editor.getByRole('button', { name: words.end }),
       ).toBeAttached();
+    });
+
+    test(`its height for real is set by a finger, its horizon dragged, light and dark: ${path}`, async ({
+      page,
+    }) => {
+      await openField(page, { path });
+      const part = (await fitPart(page)).locator('[data-real-size]');
+      const measure = part.getByRole('button', { name: words.measure });
+      await expectFingerSized({ measure });
+      await measure.tap();
+      const height = part.getByLabel(words.height, { exact: true });
+      await expect(height).toHaveValue(/^1\.[67]/);
+      await reads(page);
+      await height.fill('2.5');
+      await height.press('Enter');
+      await expect(height).toHaveValue('2.5');
+
+      // The photo is clear of the sheet, its horizon under a finger.
+      const line = ui(page).editor.getByRole('button', { name: words.line });
+      const box = await line.boundingBox();
+      if (!box) throw new Error('no handle');
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      const down = () =>
+        page
+          .locator('[data-horizon]')
+          .evaluate((it) => Number.parseFloat((it as HTMLElement).style.top));
+      const was = await down();
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.mouse.move(at.x, at.y - 30, { steps: 5 });
+      await page.mouse.up();
+      expect(await down()).toBeLessThan(was - 3);
+      await expect(height).not.toHaveValue('2.5');
     });
   }
 }

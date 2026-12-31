@@ -8,7 +8,9 @@ import type { Page } from '@playwright/test';
  *
  * - the subject is what is red;
  * - the sky is the top half, or (`skies`) all that isn't green;
- * - depth is nearer down the picture (its bottom the nearest);
+ * - depth is nearer down the picture (its bottom the nearest), or
+ *   (`horizon`) from there down as a level ground is, endless over it;
+ *   null: a wall, all of it as far;
  * - a thing, asked for in a box, is what isn't white in it (in a box over
  *   nothing, the ellipse in the box). Asked for at a point, a white or
  *   empty place is nothing; else its part is the pixels of that color
@@ -31,7 +33,11 @@ export type FoundModel =
   | 'decoder'
   | 'erase';
 
-const runtime = (hold: Partial<Record<FoundModel, number>>, skies: boolean) => `
+const runtime = (
+  hold: Partial<Record<FoundModel, number>>,
+  skies: boolean,
+  horizon: number | null,
+) => `
 export const env = { wasm: {} };
 export class Tensor {
   constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
@@ -64,7 +70,7 @@ const sky = (feeds) => {
 const depth = ({ pixel_values }) => {
   const [, , h, w] = pixel_values.dims;
   const data = new Float32Array(w * h);
-  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) / h;
+  for (let i = 0; i < data.length; i++) data[i] = ${horizon === null ? 1 : `Math.max(0, Math.floor(i / w) / h - ${horizon})`};
   return { predicted_depth: { data, dims: [1, h, w] } };
 };
 const erase = ({ image, mask }) => {
@@ -232,11 +238,14 @@ export async function standInFoundModels(
     hold = {},
     fail = [],
     skies = false,
+    horizon = 0,
   }: {
     hold?: Partial<Record<FoundModel, number>>;
     fail?: readonly FoundModel[];
     /** The sky is what isn't green, wherever it is. */
     skies?: boolean;
+    /** Where the ground ends, 0–1 down the picture. */
+    horizon?: number | null;
   } = {},
 ) {
   const none = () => ({
@@ -269,7 +278,7 @@ export async function standInFoundModels(
       route.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: runtime(hold, skies),
+        body: runtime(hold, skies, horizon),
       }),
   );
   return {

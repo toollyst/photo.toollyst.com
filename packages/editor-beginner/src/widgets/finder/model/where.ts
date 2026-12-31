@@ -154,6 +154,7 @@ export const WHERE: Record<Own, Where> = {
   'live-mask': { tool: 'mask' },
   clip: { beside: '[data-only-below]' },
   'fit-background': { beside: '[data-fit]', one: true },
+  'real-size': { beside: '[data-real-size]', one: true },
   'release-clip': { beside: '[data-only-below]' },
   'opacity-mask': { beside: '[data-only-below]' },
 

@@ -288,6 +288,12 @@ export type DocumentLayout = {
    */
   perspective?: PerspectiveGrid & { visible: boolean };
   /**
+   * The ground of the picture, for how large what is put on it is for real
+   * (`ground.ts`): where its horizon is, in the canvas's pixels from the
+   * top, and how high over the ground the camera was, in meters.
+   */
+  ground?: { horizon: number; camera: number };
+  /**
    * Color management: the press the picture is separated and proofed for,
    * the rendering intent and black point compensation, and how the proof
    * shows it (Photoshop's Color Settings, Proof Setup and Proof Colors).

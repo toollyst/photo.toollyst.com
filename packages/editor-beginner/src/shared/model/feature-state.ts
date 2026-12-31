@@ -53,6 +53,7 @@ export const FEATURE_STATE = {
   rasterize: 'on',
   // With the values of a picture on the photo.
   'fit-background': 'button',
+  'real-size': 'button',
   'transform-again': 'on',
   'make-with-top-object': 'on',
   'make-live-paint': 'on',

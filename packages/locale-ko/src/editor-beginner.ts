@@ -2637,4 +2637,20 @@ export const editorBeginner: Messages = {
   'Light round the edge': '가장자리의 빛',
   'Shadow on the ground': '바닥의 그림자',
   'Where the shadow ends': '그림자의 끝',
+  'Real size': '실제 크기',
+  'How tall the picture is where it stands, by the ground it is on: put its feet there first. Set its height and it is sized to it.':
+    '그림이 선 자리에서 땅을 기준으로 몇 미터인지 보여 줍니다. 먼저 발을 땅에 두세요. 키를 적으면 그 크기가 됩니다.',
+  Measure: '재기',
+  'Height {{tall}}': '키',
+  'Height in meters': '키(미터)',
+  'Back to {height} m': '{height} m로',
+  'It stands above the horizon. Put its feet on the ground, or drag the horizon higher.':
+    '지평선보다 위에 있습니다. 발을 땅에 두거나 지평선을 위로 끌어 옮기세요.',
+  'Camera height': '카메라 높이',
+  'Camera height in meters': '카메라 높이(미터)',
+  'Find the horizon again': '지평선 다시 찾기',
+  'Put it by hand': '손으로 정하기',
+  'Horizon line': '지평선',
+  'how tall, meters, horizon, perspective scale, person':
+    '키, 미터, 지평선, 원근에 맞는 크기, 사람 크기',
 };

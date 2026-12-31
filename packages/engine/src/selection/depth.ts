@@ -8,7 +8,17 @@ import { applyHomography, type Homography } from '../core/place/placement';
 import type { Size } from '../core/types';
 
 /** Depth 0–100 on a `width` × `height` grid over the picture. */
-export type DepthMap = { width: number; height: number; data: Float32Array };
+export type DepthMap = {
+  width: number;
+  height: number;
+  data: Float32Array;
+  /**
+   * Where what is endlessly far would be on that scale: 100 under an open
+   * sky, past it in a room, whose farthest wall is 100. None in a map kept
+   * before this was.
+   */
+  endless?: number;
+};
 
 /** The share of the picture at each end left out when the scale is set, so a few odd pixels don't stretch it. */
 const ENDS = 0.01;
@@ -17,20 +27,26 @@ const ENDS = 0.01;
  * A depth model's relative disparity (larger is nearer, any scale) as
  * depth 0–100 of this picture: 0 its nearest, 100 its farthest.
  */
-export function normalizeDepth(disparity: Float32Array): Float32Array {
+export const normalizeDepth = (disparity: Float32Array): Float32Array =>
+  scaledDepth(disparity).data;
+
+/** The same, and where what is endlessly far (no disparity) is on it. */
+export function scaledDepth(
+  disparity: Float32Array,
+): Pick<DepthMap, 'data' | 'endless'> {
   const count = disparity.length;
-  const out = new Float32Array(count);
-  if (!count) return out;
+  const data = new Float32Array(count);
+  if (!count) return { data };
   const sorted = Float32Array.from(disparity).sort();
   const near = sorted[Math.min(count - 1, Math.floor((1 - ENDS) * count))];
   const far = sorted[Math.floor(ENDS * count)];
   const span = near - far;
-  if (!(span > 1e-6)) return out;
+  if (!(span > 1e-6)) return { data };
   for (let i = 0; i < count; i++) {
     const depth = ((near - disparity[i]) / span) * 100;
-    out[i] = depth < 0 ? 0 : depth > 100 ? 100 : depth;
+    data[i] = depth < 0 ? 0 : depth > 100 ? 100 : depth;
   }
-  return out;
+  return { data, endless: Math.max(100, (near / span) * 100) };
 }
 
 /** A depth of the photo read between its cells, at `x`, `y` of them; its edge goes on past it. */
@@ -81,7 +97,7 @@ export function depthOn(
           : depthAt(map, u * map.width - 0.5, v * map.height - 0.5);
     }
   }
-  return { ...size, data };
+  return { ...map, ...size, data };
 }
 
 const smoothstep = (t: number) => {

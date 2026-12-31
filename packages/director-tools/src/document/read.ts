@@ -238,6 +238,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'merge-down': 'layer',
   rasterize: 'layer',
   'fit-background': 'layer',
+  'real-size': 'real_size',
   clip: 'clip',
   'opacity-mask': 'clip',
   frame: 'layer',

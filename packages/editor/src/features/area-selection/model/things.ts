@@ -19,6 +19,8 @@ export type Thing =
   | 'depth'
   /** What a blur by depth goes by: the same model, for another thing. */
   | 'blur-depth'
+  /** The horizon of the ground a picture is put on: the same model again. */
+  | 'ground'
   /** The photo's own layer that keeps its subject alone: the same model, and the same way to it. */
   | 'cut-out'
   /** What is selected, filled from round it: nothing is looked for, but its model is asked for the same way. */
@@ -119,6 +121,15 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to blur by depth'),
     none: msg('Nothing of the photo is there'),
   },
+  ground: {
+    finding: msg('Finding the horizon…'),
+    model: msg(
+      'A model finds the ground. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find the horizon'),
+    none: msg('No ground was found'),
+    instead: msg('Drag the horizon to where it is.'),
+  },
   erase: {
     finding: msg('Erasing what is selected…'),
     model: msg(
@@ -207,6 +218,7 @@ const KIND: Record<
   object: 'object',
   depth: 'depth',
   'blur-depth': 'depth',
+  ground: 'depth',
 };
 
 const ITEMS = {

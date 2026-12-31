@@ -249,6 +249,7 @@ export function layoutOf(kept: unknown): DocumentLayout {
       : {}),
     ...measuredOf(kept.scale, kept.records),
     ...perspectiveOf(kept.perspective),
+    ...groundIn(kept.ground),
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
     ...samplesKept(kept.samples),
@@ -502,6 +503,15 @@ function colorOf(kept: unknown): Pick<DocumentLayout, 'color'> {
   const color = colorSettingsOf(kept);
   return color ? { color } : {};
 }
+
+/** Where the ground was, when it reads. */
+const groundIn = (kept: unknown): Pick<DocumentLayout, 'ground'> =>
+  isObject(kept) &&
+  finite(kept.horizon) &&
+  finite(kept.camera) &&
+  kept.camera > 0
+    ? { ground: { horizon: kept.horizon, camera: kept.camera } }
+    : {};
 
 /** A perspective grid as kept, when it reads. */
 function perspectiveOf(kept: unknown): Pick<DocumentLayout, 'perspective'> {

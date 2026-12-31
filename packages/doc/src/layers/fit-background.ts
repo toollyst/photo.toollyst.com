@@ -1,6 +1,7 @@
-import { getLayerSpec, layerKindOf } from '@photo/engine';
+import { type AreaJob, getLayerSpec, layerKindOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { areaJob } from '../area/area';
 import type { PhotoDocument, Step } from '../document';
 import { type Edit, toolStep } from '../edit';
 import { skyOf } from '../photo/sky-in';
@@ -8,6 +9,7 @@ import {
   BOARD_TOOL,
   boardOf,
   groupChain,
+  groupSteps,
   inGroup,
   isStepLocked,
 } from '../read';
@@ -82,6 +84,27 @@ export const fitsOf = (
       return kind ? [[kind, step]] : [];
     }),
   );
+
+/** The photo without what fits a layer to its background: what is drawn on it, and where. */
+const unfitted = (photo: PhotoDocument, layerId: string): PhotoDocument => {
+  const fits = new Set(Object.values(fitsOf(photo, layerId)));
+  return { ...photo, steps: photo.steps.filter((step) => !fits.has(step)) };
+};
+
+/** The steps that say what is drawn on a layer, and where. */
+export const drawnOn = (photo: PhotoDocument, layerId: string): Step[] =>
+  groupSteps(unfitted(photo, layerId), layerId);
+
+/** All that is drawn on a layer, as an area, for the box round it (`areaBounds`): not the shadow it is given. */
+export const drawnJob = (
+  photo: PhotoDocument,
+  layerId: string,
+): AreaJob | null =>
+  areaJob(unfitted(photo, layerId), {
+    parts: [{ op: 'add', shape: { kind: 'layer', id: layerId } }],
+    feather: 0,
+    invert: false,
+  });
 
 const isLayerHeld = (photo: Steps, layerId: string) =>
   photo.steps.some(

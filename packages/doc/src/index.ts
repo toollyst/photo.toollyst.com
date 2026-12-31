@@ -885,6 +885,8 @@ export {
   readElement,
 } from './layers/elements';
 export {
+  drawnJob,
+  drawnOn,
   FIT_KINDS,
   type FitKind,
   fitLayerOf,
@@ -1447,6 +1449,20 @@ export {
   reshapeFace,
   SKIN_SETTINGS,
 } from './photo/face';
+export {
+  CAMERA_RANGE,
+  cameraBy,
+  EYE_LEVEL,
+  type Ground,
+  groundFlow,
+  groundOf,
+  metersOf,
+  realSizeFlow,
+  type Stands,
+  setGround,
+  sizeTo,
+  TALL_RANGE,
+} from './photo/ground';
 export {
   type LensBy,
   levelByLens,

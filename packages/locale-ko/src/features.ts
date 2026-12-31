@@ -570,6 +570,9 @@ export const features: Messages = {
   'Each color the design uses changed into another wherever it is, or every hue turned and all of them made more or less vivid and light.':
     '디자인에 쓰인 색을 하나씩 다른 색으로 바꾸면 그 색이 있는 곳이 모두 바뀝니다. 모든 색의 색상, 채도, 명도를 함께 옮길 수도 있습니다.',
   'Fit to the background': '배경에 맞추기',
+  'Real size': '실제 크기',
+  'How tall a picture put on the photo stands on its ground, in meters, and as tall as it is said to be: by the photo’s horizon, found or put by hand.':
+    '사진에 올린 그림이 땅에 서면 몇 미터인지 보고, 적은 키대로 크기를 맞춥니다. 사진의 지평선은 찾아 주거나 손으로 정합니다.',
   'Makes a picture put on the photo belong there: its colors, light and grain as what is behind it, and that light round its edge; its focus and a shadow on the ground too, when asked.':
     '올린 그림을 그 자리에 있던 것처럼 만듭니다. 색과 빛, 그레인을 뒤의 사진에 맞추고 뒤의 빛이 가장자리에 번지게 합니다. 원하면 초점도 맞추고 바닥에 그림자도 드리웁니다.',
 };

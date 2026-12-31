@@ -9,6 +9,7 @@ import { selectedLayer } from '../../../shared/model/layer-values';
 import { LayerRow } from '../../../shared/ui/layer-row';
 import { SwitchLine } from '../../../shared/ui/switch-line';
 import { FIT_FIELDS, FIT_NAMES, fitAll, turnFit } from '../model/fit';
+import { RealSize } from './real-size';
 
 /**
  * With the values of a picture put on the photo: what makes it belong
@@ -70,6 +71,7 @@ export function FitPart({ photo, id }: { photo: Photo; id: string }) {
           </div>
         );
       })}
+      <RealSize photo={photo} layerId={layerId} />
     </section>
   );
 }

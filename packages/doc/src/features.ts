@@ -2034,6 +2034,17 @@ const EDITS: readonly Feature[] = [
       !!layer && fitLayerOf(photo, layer.groupId ?? layer.id) !== null,
   },
   {
+    id: 'real-size',
+    name: 'Real size',
+    description:
+      'How tall a picture put on the photo stands on its ground, in meters, and as tall as it is said to be: by the photo’s horizon, found or put by hand.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer && fitLayerOf(photo, layer.groupId ?? layer.id) !== null,
+  },
+  {
     id: 'sky-replacement',
     name: 'Sky replacement',
     description:
