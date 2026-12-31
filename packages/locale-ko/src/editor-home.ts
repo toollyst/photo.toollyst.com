@@ -439,4 +439,70 @@ export const editorHome: Messages = {
   'Keep what is said here…': '적은 것 저장…',
   'Delete a preset': '사전 설정 지우기',
   'They differ': '서로 다름',
+  // 지도(N-10)
+  'Map {{world}}': '지도',
+  'Within {km} km of {place}': '{place}에서 {km} km 안',
+  'Has one': '있음',
+  'No place': '장소 없음',
+  'Change it on the map': '지도에서 고치기',
+  '1 photo is placed': '사진 1장에 장소를 적었습니다',
+  '{count} photos are placed': '사진 {count}장에 장소를 적었습니다',
+  'It has no points with a time on them.': '시각이 적힌 점이 없습니다.',
+  'Place by a track': '이동 기록으로 장소 적기',
+  '{count} tracks': '이동 기록 {count}개',
+  'The camera’s clock': '카메라의 시계',
+  'What this clock is': '카메라의 시계란',
+  'A track keeps world time, a camera the time it was set to. The dots move as you change it.':
+    '이동 기록은 세계 표준시로, 카메라는 맞춰 둔 시각으로 적습니다. 바꾸면 점이 따라 움직입니다.',
+  'The camera’s time zone': '카메라의 시간대',
+  'Minutes the camera was fast': '카메라가 빠른 분',
+  min: '분',
+  'Those with a place too': '장소가 있는 사진도',
+  '{count} of {total} photos were taken on it.':
+    '{total}장 가운데 {count}장을 이 길에서 찍었습니다.',
+  '{count} don’t say when they were taken.':
+    '{count}장은 찍은 때를 알 수 없습니다.',
+  'Place them': '장소 적기',
+  'It is among the collections. Photos taken there come to it.':
+    '모음에 있습니다. 거기서 찍은 사진이 저절로 들어옵니다.',
+  'Change the place': '장소 고치기',
+  'Keep this place': '이 장소 저장',
+  'What it is called': '장소의 이름',
+  'How far round it goes': '둘레의 크기',
+  'Move the map until the ring is where you want it.':
+    '원이 원하는 곳에 오도록 지도를 움직이세요.',
+  'The streets don’t come now. Everything else works.':
+    '지금은 길을 받을 수 없습니다. 나머지는 그대로 됩니다.',
+  'Press the map where they were taken.': '찍은 곳을 지도에서 누르세요.',
+  'Place 1 photo': '사진 1장 놓기',
+  'Place {count} photos': '사진 {count}장 놓기',
+  'Arrows move it, plus and minus go nearer and further, 0 shows every photo, Enter takes the photos in the middle.':
+    '방향키로 움직이고, 더하기와 빼기로 확대·축소하고, 0으로 모든 사진을 보고, Enter로 가운데의 사진을 고릅니다.',
+  'Photos listed': '보이는 사진',
+  'On the map': '지도 안',
+  'Every photo here has a place.': '모든 사진에 장소가 있습니다.',
+  'No photo was taken here. Pull one onto the map, or move the map.':
+    '여기서 찍은 사진이 없습니다. 사진을 지도로 끌어 놓거나 지도를 움직이세요.',
+  Streets: '길과 동네',
+  'Streets and names come over the network from OpenFreeMap. It can tell which part of the world the map shows, so about where your photos were taken, and your internet address.':
+    '길과 이름은 OpenFreeMap에서 네트워크로 받습니다. 그곳은 지도에 보이는 곳, 곧 사진을 찍은 곳 근처와 인터넷 주소를 알 수 있습니다.',
+  'Your photos and what you say of them stay on this device. You can turn the streets off here at any time.':
+    '사진과 사진에 적은 것은 이 기기에만 있습니다. 여기서 언제든 다시 끌 수 있습니다.',
+  'Turn on the streets': '길과 동네 켜기',
+  'Place by a track (GPX)…': '이동 기록으로 장소 적기(GPX)…',
+  'Keep this place…': '이 장소 저장…',
+  Nearer: '가까이',
+  Further: '멀리',
+  'Show every photo': '모든 사진 보기',
+  'Show on the map': '지도에서 보기',
+  '{count} of {total} have one': '{total}장 가운데 {count}장에 있음',
+  'Where they were taken': '찍은 곳',
+  'Kept with what you say of the photos. Their files stay as they are.':
+    '사진에 적은 것과 함께 둡니다. 원본 파일은 그대로입니다.',
+  'Latitude and longitude, or a map’s link': '위도와 경도, 또는 지도의 링크',
+  'That says no place. A short link doesn’t have it in itself: open it, and copy the long one.':
+    '장소를 알 수 없습니다. 짧은 링크에는 장소가 없으니, 열어서 긴 주소를 복사하세요.',
+  'Latitude and longitude, or a link copied from a map.':
+    '위도와 경도를 적거나 지도에서 복사한 링크를 붙여 넣으세요.',
+  'Places kept': '저장한 장소',
 };

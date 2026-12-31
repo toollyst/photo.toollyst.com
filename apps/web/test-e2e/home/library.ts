@@ -8,10 +8,14 @@ import { expect, type Page } from '@playwright/test';
 /** The shapes its photos take in turn, over a height of 373. */
 const SHAPES = [560, 249, 497, 373, 560];
 
-/** Puts `count` works on the device; load the page again to see them. */
-export async function keepLibrary(page: Page, count: number) {
+/** Puts `count` works on the device, and more of what the files of some say; load the page again to see them. */
+export async function keepLibrary(
+  page: Page,
+  count: number,
+  files: Record<number, Record<string, unknown>> = {},
+) {
   await page.evaluate(
-    async ({ count, shapes }) => {
+    async ({ count, shapes, files }) => {
       const root = await navigator.storage.getDirectory();
       const works = await root.getDirectoryHandle('works', { create: true });
       const picture = async (width: number, hue: number) => {
@@ -93,6 +97,7 @@ export async function keepLibrary(page: Page, count: number) {
                 i % 3
               ],
               taken: taken.slice(0, 19),
+              ...files[i],
             },
           }),
         );
@@ -103,7 +108,7 @@ export async function keepLibrary(page: Page, count: number) {
         );
       }
     },
-    { count, shapes: SHAPES },
+    { count, shapes: SHAPES, files },
   );
 }
 
@@ -131,9 +136,13 @@ export const libraryOf = (page: Page) => {
 };
 
 /** Home with `count` photos kept, scrolled to them. */
-export async function withLibrary(page: Page, count: number) {
+export async function withLibrary(
+  page: Page,
+  count: number,
+  files: Record<number, Record<string, unknown>> = {},
+) {
   await page.goto('/');
-  await keepLibrary(page, count);
+  await keepLibrary(page, count, files);
   await page.reload();
   const library = libraryOf(page);
   await expect(library.cells.first()).toBeVisible();

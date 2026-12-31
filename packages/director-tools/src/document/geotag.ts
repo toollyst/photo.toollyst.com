@@ -3,7 +3,7 @@
 // files). Not an edit of a photo: done at once.
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
-import { geotagItems, readTrack } from '@photo/doc';
+import { geotagItems, readTrack, trackClock } from '@photo/doc';
 import { z } from 'zod';
 
 import type { Library, PlaceSharing, RecentWorks } from './deps';
@@ -31,7 +31,7 @@ export function geotagTools(
             .max(840)
             .nullable()
             .describe(
-              'How far the camera’s clock was ahead of UTC (Korea: 540); null for 0.',
+              'How far the camera’s clock was ahead of UTC (Korea: 540); null finds it: what the files say, else the clock where the track was.',
             ),
           workIds: z
             .array(z.string().min(1))
@@ -55,11 +55,13 @@ export function geotagTools(
         const items = (await deps.recentWorks(context))
           .map(itemOf)
           .filter((item) => !workIds || workIds.includes(item.id));
-        const placed = geotagItems(items, track, offsetMinutes ?? 0, !!replace);
+        const clock = offsetMinutes ?? trackClock(items, track);
+        const placed = geotagItems(items, track, clock, !!replace);
         for (const [id, location] of placed) {
           await deps.setInfo(context, [id], { location });
         }
         return jsonResult({
+          offsetMinutes: clock,
           placed: [...placed].map(([workId, at]) => ({ workId, ...at })),
           ...(placed.size
             ? {}

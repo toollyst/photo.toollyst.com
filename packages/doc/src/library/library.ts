@@ -6,6 +6,10 @@
 // with each work (never in the person's file); the agent's tools filter with
 // the same functions.
 
+import { distanceKm, type GeoPoint } from './distance';
+
+export { distanceKm, type GeoPoint };
+
 /** The color labels, in Lightroom's order. */
 export const COLOR_LABELS = [
   'red',
@@ -55,9 +59,6 @@ export type PhotoInfo = {
    */
   taken?: string;
 };
-
-/** A place on Earth, in degrees: north and east are positive. */
-export type GeoPoint = { latitude: number; longitude: number };
 
 /** A place as kept: in range, to about 10 cm; null when it is none. */
 export function readGeoPoint(raw: unknown): GeoPoint | null {
@@ -111,6 +112,8 @@ export type FileMetadata = {
   aperture?: number;
   /** When it was taken, as the camera wrote it: "2026-09-29T18:35:12". */
   taken?: string;
+  /** How far the clock that says so was ahead of UTC, in minutes, where the file says (Korea: 540). */
+  zone?: number;
   /** Where, in degrees: north and east are positive. */
   gps?: GeoPoint;
   title?: string;
@@ -256,21 +259,6 @@ export const placeOf = (
   info: PhotoInfo,
   file: FileMetadata | null,
 ): GeoPoint | null => info.location ?? file?.gps ?? null;
-
-const EARTH_KM = 6371.0088;
-
-/** The distance between two places along the Earth, in km (haversine). */
-export function distanceKm(a: GeoPoint, b: GeoPoint): number {
-  const rad = Math.PI / 180;
-  const dLat = (b.latitude - a.latitude) * rad;
-  const dLon = (b.longitude - a.longitude) * rad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.latitude * rad) *
-      Math.cos(b.latitude * rad) *
-      Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 // Finding photos.
 

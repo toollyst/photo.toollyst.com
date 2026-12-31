@@ -3,11 +3,12 @@
 import {
   type ColorLabel,
   type Flag,
+  type GeoPoint,
   type LibraryFacet,
   type LibraryFacets,
   monthTaken,
 } from '@photo/doc';
-import { cn, useLocale, useT } from '@photo/editor';
+import { cn, useCollectionsStore, useLocale, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import {
   ToggleGroup,
@@ -16,6 +17,7 @@ import {
 import { CheckIcon, FlagIcon, FlagOffIcon, StarIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
+import { keptPlace } from '../../../shared/lib/kept-place';
 import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
 import { askName, keepSmart } from '../model/collections';
 import {
@@ -50,7 +52,7 @@ function Choices({
   onChoose,
   wordOf = (value) => value,
 }: {
-  facets: readonly LibraryFacet[];
+  facets: readonly (Omit<LibraryFacet, 'count'> & { count?: number })[];
   chosen: readonly string[];
   onChoose: (value: string) => void;
   wordOf?: (value: string) => string;
@@ -83,6 +85,9 @@ function Choices({
   );
 }
 
+const nearKey = ({ latitude, longitude, km }: GeoPoint & { km: number }) =>
+  `${latitude} ${longitude} ${km}`;
+
 /** "September 2026", in the reader's language. */
 const monthWord = (month: string, locale: string) =>
   new Intl.DateTimeFormat(locale, {
@@ -104,6 +109,25 @@ export function FilterPanel({ facets }: { facets: LibraryFacets }) {
   const month = facets.months.find(
     ({ value }) => monthTaken(value).takenFrom === filter.takenFrom,
   )?.value;
+  const { near } = filter;
+  const collections = useCollectionsStore((s) => s.collections);
+  // The places kept, by name; one asked for some other way, by where it is.
+  const places = new Map(
+    (collections ?? []).flatMap((collection) => {
+      const place = keptPlace(collection);
+      return place ? [[nearKey(place), { name: collection.name, place }]] : [];
+    }),
+  );
+  if (near && !places.has(nearKey(near))) {
+    const { latitude, longitude, km } = near;
+    places.set(nearKey(near), {
+      name: t('Within {km} km of {place}', {
+        km: Number(km.toPrecision(2)),
+        place: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
+      }),
+      place: near,
+    });
+  }
   const marks: { value: Flag | 'none'; word: string; icon?: ReactNode }[] = [
     { value: 'pick', word: t('Picks'), icon: <FlagIcon /> },
     { value: 'none', word: t('No flag') },
@@ -213,6 +237,39 @@ export function FilterPanel({ facets }: { facets: LibraryFacets }) {
           />
         </Rule>
       ) : null}
+      <Rule name={t('Place')}>
+        <ToggleGroup
+          value={
+            filter.located === undefined ? [] : [filter.located ? 'yes' : 'no']
+          }
+          onValueChange={([value]) =>
+            filterLibrary({ located: value ? value === 'yes' : undefined })
+          }
+          className="gap-1"
+        >
+          <ToggleGroupItem value="yes" className={TILE}>
+            {t('Has one')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="no" className={TILE}>
+            {t('No place')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {places.size ? (
+          <Choices
+            facets={[...places.keys()].map((value) => ({ value }))}
+            chosen={near ? [nearKey(near)] : []}
+            onChoose={(value) =>
+              filterLibrary({
+                near:
+                  near && value === nearKey(near)
+                    ? undefined
+                    : places.get(value)?.place,
+              })
+            }
+            wordOf={(value) => places.get(value)?.name ?? value}
+          />
+        ) : null}
+      </Rule>
       {facets.cameras.length ? (
         <Rule name={t('Camera')}>
           <Choices

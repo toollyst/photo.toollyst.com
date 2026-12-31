@@ -31,6 +31,8 @@ import {
   FolderIcon,
   ImagesIcon,
   type LucideIcon,
+  MapIcon,
+  MapPinIcon,
   PlusIcon,
   ScanFaceIcon,
   SparklesIcon,
@@ -46,7 +48,9 @@ import {
   useState,
 } from 'react';
 
+import { keptPlace } from '../../../shared/lib/kept-place';
 import { narrowed } from '../../../shared/lib/narrow';
+import { savePlace } from '../../../shared/model/map';
 import { askName, dropCollection } from '../model/collections';
 import { askKeyword, changeKeyword, dropKeyword } from '../model/keywords';
 import {
@@ -61,6 +65,7 @@ const NAME = 22;
 
 type Row =
   | { kind: 'all'; count: number }
+  | { kind: 'map' }
   | { kind: 'head'; of: 'collections' | 'people' | 'keywords' }
   | { kind: 'collection'; collection: Collection; count: number }
   | { kind: 'person'; name: string; count: number }
@@ -78,7 +83,8 @@ const placeOf = (row: Row): LibraryPlace | null => {
     case 'keyword':
       return { kind: 'keyword', name: row.row.name };
     case 'faces':
-      return { kind: 'faces' };
+    case 'map':
+      return { kind: row.kind };
     default:
       return null;
   }
@@ -126,12 +132,23 @@ function RowMenu({ name, children }: { name: string; children: ReactNode }) {
 
 function CollectionMenu({ collection }: { collection: Collection }) {
   const t = useT();
+  const near = keptPlace(collection);
   return (
     <RowMenu name={collection.name}>
       <DropdownMenuItem onClick={() => askName({ rename: collection })}>
         {t('Rename…')}
       </DropdownMenuItem>
-      {isSmart(collection) ? (
+      {near ? (
+        <DropdownMenuItem
+          onClick={() => {
+            const { id, name } = collection;
+            goToPlace({ kind: 'map' });
+            savePlace({ id, name, km: near.km }, near);
+          }}
+        >
+          {t('Change it on the map')}
+        </DropdownMenuItem>
+      ) : isSmart(collection) ? (
         <DropdownMenuItem
           onClick={() => editSmart(collection.id, collection.smart)}
         >
@@ -175,6 +192,7 @@ function KeywordMenu({ row }: { row: KeywordRow }) {
 
 const ICONS: Partial<Record<Row['kind'], LucideIcon>> = {
   all: ImagesIcon,
+  map: MapIcon,
   person: UserIcon,
   faces: ScanFaceIcon,
 };
@@ -223,6 +241,7 @@ export function LibrarySide({
   );
   const rows: Row[] = [
     { kind: 'all', count: works.length },
+    { kind: 'map' },
     { kind: 'head', of: 'collections' },
     ...counted,
     { kind: 'head', of: 'people' },
@@ -324,22 +343,26 @@ export function LibrarySide({
     const name =
       row.kind === 'all'
         ? t('All photos')
-        : row.kind === 'faces'
-          ? t('Name the faces')
-          : row.kind === 'collection'
-            ? row.collection.name
-            : row.kind === 'person'
-              ? row.name
-              : row.row.name;
+        : row.kind === 'map'
+          ? t('Map', undefined, 'world')
+          : row.kind === 'faces'
+            ? t('Name the faces')
+            : row.kind === 'collection'
+              ? row.collection.name
+              : row.kind === 'person'
+                ? row.name
+                : row.row.name;
     const depth = row.kind === 'keyword' ? Math.min(row.row.depth, 6) : 0;
     const Icon =
       row.kind === 'collection'
-        ? isSmart(row.collection)
-          ? SparklesIcon
-          : FolderIcon
+        ? keptPlace(row.collection)
+          ? MapPinIcon
+          : isSmart(row.collection)
+            ? SparklesIcon
+            : FolderIcon
         : (ICONS[row.kind] ?? TagIcon);
     const count =
-      row.kind === 'faces'
+      row.kind === 'faces' || row.kind === 'map'
         ? null
         : row.kind === 'keyword'
           ? row.row.count

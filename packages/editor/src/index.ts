@@ -438,6 +438,7 @@ export {
   type CanvasBackground,
   canvasProblem,
   handlePressFiles,
+  handleTrackFiles,
   isPdfFile,
   isPhotoFile,
   isPsdFile,
@@ -638,6 +639,7 @@ export {
 } from './pages/studio';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
+export { cdnConfig } from './shared/config/cdn';
 export {
   msg,
   rich,

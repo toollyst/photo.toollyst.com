@@ -29,11 +29,12 @@ import { NumberInput } from '@photo/ui-fields';
 import { type ReactNode, useState } from 'react';
 
 import { noticeName } from '../../../shared/lib/narrow';
+import { changedWords, sayEach } from '../../../shared/model/say';
 import { takenText } from '../lib/facts';
 import { askInfo, useInfoAsk } from '../model/asks';
-import { changedWords, sayEach } from '../model/say';
+import { PlaceForm } from './place-form';
 
-/** What the info panel asks: when photos were taken, and what to call a preset. */
+/** What the info panel asks: when and where photos were taken, and what to call a preset. */
 export function InfoDialogs() {
   const ask = useInfoAsk((s) => s.ask);
   // What was asked stays as the dialog goes away.
@@ -49,6 +50,8 @@ export function InfoDialogs() {
       <DialogContent className="font-studio">
         {!last ? null : 'taken' in last ? (
           <Taken ids={last.taken} />
+        ) : 'place' in last ? (
+          <PlaceForm key={last.place.join()} ids={last.place} />
         ) : (
           <PresetName change={last.preset} />
         )}

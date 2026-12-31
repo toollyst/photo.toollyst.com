@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { CONNECT_PATHS, CSP, SCRIPT_PACKAGES } from '../electron/csp';
+import { CONNECT_PATHS, CSP, SCRIPT_PACKAGES, STREETS } from '../electron/csp';
 import { expect, test } from './fixtures';
 
 /*
@@ -67,6 +67,10 @@ test('every CDN address the editor and engine use is in the policy, and no more'
       (path) => !addresses.some((url) => under(url, [path])),
     ),
   ).toEqual([]);
+  // The streets of Home's map come from one host, and are data alone.
+  expect(CSP.split('; ').filter((rule) => rule.includes(STREETS))).toEqual([
+    expect.stringMatching(/^connect-src /),
+  ]);
   const connect = /connect-src ([^;]*)/.exec(CSP)?.[1].split(' ') ?? [];
   expect(connect).not.toContain(CDN);
   expect(connect).toEqual(

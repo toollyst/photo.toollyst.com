@@ -60,6 +60,15 @@ function dateOf(text?: string): string | undefined {
   return `${y}-${mo}-${d}T${h}:${mi}:${s}`;
 }
 
+/** "+09:00" → 540; undefined when it says none. */
+function zoneOf(text?: string): number | undefined {
+  const match = text?.match(/^([+-])(\d\d):(\d\d)$/);
+  if (!match) return undefined;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  if (minutes > 14 * 60) return undefined;
+  return match[1] === '-' ? 0 - minutes : minutes;
+}
+
 function degreesOf(
   tiff: Tiff,
   entry: Entry | undefined,
@@ -120,6 +129,9 @@ export function readExif(bytes: Uint8Array, as?: 'exif' | 'gps'): FileMetadata {
     string(exif, 0x9003) ?? string(ifd0, 0x9003) ?? string(ifd0, 0x0132),
   );
   if (taken) meta.taken = taken;
+  // The clock when it was taken, else the clock when the file was written.
+  const zone = zoneOf(string(exif, 0x9011)) ?? zoneOf(string(exif, 0x9010));
+  if (taken && zone !== undefined) meta.zone = zone;
   const latitude = degreesOf(tiff, gps.get(2), string(gps, 1));
   const longitude = degreesOf(tiff, gps.get(4), string(gps, 3));
   if (latitude !== undefined && longitude !== undefined) {

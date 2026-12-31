@@ -2,7 +2,7 @@ import type { InfoChange, LibraryItem } from '@photo/doc';
 import { changeEachInfo, translate, useWorksStore } from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
 
-import { kept } from '../../../shared/model/marks';
+import { kept } from './marks';
 
 /*
  * What is said of photos from the info panel: kept as it is said. What

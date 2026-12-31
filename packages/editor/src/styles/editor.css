@@ -47,6 +47,12 @@
   --faint: oklch(0.54 0 0);
   --deep: var(--background);
   --dot: oklch(0 0 0 / 8%);
+  /* Home's map with no streets: the sea, the land, the globe's lines and what is written on it. */
+  --map-sea: oklch(0.955 0.012 235);
+  --map-land: oklch(0.885 0.012 140);
+  --map-line: oklch(0 0 0 / 9%);
+  --map-word: oklch(0.42 0.02 250);
+  --map-rim: oklch(1 0 0);
   --glass: oklch(1 0 0 / 90%);
   --mark-1: oklch(0.55 0.2 285);
   --mark-2: oklch(0.6 0.12 230);
@@ -162,6 +168,11 @@
   --deep: #08080b;
   /* The editor's dot grid. */
   --dot: rgb(255 255 255 / 7%);
+  --map-sea: #101018;
+  --map-land: #2a2935;
+  --map-line: rgb(255 255 255 / 7%);
+  --map-word: #b3b1c4;
+  --map-rim: #edecf3;
   /* The AI's mark: four dots ("Start with AI", "Made with AI"). */
   --mark-1: #9c8cff;
   --mark-2: #7cc8f2;
@@ -549,6 +560,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-camera-focus: var(--camera-focus);
+  --color-map-sea: var(--map-sea);
+  --color-map-word: var(--map-word);
   --color-checker: var(--checker);
   --color-histogram-red: var(--histogram-red);
   --color-histogram-green: var(--histogram-green);

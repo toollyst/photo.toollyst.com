@@ -344,7 +344,7 @@ export {
   type Unit,
 } from './core/graph/units';
 export { hashString, sameData, stableStringify } from './core/hash';
-export { importCode } from './core/import-code';
+export { importCode, workerCode } from './core/import-code';
 export {
   type InstanceOverride,
   normalizeInstanceOverrides,

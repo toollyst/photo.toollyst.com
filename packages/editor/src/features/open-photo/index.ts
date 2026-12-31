@@ -24,6 +24,7 @@ export {
   handleManyPhotos,
   handlePressFiles,
   handleSwatchFiles,
+  handleTrackFiles,
   isPhotoFile,
   openBeside,
   openPhotoFiles,

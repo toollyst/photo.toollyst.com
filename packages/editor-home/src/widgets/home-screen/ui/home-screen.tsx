@@ -1,5 +1,6 @@
 'use client';
 
+import type { GeoPoint } from '@photo/doc';
 import {
   cn,
   FeedbackButton,
@@ -23,17 +24,29 @@ import {
 import { ImportButton } from '../../../features/import-photos';
 import { goToPlace, Library, openPicked } from '../../../features/library';
 import { PhotoLook } from '../../../features/look';
+import { MapEmpty, MapScreen } from '../../../features/map';
 import { People } from '../../../features/people';
 import { InfoPanel } from '../../../features/photo-info';
 import { useLook } from '../../../shared/model/look';
+import { showPlaces, useMap } from '../../../shared/model/map';
 import { KEY_LABEL } from './home-boot';
 import { HomeStyle } from './home-style';
 
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
 let left: number | null = null;
 
+/** The map, with these places on it, whatever was in front. */
+function showOnMap(places: GeoPoint[]) {
+  useLook.setState({ set: null });
+  useMap.setState({ list: 'here' });
+  goToPlace({ kind: 'map' });
+  showPlaces(places);
+}
+
 /** What is said of photos: beside them, and beside one looked at large. */
-const infoOf = (ids: readonly string[]) => <InfoPanel ids={ids} />;
+const infoOf = (ids: readonly string[]) => (
+  <InfoPanel ids={ids} onMap={showOnMap} />
+);
 
 /** The photos someone is in. */
 const showPerson = (name: string) => goToPlace({ kind: 'person', name });
@@ -173,6 +186,9 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             onStarted={() => setStartAt(undefined)}
             info={infoOf}
             faces={<People onPerson={showPerson} />}
+            map={({ list, ...on }) => (
+              <MapScreen {...on}>{list ?? <MapEmpty />}</MapScreen>
+            )}
           >
             <ImportButton />
           </Library>

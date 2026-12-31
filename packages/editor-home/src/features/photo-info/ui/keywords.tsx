@@ -9,9 +9,8 @@ import {
 import { cn, useKeywordListStore, useT, type Work } from '@photo/editor';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { useMemo } from 'react';
-
+import { changedWords, say } from '../../../shared/model/say';
 import { SuggestInput } from '../../../shared/ui/suggest-input';
-import { changedWords, say } from '../model/say';
 
 /** As many as are worth choosing among. */
 const LIKE = 6;

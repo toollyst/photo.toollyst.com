@@ -1,14 +1,17 @@
 'use client';
 
-import { PickAgainDialog } from '@photo/editor';
+import { goHome, handleTrackFiles, PickAgainDialog } from '@photo/editor';
+import { useEffect } from 'react';
 
 import { ImportDialog } from '../../../features/import-photos';
 import {
+  goToPlace,
   KeywordDialog,
   NameDialog,
   StackDialog,
 } from '../../../features/library';
 import { SearchDialog } from '../../../features/look';
+import { showTrack } from '../../../features/map';
 import { NewCanvasDialog } from '../../../features/new-canvas';
 import { InfoDialogs } from '../../../features/photo-info';
 
@@ -20,6 +23,16 @@ import { InfoDialogs } from '../../../features/photo-info';
  * photos, what a collection or a keyword is called, and when photos were taken.
  */
 export function HomeDialogs() {
+  // A tracklog dropped or opened, wherever: the map shows it.
+  useEffect(
+    () =>
+      handleTrackFiles(async (files) => {
+        if (!(await showTrack(files))) return;
+        goToPlace({ kind: 'map' });
+        goHome();
+      }),
+    [],
+  );
   return (
     <>
       <NewCanvasDialog />

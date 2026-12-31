@@ -23,6 +23,7 @@ export const SCRIPT_PACKAGES = [
   'onnxruntime-web@1.30.0',
   'opentype.js@2.0.0',
   'hunspell-wasm@0.3.0',
+  'maplibre-gl@6.23.1',
 ].map((name) => `${CDN}/npm/${name}/`);
 
 /**
@@ -70,6 +71,9 @@ export const CONNECT_PATHS = [
   `${CDN}/gh/toollyst/`,
 ];
 
+/** The streets of Home's map: asked for only once the person turns them on. */
+export const STREETS = 'https://tiles.openfreemap.org';
+
 /**
  * What the window may load: its own build, and the public CDNs the editor
  * loads heavy code from (AGENTS.md: fonts, decoders, models).
@@ -87,7 +91,7 @@ export const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   `img-src 'self' data: blob: ${CDN}`,
   "media-src 'self' data: blob:",
-  `connect-src 'self' data: blob: ${[...SCRIPT_PACKAGES, ...CONNECT_PATHS].join(' ')} https://storage.googleapis.com/mediapipe-models/ https://huggingface.co https://*.huggingface.co https://*.hf.co https://fonts.googleapis.com https://fonts.gstatic.com`,
+  `connect-src 'self' data: blob: ${[...SCRIPT_PACKAGES, ...CONNECT_PATHS].join(' ')} https://storage.googleapis.com/mediapipe-models/ https://huggingface.co https://*.huggingface.co https://*.hf.co https://fonts.googleapis.com https://fonts.gstatic.com ${STREETS}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

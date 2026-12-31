@@ -1024,8 +1024,12 @@ export {
 // finding photos and collections; snapshots; syncing chosen settings.
 export { type FileFocus, type FocusPlace, focusNow } from './library/focus';
 export {
+  CLOCKS,
   geotagItems,
   readTrack,
+  TRACK_GAP,
+  type TrackPoint,
+  trackClock,
   trackPlace,
 } from './library/geotag';
 export {
@@ -1101,6 +1105,26 @@ export {
   sortItems,
   startsDown,
 } from './library/library-view';
+export {
+  fromMap,
+  isOnMap,
+  kmPerPixel,
+  leastZoom,
+  type MapSize,
+  type MapView,
+  mapOf,
+  mapRound,
+  onMap,
+  placesUnder,
+  pullMap,
+  ringOnMap,
+  scaleLength,
+  settleView,
+  worldOf,
+  worldWidth,
+  zoomMap,
+} from './library/map';
+export { readPlace } from './library/place-text';
 export {
   followLibrary,
   freeName,

@@ -50,6 +50,29 @@ export const cdnConfig = {
     wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/wasm',
   },
   /**
+   * MapLibre GL (BSD-3-Clause), which draws the streets of Home's map: its
+   * ES module (about 1 MB) and its worker (0.5 MB), once the person turns
+   * the streets on.
+   */
+  maplibre: {
+    module:
+      'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs',
+    worker:
+      'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl-worker.mjs',
+    /** The worker runs from its text, so it is checked against this first. */
+    workerSha256:
+      'e3fcb6ebf12f6192267019387b9d430c84303a78102e8270340f5366099dbd57',
+  },
+  /**
+   * OpenFreeMap (free, no key, for commercial use too; its data is
+   * OpenStreetMap's): the look of the streets, which names where their
+   * tiles, letters and signs come from, all on its own host.
+   */
+  streets: {
+    light: 'https://tiles.openfreemap.org/styles/liberty',
+    dark: 'https://tiles.openfreemap.org/styles/fiord',
+  },
+  /**
    * Our own images, from the public
    * toollyst/assets repository through jsDelivr. Bump the tag to publish new
    * files. A host may serve them from elsewhere (`Host.assets`: the assets

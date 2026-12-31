@@ -10,6 +10,7 @@ import {
   readFilter,
   readInfo,
   readTrack,
+  trackClock,
   trackPlace,
 } from '../../src';
 
@@ -107,5 +108,74 @@ describe('a tracklog', () => {
       ['walk', { latitude: 37.6, longitude: 127.1 }],
     ]);
     expect(geotagItems(items, track, 540, true).has('placed')).toBe(true);
+  });
+});
+
+describe('the camera’s clock', () => {
+  /** A track of some hours from a time, going slowly north. */
+  const along = (
+    latitude: number,
+    longitude: number,
+    from: string,
+    hours = 4,
+  ) =>
+    Array.from({ length: hours * 12 + 1 }, (_, i) => ({
+      latitude: latitude + i / 1000,
+      longitude,
+      at: Date.parse(from) + i * 300_000,
+    }));
+  const taken = (...times: string[]) =>
+    times.map((time, i) => item(`p${i}`, { file: { taken: time } }));
+
+  it('goes by where the track was, that day', () => {
+    // Seoul, 10:00 to 14:00 there.
+    const seoul = along(37.5, 127, '2026-09-29T01:00:00Z');
+    expect(
+      trackClock(taken('2026-09-29T11:00:00', '2026-09-29T13:30:00'), seoul),
+    ).toBe(540);
+    // New York in summer and in winter.
+    const june = along(40.7, -74, '2026-06-10T14:00:00Z');
+    expect(trackClock(taken('2026-06-10T12:00:00'), june)).toBe(-240);
+    const january = along(40.7, -74, '2026-01-10T14:00:00Z');
+    expect(trackClock(taken('2026-01-10T11:00:00'), january)).toBe(-300);
+    // Nepal's quarter hour.
+    const kathmandu = along(27.7, 85.3, '2026-10-02T03:00:00Z');
+    expect(trackClock(taken('2026-10-02T10:00:00'), kathmandu)).toBe(345);
+  });
+
+  it('is the one left as it was at home, where that puts them on the track', () => {
+    // Paris, the camera still in Seoul: 9 hours ahead, seven more than there.
+    const paris = along(48.85, 2.35, '2026-07-01T08:00:00Z');
+    const items = taken('2026-07-01T17:30:00', '2026-07-01T20:40:00');
+    expect(trackClock(items, paris, 540)).toBe(540);
+    // Not known where home is: whichever puts them there, nearest to the place's.
+    expect(geotagItems(items, paris, trackClock(items, paris)).size).toBe(2);
+  });
+
+  it('is what the files say, before any guess', () => {
+    const paris = along(48.85, 2.35, '2026-07-01T08:00:00Z');
+    const items = [
+      item('a', { file: { taken: '2026-07-01T11:00:00', zone: 60 } }),
+      ...taken('2026-07-01T11:30:00'),
+      // Another trip's, nowhere near the track.
+      item('b', { file: { taken: '2020-07-01T11:00:00', zone: 540 } }),
+      item('c', { file: { taken: '2020-07-02T11:00:00', zone: 540 } }),
+    ];
+    expect(trackClock(items, paris)).toBe(60);
+  });
+
+  it('with no photo of that time, is the place’s', () => {
+    const seoul = along(37.5, 127, '2026-09-29T01:00:00Z');
+    expect(trackClock(taken('2020-01-01T00:00:00'), seoul)).toBe(540);
+    expect(trackClock([], [])).toBe(0);
+  });
+
+  it('leaves photos whose file has a place', () => {
+    const seoul = along(37.5, 127, '2026-09-29T01:00:00Z');
+    const items = [
+      item('phone', { file: { taken: '2026-09-29T11:00:00', gps: BUSAN } }),
+    ];
+    expect(geotagItems(items, seoul, 540).size).toBe(0);
+    expect(geotagItems(items, seoul, 540, true).size).toBe(1);
   });
 });

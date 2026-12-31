@@ -17,7 +17,8 @@ const withoutPlace = ({ location: _, ...info }: PhotoInfo): PhotoInfo => info;
 
 const fileWithoutPlace = (file: FileMetadata | null) => {
   if (!file) return file;
-  const { gps: _, ...rest } = file;
+  // The clock there says about where, too.
+  const { gps: _, zone: __, ...rest } = file;
   return rest;
 };
 

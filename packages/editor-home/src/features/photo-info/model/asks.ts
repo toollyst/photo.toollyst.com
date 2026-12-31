@@ -5,6 +5,8 @@ import { create } from 'zustand';
 type Ask =
   /** When these were taken. */
   | { taken: readonly string[] }
+  /** Where these were taken. */
+  | { place: readonly string[] }
   /** What to call what is said here, to say it again. */
   | { preset: InfoChange };
 

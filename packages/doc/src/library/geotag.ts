@@ -1,13 +1,15 @@
-import { type GeoPoint, type LibraryItem, takenOf } from './library';
+import type { GeoPoint } from './distance';
+import { type LibraryItem, placeOf, takenOf } from './library';
+import { clockAt } from './zone-places';
 
 /*
  * Lightroom's tracklog (Map › Tracklog › Auto-Tag Photos): a GPX file a
  * phone or GPS logger kept while the camera took photos, read into timed
  * points, and each photo placed where the track was when it was taken (in
  * between two points, on the line between them). A camera's clock says
- * local time with no zone: `offset` says how far ahead of UTC it was.
- * Photos the person placed already, or taken while the track was off, are
- * left as they are. Pure; nothing leaves the device.
+ * local time with no zone: `offset` says how far ahead of UTC it was, and
+ * `trackClock` finds it. Photos that have a place already, or taken while
+ * the track was off, are left as they are. Pure; nothing leaves the device.
  */
 
 /** A point of a track: where, and when (ms since 1970, UTC). */
@@ -88,8 +90,8 @@ const place = ({ latitude, longitude }: GeoPoint): GeoPoint => ({
 
 /**
  * Where each photo was taken by a track: photos with a capture time while
- * the track was on, not placed by the person already (`replace` places
- * those too). `offset` is the camera clock ahead of UTC, in minutes (Korea:
+ * the track was on, with no place yet (`replace` places those with one
+ * too). `offset` is the camera clock ahead of UTC, in minutes (Korea:
  * 540). By photo id.
  */
 export function geotagItems(
@@ -100,11 +102,75 @@ export function geotagItems(
 ): Map<string, GeoPoint> {
   const placed = new Map<string, GeoPoint>();
   for (const item of items) {
-    if (item.info.location && !replace) continue;
+    if (!replace && placeOf(item.info, item.file)) continue;
     const local = takenOf(item.info, item.file);
     if (local === null) continue;
     const found = trackPlace(track, local - offset * 60_000);
     if (found) placed.set(item.id, found);
   }
   return placed;
+}
+
+/** Every clock people go by, ahead of UTC in minutes. */
+export const CLOCKS = [
+  -720, -660, -600, -570, -540, -480, -420, -360, -300, -240, -210, -180, -150,
+  -120, -60, 0, 60, 120, 180, 210, 240, 270, 300, 330, 345, 360, 390, 420, 480,
+  525, 540, 570, 600, 630, 660, 690, 720, 765, 780, 825, 840,
+];
+
+/** How much of the most a likelier clock may place and still be taken. */
+const AS_GOOD = 0.95;
+
+/**
+ * How far ahead of UTC the camera's clock was, for photos taken along a
+ * track, in minutes: what most of their files say, where any does; else
+ * the clock where the track was that day; else the one of `here` (the
+ * device's, a camera left as it is at home); else whichever puts the most
+ * photos on the track. 0 with no track.
+ */
+export function trackClock(
+  items: readonly LibraryItem[],
+  track: readonly TrackPoint[],
+  here?: number,
+): number {
+  if (!track.length) return 0;
+  const taken = items.flatMap(({ info, file }) => {
+    const at = takenOf(info, file);
+    // A time the person set is on no camera's clock.
+    return at === null
+      ? []
+      : [{ at, zone: info.taken ? undefined : file?.zone }];
+  });
+  const placed = (clock: number, times: readonly { at: number }[]) =>
+    times.filter(({ at }) => trackPlace(track, at - clock * 60_000)).length;
+
+  const said = new Map<number, { at: number }[]>();
+  for (const { at, zone } of taken) {
+    if (zone === undefined) continue;
+    const alike = said.get(zone);
+    if (alike) alike.push({ at });
+    else said.set(zone, [{ at }]);
+  }
+  const files = [...said]
+    .map(([clock, times]) => ({ clock, count: placed(clock, times) }))
+    .filter(({ count }) => count)
+    .sort((a, b) => b.count - a.count);
+  if (files.length) return files[0].clock;
+
+  const middle = track[track.length >> 1];
+  const there = clockAt(middle, middle.at);
+  const clocks = new Set([there, ...(here === undefined ? [] : [here])]);
+  const ways = [...clocks, ...CLOCKS.filter((clock) => !clocks.has(clock))].map(
+    (clock) => ({ clock, count: placed(clock, taken) }),
+  );
+  const most = Math.max(...ways.map(({ count }) => count));
+  if (!most) return there;
+  const likely = ways
+    .slice(0, clocks.size)
+    .find(({ count }) => count >= most * AS_GOOD);
+  if (likely) return likely.clock;
+  return ways
+    .filter(({ count }) => count === most)
+    .sort((a, b) => Math.abs(a.clock - there) - Math.abs(b.clock - there))[0]
+    .clock;
 }

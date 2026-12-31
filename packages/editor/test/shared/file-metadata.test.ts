@@ -70,7 +70,9 @@ const crcsOf = (png: Uint8Array) => {
  * Exif and GPS IFDs), the Exif IFD (exposure, aperture, ISO, date, focal
  * length, lens) and GPS (37°30'N, 127°W). Little- or big-endian.
  */
-function tiff(little = true): Uint8Array {
+type Entry = [tag: number, type: number, count: number, value: number];
+
+function tiff(little = true, zone?: string): Uint8Array {
   const bytes = new Uint8Array(512);
   const view = new DataView(bytes.buffer);
   bytes.set(ascii(little ? 'II' : 'MM'), 0);
@@ -90,10 +92,7 @@ function tiff(little = true): Uint8Array {
     }
     return at;
   };
-  const ifd = (
-    at: number,
-    entries: [tag: number, type: number, count: number, value: number][],
-  ) => {
+  const ifd = (at: number, entries: Entry[]) => {
     view.setUint16(at, entries.length, little);
     entries.forEach(([tag, type, count, value], i) => {
       const entry = at + 2 + i * 12;
@@ -118,6 +117,7 @@ function tiff(little = true): Uint8Array {
     [0x829d, 5, 1, put([28, 10], 5)],
     [0x8827, 3, 1, 400],
     [0x9003, 2, 20, put('2026:09:29 18:35:12', 2)],
+    ...(zone ? [[0x9011, 2, 7, put(zone, 2)] as Entry] : []),
     [0x920a, 5, 1, put([230, 10], 5)],
     [0xa434, 2, 19, put('XF23mmF1.4 R LM WR', 2)],
   ]);
@@ -210,6 +210,16 @@ describe('a file’s metadata', () => {
 
   it('reads big-endian EXIF, and a TIFF file as it is', () => {
     expect(readFileMetadata(tiff(false))).toEqual(CAMERA);
+  });
+
+  it('reads how far the camera’s clock was ahead of UTC, where it says', () => {
+    const zoneOf = (zone: string) => readFileMetadata(tiff(true, zone)).zone;
+    expect(zoneOf('+09:00')).toBe(540);
+    expect(zoneOf('-03:30')).toBe(-210);
+    expect(zoneOf('+00:00')).toBe(0);
+    // Some leave it blank, or say what is no clock.
+    expect(zoneOf('   :  ')).toBeUndefined();
+    expect(zoneOf('+99:00')).toBeUndefined();
   });
 
   it('reads an Olympus raw, a TIFF by a mark of its own', () => {

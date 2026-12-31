@@ -7,6 +7,7 @@ import {
   libraryFacets,
   type PhotoFilter,
   peopleIn,
+  placeOf,
   type StackedItem,
   sortItems,
   stackedItems,
@@ -28,6 +29,7 @@ import {
 } from '@photo/editor';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 
+import { isHere, useMap } from '../../../shared/model/map';
 import { type LibraryPlace, rulesOn, useLibrary } from './library';
 
 /** A photo of Home's as the grid shows it. */
@@ -90,6 +92,8 @@ export type ShownLibrary = {
   here: number;
   /** Those the filter finds, in order, a closed stack as one. */
   shown: ShownPhoto[];
+  /** Every one the filter finds: on the map, whatever is listed beside it. */
+  all: Work[];
   /** How many the filter finds, those in closed stacks too. */
   found: number;
   /** What there is to filter by. */
@@ -117,7 +121,8 @@ export function useShownPhotos(): ShownLibrary {
     () => sortItems(those, order, space ?? undefined),
     [those, order, space],
   );
-  const found = useMemo(() => findIn(sorted, filter), [sorted, filter]);
+  const all = useMemo(() => findIn(sorted, filter), [sorted, filter]);
+  const found = useListed(all, place.kind === 'map');
   const shown = useMemo(
     () => stackedItems(found, stacks ?? []),
     [found, stacks],
@@ -128,10 +133,28 @@ export function useShownPhotos(): ShownLibrary {
     told,
     here: those.length,
     shown,
+    all,
     found: found.length,
     facets,
     space,
   };
+}
+
+/** Those listed beside the map: on what it shows, and any picked; or with no place. */
+function useListed(works: Work[], onMap: boolean): Work[] {
+  const list = useMap((s) => s.list);
+  const view = useDeferredValue(useMap((s) => s.rested));
+  const size = useMap((s) => s.size);
+  const picked = useLibrary((s) => (onMap ? s.picked : null));
+  return useMemo(() => {
+    if (!onMap) return works;
+    if (list === 'none') {
+      return works.filter(({ info, file }) => !placeOf(info, file));
+    }
+    return view
+      ? works.filter((work) => isHere(work, view, size) || picked?.has(work.id))
+      : [];
+  }, [works, onMap, list, view, size, picked]);
 }
 
 /** The photos of one thing. */
@@ -142,6 +165,7 @@ function inPlace(
 ): Work[] {
   switch (place.kind) {
     case 'all':
+    case 'map':
       return works;
     case 'faces':
       return [];

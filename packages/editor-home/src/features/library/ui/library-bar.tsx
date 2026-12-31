@@ -292,6 +292,8 @@ export function usePlaceName(): string {
       return t('Recent');
     case 'faces':
       return t('People');
+    case 'map':
+      return t('Map', undefined, 'world');
     case 'collection':
       return collections?.find(({ id }) => id === place.id)?.name ?? '';
     default:
@@ -458,6 +460,7 @@ export function LibraryBar({
   const filtered = useLibrary((s) => rulesOn(s.filter) > 0);
   const isAll = useLibrary((s) => s.place.kind === 'all');
   const isFaces = useLibrary((s) => s.place.kind === 'faces');
+  const isMap = useLibrary((s) => s.place.kind === 'map');
   const edits = useLibrary((s) => s.edits);
   const hasInfo = useLibrary((s) => s.sides.info);
   const name = usePlaceName();
@@ -470,7 +473,7 @@ export function LibraryBar({
         className="m-0 flex items-baseline gap-[7px] text-md font-normal whitespace-nowrap"
       >
         {narrowed(name, isPhone ? 12 : 24)}
-        {isFaces ? null : (
+        {isFaces || isMap ? null : (
           <span className="inline-block min-w-[2ch] font-mono text-2xs text-faint">
             {filtered ? t('{found} of {total}', { found, total }) : total}
           </span>
@@ -512,7 +515,7 @@ export function LibraryBar({
           />
           <Filter facets={facets} />
           <Sort />
-          <Size height={height} />
+          {isMap ? null : <Size height={height} />}
           {/* Under a finger no photo is chosen until one is picked. */}
           <SideButton
             side="info"

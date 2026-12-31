@@ -19,6 +19,8 @@ export type LibraryPlace =
   | { kind: 'collection'; id: string }
   | { kind: 'person'; name: string }
   | { kind: 'keyword'; name: string }
+  /** All of them, on a map. */
+  | { kind: 'map' }
   /** Not photos: the faces found in them, to name. */
   | { kind: 'faces' };
 

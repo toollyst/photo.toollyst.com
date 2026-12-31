@@ -214,6 +214,17 @@ describe('places', () => {
     expect(placed.data.placed).toEqual([
       { workId: 'work-rooftop', latitude: 37.1, longitude: 127.1 },
     ]);
+    // The clock where the track was, when none is said.
+    const guessed = await call('geotag', {
+      gpx,
+      offsetMinutes: null,
+      workIds: ['work-rooftop'],
+      replace: true,
+    });
+    expect(guessed.data).toMatchObject({
+      offsetMinutes: 540,
+      placed: [{ latitude: 37.1, longitude: 127.1 }],
+    });
     const none = await call('set_metadata', {
       ...NONE,
       ids: ['work-rooftop'],

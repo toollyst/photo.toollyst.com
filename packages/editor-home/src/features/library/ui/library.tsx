@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsPhone, useT } from '@photo/editor';
+import { useIsPhone, useT, type Work } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import {
   ContextMenu,
@@ -23,6 +23,7 @@ import {
   useState,
 } from 'react';
 
+import { useMap } from '../../../shared/model/map';
 import { PhotoGrid, type PhotoGridHandle } from '../../../shared/ui/photo-grid';
 import { useLibraryKeys } from '../lib/use-library-keys';
 import { showing } from '../model/actions';
@@ -31,6 +32,7 @@ import {
   clearFilter,
   keepPicked,
   loadLibraryView,
+  pickAll,
   showAll,
   useLibrary,
 } from '../model/library';
@@ -45,6 +47,8 @@ const HEIGHT = 208;
 const PHONE_HEIGHT = 124;
 /** The bar's height, which stays over the photos. */
 const BAR = 48;
+/** What says which photos are listed beside a map. */
+const LISTED = 48;
 
 const keyOf = (photo: ShownPhoto) => photo.id;
 const aspectOf = (photo: ShownPhoto) => photo.width / photo.height;
@@ -60,6 +64,7 @@ export function Library({
   onStarted,
   info,
   faces,
+  map,
   children,
 }: {
   /** Home, which scrolls. */
@@ -70,17 +75,30 @@ export function Library({
   info: (ids: readonly string[]) => ReactNode;
   /** The faces in the photos, in the photos' place while they are named. */
   faces: ReactNode;
+  /** The photos on a map, with those listed beside it. */
+  map: (on: {
+    items: readonly Work[];
+    picked: ReadonlySet<string>;
+    onPick: (ids: readonly string[]) => void;
+    list: ReactNode | null;
+  }) => ReactNode;
   /** What brings photos in, on the bar. */
   children?: ReactNode;
 }) {
   const t = useT();
   const isPhone = useIsPhone();
-  const { works, told, here, shown, found, facets, space } = useShownPhotos();
+  const { works, told, here, shown, all, found, facets, space } =
+    useShownPhotos();
   const place = useLibrary((s) => s.place);
   const name = usePlaceName();
   const own = useLibrary((s) => s.height);
   const at = useLibrary((s) => s.at);
-  const height = own ?? (isPhone ? PHONE_HEIGHT : HEIGHT);
+  const isMap = place.kind === 'map';
+  const asked = own ?? (isPhone ? PHONE_HEIGHT : HEIGHT);
+  // Beside a map there is less room.
+  const height = isMap ? Math.min(asked, PHONE_HEIGHT) : asked;
+  const over = useMap((s) => s.over);
+  const picked = useLibrary((s) => (isMap ? s.picked : null));
   const grid = useRef<PhotoGridHandle | null>(null);
   useLibraryKeys(grid, height);
 
@@ -126,6 +144,49 @@ export function Library({
     [space],
   );
 
+  const photos = (
+    <ContextMenu>
+      <ContextMenuTrigger
+        // A finger that stays picks the photo: the bar has the rest.
+        onTouchStart={(event) => event.preventBaseUIHandler()}
+        onPointerDown={(event) => {
+          byFinger.current = event.pointerType === 'touch';
+        }}
+        onContextMenu={(event) => {
+          const id =
+            event.target instanceof Element
+              ? event.target.closest('[data-photo]')?.getAttribute('data-photo')
+              : null;
+          if (id && !byFinger.current) {
+            setMenuFor(actingOn(id));
+            return;
+          }
+          // Between the photos there is nothing to ask about.
+          event.preventBaseUIHandler();
+          event.preventDefault();
+        }}
+      >
+        <PhotoGrid
+          items={shown}
+          keyOf={keyOf}
+          aspectOf={aspectOf}
+          height={height}
+          scroller={scroller}
+          under={BAR + (isMap ? over + LISTED : 0)}
+          startAt={startAt}
+          onStarted={onStarted}
+          handle={grid}
+          held={at ? showing.ids.indexOf(at) : undefined}
+          label={name}
+        >
+          {cell}
+        </PhotoGrid>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-max">
+        <PhotoMenuItems ids={menuFor} kind="context" />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
   return (
     <>
       {/* Its own colour under the photos that pass, from edge to edge. */}
@@ -149,6 +210,13 @@ export function Library({
       <LibrarySides works={told} info={info}>
         {!works ? null : place.kind === 'faces' ? (
           faces
+        ) : isMap ? (
+          map({
+            items: all,
+            picked: picked ?? new Set(),
+            onPick: pickAll,
+            list: shown.length ? photos : null,
+          })
         ) : !works.length ? (
           <Empty className="border border-dashed border-border">
             <EmptyHeader>
@@ -189,49 +257,7 @@ export function Library({
             </EmptyContent>
           </Empty>
         ) : (
-          <ContextMenu>
-            <ContextMenuTrigger
-              // A finger that stays picks the photo: the bar has the rest.
-              onTouchStart={(event) => event.preventBaseUIHandler()}
-              onPointerDown={(event) => {
-                byFinger.current = event.pointerType === 'touch';
-              }}
-              onContextMenu={(event) => {
-                const id =
-                  event.target instanceof Element
-                    ? event.target
-                        .closest('[data-photo]')
-                        ?.getAttribute('data-photo')
-                    : null;
-                if (id && !byFinger.current) {
-                  setMenuFor(actingOn(id));
-                  return;
-                }
-                // Between the photos there is nothing to ask about.
-                event.preventBaseUIHandler();
-                event.preventDefault();
-              }}
-            >
-              <PhotoGrid
-                items={shown}
-                keyOf={keyOf}
-                aspectOf={aspectOf}
-                height={height}
-                scroller={scroller}
-                under={BAR}
-                startAt={startAt}
-                onStarted={onStarted}
-                handle={grid}
-                held={at ? showing.ids.indexOf(at) : undefined}
-                label={name}
-              >
-                {cell}
-              </PhotoGrid>
-            </ContextMenuTrigger>
-            <ContextMenuContent className="w-max">
-              <PhotoMenuItems ids={menuFor} kind="context" />
-            </ContextMenuContent>
-          </ContextMenu>
+          photos
         )}
       </LibrarySides>
     </>

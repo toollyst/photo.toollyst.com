@@ -76,6 +76,22 @@ export function handlePressFiles(handler: (file: File) => unknown) {
   };
 }
 
+let trackHandler: ((files: File[]) => unknown) | null = null;
+
+/** A tracklog a phone or a GPS logger kept. */
+const isTrackFile = (file: File) => /\.gpx$/i.test(file.name);
+
+/**
+ * What tracklogs (.gpx) opened do, set by Home: its map shows them, to
+ * place photos by. Returns a function that stops handling them.
+ */
+export function handleTrackFiles(handler: (files: File[]) => unknown) {
+  trackHandler = handler;
+  return () => {
+    if (trackHandler === handler) trackHandler = null;
+  };
+}
+
 let libraryHandler: ((files: File[]) => unknown) | null = null;
 
 /**
@@ -352,7 +368,8 @@ export async function openBeside(files: Iterable<File>): Promise<string[]> {
  * canvas with its drawing as layers, a Photoshop file (.psd) as a canvas
  * with its layers, a PDF as a canvas a page with its drawing as layers, a
  * video as a canvas with its clip; a sound goes on the photo shown, on its
- * video timeline, and a font file is held by it for its text. Returns the
+ * video timeline, and a font file is held by it for its text; a tracklog
+ * (.gpx) goes on Home's map. Returns the
  * new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
@@ -362,6 +379,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   if (brushFiles.length) await brushHandler?.(brushFiles);
   const libraries = all.filter(isLibraryFile);
   if (libraries.length) await libraryHandler?.(libraries);
+  const tracks = all.filter(isTrackFile);
+  if (tracks.length) await trackHandler?.(tracks);
   const swatchFiles = all.filter(isSwatchFile);
   const presses = all.filter(isPressFile);
   const projects = all.filter(isProjectFile);
@@ -374,6 +393,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
+      !isTrackFile(file) &&
       !isPressFile(file) &&
       !isLibraryFile(file) &&
       !isBrushFile(file) &&

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type GeoPoint,
   type InfoText,
   placeOf,
   sharedInfo,
@@ -10,10 +11,9 @@ import {
 import { msg, useLocale, useT, useWorksStore, type Work } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { type ReactNode, useMemo } from 'react';
-
+import { changedWords, say } from '../../../shared/model/say';
 import { exposureText, placeText, takenText } from '../lib/facts';
 import { askInfo } from '../model/asks';
-import { changedWords, say } from '../model/say';
 import { Keywords } from './keywords';
 import { PresetsMenu } from './presets-menu';
 import { TextField } from './text-field';
@@ -100,36 +100,62 @@ function Taken({ chosen }: { chosen: readonly Work[] }) {
   );
 }
 
+/** Where they were taken: one place, or how many have one; pressed, it can be said or shown on the map. */
+function Where({
+  chosen,
+  onMap,
+}: {
+  chosen: readonly Work[];
+  /** Shows them on the map. */
+  onMap?: (places: GeoPoint[]) => void;
+}) {
+  const t = useT();
+  const places = chosen.flatMap(({ info, file }) => placeOf(info, file) ?? []);
+  const words = new Set(places.map(placeText));
+  return (
+    <Fact
+      name={t('Place')}
+      action={
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={t('Change the place')}
+          onClick={() => askInfo({ place: chosen.map(({ id }) => id) })}
+          className={ACTION}
+        >
+          {t('Change…')}
+        </Button>
+      }
+    >
+      {!places.length ? (
+        <span className="text-faint">{t('Not known')}</span>
+      ) : (
+        <button
+          type="button"
+          title={t('Show on the map')}
+          disabled={!onMap}
+          onClick={() => onMap?.(places)}
+          className="rounded-sm text-left underline-offset-2 outline-none enabled:hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+        >
+          {words.size === 1 && places.length === chosen.length
+            ? [...words][0]
+            : t('{count} of {total} have one', {
+                count: places.length,
+                total: chosen.length,
+              })}
+        </button>
+      )}
+    </Fact>
+  );
+}
+
 /** What the photo's own file says of it, and how large it is. */
 function Facts({ work }: { work: Work }) {
   const t = useT();
-  const { file, info } = work;
-  const place = placeOf(info, file);
+  const { file } = work;
   const exposure = file && exposureText(file);
   return (
     <>
-      {place ? (
-        <Fact
-          name={t('Place')}
-          action={
-            // Only what the person said comes off; the file's shows again.
-            info.location ? (
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() =>
-                  void say([work.id], { location: null }, changedWords(1))
-                }
-                className={ACTION}
-              >
-                {t('Take off')}
-              </Button>
-            ) : null
-          }
-        >
-          {placeText(place)}
-        </Fact>
-      ) : null}
       {file?.camera ? <Fact name={t('Camera')}>{file.camera}</Fact> : null}
       {file?.lens ? <Fact name={t('Lens')}>{file.lens}</Fact> : null}
       {exposure ? <Fact name={t('Exposure')}>{exposure}</Fact> : null}
@@ -148,7 +174,13 @@ function Facts({ work }: { work: Work }) {
  * keywords, when they were taken, and for one what its file says. Several
  * show what they have alike, and what is said goes on all of them.
  */
-export function InfoPanel({ ids }: { ids: readonly string[] }) {
+export function InfoPanel({
+  ids,
+  onMap,
+}: {
+  ids: readonly string[];
+  onMap?: (places: GeoPoint[]) => void;
+}) {
   const t = useT();
   const works = useWorksStore((s) => s.works) ?? NONE;
   const chosen = useMemo(() => {
@@ -192,6 +224,7 @@ export function InfoPanel({ ids }: { ids: readonly string[] }) {
       <Keywords chosen={chosen} all={works} shared={shared.keywords} />
       <dl className="m-0 grid grid-cols-1 gap-3">
         <Taken chosen={chosen} />
+        <Where chosen={chosen} onMap={onMap} />
         {one ? <Facts work={one} /> : null}
       </dl>
     </div>

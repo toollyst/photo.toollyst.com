@@ -20,9 +20,8 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
-
+import { changedWords, say } from '../../../shared/model/say';
 import { askInfo } from '../model/asks';
-import { changedWords, say } from '../model/say';
 
 /** What the photos say alike, as a preset says it. */
 const changeOf = ({ texts, keywords }: SharedInfo, count: number) =>

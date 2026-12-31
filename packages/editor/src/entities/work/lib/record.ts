@@ -95,6 +95,7 @@ function readFileFacts(value: unknown): FileMetadata | null {
     'iso',
     'shutter',
     'aperture',
+    'zone',
   ] as const) {
     if (isNumber(value[key])) facts[key] = value[key];
   }

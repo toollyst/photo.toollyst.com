@@ -1,4 +1,4 @@
-import { importCode } from '@photo/engine';
+import { importCode, workerCode } from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
 
@@ -41,30 +41,12 @@ export type PdfDocument = {
 
 let library: Promise<PdfJs> | null = null;
 
-const hex = (buffer: ArrayBuffer) =>
-  Array.from(new Uint8Array(buffer), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-
 /**
- * pdf.js's worker, started from its text: a page that is not on the web
- * (the desktop app's) can't start one from the CDN's address, and pdf.js
- * would fall back to parsing on the page, which it can't do here. The text
- * runs as code from a blob: address, which no CSP path pins, so it must be
- * the file whose SHA-256 is `sha256`.
+ * pdf.js's worker, started from its text: where it couldn't, pdf.js would
+ * fall back to parsing on the page, which it can't do here.
  */
-export async function workerOf(url: string, sha256: string): Promise<Worker> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`pdf.js's worker: ${response.status}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== sha256) {
-    throw new Error("pdf.js's worker is not the file it pins (SHA-256).");
-  }
-  const source = URL.createObjectURL(
-    new Blob([bytes], { type: 'text/javascript' }),
-  );
-  return new Worker(source);
-}
+export const workerOf = async (url: string, sha256: string) =>
+  new Worker(await workerCode(url, sha256));
 
 /** pdf.js, loaded from the CDN the first time a PDF is opened; it parses in its own worker. */
 export function loadPdfJs(): Promise<PdfJs> {
