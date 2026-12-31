@@ -157,34 +157,37 @@ test('found again from the photo it was first found in, whatever is laid on it s
   expect((await maskOf(page))?.digest).toBe(without?.digest);
 });
 
-test('its photo made brighter or cleaner under it, it is found again as if it were just selected', async ({
+test('its photo made brighter under it, it stays as it was found, and selected again it is found in what the photo is by then', async ({
   page,
 }) => {
   await open(page, true);
   const { stepId } = await addLayer(page, 'layer:adjust', { exposure: 10 });
-  await disc(page);
+  const exposed = (exposure: number) =>
+    call(page, 'set_values', {
+      photoId: null,
+      stepId,
+      values: { exposure },
+      props: null,
+    });
   const values = { radius: px(24), strokes: [HEAD] };
+  const again = async () => {
+    await refine(page, { clear: true });
+    await refine(page, values);
+    return (await maskOf(page))?.digest;
+  };
+  await disc(page);
   await refine(page, values);
-  const first = await maskOf(page);
-  // Three times as bright: so is its noise.
-  await call(page, 'set_values', {
-    photoId: null,
-    stepId,
-    values: { exposure: 75 },
-    props: null,
-  });
-  const now = await maskOf(page);
-  expect(now?.digest).not.toBe(first?.digest);
-  await refine(page, { clear: true });
-  await refine(page, values);
-  expect((await maskOf(page))?.digest).toBe(now?.digest);
-  await call(page, 'set_values', {
-    photoId: null,
-    stepId,
-    values: { exposure: 10 },
-    props: null,
-  });
-  expect((await maskOf(page))?.digest).toBe(first?.digest);
+  const first = (await maskOf(page))?.digest;
+  // Three times as bright, and so is its noise: what is selected is still that.
+  await exposed(75);
+  expect((await maskOf(page))?.digest).toBe(first);
+  // Found anew, it is found in the brighter photo, the same each time.
+  const bright = await again();
+  expect(bright).not.toBe(first);
+  expect(await again()).toBe(bright);
+  await exposed(10);
+  expect((await maskOf(page))?.digest).toBe(bright);
+  expect(await again()).toBe(first);
 });
 
 test('nothing said, it is what suits how it was selected: the same as saying that', async ({
