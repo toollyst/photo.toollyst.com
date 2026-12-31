@@ -81,9 +81,6 @@ async function noNotice(page: Page) {
 
 /** Opens a photo and its LUTs. */
 async function openLuts(page: Page, name: string) {
-  // Heard from the start: Playwright turns the event on while it is
-  // listened to, and a folder given as it goes off is lost.
-  page.on('filechooser', () => {});
   await openPhotos(page, [solidPhoto(name, 120, 80, GRAY)]);
   const section = column(page).getByRole('region', {
     name: 'LUT',

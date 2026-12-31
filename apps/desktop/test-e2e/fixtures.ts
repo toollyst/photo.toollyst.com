@@ -125,6 +125,10 @@ export const test = base.extend<{
         if (message.type() === 'error') consoleErrors.push(message.text());
       });
       page.on('pageerror', (error) => consoleErrors.push(error.message));
+      // Heard from the start: Playwright turns file pickers over to the test
+      // only while one is listened for, and a click quicker than that opens
+      // the system's own, which stays in front of every later click.
+      page.on('filechooser', () => {});
       await page.waitForLoadState('load');
       return { app, page };
     });
