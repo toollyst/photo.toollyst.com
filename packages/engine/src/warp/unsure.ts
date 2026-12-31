@@ -1,4 +1,5 @@
 import { boxBlur } from '../core/pixels/box-blur';
+import { mapped } from '../core/pixels/mapped';
 import type { Steps } from '../selection/edging/plane';
 import { SQUARE } from '../selection/edging/plane';
 import { distanceToShape } from '../style/alpha';
@@ -241,7 +242,7 @@ export function* unsureOf({
   mostly(wide, all, across, reach);
   if (!wide.includes(1)) return null;
   const far = distanceToShape({
-    data: Uint8ClampedArray.from(wide, (n) => 255 * n),
+    data: mapped(new Uint8ClampedArray(wide.length), wide, (n) => 255 * n),
     width: across,
     height: down,
   });

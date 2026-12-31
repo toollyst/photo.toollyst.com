@@ -1,5 +1,6 @@
 import { type BlendIf, blendIfWeight } from '../core/color/blend-if';
 import { boxBlur } from '../core/pixels/box-blur';
+import { mapped } from '../core/pixels/mapped';
 import { decontaminate, INSIDE } from '../selection/decontaminate';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 
@@ -221,7 +222,9 @@ export function exactBlendIf(
   // In levels as the GPU works them out (in 32 bits): a value from a byte
   // is that byte exactly, so a hard cut falls where the 8-bit one does.
   const levels = (picture: ArrayLike<number>) =>
-    Float64Array.from(picture, (v) => Math.fround(v * 255));
+    mapped(new Float64Array(picture.length), picture, (v) =>
+      Math.fround(v * 255),
+    );
   const own = levels(layer);
   const below = levels(under);
   const out = new Float32Array(layer.length);
@@ -244,7 +247,7 @@ export function exactDecontaminated(
   height: number,
   amount: number,
 ): Float32Array {
-  const levels = Float32Array.from(layer, (v) => v * 255);
+  const levels = mapped(new Float32Array(layer.length), layer, (v) => v * 255);
   const shown = new Float32Array(width * height);
   // A mask from bytes is those bytes exactly. One in floats is cut where
   // its byte would be: under half a level shows nothing, from half a level
@@ -255,5 +258,5 @@ export function exactDecontaminated(
       level < 0.5 ? 0 : level >= INSIDE - 0.5 ? Math.max(level, INSIDE) : level;
   }
   decontaminate(levels, shown, width, height, amount);
-  return Float32Array.from(levels, (v) => v / 255);
+  return mapped(new Float32Array(levels.length), levels, (v) => v / 255);
 }

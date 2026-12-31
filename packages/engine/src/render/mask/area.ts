@@ -16,6 +16,7 @@ import {
   movedFrom,
 } from '../../core/area/area-transform';
 import { pathExtent } from '../../core/path/vector-path';
+import { mapped } from '../../core/pixels/mapped';
 import type { Rect, Size, Stroke } from '../../core/types';
 import { cachedSubjectMask, maskCanvas } from '../../layers/cutout/segment';
 import { subjectAlpha } from '../../layers/cutout/subject-alpha';
@@ -245,7 +246,9 @@ function gridCanvas(
   const data =
     grid.data instanceof Uint8ClampedArray
       ? grid.data
-      : Uint8ClampedArray.from(grid.data, (value) => Math.round(value * 255));
+      : mapped(new Uint8ClampedArray(grid.data.length), grid.data, (value) =>
+          Math.round(value * 255),
+        );
   const [canvas, context] = createCanvas(width, height);
   drawGrid(
     context,

@@ -1,4 +1,5 @@
 import type { PathData } from '../core/path/vector-path';
+import { mapped } from '../core/pixels/mapped';
 import { maskOutline } from '../trace/outline';
 import type { Ink } from './ink';
 import type { Strip } from './strip';
@@ -49,7 +50,9 @@ function widened(
  */
 export function lettersHole(strip: Strip, ink: Ink, plain: boolean): PathData {
   const { width, height, data } = strip;
-  const letters = Uint8Array.from(ink.cover, (each) => (each > 40 ? 255 : 0));
+  const letters = mapped(new Uint8Array(ink.cover.length), ink.cover, (each) =>
+    each > 40 ? 255 : 0,
+  );
   const round = widened(letters, width, height, Math.round(height * ROUND));
   for (let i = 0; i < letters.length; i++) {
     if (!plain || !round[i] || letters[i]) continue;
@@ -108,7 +111,9 @@ function boxSums(
  */
 export function unevenness(strip: Strip, ink: Ink): number {
   const { width, height, data } = strip;
-  const inked = Uint8Array.from(ink.cover, (each) => (each > 127 ? 1 : 0));
+  const inked = mapped(new Uint8Array(ink.cover.length), ink.cover, (each) =>
+    each > 127 ? 1 : 0,
+  );
   let [area, edge] = [0, 0];
   for (let i = 0; i < inked.length; i++) {
     if (!inked[i]) continue;
@@ -117,9 +122,13 @@ export function unevenness(strip: Strip, ink: Ink): number {
       if (!inked[to]) edge += 1;
   }
   const stroke = Math.max(2, Math.round((2 * area) / (edge || 1)));
-  const letters = Uint8Array.from(ink.cover, (each) => (each > 20 ? 1 : 0));
+  const letters = mapped(new Uint8Array(ink.cover.length), ink.cover, (each) =>
+    each > 20 ? 1 : 0,
+  );
   const near = widened(letters, width, height, 3);
-  const free = Float32Array.from(near, (each) => (each ? 0 : 1));
+  const free = mapped(new Float32Array(near.length), near, (each) =>
+    each ? 0 : 1,
+  );
   const [few, many] = [1, stroke].map((reach) =>
     boxSums(free, width, height, reach),
   );

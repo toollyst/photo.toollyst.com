@@ -6,6 +6,7 @@ import {
 } from '../core/color/color-space';
 import type { FreeformPoint } from '../core/paint/freeform-gradient';
 import { boxBlur } from '../core/pixels/box-blur';
+import { mapped } from '../core/pixels/mapped';
 import type { Pixels } from '../retouch/pixels';
 
 /*
@@ -312,7 +313,7 @@ export function colorizeGrids(
     }
     boxBlur(model, side, side, (settings.artifacts / 100) * 6, 2);
   }
-  const light = Float32Array.from(small, lightOf);
+  const light = mapped(new Float32Array(small.length), small, lightOf);
   const focal = focalGrid(settings.points, light, width, height, side);
   const shift = (amount: number, [a, b]: readonly [number, number]) => [
     (amount / 50) * SHIFT * a,

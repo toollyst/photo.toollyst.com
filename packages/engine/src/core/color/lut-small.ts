@@ -1,3 +1,4 @@
+import { mapped } from '../pixels/mapped';
 import { type LutTable, sampleLut } from './lut';
 
 /*
@@ -29,7 +30,7 @@ export function smallLut(table: LutTable): SmallLut {
     return {
       dimensions,
       size: table.size,
-      data: Uint8Array.from(table.data, byteOf),
+      data: mapped(new Uint8Array(table.data.length), table.data, byteOf),
     };
   }
   const size =
@@ -62,7 +63,7 @@ export const tableOfSmallLut = ({
 }: SmallLut): LutTable => ({
   dimensions,
   size,
-  data: Float32Array.from(data, (v) => v / 255),
+  data: mapped(new Float32Array(data.length), data, (v) => v / 255),
   min: [0, 0, 0],
   max: [1, 1, 1],
 });

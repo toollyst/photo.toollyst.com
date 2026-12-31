@@ -4,6 +4,7 @@ import {
   paintStopValues,
 } from '../../core/paint/paint-geometry';
 import { type PatternName, patternTile } from '../../core/paint/pattern';
+import { mapped } from '../../core/pixels/mapped';
 import type {
   GlowStyle,
   GradientStyle,
@@ -233,7 +234,7 @@ export async function styledPicture(
         device,
         tile.width,
         tile.height,
-        Float32Array.from(tile.data, (v) => v / 255),
+        mapped(new Float32Array(tile.data.length), tile.data, (v) => v / 255),
       ),
     );
     const place = patternPlace(
