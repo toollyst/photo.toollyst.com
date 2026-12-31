@@ -275,7 +275,7 @@ test.describe('on a disk', () => {
     await ask(page, 'red');
     await chip(page, 1).click();
     await expect.poll(() => boxOf(page)).toEqual([440, 60, 100, 80]);
-    const kept = (await maskOf(page))?.digest;
+    const kept = await maskOf(page);
     const asked = { ...runs };
     await page.waitForTimeout(1500);
     await page.reload();
@@ -283,7 +283,7 @@ test.describe('on a disk', () => {
     await expect(ui(page).stage).toBeVisible();
     await expectTitle(page, 'red');
     await edgeThere(page);
-    expect((await maskOf(page))?.digest).toBe(kept);
+    expect(await maskOf(page)).toEqual(kept);
     // Put back, the thing left out is found as it was.
     await badge(page, 1).click();
     await expect.poll(() => boxOf(page)).toEqual([60, 60, 480, 300]);

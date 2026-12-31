@@ -7,12 +7,17 @@ import { useLastPick } from './find-values';
 
 export type Named = Extract<AreaShape, { kind: 'named' }>;
 
-/** The words asked for last: what the field has, whichever way they were asked. */
-export const useWords = create<{ words: string }>(() => ({ words: '' }));
+/** The words asked for last: what the field has, whichever way they were asked; and whether it is open. */
+export const useWords = create<{ words: string; open: boolean }>(() => ({
+  words: '',
+  open: false,
+}));
+
+export const openWords = () => useWords.setState({ open: true });
 
 /** Finds the things called so. */
 export function askNamed(photoId: string, words: string) {
-  useWords.setState({ words });
+  useWords.setState({ words, open: true });
   const asked = words.trim();
   if (asked) void findNamed(photoId, asked);
 }

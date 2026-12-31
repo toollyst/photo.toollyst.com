@@ -2,10 +2,10 @@
 
 import { cn, type Photo, useFinding, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
-import { SearchIcon } from 'lucide-react';
+import { SearchIcon, TextSearchIcon } from 'lucide-react';
 import { useId, useRef } from 'react';
 
-import { BarChip } from '../../../shared/ui/glass';
+import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   askNamed,
@@ -14,6 +14,22 @@ import {
   useNamed,
   useWords,
 } from '../model/named';
+
+/** Opens the words to find things by, and puts the keyboard in them; pressed again, closes them. */
+export function WordsTile() {
+  const t = useT();
+  const open = useWords((s) => s.open);
+  return (
+    <BarTile
+      data-words
+      label={t('Find by name')}
+      pressed={open}
+      onClick={() => useWords.setState({ open: !open })}
+      icon={<TextSearchIcon className="size-4" />}
+      className="ml-auto w-7.5 shrink-0 pointer-coarse:size-11"
+    />
+  );
+}
 
 /**
  * Selects things by what they are called: the words, and once they are
@@ -45,6 +61,9 @@ export function NamedFinder({ photoId }: { photoId: string }) {
         </label>
         <input
           id={id}
+          // Opened by a press, to be typed in.
+          // biome-ignore lint/a11y/noAutofocus: it opens for the words
+          autoFocus={!words}
           type="text"
           enterKeyHint="search"
           autoComplete="off"

@@ -23,7 +23,14 @@ export const openNamed = (
 export const wordsField = (page: Page) =>
   ui(page).column.getByRole('textbox', { name: 'What to select, in words' });
 
+/** Opens the words, once a tool of the selection is in hand. */
+export async function openWords(page: Page) {
+  if (await wordsField(page).isVisible()) return;
+  await ui(page).column.locator('[data-words]').click();
+}
+
 export async function ask(page: Page, words: string) {
+  await openWords(page);
   const field = wordsField(page);
   await field.fill(words);
   await field.press('Enter');

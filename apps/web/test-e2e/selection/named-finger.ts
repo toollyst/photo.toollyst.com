@@ -74,6 +74,7 @@ export function findNamedByFinger() {
     if (!(await column.isVisible())) {
       await editor.getByRole('button', { name: '옵션', exact: true }).tap();
     }
+    await column.getByRole('button', { name: '이름으로 찾기' }).tap();
     const field = column.getByRole('textbox', { name: '고를 것을 말로' });
     await field.fill('빨간 우산');
     await field.press('Enter');

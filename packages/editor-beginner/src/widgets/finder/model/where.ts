@@ -10,6 +10,7 @@ import {
   selectOne,
   usePhotoStore,
 } from '@photo/editor';
+import { openWords } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
 import { openSheet } from '../../../features/data-sheet';
 import { showFits } from '../../../features/fit-background';
@@ -131,7 +132,10 @@ export const WHERE: Record<Own, Where> = {
   // The words are asked for with every tool that selects.
   'select-named': {
     tool: 'select-object',
-    way: () => reveal(() => document.querySelector('[data-named]')),
+    way: () => {
+      openWords();
+      reveal(() => document.querySelector('[data-named]'));
+    },
   },
   'depth-range': { tool: 'depth-range' },
 

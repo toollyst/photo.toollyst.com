@@ -28,7 +28,8 @@ import { toolsIn } from '../../../shared/lib/tool-order';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { pressFind } from '../model/find';
-import { NamedFinder } from './named';
+import { useWords } from '../model/named';
+import { NamedFinder, WordsTile } from './named';
 
 /** What a press alone finds. */
 export const FINDS = [
@@ -56,6 +57,7 @@ export function ToolRows({
   const t = useT();
   const keyOf = useKeyLabels();
   const held = useHeldTool(photoId);
+  const open = useWords((s) => s.open);
   const busy = useFinding(({ now }) =>
     now?.photoId === photoId ? now.thing : null,
   );
@@ -116,7 +118,7 @@ export function ToolRows({
       <div
         role="toolbar"
         aria-label={t('Find what you press')}
-        className="flex flex-wrap gap-1"
+        className="flex flex-wrap gap-0.5"
       >
         {all
           .filter((tool) => tool.finds)
@@ -126,14 +128,14 @@ export function ToolRows({
               data-area-tool={tool.id}
               pressed={tool.id === held}
               onClick={() => take(tool.id)}
-              className="shrink-0 px-2 pointer-coarse:min-w-11"
+              className="shrink-0 px-1.5 pointer-coarse:min-w-11"
             >
               {t(tool.name)}
             </BarChip>
           ))}
+        <WordsTile />
       </div>
-      {/* The others that find have values of their own, right under them. */}
-      {finds && finds !== 'object' ? null : <NamedFinder photoId={photoId} />}
+      {open ? <NamedFinder photoId={photoId} /> : null}
       {finds && !asking ? <ToolCard photoId={photoId} thing={finds} /> : null}
     </div>
   );

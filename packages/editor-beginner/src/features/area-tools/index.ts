@@ -9,7 +9,7 @@ export {
   startMaskSession,
   touchMask,
 } from './model/mask-tool';
-export { askNamed } from './model/named';
+export { askNamed, openWords } from './model/named';
 export { useReading } from './model/reading';
 export { REFINE_KEYS } from './model/refine';
 export { AREA_TOOLS } from './model/tools';
