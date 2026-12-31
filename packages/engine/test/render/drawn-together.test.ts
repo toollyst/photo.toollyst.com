@@ -44,7 +44,10 @@ beforeEach(() => {
             key === 'canvas'
               ? this
               : key === 'fill'
-                ? () => filled.push({ canvas: this.id, paint: set.fillStyle })
+                ? () => {
+                    if (set.fillStyle === refused) throw new Error('refused');
+                    filled.push({ canvas: this.id, paint: set.fillStyle });
+                  }
                 : (set[String(key)] ?? (() => {})),
         });
       }
