@@ -17,9 +17,9 @@ import {
   shownPixels,
   stepWork,
 } from '../../src/render/pipeline';
-import { previewAt, shownPreview } from '../../src/render/previews';
 import type { StepJob } from '../../src/render/protocol';
 import { openScratch } from '../../src/render/scratch';
+import { previewAt, shownPreview } from '../../src/render/screen/previews';
 import { sourceOf } from '../../src/render/sources';
 import {
   changed,

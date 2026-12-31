@@ -1,4 +1,4 @@
-import { toLinearSigned, toSrgbSigned } from '../core/color-space';
+import { toLinearSigned, toSrgbSigned } from '../core/color/color-space';
 import { type Warp, warpLayer } from './align';
 
 /*

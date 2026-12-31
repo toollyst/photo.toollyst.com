@@ -1,4 +1,4 @@
-import { type LiquifyField, smoothField } from '../../render/liquify';
+import { type LiquifyField, smoothField } from '../../render/strokes/liquify';
 import {
   CHIN,
   type FaceParts,

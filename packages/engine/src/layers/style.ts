@@ -3,15 +3,15 @@ import {
   type BlendIf,
   type BlendIfChannel,
   isFullRange,
-} from '../core/blend-if';
-import type { NoiseGradient } from '../core/noise-gradient';
+} from '../core/color/blend-if';
+import type { NoiseGradient } from '../core/paint/noise-gradient';
 import {
   type ColorStop,
   type GradientStop,
   gradientStops,
   stopsAsEnds,
-} from '../core/paint-geometry';
-import type { PatternName } from '../core/pattern';
+} from '../core/paint/paint-geometry';
+import type { PatternName } from '../core/paint/pattern';
 import { normalizeProps, prop } from '../schema';
 import type {
   BevelKind,

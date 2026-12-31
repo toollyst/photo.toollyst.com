@@ -32,7 +32,7 @@ import {
   type DockPop,
   type PhotoPanel,
   useBeginner,
-} from '../../../shared/model/beginner';
+} from '../../../shared/model/stage/beginner';
 import { BarChip, GLASS, GlassBar } from '../../../shared/ui/glass';
 
 function CutoutPanel({ photo }: { photo: Photo }) {

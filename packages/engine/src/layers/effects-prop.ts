@@ -1,7 +1,7 @@
 import { prop } from '../schema';
 
 /*
- * The live effects a layer's outline takes (`core/vector-effects.ts`),
+ * The live effects a layer's outline takes (`core/path/vector-effects.ts`),
  * defined once for shapes, paths and text; apart from `live-effects.ts`,
  * which reads text's warp names, so text's spec can take it too.
  */

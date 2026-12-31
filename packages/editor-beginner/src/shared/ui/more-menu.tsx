@@ -43,7 +43,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { useBeginner } from '../model/beginner';
+import { useBeginner } from '../model/stage/beginner';
 import { BarTile } from './glass';
 
 const ALIGN: {

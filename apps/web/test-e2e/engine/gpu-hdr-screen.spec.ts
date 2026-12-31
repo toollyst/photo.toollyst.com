@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
+import { litPicture } from '../color/hdr-view';
 import { expect, onSoftwareAdapter, openWithPicker, test } from '../fixtures';
-import { litPicture } from '../hdr-view';
 import {
   addLayer,
   call,
@@ -12,8 +11,8 @@ import {
   start,
 } from './agent';
 import { serveAvif } from './avif';
+import { HDR_LIGHTS, hdrPhoto } from './files/hdr-photo';
 import { gate, gpuTimeout } from './gpu-gates';
-import { HDR_LIGHTS, hdrPhoto } from './hdr-photo';
 import { encoded } from './light';
 
 /*

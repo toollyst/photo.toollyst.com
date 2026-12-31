@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { inBlocks, planesRank } from '../../src/render/gpu/math/rank-planes';
+import { NEAR_CELL, TILE } from '../../src/render/gpu/math/rank-wgsl';
 import { emptyPool, type Picture } from '../../src/render/gpu/picture';
-import { inBlocks, planesRank } from '../../src/render/gpu/rank-planes';
-import { NEAR_CELL, TILE } from '../../src/render/gpu/rank-wgsl';
 import { workingBytes } from '../../src/render/memory-budget';
 
 /*
- * What the rank filter holds (`gpu/rank-planes.ts`), on a stand-in device
+ * What the rank filter holds (`gpu/math/rank-planes.ts`), on a stand-in device
  * that keeps the size of everything made and still there: under 384 MB
  * whatever the picture's size, every buffer and binding within what the
  * device gives, counted in the memory budget while it runs and let go when

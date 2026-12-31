@@ -1,4 +1,4 @@
-import { boxBlur, boxMean } from '../core/box-blur';
+import { boxBlur, boxMean } from '../core/pixels/box-blur';
 
 /*
  * Photoshop's Select › Focus Area: what is sharp. Each pixel's detail is

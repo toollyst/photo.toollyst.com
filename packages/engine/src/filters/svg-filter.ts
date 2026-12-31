@@ -14,8 +14,8 @@
  * numbers. Pure, no canvas.
  */
 
-import { type BlendMode, SEPARABLE_BLENDS } from '../core/blend-modes';
-import { boxSizesFor } from '../core/box-blur';
+import { type BlendMode, SEPARABLE_BLENDS } from '../core/color/blend-modes';
+import { boxSizesFor } from '../core/pixels/box-blur';
 import { type TransferFunction, transferAt } from '../svg/import/filter';
 import { parseColor } from '../svg/import/style';
 import { parseXml, type XmlElement } from '../svg/import/xml';
@@ -406,7 +406,7 @@ export const turbulenceLattice = (seed: number) => lattice(seed);
 /** Where the lattice's coordinates start: added to each before its cell is read. */
 export const TURBULENCE_OFFSET = PERLIN_N;
 
-/** An feBlend mode as `core/blend-modes.ts` names it: one with no channel formula is normal. */
+/** An feBlend mode as `core/color/blend-modes.ts` names it: one with no channel formula is normal. */
 function blendModeOf(mode = 'normal'): BlendMode {
   const name = (mode === 'normal' ? 'source-over' : mode) as BlendMode;
   return SEPARABLE_BLENDS[name] ? name : 'source-over';

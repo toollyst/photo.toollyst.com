@@ -1,4 +1,4 @@
-import { boxRadii } from '../../core/box-blur';
+import { boxRadii } from '../../core/pixels/box-blur';
 import {
   around,
   type BandInput,
@@ -13,7 +13,7 @@ import {
 } from '../../render/gpu/bands';
 import { isSoftwareDevice } from '../../render/gpu/device';
 import { BUFFER } from '../../render/gpu/flags';
-import { pyramidBlendOn } from '../../render/gpu/pyramid';
+import { pyramidBlendOn } from '../../render/gpu/math/pyramid';
 import type { Warp } from '../../stack/align';
 import {
   ROW_FLOATS,
@@ -32,7 +32,7 @@ import { SHOT_AT } from './shot-at';
  * by pass: `render/gpu/bands.ts`, so the same pixels whole or a band at
  * a time): each shot lined up by its warp (`warpRows`, read where each
  * row's table says: `stack/band-rows.ts`), exposure fusion and focus
- * stacking by their weights blended in pyramids (`render/gpu/pyramid.ts`),
+ * stacking by their weights blended in pyramids (`render/gpu/math/pyramid.ts`),
  * and the per-pixel modes over the shots that cover each pixel. The
  * same arithmetic in floats; the warps are found on small copies first
  * (`gpu.ts`).

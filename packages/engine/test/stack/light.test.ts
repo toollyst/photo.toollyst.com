@@ -4,8 +4,8 @@ import {
   luminanceOf,
   toLinearSigned,
   toSrgbSigned,
-} from '../../src/core/color-space';
-import { rawWhite } from '../../src/core/raw-develop';
+} from '../../src/core/color/color-space';
+import { rawWhite } from '../../src/core/color/raw-develop';
 import {
   type LightShot,
   lightAdded,

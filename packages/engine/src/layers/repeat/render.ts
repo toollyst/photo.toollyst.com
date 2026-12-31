@@ -1,6 +1,6 @@
-import { type RepeatSettings, repeatMaps } from '../../core/repeat';
+import { type RepeatSettings, repeatMaps } from '../../core/path/repeat';
 import { createCanvas } from '../../render/canvas';
-import { drawnBox } from '../../render/drawn';
+import { drawnBox } from '../../render/screen/drawn';
 import type { LayerRenderer } from '../define';
 import type { repeat } from './spec';
 

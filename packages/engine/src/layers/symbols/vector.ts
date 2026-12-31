@@ -1,6 +1,6 @@
-import { hexOfRgb, rgbOfHex } from '../../core/color-space';
-import { placementBox } from '../../core/geometry';
-import { type SymbolInstance, stainOf } from '../../core/symbols';
+import { hexOfRgb, rgbOfHex } from '../../core/color/color-space';
+import { type SymbolInstance, stainOf } from '../../core/path/symbols';
+import { placementBox } from '../../core/place/geometry';
 import type { PropsOf } from '../../schema';
 import {
   artMarks,

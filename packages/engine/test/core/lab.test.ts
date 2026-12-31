@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hsbOf, labOf } from '../../src/core/color-space';
+import { hsbOf, labOf } from '../../src/core/color/color-space';
 
 const near = (a: readonly number[], b: readonly number[], within = 0.15) =>
   a.every((value, i) => Math.abs(value - b[i]) <= within);

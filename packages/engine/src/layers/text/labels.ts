@@ -1,4 +1,4 @@
-import type { PathData } from '../../core/vector-path';
+import type { PathData } from '../../core/path/vector-path';
 import { PathRecorder } from '../shape/to-path';
 import { type OutlineFace, topToBaseline, traceGlyph } from './outline';
 import { outlineFaces } from './outline-fonts';

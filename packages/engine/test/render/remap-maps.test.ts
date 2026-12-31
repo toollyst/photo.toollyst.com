@@ -7,7 +7,7 @@ import {
   displacePixels,
   fieldMap,
   liquifyField,
-} from '../../src/render/liquify';
+} from '../../src/render/strokes/liquify';
 
 /*
  * The maps the GPU engine reads a picture through (`render/gpu/remap.ts`)

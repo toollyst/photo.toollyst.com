@@ -13,7 +13,7 @@ import type { FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { onPhotoIndex, PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 
 /*
  * Where an adjustment or an effect from the Add sheet goes: right over what

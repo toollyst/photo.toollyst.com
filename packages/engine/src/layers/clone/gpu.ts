@@ -1,6 +1,6 @@
+import { gpuRetouching } from '../../render/gpu/paint/retouch';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { gpuRetouching } from '../../render/gpu/retouch';
 import { clone } from './spec';
 
 /*

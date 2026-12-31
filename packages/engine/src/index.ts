@@ -147,31 +147,6 @@ export {
   colorViewAsset,
 } from './color/view';
 export {
-  type Affine,
-  applyAffine,
-  invertAffine,
-  multiplyAffine,
-  rotateAffine,
-  scaleAffine,
-  translateAffine,
-} from './core/affine';
-export {
-  APPEARANCE_DASHES,
-  APPEARANCE_PAINTS,
-  APPEARANCE_TYPES,
-  type AppearanceEntry,
-  type AppearanceType,
-  appearanceStack,
-  ENTRY_DEFAULTS,
-  MAX_APPEARANCE_DASHES,
-  MAX_APPEARANCE_LENGTH,
-  normalizeAppearance,
-  resolveEntry,
-  type StoredEntry,
-  scaleAppearance,
-  storedEntry,
-} from './core/appearance';
-export {
   AREA_CHANNELS,
   AREA_OPS,
   AREA_RESHAPES,
@@ -197,40 +172,18 @@ export {
   type RangePreset,
   type Sampled,
   VECTOR_AREA_KINDS,
-} from './core/area';
+} from './core/area/area';
 export {
   type AreaTransform,
   areaTransformMatrix,
   reframeMatrix,
   transformArea,
-} from './core/area-transform';
-export {
-  AUTO_LIGHT,
-  type AutoTone,
-  autoTone,
-  autoWhiteBalance,
-  type PictureStats,
-  pictureStats,
-} from './core/auto-settings';
-export {
-  BLEND_IF_CHANNELS,
-  type BlendIf,
-  type BlendIfChannel,
-  type BlendIfRange,
-  FULL_RANGE,
-  isFullRange,
-} from './core/blend-if';
-export {
-  type BlendMode,
-  isBlendMode,
-  isCanvasBlend,
-  notOnCanvas,
-} from './core/blend-modes';
+} from './core/area/area-transform';
 export {
   BRISTLE_SHAPES,
   type BristleShape,
   bristleLines,
-} from './core/bristle';
+} from './core/brush/bristle';
 export {
   decodeTip,
   encodeTip,
@@ -238,7 +191,38 @@ export {
   TIP_SIDE,
   type Tip,
   tipFromPixels,
-} from './core/brush-tip';
+} from './core/brush/brush-tip';
+export {
+  normalizePenSamples,
+  PEN_INPUTS,
+  type PenInput,
+  type PenPoint,
+  type PenSample,
+  penReading,
+  penSamplesAlong,
+} from './core/brush/pen-data';
+export {
+  AUTO_LIGHT,
+  type AutoTone,
+  autoTone,
+  autoWhiteBalance,
+  type PictureStats,
+  pictureStats,
+} from './core/color/auto-settings';
+export {
+  BLEND_IF_CHANNELS,
+  type BlendIf,
+  type BlendIfChannel,
+  type BlendIfRange,
+  FULL_RANGE,
+  isFullRange,
+} from './core/color/blend-if';
+export {
+  type BlendMode,
+  isBlendMode,
+  isCanvasBlend,
+  notOnCanvas,
+} from './core/color/blend-modes';
 export {
   colorVariations,
   HARMONY_RULES,
@@ -248,15 +232,14 @@ export {
   VARIATIONS,
   type Variation,
   wheelOfHue,
-} from './core/color-harmony';
+} from './core/color/color-harmony';
 export {
   hsbOf,
   labOf,
   oklabOf,
   rgbOfHex,
   rgbOfLab,
-} from './core/color-space';
-export { type CurvaturePoint, curvaturePath } from './core/curvature';
+} from './core/color/color-space';
 export {
   CURVE_CHANNELS,
   curveFunction,
@@ -266,17 +249,7 @@ export {
   MAX_CURVE_POINTS,
   MIN_CURVE_GAP,
   normalizeCurve,
-} from './core/curve';
-export {
-  cornersMap,
-  type Envelope,
-  type EnvelopePin,
-  envelopeMap,
-  envelopePath,
-  meshCorners,
-  meshMap,
-  outlineMap,
-} from './core/envelope';
+} from './core/color/curve';
 export {
   EXPOSURE_RANGE,
   type ExposureTry,
@@ -284,50 +257,63 @@ export {
   MATCHED_STOPS,
   nextExposure,
   STOPS_PER_EXPOSURE,
-} from './core/exposure';
+} from './core/color/exposure';
 export {
-  changeVariations,
-  type FontAxes,
-  type FontAxis,
-  type FontInstance,
-  type FontVariations,
-  parseVariations,
-  variationsText,
-  withinAxes,
-} from './core/font-variations';
+  applyLut,
+  LUT_FILE_TYPE,
+  LUT_GRID,
+  type LutTable,
+  lutAsset,
+  lutFileBytes,
+  lutFromFunction,
+  MAX_LUT_1D,
+  MAX_LUT_3D,
+  type ParsedLut,
+  parseCube,
+  readLutFile,
+  sampleLut,
+} from './core/color/lut';
+export { type PaletteColor, type Pixels, palette } from './core/color/palette';
+export {
+  developRaw,
+  developRawFloats,
+  packRawPixels,
+  type RawDevelop,
+  type RawPixels,
+  rawGain,
+  unpackRawPixels,
+} from './core/color/raw-develop';
+export {
+  findSpots,
+  type Spot,
+  spotMap,
+  spotStep,
+} from './core/color/spots';
 export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,
   MIN_DELAY,
 } from './core/frames';
+export { parseTable } from './core/graph/graph-data';
 export {
-  type FreeformPoint,
-  freeformField,
-  normalizeFreeformPoints,
-} from './core/freeform-gradient';
+  type AreaMeasure,
+  areaMeasure,
+  type GrayValues,
+  type LineMeasure,
+  levelTurn,
+  lineMeasure,
+  type MeasurePoint,
+} from './core/graph/measure';
 export {
-  clamp,
-  clampFreeRect,
-  clampPlacement,
-  clampRect,
-  FULL_RECT,
-  fitAspect,
-  MAX_CANVAS,
-  MAX_OUTLINE_WIDTH,
-  MIN_PLACEMENT,
-  parseAspect,
-  pixelRect,
-} from './core/geometry';
-export {
-  addMeshLine,
-  type ColorMesh,
-  colorMeshAt,
-  flatColorMesh,
-  MIN_MESH_LINES,
-  normalizeColorMesh,
-} from './core/gradient-mesh';
-export { parseTable } from './core/graph-data';
+  DEFAULT_PPI,
+  fromPixels,
+  isUnit,
+  parseLength,
+  toPixels,
+  UNITS,
+  type Unit,
+} from './core/graph/units';
 export { sameData, stableStringify } from './core/hash';
 export {
   type InstanceOverride,
@@ -358,6 +344,47 @@ export {
   profileStretch,
 } from './core/lens-profile';
 export {
+  type FreeformPoint,
+  freeformField,
+  normalizeFreeformPoints,
+} from './core/paint/freeform-gradient';
+export {
+  addMeshLine,
+  type ColorMesh,
+  colorMeshAt,
+  flatColorMesh,
+  MIN_MESH_LINES,
+  normalizeColorMesh,
+} from './core/paint/gradient-mesh';
+export type { NoiseGradient } from './core/paint/noise-gradient';
+export { noiseGradientValues, noiseStops } from './core/paint/noise-gradient';
+export {
+  type ColorStop,
+  colorAt,
+  type GradientStop,
+  gradientStops,
+  normalizeStops,
+} from './core/paint/paint-geometry';
+export { PATTERNS, type PatternName } from './core/paint/pattern';
+export { readPath, splitPath } from './core/path';
+export {
+  APPEARANCE_DASHES,
+  APPEARANCE_PAINTS,
+  APPEARANCE_TYPES,
+  type AppearanceEntry,
+  type AppearanceType,
+  appearanceStack,
+  ENTRY_DEFAULTS,
+  MAX_APPEARANCE_DASHES,
+  MAX_APPEARANCE_LENGTH,
+  normalizeAppearance,
+  resolveEntry,
+  type StoredEntry,
+  scaleAppearance,
+  storedEntry,
+} from './core/path/appearance';
+export { type CurvaturePoint, curvaturePath } from './core/path/curvature';
+export {
   type ArcOptions,
   arcPath,
   dividers,
@@ -367,7 +394,7 @@ export {
   polarGridPath,
   type SpiralOptions,
   spiralPath,
-} from './core/line-tools';
+} from './core/path/line-tools';
 export {
   edgeAt,
   faceAt,
@@ -383,48 +410,7 @@ export {
   paintedFaces,
   pathHolds,
   strokedEdges,
-} from './core/live-paint';
-export {
-  applyLut,
-  LUT_FILE_TYPE,
-  LUT_GRID,
-  type LutTable,
-  lutAsset,
-  lutFileBytes,
-  lutFromFunction,
-  MAX_LUT_1D,
-  MAX_LUT_3D,
-  type ParsedLut,
-  parseCube,
-  readLutFile,
-  sampleLut,
-} from './core/lut';
-export {
-  type AreaMeasure,
-  areaMeasure,
-  type GrayValues,
-  type LineMeasure,
-  levelTurn,
-  lineMeasure,
-  type MeasurePoint,
-} from './core/measure';
-export type { PuppetMode } from './core/mls';
-export {
-  NINE_SLICE_GUIDES,
-  nineSliceCells,
-  type SliceCell,
-} from './core/nine-slice';
-export type { NoiseGradient } from './core/noise-gradient';
-export { noiseGradientValues, noiseStops } from './core/noise-gradient';
-export {
-  type ColorStop,
-  colorAt,
-  type GradientStop,
-  gradientStops,
-  normalizeStops,
-} from './core/paint-geometry';
-export { type PaletteColor, type Pixels, palette } from './core/palette';
-export { readPath, splitPath } from './core/path';
+} from './core/path/live-paint';
 export {
   ART_BRUSHES,
   ART_FITS,
@@ -441,7 +427,7 @@ export {
   patternTiles,
   scatterCopies,
   TILE_FITS,
-} from './core/path-brushes';
+} from './core/path/path-brushes';
 export {
   addMidpoints,
   addPoint,
@@ -464,7 +450,7 @@ export {
   setPointSmooth,
   setSubpathClosed,
   splitCubic,
-} from './core/path-edit';
+} from './core/path/path-edit';
 export {
   combinePaths,
   knife,
@@ -486,25 +472,150 @@ export {
   shaperScribble,
   simplifyPath,
   smoothPath,
-} from './core/path-ops';
-export { erasePathAlong, smoothPathAlong } from './core/path-tools';
+} from './core/path/path-ops';
+export { erasePathAlong, smoothPathAlong } from './core/path/path-tools';
 export {
   type PathWalk,
   type Polyline,
   polylineOf,
   walkLine,
   walkPath,
-} from './core/path-walk';
-export { PATTERNS, type PatternName } from './core/pattern';
+} from './core/path/path-walk';
+export { recognizeShape, type ShaperShape } from './core/path/shaper';
 export {
-  normalizePenSamples,
-  PEN_INPUTS,
-  type PenInput,
-  type PenPoint,
-  type PenSample,
-  penReading,
-  penSamplesAlong,
-} from './core/pen-data';
+  BRUSH_BLENDS,
+  BRUSH_TEXTURES,
+  DUAL_BLENDS,
+  LIQUIFY_MODES,
+  normalizeBrush,
+  normalizeStroke,
+  STROKE_SIZE,
+  TEXTURE_MODES,
+} from './core/path/stroke';
+export {
+  ARROWHEADS,
+  type Arrowhead,
+  LINE_CAPS,
+  LINE_JOINS,
+  type LineCap,
+  type LineJoin,
+  MITER_LIMIT,
+  STROKE_ALIGNS,
+  type StrokeAlign,
+} from './core/path/stroke-style';
+export {
+  normalizeSymbols,
+  type SprayOptions,
+  SYMBOLISM_TOOLS,
+  type SymbolBox,
+  type SymbolInstance,
+  type SymbolismOptions,
+  type SymbolismTool,
+  type SymbolStroke,
+  spraySymbols,
+  stainRgb,
+  symbolism,
+} from './core/path/symbols';
+export {
+  MAX_SEGMENTS,
+  MIN_SEGMENTS,
+  SYMMETRY_KINDS,
+  type Symmetry,
+  type SymmetryKind,
+  symmetricStrokes,
+} from './core/path/symmetry';
+export {
+  isVariableWidth,
+  MAX_WIDTH_SHARE,
+  variableStroke,
+  WIDTH_PROFILES,
+  type WidthPoint,
+  type WidthProfile,
+  widthAt,
+} from './core/path/variable-stroke';
+export {
+  activeEffects,
+  applyVectorEffects,
+  EFFECT_FIELDS,
+  EFFECT_POINTS,
+  type EffectField,
+  normalizeEffects,
+  scaleEffects,
+  VECTOR_EFFECT_TYPES,
+  type VectorEffect,
+  type VectorEffectType,
+} from './core/path/vector-effects';
+export {
+  liquifyPathAlong,
+  VECTOR_LIQUIFY_TOOLS,
+  type VectorLiquifyOptions,
+  type VectorLiquifyTool,
+} from './core/path/vector-liquify';
+export {
+  boxToImage,
+  imageToBox,
+  mapPath,
+  mapPoint,
+  normalizePath,
+  type PathData,
+  type PathPoint,
+  type PathXY,
+  pathExtent,
+  pathInto,
+  type Subpath,
+  tracePath,
+} from './core/path/vector-path';
+export {
+  artboardPieces,
+  artboardsExtent,
+  gridPieces,
+  type Piece,
+  piecesOf,
+} from './core/pixels/pieces';
+export {
+  type TrimBox,
+  type TrimBy,
+  type TrimSides,
+  trimBox,
+} from './core/pixels/trim';
+export {
+  type Affine,
+  applyAffine,
+  invertAffine,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  translateAffine,
+} from './core/place/affine';
+export {
+  cornersMap,
+  type Envelope,
+  type EnvelopePin,
+  envelopeMap,
+  envelopePath,
+  meshCorners,
+  meshMap,
+  outlineMap,
+} from './core/place/envelope';
+export {
+  clamp,
+  clampFreeRect,
+  clampPlacement,
+  clampRect,
+  FULL_RECT,
+  fitAspect,
+  MAX_CANVAS,
+  MAX_OUTLINE_WIDTH,
+  MIN_PLACEMENT,
+  parseAspect,
+  pixelRect,
+} from './core/place/geometry';
+export type { PuppetMode } from './core/place/mls';
+export {
+  NINE_SLICE_GUIDES,
+  nineSliceCells,
+  type SliceCell,
+} from './core/place/nine-slice';
 export {
   PERSPECTIVE_EXTENT,
   PERSPECTIVE_PLANES,
@@ -518,15 +629,8 @@ export {
   planeMap,
   planePoint,
   planeQuad,
-} from './core/perspective-grid';
-export {
-  artboardPieces,
-  artboardsExtent,
-  gridPieces,
-  type Piece,
-  piecesOf,
-} from './core/pieces';
-export type { FieldPin } from './core/pins';
+} from './core/place/perspective-grid';
+export type { FieldPin } from './core/place/pins';
 export {
   applyHomography,
   cornersOnImage,
@@ -567,17 +671,7 @@ export {
   warpStyle,
   withCorners,
   withWarp,
-} from './core/placement';
-export {
-  developRaw,
-  developRawFloats,
-  packRawPixels,
-  type RawDevelop,
-  type RawPixels,
-  rawGain,
-  unpackRawPixels,
-} from './core/raw-develop';
-export { recognizeShape, type ShaperShape } from './core/shaper';
+} from './core/place/placement';
 export {
   type Guide,
   gridLines,
@@ -590,55 +684,18 @@ export {
   type SnapScene,
   snapPoint,
   snapRect,
-} from './core/snap';
+} from './core/place/snap';
+export { type WarpOptions, warpMap } from './core/place/warp-styles';
 export {
-  findSpots,
-  type Spot,
-  spotMap,
-  spotStep,
-} from './core/spots';
-export {
-  BRUSH_BLENDS,
-  BRUSH_TEXTURES,
-  DUAL_BLENDS,
-  LIQUIFY_MODES,
-  normalizeBrush,
-  normalizeStroke,
-  STROKE_SIZE,
-  TEXTURE_MODES,
-} from './core/stroke';
-export {
-  ARROWHEADS,
-  type Arrowhead,
-  LINE_CAPS,
-  LINE_JOINS,
-  type LineCap,
-  type LineJoin,
-  MITER_LIMIT,
-  STROKE_ALIGNS,
-  type StrokeAlign,
-} from './core/stroke-style';
-export {
-  normalizeSymbols,
-  type SprayOptions,
-  SYMBOLISM_TOOLS,
-  type SymbolBox,
-  type SymbolInstance,
-  type SymbolismOptions,
-  type SymbolismTool,
-  type SymbolStroke,
-  spraySymbols,
-  stainRgb,
-  symbolism,
-} from './core/symbols';
-export {
-  MAX_SEGMENTS,
-  MIN_SEGMENTS,
-  SYMMETRY_KINDS,
-  type Symmetry,
-  type SymmetryKind,
-  symmetricStrokes,
-} from './core/symmetry';
+  changeVariations,
+  type FontAxes,
+  type FontAxis,
+  type FontInstance,
+  type FontVariations,
+  parseVariations,
+  variationsText,
+  withinAxes,
+} from './core/text/font-variations';
 export {
   MOST_TAB_STOPS,
   parseTabStops,
@@ -647,7 +704,7 @@ export {
   type TabAlign,
   type TabStop,
   tabStopsText,
-} from './core/tab-stops';
+} from './core/text/tab-stops';
 export {
   CHARACTER_KEYS,
   type CharacterStyle,
@@ -671,7 +728,7 @@ export {
   TEXT_LIGATURES,
   type TextAlign,
   type TextRun,
-} from './core/text-runs';
+} from './core/text/text-runs';
 export {
   frameCount,
   type KeyEase,
@@ -693,12 +750,6 @@ export {
   type TextVars,
   type Translate,
 } from './core/translate';
-export {
-  type TrimBox,
-  type TrimBy,
-  type TrimSides,
-  trimBox,
-} from './core/trim';
 export type {
   Artboard,
   Brush,
@@ -720,57 +771,6 @@ export type {
   TextureMode,
   WarpMesh,
 } from './core/types';
-export {
-  DEFAULT_PPI,
-  fromPixels,
-  isUnit,
-  parseLength,
-  toPixels,
-  UNITS,
-  type Unit,
-} from './core/units';
-export {
-  isVariableWidth,
-  MAX_WIDTH_SHARE,
-  variableStroke,
-  WIDTH_PROFILES,
-  type WidthPoint,
-  type WidthProfile,
-  widthAt,
-} from './core/variable-stroke';
-export {
-  activeEffects,
-  applyVectorEffects,
-  EFFECT_FIELDS,
-  EFFECT_POINTS,
-  type EffectField,
-  normalizeEffects,
-  scaleEffects,
-  VECTOR_EFFECT_TYPES,
-  type VectorEffect,
-  type VectorEffectType,
-} from './core/vector-effects';
-export {
-  liquifyPathAlong,
-  VECTOR_LIQUIFY_TOOLS,
-  type VectorLiquifyOptions,
-  type VectorLiquifyTool,
-} from './core/vector-liquify';
-export {
-  boxToImage,
-  imageToBox,
-  mapPath,
-  mapPoint,
-  normalizePath,
-  type PathData,
-  type PathPoint,
-  type PathXY,
-  pathExtent,
-  pathInto,
-  type Subpath,
-  tracePath,
-} from './core/vector-path';
-export { type WarpOptions, warpMap } from './core/warp-styles';
 export {
   applySvgFilter,
   type FilterSpace,

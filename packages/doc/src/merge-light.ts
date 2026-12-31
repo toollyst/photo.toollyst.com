@@ -7,7 +7,7 @@ import { updateStepValues } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
 import type { OtherPhotos } from './loops';
-import { developRawEdit, rawStep } from './raw';
+import { developRawEdit, rawStep } from './photo/raw';
 import { isStepOn, stepZone } from './read';
 
 /*

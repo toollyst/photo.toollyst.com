@@ -1,4 +1,4 @@
-import { channelBlend } from '../core/blend-modes';
+import { channelBlend } from '../core/color/blend-modes';
 
 /*
  * Photoshop's Calculations: one gray mask (a source) blended onto another
@@ -22,7 +22,7 @@ export const CALC_BLENDS = [
 ] as const;
 export type CalcBlend = (typeof CALC_BLENDS)[number];
 
-/** The layers' formula for each (`core/blend-modes.ts`): Add is Linear Dodge. */
+/** The layers' formula for each (`core/color/blend-modes.ts`): Add is Linear Dodge. */
 const FORMULA = {
   normal: channelBlend('source-over'),
   multiply: channelBlend('multiply'),

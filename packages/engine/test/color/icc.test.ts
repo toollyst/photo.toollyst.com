@@ -7,7 +7,7 @@ import {
   bakeRgb,
   colorTransform,
 } from '../../src/color/transform';
-import { D50, labOf, labOfXyz } from '../../src/core/color-space';
+import { D50, labOf, labOfXyz } from '../../src/core/color/color-space';
 
 const close = (a: number[], b: number[], digits = 3) => {
   for (const [i, v] of a.entries()) expect(v).toBeCloseTo(b[i], digits);

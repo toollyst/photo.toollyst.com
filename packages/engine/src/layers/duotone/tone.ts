@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbOfHex } from '../../core/color/color-space';
 
 /*
  * Duotone's numbers and color, in floats: each color's luma, its contrast

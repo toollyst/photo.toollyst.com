@@ -1,4 +1,4 @@
-import type { PathData, PathXY } from './vector-path';
+import type { PathData, PathXY } from './path/vector-path';
 
 /*
  * Illustrator's Effect › 3D and Materials, as flat faces: an outline made a

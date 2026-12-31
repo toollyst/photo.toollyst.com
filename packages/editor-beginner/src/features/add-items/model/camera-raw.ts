@@ -12,7 +12,7 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 
 /** The photos being developed now, for their tile's spinner. */
 export const useDeveloping = create<{ ids: readonly string[] }>(() => ({

@@ -1,6 +1,6 @@
-import { dissolveSeed } from '../core/blend-modes';
+import { dissolveSeed } from '../core/color/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
-import { movesPicture } from '../core/placement';
+import { movesPicture } from '../core/place/placement';
 import type { Placement, Rect } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
@@ -25,7 +25,6 @@ import {
   unspill,
 } from './cache';
 import { canvasOfLevels } from './canvas';
-import { previewScaleOf, scaledSize } from './copy-sizes';
 import { assetPicture } from './gpu/asset-pictures';
 import { blendPictures, knockedOutPicture, mixedPictures } from './gpu/blend';
 import { blendIfPicture } from './gpu/blend-if';
@@ -34,8 +33,8 @@ import { scaledPicture } from './gpu/copies';
 import { decontaminatedPicture } from './gpu/decontaminate';
 import { gpuDevice } from './gpu/device';
 import { emptyPicture } from './gpu/empty';
-import { type FusedLayer, fusedPicture } from './gpu/fused';
 import { type GpuMaskSources, gpuMaskOf, keepInsidePicture } from './gpu/mask';
+import { type FusedLayer, fusedPicture } from './gpu/math/fused';
 import type { OtherPhoto } from './gpu/other-photo';
 import {
   closePicture,
@@ -47,9 +46,10 @@ import { thumbnailFileOf } from './gpu/readout';
 import type { GpuContext, GpuRenderer } from './gpu/renderer';
 import { partOfPicture, placedPicture } from './gpu/resample';
 import { styledPicture } from './gpu/style';
-import type { MaskValues } from './mask';
+import type { MaskValues } from './mask/mask';
 import { pointsOf } from './point-steps';
 import type { StepFailure, StepJob, StepReport } from './protocol';
+import { previewScaleOf, scaledSize } from './screen/copy-sizes';
 import { photoChain, sourceOf } from './sources';
 import {
   type BoardSoFar,
@@ -70,7 +70,7 @@ import {
   type Work,
   waitingOn,
 } from './state';
-import { pictureKey, samePixels } from './stroke-cache';
+import { pictureKey, samePixels } from './strokes/stroke-cache';
 import {
   closeSurface,
   isGone,

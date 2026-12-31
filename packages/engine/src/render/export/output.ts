@@ -1,5 +1,5 @@
 import { pastWhite } from '../../codecs/gain-map';
-import { artboardPieces, piecesOf } from '../../core/pieces';
+import { artboardPieces, piecesOf } from '../../core/pixels/pieces';
 import { reading } from '../cache';
 import {
   DEFAULT_OUTPUT,

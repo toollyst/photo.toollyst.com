@@ -1,15 +1,15 @@
-import { FULL_RECT } from '../../core/geometry';
 import {
   type SubjectGrid,
   seeSubject,
   wholePixelsIn,
-} from '../../core/subject';
+} from '../../core/area/subject';
+import { FULL_RECT } from '../../core/place/geometry';
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
-import { answerKey } from '../../render/model-answers';
-import { imagenetPlanes } from '../../render/model-input';
-import { onnxSession } from '../../render/onnx';
+import { answerKey } from '../../render/models/model-answers';
+import { imagenetPlanes } from '../../render/models/model-input';
+import { onnxSession } from '../../render/models/onnx';
 import type { RenderContext } from '../define';
 
 /*

@@ -1,5 +1,5 @@
-import { type BlendIf, blendIfWeight } from '../core/blend-if';
-import { boxBlur } from '../core/box-blur';
+import { type BlendIf, blendIfWeight } from '../core/color/blend-if';
+import { boxBlur } from '../core/pixels/box-blur';
 import { decontaminate, INSIDE } from '../selection/decontaminate';
 import { drawMesh, type FloatPixels, mipLevels } from './resample';
 

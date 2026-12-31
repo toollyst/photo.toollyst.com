@@ -1,5 +1,5 @@
-import { passesSide } from '../../core/picture-tiles';
-import type { Plane, SpillPool } from '../../core/spill-plane';
+import { passesSide } from '../../core/pixels/picture-tiles';
+import type { Plane, SpillPool } from '../../core/pixels/spill-plane';
 import { type OtherPhoto, otherOfPicture } from '../../render/gpu/other-photo';
 import {
   closePicture,

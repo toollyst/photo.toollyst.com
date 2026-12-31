@@ -1,4 +1,3 @@
-import { type Affine, affineStretch } from '../core/affine';
 import {
   CELL_NUMBERS,
   type CellPage,
@@ -7,6 +6,7 @@ import {
   HAIR,
 } from '../core/cell-pages';
 import { type FlatFaces, shownCells } from '../core/face-cells';
+import { type Affine, affineStretch } from '../core/place/affine';
 import type { Size } from '../core/types';
 import { createCanvas } from './canvas';
 import { holdWorking } from './memory-budget';

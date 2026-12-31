@@ -1,12 +1,15 @@
 import {
+  type AppearanceEntry,
+  appearanceStack,
+} from '../../core/path/appearance';
+import { activeEffects } from '../../core/path/vector-effects';
+import { pathExtent, tracePath } from '../../core/path/vector-path';
+import {
   type Affine,
   multiplyAffine,
   translateAffine,
-} from '../../core/affine';
-import { type AppearanceEntry, appearanceStack } from '../../core/appearance';
+} from '../../core/place/affine';
 import type { Rect, Size } from '../../core/types';
-import { activeEffects } from '../../core/vector-effects';
-import { pathExtent, tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import {
   blurReach,
@@ -17,8 +20,8 @@ import {
   opaqueStyle,
   rgbaOfColor,
 } from '../../render/drawing';
-import { drawnPicture } from '../../render/gpu/drawing';
-import { drawnFromValues } from '../../render/gpu/kept-drawings';
+import { drawnPicture } from '../../render/gpu/paint/drawing';
+import { drawnFromValues } from '../../render/gpu/paint/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import {
   type AppearanceHost,

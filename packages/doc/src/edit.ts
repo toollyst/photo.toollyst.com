@@ -24,11 +24,10 @@ import type {
   Step,
   StepGroup,
 } from './document';
-import { withGlobalLight } from './global-light';
+import { withGlobalLight } from './layers/global-light';
+import { withLiveBlends } from './layers/live-blend';
 import { withBakedLight } from './light';
-import { withLiveBlends } from './live-blend';
 import type { OtherPhotos } from './loops';
-import { withObjectsOnPath } from './objects-on-path';
 import {
   BOARD_TOOL,
   boardsFirst,
@@ -40,6 +39,7 @@ import {
   rowKey,
   zoneSpans,
 } from './read';
+import { withObjectsOnPath } from './vector/objects-on-path';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever

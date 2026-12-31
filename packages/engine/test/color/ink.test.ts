@@ -11,7 +11,7 @@ import {
 } from '../../src/color/ink';
 import { srgbProfile } from '../../src/color/profiles';
 import { colorTransform } from '../../src/color/transform';
-import { labOf, labOfXyz } from '../../src/core/color-space';
+import { labOf, labOfXyz } from '../../src/core/color/color-space';
 
 const deltaE = (a: number[], b: number[]) =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

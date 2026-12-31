@@ -1,8 +1,8 @@
-import type { RawDevelop } from '../../core/raw-develop';
+import type { RawDevelop } from '../../core/color/raw-develop';
 import type { Size } from '../../core/types';
 import type { BandKernel } from '../../render/gpu/bands';
-import { keepDrawing, keptDrawing } from '../../render/gpu/kept-drawings';
 import type { OtherPhoto } from '../../render/gpu/other-photo';
+import { keepDrawing, keptDrawing } from '../../render/gpu/paint/kept-drawings';
 import { WGSL_COLOR } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import { sizedPicture } from '../../render/gpu/resample-filter';

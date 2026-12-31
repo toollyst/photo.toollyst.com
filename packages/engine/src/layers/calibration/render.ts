@@ -1,4 +1,4 @@
-import { calibratePixels } from '../../core/calibration';
+import { calibratePixels } from '../../core/color/calibration';
 import { withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { calibration } from './spec';

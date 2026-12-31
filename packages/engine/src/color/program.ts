@@ -1,4 +1,9 @@
-import { D50, inverse, type Mat3, toSrgbSigned } from '../core/color-space';
+import {
+  D50,
+  inverse,
+  type Mat3,
+  toSrgbSigned,
+} from '../core/color/color-space';
 import {
   type ColorProfile,
   type Curve,

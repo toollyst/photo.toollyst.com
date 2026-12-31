@@ -1,13 +1,13 @@
-import { placementBox } from '../../core/geometry';
-import { parseGraphData } from '../../core/graph-data';
+import { parseGraphData } from '../../core/graph/graph-data';
 import {
   type GraphLayout,
   type GraphOptions,
   type GraphType,
   graphLayout,
-} from '../../core/graph-layout';
+} from '../../core/graph/graph-layout';
+import { type PathData, tracePath } from '../../core/path/vector-path';
+import { placementBox } from '../../core/place/geometry';
 import type { Placement, Size } from '../../core/types';
-import { type PathData, tracePath } from '../../core/vector-path';
 import { googleFamily } from '../text/fonts';
 import { outlineWords } from '../text/labels';
 import { NO_FILL, type VectorLayer, type VectorMark } from '../vector';

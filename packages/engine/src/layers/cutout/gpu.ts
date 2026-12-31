@@ -1,4 +1,8 @@
-import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
+import {
+  contactShadow,
+  type ShadowPart,
+  subjectBox,
+} from '../../core/area/subject';
 import { blendPictures } from '../../render/gpu/blend';
 import { blurPicture, boxBlurPicture } from '../../render/gpu/blur';
 import { rgbaOf } from '../../render/gpu/color';

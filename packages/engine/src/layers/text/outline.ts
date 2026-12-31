@@ -1,6 +1,10 @@
-import { placementExtras } from '../../core/placement';
+import {
+  bendPath,
+  type PathData,
+  type PathXY,
+} from '../../core/path/vector-path';
+import { placementExtras } from '../../core/place/placement';
 import type { Placement, Rect, Size } from '../../core/types';
-import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
 import { isDeviceFont } from './device-faces';
 import { readableFont } from './fonts';

@@ -4,7 +4,7 @@ import {
   keptDrawingBytes,
   letGoKeptDrawings,
   whenDrawingsKept,
-} from './gpu/kept-drawings';
+} from './gpu/paint/kept-drawings';
 import {
   letGoPooledPictures,
   pooledPictureBytes,
@@ -24,7 +24,7 @@ import {
   letGoStrokeDrawings,
   strokeDrawingBytes,
   whenStrokesKept,
-} from './stroke-cache';
+} from './strokes/stroke-cache';
 import {
   closeSurface,
   FLOAT_TILES,
@@ -42,7 +42,7 @@ import {
  * steps are. One memory budget holds everything the worker keeps (the
  * user, 2026-10-24): the cached surfaces (GPU pictures, `surface.ts`), the
  * GPU's pool of pictures and its tables, what layers and masks drew from
- * their values alone (`gpu/kept-drawings.ts`) and what layers' earlier
+ * their values alone (`gpu/paint/kept-drawings.ts`) and what layers' earlier
  * strokes drew (`stroke-cache.ts`). Past it, the pool goes first, then the
  * tables, the drawings from values and decoded assets, then strokes'
  * drawings but the newest (drawn again from the strokes), then the least
@@ -437,7 +437,7 @@ export function trim() {
   total -= letGoAssetTables(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Then what layers and masks drew from their values alone, drawn again
-  // when asked (`gpu/kept-drawings.ts`).
+  // when asked (`gpu/paint/kept-drawings.ts`).
   total -= letGoKeptDrawings(total - memoryBudget);
   if (total <= memoryBudget) return;
   // Decoded assets first: decoding them again is quick.

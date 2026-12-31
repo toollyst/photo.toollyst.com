@@ -7,7 +7,11 @@ import {
   zoneSpans,
 } from '@photo/editor';
 
-import { type DockPop, type PhotoPanel, useBeginner } from '../model/beginner';
+import {
+  type DockPop,
+  type PhotoPanel,
+  useBeginner,
+} from '../model/stage/beginner';
 
 /** The layers the photo's own bar works with: they belong to the photo. */
 export const PHOTO_LAYERS = {

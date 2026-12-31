@@ -1,4 +1,8 @@
-import type { Box, PlaneReader, SpillPool } from '../../core/spill-plane';
+import type {
+  Box,
+  PlaneReader,
+  SpillPool,
+} from '../../core/pixels/spill-plane';
 import { type Grid, gridOfPlane } from './bands';
 import { floatsOf, type Picture } from './picture';
 

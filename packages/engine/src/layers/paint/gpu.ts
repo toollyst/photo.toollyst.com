@@ -1,15 +1,10 @@
 import { strokeDabs } from '../../brush/dabs';
 import { mixDabs, type Pickup } from '../../brush/mixer';
 import { brushTip, dabsAlone, dabsBox, paintedStroke } from '../../brush/paint';
-import { IDENTITY_AFFINE } from '../../core/affine';
-import type { Pixels } from '../../core/palette';
-import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
+import type { Pixels } from '../../core/color/palette';
+import { type SymmetryKind, symmetricStrokes } from '../../core/path/symmetry';
+import { IDENTITY_AFFINE } from '../../core/place/affine';
 import type { Size, Stroke } from '../../core/types';
-import {
-  autoStrokeBox,
-  drawAutoStroke,
-  weighPainted,
-} from '../../render/auto-mask';
 import {
   type Box,
   CoverCanvas,
@@ -18,7 +13,7 @@ import {
   rgbaOfColor,
 } from '../../render/drawing';
 import { blendPictures } from '../../render/gpu/blend';
-import { GpuDrawing } from '../../render/gpu/drawing';
+import { GpuDrawing } from '../../render/gpu/paint/drawing';
 import {
   closePicture,
   copyOfPicture,
@@ -27,8 +22,13 @@ import {
   pictureBytes,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { paintStrokes } from '../../render/mask-shapes';
-import { drawnSoFar, keepDrawn } from '../../render/stroke-cache';
+import { paintStrokes } from '../../render/mask/mask-shapes';
+import {
+  autoStrokeBox,
+  drawAutoStroke,
+  weighPainted,
+} from '../../render/models/auto-mask';
+import { drawnSoFar, keepDrawn } from '../../render/strokes/stroke-cache';
 import type { PropsOf } from '../../schema';
 import { paintKeys } from './keys';
 import type { paint } from './spec';
@@ -38,13 +38,13 @@ import type { paint } from './spec';
  * as the 8-bit engine lays them: a plain stroke's coverage drawn by the
  * same canvas calls (`paintStrokes`, its soft edge the canvas's own blur)
  * and its color laid on in floats; a brush stroke's dabs stamped on the
- * GPU (`gpu/dabs.ts`, the same dabs and seeds) when its paint is its dabs
+ * GPU (`gpu/paint/dabs.ts`, the same dabs and seeds) when its paint is its dabs
  * alone, else stamped on the CPU in floats (`paintedStroke`: noise, dual
  * tips, textures, patterns, wet edges, auto masks), and put on by its
  * blend; a mixer brush reads the wet paint back and mixes it in floats
  * (`mixDabs`). Nothing is rounded to 8 bits but a stroke's coverage. An
  * overlay: the engine lays it over the picture. What the earlier strokes
- * laid is kept (`render/stroke-cache.ts`): a new stroke lays only itself.
+ * laid is kept (`render/strokes/stroke-cache.ts`): a new stroke lays only itself.
  */
 
 type Props = PropsOf<typeof paint.props>;

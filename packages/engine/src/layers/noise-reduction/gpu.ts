@@ -7,10 +7,10 @@ import {
 } from '../../filters/detail';
 import { boxBlurPicture } from '../../render/gpu/blur';
 import { guidedPicture } from '../../render/gpu/guided';
+import { runSumPass, type SumPass } from '../../render/gpu/math/sum';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { runSumPass, type SumPass } from '../../render/gpu/sum';
 import type { noiseReduction } from './spec';
 
 /*

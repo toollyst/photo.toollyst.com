@@ -4,16 +4,16 @@ import {
   DISSOLVE_SAMPLES,
   DIVIDE_FLOOR,
   FLOAT_BLENDS,
-} from '../../core/blend-modes';
+} from '../../core/color/blend-modes';
 import { BUFFER } from './flags';
-import { WGSL_HASH } from './hash';
+import { WGSL_HASH } from './math/hash';
 import { newPicture, type Picture } from './picture';
 
 /*
  * Worker only. How a layer's picture goes over what is under it, on the
  * GPU (`render/blend.ts` does it in 8 bits, with the canvas's 16 modes):
  * the layer composited with its blend mode, any of Photoshop's 27 (the
- * formulas of `core/blend-modes.ts`), at its opacity, through its mask.
+ * formulas of `core/color/blend-modes.ts`), at its opacity, through its mask.
  * Past 0–1 (the user's decision, 2026-10-23, RT-121), as Photoshop splits
  * them: the modes it runs at 32 bits (`FLOAT_BLENDS`: Normal, Multiply,
  * Darken, Lighten, Difference, Linear Dodge, Subtract, Divide, Darker and
@@ -25,7 +25,7 @@ import { newPicture, type Picture } from './picture';
  * goes in and out of the mix, the opacity and the mask stay float.
  * Dissolve shows each full-size pixel whole or not at all by the layer's
  * seed (`dissolveShare`); a preview's pixel, the share of those under it.
- * `core/blend-modes.ts`'s `blendColors` is the same rule on the CPU.
+ * `core/color/blend-modes.ts`'s `blendColors` is the same rule on the CPU.
  */
 
 /** Each mode's number in the shader (`blend_channel`'s too). */
@@ -112,7 +112,7 @@ const CHANNELS: Record<number, string> = {
 const SOURCE = 'return s;';
 
 /**
- * The separable modes' formulas for one channel (`core/blend-modes.ts`'s
+ * The separable modes' formulas for one channel (`core/color/blend-modes.ts`'s
  * `SEPARABLE_BLENDS`), by `BLEND_CODES`' number, on the values as given:
  * Normal (and Dissolve where it shows, and a mode with no formula here)
  * is the source. The blend clips the modes Photoshop runs at 16 bits to
@@ -262,7 +262,7 @@ fn under_span(at: u32) -> vec2i {
 
 // The share of this pixel a Dissolve layer covering it by \`cover\` shows
 // over: of the full-size pixels under it (evenly, at most SAMPLES a side),
-// those whose threshold is below \`cover\` (\`core/blend-modes.ts\`).
+// those whose threshold is below \`cover\` (\`core/color/blend-modes.ts\`).
 fn dissolve_share(here: vec2u, cover: f32) -> f32 {
   let xs = under_span(here.x);
   let ys = under_span(here.y);

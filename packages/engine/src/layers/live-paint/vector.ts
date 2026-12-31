@@ -1,10 +1,10 @@
-import { placementBox } from '../../core/geometry';
 import {
   type LivePaintMark,
   paintedFaces,
   strokedEdges,
-} from '../../core/live-paint';
-import { type PathData, tracePath } from '../../core/vector-path';
+} from '../../core/path/live-paint';
+import { type PathData, tracePath } from '../../core/path/vector-path';
+import { placementBox } from '../../core/place/geometry';
 import { NO_FILL, type VectorLayer, type VectorMark } from '../vector';
 import { EDGE_REACH, livePaintLayout, marksIn } from './graph';
 

@@ -6,7 +6,7 @@
  * RGBA bytes in place.
  */
 
-import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
+import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color/color-space';
 import { gray601 } from './tones';
 
 /** One output channel: percent of red, green and blue in, and a constant. */

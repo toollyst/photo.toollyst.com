@@ -1,4 +1,4 @@
-import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnPicture } from '../../render/gpu/paint/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { drawMarks, placeTransform } from '../paint-ops';
 import type { livePaint } from './spec';

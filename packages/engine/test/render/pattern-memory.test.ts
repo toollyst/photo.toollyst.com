@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { textureBytesOf } from '../../src/render/bench-memory';
-import { builtInPatternPicture } from '../../src/render/gpu/paint';
+import { textureBytesOf } from '../../src/render/bench/bench-memory';
+import { builtInPatternPicture } from '../../src/render/gpu/paint/paint';
 import { emptyPool } from '../../src/render/gpu/picture';
 import { workingBytes } from '../../src/render/memory-budget';
 import { patternPlace } from '../../src/style/paint';
 
 /*
- * What a built-in pattern's tile holds (`gpu/paint.ts`), on a stand-in
+ * What a built-in pattern's tile holds (`gpu/paint/paint.ts`), on a stand-in
  * device that counts: a byte a pixel in memory and one on the GPU, told to
  * the budget while the pattern is painted, on pictures larger than the
  * machines here hold (a repeat as large as their shorter side). It was 16

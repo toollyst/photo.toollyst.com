@@ -6,7 +6,7 @@ import { gpuTimeout } from './gpu-gates';
  * P7's ways out of the GPU engine (docs/high-bit-pipeline.md §5, WP4a and
  * WP5a), not yet wired into the pipeline: the files made from a `Picture`
  * against those the 8-bit engine makes from the same 8-bit input, and
- * exactly on floats. `render/bench-files.ts` says what each case is.
+ * exactly on floats. `render/bench/bench-files.ts` says what each case is.
  */
 
 type Hook = {

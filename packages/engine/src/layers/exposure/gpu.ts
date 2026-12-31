@@ -1,5 +1,5 @@
 import { isNeutralExposure } from '../../adjust/exposure';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import type { exposure } from './spec';
 

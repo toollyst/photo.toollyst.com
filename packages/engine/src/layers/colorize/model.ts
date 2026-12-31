@@ -1,5 +1,5 @@
 import { COLORIZE_SIDE, colorizeInput } from '../../filters/colorize';
-import { onnxSession } from '../../render/onnx';
+import { onnxSession } from '../../render/models/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 

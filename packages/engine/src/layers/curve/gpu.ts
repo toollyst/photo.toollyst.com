@@ -3,8 +3,8 @@ import {
   isFlatParametric,
   isLinearCurve,
   parametricSamples,
-} from '../../core/curve';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+} from '../../core/color/curve';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import {
   CURVE_SAMPLES,

@@ -1,4 +1,4 @@
-import type { Piece } from '../../core/pieces';
+import type { Piece } from '../../core/pixels/pieces';
 import type { Size } from '../../core/types';
 import {
   colorMarkup,
@@ -7,8 +7,8 @@ import {
   svgDocument,
   svgIds,
 } from '../../svg/vectors';
-import type { CutPicture } from '../drawn';
 import type { SvgPage } from '../protocol';
+import type { CutPicture } from '../screen/drawn';
 import type { PhotoState } from '../state';
 import type { BasePicture } from './base-picture';
 import { type VectorWriter, writeVectorFile } from './vector-file';

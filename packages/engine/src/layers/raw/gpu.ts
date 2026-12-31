@@ -6,7 +6,7 @@ import {
   rawGain,
   rawWhite,
   unpackRawPixels,
-} from '../../core/raw-develop';
+} from '../../core/color/raw-develop';
 import type { Size } from '../../core/types';
 import { assetBytes } from '../../render/assets';
 import { assetTable, uploadTable } from '../../render/gpu/asset-tables';
@@ -18,7 +18,7 @@ import type { raw } from './spec';
 
 /*
  * Worker only. A camera RAW developed on the GPU from its linear 16-bit
- * values (`core/raw-develop.ts` says how): the same gain, white balance and
+ * values (`core/color/raw-develop.ts` says how): the same gain, white balance and
  * roll-off as the 8-bit develop, in floats, nothing rounded to bytes. The
  * values go up once as a table (`assetTable`: kept per device, let go with
  * the asset and under the memory budget), so a slider moved only runs the

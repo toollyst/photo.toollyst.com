@@ -1,4 +1,4 @@
-import { MAX_SEGMENTS, MIN_SEGMENTS } from '../../core/symmetry';
+import { MAX_SEGMENTS, MIN_SEGMENTS } from '../../core/path/symmetry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

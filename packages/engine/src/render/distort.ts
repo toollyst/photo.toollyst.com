@@ -1,4 +1,4 @@
-import { pictureMap, warpCells } from '../core/placement';
+import { pictureMap, warpCells } from '../core/place/placement';
 import type { Placement, Size } from '../core/types';
 import { createCanvas } from './canvas';
 import {

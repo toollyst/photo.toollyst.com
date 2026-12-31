@@ -1,5 +1,5 @@
-import { placementBox } from '../../core/geometry';
-import { isDistorted } from '../../core/placement';
+import { placementBox } from '../../core/place/geometry';
+import { isDistorted } from '../../core/place/placement';
 import { createCanvas } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';
 import type { LayerRenderer } from '../define';

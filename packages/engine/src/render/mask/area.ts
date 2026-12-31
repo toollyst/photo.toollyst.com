@@ -1,0 +1,521 @@
+import type { Area, AreaShape, Sampled } from '../../core/area/area';
+import { areaMatrixPixels } from '../../core/area/area-transform';
+import type { Rect } from '../../core/types';
+import { cachedSubjectMask, maskCanvas } from '../../layers/cutout/segment';
+import type { RenderContext } from '../../layers/define';
+import { calculate } from '../../selection/calculations';
+import { depthRange } from '../../selection/depth';
+import { focusArea } from '../../selection/focus';
+import {
+  border,
+  contract,
+  expand,
+  similar,
+  smooth,
+} from '../../selection/modify';
+import { peopleMask } from '../../selection/people';
+import { quickSelect } from '../../selection/quick';
+import { colorRange } from '../../selection/range';
+import { refineEdge } from '../../selection/refine';
+import { changeWithin } from '../../selection/within';
+import type { Alpha } from '../../style/alpha';
+import { assetPixels } from '../assets';
+import { createCanvas } from '../canvas';
+import { cachedDepth } from '../models/depth';
+import { cachedObjectMask } from '../models/objects';
+import { cachedPeople } from '../models/people';
+import { cachedSkyMask } from '../models/sky';
+import type {
+  AreaDraw,
+  AreaModifyJob,
+  AreaShapeJob,
+  SampledJob,
+  StepJob,
+} from '../protocol';
+import { strokeKeys } from '../strokes/stroke-cache';
+import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
+import {
+  fillBox,
+  fillLinear,
+  fillPath,
+  fillRadial,
+  paintStrokes,
+  softenAndInvert,
+} from './mask-shapes';
+import { selectColor } from './select-color';
+
+/*
+ * Worker only. An area selection drawn as a mask over its picture: each
+ * shape on a canvas of its own, folded in order (add over, subtract out,
+ * intersect in), changed as Select › Modify and Select and Mask change it,
+ * then softened and inverted as masks are. The pixel work is the pure
+ * `selection/` modules'.
+ */
+
+const FOLD: Record<string, GlobalCompositeOperation> = {
+  add: 'source-over',
+  subtract: 'destination-out',
+  intersect: 'destination-in',
+};
+
+/** Quick Selection works on a copy at most this many pixels across. */
+const QUICK_SIDE = 1024;
+
+export type AreaSources = {
+  /** Steps drawn alone on a clear picture the size of `picture`; the caller's to close. */
+  layer(jobs: StepJob[]): Promise<ImageBitmap | null>;
+  /** The result of the photo's first steps, read while `use` runs. */
+  under<T>(
+    jobs: StepJob[],
+    use: (pixels: ImageBitmap) => Promise<T>,
+  ): Promise<T>;
+  /** In a layer's live mask, what the layer draws, alone: kept by the caller. */
+  own?: ImageBitmap;
+  /**
+   * In a layer's live mask, another layer drawn alone, as the step carries
+   * it (`MaskSources.clip`): the caller's to close; null when it is missing.
+   */
+  clip?(id: string): Promise<ImageBitmap | null>;
+  status: RenderContext['status'];
+};
+
+/** A live mask that reads a layer it cannot find is the step's error, never a mask left out. */
+export const MISSING_AREA_LAYER = 'A layer this mask’s area reads is missing.';
+
+/** Another layer drawn alone for a live mask (`AreaSources.clip`): the caller's to close. */
+async function clipped(sources: AreaSources, id: string): Promise<ImageBitmap> {
+  const drawn = (await sources.clip?.(id)) ?? null;
+  if (!drawn) throw new Error(MISSING_AREA_LAYER);
+  return drawn;
+}
+
+/** Runs `use` on what a shape or change looks at (`SampledJob`). */
+async function sampled<T>(
+  shape: SampledJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  use: (pixels: ImageBitmap) => Promise<T>,
+): Promise<T> {
+  if (shape.own && sources.own) return use(sources.own);
+  if (shape.under) return sources.under(shape.under, use);
+  const alone = shape.clip
+    ? await clipped(sources, shape.clip)
+    : shape.jobs
+      ? await sources.layer(shape.jobs)
+      : null;
+  try {
+    return await use(alone ?? picture);
+  } finally {
+    alone?.close();
+  }
+}
+
+/** The RGBA of what it looks at, `width` × `height`. */
+async function pixelsOf(
+  shape: SampledJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  width = picture.width,
+  height = picture.height,
+): Promise<Uint8ClampedArray> {
+  const [, context] = createCanvas(width, height);
+  await sampled(shape, picture, sources, async (pixels) => {
+    context.drawImage(pixels, 0, 0, width, height);
+  });
+  return context.getImageData(0, 0, width, height).data;
+}
+
+/** A canvas's alpha as one byte a pixel. */
+function alphaOf(canvas: OffscreenCanvas): Alpha {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  const { width, height } = canvas;
+  const { data } = context.getImageData(0, 0, width, height);
+  const alpha = new Uint8ClampedArray(width * height);
+  for (let p = 0; p < alpha.length; p++) alpha[p] = data[p * 4 + 3];
+  return { data: alpha, width, height };
+}
+
+/** One byte a pixel as a black mask canvas. */
+function canvasOf({ data, width, height }: Alpha): OffscreenCanvas {
+  const [canvas, context] = createCanvas(width, height);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let p = 0; p < data.length; p++) rgba[p * 4 + 3] = data[p];
+  context.putImageData(new ImageData(rgba, width, height), 0, 0);
+  return canvas;
+}
+
+/** The whole picture, in its 0–1 units. */
+const WHOLE: Rect = { x: 0, y: 0, width: 1, height: 1 };
+
+/**
+ * A grid over the picture, or over the part of it `at` (0–1 units, it may
+ * reach past the edges), likelihoods 0–1 or bytes, as a mask canvas the
+ * picture's size, smoothly scaled; nothing outside `at`.
+ */
+function gridCanvas(
+  grid: {
+    width: number;
+    height: number;
+    data: Float32Array | Uint8ClampedArray;
+  },
+  width: number,
+  height: number,
+  at: Rect = WHOLE,
+): OffscreenCanvas {
+  const data =
+    grid.data instanceof Uint8ClampedArray
+      ? grid.data
+      : Uint8ClampedArray.from(grid.data, (value) => Math.round(value * 255));
+  const small = canvasOf({ data, width: grid.width, height: grid.height });
+  const [canvas, context] = createCanvas(width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(
+    small,
+    at.x * width,
+    at.y * height,
+    at.width * width,
+    at.height * height,
+  );
+  return canvas;
+}
+
+/** One shape, opaque where it is, on a canvas the picture's size. */
+async function shapeCanvas(
+  shape: AreaShapeJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<OffscreenCanvas> {
+  const { width, height } = picture;
+  const [canvas, context] = createCanvas(width, height);
+  context.fillStyle = '#000';
+  switch (shape.kind) {
+    case 'rect':
+    case 'ellipse': {
+      fillBox(context, shape.kind, shape.rect, width, height);
+      return canvas;
+    }
+    case 'lasso':
+      fillPath(context, shape.path, width, height);
+      return canvas;
+    case 'linear':
+      fillLinear(context, shape.line, width, height);
+      return canvas;
+    case 'radial':
+      fillRadial(context, shape.rect, shape.feather, width, height);
+      return canvas;
+    case 'paint': {
+      // Painted stroke by stroke over what the strokes before painted.
+      const keys = strokeKeys(`area paint ${width}x${height}`, shape.strokes);
+      const start = resumedCanvas<null>(keys, width, height);
+      paintStrokes(
+        start.context,
+        shape.strokes.slice(start.done),
+        width,
+        height,
+      );
+      await keepCanvas(keys, start.from, start.canvas, null);
+      return start.canvas;
+    }
+    case 'pixels': {
+      // Kept with the asset: drawn, never closed.
+      const pixels = await assetPixels(shape.asset);
+      if (pixels) context.drawImage(pixels, 0, 0, width, height);
+      return canvas;
+    }
+    case 'subject': {
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedSubjectMask(pixels, sources.status),
+      );
+      return maskCanvas(mask, width, height);
+    }
+    case 'sky': {
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedSkyMask(pixels, sources.status),
+      );
+      return maskCanvas(mask, width, height);
+    }
+    case 'object': {
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedObjectMask(pixels, shape.rect, shape.strokes, sources.status),
+      );
+      return gridCanvas(mask, width, height, mask.view);
+    }
+    case 'depth': {
+      const depth = await sampled(shape, picture, sources, (pixels) =>
+        cachedDepth(pixels, sources.status),
+      );
+      return gridCanvas(
+        {
+          ...depth,
+          data: depthRange(depth.data, shape.near, shape.far, shape.feather),
+        },
+        width,
+        height,
+      );
+    }
+    case 'people': {
+      const { found, people } = await sampled(
+        shape,
+        picture,
+        sources,
+        (pixels) => cachedPeople(pixels, sources.status),
+      );
+      // Teeth are told by their color, on the picture itself.
+      const data = shape.parts.includes('teeth')
+        ? await pixelsOf(shape, picture, sources)
+        : new Uint8ClampedArray(0);
+      return canvasOf({
+        data: peopleMask(
+          found,
+          people,
+          shape.person,
+          shape.parts,
+          data,
+          width,
+          height,
+        ),
+        width,
+        height,
+      });
+    }
+    case 'color': {
+      const data = await pixelsOf(shape, picture, sources);
+      const chosen = selectColor(
+        data,
+        width,
+        height,
+        shape.x * width,
+        shape.y * height,
+        shape.tolerance,
+        shape.contiguous,
+      );
+      context.putImageData(new ImageData(chosen, width, height), 0, 0);
+      return canvas;
+    }
+    case 'range': {
+      const data = await pixelsOf(shape, picture, sources);
+      return canvasOf({
+        data: colorRange(data, width, height, shape),
+        width,
+        height,
+      });
+    }
+    case 'channel': {
+      const data = await pixelsOf(shape, picture, sources);
+      const light = new Uint8ClampedArray(width * height);
+      const pick = { red: 0, green: 1, blue: 2, luminosity: -1 }[shape.channel];
+      for (let p = 0; p < light.length; p++) {
+        const at = p * 4;
+        const value =
+          pick >= 0
+            ? data[at + pick]
+            : 0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2];
+        light[p] = (value * data[at + 3]) / 255;
+      }
+      return canvasOf({ data: light, width, height });
+    }
+    case 'focus': {
+      const data = await pixelsOf(shape, picture, sources);
+      return canvasOf({
+        data: focusArea(data, width, height, shape.range),
+        width,
+        height,
+      });
+    }
+    case 'quick': {
+      const scale = Math.min(1, QUICK_SIDE / Math.max(width, height));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+      const data = await pixelsOf(shape, picture, sources, w, h);
+      const small = canvasOf({
+        data: quickSelect(data, w, h, shape.strokes),
+        width: w,
+        height: h,
+      });
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(small, 0, 0, width, height);
+      return canvas;
+    }
+    case 'layer': {
+      const drawn = shape.clip
+        ? await clipped(sources, shape.clip)
+        : await sources.layer(shape.jobs);
+      if (drawn) {
+        context.drawImage(drawn, 0, 0, width, height);
+        drawn.close();
+      }
+      return canvas;
+    }
+    case 'area':
+      return areaCanvas(shape.area, picture, sources);
+    case 'moved': {
+      // Drawn as it was, then moved in the picture's pixels.
+      const drawn = await areaCanvas(shape.area, picture, sources);
+      context.setTransform(...areaMatrixPixels(shape.matrix, picture));
+      context.drawImage(drawn, 0, 0);
+      context.resetTransform();
+      return canvas;
+    }
+    case 'calc': {
+      const source = alphaOf(await areaCanvas(shape.source, picture, sources));
+      const onto = alphaOf(await areaCanvas(shape.onto, picture, sources));
+      return canvasOf({
+        data: calculate(source.data, onto.data, shape.blend, shape.opacity),
+        width,
+        height,
+      });
+    }
+  }
+}
+
+/** One change of the selection so far (`AreaModify`), its sizes from shares of the short side. */
+async function modified(
+  alpha: Alpha,
+  change: AreaModifyJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Alpha> {
+  const short = Math.min(alpha.width, alpha.height);
+  const pixels =
+    change.kind === 'grow' ||
+    change.kind === 'similar' ||
+    change.kind === 'refine'
+      ? await pixelsOf(change, picture, sources)
+      : null;
+  // Pixels it reaches past its edge: the box it changes reads that far round.
+  const reach =
+    change.kind === 'refine'
+      ? (short * change.radius) / 100
+      : 'amount' in change
+        ? (short * change.amount) / 100
+        : 0;
+  const made = (alpha: Alpha, pixels: Uint8ClampedArray | null): Alpha => {
+    switch (change.kind) {
+      case 'expand':
+        return expand(alpha, reach);
+      case 'contract':
+        return contract(alpha, reach);
+      case 'border':
+        return border(alpha, reach);
+      case 'smooth':
+        return smooth(alpha, reach);
+      case 'grow':
+      case 'similar':
+        return similar(
+          alpha,
+          pixels as Uint8ClampedArray,
+          change.tolerance,
+          change.kind === 'grow',
+        );
+      case 'refine':
+        return refineEdge(alpha, pixels as Uint8ClampedArray, {
+          ...change,
+          radius: reach,
+        });
+    }
+  };
+  if (!change.within) return made(alpha, pixels);
+  return changeWithin(
+    alpha,
+    pixels,
+    change.within,
+    reach * 4 + 4,
+    Math.max(2, reach),
+    made,
+  );
+}
+
+/**
+ * An area as a live mask draws it: what its shapes look at is the masked
+ * layer's own input, or, where they were sampled from the masked layer
+ * itself (`from` its step, `self`), what that layer draws (`own`), or from
+ * another layer, that layer drawn alone as the step carries it (`clip`:
+ * `layerReads` names it); a layer's shape is that layer drawn alone too.
+ * Where they were sampled in the photo's first steps (`upTo`) goes: they
+ * look at what is under the layer now. Null when it has no shapes.
+ */
+export function liveAreaDraw(area: Area, self?: string): AreaDraw | null {
+  const parts = area.parts.flatMap(({ op, shape }) => {
+    const job = liveShape(shape, self);
+    return job ? [{ op, shape: job }] : [];
+  });
+  if (!parts.length) return null;
+  const modify = (area.modify ?? []).map(
+    (change) => unsampled(change, self) as AreaModifyJob,
+  );
+  return {
+    parts,
+    feather: area.feather,
+    invert: area.invert,
+    ...(modify.length ? { modify } : {}),
+  };
+}
+
+/**
+ * A shape or change without where it was sampled: `own` when that was the
+ * masked layer, `clip` when another.
+ */
+function unsampled<T extends object>(
+  value: T,
+  self: string | undefined,
+): Omit<T, 'from' | 'upTo'> & { own?: true; clip?: string } {
+  const { from, upTo: _upTo, ...rest } = value as T & Sampled;
+  if (!from) return rest;
+  return from === self ? { ...rest, own: true } : { ...rest, clip: from };
+}
+
+function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
+  switch (shape.kind) {
+    case 'layer':
+      return { kind: 'layer', jobs: [], clip: shape.id };
+    case 'area': {
+      const area = liveAreaDraw(shape.area, self);
+      return area ? { kind: 'area', area } : null;
+    }
+    case 'moved': {
+      const area = liveAreaDraw(shape.area, self);
+      return area ? { kind: 'moved', area, matrix: shape.matrix } : null;
+    }
+    case 'calc': {
+      const source = liveAreaDraw(shape.source, self);
+      const onto = liveAreaDraw(shape.onto, self);
+      return source && onto ? { ...shape, source, onto } : null;
+    }
+    default:
+      return unsampled(shape, self) as AreaShapeJob;
+  }
+}
+
+/** The area as a mask the size of `picture`: opaque where it is. */
+export async function areaCanvas(
+  area: AreaDraw,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<OffscreenCanvas> {
+  const { width, height } = picture;
+  let [canvas, context] = createCanvas(width, height);
+  for (const { op, shape } of area.parts) {
+    const drawn = await shapeCanvas(shape, picture, sources);
+    context.globalCompositeOperation = FOLD[op] ?? 'source-over';
+    context.drawImage(drawn, 0, 0);
+  }
+  context.globalCompositeOperation = 'source-over';
+  if (area.modify?.length) {
+    let alpha = alphaOf(canvas);
+    for (const change of area.modify) {
+      alpha = await modified(alpha, change, picture, sources);
+    }
+    canvas = canvasOf(alpha);
+  }
+  return softenAndInvert(canvas, area.feather, area.invert);
+}
+
+/** Whether any pixel of the mask is (even a little) in the area. */
+export function isEmptyMask(canvas: OffscreenCanvas): boolean {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 3; i < data.length; i += 4) if (data[i]) return false;
+  return true;
+}

@@ -37,7 +37,7 @@ import {
   ensurePhotoStep,
   PHOTO_LAYERS,
 } from '../../../shared/lib/photo-layers';
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import { addCameraRaw } from './camera-raw';
 import { isElsewhere } from './elsewhere';
 import { addOver } from './over';

@@ -1,7 +1,7 @@
-import { placementBox } from '../../core/geometry';
-import { nineSliceCells, type SliceCell } from '../../core/nine-slice';
-import { isWholeFrame } from '../../core/placement';
-import { trimBox } from '../../core/trim';
+import { trimBox } from '../../core/pixels/trim';
+import { placementBox } from '../../core/place/geometry';
+import { nineSliceCells, type SliceCell } from '../../core/place/nine-slice';
+import { isWholeFrame } from '../../core/place/placement';
 import type { Rect } from '../../core/types';
 import { createCanvas, toBitmap } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';

@@ -1,4 +1,4 @@
-import type { FontAxes } from '../../core/font-variations';
+import type { FontAxes } from '../../core/text/font-variations';
 import type { Size } from '../../core/types';
 import { appearanceHasEffects } from '../appearance';
 import { deviceFace, isDeviceFont } from './device-faces';

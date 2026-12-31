@@ -1,9 +1,7 @@
 import type { FloatSamples } from '../codecs/float-tiff';
-import { maskBounds } from '../core/mask-bounds';
+import { maskBounds } from '../core/area/mask-bounds';
 import type { PixelBox } from '../retouch/pixels';
-import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
-import { cutToDrawn, grownBox } from './drawn';
 import { writePixelFile } from './files';
 import { drawnBoxOf } from './gpu/bounds';
 import { gpuDevice } from './gpu/device';
@@ -15,6 +13,7 @@ import {
   type Picture,
   pictureOfBitmap,
 } from './gpu/picture';
+import { areaCanvas, isEmptyMask } from './mask/area';
 import {
   chainsOf,
   compose,
@@ -29,6 +28,7 @@ import type {
   StepFailure,
   StepJob,
 } from './protocol';
+import { cutToDrawn, grownBox } from './screen/drawn';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 import { closeSurface, onDevice, pictureOf } from './surface';

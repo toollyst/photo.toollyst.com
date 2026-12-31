@@ -3,8 +3,8 @@ import {
   pixelSink,
   runTiles,
   type TileSink,
-} from '../../core/tiles';
-import { onnxSession } from '../../render/onnx';
+} from '../../core/pixels/tiles';
+import { onnxSession } from '../../render/models/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 

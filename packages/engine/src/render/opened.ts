@@ -6,8 +6,8 @@ import { fitScale, limitOnGpu } from './canvas';
 import { colorsOfFile, type FileColors, floatsOfColors } from './files';
 import { programPicture } from './gpu/color-program';
 import { gpuDevice } from './gpu/device';
-import { finitePicture } from './gpu/finite';
-import { inkLevelsOf, shownInkPicture } from './gpu/ink';
+import { finitePicture } from './gpu/math/finite';
+import { inkLevelsOf, shownInkPicture } from './gpu/paint/ink';
 import {
   closePicture,
   type Picture,

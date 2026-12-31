@@ -1,7 +1,7 @@
 import type { AvifJob } from '../avif-worker/protocol';
 import type { ColorSettings } from '../color/settings';
-import type { Affine } from '../core/affine';
-import type { AreaModify, AreaOp, AreaShape } from '../core/area';
+import type { AreaModify, AreaOp, AreaShape } from '../core/area/area';
+import type { Affine } from '../core/place/affine';
 import type { LayerData, Rect, Size } from '../core/types';
 import type { PixelBox } from '../retouch/pixels';
 import type { CalcBlend } from '../selection/calculations';
@@ -203,7 +203,7 @@ export type AreaDraw = {
 };
 
 /**
- * An area selection (`core/area.ts`) as the worker draws it, on the picture
+ * An area selection (`core/area/area.ts`) as the worker draws it, on the picture
  * `under` makes: that gives its size, and what Subject and Color look at.
  */
 export type AreaJob = AreaDraw & { under: StepJob[] };

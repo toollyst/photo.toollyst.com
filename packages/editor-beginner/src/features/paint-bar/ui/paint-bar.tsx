@@ -6,8 +6,8 @@ import { Slider } from '@photo/ui/components/slider';
 import { BrushIcon } from 'lucide-react';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
-import { useBeginner } from '../../../shared/model/beginner';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import {
   BarChip,
   BarSeparator,

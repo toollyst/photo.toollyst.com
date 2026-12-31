@@ -1,13 +1,13 @@
 import { forgetSpill, forgetStepSpill, reading, retire } from './cache';
 import { encodeOutput } from './export/output';
 import { chainsOf, failuresOf, pixelsAt } from './pipeline';
-import { previewAt, previewScale } from './previews';
 import type {
   StepFailure,
   StepJob,
   StepReport,
   WorkerMessage,
 } from './protocol';
+import { previewAt, previewScale } from './screen/previews';
 import {
   type Node,
   type PhotoState,

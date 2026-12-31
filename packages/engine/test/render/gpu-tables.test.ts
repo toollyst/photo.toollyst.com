@@ -4,7 +4,7 @@ import {
   curveTable,
   parametricSamples,
   parametricTable,
-} from '../../src/core/curve';
+} from '../../src/core/color/curve';
 import {
   CURVE_SAMPLES,
   joinCurves,

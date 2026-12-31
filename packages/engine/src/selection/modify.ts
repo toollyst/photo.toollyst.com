@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import { type Alpha, grow, shrink } from '../style/alpha';
 
 /*

@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import { guidedFilter } from './guided-filter';
 import type { LevelPixels, PixelBox, Pixels } from './pixels';
 

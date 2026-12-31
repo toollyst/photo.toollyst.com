@@ -1,12 +1,12 @@
 import type { Size } from '../core/types';
 import { fusedLayerOf } from '../layers/gpu-points';
-import type { FusedLayer } from './gpu/fused';
+import type { FusedLayer } from './gpu/math/fused';
 import type { StepJob } from './protocol';
 
 /*
  * Worker only. Steps that only change each pixel's color, on their own
  * (an adjustment layer, not on a board, no mask, Normal): those in a row
- * run as one pass (`gpu/fused.ts`), on the preview (`previews.ts`) and at
+ * run as one pass (`gpu/math/fused.ts`), on the preview (`previews.ts`) and at
  * full size (`pipeline.ts`), as a step lays them, opacity and all.
  */
 

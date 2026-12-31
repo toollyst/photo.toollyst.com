@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toLinear, toSrgb } from '../../src/core/color-space';
+import { toLinear, toSrgb } from '../../src/core/color/color-space';
 import type { StepJob } from '../../src/render/protocol';
 import { exactSteps } from '../../src/render/scene-exact';
 

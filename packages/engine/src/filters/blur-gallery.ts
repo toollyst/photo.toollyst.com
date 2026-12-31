@@ -1,4 +1,4 @@
-import type { FieldPin } from '../core/pins';
+import type { FieldPin } from '../core/place/pins';
 
 /*
  * Photoshop's Blur Gallery, Tilt-Shift and Iris: sharp in a band (or an

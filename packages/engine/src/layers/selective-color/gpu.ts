@@ -3,7 +3,7 @@ import {
   isNeutralSelective,
   SELECTIVE_COLORS,
 } from '../../adjust/selective-color';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import { SELECTIVE_INKS, type selectiveColor } from './spec';
 

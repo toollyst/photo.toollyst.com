@@ -1,4 +1,4 @@
-import type { FusedLayer, GpuPoint } from '../render/gpu/fused';
+import type { FusedLayer, GpuPoint } from '../render/gpu/math/fused';
 import { normalizeProps, type PropSchema } from '../schema';
 import { getLayerSpec, type LayerKind, type layerSpecs } from '.';
 import { adjustPoint } from './adjust/gpu';
@@ -15,7 +15,7 @@ import { vignettePoint } from './vignette/gpu';
 
 /*
  * Worker only. The layers whose GPU work is one pass on each pixel's
- * color (`GpuPoint`, `render/gpu/fused.ts`): several in a row run as one.
+ * color (`GpuPoint`, `render/gpu/math/fused.ts`): several in a row run as one.
  */
 
 const byKind: {

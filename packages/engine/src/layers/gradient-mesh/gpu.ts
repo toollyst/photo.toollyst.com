@@ -1,8 +1,8 @@
-import { placementBox } from '../../core/geometry';
-import { fillMeshFloats, meshTriangles } from '../../core/gradient-mesh';
+import { fillMeshFloats, meshTriangles } from '../../core/paint/gradient-mesh';
+import { placementBox } from '../../core/place/geometry';
 import { createCanvas } from '../../render/canvas';
 import { keepInsidePicture } from '../../render/gpu/mask';
-import { meshFillPicture } from '../../render/gpu/mesh-fill';
+import { meshFillPicture } from '../../render/gpu/paint/mesh-fill';
 import {
   closePicture,
   pictureOfBitmap,

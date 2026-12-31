@@ -1,4 +1,4 @@
-import { freeformIsSlow } from '../core/freeform-gradient';
+import { freeformIsSlow } from '../core/paint/freeform-gradient';
 import { prop } from '../schema';
 
 /*

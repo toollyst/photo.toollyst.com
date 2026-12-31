@@ -1,6 +1,6 @@
 import { boxMeanPicture } from './blur';
-import { exactBoxMean } from './exact-box';
-import { WGSL_F64, WGSL_GRAY601_D } from './f64';
+import { exactBoxMean } from './math/exact-box';
+import { WGSL_F64, WGSL_GRAY601_D } from './math/f64';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, type Picture } from './picture';
 

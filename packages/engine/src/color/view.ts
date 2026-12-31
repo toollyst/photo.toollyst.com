@@ -1,5 +1,5 @@
+import type { LutTable } from '../core/color/lut';
 import { hashString, stableStringify } from '../core/hash';
-import type { LutTable } from '../core/lut';
 import { runProgram } from './program';
 import {
   type ColorSettings,

@@ -126,7 +126,7 @@
 - **지금**: 24 MP를 두 배로 키우면 모델만 약 3분(모델 목록의 값, 100만 화소에 약 7초). 우리 몫(타일을 나누고 float 그림으로 잇기)은 약 2초로 봄(E-04의 추정). 사용자의 답(2026-12-24): "일단은 예외로 두고 연구대상으로 하고 다른거하다가 디벨롭". 그래서 G5의 1초에서 빠지는 긴 작업이고, 다른 항목을 먼저 함
 - **만들 것**
   - 모델을 가장 빠르게 도는 길로(E-08의 네이티브, 타일 크기와 묶음, 절반 정밀도), 같거나 나은 품질의 더 빠른 모델 찾기
-  - 우리 몫의 CPU 반복문(`core/tiles.ts`의 `tilePlanes`·`planePixels`, `render/gpu/picture.ts`의 `pictureOfLevels`)을 GPU로
+  - 우리 몫의 CPU 반복문(`core/pixels/tiles.ts`의 `tilePlanes`·`planePixels`, `render/gpu/picture.ts`의 `pictureOfLevels`)을 GPU로
 - **조사**: 라이트룸 Super Resolution, Topaz Photo, 포토샵 Generative Upscale의 품질과 시간, 공개된 최신 모델의 품질·속도·라이선스
 - **완료 기준**
   - 목표 시간은 시작할 때 E-08에서 잰 값을 놓고 사용자에게 물음

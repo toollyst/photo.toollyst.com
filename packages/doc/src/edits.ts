@@ -10,11 +10,10 @@ import {
   unwarped,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
-import { placeBox } from './linked-mask';
+import { placedBox } from './layers/align';
+import { placeBox } from './mask/linked-mask';
 import {
   BOARD_TOOL,
   groupChain,

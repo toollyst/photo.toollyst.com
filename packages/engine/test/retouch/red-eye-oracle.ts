@@ -1,4 +1,4 @@
-import { boxBlur } from '../../src/core/box-blur';
+import { boxBlur } from '../../src/core/pixels/box-blur';
 import { type RedEyeSettings, SPOT_LEAST } from '../../src/retouch/red-eye';
 
 /*

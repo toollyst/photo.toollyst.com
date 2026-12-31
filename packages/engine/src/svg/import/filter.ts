@@ -1,4 +1,4 @@
-import type { Affine } from '../../core/affine';
+import type { Affine } from '../../core/place/affine';
 import { numbersOf } from './geometry';
 import { parseColor } from './style';
 import type { XmlElement } from './xml';

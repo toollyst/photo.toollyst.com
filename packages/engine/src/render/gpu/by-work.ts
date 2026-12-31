@@ -1,4 +1,4 @@
-import { rowBands } from '../../core/picture-tiles';
+import { rowBands } from '../../core/pixels/picture-tiles';
 import { BUFFER } from './flags';
 import { computePipeline, WORKGROUP } from './pass';
 import type { Picture } from './picture';

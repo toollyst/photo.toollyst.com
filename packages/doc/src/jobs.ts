@@ -13,12 +13,12 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
+import { overriddenSteps } from './layers/symbol-overrides';
 import { keepsLight } from './merge-light';
-import { RAW_TOOL } from './raw';
+import { RAW_TOOL } from './photo/raw';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
 import { stepLayers } from './step-layers';
-import { overriddenSteps } from './symbol-overrides';
-import { withWraps } from './text-wrap';
+import { withWraps } from './text/text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {

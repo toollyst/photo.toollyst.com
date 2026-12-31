@@ -1,4 +1,4 @@
-import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
+import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/color/blend-modes';
 import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';

@@ -1,5 +1,9 @@
-import { rowBands, type TileBox, tileBoxes } from '../../core/picture-tiles';
-import type { Plane, SpillPool } from '../../core/spill-plane';
+import {
+  rowBands,
+  type TileBox,
+  tileBoxes,
+} from '../../core/pixels/picture-tiles';
+import type { Plane, SpillPool } from '../../core/pixels/spill-plane';
 import {
   boxOfPicture,
   closePicture,

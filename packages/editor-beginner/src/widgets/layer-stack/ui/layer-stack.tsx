@@ -33,7 +33,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import { GLASS } from '../../../shared/ui/glass';
 import { stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';

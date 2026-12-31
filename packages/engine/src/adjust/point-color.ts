@@ -4,7 +4,7 @@ import {
   oklabOf,
   rgbOfHex,
   toLinear,
-} from '../core/color-space';
+} from '../core/color/color-space';
 
 /*
  * One color moved, as Lightroom's Point Color and Photoshop's Replace

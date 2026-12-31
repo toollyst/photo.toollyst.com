@@ -6,11 +6,11 @@ import {
   fusedLayout,
   fusedPassCode,
   rebasedTable,
-} from '../../src/render/gpu/fused';
+} from '../../src/render/gpu/math/fused';
 import type { PointOp } from '../../src/render/gpu/pass';
 
 /*
- * Adjustments in a row run as one pass (`render/gpu/fused.ts`): each
+ * Adjustments in a row run as one pass (`render/gpu/math/fused.ts`): each
  * layer's WGSL kept apart in one shader. That they draw the same floats as
  * one by one is a GPU's to show (the engine E2E); here, that the shader is
  * put together right and which layers go in it.

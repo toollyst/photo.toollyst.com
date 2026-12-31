@@ -4,7 +4,7 @@ import { PhoneSheet, useIsPhone, usePhotoStore, useT } from '@photo/editor';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { photoPictures, TilePictures } from '../../../features/add-items';
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
 import { AddPanel } from './add-panel';
 

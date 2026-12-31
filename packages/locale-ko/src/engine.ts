@@ -1644,7 +1644,7 @@ export const engine: Messages = {
     '다른 사진의 픽셀을 다시 읽을 수 없습니다.',
   'These photos show each other in a circle.':
     '사진들이 서로를 돌아가며 보여 주고 있습니다.',
-  // core/blend-modes.ts: a blend the canvas engine doesn't have
+  // core/color/blend-modes.ts: a blend the canvas engine doesn't have
   'Dissolve blends only in the 32-bit engine, which isn’t on yet.':
     '디졸브 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
   'Linear burn blends only in the 32-bit engine, which isn’t on yet.':
@@ -1683,7 +1683,7 @@ export const engine: Messages = {
   'An abstract profile is no printer’s.':
     '추상 프로필은 프린터 프로필이 아닙니다.',
 
-  // core/lut.ts: why a .cube file could not be read
+  // core/color/lut.ts: why a .cube file could not be read
   'This is not a .cube file: no LUT size.':
     '.cube 파일이 아닙니다. LUT 크기가 없습니다.',
   'A table line is not three numbers.':

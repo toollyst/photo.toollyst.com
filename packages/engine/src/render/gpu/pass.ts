@@ -49,7 +49,7 @@ fn gray601_of(c: vec3f) -> f32 {
  * `table`, read between samples; beyond 0–1 it carries on along its end
  * segments, so values brighter than white keep going instead of clipping.
  * `lut3_at` reads a color table (`size` points per axis, RGB, red
- * fastest, as `core/lut.ts` keeps them) from `start`, blending the 8
+ * fastest, as `core/color/lut.ts` keeps them) from `start`, blending the 8
  * points around the color as `applyLut` does; the table is defined over
  * 0–1, so colors past it take its edge. Other passes that read a
  * `table` of their own use the same (`WGSL_TABLE_READS`).

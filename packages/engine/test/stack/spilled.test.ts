@@ -5,7 +5,7 @@ import {
   OutOfDisk,
   type Plane,
   SpillPool,
-} from '../../src/core/spill-plane';
+} from '../../src/core/pixels/spill-plane';
 import { cellsOf, markFilled } from '../../src/retouch/fill-match';
 import { boundaryWarp, cropToFilled } from '../../src/stack/boundary-warp';
 import { fillCores } from '../../src/stack/fill-edges';

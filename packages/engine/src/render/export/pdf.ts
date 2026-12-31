@@ -1,4 +1,4 @@
-import type { Piece } from '../../core/pieces';
+import type { Piece } from '../../core/pixels/pieces';
 import type { PdfSettings } from '../../layers/define';
 import { PAGE_SIZES } from '../../layers/pdf/spec';
 import { reading } from '../cache';

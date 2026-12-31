@@ -3,7 +3,7 @@ import {
   fitAspect,
   parseAspect,
   pixelRect,
-} from '../../core/geometry';
+} from '../../core/place/geometry';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';

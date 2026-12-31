@@ -1,10 +1,10 @@
-import type { Mat3 } from '../../core/color-space';
+import type { Mat3 } from '../../core/color/color-space';
 import {
   MATRIX_VALUES,
   matrixValues,
   WGSL_MATRIX,
 } from '../../render/gpu/color';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import { type channelMixer, MIX_OUTPUTS, MIX_SOURCES } from './spec';
 

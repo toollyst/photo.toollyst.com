@@ -9,7 +9,7 @@ import {
 import { useEffect } from 'react';
 
 import { closePop, endCrop } from '../../../shared/lib/photo-layers';
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 
 /**
  * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,

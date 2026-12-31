@@ -1,13 +1,13 @@
-import { svgBlend } from '../core/blend-modes';
+import { svgBlend } from '../core/color/blend-modes';
 import {
   type Fill,
   type GradientStop,
   paintStops,
-} from '../core/paint-geometry';
-import { placementSvg } from '../core/placement';
-import { MITER_LIMIT } from '../core/stroke-style';
+} from '../core/paint/paint-geometry';
+import { MITER_LIMIT } from '../core/path/stroke-style';
+import { pathExtent, tracePath } from '../core/path/vector-path';
+import { placementSvg } from '../core/place/placement';
 import type { Rect, Size } from '../core/types';
-import { pathExtent, tracePath } from '../core/vector-path';
 import { PathRecorder } from '../layers/shape/to-path';
 import {
   blendsMarks,

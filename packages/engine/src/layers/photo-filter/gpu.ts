@@ -1,5 +1,5 @@
 import { PHOTO_FILTERS, photoFilterGains } from '../../adjust/channels';
-import { diagonal } from '../../core/color-space';
+import { diagonal } from '../../core/color/color-space';
 import { LINEAR_MATRIX, matrixValues } from '../../render/gpu/color';
 import { runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';

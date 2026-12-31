@@ -17,7 +17,7 @@ import {
 import { useState } from 'react';
 
 import { PHOTO_LAYERS, setPhotoProp } from '../../../shared/lib/photo-layers';
-import { Ruler } from '../../../shared/ui/ruler';
+import { Ruler } from '../../../shared/ui/stage/ruler';
 
 /** Each setting: the photo's layer it belongs to, and its prop. */
 const SETTINGS = [

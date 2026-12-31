@@ -1,6 +1,6 @@
 import { isNeutralBalance } from '../../adjust/color-balance';
 import { WGSL_HSL } from '../../render/gpu/color';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import { BALANCE_AXES, BALANCE_RANGES, type colorBalance } from './spec';
 

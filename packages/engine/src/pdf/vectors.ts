@@ -1,9 +1,9 @@
-import { pdfBlend } from '../core/blend-modes';
-import { type Fill, paintStops } from '../core/paint-geometry';
-import { placementLinear } from '../core/placement';
-import { MITER_LIMIT } from '../core/stroke-style';
+import { pdfBlend } from '../core/color/blend-modes';
+import { type Fill, paintStops } from '../core/paint/paint-geometry';
+import { MITER_LIMIT } from '../core/path/stroke-style';
+import { tracePath } from '../core/path/vector-path';
+import { placementLinear } from '../core/place/placement';
 import type { Rect, Size } from '../core/types';
-import { tracePath } from '../core/vector-path';
 import {
   blendsMarks,
   markRuns,
@@ -29,7 +29,7 @@ import { PdfPathWriter } from './path-writer';
  * The PDF writer of vector artwork: what a layer draws (its kind's
  * `vector`, see `layers/vector.ts`) as PDF content that looks as the
  * renderer draws it, as SVG does (`svg/vectors.ts`): the same outlines
- * (traced through the same calls), fills (`core/paint-geometry.ts`: colors,
+ * (traced through the same calls), fills (`core/paint/paint-geometry.ts`: colors,
  * linear and radial gradients as shadings, a see-through end through a
  * soft mask), outline widths, dashes, joins and caps, turned with its box;
  * a layer's or a board's opacity as a transparency group, a vector mask as

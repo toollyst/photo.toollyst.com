@@ -1,4 +1,4 @@
-import { curveTable, parametricTable } from '../../core/curve';
+import { curveTable, parametricTable } from '../../core/color/curve';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { curve } from './spec';

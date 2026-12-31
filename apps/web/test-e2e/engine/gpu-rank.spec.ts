@@ -5,7 +5,7 @@ import { start } from './agent';
 import { gate, gpuTimeout } from './gpu-gates';
 
 /*
- * The rank filter (`render/gpu/rank.ts`: Median, Dust & Scratches, the
+ * The rank filter (`render/gpu/math/rank.ts`: Median, Dust & Scratches, the
  * Filter Gallery's Paper cutout) gives each pixel the very step its
  * window's values put in order give, on every picture and reach it is
  * asked for: the render worker works both out (`bench-rank.ts`). Each

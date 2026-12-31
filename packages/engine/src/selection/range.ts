@@ -1,5 +1,5 @@
-import type { RangePreset } from '../core/area';
-import { LINEAR_OF_BYTE, oklabOf } from '../core/color-space';
+import type { RangePreset } from '../core/area/area';
+import { LINEAR_OF_BYTE, oklabOf } from '../core/color/color-space';
 
 /*
  * Photoshop's Select › Color Range (and Lightroom's color and luminance

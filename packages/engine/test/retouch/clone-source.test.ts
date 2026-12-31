@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeStroke } from '../../src/core/stroke';
+import { normalizeStroke } from '../../src/core/path/stroke';
 import { cloneSourceMover } from '../../src/retouch/clone-source';
 
 const stroke = (fromTransform: unknown) =>

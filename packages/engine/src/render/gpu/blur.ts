@@ -1,5 +1,5 @@
-import { boxSizesFor } from '../../core/box-blur';
 import { blurPlan, CELL, type Cells, type RunBlur } from '../../core/cells';
+import { boxSizesFor } from '../../core/pixels/box-blur';
 import { BUFFER } from './flags';
 import { computePipeline, type PixelPass, runPixelPass } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
@@ -300,7 +300,7 @@ export function clearEdgeBlurPicture(
 
 /**
  * Each value the mean of the box `radius` pixels round it, edges held
- * (`core/box-blur.ts`'s `boxMean`), every channel as it is: planes of
+ * (`core/pixels/box-blur.ts`'s `boxMean`), every channel as it is: planes of
  * numbers (a guided filter's means). Under 1 the picture itself.
  */
 export function boxMeanPicture(

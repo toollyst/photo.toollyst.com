@@ -1,5 +1,5 @@
-import { DIMENSION_ENDS, DIMENSION_KINDS } from '../../core/dimension';
-import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
+import { DIMENSION_ENDS, DIMENSION_KINDS } from '../../core/graph/dimension';
+import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { TEXT_FONTS } from '../text/spec';

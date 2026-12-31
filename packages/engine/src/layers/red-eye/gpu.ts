@@ -1,7 +1,7 @@
 import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
-import { type CountPass, runCountPass } from '../../render/gpu/count';
-import { type DoubtTest, doubtsOf } from '../../render/gpu/doubts';
-import { type PackedPass, packedIn } from '../../render/gpu/packed';
+import { type CountPass, runCountPass } from '../../render/gpu/math/count';
+import { type DoubtTest, doubtsOf } from '../../render/gpu/math/doubts';
+import { type PackedPass, packedIn } from '../../render/gpu/math/packed';
 import {
   boxesBytes,
   floatsOf,

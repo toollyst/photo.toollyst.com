@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { PathData } from '../../src/core/vector-path';
+import type { PathData } from '../../src/core/path/vector-path';
 import { readSvg } from '../../src/svg/import/read';
 import {
   TRACE_ALPHA,

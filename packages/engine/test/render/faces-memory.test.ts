@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Affine, IDENTITY_AFFINE } from '../../src/core/affine';
+import { type Affine, IDENTITY_AFFINE } from '../../src/core/place/affine';
 import type { Face } from '../../src/render/face-pages';
 import { layFaces } from '../../src/render/gpu/faces';
 import {

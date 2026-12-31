@@ -1,4 +1,4 @@
-import { alphaOf, moved, retouching } from '../../render/retouch';
+import { alphaOf, moved, retouching } from '../../render/strokes/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';

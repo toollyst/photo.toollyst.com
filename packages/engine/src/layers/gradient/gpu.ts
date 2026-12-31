@@ -1,7 +1,7 @@
-import { noiseRamp } from '../../core/noise-gradient';
-import { gradientStops } from '../../core/paint-geometry';
+import { noiseRamp } from '../../core/paint/noise-gradient';
+import { gradientStops } from '../../core/paint/paint-geometry';
 import { blendPictures } from '../../render/gpu/blend';
-import { gradientPicture } from '../../render/gpu/paint';
+import { gradientPicture } from '../../render/gpu/paint/paint';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { noiseGradientOf } from '../noise-gradient';

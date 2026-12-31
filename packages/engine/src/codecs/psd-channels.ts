@@ -1,4 +1,4 @@
-import { toSrgb } from '../core/color-space';
+import { toSrgb } from '../core/color/color-space';
 import { packBitsDecode, packBitsEncode } from './packbits';
 
 /*

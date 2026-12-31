@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import type { LevelPixels } from '../retouch/pixels';
 import { type Feature, features, type Gray, matchIndices } from './features';
 import {

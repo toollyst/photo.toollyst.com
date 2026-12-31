@@ -1,4 +1,4 @@
-import type { Box, Plane, SpillPool, Values } from '../core/spill-plane';
+import type { Box, Plane, SpillPool, Values } from '../core/pixels/spill-plane';
 import { cellsOf, markFilled } from '../retouch/fill-match';
 import {
   COVERED,
@@ -19,7 +19,7 @@ import { CLEAR_ALPHA } from './fill-edges';
  * the edge of a panorama one texture holds do the same on the GPU
  * (`layers/panorama/stitch-gpu.ts`, `edges-gpu.ts`, `render/gpu/bands.ts`),
  * and ask here only what is found by reading a plane through. The panorama
- * and every picture in between are in tiles (`core/spill-plane.ts`), the
+ * and every picture in between are in tiles (`core/pixels/spill-plane.ts`), the
  * tiles not used for the longest on the disk's scratch past the pool's
  * limit, read back when needed; the work goes through them a band of rows
  * (or a strip of columns) at a time. Each is made a part at a time by the

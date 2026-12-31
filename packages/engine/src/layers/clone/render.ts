@@ -1,4 +1,4 @@
-import { retouching } from '../../render/retouch';
+import { retouching } from '../../render/strokes/retouch';
 import type { LayerRenderer } from '../define';
 import { clone } from './spec';
 

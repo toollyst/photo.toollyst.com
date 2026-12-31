@@ -12,8 +12,12 @@ import {
 import { BLEND_CODES, WGSL_BLEND_CHANNEL } from '../../render/gpu/blend';
 import { clearEdgeBlurPicture } from '../../render/gpu/blur';
 import { emptyPicture } from '../../render/gpu/empty';
+import {
+  FIXED_LIMBS,
+  fixedLimbs,
+  WGSL_PHASE,
+} from '../../render/gpu/math/phase';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
-import { FIXED_LIMBS, fixedLimbs, WGSL_PHASE } from '../../render/gpu/phase';
 import { closePicture, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { TransferFunction } from '../../svg/import/filter';

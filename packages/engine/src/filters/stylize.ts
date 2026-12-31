@@ -9,7 +9,7 @@
  * Filter Gallery on the GPU engine.
  */
 
-import { boxBlur, boxMean } from '../core/box-blur';
+import { boxBlur, boxMean } from '../core/pixels/box-blur';
 import { hash } from './hash';
 import { blankOf, copyOf, type LevelPicture, type Levels } from './levels';
 
@@ -177,7 +177,7 @@ export function highPass(p: Picture, radius: number): Uint8ClampedArray {
  * Each channel's rank in the square `radius` round each pixel: `0.5` the
  * median, `0` the minimum, `1` the maximum. On bytes, a running histogram
  * per row; on floats, the window's values put in order at each pixel
- * (exact, and slow: the GPU engine ranks on the GPU, `render/gpu/rank.ts`,
+ * (exact, and slow: the GPU engine ranks on the GPU, `render/gpu/math/rank.ts`,
  * and floats here are for checks).
  */
 export function rankFilter<T extends Levels>(

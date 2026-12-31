@@ -5,12 +5,12 @@ import {
   fillMeshFloats,
   flatColorMesh,
   meshTriangles,
-} from '../../src/core/gradient-mesh';
-import { meshFillInputs } from '../../src/render/gpu/mesh-fill';
+} from '../../src/core/paint/gradient-mesh';
+import { meshFillInputs } from '../../src/render/gpu/paint/mesh-fill';
 
 /*
  * The GPU fills a gradient mesh from each pixel's tile of triangles
- * (`render/gpu/mesh-fill.ts`): MESH_FILL (the last triangle that covers
+ * (`render/gpu/paint/mesh-fill.ts`): MESH_FILL (the last triangle that covers
  * the pixel, by the same weights) then MESH_EDGE (a pixel past the edge
  * takes its first covered neighbour). The two shaders, here from what the
  * pass is given (`meshFillInputs`), fill what `fillMeshFloats` fills.

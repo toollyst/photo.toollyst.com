@@ -2,7 +2,7 @@ import {
   developRaw,
   type RawPixels,
   unpackRawPixels,
-} from '../../core/raw-develop';
+} from '../../core/color/raw-develop';
 import { assetBytes } from '../../render/assets';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';

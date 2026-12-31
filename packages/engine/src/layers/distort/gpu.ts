@@ -1,8 +1,12 @@
 import type { DistortMethod, DistortSettings } from '../../filters/distort';
-import { FIXED_LIMBS, fixedLimbs, WGSL_PHASE } from '../../render/gpu/phase';
+import {
+  FIXED_LIMBS,
+  fixedLimbs,
+  WGSL_PHASE,
+} from '../../render/gpu/math/phase';
+import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type MapPass, remappedByPass } from '../../render/gpu/remap';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { WGSL_TRIG } from '../../render/gpu/trig';
 import type { distort } from './spec';
 
 /*

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldAt } from '../../src/core/gradient-field';
+import { fieldAt } from '../../src/core/paint/gradient-field';
 import { gradientLayerField } from '../../src/layers/gradient/field';
 
 const values = { shape: 'linear', angle: 90, x: 20, y: 70, reach: 50 };

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import { boxSizesFor } from '../../src/core/box-blur';
 import { blurPlan, CELL, type Cells, noCells } from '../../src/core/cells';
+import { boxSizesFor } from '../../src/core/pixels/box-blur';
 
 /*
  * Blurs worked out only where they are asked for (`core/cells.ts`) against

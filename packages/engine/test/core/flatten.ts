@@ -1,4 +1,4 @@
-import type { PathData, PathXY } from '../../src/core/vector-path';
+import type { PathData, PathXY } from '../../src/core/path/vector-path';
 
 /** A point along a cubic curve. */
 function cubic(a: PathXY, b: PathXY, c: PathXY, d: PathXY, t: number): PathXY {

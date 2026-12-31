@@ -6,7 +6,7 @@ import {
   turbulencePlan,
 } from '../../src/filters/svg-filter';
 import { turbulenceTable } from '../../src/layers/svg-filter/gpu';
-import { FIXED_LIMBS, fixedPhase } from '../../src/render/gpu/phase';
+import { FIXED_LIMBS, fixedPhase } from '../../src/render/gpu/math/phase';
 
 /*
  * The GPU's turbulence reads its lattice and each octave's place from one

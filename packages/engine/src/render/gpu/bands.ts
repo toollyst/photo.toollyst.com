@@ -2,7 +2,7 @@ import {
   Plane,
   type PlaneReader,
   type SpillPool,
-} from '../../core/spill-plane';
+} from '../../core/pixels/spill-plane';
 import {
   PILE_BYTES,
   type RowSpan,

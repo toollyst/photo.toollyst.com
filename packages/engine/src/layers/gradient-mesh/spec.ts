@@ -1,4 +1,4 @@
-import { flatColorMesh } from '../../core/gradient-mesh';
+import { flatColorMesh } from '../../core/paint/gradient-mesh';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

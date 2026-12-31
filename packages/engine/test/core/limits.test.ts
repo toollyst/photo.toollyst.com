@@ -19,15 +19,15 @@ import {
   scaleEffects,
   warpCells,
 } from '../../src';
-import { normalizeAreaShape } from '../../src/core/area';
-import { transformArea } from '../../src/core/area-transform';
-import { meshTriangles } from '../../src/core/gradient-mesh';
-import { parseGraphData } from '../../src/core/graph-data';
-import { patternTiles, scatterCopies } from '../../src/core/path-brushes';
-import { repeatMaps } from '../../src/core/repeat';
-import { normalizeStroke } from '../../src/core/stroke';
+import { normalizeAreaShape } from '../../src/core/area/area';
+import { transformArea } from '../../src/core/area/area-transform';
+import { parseGraphData } from '../../src/core/graph/graph-data';
+import { meshTriangles } from '../../src/core/paint/gradient-mesh';
+import { patternTiles, scatterCopies } from '../../src/core/path/path-brushes';
+import { repeatMaps } from '../../src/core/path/repeat';
+import { normalizeStroke } from '../../src/core/path/stroke';
+import { normalizeWidthPoints } from '../../src/core/path/variable-stroke';
 import { MAX_DURATION, normalizeTracks } from '../../src/core/timeline';
-import { normalizeWidthPoints } from '../../src/core/variable-stroke';
 import { layerSchema } from '../../src/layers/define';
 
 type CpuUsage = { user: number; system: number };

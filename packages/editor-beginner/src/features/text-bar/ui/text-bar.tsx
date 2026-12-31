@@ -27,7 +27,7 @@ import {
 import { useEffect, useState } from 'react';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
 import {
   BarChip,
   BarSeparator,

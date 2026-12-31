@@ -1,13 +1,13 @@
-import { artboardPieces, type Piece } from '../../core/pieces';
+import { artboardPieces, type Piece } from '../../core/pixels/pieces';
 import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
-import { type CutPicture, cutPictureOfPicture } from '../drawn';
 import { gpuDevice } from '../gpu/device';
 import { sdrPicture } from '../gpu/gain-map';
 import { closePicture, type Picture } from '../gpu/picture';
 import { drawOnClear, pixelsAt } from '../pipeline';
+import { type CutPicture, cutPictureOfPicture } from '../screen/drawn';
 import { isHdr, type PhotoState, type Work } from '../state';
 import { onDevice, pictureOf } from '../surface';
 import { type BasePicture, basePictureOfPicture } from './base-picture';
