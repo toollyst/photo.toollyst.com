@@ -31,7 +31,9 @@ import { IconButton, NumberInput } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import {
   type PointerEvent,
+  type RefObject,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -58,6 +60,8 @@ import { TOUCH, Transport } from './transport';
 
 /** Room past the timeline's end, in px. */
 const PAST = 44;
+/** The layers' names, staying at the side as the rest is moved along. */
+const NAMES = 'sticky left-0 w-40 shrink-0 border-r bg-sidebar max-sm:w-24';
 /** Room before its start, for a mark there. */
 const START = 10;
 const FPS = [12, 15, 24, 25, 30, 60];
@@ -184,9 +188,16 @@ function Settings({
 }
 
 /** What can be done with the keys picked. */
-function KeyTools({ photoId }: { photoId: string }) {
+function KeyTools({ photo }: { photo: Photo }) {
   const t = useT();
-  const keys = useMotion((s) => s.keys);
+  const { id: photoId } = photo;
+  const tracks = timelineOf(photo)?.timeline.tracks;
+  // An undo may have taken some of them away.
+  const keys = useMotion((s) => s.keys).filter(({ id, channel, t: at }) =>
+    tracks
+      ?.find((track) => track.id === id)
+      ?.keys?.[channel]?.some((key) => Math.abs(key.t - at) < 1e-3),
+  );
   const words: Record<KeyEase, string> = {
     smooth: t('Smoothly'),
     linear: t('Evenly'),
@@ -301,19 +312,42 @@ function Ruler({
           </span>
         </span>
       ))}
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 w-px bg-brand before:absolute before:top-0 before:left-1/2 before:size-2.5 before:-translate-x-1/2 before:rounded-b-full before:bg-brand"
+        style={{ transform: `translateX(${time * scale}px)` }}
+      />
     </div>
   );
 }
 
-/** Where it stands, over every row. */
-function Playhead({ scale }: { scale: number }) {
+/** Where it stands, over every row; brought back in sight when it leaves it. */
+function Playhead({
+  scale,
+  area,
+}: {
+  scale: number;
+  area: RefObject<HTMLDivElement | null>;
+}) {
   const time = usePlayer((s) => s.time);
+  const x = time * scale;
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const { scrollLeft } = element;
+    const names = element.querySelector('[data-row-name]')?.clientWidth ?? 0;
+    const wide = element.clientWidth - names;
+    const at = START + x;
+    if (at < scrollLeft || at > scrollLeft + wide) {
+      element.scrollLeft = at - wide / 4;
+    }
+  }, [x, area]);
   return (
     <span
       aria-hidden="true"
       data-playhead
-      className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-brand before:absolute before:top-0 before:left-1/2 before:size-2.5 before:-translate-x-1/2 before:rounded-b-full before:bg-brand"
-      style={{ transform: `translateX(${time * scale}px)` }}
+      className="absolute inset-y-0 w-px bg-brand"
+      style={{ transform: `translateX(${x}px)` }}
     />
   );
 }
@@ -346,7 +380,9 @@ export function Timeline({
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
-    const read = () => setWidth(element.clientWidth);
+    const names = element.querySelector('[data-row-name]');
+    const read = () =>
+      setWidth(element.clientWidth - (names?.clientWidth ?? 0));
     read();
     const observer = new ResizeObserver(read);
     observer.observe(element);
@@ -405,7 +441,7 @@ export function Timeline({
           <Movements photo={photo} ids={moving} />
           <Transitions photo={photo} ids={moving} />
           <MomentValues values={values} />
-          <KeyTools photoId={photo.id} />
+          <KeyTools photo={photo} />
         </>
       }
       end={
@@ -415,71 +451,80 @@ export function Timeline({
         </>
       }
     >
-      <div className="flex min-h-0 flex-1 scrollbar-thin overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent">
-        <div className="w-40 shrink-0 border-r max-sm:w-24">
-          <div className="sticky top-0 z-20 h-6 bg-sidebar pointer-coarse:h-9" />
+      <div
+        ref={area}
+        className="min-h-0 flex-1 scrollbar-thin overflow-auto scrollbar-thumb-border scrollbar-track-transparent"
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) {
+            useMotion.setState({ keys: [] });
+          }
+        }}
+      >
+        <div className="relative w-max min-w-full">
+          <div className="sticky top-0 z-30 flex bg-sidebar">
+            <div className={cn(NAMES, 'z-10')} />
+            <div style={{ paddingLeft: START }}>
+              <Ruler scale={scale} duration={duration} fps={fps} />
+            </div>
+          </div>
           {rows.map((row) => {
             const isOn =
               row.id === VIEW_TRACK
                 ? isView && !ids.length
                 : selected.includes(row.id);
             return (
-              <button
-                key={row.id}
-                type="button"
-                title={nameOf(row)}
-                aria-pressed={isOn}
-                onClick={() => {
-                  useMotion.setState({ view: row.id === VIEW_TRACK });
-                  select(row.id);
-                }}
-                className={cn(
-                  'flex h-8 w-full items-center overflow-hidden border-b border-border/60 px-2 text-left text-xs whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11',
-                  isOn && 'bg-accent text-accent-foreground',
-                )}
-              >
-                {nameOf(row)}
-              </button>
+              <div key={row.id} className="flex border-b border-border/60">
+                {/* Whole, on as many lines as it takes: the row is as tall. */}
+                <button
+                  type="button"
+                  data-row-name
+                  aria-pressed={isOn}
+                  onClick={(event) => {
+                    const adds =
+                      event.shiftKey || event.metaKey || event.ctrlKey;
+                    if (adds && row.id !== VIEW_TRACK) {
+                      usePicked.getState().toggle(photo.id, row.id, ids.at(-1));
+                      return;
+                    }
+                    useMotion.setState({ view: row.id === VIEW_TRACK });
+                    select(row.id);
+                  }}
+                  className={cn(
+                    NAMES,
+                    'z-20 min-h-8 px-2 py-1 text-left text-xs [overflow-wrap:anywhere] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
+                    isOn && 'bg-accent text-accent-foreground hover:bg-accent',
+                  )}
+                >
+                  {nameOf(row)}
+                </button>
+                <div
+                  className={cn('flex-1', isOn && 'bg-accent/40')}
+                  style={{ paddingLeft: START }}
+                >
+                  <TimelineRow
+                    photo={photo}
+                    row={row}
+                    name={nameOf(row)}
+                    ids={ids}
+                    isSelected={isOn}
+                    scale={scale}
+                    duration={duration}
+                    fps={fps}
+                    stick={stick}
+                    onSelect={() => {
+                      useMotion.setState({ view: row.id === VIEW_TRACK });
+                      select(row.id);
+                    }}
+                  />
+                </div>
+              </div>
             );
           })}
-        </div>
-        <div
-          ref={area}
-          className="relative min-w-0 flex-1 scrollbar-thin overflow-x-auto overflow-y-hidden scrollbar-thumb-border scrollbar-track-transparent"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) {
-              useMotion.setState({ keys: [] });
-            }
-          }}
-        >
           <div
-            className="relative"
-            style={{ width: duration * scale + PAST, marginLeft: START }}
+            className="pointer-events-none absolute inset-y-0 left-40 z-10 max-sm:left-24"
+            style={{ marginLeft: START }}
           >
-            <Ruler scale={scale} duration={duration} fps={fps} />
-            {rows.map((row) => (
-              <TimelineRow
-                key={row.id}
-                photo={photo}
-                row={row}
-                name={nameOf(row)}
-                ids={ids}
-                isSelected={
-                  row.id === VIEW_TRACK
-                    ? isView && !ids.length
-                    : selected.includes(row.id)
-                }
-                scale={scale}
-                duration={duration}
-                fps={fps}
-                stick={stick}
-                onSelect={() => {
-                  useMotion.setState({ view: row.id === VIEW_TRACK });
-                  select(row.id);
-                }}
-              />
-            ))}
-            <Playhead scale={scale} />
+            <Playhead scale={scale} area={area} />
           </div>
         </div>
       </div>

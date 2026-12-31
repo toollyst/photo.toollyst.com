@@ -478,22 +478,23 @@ async function start() {
   const { photoId, time, loops } = now();
   const photo = photoOf(photoId);
   const film = filmOf(photo);
-  if (!photo || !film) return;
+  if (!photo || !film) return pauseTimeline();
   const { duration } = film;
   silence();
   cancelAnimationFrame(frame);
   const at = time >= film.startOf(film.total - 1) ? 0 : time;
+  const preparing = prepare(photo);
   const [ready, sound] = await Promise.all([
-    prepare(photo),
+    preparing,
     timelineOf(photo)
       ? timelineSound(photo, duration).catch(() => undefined)
       : undefined,
   ]);
-  if (!ready || !now().isPlaying) return;
-  await ready.all?.();
-  // Called off meanwhile, or the photo is another now: that is played.
+  await ready?.all?.();
+  // Called off meanwhile, or another is got ready by now: that is played.
   if (!now().isPlaying) return;
-  if (painter !== ready) return start();
+  if (painted?.done !== preparing) return start();
+  if (!ready) return pauseTimeline();
   if (sound) {
     audio ??= new AudioContext();
     await audio.resume();

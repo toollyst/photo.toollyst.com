@@ -197,12 +197,7 @@ export function TimelineRow({
   const HANDLE =
     'absolute top-0 h-full w-2 cursor-ew-resize pointer-coarse:w-4';
   return (
-    <div
-      className={cn(
-        'relative h-8 border-b border-border/60 pointer-coarse:h-11',
-        isSelected && 'bg-accent/40',
-      )}
-    >
+    <div className="relative h-full min-h-8 pointer-coarse:min-h-11">
       {/* biome-ignore lint/a11y/useSemanticElements: it holds the marks, which are buttons */}
       <div
         role="button"

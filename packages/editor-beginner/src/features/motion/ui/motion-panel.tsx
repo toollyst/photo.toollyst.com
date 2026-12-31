@@ -17,7 +17,14 @@ export function MotionPanel({
 }) {
   // Gone to and played before anything moves too.
   const { id } = photo;
-  useEffect(() => watchTimeline(id, () => {}), [id]);
+  useEffect(() => {
+    const stop = watchTimeline(id, () => {});
+    return () => {
+      stop();
+      // What was picked is of that photo.
+      useMotion.setState({ keys: [], frames: [0], view: false });
+    };
+  }, [id]);
   const mode = useMotion((s) => modeOf(photo, s.mode));
   const Part = mode === 'timeline' ? Timeline : Frames;
   return <Part photo={photo} className={className} />;

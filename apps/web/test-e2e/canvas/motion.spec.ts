@@ -334,7 +334,9 @@ test('a GIF of twelve frames is made by the screen alone', async ({ page }) => {
     .toBe(true);
   await panel(page).getByRole('button', { name: 'Fill between' }).click();
   const fill = page.getByRole('dialog', { name: 'Fill between' });
-  const many = fill.getByRole('spinbutton', { name: 'How many frames between' });
+  const many = fill.getByRole('spinbutton', {
+    name: 'How many frames between',
+  });
   await many.fill('10');
   await many.press('Enter');
   await fill.getByRole('button', { name: 'Fill in' }).click();
