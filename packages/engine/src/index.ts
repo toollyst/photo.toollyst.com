@@ -124,6 +124,7 @@ export {
   type Area,
   type AreaChannel,
   type AreaEdge,
+  type AreaHair,
   type AreaModify,
   type AreaOp,
   type AreaPart,

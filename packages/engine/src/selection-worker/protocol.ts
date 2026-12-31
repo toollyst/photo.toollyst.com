@@ -69,6 +69,8 @@ export type SelectionWorkerRequest =
     }
   /** How much of the picture an edge is found again in is only noise. */
   | { type: 'edge-noise'; edge: number; noise: PhotoNoise }
+  /** The mask an edge was before its hair was found, a byte a pixel; handed over. */
+  | { type: 'edge-bare'; edge: number; mask: Uint8Array }
   /** The part of the picture that shows, to paint views from that change its colors; handed over. */
   | {
       type: 'edge-cloth';

@@ -22,6 +22,9 @@ export const breath = (): Promise<void> =>
     channel.port2.postMessage(null);
   });
 
+/** Why work nobody waits for any more is left. */
+export const NOT_WANTED = 'Something else is wanted by now.';
+
 /** A long piece of work, and room after it for what waits: at least this often, in ms. */
 const PIECE_MS = 12;
 
@@ -47,7 +50,7 @@ export async function taken<Result>(
     if (done) return value;
     if (performance.now() - since < piece) continue;
     await breath();
-    if (!live()) throw new Error('Something else is wanted by now.');
+    if (!live()) throw new Error(NOT_WANTED);
     since = performance.now();
   }
 }

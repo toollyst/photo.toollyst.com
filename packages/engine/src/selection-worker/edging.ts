@@ -39,12 +39,13 @@ import {
  * Which mask of an edge is shown: the whole as it was last worked out, the
  * one before any refining, or as a hand has it now. `times`: how often the
  * view's pixels were halved for it (`halved`, `HALVINGS` at most), while
- * the hand moves.
+ * the hand moves. `bare`: of the mask before its hair was found (`bare`),
+ * once that is here.
  */
 export type EdgeShown =
   | { kind: 'whole' }
   | { kind: 'first'; invert: boolean }
-  | { kind: 'look'; look: EdgeLook; times?: number };
+  | { kind: 'look'; look: EdgeLook; times?: number; bare?: true };
 
 /** A mask of an edge, painted over the photo. */
 export type EdgePaintJob = {
@@ -77,6 +78,8 @@ type Kept = {
   tiles: Map<number, PaintedTile>;
   /** The whole mask, a byte a pixel. */
   whole: Uint8Array | null;
+  /** What it was before its hair was found, when it was. */
+  bare: SeenEdge | null;
   /** By how often the pixels of its views are halved: a hand goes from one to another and back. */
   works: Work[];
 };
@@ -102,6 +105,7 @@ export class Edging {
     let sum = 0;
     for (const kept of this.edges.values()) {
       sum += kept.works[0].seen.given + (kept.whole?.byteLength ?? 0);
+      sum += kept.bare ? kept.bare.given + kept.bare.made : 0;
       for (const { seen, cloth } of kept.works) {
         sum += seen.made + (cloth?.data.byteLength ?? 0);
       }
@@ -118,6 +122,7 @@ export class Edging {
       kept = {
         tiles: new Map(),
         whole: before?.whole ?? null,
+        bare: null,
         works: Array.from({ length: HALVINGS + 1 }, (_, times) =>
           workOn({ ...said, first }, before?.works[times]),
         ),
@@ -145,6 +150,14 @@ export class Edging {
     if (!kept) return;
     kept.whole = mask;
     kept.works[0].last = null;
+  }
+
+  /** What it was before its hair was found (`EdgeShown.bare`). */
+  bare(id: number, mask: Uint8Array) {
+    const kept = this.edges.get(id);
+    if (!kept) return;
+    kept.bare = new SeenEdge(kept.works[0].seen.size, mask, { x: 0, y: 0 });
+    for (const work of kept.works) work.last = null;
   }
 
   /** The part of the picture it is found again in from now on; `times`: in views halved that often. */
@@ -180,8 +193,9 @@ export class Edging {
     view: EdgeView,
     part: SeenAt | null = null,
   ): Steps<SeenMask | null> {
-    const { whole, works } = kept;
-    const { seen } = works[timesOf(shown)];
+    const { whole, works, bare } = kept;
+    const own = works[timesOf(shown)].seen;
+    const seen = shown.kind === 'look' && shown.bare && bare ? bare : own;
     const to = part ? viewOfPart(part, seen.size) : view;
     if (shown.kind === 'whole') {
       return whole && seenWhole(whole, seen.size, to);

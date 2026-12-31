@@ -50,12 +50,13 @@ import { type Laid, laidUnder } from '../../selection/spread/lay';
 import { changeWithin } from '../../selection/within';
 import type { Alpha } from '../../style/alpha';
 import { assetPixels, isAssetHere } from '../assets';
-import { taken } from '../breath';
+import { NOT_WANTED, taken } from '../breath';
 import { letGoOf } from '../cache';
 import { createCanvas } from '../canvas';
 import { APART, type Asker, lookingAt, SELECTED } from '../models/answering';
 import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
 import { cachedDepth } from '../models/depth';
+import { hairIn } from '../models/hair';
 import {
   cachedObjectAt,
   cachedObjectMask,
@@ -77,6 +78,7 @@ import { keepStrokes, strokesKept } from '../strokes/edge-strokes';
 import { pictureKey, strokeKeys } from '../strokes/stroke-cache';
 import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
 import {
+  boxReader,
   type EdgeJob,
   edgeName,
   edges,
@@ -148,7 +150,7 @@ export type AreaSources = {
   live?(): boolean;
   /** How much of what an edge is found again in is only noise, kept; left out: it is read each time. */
   noise?(job: EdgeJob, pixels: ImageBitmap): Promise<PhotoNoise>;
-  /** How many strokes on its edge were found again, of how many it takes. */
+  /** How many strokes on its edge were found again, of how many it takes; of hair looked for last, how many percent. */
   finding?(found: number, of: number): void;
 };
 
@@ -838,6 +840,46 @@ export async function areaEdge(
   return sources.picture ? edges.on(name, make, use) : use(await make());
 }
 
+/** The hair along an edge found by the model, in the box it is changed in alone when there is one. */
+async function hairy(
+  alpha: Alpha,
+  change: Extract<AreaModifyJob, { kind: 'hair' }>,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Alpha> {
+  const { width, height } = alpha;
+  const data = await sampled(change, picture, sources, (pixels, asker) =>
+    hairIn(
+      alpha.data,
+      { width, height },
+      change,
+      { input: pixels, read: (size) => boxReader(pixels, size) },
+      sources.status,
+      asker,
+      (done) => {
+        if (sources.live?.() === false) throw new Error(NOT_WANTED);
+        sources.finding?.(Math.round(done * 100), 100);
+      },
+    ),
+  );
+  const { within } = change;
+  if (within) {
+    const [left, right] = [within.x * width, (within.x + within.width) * width];
+    const [top, bottom] = [
+      within.y * height,
+      (within.y + within.height) * height,
+    ];
+    for (let y = 0, p = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, p++) {
+        if (x < left || x >= right || y < top || y >= bottom) {
+          data[p] = alpha.data[p];
+        }
+      }
+    }
+  }
+  return alphaFrom({ data, width, height });
+}
+
 /** One change of the selection so far (`AreaModify`), its sizes from shares of the short side. */
 async function modified(
   alpha: Alpha,
@@ -850,6 +892,7 @@ async function modified(
     const work = newEdgeWork({ width, height }, alpha.data, change);
     return alphaFrom(await refined(work, change, picture, sources));
   }
+  if (change.kind === 'hair') return hairy(alpha, change, picture, sources);
   const short = Math.min(alpha.width, alpha.height);
   const pixels =
     change.kind === 'grow' ||
@@ -970,6 +1013,8 @@ function liveShape(shape: AreaShape, self?: string): AreaShapeJob | null {
 const unkept = (sources: AreaSources): AreaSources => ({
   ...sources,
   picture: undefined,
+  // Its own strokes alone are counted.
+  finding: undefined,
   rubbed: sources.picture ?? sources.rubbed,
 });
 

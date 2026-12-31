@@ -19,8 +19,7 @@ import { putOn } from './rows';
  * is in, one a cell: put on the picture's own pixels when they are asked
  * for, the photo's noise taken out of what they say. Never by the mask as it
  * was, however much that is: under a brush it is the mask without the hair.
- * It is the one place that says what is under a brush: a model that tells
- * hair could stand here instead.
+ * Where a model found the hair (`selection/hair`), a brush is its to follow.
  */
 
 /** What was found under a brush: how much of each pixel is in. */

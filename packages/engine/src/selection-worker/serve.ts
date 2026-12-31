@@ -167,6 +167,12 @@ export function serveSelections(
       case 'edge-noise':
         void edges.take(() => edging.noisy(request.edge, request.noise));
         break;
+      case 'edge-bare':
+        void edges.take(() => {
+          edging.bare(request.edge, request.mask);
+          tellEdges();
+        });
+        break;
       case 'edge-cloth': {
         const { edge, at, times, bitmap } = request;
         void edges.take(() => {

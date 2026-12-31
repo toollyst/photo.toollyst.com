@@ -102,7 +102,7 @@ export type KeptEdge = Size & {
   known: KnownEdge;
   /** How many of its strokes, from the first, are on it. */
   laid: number;
-  /** How often what of its picture is only noise was told anew: another time, and it is found again. */
+  /** How often what of its picture is only noise, or what it was before its hair was found, was told anew: another time, and it is shown again. */
   noise: number;
 };
 
@@ -286,6 +286,14 @@ export class Selections {
   /** How much of the picture an edge is found again in is only noise, from now on: the same edge, to be shown anew. */
   edgeNoise(edge: KeptEdge, noise: PhotoNoise): KeptEdge {
     this.post('counting', { type: 'edge-noise', edge: edge.id, noise });
+    return { ...edge, noise: edge.noise + 1 };
+  }
+
+  /** What an edge was before its hair was found (handed over), for a look back at it: the same edge, to be shown anew. */
+  edgeBare(edge: KeptEdge, { data }: MaskBytes): KeptEdge {
+    this.post('counting', { type: 'edge-bare', edge: edge.id, mask: data }, [
+      data.buffer,
+    ]);
     return { ...edge, noise: edge.noise + 1 };
   }
 

@@ -489,6 +489,30 @@ export const OWLV2_WORDS: ModelEntry = {
 };
 
 /**
+ * ViTMatte small (hustvl, Apache-2.0), trained on Distinctions-646: how much
+ * of each pixel is in, where a trimap says it is asked. In 32-bit floats:
+ * in 8 bits it leaves a haze over what is out (docs/build/items/A-06.md).
+ */
+export const VITMATTE_SMALL: ModelEntry = {
+  id: 'vitmatte-small-d646-f32-1',
+  item: 'hair',
+  model: 'ViTMatte small (Distinctions-646)',
+  license: 'Apache-2.0',
+  licenseUrl: 'https://huggingface.co/hustvl/vitmatte-small-distinctions-646',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/Xenova/vitmatte-small-distinctions-646/resolve/358d428c452e5e0cd52955011a8b51944731d28e/onnx/model.onnx',
+      sha256:
+        'a1cf48234c369faa3ea1711981d961fe1ec71f51e593f9d6553aa5a0e7d557e3',
+      bytes: 103_885_865,
+    },
+  ],
+};
+
+/**
  * SFace (OpenCV Zoo, Apache-2.0): a MobileFaceNet that gives a face (set
  * upright at 112 px by its eyes, nose and mouth) 128 numbers; faces of one
  * person point the same way. What Lightroom's People view groups by.
@@ -622,6 +646,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Select things by what they are called',
     features: ['Find by name'],
     models: [OWLV2_WORDS],
+  },
+  {
+    id: 'hair',
+    name: 'Hair and fur',
+    does: 'Find the hair along a selection’s edge',
+    features: ['Refine Hair'],
+    models: [VITMATTE_SMALL],
   },
   {
     id: 'identity',

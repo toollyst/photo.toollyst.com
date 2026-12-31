@@ -3,7 +3,7 @@ import { SeenPicture } from '../../selection/spread/ground';
 import { type Laid, laidOf, layOn } from '../../selection/spread/lay';
 import { Spread } from '../../selection/spread/spread';
 import type { SpreadStroke } from '../../selection/spread/strokes';
-import { breather } from '../breath';
+import { breather, NOT_WANTED } from '../breath';
 import { holdElsewhere } from '../memory-budget';
 import { strokeKeys } from './stroke-cache';
 
@@ -90,7 +90,7 @@ export async function rubbed(
       }
       if (laid) layOn(mask, size, laid, !!strokes[i].erase);
       await pause();
-      if (live && !live()) throw new Error('Something else is wanted by now.');
+      if (live && !live()) throw new Error(NOT_WANTED);
     }
   } finally {
     rubs.tell();

@@ -314,8 +314,21 @@ export type AreaModify = (
       contrast: number;
       shift: number;
     } & Sampled)
+  | AreaHair
   | AreaEdge
 ) & { within?: Rect };
+
+/**
+ * The hair, fur or veil along the edge found by a model in the picture it
+ * was selected in (`selection/hair`): `reach` out from the edge, in % of the
+ * shorter side, and under strokes that look farther (`find`); where one puts
+ * it back (`back`) the edge is as it was.
+ */
+export type AreaHair = {
+  kind: 'hair';
+  reach: number;
+  strokes?: EdgeStroke[];
+} & Sampled;
 
 /**
  * An edge refined (Photoshop's Select and Mask; `selection/edging`), in this
@@ -370,6 +383,7 @@ export const changeLooks = (change: AreaModify): boolean => {
     case 'grow':
     case 'similar':
     case 'refine':
+    case 'hair':
       return true;
     case 'edge':
       return (
@@ -992,6 +1006,8 @@ function limited(
       return { ...change, amount: Math.min(change.amount, most.reshape) };
     case 'refine':
       return { ...change, radius: clamp(change.radius, 0.05, most.radius) };
+    case 'hair':
+      return { ...change, reach: Math.min(change.reach, most.radius) };
     case 'edge':
       return {
         ...change,
@@ -1050,6 +1066,19 @@ function modifyOf(raw: Record<string, unknown>): AreaModify | null {
         shift: number('shift', 0, -100, 100),
         ...sampled,
       };
+    case 'hair': {
+      const strokes = edgeStrokesOf(raw.strokes).filter(
+        ({ brush }) => brush === 'find' || brush === 'back',
+      );
+      return finite(raw.reach) && raw.reach > 0
+        ? {
+            kind: 'hair',
+            reach: raw.reach,
+            ...(strokes.length ? { strokes } : {}),
+            ...sampled,
+          }
+        : null;
+    }
     case 'edge': {
       const length = (key: EdgeValue) =>
         finite(raw[key]) ? Math.max(0, raw[key] as number) : 0;
@@ -1172,12 +1201,13 @@ export function areaModelItems(area: Area | null | undefined): string[] {
         return AREA_MODELS[shape.kind] ?? [];
     }
   });
+  if (area.modify?.some(({ kind }) => kind === 'hair')) items.push('hair');
   return [...new Set(items)];
 }
 
 /**
  * Whether drawing an area runs a model (the subject, the sky, people, an
- * object or depth anywhere in it).
+ * object, depth or hair anywhere in it).
  */
 export const areaUsesModel = (area: Area | null | undefined): boolean =>
   areaModelItems(area).length > 0;

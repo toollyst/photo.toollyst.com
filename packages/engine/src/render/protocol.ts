@@ -176,7 +176,9 @@ export type NoiseJob = { under: StepJob[]; by: number };
 /** A change of the selection so far, as the worker makes it (`AreaModify`). */
 export type AreaModifyJob =
   | Extract<AreaModify, { amount: number }>
-  | Looking<Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' }>>
+  | Looking<
+      Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' | 'hair' }>
+    >
   | (Looking<Extract<AreaModify, { kind: 'edge' }>> & {
       /** Left out: from the picture its edge is found in. */
       noise?: NoiseJob;
