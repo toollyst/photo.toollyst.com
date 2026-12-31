@@ -132,6 +132,16 @@ describe('the things of a name', () => {
     expect(thingsNamed(one, CUP)).toHaveLength(1);
   });
 
+  it('are each of a heap, not the heap; two in one box are left as they are', () => {
+    const each = [0.1, 0.3, 0.5].map((x) => ({
+      box: [x, 0.4, 0.15, 0.15],
+      like: [1, 0],
+    }));
+    const heap = { box: [0.05, 0.35, 0.65, 0.25], like: [1, 0] };
+    expect(thingsNamed(seen([heap, ...each]), CUP)).toHaveLength(3);
+    expect(thingsNamed(seen([heap, ...each.slice(1)]), CUP)).toHaveLength(3);
+  });
+
   it('are on the picture, not the square the model was shown', () => {
     // Twice as wide as tall: the square's lower half is none of it.
     const found = seenThings(

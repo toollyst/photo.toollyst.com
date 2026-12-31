@@ -29,18 +29,25 @@ const LEAST = 0.15;
 const OF_BEST = 0.5;
 /** Two boxes over each other by this are one thing, the surer told. */
 const SAME = 0.5;
+/** A box with this many of the others in it, each by this much of itself, is of the heap they are in, not one of them. */
+const HEAP = 3;
+const INSIDE = 0.85;
 /** All but as many as anybody would count. */
 const MOST = 100;
 
 const area = ({ width, height }: Rect) => width * height;
 
-/** How much of two boxes together both have. */
-export function overlap(a: Rect, b: Rect): number {
+/** What two boxes both have. */
+function shared(a: Rect, b: Rect): number {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-  if (width <= 0 || height <= 0) return 0;
-  const both = width * height;
-  return both / (area(a) + area(b) - both);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
+/** How much of two boxes together both have. */
+export function overlap(a: Rect, b: Rect): number {
+  const both = shared(a, b);
+  return both && both / (area(a) + area(b) - both);
 }
 
 /** `numbers` made of length 1, in place, each `every` of them. */
@@ -84,7 +91,14 @@ export function thingsNamed(
     found.push({ box, sure: sure[i] });
     if (found.length === MOST) break;
   }
-  return found;
+  return found.filter(
+    ({ box }) =>
+      found.filter(
+        (other) =>
+          other.box !== box &&
+          shared(other.box, box) >= INSIDE * area(other.box),
+      ).length < HEAP,
+  );
 }
 
 /**

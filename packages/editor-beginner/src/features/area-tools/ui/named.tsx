@@ -109,7 +109,7 @@ export function NamedThings({
   );
 }
 
-/** Where each of them is on the photo, by its number, to be pressed there. */
+/** Each of them on the photo, its number in its middle, to be pressed there. */
 export function NamedOver({ photo }: { photo: Photo }) {
   const t = useT();
   const named = useNamed(photo.id);
@@ -142,7 +142,7 @@ export function NamedOver({ photo }: { photo: Photo }) {
             aria-label={t('Thing {number}', { number: i + 1 })}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => toggleNamed(photo.id, named, i)}
-            className="pointer-events-auto absolute -top-3 -left-3 grid size-6 cursor-pointer place-items-center rounded-full border-2 border-white bg-black/60 text-2xs text-white tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-brand pointer-coarse:-top-5.5 pointer-coarse:-left-5.5 pointer-coarse:size-11"
+            className="pointer-events-auto absolute top-1/2 left-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border-2 border-white bg-black/60 text-2xs text-white tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-brand aria-pressed:text-brand-foreground pointer-coarse:size-11"
           >
             {i + 1}
           </button>
