@@ -7,6 +7,8 @@
  * Pure, on RGBA bytes; bilinear reads.
  */
 
+import type { PixelBox } from '../retouch/pixels';
+
 type Picture = {
   data: Uint8ClampedArray | Float32Array;
   width: number;
@@ -63,7 +65,8 @@ function read(
  * `p` displaced by `map` (the same size): each pixel read from where the
  * map's red (across) and green (down) send it, `horizontal` and
  * `vertical` % of Photoshop's scale, times `scale` (a smaller copy's).
- * Bytes, or floats (0–255) where nothing is to be rounded.
+ * Bytes, or floats (0–255) where nothing is to be rounded. With `part`, that
+ * part of the picture alone, and `map` the map over that part.
  */
 export function displace<T extends Picture['data']>(
   p: Picture & { data: T },
@@ -72,21 +75,23 @@ export function displace<T extends Picture['data']>(
   vertical: number,
   edge: 'wrap' | 'repeat',
   scale = 1,
+  part: PixelBox = { x: 0, y: 0, width: p.width, height: p.height },
 ): T {
+  const size = part.width * part.height * 4;
   const out = (
     p.data instanceof Float32Array
-      ? new Float32Array(p.data.length)
-      : new Uint8ClampedArray(p.data.length)
+      ? new Float32Array(size)
+      : new Uint8ClampedArray(size)
   ) as T;
   const kx = (horizontal / 100) * scale;
   const ky = (vertical / 100) * scale;
-  for (let y = 0; y < p.height; y++) {
-    for (let x = 0; x < p.width; x++) {
-      const q = (y * p.width + x) * 4;
+  for (let y = 0; y < part.height; y++) {
+    for (let x = 0; x < part.width; x++) {
+      const q = (y * part.width + x) * 4;
       read(
         p,
-        x + (map.data[q] - 128) * kx,
-        y + (map.data[q + 1] - 128) * ky,
+        part.x + x + (map.data[q] - 128) * kx,
+        part.y + y + (map.data[q + 1] - 128) * ky,
         edge,
         out,
         q,
@@ -94,6 +99,33 @@ export function displace<T extends Picture['data']>(
     }
   }
   return out;
+}
+
+/**
+ * Where a picture clear outside `drawn` may show once displaced: that, and
+ * as far as a map can move a pixel. All of it where it could come round the
+ * other side (`wrap`).
+ */
+export function displacedPart(
+  drawn: PixelBox,
+  { width, height }: { width: number; height: number },
+  horizontal: number,
+  vertical: number,
+  edge: 'wrap' | 'repeat',
+  scale = 1,
+): PixelBox {
+  const reach = (percent: number) =>
+    Math.ceil(128 * Math.abs(percent / 100) * scale) + 1;
+  const [dx, dy] = [reach(horizontal), reach(vertical)];
+  const x = Math.max(0, drawn.x - dx);
+  const y = Math.max(0, drawn.y - dy);
+  const right = Math.min(width, drawn.x + drawn.width + dx);
+  const bottom = Math.min(height, drawn.y + drawn.height + dy);
+  const round =
+    edge === 'wrap' && (!x || !y || right === width || bottom === height);
+  return round
+    ? { x: 0, y: 0, width, height }
+    : { x, y, width: right - x, height: bottom - y };
 }
 
 /** Every pixel moved `dx`, `dy` pixels; what is left uncovered by `edge`. */

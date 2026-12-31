@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   convolve,
   displace,
+  displacedPart,
   offsetPixels,
   readKernel,
   shearPixels,
 } from '../../src/filters/displace';
+import type { PixelBox } from '../../src/retouch/pixels';
 
 const W = 20;
 const H = 10;
@@ -94,4 +96,54 @@ describe('Custom', () => {
     // An offset lifts all.
     expect(at(convolve(column(), identity, 1, 20), 2, 4)).toBe(20);
   });
+});
+
+describe('Displace on a picture clear but for a part', () => {
+  /** Something with hard sides in a clear picture. */
+  const thing = (left: number, top: number) =>
+    picture((x, y) =>
+      x >= left && x < left + 5 && y >= top && y < top + 3
+        ? [x * 12, y * 20, 90, 255]
+        : [0, 0, 0, 0],
+    );
+  const map = picture((x, y) => [
+    (x * 37) % 256,
+    (y * 91 + x * 13) % 256,
+    0,
+    255,
+  ]);
+  const frame = { width: W, height: H };
+  const cut = (data: Uint8ClampedArray, part: PixelBox) =>
+    Uint8ClampedArray.from({ length: part.width * part.height * 4 }, (_, i) => {
+      const pixel = i >> 2;
+      const x = part.x + (pixel % part.width);
+      const y = part.y + Math.floor(pixel / part.width);
+      return data[(y * W + x) * 4 + (i % 4)];
+    });
+
+  it.each([
+    ['repeat', 8, 4, 2, 2],
+    ['repeat', 0, 0, 3, 2],
+    ['wrap', 8, 4, 2, 2],
+    ['wrap', 0, 7, 3, 2],
+    ['repeat', 15, 7, -2, 1.5],
+  ] as const)(
+    'works out only that part, the same: %s at %i, %i',
+    (edge, x, y, across, down) => {
+      const art = thing(x, y);
+      const part = displacedPart(
+        { x, y, width: 5, height: 3 },
+        frame,
+        across,
+        down,
+        edge,
+      );
+      const whole = cut(displace(art, map, across, down, edge), part);
+      const over = { ...part, data: cut(map.data, part) };
+      expect(displace(art, over, across, down, edge, 1, part)).toEqual(whole);
+      // And nothing outside it.
+      const all = displace(art, map, across, down, edge);
+      expect(all.filter(Boolean)).toHaveLength(whole.filter(Boolean).length);
+    },
+  );
 });

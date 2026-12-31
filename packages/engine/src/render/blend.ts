@@ -38,26 +38,23 @@ export function blendOver(
     letGoOf(layer);
     return canvas.transferToImageBitmap();
   }
-  // The layer blended in full, then mixed with what's below by mask × opacity:
-  // below × (1 − m) + blended × m, added up in premultiplied color.
-  let blended: ImageBitmap | OffscreenCanvas = layer;
-  if (overlay || blend !== 'source-over') {
-    const [full, fullContext] = createCanvas(width, height);
-    fullContext.drawImage(below, 0, 0);
-    fullContext.globalCompositeOperation = blend;
-    fullContext.drawImage(layer, 0, 0, width, height);
-    blended = full;
-  }
   const [shown, shownContext] = createCanvas(width, height);
-  shownContext.drawImage(blended, 0, 0, width, height);
+  shownContext.drawImage(layer, 0, 0, width, height);
   shownContext.globalAlpha = opacity / 100;
   shownContext.globalCompositeOperation = 'destination-in';
   shownContext.drawImage(mask, 0, 0);
-  context.globalAlpha = opacity / 100;
-  context.globalCompositeOperation = 'destination-out';
-  context.drawImage(mask, 0, 0);
-  context.globalAlpha = 1;
-  context.globalCompositeOperation = 'lighter';
+  if (overlay || blend !== 'source-over') {
+    // What is blended goes as far as its alpha: the mask in it is the mask.
+    context.globalCompositeOperation = blend;
+  } else {
+    // All of the picture anew, mixed with what's below by mask × opacity:
+    // below × (1 − m) + layer × m, added up in premultiplied color.
+    context.globalAlpha = opacity / 100;
+    context.globalCompositeOperation = 'destination-out';
+    context.drawImage(mask, 0, 0);
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = 'lighter';
+  }
   context.drawImage(shown, 0, 0);
   letGoOf(layer);
   return canvas.transferToImageBitmap();
