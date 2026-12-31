@@ -18,7 +18,8 @@ export default defineConfig<{ pageFonts: boolean }>({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // In CI, how long each file took too: its machines share them out by it.
+  reporter: process.env.CI ? [['github'], ['./test-e2e/times.ts']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     // Recording every test takes a third of the run's time: only a retry is

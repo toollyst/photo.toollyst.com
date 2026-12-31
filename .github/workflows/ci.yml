@@ -74,18 +74,22 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: screens 1/5, args: '--project=desktop --project=mobile --project=tablet --shard=1/5' }
-          - { name: screens 2/5, args: '--project=desktop --project=mobile --project=tablet --shard=2/5' }
-          - { name: screens 3/5, args: '--project=desktop --project=mobile --project=tablet --shard=3/5' }
-          - { name: screens 4/5, args: '--project=desktop --project=mobile --project=tablet --shard=4/5' }
-          - { name: screens 5/5, args: '--project=desktop --project=mobile --project=tablet --shard=5/5' }
-          - { name: site, args: '--project=site --project=site-mobile --project=site-tablet' }
-          - { name: engine 1/6, args: '--project=engine --shard=1/6' }
-          - { name: engine 2/6, args: '--project=engine --shard=2/6' }
-          - { name: engine 3/6, args: '--project=engine --shard=3/6' }
-          - { name: engine 4/6, args: '--project=engine --shard=4/6' }
-          - { name: engine 5/6, args: '--project=engine --shard=5/6' }
-          - { name: engine 6/6, args: '--project=engine --shard=6/6' }
+          # Parts as long as each other, by how long each spec took
+          # (scripts/e2e-part.mjs), not as many tests in each.
+          - { name: screens 1/9, part: 'scripts/e2e-part.mjs 1/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 2/9, part: 'scripts/e2e-part.mjs 2/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 3/9, part: 'scripts/e2e-part.mjs 3/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 4/9, part: 'scripts/e2e-part.mjs 4/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 5/9, part: 'scripts/e2e-part.mjs 5/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 6/9, part: 'scripts/e2e-part.mjs 6/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 7/9, part: 'scripts/e2e-part.mjs 7/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 8/9, part: 'scripts/e2e-part.mjs 8/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 9/9, part: 'scripts/e2e-part.mjs 9/9 --project=desktop --project=mobile --project=tablet' }
+          - { name: site, part: 'scripts/e2e-part.mjs 1/1 --project=site --project=site-mobile --project=site-tablet' }
+          - { name: engine 1/4, part: 'scripts/e2e-part.mjs 1/4 --project=engine' }
+          - { name: engine 2/4, part: 'scripts/e2e-part.mjs 2/4 --project=engine' }
+          - { name: engine 3/4, part: 'scripts/e2e-part.mjs 3/4 --project=engine' }
+          - { name: engine 4/4, part: 'scripts/e2e-part.mjs 4/4 --project=engine' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
@@ -95,7 +99,14 @@ jobs:
       # Other programs that read what our exports say of a photo.
       - if: startsWith(matrix.part.name, 'engine')
         run: sudo apt-get install -y libimage-exiftool-perl exiv2
-      - run: pnpm --filter @photo/web exec playwright test ${{ matrix.part.args }} --workers=2
+      - run: node ${{ matrix.part.part }} --workers=2
+      # How long each spec took: scripts/e2e-timings.mjs brings it home.
+      - if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: times-${{ strategy.job-index }}
+          path: apps/web/test-times
+          retention-days: 7
       # What a failed test's second try showed, to read when it passes elsewhere.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
