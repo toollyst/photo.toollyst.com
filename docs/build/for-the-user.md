@@ -99,6 +99,9 @@
 - [US8345114](https://patents.google.com/patent/US8345114) 얼굴의 잡티(A-08. 이미 만들었고, 원문으로 한 번 더 봄)
 - [US12175574](https://patents.google.com/patent/US12175574B2/en) 그림의 글자와 모양을 다시 만들어 레이어로(A-12. 만드는 중이고, 원문으로 한 번 더 봄)
 - [US12277688](https://patents.google.com/patent/US12277688B2/en) 글자를 지우고 배경 메우기(A-12)
+- [US12505596](https://patents.google.com/patent/US12505596B2/en) 옮기면 소실점에 맞춰 물체의 크기를 바꾸기(A-10. 이 방식은 쓰지 않을 것이고, 원문으로 한 번 더 봄)
+- [US12354214](https://patents.google.com/patent/US12354214B2/en) 깊이로 사진 고치기(A-10)
+- [US9299188](https://patents.google.com/patent/US9299188B2/en) 사진에서 땅과 빛을 짐작해 물체 넣기(A-10)
 
 ## 6. 목업의 사진 틀을 넣을지 (N-05, 급하지 않음)
 
