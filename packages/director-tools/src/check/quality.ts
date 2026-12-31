@@ -42,6 +42,12 @@ const OFF = 0.05;
  * edge's slight overshoot (a light sharpen) is not a halo.
  */
 const STEP_SHARE = 0.25;
+/** How far along an edge, either way, its colors are read together, in pixels. */
+const ALONG = 5;
+/** How many times what noise alone would make it a color has to be off to count. */
+const SURE = 6;
+/** The cosine of how far an edge may turn and still be the one the photo had. */
+const SAME_WAY = 0.85;
 /** Halo pixels a block needs, and their least share of its edge pixels. */
 const HALO_PIXELS = 16;
 const HALO_SHARE = 0.08;
@@ -153,10 +159,55 @@ function sidesOf(
   return seen[a] && seen[b] ? [a, b] : null;
 }
 
+/** The gradient of the lightness of a picture at each of its pixels, but its outermost. */
+function gradientsOf(lab: Float32Array, width: number, height: number) {
+  const across = new Float32Array(width * height);
+  const down = new Float32Array(width * height);
+  // As `gradientAt` has it, the sums its neighbors share taken once.
+  const light = new Float32Array(width * height);
+  for (let p = 0; p < light.length; p++) light[p] = lab[p * 3];
+  for (let y = 1; y < height - 1; y++) {
+    for (let p = y * width + 1; p < (y + 1) * width - 1; p++) {
+      const falling = light[p + 1 + width] - light[p - 1 - width];
+      const rising = light[p + 1 - width] - light[p - 1 + width];
+      across[p] = (falling + rising + 2 * (light[p + 1] - light[p - 1])) / 8;
+      down[p] =
+        (falling - rising + 2 * (light[p + width] - light[p - width])) / 8;
+    }
+  }
+  return { across, down };
+}
+
+type Gradients = ReturnType<typeof gradientsOf>;
+
+/** The mean gradient round a pixel: which way an edge there faces, where noise alone faces every way. */
+function facingAt(
+  { across, down }: Gradients,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): [number, number] {
+  let gx = 0;
+  let gy = 0;
+  let n = 0;
+  for (let j = Math.max(1, y - 2); j <= Math.min(height - 2, y + 2); j++) {
+    for (let i = Math.max(1, x - 2); i <= Math.min(width - 2, x + 2); i++) {
+      gx += across[j * width + i];
+      gy += down[j * width + i];
+      n++;
+    }
+  }
+  return [gx / n, gy / n];
+}
+
 /**
- * How far (Oklab) the color at (x, y) is off the line between the colors
- * `reach` pixels either side of it along (nx, ny): the most of `SIDES`
- * that is off by `STEP_SHARE` of that step.
+ * How far (Oklab) the colors along the edge through (x, y), which faces
+ * (nx, ny), are off the line between the colors `reach` pixels either side
+ * of it: the most of `SIDES` that is off by `STEP_SHARE` of that step. A
+ * halo runs along its edge; what noise puts off the line here it doesn't a
+ * pixel on, so off is what they are together, and only when it is past what
+ * the photo `had` there by `SURE` times what their scatter alone makes it.
  */
 function offLine(
   lab: Lab,
@@ -166,13 +217,36 @@ function offLine(
   y: number,
   nx: number,
   ny: number,
+  had = 0,
 ): number {
   let most = 0;
   for (const reach of SIDES) {
-    const sides = sidesOf(lab, width, height, x, y, nx, ny, reach);
-    if (!sides) continue;
-    const { off, span } = between(lab, y * width + x, ...sides);
-    if (off >= STEP_SHARE * span) most = Math.max(most, off);
+    const sum = [0, 0, 0];
+    let squares = 0;
+    let step = 0;
+    let n = 0;
+    for (let k = -ALONG; k <= ALONG; k++) {
+      const px = Math.round(x - ny * k);
+      const py = Math.round(y + nx * k);
+      const sides = sidesOf(lab, width, height, px, py, nx, ny, reach);
+      if (!sides) continue;
+      const p = py * width + px;
+      const { t, span } = between(lab, p, ...sides);
+      const [a, b] = sides;
+      for (let c = 0; c < 3; c++) {
+        const from = lab.lab[a * 3 + c];
+        const by = lab.lab[p * 3 + c] - from - t * (lab.lab[b * 3 + c] - from);
+        sum[c] += by;
+        squares += by * by;
+      }
+      step += span;
+      n++;
+    }
+    if (n <= ALONG) continue;
+    const off = Math.hypot(...sum) / n;
+    if (off * n < STEP_SHARE * step) continue;
+    const scatter = Math.max(0, squares / n - off * off) / (n - 1);
+    if (off - had >= SURE * Math.sqrt(scatter)) most = Math.max(most, off);
   }
   return most;
 }
@@ -188,12 +262,62 @@ const distance = (lab: Float32Array, p: number, other: Float32Array, q = p) =>
  * How differently the two sides of a soft seam through `p` across (dx, dy)
  * changed, or 0 when there is none: the photo even from `a` to `b`, the
  * sides changed differently, in color too (a new sky beside the old one,
- * tinted or not), and `p` part way between.
+ * tinted or not), and `p` part way between. Read as a halo is, along the
+ * seam (`along`, a pixel on by it): where noise or a pattern makes it look
+ * so at one place, it doesn't at the next.
  */
-function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
-  if (!now.seen[a] || !now.seen[b] || !was.seen[a] || !was.seen[b]) return 0;
-  if (distance(was.lab, a, was.lab, b) > EVEN) return 0;
-  if (distance(was.lab, p, was.lab, a) > EVEN) return 0;
+function seamAt(
+  now: Lab,
+  was: Lab,
+  p: number,
+  a: number,
+  b: number,
+  along: number,
+): number {
+  if (!isSeam(now, was, p, a, b)) return 0;
+  const sum = [0, 0, 0];
+  const mid = [0, 0, 0];
+  let squares = 0;
+  let n = 0;
+  for (let k = -ALONG; k <= ALONG; k++) {
+    const by = k * along;
+    const [q, qa, qb] = [p + by, a + by, b + by];
+    if (qa < 0 || qb * 3 >= now.lab.length) continue;
+    if (!now.seen[qa] || !now.seen[qb] || !was.seen[qa] || !was.seen[qb]) {
+      continue;
+    }
+    for (let c = 0; c < 3; c++) {
+      const da = now.lab[qa * 3 + c] - was.lab[qa * 3 + c];
+      const differs = now.lab[qb * 3 + c] - was.lab[qb * 3 + c] - da;
+      sum[c] += differs;
+      squares += differs * differs;
+      mid[c] += now.lab[q * 3 + c] - was.lab[q * 3 + c] - da;
+    }
+    n++;
+  }
+  if (n <= ALONG) return 0;
+  const apart = sum.reduce((all, each) => all + (each / n) ** 2, 0);
+  const color = (sum[1] / n) ** 2 + (sum[2] / n) ** 2;
+  if (apart < SEAM_CHANGE * SEAM_CHANGE || color < SEAM_COLOR * SEAM_COLOR) {
+    return 0;
+  }
+  const scatter = Math.max(0, squares / n - apart) / (n - 1);
+  if (apart < SURE * SURE * scatter) return 0;
+  // Some of each side there, not a third color.
+  const t =
+    sum.reduce((all, each, c) => all + each * mid[c], 0) / apart / n / n;
+  if (t <= 0.2 || t >= 0.8) return 0;
+  const off = Math.hypot(...mid.map((each, c) => (each - t * sum[c]) / n));
+  return off < STEP_SHARE * Math.sqrt(apart) ? Math.sqrt(apart) : 0;
+}
+
+/** Whether one place looks as if a soft seam went through it. */
+function isSeam(now: Lab, was: Lab, p: number, a: number, b: number): boolean {
+  if (!now.seen[a] || !now.seen[b] || !was.seen[a] || !was.seen[b]) {
+    return false;
+  }
+  if (distance(was.lab, a, was.lab, b) > EVEN) return false;
+  if (distance(was.lab, p, was.lab, a) > EVEN) return false;
   // Each side's change, and how it differs from one side to the other.
   let apart = 0;
   let color = 0;
@@ -206,10 +330,10 @@ function seamAt(now: Lab, was: Lab, p: number, a: number, b: number): number {
     along += (now.lab[p * 3 + c] - was.lab[p * 3 + c] - da) * differs;
   }
   if (apart < SEAM_CHANGE * SEAM_CHANGE || color < SEAM_COLOR * SEAM_COLOR) {
-    return 0;
+    return false;
   }
   const t = along / apart;
-  return t > 0.2 && t < 0.8 ? Math.sqrt(apart) : 0;
+  return t > 0.2 && t < 0.8;
 }
 
 /** Flagged blocks joined where they touch, every one, the biggest first, as parts of the picture. */
@@ -395,6 +519,8 @@ export function qualityOf(
   const now = labOf(result);
   const was = labOf(photo);
   const source = lifted && labOf(lifted.photo);
+  const nowFaces = gradientsOf(now.lab, width, height);
+  const wasFaces = gradientsOf(was.lab, width, height);
   const columns = Math.ceil(width / BLOCK);
   const rows = Math.ceil(height / BLOCK);
   const edges = new Float32Array(columns * rows);
@@ -442,10 +568,10 @@ export function qualityOf(
         let seam = 0;
         for (const reach of reaches) {
           if (!seam && x >= reach && x < width - reach) {
-            seam = seamAt(now, was, p, p - reach, p + reach);
+            seam = seamAt(now, was, p, p - reach, p + reach, width);
           }
           if (!seam && y >= reach && y < height - reach) {
-            seam = seamAt(now, was, p, p - reach * width, p + reach * width);
+            seam = seamAt(now, was, p, p - reach * width, p + reach * width, 1);
           }
         }
         if (seam) {
@@ -457,8 +583,7 @@ export function qualityOf(
       // (text, a shadow, a stroke) is meant.
       // Each test counts by a soft weight round its threshold, so a small
       // change to the picture changes what is said a little (RT-26).
-      const [gx, gy] = gradientAt(now.lab, width, x, y);
-      const strength = Math.hypot(gx, gy);
+      const strength = Math.hypot(nowFaces.across[p], nowFaces.down[p]);
       if (!soft(strength, EDGE)) continue;
       const from = lifted?.from[p] ?? -1;
       // How strong the edge was, and how far off the layers made its color:
@@ -477,11 +602,22 @@ export function qualityOf(
         ));
         d = made;
       } else {
-        const [hx, hy] = gradientAt(was.lab, width, x, y);
+        const [hx, hy] = facingAt(wasFaces, width, height, x, y);
         before = Math.hypot(hx, hy);
         if (!soft(before, EDGE / 2)) continue;
-        d = offLine(now, width, height, x, y, gx / strength, gy / strength);
-        made = d - offLine(was, width, height, x, y, hx / before, hy / before);
+        const [gx, gy] = facingAt(nowFaces, width, height, x, y);
+        const faces = Math.hypot(gx, gy);
+        // The same edge: a thing put here has its own, however they cross.
+        if (Math.abs(gx * hx + gy * hy) < SAME_WAY * faces * before) continue;
+        if (!faces) continue;
+        const to = [gx / faces, gy / faces] as const;
+        d = offLine(now, width, height, x, y, ...to);
+        if (d) {
+          const were = [hx / before, hy / before] as const;
+          const had = offLine(was, width, height, x, y, ...were);
+          if (had) d = offLine(now, width, height, x, y, ...to, had);
+          made = d && d - had;
+        }
       }
       const edge = soft(strength, EDGE) * soft(before, EDGE / 2);
       if (!edge) continue;
