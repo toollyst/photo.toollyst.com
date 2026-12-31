@@ -4,7 +4,6 @@ import {
   exported,
   near,
   openImage,
-  output,
   pasteFile,
   undo,
 } from '../engine/agent';
@@ -81,6 +80,14 @@ const SCENES = [
   [{ horizon: 0.6 }, { horizon: 0.25, width: 700, height: 260 }],
 ] as const;
 
+const EVERYWHERE = Array.from(
+  { length: 120 * 80 },
+  (_, i): [number, number] => [
+    ((i % 120) + 0.5) / 120,
+    (Math.floor(i / 120) + 0.5) / 80,
+  ],
+);
+
 test('whatever the shapes and horizons, none of the new photo’s ground shows and none of the old sky is left', async ({
   page,
 }) => {
@@ -99,13 +106,14 @@ test('whatever the shapes and horizons, none of the new photo’s ground shows a
     );
     await openImage(page, landscape(of));
     await call(page, 'replace_sky', { photoId: null, sky, settings: null });
-    const { pixels } = await output(page);
+    const pixels = await colorsAt(page, EVERYWHERE);
     // Its ground is nearly black but for its green; the old sky was blue.
     const wrong = pixels.filter(
       ([r, g, b]) => (r < 40 && g < 90 && b < 40) || b > r + 60,
     );
     // Where the two meet, a pixel may be some of each.
-    expect(wrong.length / pixels.length, scene).toBeLessThan(0.002);
+    expect(pixels, scene).toHaveLength(EVERYWHERE.length);
+    expect(wrong.length, `${scene}: ${wrong.slice(0, 5)}`).toBeLessThan(20);
   }
 });
 
@@ -259,6 +267,25 @@ test('without its model the skies wait for it, and what it needs is said there',
   await expect(
     screen.getByRole('button', { name: /^Download/ }).first(),
   ).toBeVisible();
+});
+
+test('a sky from a file is opened beside the photo and put in at once', async ({
+  page,
+}) => {
+  await openSkies(page, { skies: [] });
+  const screen = await openSkyScreen(page);
+  const choosing = page.waitForEvent('filechooser');
+  await screen.getByRole('button', { name: 'Open a photo' }).click();
+  await (await choosing).setFiles([SUNSET]);
+  await expect(skyPart(page)).toBeVisible();
+  // The photo is still the one in front, with the sunset over its hills.
+  const colors = await downAt(page, 0.5);
+  const [r, g, b] = colors[1];
+  expect(r, `${colors}`).toBeGreaterThan(130);
+  expect(r).toBeGreaterThan(Math.max(g, b));
+  await undo(page);
+  const [[, , blue]] = await downAt(page, 0.5);
+  expect(blue).toBeGreaterThan(200);
 });
 
 test('locked, it stays as it is and says why', async ({ page }) => {
