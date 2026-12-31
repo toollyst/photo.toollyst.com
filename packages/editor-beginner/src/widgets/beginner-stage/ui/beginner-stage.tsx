@@ -29,6 +29,7 @@ import {
   guideNear,
   useRulers,
 } from '../../../features/guides';
+import { PaceOver } from '../../../features/laid-together';
 import { EffectOver } from '../../../features/layer-effects';
 import { CountMarks } from '../../../features/measure';
 import { editPoints } from '../../../features/path-tools';
@@ -324,6 +325,7 @@ export function BeginnerStage({
                   grabEmpty={(event) => grabGuide(photo, event)}
                 />
                 <EffectOver photo={photo} />
+                <PaceOver photo={photo} />
               </div>
             )}
             {still || away || (Tool && !typing) ? null : (

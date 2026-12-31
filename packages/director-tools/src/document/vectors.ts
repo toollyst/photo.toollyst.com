@@ -82,6 +82,14 @@ import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** Points in 0–1 of the picture, given flat: x, y, x, y… */
+const Gathers = z.object({
+  start: z
+    .number()
+    .min(-100)
+    .max(100)
+    .describe('At `from`: 0 even, 100 gathered there, -100 spread.'),
+  end: z.number().min(-100).max(100).describe('At `to`, the same.'),
+});
 const FlatPoints = z.array(z.number().min(0).max(1));
 const pointsOf = (flat: readonly number[]) =>
   Array.from({ length: Math.floor(flat.length / 2) }, (_, i) => ({
@@ -926,7 +934,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'blend',
       title: 'Blend two shapes',
       description:
-        'Illustrator’s Blend: count steps between two shapes, paths or texts (boxes, colors, strokes, outlines eased), just above `from` on its layer. Different shapes blend as paths when their points line up. With `live`, a live blend: its steps made again whenever an end (or its spine) changes; then change, release, expand or reverse one by any of its stepIds as `from`. Returns the stepIds of its steps.',
+        'Illustrator’s Blend: count steps between two shapes, paths or texts (boxes, colors, strokes, outlines eased), just above `from` on its layer. Different shapes blend as paths when their points line up. With `live`, a live blend: its steps made again whenever an end (or its spine) changes; then change, release, expand or reverse one by any of its stepIds as `from`; `pace` eases it (slow start, slow end), places, shapes and colors alike or apart. Returns the stepIds of its steps.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -976,6 +984,23 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                 .enum(['page', 'path'])
                 .optional()
                 .describe('Along the spine, turned with it (path) or not.'),
+              pace: z
+                .object({
+                  all: Gathers.optional().describe('All three alike.'),
+                  place: Gathers.optional().describe('Where the steps are.'),
+                  shape: Gathers.optional().describe('Their size and shape.'),
+                  color: Gathers.optional().describe('Their colors.'),
+                })
+                .optional()
+                .describe(
+                  'Easing: how steps gather at each end, all alike or each part by itself; those left out stay.',
+                ),
+              gaps: z
+                .boolean()
+                .optional()
+                .describe(
+                  'Even gaps between things of other sizes, not even middles.',
+                ),
             })
             .nullish()
             .describe('A live blend, and what to do with it.'),
@@ -992,6 +1017,11 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                 ? { kind: 'steps', count: count ?? 3 }
                 : undefined;
         const action = live?.action ?? 'make';
+        const { all, ...parts } = live?.pace ?? {};
+        const pace = {
+          ...(all ? { place: all, shape: all, color: all } : {}),
+          ...parts,
+        };
         return edit(
           context,
           photoId,
@@ -1012,6 +1042,8 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                   ...(live.spine !== undefined ? { spine: live.spine } : {}),
                   ...(live.orient ? { orient: live.orient } : {}),
                   ...(action === 'reverse' ? { reverse: true } : {}),
+                  pace,
+                  gaps: live.gaps,
                 },
                 frame,
               );
@@ -1031,6 +1063,8 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               spacing: spacing() ?? { kind: 'smooth' },
               ...(live.spine ? { spine: live.spine } : {}),
               ...(live.orient ? { orient: live.orient } : {}),
+              pace,
+              gaps: live.gaps,
               frame,
             });
           },

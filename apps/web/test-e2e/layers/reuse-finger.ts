@@ -16,6 +16,7 @@ import { retouched } from '../retouch/retouch';
 import { openValues } from '../screens/column';
 import { blank } from '../selection/area-draw';
 import { hand } from '../selection/area-finger';
+import { blended, handleAt, opened, stepsAt } from './blend-pace';
 
 /*
  * One layer drawn many times over, by a finger, for the tablet's and the
@@ -192,6 +193,10 @@ export function reuseByFinger() {
       await column.locator(`[data-way="${way}"]`).click();
       await fits(page, way);
     }
+    await expectFingerSized({
+      gather: column.locator('[data-gather]'),
+      handles: page.locator('[data-pace]'),
+    });
     await column.locator('[data-blend="release"]').click();
     await call(page, 'arrange', {
       photoId: null,
@@ -210,5 +215,24 @@ export function reuseByFinger() {
     await expect(column.locator('[data-off-path]')).toBeVisible();
     await fits(page, 'things on a line');
     await expectFingerSized({ off: column.locator('[data-off-path]') });
+  });
+
+  test('a finger gathers the steps of a blend at an end', async ({ page }) => {
+    await opened(page);
+    const { steps } = await blended(page);
+    const { drag, spot } = await hand(page);
+    const [from, to] = [await spot(0, 0), await spot(...SIZE)];
+    const start = await handleAt(page, 'start');
+    const end = await handleAt(page, 'end');
+    const [was] = await stepsAt(page, steps);
+    await drag(
+      [start, end].map(({ x, y }): [number, number] => [
+        ((x - from.x) / (to.x - from.x)) * SIZE[0],
+        ((y - from.y) / (to.y - from.y)) * SIZE[1],
+      ]),
+    );
+    await expect
+      .poll(async () => (await stepsAt(page, steps))[0].x)
+      .toBeGreaterThan(was.x + 40);
   });
 }

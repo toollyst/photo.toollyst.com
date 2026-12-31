@@ -195,3 +195,156 @@ describe('live blends', () => {
     );
   });
 });
+
+describe('how a live blend goes', () => {
+  const middles = (photo: PhotoDocument, ids: string[]) =>
+    stepsOf(photo, ids).map((step) => {
+      const at = step?.values.placement as ReturnType<typeof box>;
+      return at.x + at.width / 2;
+    });
+  /** Two on a level, the second blue and three times as large; so many between. */
+  const level = (more: object = {}, count = 9, shape = 'ellipse') => {
+    const one = layered(EMPTY, 'layer:shape', {
+      values: { shape, fill: '#000000', placement: box(0.05, 0.45, 0.02) },
+    });
+    const two = layered(one.photo, 'layer:shape', {
+      values: { shape, fill: '#0000ff', placement: box(0.85, 0.43, 0.06) },
+    });
+    const edit = makeLiveBlend(two.photo, {
+      from: one.id,
+      to: two.id,
+      spacing: { kind: 'steps', count },
+      frame: FRAME,
+      ...more,
+    });
+    if (!edit) throw new Error('nothing');
+    return { ...one, photo: after(two.photo, edit), ids: edit.result, two };
+  };
+  const gapsOf = (all: number[]) => all.slice(1).map((at, i) => at - all[i]);
+
+  it('gathers at its start, and evenly it is as it always was', () => {
+    const { photo, ids } = level({ pace: { place: { start: 100, end: 0 } } });
+    const all = [0.06, ...middles(photo, ids), 0.88];
+    const gaps = gapsOf(all);
+    expect(gaps[0]).toBeLessThan(gaps[9] / 4);
+    gaps.slice(1).forEach((gap, i) => {
+      expect(gap).toBeGreaterThan(0);
+      if (i < 5) expect(gap).toBeGreaterThan(gaps[i]);
+    });
+    const even = changeLiveBlend(
+      photo,
+      ids[0],
+      { pace: { place: { start: 0, end: 0 } } },
+      FRAME,
+    );
+    if (!even) throw new Error('nothing');
+    const back = after(photo, even);
+    expect(liveBlendOf(back, ids[0])).not.toHaveProperty('pace');
+    const plain = level();
+    expect(stepsOf(back, ids).map((step) => step?.values)).toEqual(
+      stepsOf(plain.photo, plain.ids).map((step) => step?.values),
+    );
+  });
+
+  it.each(['place', 'shape', 'color'] as const)('%s goes by itself', (part) => {
+    const plain = level();
+    const own = level({ pace: { [part]: { start: 60, end: -40 } } });
+    const read = ({ photo, ids }: typeof plain) => ({
+      place: middles(photo, ids).map((n) => n.toFixed(4)),
+      shape: stepsOf(photo, ids).map(
+        (step) =>
+          (step?.values.placement as ReturnType<typeof box> | undefined)?.width,
+      ),
+      color: stepsOf(photo, ids).map((step) => step?.values.fill),
+    });
+    const [was, now] = [read(plain), read(own)];
+    for (const each of ['place', 'shape', 'color'] as const) {
+      if (each === part) expect(now[each]).not.toEqual(was[each]);
+      else expect(now[each]).toEqual(was[each]);
+    }
+  });
+
+  it('stays when an end moves, its count changes or it is told from the other end', () => {
+    const { photo, ids, two } = level({
+      pace: { place: { start: 80, end: 0 }, color: { start: 0, end: 50 } },
+    });
+    const moved = changed(photo, two.id, { placement: box(0.45, 0.43, 0.06) });
+    const share = (all: number[], from: number, to: number) =>
+      all.map((at) => ((at - from) / (to - from)).toFixed(3));
+    expect(share(middles(moved, ids), 0.06, 0.48)).toEqual(
+      share(middles(photo, ids), 0.06, 0.88),
+    );
+    const turned = changeLiveBlend(photo, ids[0], { reverse: true }, FRAME);
+    if (!turned) throw new Error('nothing');
+    const other = after(photo, turned);
+    expect(liveBlendOf(other, ids[0])?.pace).toEqual({
+      place: { start: 0, end: 80 },
+      color: { start: 50, end: 0 },
+    });
+    expect(
+      middles(other, ids)
+        .reverse()
+        .map((n) => n.toFixed(4)),
+    ).toEqual(middles(photo, ids).map((n) => n.toFixed(4)));
+  });
+
+  it.each([
+    ['ellipse', 0],
+    ['rect', 0],
+    ['ellipse', 0.3],
+    ['rect', 0.3],
+  ])(
+    'has even gaps between things of other sizes: %s, %f down',
+    (shape, down) => {
+      const { photo, ids, id, two } = level({ gaps: true }, 6, shape);
+      const tilted = down
+        ? changed(photo, two.id, { placement: box(0.85, 0.43 + down, 0.06) })
+        : photo;
+      const all = stepsOf(tilted, [id, ...ids, two.id]).map((step) => {
+        const at = step?.values.placement as ReturnType<typeof box>;
+        return {
+          x: at.x + at.width / 2,
+          y: at.y + at.width / 2,
+          half: at.width / 2,
+        };
+      });
+      const [a, b] = [all[0], all[7]];
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const out =
+        shape === 'ellipse'
+          ? 1
+          : 1 / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
+      const gaps = all
+        .slice(1)
+        .map(
+          (each, i) =>
+            Math.hypot(each.x - all[i].x, each.y - all[i].y) -
+            (each.half + all[i].half) * out,
+        );
+      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.001);
+    },
+  );
+
+  it('has as many as the fastest part of its colors needs, smoothly', () => {
+    const smooth = (pace?: object) =>
+      level({ spacing: { kind: 'smooth' }, ...(pace ? { pace } : {}) }).ids
+        .length;
+    // Black to blue over 820 px: how far apart they are says, not their color.
+    expect(smooth({ color: { start: 50, end: 0 } })).toBe(smooth());
+    expect(smooth({ place: { start: 100, end: 0 } })).toBeGreaterThan(
+      smooth() * 1.2,
+    );
+  });
+
+  it('is kept and read again', () => {
+    const { photo, ids } = level({
+      gaps: true,
+      pace: { place: { start: 100, end: 0 }, shape: { start: 0, end: 0 } },
+    });
+    const read = readDocument(JSON.parse(JSON.stringify(savedDocument(photo))));
+    expect(liveBlendOf(read as PhotoDocument, ids[0])).toMatchObject({
+      gaps: true,
+      pace: { place: { start: 100, end: 0 } },
+    });
+  });
+});

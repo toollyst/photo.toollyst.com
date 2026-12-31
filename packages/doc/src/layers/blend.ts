@@ -5,6 +5,7 @@ import type { PhotoDocument, Step } from '../document';
 import { type Edit, toolStep } from '../edit';
 import { PATH_TOOL } from '../read';
 import { outlineOf, pathValues } from '../vector/paths';
+import type { Paced } from './blend-pace';
 
 /*
  * Illustrator's Blend: steps between two shapes, their boxes, colors,
@@ -71,12 +72,63 @@ const isPath = (value: unknown): value is PathData =>
   Array.isArray(value) &&
   value.every((part) => isObject(part) && Array.isArray(part.points));
 
+/** How far (0–1) each part of a step is from one end to the other. */
+export type PartWay = Record<Paced, number>;
+
+/** What is of a thing's colors: how much of them shows, too. */
+const isOpacity = (key: string) => /opacity$/i.test(key);
+
+const isBox = (value: Record<string, unknown>) =>
+  ['x', 'y', 'width', 'height'].every((key) => typeof value[key] === 'number');
+
+/** A box part way: its middle by where it is, the rest by its size. */
+function mixBox(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  at: PartWay,
+): Record<string, unknown> {
+  const sized = mixFields(a, b, at);
+  const middle = (axis: 'x' | 'y', side: 'width' | 'height') =>
+    mix(
+      Number(a[axis]) + Number(a[side]) / 2,
+      Number(b[axis]) + Number(b[side]) / 2,
+      at.place,
+    ) -
+    Number(sized[side]) / 2;
+  return { ...sized, x: middle('x', 'width'), y: middle('y', 'height') };
+}
+
+const mixFields = (
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  at: PartWay,
+) =>
+  Object.fromEntries(
+    Object.keys(a).map((key) => [
+      key,
+      key in b
+        ? blendValue(
+            a[key],
+            b[key],
+            isOpacity(key) ? { ...at, shape: at.color } : at,
+          )
+        : a[key],
+    ]),
+  );
+
 /**
- * A value part way (`t`, 0–1) from `a` to `b`: numbers, #rrggbb colors,
+ * A value part way (`at`, 0–1) from `a` to `b`: numbers, #rrggbb colors,
  * boxes and lists of them field by field, paths of the same shape; other
- * values are `a`'s for the first half, then `b`'s.
+ * values are `a`'s for the first half, then `b`'s. Where it is, its shape
+ * and its colors may each be as far as they are.
  */
-export function blendValue(a: unknown, b: unknown, t: number): unknown {
+export function blendValue(
+  a: unknown,
+  b: unknown,
+  at: number | PartWay,
+): unknown {
+  const way = typeof at === 'number' ? { place: at, shape: at, color: at } : at;
+  const t = way.shape;
   if (typeof a === 'number' && typeof b === 'number') return mix(a, b, t);
   if (
     typeof a === 'string' &&
@@ -84,16 +136,13 @@ export function blendValue(a: unknown, b: unknown, t: number): unknown {
     HEX.test(a) &&
     HEX.test(b)
   ) {
-    return mixColor(a, b, t);
+    return mixColor(a, b, way.color);
   }
   if (isPath(a) && isPath(b)) return mixPath(a, b, t) ?? (t < 0.5 ? a : b);
   if (isObject(a) && isObject(b)) {
-    return Object.fromEntries(
-      Object.keys(a).map((key) => [
-        key,
-        key in b ? blendValue(a[key], b[key], t) : a[key],
-      ]),
-    );
+    return way.place !== t && isBox(a) && isBox(b)
+      ? mixBox(a, b, way)
+      : mixFields(a, b, way);
   }
   return t < 0.5 ? a : b;
 }

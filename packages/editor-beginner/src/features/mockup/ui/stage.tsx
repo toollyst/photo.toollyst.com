@@ -21,17 +21,16 @@ import {
 } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useRef,
 } from 'react';
 
 import { pictureUnder, pixelAt } from '../../../shared/lib/stage/drag-on-stage';
 import { useStageFocus } from '../../../shared/lib/stage/stage-places';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import { ARROWS, useKeyCross } from '../../../shared/ui/key-cross';
 import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { Handle } from '../../../shared/ui/stage/handle';
 import {
   faceOf,
   layBy,
@@ -440,47 +439,4 @@ function faceLine(surface: Surface): string {
     ...along.map((t) => to(t, 0)),
     ...along.map((t) => to(1 - t, 1)),
   ])}Z`;
-}
-
-function Handle({
-  place,
-  frame,
-  name,
-  onPointerDown,
-  onArrow,
-  className,
-  children,
-  ...data
-}: {
-  place: SurfaceXY;
-  frame: Size;
-  name: string;
-  onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
-  onArrow: (way: { x: number; y: number }, by: number) => void;
-  className: string;
-  children: ReactNode;
-} & Record<`data-${string}`, unknown>) {
-  const t = useT();
-  const finger = useFinger();
-  const side = finger ? 44 : 24;
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-roledescription={t('movable corner')}
-      onPointerDown={onPointerDown}
-      onKeyDown={(event) => {
-        const way = ARROWS[event.key];
-        if (!way || event.metaKey || event.ctrlKey) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onArrow(way, event.shiftKey ? 10 : 1);
-      }}
-      style={{ ...at(place, frame), width: side, height: side }}
-      className={`group pointer-events-auto absolute grid -translate-1/2 touch-none place-items-center outline-none ${className}`}
-      {...data}
-    >
-      {children}
-    </button>
-  );
 }

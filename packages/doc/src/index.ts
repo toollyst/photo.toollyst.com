@@ -837,6 +837,15 @@ export {
 } from './layers/arrange';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './layers/blend';
 export {
+  type BlendPace,
+  EVEN,
+  PACED,
+  type Pace,
+  type Paced,
+  paceHandles,
+  withPaceHandle,
+} from './layers/blend-pace';
+export {
   COLLAGE_LAYOUTS,
   COLLAGE_SHAPES,
   type CollageSettings,
@@ -949,6 +958,7 @@ export {
 export { addLayer, nextLayerName, placePicture } from './layers/layers';
 export {
   type BlendSpacing,
+  blendWay,
   changeLiveBlend,
   endLiveBlend,
   type LiveBlend,

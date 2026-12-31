@@ -42,7 +42,7 @@ import type {
   Swatch,
 } from '../document';
 import { keptOf, validSelection } from '../edit';
-
+import { keptPace } from '../layers/blend-pace';
 import { lightOf } from '../layers/global-light';
 import { graphicLook } from '../layers/graphic-style';
 import type { LiveBlend } from '../layers/live-blend';
@@ -338,6 +338,19 @@ function onPathOf(kept: unknown): Pick<DocumentLayout, 'onPath'> {
 
 const BLEND_SPACINGS = ['smooth', 'steps', 'distance'];
 
+const paceKept = (kept: Record<string, unknown>): Pick<LiveBlend, 'pace'> => {
+  const pace = keptPace(
+    Object.fromEntries(
+      Object.entries(kept).flatMap(([key, own]) =>
+        isObject(own) && finite(own.start) && finite(own.end)
+          ? [[key, { start: own.start, end: own.end }]]
+          : [],
+      ),
+    ),
+  );
+  return pace ? { pace } : {};
+};
+
 /** Live blends as kept: their ends, steps and spacing reading. */
 function liveBlendsOf(kept: unknown): Pick<DocumentLayout, 'blends'> {
   const ids = (value: unknown) =>
@@ -375,6 +388,8 @@ function liveBlendsOf(kept: unknown): Pick<DocumentLayout, 'blends'> {
             : { kind: 'smooth' },
       ...(typeof item.spine === 'string' ? { spine: item.spine } : {}),
       ...(item.orient === 'path' ? { orient: 'path' as const } : {}),
+      ...(isObject(item.pace) ? paceKept(item.pace) : {}),
+      ...(item.gaps === true ? { gaps: true as const } : {}),
       frame: { width: frame.width, height: frame.height },
     };
   });

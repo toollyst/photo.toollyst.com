@@ -7,12 +7,25 @@
 // again from the ends; deleting an end or one of its steps, or Expand,
 // leaves the steps as they are and forgets the blend.
 
-import type { PathXY, Size } from '@photo/engine';
+import {
+  type PathWalk,
+  type PathXY,
+  polylineOf,
+  type Size,
+  walkLine,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import type { DocumentLayout, PhotoDocument, Step } from '../document';
 import { type Edit, toolStep, withoutSteps } from '../edit';
 import { stepWalk } from '../vector/paths';
 import { blendable, blendValue, MAX_BLEND_STEPS } from './blend';
+import {
+  type BlendPace,
+  fastest,
+  keptPace,
+  pacedBy,
+  turnedPace,
+} from './blend-pace';
 
 /** How many steps a blend makes (Illustrator's Spacing). */
 export type BlendSpacing =
@@ -33,6 +46,10 @@ export type LiveBlend = {
   spine?: string;
   /** Along the spine: the steps turned with it (Align to Path), or as they are (Align to Page). */
   orient?: 'page' | 'path';
+  /** How its steps gather at either end, what isn't even: by where they are, their shape, their colors. */
+  pace?: BlendPace;
+  /** What is even between them is the gaps to be seen, not how far their middles are apart. */
+  gaps?: true;
   /** The picture's size when it was made, for the ends' outlines. */
   frame: Size;
 };
@@ -84,6 +101,7 @@ function countOf(
   length: number,
   gap: number,
   frame: Size,
+  pace: BlendPace = {},
 ): number {
   const most = (n: number) =>
     Math.max(1, Math.min(MAX_BLEND_STEPS, Math.round(n)));
@@ -94,8 +112,80 @@ function countOf(
       Math.min(frame.width, frame.height);
     return most(length / every - 1);
   }
-  // Smooth Color: a step a level or so of color, or every few pixels.
-  return most(Math.max(gap / 2.5, length / 4));
+  // Smooth Color: a step a level or so of color, or every few pixels, where
+  // they are the farthest apart too.
+  return most(
+    Math.max(
+      (gap / 2.5) * fastest(pace.color),
+      (length / 4) * fastest(pace.place),
+    ),
+  );
+}
+
+/** How far it is from a thing's middle to its edge toward `angle`, in pixels. */
+function reachOf(
+  values: Record<string, unknown>,
+  angle: number,
+  frame: Size,
+): number {
+  const box = values.placement;
+  if (!isBox(box)) return 0;
+  const turned = angle - ((box.rotation ?? 0) * Math.PI) / 180;
+  const across = Math.abs(Math.cos(turned)) / (box.width * frame.width);
+  const down = Math.abs(Math.sin(turned)) / (box.height * frame.height);
+  return (
+    0.5 /
+    (values.shape === 'ellipse'
+      ? Math.hypot(across, down)
+      : Math.max(across, down))
+  );
+}
+
+/**
+ * How far along the way (0–1) things of these reaches are, the ends' first
+ * and last, so that the gaps between them are as the pace has them. As
+ * their middles go when there is no room for that.
+ */
+function byGaps(
+  reaches: readonly number[],
+  length: number,
+  shares: readonly number[],
+): readonly number[] {
+  const last = reaches.length - 1;
+  const taken = reaches.reduce((sum, r) => sum + 2 * r, 0);
+  const free = length - (taken - reaches[0] - reaches[last]);
+  let at = 0;
+  const out = [0];
+  for (let i = 1; i <= last; i++) {
+    const by = reaches[i - 1] + reaches[i] + free * (shares[i] - shares[i - 1]);
+    if (by < 0) return shares;
+    at += by;
+    out.push(at / length);
+  }
+  return out;
+}
+
+/** The way a blend's steps go, in pixels of its picture: along its line, or straight. */
+export function blendWay(
+  photo: Pick<PhotoDocument, 'steps'>,
+  blend: LiveBlend,
+): PathWalk | null {
+  const { frame, spine } = blend;
+  const line = spine ? stepWalk(photo, spine, frame) : null;
+  if (line) return line;
+  const [a, b] = [blend.from, blend.to].map(
+    (id) => photo.steps.find((step) => step.id === id)?.values.placement,
+  );
+  if (!isBox(a) || !isBox(b)) return null;
+  const straight = polylineOf({
+    closed: false,
+    points: [a, b].map((box) => ({
+      ...middleOf(box, frame),
+      in: null,
+      out: null,
+    })),
+  });
+  return straight && walkLine(straight);
 }
 
 /**
@@ -112,28 +202,54 @@ export function blendValues(
   const both = blendable(a, b, blend.frame);
   if (!both) return null;
   const { frame } = blend;
-  const walk = blend.spine ? stepWalk(photo, blend.spine, frame) : null;
-  const [boxA, boxB] = [both.from.placement, both.to.placement];
-  const length = walk
-    ? walk.length
-    : isBox(boxA) && isBox(boxB)
-      ? Math.hypot(
-          middleOf(boxB, frame).x - middleOf(boxA, frame).x,
-          middleOf(boxB, frame).y - middleOf(boxA, frame).y,
-        )
-      : 0;
+  const way = blendWay(photo, blend);
+  const walk = blend.spine ? way : null;
+  const length = way?.length ?? 0;
+  const { pace } = blend;
   const count = countOf(
     blend.spacing,
     length,
     colorGap(both.from, both.to),
     frame,
+    pace,
   );
+  const goes = {
+    place: pacedBy(pace?.place),
+    shape: pacedBy(pace?.shape),
+    color: pacedBy(pace?.color),
+  };
+  const stepAt = (t: number, place: number) =>
+    blendValue(both.from, both.to, {
+      place,
+      shape: goes.shape(t),
+      color: goes.color(t),
+    }) as Record<string, unknown>;
+  const shares = Array.from({ length: count + 2 }, (_, i) =>
+    goes.place(i / (count + 1)),
+  );
+  const places =
+    blend.gaps && way && length
+      ? byGaps(
+          shares.map((share, i) =>
+            reachOf(
+              stepAt(i / (count + 1), share),
+              // Turned with the line, it goes the way it always does.
+              walk && blend.orient === 'path'
+                ? 0
+                : way.at(length * share).angle,
+              frame,
+            ),
+          ),
+          length,
+          shares,
+        )
+      : shares;
   const values = Array.from({ length: count }, (_, i) => {
-    const t = (i + 1) / (count + 1);
-    const made = blendValue(both.from, both.to, t) as Record<string, unknown>;
+    const place = places[i + 1];
+    const made = stepAt((i + 1) / (count + 1), place);
     const box = made.placement;
     if (!walk || !isBox(box)) return made;
-    const at = walk.at(walk.length * t);
+    const at = walk.at(walk.length * place);
     return {
       ...made,
       placement: {
@@ -260,6 +376,11 @@ export function withLiveBlends(
   };
 }
 
+const pacedAs = (pace: BlendPace = {}): Pick<LiveBlend, 'pace'> => {
+  const kept = keptPace(pace);
+  return kept ? { pace: kept } : {};
+};
+
 /**
  * Makes a live blend between steps `from` and `to`: its steps just above
  * `from` on its layer, made again whenever an end changes. One undo; the
@@ -273,6 +394,8 @@ export function makeLiveBlend(
     spacing,
     spine,
     orient,
+    pace,
+    gaps,
     frame,
   }: {
     from: string;
@@ -281,6 +404,8 @@ export function makeLiveBlend(
     /** A path layer the steps lie along, hidden as Illustrator's spine draws nothing. */
     spine?: string;
     orient?: 'page' | 'path';
+    pace?: BlendPace;
+    gaps?: boolean;
     frame: Size;
   },
 ): Edit<string[]> | null {
@@ -298,6 +423,8 @@ export function makeLiveBlend(
     spacing,
     ...(spine ? { spine } : {}),
     ...(orient ? { orient } : {}),
+    ...pacedAs(pace),
+    ...(gaps ? { gaps } : {}),
     frame,
   };
   const steps = photo.steps.map((step) =>
@@ -332,7 +459,7 @@ export function liveBlendOf(
  * Changes a live blend (by its id, or a step of it): its spacing, its
  * spine (a path layer the steps lie along; null for the straight way,
  * the path hidden as Illustrator's spine draws nothing), how they turn
- * along it, or swaps its ends (Reverse Spine). One undo; the blend's
+ * along it, how its steps gather, or swaps its ends (Reverse Spine). One undo; the blend's
  * steps. Null when nothing changes or it can't be made.
  */
 export function changeLiveBlend(
@@ -343,6 +470,9 @@ export function changeLiveBlend(
     spine?: string | null;
     orient?: 'page' | 'path';
     reverse?: boolean;
+    /** What it says of a part takes that part's place; the others stay. */
+    pace?: BlendPace;
+    gaps?: boolean;
   },
   frame: Size,
 ): Edit<string[]> | null {
@@ -356,13 +486,16 @@ export function changeLiveBlend(
   ) {
     return null;
   }
-  const { spine: _spine, ...rest } = blend;
+  const { spine: _spine, pace: was, gaps: _gaps, ...rest } = blend;
+  const pace = { ...was, ...change.pace };
   const next: LiveBlend = {
     ...rest,
     ...(spine ? { spine } : {}),
     ...(change.spacing ? { spacing: change.spacing } : {}),
     ...(change.orient ? { orient: change.orient } : {}),
     ...(change.reverse ? { from: blend.to, to: blend.from } : {}),
+    ...pacedAs(change.reverse ? turnedPace(pace) : pace),
+    ...((change.gaps ?? blend.gaps) ? { gaps: true as const } : {}),
     frame,
   };
   if (JSON.stringify(next) === JSON.stringify(blend)) return null;

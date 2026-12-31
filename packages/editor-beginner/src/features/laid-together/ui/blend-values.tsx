@@ -2,18 +2,11 @@
 
 import {
   type BlendSpacing,
-  changeLiveBlend,
   endLiveBlend,
   type LiveBlend,
   layerName,
 } from '@photo/doc';
-import {
-  layerFrame,
-  msg,
-  type Photo,
-  usePhotoStore,
-  useT,
-} from '@photo/editor';
+import { msg, type Photo, usePhotoStore, useT } from '@photo/editor';
 import {
   NativeSelect,
   NativeSelectOption,
@@ -31,7 +24,10 @@ import { useId } from 'react';
 
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { SwitchLine } from '../../../shared/ui/switch-line';
 import { Says, type WayOf, Ways } from '../../../shared/ui/ways';
+import { changeBlend } from '../model/pace';
+import { PaceValues } from './pace-values';
 
 const WAYS: readonly WayOf<BlendSpacing['kind']>[] = [
   {
@@ -44,7 +40,7 @@ const WAYS: readonly WayOf<BlendSpacing['kind']>[] = [
     way: 'steps',
     name: msg('By number'),
     icon: HashIcon,
-    says: msg('So many between the two, evenly.'),
+    says: msg('So many between the two.'),
   },
   {
     way: 'distance',
@@ -70,15 +66,9 @@ export function BlendValues({
   const id = useId();
   const { spacing, spine } = blend;
   const change = (
-    to: Parameters<typeof changeLiveBlend>[2],
+    to: Parameters<typeof changeBlend>[2],
     { live = false } = {},
-  ) =>
-    usePhotoStore.getState().edit(photo.id, (now) => {
-      const made = changeLiveBlend(now, blend.id, to, layerFrame(now));
-      return (
-        made && (live ? { ...made, live, key: `blend:${blend.id}` } : made)
-      );
-    });
+  ) => changeBlend(photo.id, blend.id, to, live);
   const end = (how: 'release' | 'expand') =>
     usePhotoStore
       .getState()
@@ -141,6 +131,12 @@ export function BlendValues({
           }
         />
       ) : null}
+      <PaceValues photo={photo} blend={blend} />
+      <SwitchLine
+        name={t('Even gaps, whatever their size')}
+        checked={!!blend.gaps}
+        onChange={(gaps) => change({ gaps })}
+      />
       {lines.length || spine ? (
         <div className="grid grid-cols-1 gap-1.5">
           <label htmlFor={`${id}-line`} className="text-(length:--text-ui)">
