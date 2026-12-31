@@ -2,16 +2,21 @@ import {
   autoEdgeOf,
   changeEdge,
   clearEdge,
+  dropHair,
   type EdgeNow,
   type Edit,
+  edgeGround,
   edgeNow,
+  findHair,
+  hairNow,
   type PhotoDocument,
   paintEdge,
   refineMask,
 } from '@photo/doc';
-import type { EdgeStroke } from '@photo/engine';
+import { type EdgeStroke, renderEngine, sameData } from '@photo/engine';
 
-import { layerFrame, usePhotoStore } from '../../../entities/photo';
+import { areaBytes, layerFrame, usePhotoStore } from '../../../entities/photo';
+import { findFlow, sayNone, useFinding } from '../model/find';
 import { aimedAt, maskHeld } from '../model/mask-hold';
 
 /*
@@ -76,10 +81,59 @@ export const refineByItself = (photoId: string) =>
     return edit && { ...edit, key: undefined };
   });
 
-/** Whether Auto would change anything of it. */
+/** Who asks the render worker for the hair along an edge. */
+const HAIR = 'hair';
+
+/**
+ * Has the hair along the edge found by its model, once that is on this
+ * device: one undo, once it is found. Stopped, everything is as it was.
+ */
+export const findEdgeHair = (photoId: string) =>
+  findFlow(
+    photoId,
+    'hair',
+    async (_, tell) => {
+      const doc = aimedAt(photoId);
+      const found = doc && findHair(doc, layerFrame(doc));
+      if (!doc || !found?.area) return { problem: 'nothing' };
+      const stop = useFinding.subscribe(({ now }) => {
+        if (now?.photoId !== photoId || now.thing !== 'hair') {
+          renderEngine.leaveAreaMask(photoId, HAIR);
+        }
+      });
+      try {
+        // Its answer is kept: the edit is drawn from it.
+        const { data } = await areaBytes(
+          photoId,
+          { ...doc, area: edgeGround(found.area) },
+          { of: HAIR, finding: tell },
+        );
+        // All of the picture, or none of it: nothing was looked along.
+        if (data.every((value) => value === data[0])) {
+          return { problem: 'empty' };
+        }
+      } finally {
+        stop();
+      }
+      return {
+        make: () => null,
+        assets: [],
+        still: () => sameData(aimedAt(photoId)?.area, doc.area),
+      };
+    },
+    (made) => {
+      if ('problem' in made) return sayNone('hair');
+      editEdge(photoId, (doc) => findHair(doc, frameOf(photoId)));
+    },
+  );
+
+/** Leaves the edge as it was before its hair was found: one undo. */
+export const dropEdgeHair = (photoId: string) => editEdge(photoId, dropHair);
+
+/** Whether Auto would change anything of it: where its hair was found, the model did more. */
 export function isAutoAlready(photoId: string): boolean {
   const photo = aimedAt(photoId);
-  if (!photo?.area) return true;
+  if (!photo?.area || hairNow(photo.area)) return true;
   const { radius, specks } = edgeNow(photo.area);
   const auto = autoEdgeOf(photo.area, layerFrame(photo));
   return radius === auto.radius && specks === auto.specks;

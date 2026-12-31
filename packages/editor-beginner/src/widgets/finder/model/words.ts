@@ -37,7 +37,9 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   ),
   'depth-range': msg('near, far, distance'),
   mask: msg('layer mask, quick mask, hide a part, reveal'),
-  'refine-edge': msg('select and mask, feather, hair, soften edge'),
+  'refine-edge': msg(
+    'select and mask, feather, hair, fur, refine hair, soften edge',
+  ),
   'transform-area': msg('resize selection, turn selection'),
   erase: msg('remove tool, object removal, spot healing, content-aware'),
   'open-eyes': msg('blink, closed eyes, open eyes, group photo'),

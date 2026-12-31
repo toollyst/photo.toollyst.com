@@ -374,6 +374,11 @@ export const editorShell: Messages = {
     '모델이 한글, 영어, 숫자를 읽습니다. 한 번만 받으면 됩니다({size}). 사진은 이 기기를 떠나지 않습니다.',
   'Ready to read the text': '글자를 읽을 준비가 됐습니다',
   'There is no text in the photo': '사진에 글자가 없습니다',
+  'Finding the hair…': '머리카락을 찾는 중…',
+  'A model finds hair, fur and veils along the edge. It downloads once, {size}. The photo stays on this device.':
+    '모델이 가장자리의 머리카락, 털, 베일을 찾습니다. 한 번만 받습니다({size}). 사진은 이 기기를 떠나지 않습니다.',
+  'Ready to find hair': '머리카락을 찾을 준비가 되었습니다',
+  'There is no edge to find hair along': '머리카락을 찾을 가장자리가 없습니다',
   'Finding red eyes…': '적목을 찾는 중…',
   'A model finds the faces the eyes are in. It downloads once, {size}. The photo stays on this device. An eye pressed by hand needs none.':
     '눈이 있는 얼굴을 모델이 찾습니다. 한 번만 받으며 {size}입니다. 사진은 이 기기에만 있습니다. 눈을 직접 누를 때는 필요 없습니다.',

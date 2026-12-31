@@ -125,8 +125,8 @@ export const editorFinder: Messages = {
   'near, far, distance': '가까운 곳, 먼 곳, 거리',
   'layer mask, quick mask, hide a part, reveal':
     '레이어 마스크, 퀵 마스크, 일부 가리기, 드러내기',
-  'select and mask, feather, hair, soften edge':
-    '선택 및 마스크, 페더, 머리카락, 가장자리 부드럽게',
+  'select and mask, feather, hair, fur, refine hair, soften edge':
+    '선택 및 마스크, 페더, 머리카락, 털, 머리카락 다듬기, 가장자리 부드럽게',
   'resize selection, turn selection': '선택 크기, 선택 돌리기',
   'remove tool, object removal, spot healing, content-aware':
     '제거 도구, 물체 지우기, 스팟 복구, 내용 인식',

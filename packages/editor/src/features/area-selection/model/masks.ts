@@ -21,6 +21,7 @@ import {
 import { modelHere, useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
 import { settleDrawn } from './by-hand';
+import { comes, setComing } from './coming';
 import { edgeForWhole, isEdgeLive, useEdgeHand, wholeDrawn } from './edging';
 import { madeOf, modelsHere } from './made-of';
 import { aimedPhoto } from './mask-hold';
@@ -326,28 +327,11 @@ function leave(watch: Watch) {
   renderEngine.selections.leaveOutline(maskKey(watch.photoId, watch.of));
 }
 
-/** Photos whose selection is being drawn as it was before a crop, to go with it: its mask comes of that. */
-const coming = new Set<string>();
-const comes = (photoId: string) => coming.has(photoId);
-
-const waiting = new Map<string, (() => void)[]>();
-/** Resolves once what a photo has selected is kept, where what it was found in changed before it was: what is done with it is done with that. */
-export const selectionKept = (photoId: string): Promise<void> =>
-  comes(photoId)
-    ? new Promise((go) => {
-        waiting.set(photoId, [...(waiting.get(photoId) ?? []), go]);
-      })
-    : Promise.resolve();
-
 /** The mask of a photo's selection waits for what is kept of it, until told it is there. */
 export function waitForKept(photoId: string, waits: boolean) {
-  if (waits) coming.add(photoId);
-  else if (coming.delete(photoId)) {
-    for (const go of waiting.get(photoId) ?? []) go();
-    waiting.delete(photoId);
-    const watch = watches.get(maskKey(photoId, 'photo'));
-    if (watch) look(watch);
-  }
+  if (!setComing(photoId, waits)) return;
+  const watch = watches.get(maskKey(photoId, 'photo'));
+  if (watch) look(watch);
 }
 
 /**

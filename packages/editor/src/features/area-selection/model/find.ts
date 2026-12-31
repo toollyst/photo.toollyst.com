@@ -61,7 +61,7 @@ export type Finding = {
     | 'finding'
     /** A model could not do it here. */
     | 'failed';
-  /** Of many things found, how many have their edges. */
+  /** Of many things found, how many have their edges; of hair, how many percent are looked at. */
   count?: { done: number; all: number };
 };
 
@@ -466,7 +466,11 @@ export async function withThing(
 export async function findFlow<R, Made>(
   photoId: string,
   thing: Thing,
-  flow: (photo: Photo) => Promise<Flow<R>>,
+  flow: (
+    photo: Photo,
+    /** Says how much of it is done, of how much. */
+    tell: (done: number, all: number) => void,
+  ) => Promise<Flow<R>>,
   commit: (flow: Flow<R>) => Made,
 ): Promise<Made | null> {
   const now = begin(photoId, thing, () => {
@@ -479,7 +483,9 @@ export async function findFlow<R, Made>(
       if (!(await turn(now, of))) return null;
       say(now, 'finding');
       const photo = photoOf(photoId);
-      const made = photo && (await runs(flow(photo), of));
+      const tell = (done: number, all: number) =>
+        say(now, 'finding', { done, all });
+      const made = photo && (await runs(flow(photo, tell), of));
       const latest = photoOf(photoId);
       if (!now.live || !made || !latest) return null;
       if (!isFlowProblem(made) && made.still?.(latest) === false) continue;

@@ -32,6 +32,8 @@ export {
 export { type AreaOutput, maskGoesOn, sendSelection } from './lib/out';
 export {
   clearRefined,
+  dropEdgeHair,
+  findEdgeHair,
   isAutoAlready,
   refineByItself,
   refineEdge,
@@ -43,6 +45,7 @@ export {
   pushSelection,
   retakePicked,
 } from './model/by-hand';
+export { selectionKept } from './model/coming';
 export {
   addFocused,
   type BlurDepth,
@@ -125,7 +128,6 @@ export {
   drawWithViews,
   type HeldMask,
   type MaskOf,
-  selectionKept,
   type Undrawn,
   useSelectionMask,
   useUndrawnOf,

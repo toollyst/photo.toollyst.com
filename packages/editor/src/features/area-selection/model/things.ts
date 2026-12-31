@@ -37,7 +37,9 @@ export type Thing =
   /** The marks on the skin of faces. */
   | 'blemishes'
   /** The text in the photo. */
-  | 'words';
+  | 'words'
+  /** The hair along the edge of what is selected already. */
+  | 'hair';
 
 type Words = {
   /** While a model looks. */
@@ -198,6 +200,14 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to read the text'),
     none: msg('There is no text in the photo'),
   },
+  hair: {
+    finding: msg('Finding the hair…'),
+    model: msg(
+      'A model finds hair, fur and veils along the edge. It downloads once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find hair'),
+    none: msg('There is no edge to find hair along'),
+  },
 };
 
 /** People are there, but not the part of them asked for. */
@@ -218,6 +228,7 @@ const KIND: Record<
     | 'open-eyes'
     | 'blemishes'
     | 'words'
+    | 'hair'
   >,
   AreaShape['kind']
 > = {
@@ -252,6 +263,7 @@ const ITEMS = {
   'open-eyes': ['faces', 'identity'],
   blemishes: ['faces'],
   words: ['words'],
+  hair: ['hair'],
 } as Partial<Record<Thing, readonly string[]>>;
 
 /** The items of the models that find it; none for a color. */

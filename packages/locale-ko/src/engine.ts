@@ -3251,6 +3251,8 @@ export const engine: Messages = {
     '색은 배경의 평균 색과 퍼진 정도를 줍니다. 빛은 그 자리의 빛으로 비춥니다. 어둡거나 붉은 것은 그대로 어둡고 붉습니다.',
   'Things by name': '이름으로 물건 찾기',
   'Select things by what they are called': '이름으로 물건을 골라 선택',
+  'Hair and fur': '머리카락과 털',
+  'Find the hair along a selection’s edge': '선택 가장자리의 머리카락 찾기',
   'Loading the model that knows names…': '이름을 아는 모델 불러오는 중…',
   'Couldn’t load the model that knows names. Check your connection and try again.':
     '이름을 아는 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',

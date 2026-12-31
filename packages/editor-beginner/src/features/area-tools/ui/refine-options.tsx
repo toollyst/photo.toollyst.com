@@ -1,9 +1,12 @@
 'use client';
 
+import { hairNow } from '@photo/doc';
 import {
   type AreaOutput,
   clearRefined,
   cn,
+  dropEdgeHair,
+  findEdgeHair,
   heldTool,
   isAutoAlready,
   maskGoesOn,
@@ -15,6 +18,7 @@ import {
   sendSelection,
   useAimedAt,
   useEdgeHand,
+  useFinding,
   useKeepEdge,
   useKeyLabels,
   useMaskHeld,
@@ -58,8 +62,9 @@ import {
   usePxBrush,
 } from '../../../shared/model/tools/px-brush';
 import { pressName } from '../../../shared/model/value-press';
-import { BarTile } from '../../../shared/ui/glass';
+import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { ThingCard } from '../../../shared/ui/thing-card';
 import { edgeOf, holdEdge } from '../model/edge-values';
 import { cleansFringe } from '../model/mask-tool';
 import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';
@@ -370,6 +375,45 @@ function SendButtons({ photo }: { photo: Photo }) {
   );
 }
 
+const HAIR = ['hair'] as const;
+
+/** Hair, fur and veils along the edge, found by a model; pressed again, the edge as it was. */
+function HairRow({ photoId }: { photoId: string }) {
+  const t = useT();
+  const area = useAimedAt(photoId)?.area;
+  const found = !!area && hairNow(area) !== null;
+  const finding = useFinding(
+    ({ now }) =>
+      now?.photoId === photoId &&
+      now.thing === 'hair' &&
+      now.stage === 'finding',
+  );
+  return (
+    <div className="grid grid-cols-1 gap-1.5 pt-2">
+      <div className="flex items-center gap-2">
+        <BarChip
+          data-find-hair=""
+          pressed={found}
+          disabled={!area}
+          aria-busy={finding}
+          onClick={() =>
+            found ? dropEdgeHair(photoId) : void findEdgeHair(photoId)
+          }
+          className="flex-1 border"
+        >
+          {t('Find hair and fur')}
+        </BarChip>
+        <HelpTip label={t('Finding hair')}>
+          {t(
+            'A model tells the strands of hair, fur and veils along the edge from what is behind them. Where they reach farther, rub with Find the edge again; where it took too much, with Put the first edge back.',
+          )}
+        </HelpTip>
+      </div>
+      <ThingCard photoId={photoId} things={HAIR} />
+    </div>
+  );
+}
+
 /** Keeps the edge at hand, with views of all of it, while it is refined. */
 function KeepEdge({ photoId }: { photoId: string }) {
   useKeepEdge(photoId, true);
@@ -410,6 +454,7 @@ export function RefineOptions({ photoId }: { photoId: string }) {
           )}
         </HelpTip>
       </div>
+      <HairRow photoId={photoId} />
       {area || masked ? null : (
         <div className="pt-2">
           <SelectFirst photoId={photoId} />

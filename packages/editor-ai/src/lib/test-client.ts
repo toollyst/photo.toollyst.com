@@ -10,6 +10,7 @@ import {
   areaBytes,
   momentApart,
   momentColors,
+  selectionKept,
   usePhotoStore,
   usePlayer,
 } from '@photo/editor';
@@ -195,6 +196,8 @@ export function installTestClient() {
       const store = usePhotoStore.getState();
       const id = photoId ?? store.activeId ?? '';
       await store.computePhoto(id);
+      // As a tool does: what was found before a crop goes with it.
+      await selectionKept(id);
       const photo = usePhotoStore.getState().photos[id];
       return photo?.area ? areaBytes(id, photo) : null;
     },

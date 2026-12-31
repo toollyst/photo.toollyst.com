@@ -18,6 +18,7 @@ import type { Page } from '@playwright/test';
  *   middle what of the whole is near the part;
  * - a thing by its name is of its color: of all that is joined in one color,
  *   those of the colors (red, green, blue) the words say; a "thing" is any;
+ * - hair is what is more red than green, where it is asked about;
  * - what is erased is filled with the mean of what is round it.
  *
  * The graphs must be given what the real ones take: their weights
@@ -35,7 +36,8 @@ export type FoundModel =
   | 'decoder'
   | 'erase'
   | 'look'
-  | 'words';
+  | 'words'
+  | 'hair';
 
 const runtime = (
   hold: Partial<Record<FoundModel, number>>,
@@ -229,7 +231,23 @@ const words = ({ input_ids, attention_mask }) => {
   const data = Float32Array.from([...COLORS.map((color) => (any || said.includes(color) ? 1 : 0)), 0]);
   return { text_embeds: { data, dims: [1, 4] } };
 };
+// How much more red than green it is: brown hair on a green ground.
+const hair = ({ pixel_values }) => {
+  const [, channels, h, w] = pixel_values.dims;
+  if (channels !== 4 || h % 32 || w % 32) throw new Error('not in 32s');
+  const { data: seen } = pixel_values;
+  const data = new Float32Array(w * h);
+  for (let i = 0; i < data.length; i++) {
+    const asked = seen[3 * w * h + i];
+    if (![0, 0.5, 1].includes(asked)) throw new Error('not a trimap');
+    const redder = ((seen[i] - seen[w * h + i]) * 255) / 2;
+    // Off where it isn't asked: whoever asks holds it to what is sure.
+    data[i] = asked === 0.5 ? Math.min(1, Math.max(0, (redder + 55) / 90)) : 0.5;
+  }
+  return { alphas: { data, dims: [1, 1, h, w] } };
+};
 const MODELS = {
+  'vitmatte-small-d646-f32-1': { name: 'hair', inputNames: ['pixel_values'], outputNames: ['alphas'], answer: hair },
   'lama-512-f32-1': { name: 'erase', inputNames: ['image', 'mask'], outputNames: ['output'], answer: erase },
   'birefnet-lite-1024-f16-1': { name: 'subject', inputNames: ['input'], outputNames: ['mask'], answer: subject },
   'u2netp-320-1': { name: 'subject', inputNames: ['input'], outputNames: ['mask'], answer: subject },
@@ -311,6 +329,7 @@ export async function standInFoundModels(
     erase: 0,
     look: 0,
     words: 0,
+    hair: 0,
   });
   const runs: Record<FoundModel, number> = none();
   const ended: Record<FoundModel, number> = none();

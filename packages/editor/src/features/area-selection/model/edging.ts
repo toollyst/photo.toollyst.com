@@ -1,8 +1,10 @@
 import {
   askNoise,
   beforeEdge,
+  edgeGround,
   edgeKept,
   edgePicture,
+  hairNow,
   type PhotoDocument,
 } from '@photo/doc';
 import {
@@ -36,6 +38,7 @@ import { create } from 'zustand';
 
 import {
   areaAnswer,
+  areaBytes,
   areaEdge,
   layerFrame,
   type Photo,
@@ -44,6 +47,7 @@ import {
 } from '../../../entities/photo';
 import { useModelsHere } from '../../../shared/models';
 import { useTools } from '../../../shared/tools';
+import { comes, selectionKept } from './coming';
 import { madeOf, modelsHere } from './made-of';
 import { aimedAt, useMaskHold } from './mask-hold';
 import { shownFrameOf } from './shown-picture';
@@ -114,7 +118,7 @@ function since(all: readonly EdgeStroke[], laid: readonly EdgeStroke[]) {
 type Document = Pick<PhotoDocument, 'steps' | 'groups' | 'area'>;
 
 /** What an edge is refined on: the selection before it, whichever way round. */
-const firstOf = (area: Area): Area => ({ ...beforeEdge(area), invert: false });
+const firstOf = (area: Area): Area => ({ ...edgeGround(area), invert: false });
 
 /** What an edge is refined on, by name: another, and it is kept anew. */
 function firstName(photo: Document, area: Area, frame: Size) {
@@ -148,6 +152,8 @@ class EdgeHold {
   private cloth: (AtHand | null)[] = [];
   /** The picture whose noise is known there, or on its way. */
   private noisy: string | null = null;
+  /** The edge whose mask before its hair was found is there, or on its way. */
+  private bare: string | null = null;
   /** What is worked out ahead of a hand, until one is there. */
   private ahead: AbortController | null = null;
   /** The hand stood still last, so what it does next is to show soonest. */
@@ -196,6 +202,7 @@ class EdgeHold {
     this.seen = [];
     this.cloth = [];
     this.noisy = null;
+    this.bare = null;
     this.tell();
   }
 
@@ -242,6 +249,29 @@ class EdgeHold {
     );
   }
 
+  /** Has what it was before its hair was found there too, for a look back at it. */
+  private looksBack(photo: Photo) {
+    const { edge } = this;
+    const { area } = photo;
+    if (!edge || !area || !this.viewers || !hairNow(area)) return;
+    const of = `${edge.id} ${this.first}`;
+    if (of === this.bare) return;
+    this.bare = of;
+    const first: Area = { ...beforeEdge(area), invert: false };
+    areaBytes(this.photoId, { ...photo, area: first }, { of: 'bare' }).then(
+      (mask) => {
+        const { edge: now } = this;
+        if (this.closed || this.bare !== of || !now) return;
+        this.edge = renderEngine.selections.edgeBare(now, mask);
+        this.tell();
+      },
+      (error: unknown) => {
+        console.warn(error);
+        if (this.bare === of) this.bare = null;
+      },
+    );
+  }
+
   /** Keeps what is refined now, unless it is kept, or its photo still changes; once it is there. */
   look(): Promise<void> {
     if (this.asking) return this.asking.then(() => this.look());
@@ -249,11 +279,18 @@ class EdgeHold {
     const photo = aimedAt(this.photoId);
     const area = photo?.area;
     if (this.closed || !photo || !area) return Promise.resolve();
+    // Drawn as it was before a crop, to go with it: found on that, not anew.
+    if (comes(this.photoId)) {
+      return selectionKept(this.photoId).then(() => this.look());
+    }
     const frame = layerFrame(photo);
     const first = firstName(photo, area, frame);
     const moves = computing[this.photoId] || useTools.getState().following;
     if (this.edge && first === this.first) {
-      if (!moves) this.hears(photo);
+      if (!moves) {
+        this.hears(photo);
+        this.looksBack(photo);
+      }
       return Promise.resolve();
     }
     if (!isAreaAlone(area) && moves) return Promise.resolve();
@@ -589,7 +626,11 @@ export function liveEdge(
     photoId: photo.id,
     area,
     size,
-    shown: { kind: 'look', look },
+    shown: {
+      kind: 'look',
+      look,
+      ...(before && hairNow(area) ? { bare: true as const } : {}),
+    },
   };
 }
 

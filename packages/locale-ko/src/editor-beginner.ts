@@ -689,6 +689,10 @@ export const editorBeginner: Messages = {
   'Paint {{object}}': '칠하기',
   'Find the edge again': '다시 찾기',
   'Put the first edge back': '되돌리기',
+  'Find hair and fur': '머리카락과 털 찾기',
+  'Finding hair': '머리카락 찾기',
+  'A model tells the strands of hair, fur and veils along the edge from what is behind them. Where they reach farther, rub with Find the edge again; where it took too much, with Put the first edge back.':
+    '모델이 가장자리의 머리카락, 털, 베일을 뒤의 배경에서 올마다 가려냅니다. 더 멀리 뻗은 곳은 "다시 찾기"로, 너무 많이 가져온 곳은 "되돌리기"로 문지르세요.',
   'Finding the edge under strokes: {found} of {count}':
     '칠한 자리에서 가장자리 찾는 중: {count}개 중 {found}개',
   'Refining by itself': '자동으로 다듬기',
@@ -2661,6 +2665,7 @@ export const editorBeginner: Messages = {
   'Find it in the photo and select it': '사진에서 찾아 고르기',
   'text search, find by words, detect':
     '이름으로 찾기, 말로 고르기, 검색, 감지',
+  'Finding the hair… {done}%': '머리카락을 찾는 중… {done}%',
   'Finding their edges… {done} of {all}':
     '가장자리 찾는 중… {all}개 중 {done}개',
 };
