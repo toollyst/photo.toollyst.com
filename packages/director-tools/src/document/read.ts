@@ -194,6 +194,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'select-sky': 'select_area',
   'select-people': 'select_area',
   'select-object': 'select_area',
+  'select-named': 'select_area',
   'depth-range': 'select_area',
   'select-focus': 'select_area',
   'select-color': 'select_area',

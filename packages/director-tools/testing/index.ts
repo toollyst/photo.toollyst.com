@@ -253,7 +253,7 @@ const MOST = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
 /**
  * What a picture says of a place on it: the thing at any point is a box
  * half its size, and one most of it as a whole; two people, left and right;
- * one color.
+ * one color; and by name two cups, the surer the right one.
  */
 export function seenIn(ask: AreaAsk): AreaAnswer {
   const cell = [new Uint8ClampedArray(1)];
@@ -290,6 +290,16 @@ export function seenIn(ask: AreaAsk): AreaAnswer {
       };
     case 'color':
       return { kind: 'color', color: '#102030' };
+    case 'named':
+      return {
+        kind: 'named',
+        things: /cup|컵/.test(ask.words)
+          ? [
+              { box: { x: 0.6, y: 0.5, width: 0.1, height: 0.2 }, sure: 0.812 },
+              { box: { x: 0.2, y: 0.5, width: 0.1, height: 0.2 }, sure: 0.4 },
+            ]
+          : [],
+      };
     default:
       throw new Error(`Nothing here says its ${ask.kind}.`);
   }

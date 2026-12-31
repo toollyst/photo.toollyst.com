@@ -528,6 +528,16 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'select things by what they are called, all of them or some',
+    tool: 'select_area',
+    names: ['"named"', 'words', 'which'],
+  },
+  {
+    what: 'find where the things called so are',
+    tool: 'find_things',
+    names: ['words'],
+  },
+  {
     what: 'Photoshop’s Anti-alias, off: an ellipse’s or a lasso’s edge all in or all out',
     tool: 'select_area',
     names: ['antialias'],

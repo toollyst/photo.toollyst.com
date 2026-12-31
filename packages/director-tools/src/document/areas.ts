@@ -7,6 +7,7 @@
 
 import {
   type JsonObject,
+  jsonResult,
   type Tool,
   type ToolContext,
   tool,
@@ -66,6 +67,7 @@ import {
   selectArea,
   setOnlyBelow,
   strokeSelectionFlow,
+  thingsCalled,
   transformSelection,
   USUAL_MARGIN,
 } from '@photo/doc';
@@ -83,6 +85,8 @@ import {
   getLayerSpec,
   isOver,
   MAX_SKEW,
+  type NamedBox,
+  type NamedThing,
   normalizeAreaShape,
   OBJECT_TAKES,
   type ObjectTake,
@@ -184,6 +188,9 @@ function shapeOf(input: {
   strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
   channel: (typeof AREA_CHANNELS)[number] | null;
   people: { person: number | null; parts: PersonPart[] | null } | null;
+  words?: string | null;
+  /** Those called so, found already. */
+  things?: NamedBox[];
   take?: ObjectTake | null;
   antialias?: boolean | null;
 }): AreaShape {
@@ -262,6 +269,13 @@ function shapeOf(input: {
       if (!shape) throw new Error('That box or those strokes hold nothing.');
       return shape;
     }
+    case 'named':
+      return {
+        kind: 'named',
+        words: input.words ?? '',
+        boxes: input.things ?? [],
+        ...from,
+      };
     case 'depth': {
       const [near, far] = input.xy ?? [0, 50];
       return {
@@ -463,6 +477,7 @@ const notErased = ({ problem }: FlowProblem): string =>
 /** Whether a shape keeps something of what is found, so the picture is asked before it is selected (`pickFlow`). */
 const isAsked = (shape: AreaShape): boolean =>
   shape.kind === 'color' ||
+  shape.kind === 'named' ||
   (shape.kind === 'object' && (!!shape.at || isOver(shape))) ||
   (shape.kind === 'people' && shape.person !== null);
 
@@ -507,6 +522,54 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
     );
   };
 
+  /** What is called so in the photo, from left to right, once its models are here. */
+  const called = async (
+    context: ToolContext,
+    photoId: string | null,
+    words: string,
+    layerId?: string | null,
+  ): Promise<NamedThing[]> => {
+    await haveModels(deps, context, ['names'], 'Nothing was looked for');
+    const { photo } = photoOf(deps, context, photoId);
+    return thingsCalled(
+      photo.document,
+      { words, ...(layerId ? { from: layerId } : {}) },
+      deps.ports(context, photo.id),
+    );
+  };
+
+  /** The things to select, those that aren't asked for left out. */
+  const thingsOf = async (
+    context: ToolContext,
+    photoId: string | null,
+    {
+      words,
+      which,
+      layerId,
+    }: {
+      words?: string | null;
+      which?: number[] | null;
+      layerId: string | null;
+    },
+  ): Promise<NamedBox[]> => {
+    if (!words?.trim()) throw new Error('A named selection needs words.');
+    const things = await called(context, photoId, words, layerId);
+    if (!things.length) {
+      throw new Error(
+        `Nothing called ${words} was found: the selection is as it was.`,
+      );
+    }
+    const missing = which?.find((each) => each > things.length);
+    if (missing) {
+      throw new Error(
+        `There is no thing ${missing}: ${things.length} found. find_things numbers them.`,
+      );
+    }
+    return things.map(({ box }, i) =>
+      !which?.length || which.includes(i + 1) ? box : { ...box, off: true },
+    );
+  };
+
   const nothing = (): never => {
     throw new Error(NOTHING);
   };
@@ -534,6 +597,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'sky',
               'people',
               'object',
+              'named',
               'depth',
               'color',
               'range',
@@ -545,7 +609,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'all',
             ])
             .describe(
-              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (at a point or in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges, up to 7 brush widths off a stroke. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'magnetic: the Magnetic Lasso, along edges near the points. linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (at a point or in a box xy, or brushed), named (every thing called `words`), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges, up to 7 brush widths off a stroke. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -574,7 +638,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'layer: whose shape. magnetic, subject, sky, people, object, depth, color, range, focus, quick: look at it alone.',
+              'layer: whose shape. magnetic, subject, sky, people, object, named, depth, color, range, focus, quick: look at it alone.',
             ),
           range: z
             .enum(RANGE_PRESETS)
@@ -618,6 +682,17 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             .describe(
               'object at a point: part (a shirt), middle, or whole (who wears it); null for the likeliest.',
             ),
+          words: z
+            .string()
+            .min(1)
+            .nullable()
+            .optional()
+            .describe('named: what they are called, "red umbrella", "의자".'),
+          which: z
+            .array(z.number().int().min(1))
+            .nullable()
+            .optional()
+            .describe('named: these only, as find_things numbers them.'),
           antialias: z
             .boolean()
             .nullable()
@@ -677,7 +752,11 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           );
           return edit(context, photo.id, ready.make);
         }
-        const asked = shapeOf(input);
+        const asked = shapeOf(
+          input.kind === 'named'
+            ? { ...input, things: await thingsOf(context, photoId, input) }
+            : input,
+        );
         if (mask) {
           const { photo } = photoOf(deps, context, photoId);
           const { document } = photo;
@@ -744,7 +823,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           return edit(context, photo.id, ready.make);
         }
         return edit(context, photoId, (photo): Edit<unknown> | null => {
-          const shape = shapeOf(input);
+          const shape = asked;
           if (!mask) {
             const strokes = brushedBy(shape, how);
             return strokes
@@ -760,6 +839,39 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             );
           }
           return made;
+        });
+      },
+    }),
+    tool({
+      name: 'find_things',
+      title: 'Find things by name',
+      description:
+        'Where the things called `words` (Korean or English) are, found by a model on the device: a number for each (1 the leftmost; select_area named takes them), its box (0–1 of the photo) and how sure it is. Changes nothing. The photo is looked at once, several seconds; other words after that are quick.',
+      scope: 'read',
+      readOnly: true,
+      input: z
+        .object({
+          photoId: PhotoId,
+          words: z.string().min(1).describe('"cup", "빨간 우산".'),
+        })
+        .describe('What to look for.'),
+      run: async ({ photoId, words }, context) => {
+        const things = await called(context, photoId, words);
+        const told = (value: number) => Math.round(value * 1000) / 1000;
+        return jsonResult({
+          things: things.map(({ box, sure }, i) => ({
+            thing: i + 1,
+            box: {
+              x: told(box.x),
+              y: told(box.y),
+              width: told(box.width),
+              height: told(box.height),
+            },
+            sure: Math.round(sure * 100) / 100,
+          })),
+          ...(things.length
+            ? {}
+            : { note: `Nothing called ${words} was found.` }),
         });
       },
     }),

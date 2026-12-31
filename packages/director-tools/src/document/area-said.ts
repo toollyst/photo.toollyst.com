@@ -11,6 +11,11 @@ export function foundBy(shape: AreaShape): string {
   switch (shape.kind) {
     case 'object':
       return shape.at ? ` (${shape.take ?? 'part'})${at(shape.at)}` : '';
+    case 'named': {
+      const { words, boxes } = shape;
+      const on = boxes.filter(({ off }) => !off).length;
+      return ` “${words}” (${on} of ${boxes.length})`;
+    }
     case 'people': {
       const parts = shape.parts.includes('person')
         ? ''

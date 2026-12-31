@@ -38,6 +38,7 @@ async function setUp({ onDevice = true } = {}) {
     item('objects', 155_610_424, onDevice),
     item('people', 16_371_837, onDevice),
     item('faces', 3_758_596, onDevice),
+    item('names', 175_538_293, onDevice),
   ];
   const agent = await connectAgent(window, 'auto');
   const shape = (at: MemoryWindow = window) =>
@@ -121,6 +122,67 @@ describe('selecting what is found at a place', () => {
       xy: [0.5, 0.5],
       mask: stepId,
     });
+  });
+
+  test('finds things by their name, from left to right, and selects all of them or those chosen', async () => {
+    const { window, call, shape } = await setUp();
+    const { data } = await call('find_things', {
+      photoId: null,
+      words: '컵',
+    });
+    expect(data).toEqual({
+      things: [
+        {
+          thing: 1,
+          box: { x: 0.2, y: 0.5, width: 0.1, height: 0.2 },
+          sure: 0.4,
+        },
+        {
+          thing: 2,
+          box: { x: 0.6, y: 0.5, width: 0.1, height: 0.2 },
+          sure: 0.81,
+        },
+      ],
+    });
+    expect(shape()).toBeUndefined();
+    const all = await call('select_area', {
+      ...SELECT,
+      kind: 'named',
+      words: 'cup',
+    });
+    expect(all.data.area.shapes).toBe('named “cup” (2 of 2)');
+    const one = await call('select_area', {
+      ...SELECT,
+      kind: 'named',
+      words: 'cup',
+      which: [2],
+    });
+    expect(one.data.area.shapes).toBe('named “cup” (1 of 2)');
+    expect(shape()).toMatchObject({
+      kind: 'named',
+      words: 'cup',
+      boxes: [{ x: 0.2, off: true }, { x: 0.6 }],
+      upTo: 'photo',
+    });
+    expect(window.committed.get('beach.jpg')?.area?.parts).toHaveLength(1);
+  });
+
+  test('says so when nothing is called that, or there are fewer', async () => {
+    const { call, shape } = await setUp();
+    const none = await call('find_things', { photoId: null, words: 'zebra' });
+    expect(none.data).toEqual({
+      things: [],
+      note: 'Nothing called zebra was found.',
+    });
+    const named = { ...SELECT, kind: 'named' };
+    await expect(
+      call('select_area', { ...named, words: 'zebra' }),
+    ).rejects.toThrow('Nothing called zebra was found');
+    await expect(
+      call('select_area', { ...named, words: 'cup', which: [3] }),
+    ).rejects.toThrow('There is no thing 3: 2 found');
+    await expect(call('select_area', named)).rejects.toThrow('needs words');
+    expect(shape()).toBeUndefined();
   });
 
   test('says the values of what is selected', async () => {
