@@ -1252,6 +1252,25 @@ export {
 } from './mask/only-below';
 export { partInFront } from './mask/part-in-front';
 export {
+  clipSpan,
+  easeKeys,
+  type KeyRef,
+  keyAt,
+  keyMoments,
+  moveClips,
+  moveKeys,
+  removeKeys,
+  trimClip,
+} from './motion/clips';
+export {
+  animateLayers,
+  ENTRIES,
+  type Entry,
+  type Moves,
+  STAYS,
+  type Stay,
+} from './motion/moves';
+export {
   type PieceState,
   type PlayPiece,
   pieceAt,
