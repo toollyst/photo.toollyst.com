@@ -8,16 +8,15 @@ import {
   RADIAL_FILL_KEYS,
   STYLE_PROPS,
 } from '@photo/engine';
-
-import { maskStepOf } from './clip';
 import type {
   DocumentLibrary,
   NamedStyle,
   PhotoDocument,
   Step,
-} from './document';
-import type { Edit } from './edit';
-import { isStepLocked } from './read';
+} from '../document';
+import type { Edit } from '../edit';
+import { maskStepOf } from '../mask/clip';
+import { isStepLocked } from '../read';
 
 /*
  * Illustrator's graphic styles: a look kept by name (fills and strokes,

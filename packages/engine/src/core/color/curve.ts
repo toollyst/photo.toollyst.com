@@ -1,5 +1,5 @@
-import { clamp } from './geometry';
-import type { Curve, CurveChannel } from './types';
+import { clamp } from '../place/geometry';
+import type { Curve, CurveChannel } from '../types';
 
 export const CURVE_CHANNELS: readonly CurveChannel[] = [
   'rgb',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { straightenWarp } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { straightenWarp } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const quad = (...points: number[]) => ({ erase: false, size: 1, points });
 

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -14,7 +14,7 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's Actions and Batch as an agent uses them (actions): edits

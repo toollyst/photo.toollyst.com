@@ -1,7 +1,7 @@
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { TURN_TOOL } from '../photo/photo-side';
 import { setCanvasStep } from './crop';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { TURN_TOOL } from './photo-side';
 import { type TurnBy, turnedBy, turnOf } from './turn';
 
 /** What undo calls each. */

@@ -1,5 +1,5 @@
-import type { ColorSamples, PhotoDocument } from './document';
-import type { Edit } from './edit';
+import type { ColorSamples, PhotoDocument } from '../document';
+import type { Edit } from '../edit';
 import { withLayout } from './guides';
 
 /*

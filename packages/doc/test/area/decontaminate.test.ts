@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { decontaminateColors, editStepProps } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { decontaminateColors, editStepProps } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 describe('decontaminate colors', () => {
   const made = layered(EMPTY, 'layer:fill', { values: { color: '#ff0000' } });

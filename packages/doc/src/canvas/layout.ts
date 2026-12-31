@@ -22,15 +22,20 @@ import {
   wrappedTextFit,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox } from './align';
+import type { PhotoDocument, Step } from '../document';
+import { placedBox } from '../layers/align';
+import { boardMove } from '../layers/board-move';
+import { turnedBounds } from '../layers/transform';
+import {
+  BOARD_TOOL,
+  groupChain,
+  isStepOn,
+  ownStepOf,
+  zoneSpans,
+} from '../read';
+import { stepLayers } from '../step-layers';
+import { withWraps } from '../text/text-wrap';
 import { artboardAt } from './artboards';
-import { boardMove } from './board-move';
-import type { PhotoDocument, Step } from './document';
-import { BOARD_TOOL, groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
-import { stepLayers } from './step-layers';
-import { withWraps } from './text-wrap';
-import { turnedBounds } from './transform';
 
 /** Width over height of an open photo's picture, by id; 0 when unknown. */
 export type PictureAspect = (photoId: string) => number;

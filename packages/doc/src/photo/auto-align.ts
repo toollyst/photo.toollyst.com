@@ -7,15 +7,15 @@ import {
   SQUARE_CORNERS,
 } from '@photo/engine';
 
-import { maskValues } from './area';
+import { maskValues } from '../area/area';
+import { sliceRender } from '../canvas/slice-files';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { aloneJobs } from '../jobs';
+import { BOARD_TOOL, isStepOn, zoneSpans } from '../read';
 import { distortStep, isBendable, pictureBox } from './distort';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { aloneJobs } from './jobs';
-import { BOARD_TOOL, isStepOn, zoneSpans } from './read';
-import { sliceRender } from './slice-files';
 
 /*
  * Photoshop's Edit › Auto-Align Layers and Auto-Blend Layers. Align: layers

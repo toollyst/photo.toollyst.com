@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fillOf } from '../../src/core/paint-geometry';
+import { fillOf } from '../../src/core/paint/paint-geometry';
 import {
   fillHandles,
   fillHandleValues,

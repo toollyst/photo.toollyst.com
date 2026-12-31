@@ -29,8 +29,8 @@ import {
   withPart,
   withRow,
   withStroke,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * The ends of a mask's values, and every kind of layer there is: nothing a

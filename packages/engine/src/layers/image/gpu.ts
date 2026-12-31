@@ -1,10 +1,10 @@
-import { applyAffine } from '../../core/affine';
-import { placementBox } from '../../core/geometry';
-import { isDistorted } from '../../core/placement';
+import { applyAffine } from '../../core/place/affine';
+import { placementBox } from '../../core/place/geometry';
+import { isDistorted } from '../../core/place/placement';
 import type { Placement, Size } from '../../core/types';
 import { type Coverage, CoverCanvas } from '../../render/drawing';
 import { compositePictures } from '../../render/gpu/composite';
-import { clearPicture } from '../../render/gpu/drawing';
+import { clearPicture } from '../../render/gpu/paint/drawing';
 import {
   closePicture,
   type Picture,

@@ -20,8 +20,8 @@ import {
   transformSteps,
   updateStepValues,
   warpStep,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * Photoshop's linked masks: a mask drawn over the whole picture goes with

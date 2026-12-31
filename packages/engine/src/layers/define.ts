@@ -1,5 +1,5 @@
-import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/blend-modes';
-import type { Homography } from '../core/placement';
+import { BLEND_MODES, CANVAS_BLEND_MODES } from '../core/color/blend-modes';
+import type { Homography } from '../core/place/placement';
 import type {
   Artboard,
   OutputSettings,
@@ -7,7 +7,7 @@ import type {
   Placement,
   Size,
 } from '../core/types';
-import type { Asker } from '../render/answering';
+import type { Asker } from '../render/models/answering';
 import type { PixelBox } from '../retouch/pixels';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
@@ -419,8 +419,8 @@ export type RenderContext = {
   scale: number;
   /**
    * Set when the input is only a part of the picture at full size (what is
-   * on the screen at 100 % and over, `render/part.ts`), for the kinds
-   * `render/part-rules.ts` says may be drawn so: where it lies. `overall`
+   * on the screen at 100 % and over, `render/screen/part.ts`), for the kinds
+   * `render/screen/part-rules.ts` says may be drawn so: where it lies. `overall`
    * is a smaller copy of the whole input, for what is judged over all of
    * it; `from` the whole input itself, for the first layer drawn so.
    * `once`: it isn't drawn again as a value is dragged, so nothing worked
@@ -433,7 +433,7 @@ export type RenderContext = {
   };
   /** The open photo it is drawn for, when it is, for a layer whose work goes on past one drawing. */
   desk?: Desk;
-  /** Who a layer that asks a model something of its input asks for (`render/answering.ts`): what the photo has of it already is found, and what it uses kept. */
+  /** Who a layer that asks a model something of its input asks for (`render/models/answering.ts`): what the photo has of it already is found, and what it uses kept. */
   asker?: Asker;
   /**
    * The photo's own picture, under what crops and turns it, when that is
@@ -490,7 +490,7 @@ export type LayerScene = {
 /**
  * The open photo a layer is drawn for, for one whose work goes on past one
  * drawing: a model's tiles that take minutes, the edges of the picture at
- * full size under a drag of its smaller copy (`render/desk.ts`).
+ * full size under a drag of its smaller copy (`render/models/desk.ts`).
  */
 export type Desk = {
   /** Which photo: the same object for all its drawings. */

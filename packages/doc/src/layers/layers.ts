@@ -4,12 +4,11 @@ import {
   layerKindOf,
   type Size,
 } from '@photo/engine';
-
-import { BITMAP_TOOL } from './bake';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addBoard, insertStep } from './edits';
-import { BOARD_TOOL, groupSpan, insertionIndex, selectedBoard } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addBoard, insertStep } from '../edits';
+import { BOARD_TOOL, groupSpan, insertionIndex, selectedBoard } from '../read';
+import { BITMAP_TOOL } from '../retouch/bake';
 
 /** `Layer 3` for a photo with two layers already. */
 export const nextLayerName = (photo: Pick<PhotoDocument, 'groups'>) =>

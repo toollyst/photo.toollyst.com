@@ -10,22 +10,21 @@ import {
   type Size,
   type Stroke,
 } from '@photo/engine';
-
-import { drawnArea, layersDrawn } from './area-drawn';
-import { boundsOf } from './canvas-turn';
-import type { PhotoDocument, Step } from './document';
-import { isThing } from './draws';
-import { type PictureAspect, placedItem, showsThrough } from './layout';
-import { WHOLE } from './mask-pixels';
+import { boundsOf } from '../canvas/canvas-turn';
+import { type PictureAspect, placedItem, showsThrough } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import { isThing } from '../layers/draws';
+import { turnedBounds, unionOf } from '../layers/transform';
+import { WHOLE } from '../mask/mask-pixels';
 import {
   BOARD_TOOL,
   groupChain,
   groupSteps,
   isStepOn,
   ownStepOf,
-} from './read';
-import { stepLayers } from './step-layers';
-import { turnedBounds, unionOf } from './transform';
+} from '../read';
+import { stepLayers } from '../step-layers';
+import { drawnArea, layersDrawn } from './area-drawn';
 
 /*
  * Where things are, told from the document alone, before anything is drawn:

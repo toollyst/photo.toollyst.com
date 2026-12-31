@@ -5,12 +5,11 @@ import {
   type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { boardOnItsArt, distortStep } from './distort';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { groupIntoBoard } from './edits';
-import { groupSpan, isStepLocked, ownStepOf } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { groupIntoBoard } from '../edits';
+import { boardOnItsArt, distortStep } from '../photo/distort';
+import { groupSpan, isStepLocked, ownStepOf } from '../read';
 
 /*
  * Illustrator's Mockup, and Photoshop's design on a shirt: a layer's art

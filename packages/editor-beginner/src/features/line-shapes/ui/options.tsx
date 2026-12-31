@@ -4,7 +4,7 @@ import { msg, useT } from '@photo/editor';
 import { Switch } from '@photo/ui/components/switch';
 import { useId } from 'react';
 
-import { PaintColors } from '../../../shared/ui/paint-colors';
+import { PaintColors } from '../../../shared/ui/color/paint-colors';
 import { LineWidth, LookChips } from '../../../shared/ui/path-look';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says, Ways } from '../../../shared/ui/ways';

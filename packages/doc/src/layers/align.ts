@@ -7,13 +7,13 @@ import {
   type Size,
 } from '@photo/engine';
 
-import { artboardsOf } from './artboards';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { drawnPlacement, type PictureAspect } from './layout';
+import { artboardsOf } from '../canvas/artboards';
+import { drawnPlacement, type PictureAspect } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL, groupChain, keepIndex, ownStepOf, stepOf } from '../read';
+import { stepLayers } from '../step-layers';
 import { isHeld } from './locks';
-import { BOARD_TOOL, groupChain, keepIndex, ownStepOf, stepOf } from './read';
-import { stepLayers } from './step-layers';
 import { moveAll, movedBy } from './transform';
 
 /** Lining items up, as Illustrator's Align does. */

@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -8,7 +8,7 @@ import {
   newCanvas,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's graphic styles: a look kept by name, put on other things,

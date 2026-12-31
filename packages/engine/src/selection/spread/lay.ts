@@ -1,4 +1,4 @@
-import type { Pixels } from '../../core/palette';
+import type { Pixels } from '../../core/color/palette';
 import type { Size } from '../../core/types';
 import type { EdgeView } from '../edge';
 import { seenSize, type Tile } from './cells';

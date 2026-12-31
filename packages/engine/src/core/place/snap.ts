@@ -7,7 +7,7 @@
  * canvas. Pure: the stage's drags and the agent's moves call the same.
  */
 
-import type { Size } from './types';
+import type { Size } from '../types';
 
 /** A guide: a line across the canvas at `at` pixels, upright (`x`) or level (`y`). */
 export type Guide = { axis: 'x' | 'y'; at: number };

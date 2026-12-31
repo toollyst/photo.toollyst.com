@@ -1,10 +1,15 @@
 import type { FloatSamples } from '../codecs/float-tiff';
-import { BOUNDS_ABOVE, BYTE_SHARES, maskBand } from '../core/mask-bounds';
+import { BOUNDS_ABOVE, BYTE_SHARES, maskBand } from '../core/area/mask-bounds';
 import type { Size } from '../core/types';
 import { FILLED } from '../layers/inpaint/parts';
 import type { PixelBox } from '../retouch/pixels';
 import type { Laid } from '../selection/spread/lay';
-import { askerFor, selecting } from './answering';
+import { holdDrawn, holdPicture } from './assets';
+import { reading } from './cache';
+import { writePixelFile } from './files';
+import { drawnBoxOf } from './gpu/bounds';
+import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
+import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import {
   type AreaSources,
   areaAlpha,
@@ -12,21 +17,13 @@ import {
   areaEdge,
   areaMade,
   canvasOf,
-} from './area';
-import { noiseIn } from './area-edge';
-import { GivenRubs } from './area-rub';
-import { holdDrawn, holdPicture } from './assets';
-import { reading } from './cache';
-import { cutToDrawn, grownBox } from './drawn';
-import { writePixelFile } from './files';
-import { drawnBoxOf } from './gpu/bounds';
-import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
-import { closePicture, floatsOf, type Picture } from './gpu/picture';
-import type { KnownAnswers } from './kept-answer';
-import { asRun, pictureOf, tellFailed } from './look';
-import { keepInside } from './mask';
-import { readBands } from './mask-bytes';
-import { madeOf } from './model-answers';
+} from './mask/area';
+import { noiseIn } from './mask/area-edge';
+import { keepInside } from './mask/mask';
+import { readBands } from './mask/mask-bytes';
+import { askerFor, selecting } from './models/answering';
+import type { KnownAnswers } from './models/kept-answer';
+import { madeOf } from './models/model-answers';
 import { noiseSeen } from './noise';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type {
@@ -40,9 +37,12 @@ import type {
   StepJob,
 } from './protocol';
 import { photoSideOf } from './scene';
+import { cutToDrawn, grownBox } from './screen/drawn';
+import { asRun, pictureOf, tellFailed } from './screen/look';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
-import { pictureKey, strokeKeys } from './stroke-cache';
+import { GivenRubs } from './strokes/area-rub';
+import { pictureKey, strokeKeys } from './strokes/stroke-cache';
 
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:

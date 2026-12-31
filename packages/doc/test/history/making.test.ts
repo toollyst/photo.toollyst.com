@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { makingAssets, readMaking, savedMaking } from '../src';
-import { bitmapStep } from '../src/bake';
-import { EMPTY, layered } from './fixtures';
+import { makingAssets, readMaking, savedMaking } from '../../src';
+import { bitmapStep } from '../../src/retouch/bake';
+import { EMPTY, layered } from '../fixtures';
 
 describe('making', () => {
   const text = layered(EMPTY, 'layer:text', { values: { text: 'Hi' } });

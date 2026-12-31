@@ -21,7 +21,7 @@ import {
   toLinear,
   toSrgbSigned,
   transform,
-} from '../../src/core/color-space';
+} from '../../src/core/color/color-space';
 
 const picture = (
   pixels: number[][],

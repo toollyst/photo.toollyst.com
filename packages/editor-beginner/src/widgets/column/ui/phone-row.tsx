@@ -12,9 +12,9 @@ import {
 import { Button } from '@photo/ui/components/button';
 import type { ComponentType } from 'react';
 
-import { useStill } from '../../../shared/lib/use-still';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { openSheet } from '../../../shared/model/column';
-import { useTarget } from '../../../shared/model/looking';
+import { useTarget } from '../../../shared/model/stage/looking';
 import { TargetName } from './title';
 import { ToolName } from './tool-name';
 import { ToolRow } from './tool-row';

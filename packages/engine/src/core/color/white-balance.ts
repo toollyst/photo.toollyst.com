@@ -13,6 +13,8 @@
  * strong. Pure functions over RGBA bytes.
  */
 
+import { pixelRect } from '../place/geometry';
+import type { Rect } from '../types';
 import {
   BRADFORD,
   BRADFORD_INVERSE,
@@ -28,9 +30,7 @@ import {
   transform,
   XYZ_OF_RGB,
 } from './color-space';
-import { pixelRect } from './geometry';
 import type { Pixels } from './palette';
-import type { Rect } from './types';
 
 /** A byte this high on every channel is blown out: it says nothing of the light. */
 export const BLOWN = 250;

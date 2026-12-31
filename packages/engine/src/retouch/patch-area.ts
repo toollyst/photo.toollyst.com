@@ -1,4 +1,4 @@
-import type { Affine } from '../core/affine';
+import type { Affine } from '../core/place/affine';
 import type { Line, Size } from '../core/types';
 import { distanceToShape } from '../style/alpha';
 import {

@@ -11,8 +11,8 @@ import {
   openEyesFlow,
   openedEyesStep,
   type PhotoDocument,
-} from '../src';
-import { after, EMPTY, faceAt } from './fixtures';
+} from '../../src';
+import { after, EMPTY, faceAt } from '../fixtures';
 
 /*
  * Another picture's open eyes put on a face, as an edit

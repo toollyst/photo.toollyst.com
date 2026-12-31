@@ -1,4 +1,4 @@
-import type { Size } from './types';
+import type { Size } from '../types';
 
 /*
  * A picture's colors as a colorist's scopes show them: where each lies

@@ -18,16 +18,16 @@ import { hexOfRgb } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { useEffect, useRef, useState } from 'react';
 
-import type { Place } from '../../../shared/lib/stage-places';
+import type { Place } from '../../../shared/lib/stage/stage-places';
 import { colorRead, useStepColor } from '../../../shared/lib/step-color';
 import {
   isColorlessProfile,
   isPickGrayed,
   useColorView,
-} from '../../../shared/model/color-view';
-import { triedHeld } from '../../../shared/model/held';
-import { useTarget } from '../../../shared/model/looking';
-import { Dropper } from '../../../shared/ui/dropper';
+} from '../../../shared/model/stage/color-view';
+import { useTarget } from '../../../shared/model/stage/looking';
+import { triedHeld } from '../../../shared/model/tools/held';
+import { Dropper } from '../../../shared/ui/color/dropper';
 
 const say = (title: string, description?: string) =>
   toast.add({ type: 'info', title, description });

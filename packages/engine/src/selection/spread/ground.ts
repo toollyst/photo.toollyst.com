@@ -1,4 +1,4 @@
-import type { Pixels } from '../../core/palette';
+import type { Pixels } from '../../core/color/palette';
 import type { Steps } from '../edging/plane';
 import {
   type Borders,

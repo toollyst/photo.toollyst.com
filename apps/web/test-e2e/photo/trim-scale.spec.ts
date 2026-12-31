@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { openAdd, toolIds } from './add-sheet';
-import { addLayer, colorsAt } from './engine/agent';
+import { addLayer, colorsAt } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +8,8 @@ import {
   type TestFile,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, toolIds } from '../screens/add-sheet';
 import { checked, openImageSize, sizeSteps } from './image-size';
 
 /*

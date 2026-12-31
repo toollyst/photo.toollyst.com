@@ -1,9 +1,9 @@
 import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument } from './document';
-import { ownStep } from './own-steps';
-import { TURN_TOOL } from './photo-side';
+import type { PhotoDocument } from '../document';
+import { ownStep } from '../photo/own-steps';
+import { TURN_TOOL } from '../photo/photo-side';
 
 /*
  * How the photo is turned, as a person sees it. The layer (`transform`)

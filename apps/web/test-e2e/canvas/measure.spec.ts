@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { pixelPng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
-
-import { openAgain } from './area-work';
-import { call, start } from './engine/agent';
-import { openFromDisk } from './engine/on-disk';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
-import { undo } from './pen';
-import { retouched } from './retouch';
-import { edgeThere, selectArea } from './selection';
+import { undo } from '../design/pen';
+import { call, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
+import { openAgain } from '../selection/area-work';
+import { edgeThere, selectArea } from '../selection/selection';
 
 /*
  * A line measured, things counted one by one and all at once, and what is

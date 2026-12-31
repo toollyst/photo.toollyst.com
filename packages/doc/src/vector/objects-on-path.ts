@@ -7,10 +7,10 @@
 
 import type { Size } from '@photo/engine';
 
-import type { DocumentLayout, PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { DocumentLayout, PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked } from '../read';
 import { stepWalk } from './paths';
-import { isStepLocked } from './read';
 
 export type ObjectsOnPath = {
   id: string;

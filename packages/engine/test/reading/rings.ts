@@ -1,4 +1,4 @@
-import type { PathData } from '../../src/core/vector-path';
+import type { PathData } from '../../src/core/path/vector-path';
 
 /** Whether a place of a picture is inside a path 0–1 of it: by how often its loops, straight from point to point, cross the way there. */
 export const fromPathData =

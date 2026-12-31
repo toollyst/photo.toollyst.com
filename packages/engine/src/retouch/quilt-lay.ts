@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import type { Steps } from '../selection/edging/plane';
 import { clipBox, type PixelBox, type Pixels } from './pixels';
 import {

@@ -1,5 +1,5 @@
-import type { Affine } from '../../core/affine';
-import type { Area, AreaShape } from '../../core/area';
+import type { Area, AreaShape } from '../../core/area/area';
+import type { Affine } from '../../core/place/affine';
 import type { Rect, Size } from '../../core/types';
 import { objectView, pointView } from '../objects';
 

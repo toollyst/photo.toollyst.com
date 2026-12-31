@@ -1,15 +1,14 @@
+import { freeformSources } from '../core/paint/freeform-gradient';
+import { type Fill, paintStopValues } from '../core/paint/paint-geometry';
+import { gradientPlane } from '../core/paint/vector-gradient';
 import {
   type Affine,
   invertAffine,
   multiplyAffine,
   translateAffine,
-} from '../core/affine';
-import { freeformSources } from '../core/freeform-gradient';
-import { type Fill, paintStopValues } from '../core/paint-geometry';
-import { placementLinear } from '../core/placement';
+} from '../core/place/affine';
+import { placementLinear } from '../core/place/placement';
 import type { Placement, Size } from '../core/types';
-import { gradientPlane } from '../core/vector-gradient';
-import { paintBrush } from '../render/brush-paint';
 import {
   boxAround,
   type CoverCanvas,
@@ -19,6 +18,7 @@ import {
   rgbaOfColor,
 } from '../render/drawing';
 import { builtInTile } from '../render/pattern';
+import { paintBrush } from '../render/strokes/brush-paint';
 import { patternPlace } from '../style/paint';
 import { artTile, strokeStyle } from './paint';
 import { PathRecorder } from './shape/to-path';

@@ -1,13 +1,12 @@
 import type { PathData, Size } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addLayer } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { withinRange } from '../prop-range';
+import { PATH_TOOL } from '../read';
 import { canvasSize } from './artboards';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
 import { drawnBounds } from './fit-canvas';
-import { addLayer } from './layers';
-import { placePath } from './place';
-import { withinRange } from './prop-range';
-import { PATH_TOOL } from './read';
 
 /*
  * Illustrator's Object › Create Trim Marks: thin lines outside the

@@ -1,4 +1,4 @@
-import { paintStopValues } from '../../core/paint-geometry';
+import { paintStopValues } from '../../core/paint/paint-geometry';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { fill } from './spec';

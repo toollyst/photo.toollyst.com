@@ -13,13 +13,13 @@ import {
   premultiplied,
 } from '../../render/gpu/blur';
 import { selfGuidedPicture } from '../../render/gpu/guided';
+import { runSumPass } from '../../render/gpu/math/sum';
+import { smearPicture } from '../../render/gpu/paint/smear';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, type Picture } from '../../render/gpu/picture';
 import { onPlanes } from '../../render/gpu/planes';
 import { regionPicture } from '../../render/gpu/region';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
-import { smearPicture } from '../../render/gpu/smear';
-import { runSumPass } from '../../render/gpu/sum';
 import type { PropsOf } from '../../schema';
 import type { blur } from './spec';
 

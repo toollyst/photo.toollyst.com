@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, ui } from './fixtures';
+import { expect, test, ui } from '../fixtures';
 import {
   listed,
   openWith,

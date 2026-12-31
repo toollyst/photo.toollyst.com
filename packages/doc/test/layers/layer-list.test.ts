@@ -19,8 +19,8 @@ import {
   shownAs,
   shownNow,
   showOnly,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const thing = (photo: PhotoDocument, name: string) =>
   layered(photo, 'layer:shape', { name });

@@ -2,8 +2,8 @@ import { BOARD_TOOL } from '@photo/doc';
 import { layerStyle, STYLE_PROPS } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 /*
  * A layer's style (Photoshop's layer effects) as an agent sets and reads

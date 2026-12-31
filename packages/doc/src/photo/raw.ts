@@ -1,11 +1,11 @@
 import type { RawDevelop } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { editStepProps } from './edits';
-import type { Flow, PhotoPorts } from './flows';
-import { RAW_TOOL } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { editStepProps } from '../edits';
+import type { Flow, PhotoPorts } from '../flows';
+import { RAW_TOOL } from '../read';
 
 /*
  * Lightroom's Basic panel on a camera RAW: the photo developed again from

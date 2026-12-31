@@ -6,7 +6,7 @@ import {
   exactLuminance,
   exactShrunk,
 } from '../../src/render/exact';
-import { luminanceAsAlpha } from '../../src/render/mask';
+import { luminanceAsAlpha } from '../../src/render/mask/mask';
 
 /*
  * The exact results the GPU parts are checked against: worked out in

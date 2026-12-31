@@ -2,7 +2,7 @@ import { type KeyCommand, msg } from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
 
-import { OVERLAY_KEYS } from '../../../shared/model/mask-cover';
+import { OVERLAY_KEYS } from '../../../shared/model/stage/mask-cover';
 import { GUIDES, type Guide, leans, WAYS } from '../lib/guides';
 
 /*

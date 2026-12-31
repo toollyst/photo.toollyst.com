@@ -1,10 +1,9 @@
 import { execFileSync } from 'node:child_process';
 
 import type { Page } from '@playwright/test';
-
+import { askedToMerge, mergedToast } from '../files/merge-shots';
 import { expect, test } from '../fixtures';
-import { importFiles, libraryOf } from '../library';
-import { askedToMerge, mergedToast } from '../merge-shots';
+import { importFiles, libraryOf } from '../home/library';
 
 /*
  * Shots of 24 MP merged, nine and then twenty-four of them

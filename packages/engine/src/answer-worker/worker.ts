@@ -23,7 +23,7 @@ const ANSWERS: Answers = {
   measure: async () => (await import('./measure')).measured,
   faces: async () => {
     const [{ livePaintGraph }, { pack }] = await Promise.all([
-      import('../core/live-paint'),
+      import('../core/path/live-paint'),
       import('./packed'),
     ]);
     return ({ path, gap }) => pack(livePaintGraph(path, { gap }));

@@ -3,7 +3,7 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
-} from './fixtures';
+} from '../fixtures';
 
 // Korean on a phone: Home and its page.
 

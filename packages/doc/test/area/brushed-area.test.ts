@@ -7,8 +7,8 @@ import {
   featherArea,
   isFlowProblem,
   selectArea,
-} from '../src';
-import { add, after, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY } from '../fixtures';
 
 const stroke = (x: number, erase = false): Stroke => ({
   points: [x, 0.5, Math.round((x + 0.1) * 10) / 10, 0.5],

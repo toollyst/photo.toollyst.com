@@ -7,8 +7,8 @@ import {
   jobsOf,
   makeFrame,
   type PhotoDocument,
-} from '../src';
-import { after as commit, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after as commit, EMPTY, layered } from '../fixtures';
 
 const BOX = { x: 0.2, y: 0.1, width: 0.4, height: 0.5, rotation: 0 };
 

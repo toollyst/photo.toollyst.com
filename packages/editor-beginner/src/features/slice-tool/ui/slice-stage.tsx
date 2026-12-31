@@ -13,10 +13,13 @@ import {
 import type { Rect, Size, SnapScene } from '@photo/engine';
 import { memo } from 'react';
 
-import { boxStyle } from '../../../shared/lib/boxes';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { pickSlices, usePickedSlices } from '../../../shared/model/slice-picks';
-import { BoxStage } from '../../../shared/ui/box-stage';
+import { boxStyle } from '../../../shared/lib/stage/boxes';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  pickSlices,
+  usePickedSlices,
+} from '../../../shared/model/tools/slice-picks';
+import { BoxStage } from '../../../shared/ui/stage/box-stage';
 import { useSliceFiles } from '../lib/use-slice-files';
 import {
   drawSlice,

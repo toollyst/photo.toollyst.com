@@ -1,10 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { onPhoto, openGroup } from './column';
+import type { Point } from '../engine/agent';
+import { stepsOf } from '../engine/develop';
+import { expect, pixelPng, type TestFile, ui } from '../fixtures';
+import { onPhoto, openGroup } from '../screens/column';
 import { panelOf } from './develop';
-import type { Point } from './engine/agent';
-import { stepsOf } from './engine/develop';
-import { expect, pixelPng, type TestFile, ui } from './fixtures';
 
 /*
  * The photo's color (docs/build/items/S-12.md) for its tests in any window:

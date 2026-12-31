@@ -4,9 +4,9 @@ import { follow, useShownPicture, useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { type ComponentProps, useRef, useState } from 'react';
 
-import { useBox } from '../lib/use-box';
-import { useFinger } from '../lib/use-finger';
-import { useWholes } from '../model/whole';
+import { useBox } from '../../lib/use/use-box';
+import { useFinger } from '../../lib/use/use-finger';
+import { useWholes } from '../../model/stage/whole';
 import { DrawnLine, OnPicture } from './drawn-line';
 import { LineLoupe, type LoupeAt } from './loupe';
 

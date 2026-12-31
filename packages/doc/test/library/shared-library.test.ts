@@ -16,8 +16,8 @@ import {
   removeFromLibrary,
   saveToLibrary,
   takeFromLibrary,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A photo with a swatch, a character style and a graphic style. */
 function stocked() {

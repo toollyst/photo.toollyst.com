@@ -16,8 +16,8 @@ import {
 
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { PHOTO_GROUPS, toolsIn } from '../../../shared/lib/tool-order';
-import { TRANSFORM_TOOL } from '../../../shared/model/edge-look';
-import { useTarget } from '../../../shared/model/looking';
+import { useTarget } from '../../../shared/model/stage/looking';
+import { TRANSFORM_TOOL } from '../../../shared/model/tools/edge-look';
 import { BarTile } from '../../../shared/ui/glass';
 
 /**

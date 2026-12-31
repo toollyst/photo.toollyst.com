@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPresence } from '../../src/adjust/presence';
-import { vignettePixels } from '../../src/adjust/vignette';
+import { applyPresence } from '../../../src/adjust/presence';
+import { vignettePixels } from '../../../src/adjust/vignette';
 import {
   edgeMask,
   edgeStrength,
@@ -8,21 +8,21 @@ import {
   sharpenOnCopy,
   sharpenPixels,
   sharpenReach,
-} from '../../src/filters/detail';
-import { grainNoise } from '../../src/filters/grain';
-import { smallBlur } from '../../src/filters/small-blur';
-import { layerSpecs } from '../../src/layers';
+} from '../../../src/filters/detail';
+import { grainNoise } from '../../../src/filters/grain';
+import { smallBlur } from '../../../src/filters/small-blur';
+import { layerSpecs } from '../../../src/layers';
+import type { StepJob } from '../../../src/render/protocol';
+import { seededRandom } from '../../../src/render/random';
 import {
   boxesUnder,
   partReaches,
   showsInPixels,
-} from '../../src/render/part-rules';
-import type { StepJob } from '../../src/render/protocol';
-import { seededRandom } from '../../src/render/random';
+} from '../../../src/render/screen/part-rules';
 
 /*
  * What is on the screen at 100 % is drawn on that part of the photo alone
- * (`render/part.ts`): it comes out as that part of the whole picture does.
+ * (`render/screen/part.ts`): it comes out as that part of the whole picture does.
  */
 
 const W = 400;

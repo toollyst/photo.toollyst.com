@@ -1,5 +1,4 @@
-import { keepShown, liveLook, shownApart, takeBrush } from './brush';
-import { expect, test, ui } from './fixtures';
+import { expect, test, ui } from '../fixtures';
 import {
   drawn,
   mostApart,
@@ -10,8 +9,9 @@ import {
   shownAt,
   stroke,
   WALL,
-} from './retouch';
-import { selectArea } from './selection';
+} from '../retouch/retouch';
+import { selectArea } from '../selection/selection';
+import { keepShown, liveLook, shownApart, takeBrush } from './brush';
 
 /* The Brush kept inside what is selected (docs/build/items/S-74.md). */
 

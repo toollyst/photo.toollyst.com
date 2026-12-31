@@ -1,6 +1,6 @@
 import { labOf } from '@photo/engine';
 
-import { meanAt } from './mean-color';
+import { meanAt } from '../mean-color';
 
 /** Lighter than this (L*), black letters read better on it than white ones. */
 const LIGHT = 62;

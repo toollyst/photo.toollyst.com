@@ -1,4 +1,4 @@
-import type { GradientField } from '../core/gradient-field';
+import type { GradientField } from '../core/paint/gradient-field';
 import type { GradientStyle } from '../layers/style';
 
 /*

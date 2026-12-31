@@ -1,5 +1,5 @@
 import { createCanvas } from '../../render/canvas';
-import { paintStrokes } from '../../render/mask-shapes';
+import { paintStrokes } from '../../render/mask/mask-shapes';
 import { longPieces } from '../../retouch/long-pieces';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';

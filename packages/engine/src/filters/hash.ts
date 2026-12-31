@@ -1,5 +1,5 @@
 /**
- * `hash`'s 32 bits, unsigned (WGSL's `hash_bits`, `render/gpu/hash.ts`):
+ * `hash`'s 32 bits, unsigned (WGSL's `hash_bits`, `render/gpu/math/hash.ts`):
  * for a use that must round the number as the GPU does.
  */
 export function hashBits(x: number, y: number, salt: number): number {

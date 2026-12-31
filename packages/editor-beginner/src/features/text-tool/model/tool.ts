@@ -1,7 +1,11 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { TypeIcon } from 'lucide-react';
 
-import { TYPE, typingNow, typingOver } from '../../../shared/model/typing';
+import {
+  TYPE,
+  typingNow,
+  typingOver,
+} from '../../../shared/model/tools/typing';
 import { TextStage } from '../ui/text-stage';
 import { typeInMiddle } from './start';
 

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { memoryDisk, OutOfDisk, SpillPool } from '../../src/core/spill-plane';
-import { openScratch } from '../../src/render/scratch';
-import { scratchFolder } from '../render/scratch-folder';
+import {
+  memoryDisk,
+  OutOfDisk,
+  SpillPool,
+} from '../../../src/core/pixels/spill-plane';
+import { openScratch } from '../../../src/render/scratch';
+import { scratchFolder } from '../../render/scratch-folder';
 
 /*
  * A plane larger than its pool's limit: the bands not used for the

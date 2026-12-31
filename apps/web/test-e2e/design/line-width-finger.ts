@@ -1,7 +1,4 @@
-import { blank } from './area-draw';
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -11,11 +8,14 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
+import { blank } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { withPath } from './pen';
 import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
-import { retouched } from './retouch';
 
 /*
  * A line's width pulled with a finger, its outline and the path commands,

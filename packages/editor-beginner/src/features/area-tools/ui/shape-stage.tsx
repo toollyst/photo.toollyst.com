@@ -8,10 +8,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { keysOf, type Moved } from '../../../shared/lib/drag-on-stage';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+import { keysOf, type Moved } from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import { boxFrom, type XY } from '../lib/box';
 import { type Held, KeysHeld } from '../lib/keys';
 import { boxPath } from '../lib/live-line';

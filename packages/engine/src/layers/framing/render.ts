@@ -1,5 +1,5 @@
-import { FULL_RECT, parseAspect } from '../../core/geometry';
-import { frameAround, subjectBox } from '../../core/subject';
+import { frameAround, subjectBox } from '../../core/area/subject';
+import { FULL_RECT, parseAspect } from '../../core/place/geometry';
 import { createCanvas, fillBackground } from '../../render/canvas';
 import { cachedSubjectMask } from '../cutout/segment';
 import type { LayerRenderer } from '../define';

@@ -1,12 +1,12 @@
-import type { PhotoDocument } from './document';
-import { type Edit, settle } from './edit';
-import { setToolProp } from './edits';
-import type { PhotoPorts } from './flows';
+import type { PhotoDocument } from '../document';
+import { type Edit, settle } from '../edit';
+import { setToolProp } from '../edits';
+import type { PhotoPorts } from '../flows';
+import { RAW_TOOL } from '../read';
+import { stepLayers } from '../step-layers';
 import { type HeldOwn, heldOwn, ownStepsByTool } from './own';
 import { type OwnValue, ownValue, resetOwnValues } from './own-values';
 import { developRawEdit, rawStep } from './raw';
-import { RAW_TOOL } from './read';
-import { stepLayers } from './step-layers';
 
 /*
  * The photo's light and color, value by value: which of its own layers

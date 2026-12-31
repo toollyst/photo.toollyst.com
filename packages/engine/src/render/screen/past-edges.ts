@@ -1,11 +1,11 @@
-import { FULL_RECT, isOnPicture, overlapRect } from '../core/geometry';
-import { applyHomography, invertHomography } from '../core/placement';
-import type { Rect } from '../core/types';
-import { mapThrough } from '../layers/canvas-map';
-import type { Coloring, LayerScene, RenderContext } from '../layers/define';
-import type { PixelBox, Pixels } from '../retouch/pixels';
-import { readAt, sourcesBox, sourcesIn } from '../retouch/plane';
-import { createCanvas } from './canvas';
+import { FULL_RECT, isOnPicture, overlapRect } from '../../core/place/geometry';
+import { applyHomography, invertHomography } from '../../core/place/placement';
+import type { Rect } from '../../core/types';
+import { mapThrough } from '../../layers/canvas-map';
+import type { Coloring, LayerScene, RenderContext } from '../../layers/define';
+import type { PixelBox, Pixels } from '../../retouch/pixels';
+import { readAt, sourcesBox, sourcesIn } from '../../retouch/plane';
+import { createCanvas } from '../canvas';
 
 /*
  * Worker only. What a copying stroke or a patch reads: the picture under

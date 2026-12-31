@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { bodyAt, createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { bodyAt, createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const LEFT = bodyAt(0.3, 0.05, 0.8);
 const RIGHT = bodyAt(0.7, 0.1, 0.7);

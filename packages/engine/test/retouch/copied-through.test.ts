@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import { applyAffine } from '../../src/core/affine';
-import { normalizeStroke } from '../../src/core/stroke';
+import { normalizeStroke } from '../../src/core/path/stroke';
+import { applyAffine } from '../../src/core/place/affine';
 import type { Stroke } from '../../src/core/types';
 import { cloneSourceMover } from '../../src/retouch/clone-source';
 import {

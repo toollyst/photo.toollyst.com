@@ -31,8 +31,8 @@ import {
   toggleLock,
   ungroup,
   withoutSteps,
-} from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered, tools } from '../fixtures';
 
 /**
  * Layer "Outer" holding a shape, then layer "Inner" in it holding text

@@ -2,7 +2,7 @@
  * What a model said of a picture that isn't itself one (a mask's
  * likelihoods, a depth, the points of faces), kept as it gave it: planes of
  * numbers, every bit of them, and a few words about them. Written beside a
- * photo's work and in a project file (`render/model-pictures.ts`), so no
+ * photo's work and in a project file (`render/models/model-pictures.ts`), so no
  * model is asked again: 0.1 to 3 MB each.
  *
  * The layout, little endian: `TANS`, a version, three zero bytes, the

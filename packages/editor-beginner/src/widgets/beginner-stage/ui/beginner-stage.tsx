@@ -40,17 +40,17 @@ import {
 import { TextRoomOver } from '../../../features/text-layout';
 import { typeInSelected } from '../../../features/text-tool';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
-import { useComparing } from '../../../shared/model/compare';
-import { lookAt } from '../../../shared/model/looking';
+import { useComparing } from '../../../shared/model/stage/compare';
+import { lookAt } from '../../../shared/model/stage/looking';
+import { usePrint } from '../../../shared/model/stage/print';
+import { useShownEdge } from '../../../shared/model/stage/shown-edge';
 import {
   useEditedPattern,
   useWatchedPattern,
-} from '../../../shared/model/pattern-edit';
-import { usePrint } from '../../../shared/model/print';
-import { useShownEdge } from '../../../shared/model/shown-edge';
-import { useStrokesStage } from '../../../shared/model/strokes';
-import { useTyping } from '../../../shared/model/typing';
-import { ColorDropper } from '../../../shared/ui/color-dropper';
+} from '../../../shared/model/tools/pattern-edit';
+import { useStrokesStage } from '../../../shared/model/tools/strokes';
+import { useTyping } from '../../../shared/model/tools/typing';
+import { ColorDropper } from '../../../shared/ui/color/color-dropper';
 import { MadeOver } from '../../../shared/ui/made-over';
 import { useGround } from '../lib/use-ground';
 import { useMaskGround } from '../lib/use-mask-ground';

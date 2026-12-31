@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, openWithPicker, pixelPng, settle, test, ui } from './fixtures';
+import { call } from '../engine/agent';
+import {
+  expect,
+  openWithPicker,
+  pixelPng,
+  settle,
+  test,
+  ui,
+} from '../fixtures';
 
 /*
  * What only an agent could select before (docs/build/items/S-92.md): a band

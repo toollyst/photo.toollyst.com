@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type PhotoDocument, SAME_BY, sameAs, toggleLock } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { type PhotoDocument, SAME_BY, sameAs, toggleLock } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const box = (x: number, width = 0.2) => ({
   x,

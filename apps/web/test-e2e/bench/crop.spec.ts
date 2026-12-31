@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
 import { addLayer, call } from '../engine/agent';
 import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 
 /*
  * The crop's tools on 24 MP (docs/build/items/S-15.md): what a move of its

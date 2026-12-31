@@ -1,7 +1,6 @@
 import type { ShapeRegion } from '@photo/engine';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { pathD } from '../../../shared/lib/path-svg';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /** The regions as a hand meets them: their outlines ready to draw and to be asked. */
 export type Hits = {

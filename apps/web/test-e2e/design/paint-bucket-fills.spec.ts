@@ -1,6 +1,6 @@
-import { colorsAt, decode, exported, start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+import { colorsAt, decode, exported, start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
 import {
   BLUE,
   GREEN,

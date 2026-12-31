@@ -26,9 +26,8 @@ import {
   type Size,
 } from '@photo/engine';
 import { useEffect, useMemo, useState } from 'react';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { pathD } from '../../../shared/lib/path-svg';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { useBucket } from './bucket';
 
 /** What is painted: a live paint there is, or the lines one is made of at the first press. */

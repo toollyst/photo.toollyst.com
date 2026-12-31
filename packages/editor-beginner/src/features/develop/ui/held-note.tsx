@@ -5,7 +5,7 @@ import { type Photo, usePhotoStore, useT } from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 
-import { useHeldTries } from '../../../shared/model/held';
+import { useHeldTries } from '../../../shared/model/tools/held';
 
 /**
  * That a layer the values are on is hidden or locked, so they stay as they

@@ -5,7 +5,7 @@ import {
   proposedPhoto,
   solidPhoto,
   test,
-} from './fixtures';
+} from '../fixtures';
 
 test('on a phone the proposed photo shows over the photo', async ({ page }) => {
   await page.goto('/');

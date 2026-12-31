@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { taper } from '../../src/core/paint-strokes';
+import { taper } from '../../src/core/brush/paint-strokes';
 
 /** The path's pieces as polygons, and how often they go round a place, as a canvas fills it. */
 function drawn(points: number[], pressure: number[], radius: number) {

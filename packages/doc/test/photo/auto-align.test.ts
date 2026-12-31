@@ -7,8 +7,8 @@ import {
   isFlowProblem,
   type PhotoDocument,
   settle,
-} from '../src';
-import { EMPTY, layered } from './fixtures';
+} from '../../src';
+import { EMPTY, layered } from '../fixtures';
 
 const W = 160;
 const H = 120;

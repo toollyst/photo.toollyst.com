@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pack, unpack } from '../../src/answer-worker/packed';
-import { livePaintGraph } from '../../src/core/live-paint';
+import { pack, unpack } from '../../../src/answer-worker/packed';
+import { livePaintGraph } from '../../../src/core/path/live-paint';
 import {
   hasLivePaintGraph,
   keyOfDrawing,
   type LivePaintDrawing,
-} from '../../src/layers/live-paint/graph';
-import { findFaces } from '../../src/render/faces';
+} from '../../../src/layers/live-paint/graph';
+import { findFaces } from '../../../src/render/models/faces';
 
 /** A square, another each time it is made. */
 let size = 1;

@@ -7,8 +7,8 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   test,
-} from './fixtures';
-import { importDrawn, libraryOf } from './library';
+} from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
 import { dialogOf, grays, keptOf, notice, seenOnHome } from './put-on-photos';
 
 /*

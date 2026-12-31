@@ -1,8 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup, put } from './column';
-import { dragSlider, fill, numberOf } from './develop';
-import { call } from './engine/agent';
+import { dragSlider, fill, numberOf } from '../color/develop';
+import { call } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -13,7 +11,8 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openGroup, put } from '../screens/column';
 import { historyOf, openHistory, said, stepsOf, tabOf } from './history';
 
 /*

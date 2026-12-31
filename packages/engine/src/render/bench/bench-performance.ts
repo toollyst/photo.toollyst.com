@@ -1,23 +1,23 @@
-import { getLayerSpec, layerSpecs } from '../layers';
-import type { PropSchema } from '../schema';
-import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
-import { DRAWING_CASES } from './bench-drawing';
-import { type GpuMemory, meterDevice } from './bench-memory';
-import { otherPhotoOf, pictureOf } from './bench-pictures';
-import { type Timing, timeRuns } from './bench-timing';
-import { previewScaleOf, scaledSize } from './copy-sizes';
-import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
-import { copyOf } from './frames';
-import { gpuDevice } from './gpu/device';
+import { getLayerSpec, layerSpecs } from '../../layers';
+import type { PropSchema } from '../../schema';
+import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from '../encode';
+import { copyOf } from '../frames';
+import { gpuDevice } from '../gpu/device';
 import {
   closePicture,
   emptyPool,
   type Picture,
   pictureOfBitmap,
   pooledPictureBytes,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import { screenFrameOf } from './gpu/screen';
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import { screenFrameOf } from '../gpu/screen';
+import { previewScaleOf, scaledSize } from '../screen/copy-sizes';
+import { benchProps, canvasStep, gpuContext, gpuLayer, settled } from './bench';
+import { DRAWING_CASES } from './bench-drawing';
+import { type GpuMemory, meterDevice } from './bench-memory';
+import { otherPhotoOf, pictureOf } from './bench-pictures';
+import { type Timing, timeRuns } from './bench-timing';
 
 /*
  * Worker only. G5's bench (docs/high-bit-pipeline.md §4, §5 P7 WP10): how

@@ -5,13 +5,13 @@ import {
   type LutTable,
   lutFromFunction,
   sampleLut,
-} from '../../src/core/lut';
+} from '../../../src/core/color/lut';
 import {
   readSmallLut,
   smallLut,
   smallLutBytes,
   tableOfSmallLut,
-} from '../../src/core/lut-small';
+} from '../../../src/core/color/lut-small';
 
 /*
  * The small table a LUT is looked at by (S-13): kept for every LUT of the

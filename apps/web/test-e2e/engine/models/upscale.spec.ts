@@ -1,4 +1,4 @@
-import { expect, photo, stubUpscaleModel, test } from '../fixtures';
+import { expect, photo, stubUpscaleModel, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -7,7 +7,7 @@ import {
   output,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Upscaling (docs/local-models.md): the upscale item's model, kept on the

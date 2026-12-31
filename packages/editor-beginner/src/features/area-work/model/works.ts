@@ -8,7 +8,10 @@ import {
   type Translate,
   translate,
 } from '@photo/editor';
-
+import { showColumnForLayer } from '../../../shared/model/column';
+import { lookAt } from '../../../shared/model/stage/looking';
+import { moveSelected } from '../../../shared/model/stage/moving';
+import { openForm } from '../../../shared/model/stage/opened-view';
 import {
   pressAdjust,
   pressBackground,
@@ -16,11 +19,7 @@ import {
   pressErase,
   sayDone,
   showMade,
-} from '../../../shared/model/area-work';
-import { showColumnForLayer } from '../../../shared/model/column';
-import { lookAt } from '../../../shared/model/looking';
-import { moveSelected } from '../../../shared/model/moving';
-import { openForm } from '../../../shared/model/opened-view';
+} from '../../../shared/model/tools/area-work';
 
 /*
  * What can be done with a selection by a press, the four done most first.

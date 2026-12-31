@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, near, newCanvas, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, colorsAt, near, newCanvas, start } from '../agent';
 
 /*
  * A shape's live corners and pie (Photoshop's Properties, Illustrator's

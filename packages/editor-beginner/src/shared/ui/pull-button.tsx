@@ -4,7 +4,7 @@ import { toggleTool, useHeldTool, useT } from '@photo/editor';
 import { IconButton } from '@photo/ui-fields';
 import { CrosshairIcon } from 'lucide-react';
 
-import { COLOR_PULL } from '../model/color-view';
+import { COLOR_PULL } from '../model/stage/color-view';
 
 /** Takes the tool that drags a color of the photo, or puts it down. */
 export function PullButton({ photoId }: { photoId: string }) {

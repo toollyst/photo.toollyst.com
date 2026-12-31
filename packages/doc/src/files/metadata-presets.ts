@@ -1,4 +1,4 @@
-import { type InfoChange, readInfo, uniqueKeywords } from './library';
+import { type InfoChange, readInfo, uniqueKeywords } from '../library/library';
 
 /*
  * Lightroom's metadata presets: what is often said about photos (creator,

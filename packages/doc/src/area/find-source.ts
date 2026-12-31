@@ -6,25 +6,25 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { aloneJobs, jobsOf } from './jobs';
-import { isStepOn } from './read';
-import { isRetouchStep } from './retouch';
+import type { PhotoDocument, Step } from '../document';
+import { aloneJobs, jobsOf } from '../jobs';
+import { isStepOn } from '../read';
+import { isRetouchStep } from '../retouch/retouch';
 import {
   anyMeet,
   copiesElsewhere,
   marksOf,
   strokeMarks,
-} from './retouch-marks';
-import { withLayer } from './retouch-paint';
+} from '../retouch/retouch-marks';
+import { withLayer } from '../retouch/retouch-paint';
 import {
   type Place,
   placeFor,
   type RetouchOn,
   type Seen,
   sampleAt,
-} from './retouch-place';
-import { stepLayers } from './step-layers';
+} from '../retouch/retouch-place';
+import { stepLayers } from '../step-layers';
 
 /*
  * What a healing stroke's source is looked for on: the picture under what

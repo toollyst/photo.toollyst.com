@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { expect, test } from '../fixtures';
-import { keptFinders, standInFoundModels } from '../found-models';
+import { keptFinders, standInFoundModels } from '../../files/found-models';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -10,7 +9,7 @@ import {
   modelsKept,
   newCanvas,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Masks kept by photos from before a selection's edge was refined as it is

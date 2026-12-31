@@ -1,4 +1,4 @@
-import { callTool, expect, photo, test } from '../fixtures';
+import { callTool, expect, photo, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -9,7 +9,7 @@ import {
   pngSize,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Large photos: opened smaller where the browser's canvas can't hold them,

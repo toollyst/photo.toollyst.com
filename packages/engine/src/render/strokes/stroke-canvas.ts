@@ -1,4 +1,4 @@
-import { createCanvas } from './canvas';
+import { createCanvas } from '../canvas';
 import { drawnSoFar, keepDrawn } from './stroke-cache';
 
 /*

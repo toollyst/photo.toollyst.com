@@ -2,7 +2,7 @@ import {
   type Homography,
   invertHomography,
   squareToQuad,
-} from '../core/placement';
+} from '../core/place/placement';
 import type { LayerData, Size } from '../core/types';
 import { quadOf } from '../filters/perspective';
 import { normalizeProps, type PropsOf } from '../schema';

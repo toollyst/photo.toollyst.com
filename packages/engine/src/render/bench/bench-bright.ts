@@ -1,39 +1,43 @@
-import { type LevelsSettings, levelOf, levelsBounds } from '../adjust/levels';
-import { type PointColor, pointColorMove } from '../adjust/point-color';
+import {
+  type LevelsSettings,
+  levelOf,
+  levelsBounds,
+} from '../../adjust/levels';
+import { type PointColor, pointColorMove } from '../../adjust/point-color';
 import {
   type InkShift,
   SELECTIVE_COLORS,
   selectiveColorOf,
   selectiveShifts,
-} from '../adjust/selective-color';
-import { equalizedOf, equalizeLevels } from '../adjust/tones';
+} from '../../adjust/selective-color';
+import { equalizedOf, equalizeLevels } from '../../adjust/tones';
 import {
   type Calibration,
   calibratedLight,
   calibrationMatrix,
   shadowsTintOf,
-} from '../core/calibration';
-import { toLinear, toSrgb } from '../core/color-space';
-import { adjustNumbers, slidColor } from '../layers/adjust/sliders';
+} from '../../core/color/calibration';
+import { toLinear, toSrgb } from '../../core/color/color-space';
+import { adjustNumbers, slidColor } from '../../layers/adjust/sliders';
 import {
   type HueSettings,
   hclOf,
   hueColor,
   rgbOfHcl,
-} from '../layers/hue/color';
-import { SELECTIVE_INKS } from '../layers/selective-color/spec';
-import { endsColor } from '../layers/tone/curves';
-import { exactGallery } from './bench-exact';
-import { farthest, pictureOf } from './bench-pictures';
-import { gpuDevice } from './gpu/device';
+} from '../../layers/hue/color';
+import { SELECTIVE_INKS } from '../../layers/selective-color/spec';
+import { endsColor } from '../../layers/tone/curves';
+import { gpuDevice } from '../gpu/device';
 import {
   closePicture,
   floatsOf,
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import { exactGallery } from './bench-exact';
+import { farthest, pictureOf } from './bench-pictures';
 
 /*
  * Worker only. The tone and color layers, and the Filter Gallery, on a

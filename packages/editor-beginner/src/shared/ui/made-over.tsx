@@ -3,7 +3,7 @@
 import { layerFrame, type Photo } from '@photo/editor';
 
 import { useMadeLook } from '../model/made-look';
-import { DrawnLine, LitPart, OnPicture } from './drawn-line';
+import { DrawnLine, LitPart, OnPicture } from './stage/drawn-line';
 
 /** What shapes would be made into, outlined over them. */
 export function MadeOver({ photo }: { photo: Photo }) {

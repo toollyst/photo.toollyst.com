@@ -16,10 +16,10 @@ import {
   setGuide,
   setMeasure,
   snapSceneOf,
-} from '../src';
-import { mapLayout } from '../src/layout-moved';
-import { layoutOf } from '../src/version';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { mapLayout } from '../../src/canvas/layout-moved';
+import { layoutOf } from '../../src/history/version';
+import { after, EMPTY, layered } from '../fixtures';
 
 const canvas = { width: 1000, height: 800 };
 const at = (photo: typeof EMPTY) =>

@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { penOn, spot, undo } from './pen';
-import { retouched } from './retouch';
+import { penOn, spot, undo } from '../design/pen';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * One color picker wherever a color is (docs/build/items/S-54.md): a field

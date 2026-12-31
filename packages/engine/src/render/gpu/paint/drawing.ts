@@ -1,12 +1,12 @@
-import { strokeDabs } from '../../brush/dabs';
+import { strokeDabs } from '../../../brush/dabs';
 import {
   brushTip,
   dabsBox,
   type Painted,
   paintedStroke,
-} from '../../brush/paint';
-import type { BlendMode } from '../../core/blend-modes';
-import type { BrushBlend, Stroke } from '../../core/types';
+} from '../../../brush/paint';
+import type { BlendMode } from '../../../core/color/blend-modes';
+import type { BrushBlend, Stroke } from '../../../core/types';
 import {
   type Box,
   type Coverage,
@@ -14,12 +14,10 @@ import {
   type Drawing,
   type DrawPaint,
   type DrawSink,
-} from '../drawing';
-import { blendPictures } from './blend';
-import { boxBlurPicture } from './blur';
-import { dabsPicture } from './dabs';
-import { type GatherPass, runGatherPass } from './gather';
-import { freeformPicture, patternPicture, planePicture } from './paint';
+} from '../../drawing';
+import { blendPictures } from '../blend';
+import { boxBlurPicture } from '../blur';
+import { type GatherPass, runGatherPass } from '../gather';
 import {
   closePicture,
   copyInto,
@@ -29,8 +27,10 @@ import {
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
-} from './picture';
-import { mappedPicture } from './resample';
+} from '../picture';
+import { mappedPicture } from '../resample';
+import { dabsPicture } from './dabs';
+import { freeformPicture, patternPicture, planePicture } from './paint';
 
 /*
  * Worker only. A drawing layer's things laid on in floats on the GPU

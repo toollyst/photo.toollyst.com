@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { sampleLut } from '../../src/core/lut';
+import { sampleLut } from '../../src/core/color/lut';
 import { lutTableOf } from '../../src/layers/lut/table';
-import { benchProps } from '../../src/render/bench';
+import { benchProps } from '../../src/render/bench/bench';
 
 /*
  * The bench (and G3's parity) runs the LUT layer with a real table: with

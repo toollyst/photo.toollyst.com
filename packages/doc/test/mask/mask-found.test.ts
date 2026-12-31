@@ -49,10 +49,10 @@ import {
   transformSteps,
   updateStepValues,
   withStroke,
-} from '../src';
-import { isDrawn } from '../src/area-drawn';
-import { withDrawn } from '../src/mask-parts';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { isDrawn } from '../../src/area/area-drawn';
+import { withDrawn } from '../../src/mask/mask-parts';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * What a mask finds in the picture: once, kept as pixels with what was

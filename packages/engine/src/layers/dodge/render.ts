@@ -1,5 +1,5 @@
 import type { Stroke, ToneMode, ToneRange } from '../../core/types';
-import { type Retouch, retouching } from '../../render/retouch';
+import { type Retouch, retouching } from '../../render/strokes/retouch';
 import { toneBrush } from '../../retouch/tone';
 import type { LayerRenderer } from '../define';
 import { dodge } from './spec';

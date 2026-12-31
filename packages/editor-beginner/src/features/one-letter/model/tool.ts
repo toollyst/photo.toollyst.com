@@ -2,8 +2,11 @@ import { selectedThing } from '@photo/doc';
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { LetterTextIcon } from 'lucide-react';
 
-import { ONE_LETTER, useOneLetter } from '../../../shared/model/one-letter';
-import { canType } from '../../../shared/model/typing';
+import {
+  ONE_LETTER,
+  useOneLetter,
+} from '../../../shared/model/tools/one-letter';
+import { canType } from '../../../shared/model/tools/typing';
 import { LetterOptions } from '../ui/letter-options';
 import { LetterStage } from '../ui/letter-stage';
 

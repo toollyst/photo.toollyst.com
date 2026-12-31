@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { modelViewOf, subjectMaskOf } from '../../src/render/gpu/model-input';
 import type { Picture } from '../../src/render/gpu/picture';
-import { answerKey } from '../../src/render/model-answers';
-import { pictureKey } from '../../src/render/stroke-cache';
+import { answerKey } from '../../src/render/models/model-answers';
+import { pictureKey } from '../../src/render/strokes/stroke-cache';
 
 /*
  * RT-155: what the models look at on the GPU engine is the picture read in
@@ -36,13 +36,13 @@ vi.mock('../../src/render/gpu/picture', () => ({
 }));
 
 // The model's input planes (a canvas in a worker), plain here.
-vi.mock('../../src/render/model-input', () => ({
+vi.mock('../../src/render/models/model-input', () => ({
   imagenetPlanes: (_input: unknown, width: number, height: number) =>
     new Float32Array(3 * width * height),
 }));
 
 // The subject model's stand-in: finds nothing, counting its looks.
-vi.mock('../../src/render/onnx', async () => {
+vi.mock('../../src/render/models/onnx', async () => {
   const { U2NETP: model } = await import('../../src/models/catalog');
   return {
     whenForgotten: () => {},

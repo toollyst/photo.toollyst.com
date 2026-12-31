@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { beforeAfterPage, normalizeBeforeAfter } from '../src';
+import { beforeAfterPage, normalizeBeforeAfter } from '../../src';
 
 const SIZE = { width: 3000, height: 2000 };
 const TWO = { before: 'b', after: 'a' };

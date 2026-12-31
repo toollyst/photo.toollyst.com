@@ -1,3 +1,4 @@
+import { expectCountFits, holdModelDownloads } from '../files/held-download';
 import {
   addText,
   expect,
@@ -10,9 +11,8 @@ import {
   stubEraseModel,
   test,
   ui,
-} from './fixtures';
-import { expectCountFits, holdModelDownloads } from './held-download';
-import { checker } from './walk';
+} from '../fixtures';
+import { checker } from '../walk';
 
 /*
  * Settings: one dialog, its sections on the left and the picked one beside

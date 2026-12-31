@@ -16,7 +16,7 @@ import {
   GAMUT_LIMIT,
   proofLut,
 } from '../../src/color/settings';
-import type { LutTable } from '../../src/core/lut';
+import type { LutTable } from '../../src/core/color/lut';
 import { realPressFile } from './real-press';
 
 /*

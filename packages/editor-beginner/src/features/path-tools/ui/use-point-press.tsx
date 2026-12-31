@@ -16,18 +16,17 @@ import {
   useMemo,
   useState,
 } from 'react';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
 import { pathD } from '../../../shared/lib/path-svg';
-import { pressAt } from '../../../shared/lib/reach';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { pressAt } from '../../../shared/lib/stage/reach';
 import {
   type Line,
   lineUnder,
   useLine,
-} from '../../../shared/model/photo-line';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/model/tools/photo-line';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import {
   type Hit,
   hitOn,

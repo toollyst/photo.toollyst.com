@@ -2,7 +2,7 @@ import type { FindOptions } from '@photo/doc';
 import { takeTool } from '@photo/editor';
 import { create } from 'zustand';
 
-import { pickedAsLeft } from './typing';
+import { pickedAsLeft } from './tools/typing';
 
 /*
  * The words of all of a photo's texts looked through: found and replaced,

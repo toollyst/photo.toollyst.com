@@ -6,7 +6,7 @@ import {
   brushToSlider,
   pxBrush,
   setPxBrush,
-} from '../model/px-brush';
+} from '../../model/tools/px-brush';
 
 /*
  * What is changed of a brush without leaving the photo, the same for every

@@ -29,7 +29,7 @@ import {
   type Look,
   lookOver,
   pressLook,
-} from '../../../shared/model/looks';
+} from '../../../shared/model/stage/looks';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says, type WayOf, Ways } from '../../../shared/ui/ways';

@@ -1,4 +1,4 @@
-import type { Rect } from './types';
+import type { Rect } from '../types';
 
 /*
  * Illustrator's 9-slice scaling: guides cut what a symbol draws into nine

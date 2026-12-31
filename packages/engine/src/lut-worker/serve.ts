@@ -1,5 +1,5 @@
-import { lutAsset, parseCube } from '../core/lut';
-import { smallLut, smallLutBytes } from '../core/lut-small';
+import { lutAsset, parseCube } from '../core/color/lut';
+import { smallLut, smallLutBytes } from '../core/color/lut-small';
 import type { LutWorkerMessage, LutWorkerRequest, ReadLut } from './protocol';
 
 /*

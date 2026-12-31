@@ -1,6 +1,6 @@
-import { type Polyline, polylineOf } from './path-walk';
-import { sidesOf, type WidthShare } from './variable-stroke';
-import type { PathData, PathXY, Subpath } from './vector-path';
+import { type Polyline, polylineOf } from '../path/path-walk';
+import { sidesOf, type WidthShare } from '../path/variable-stroke';
+import type { PathData, PathXY, Subpath } from '../path/vector-path';
 
 /*
  * Illustrator's gradient on a stroke: within it (the gradient across the

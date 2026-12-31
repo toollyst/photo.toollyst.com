@@ -1,12 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, type XY } from './area-draw';
-import { call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+import { call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
+import { areaStage, type XY } from '../selection/area-draw';
 import { share } from './paint-bucket';
 import { drag, paths, penOn, press, spot, undo, withPath } from './pen';
-import { retouched } from './retouch';
 import { apart } from './svg-apart';
 
 /*

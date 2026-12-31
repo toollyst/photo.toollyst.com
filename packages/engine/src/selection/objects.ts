@@ -1,6 +1,6 @@
-import { OBJECT_TAKES, type ObjectTake } from '../core/area';
-import { FULL_RECT } from '../core/geometry';
+import { OBJECT_TAKES, type ObjectTake } from '../core/area/area';
 import { modelView } from '../core/model-view';
+import { FULL_RECT } from '../core/place/geometry';
 import type { Rect, Size, Stroke } from '../core/types';
 import { markStroke, type SpreadStroke } from './spread/strokes';
 

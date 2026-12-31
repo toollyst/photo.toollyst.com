@@ -1,4 +1,3 @@
-import { openAdd, scene } from './add-sheet';
 import {
   expect,
   expectNoCutText,
@@ -8,7 +7,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, scene } from './add-sheet';
 
 /*
  * The Add sheet on a tablet: the desktop's, for a finger. Held upright it is

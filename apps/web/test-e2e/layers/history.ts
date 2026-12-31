@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, settle, ui } from '../fixtures';
 
 /*
  * The history (docs/build/items/S-18.md) for its tests in any window: the

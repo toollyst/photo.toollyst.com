@@ -1,4 +1,4 @@
-import { rgbOfHex } from './color-space';
+import { rgbOfHex } from '../color/color-space';
 
 /*
  * Illustrator's gradient mesh: a grid of points over a box, each with a
@@ -582,7 +582,7 @@ export type MeshBins = {
  * Which triangles may fill each `tile` × `tile` tile of a `width` ×
  * `height` box: those whose pixels (`triangleBox`, as `fillMeshTriangles`
  * fills them) meet it, in order, so a GPU pass that fills the mesh
- * (`render/gpu/mesh-fill.ts`) reads only its tile's list and lets the
+ * (`render/gpu/paint/mesh-fill.ts`) reads only its tile's list and lets the
  * last that covers a pixel win, as the later triangles are filled over
  * the earlier.
  */

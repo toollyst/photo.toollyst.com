@@ -18,8 +18,8 @@ import {
 import { type OurBrush, ourBrush } from '@photo/engine-tools';
 import { create } from 'zustand';
 
-import type { Way } from '../../../shared/lib/hand-stroke';
-import { pxBrush, setPxBrush } from '../../../shared/model/px-brush';
+import type { Way } from '../../../shared/lib/stage/hand-stroke';
+import { pxBrush, setPxBrush } from '../../../shared/model/tools/px-brush';
 import { symmetryNow } from './symmetry';
 
 export const BRUSH = 'brush';

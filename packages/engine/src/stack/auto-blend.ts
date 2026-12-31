@@ -1,4 +1,4 @@
-import { boxBlur, boxMean } from '../core/box-blur';
+import { boxBlur, boxMean } from '../core/pixels/box-blur';
 import { distanceToShape } from '../style/alpha';
 
 /*

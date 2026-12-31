@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 
 /*
  * Plain arithmetic on an alpha channel (one value a pixel, 0–255, `width`

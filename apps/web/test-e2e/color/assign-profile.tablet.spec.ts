@@ -1,5 +1,5 @@
+import { test } from '../fixtures';
 import { profileAssigned } from './assign-profile';
-import { test } from './fixtures';
 
 test.use({ colorScheme: 'dark' });
 

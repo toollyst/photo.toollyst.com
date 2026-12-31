@@ -17,8 +17,8 @@ import {
   replaceWithPath,
   settle,
   shapeOutlines,
-} from '../src';
-import { EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { EMPTY, layered, tools } from '../fixtures';
 
 const lib = paper as unknown as Paper;
 const FRAME = { width: 1000, height: 500 };

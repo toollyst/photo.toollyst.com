@@ -1,5 +1,3 @@
-import { openAdd, toolIds } from './add-sheet';
-import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -12,7 +10,9 @@ import {
   stubUpscaleModel,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, toolIds } from '../screens/add-sheet';
+import { closeValues } from '../screens/column';
 import { checked, cutInField, openImageSize } from './image-size';
 
 /*

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
-import { call, colorsAt, near, newCanvas, photoOf, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { call, colorsAt, near, newCanvas, photoOf, start } from '../agent';
 
 /*
  * Illustrator's line tools as an agent draws with them: an arc, a spiral,

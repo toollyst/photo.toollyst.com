@@ -8,14 +8,17 @@ import {
 } from '@photo/editor';
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
 
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import {
   dragOnStage,
   pictureUnder,
   pixelAt,
-} from '../../../shared/lib/drag-on-stage';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { dropSample, pinAt, putSample, sampleNear } from '../model/samples';
 
 /** How near a sample (CSS px) a press takes it: by a mouse, by a finger. */

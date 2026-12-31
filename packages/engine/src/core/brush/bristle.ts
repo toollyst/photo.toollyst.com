@@ -1,7 +1,7 @@
-import { seededRandom } from '../render/random';
-import { easedNoise } from './path-brushes';
-import { polylineOf, walkLine } from './path-walk';
-import type { PathData, PathXY } from './vector-path';
+import { seededRandom } from '../../render/random';
+import { easedNoise } from '../path/path-brushes';
+import { polylineOf, walkLine } from '../path/path-walk';
+import type { PathData, PathXY } from '../path/vector-path';
 
 /*
  * Illustrator's bristle brush along a path, as plain math in pixels: the

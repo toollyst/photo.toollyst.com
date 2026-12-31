@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { BOARD_TOOL, groupSteps, jobsOf, replaceSky } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { BOARD_TOOL, groupSteps, jobsOf, replaceSky } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 describe('sky replacement', () => {
   const photo = layered(EMPTY, 'layer:levels').photo;

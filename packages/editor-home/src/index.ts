@@ -2,5 +2,4 @@
 // A panel of the editor: it builds on @photo/editor's public API, knows no
 // other panel, and the distribution registers it.
 
-export { NewCanvasDialog } from './features/new-canvas';
-export { HomeDialogs, HomeScreen, homePanel } from './widgets/home-screen';
+export { homePanel } from './widgets/home-screen';

@@ -6,8 +6,8 @@ import {
   RAW_TOOL,
   rawStep,
   resizeCanvas,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 describe('Camera RAW', () => {
   test('develops from the camera data first of all, then changes only what is given', () => {

@@ -1,4 +1,4 @@
-import type { Rect, Size } from '../core/types';
+import type { Rect, Size } from '../../core/types';
 
 /*
  * The sizes of a picture's smaller copies: the preview a large photo is

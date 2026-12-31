@@ -1,9 +1,9 @@
 import type { Affine, Size } from '@photo/engine';
 
-import { canvasChange } from './canvas-change';
-import type { PhotoDocument, Step } from './document';
-import { layerCanvas } from './layer-canvas';
-import { pixelMap } from './reframe';
+import { canvasChange } from '../canvas/canvas-change';
+import { pixelMap } from '../canvas/reframe';
+import type { PhotoDocument, Step } from '../document';
+import { layerCanvas } from '../layers/layer-canvas';
 
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 

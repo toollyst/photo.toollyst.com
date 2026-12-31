@@ -8,8 +8,8 @@ import {
 
 import { HISTORY_BRUSH, paintFrom } from '../../../features/history-brush';
 import { useColumn } from '../../../shared/model/column';
-import { compare, comparing } from '../../../shared/model/compare';
-import { type Moment, pickMoment } from '../../../shared/model/moments';
+import { compare, comparing } from '../../../shared/model/stage/compare';
+import { type Moment, pickMoment } from '../../../shared/model/stage/moments';
 
 /** What can be done with a moment of the photo beside going there. */
 export type MomentAction = { label: string; Icon: LucideIcon; run: () => void };

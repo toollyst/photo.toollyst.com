@@ -13,8 +13,8 @@ import {
   saveToLibrary,
   selectArea,
   takeFromLibrary,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A black dot on its layer, hidden, over a red box. */
 function drawn() {

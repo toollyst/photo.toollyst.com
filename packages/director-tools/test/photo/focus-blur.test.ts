@@ -2,8 +2,8 @@ import type { JsonValue } from '@photo/director-mcp';
 import type { AnswerJob, AreaAnswer } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 /*
  * A blur by depth as an agent focuses it: on a place, a box or the subject,

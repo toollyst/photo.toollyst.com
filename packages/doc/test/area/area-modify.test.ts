@@ -8,8 +8,8 @@ import {
   modifyArea,
   selectArea,
   simpleAreaMask,
-} from '../src';
-import { after as apply, EMPTY } from './fixtures';
+} from '../../src';
+import { after as apply, EMPTY } from '../fixtures';
 
 const RECT = {
   kind: 'rect' as const,

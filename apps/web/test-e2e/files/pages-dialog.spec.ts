@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { loudness, toneWav } from './engine/agent';
+import { loudness, toneWav } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -8,9 +8,9 @@ import {
   LONG_NAME,
   openPhotoCount,
   test,
-} from './fixtures';
-import { hidePhoto, importDrawn, libraryOf } from './library';
-import { apart, isAsShown, smallOf } from './small-pictures';
+} from '../fixtures';
+import { hidePhoto, importDrawn, libraryOf } from '../home/library';
+import { apart, isAsShown, smallOf } from '../screens/small-pictures';
 
 /*
  * Photos made into pages (docs/build/items/S-46.md): a print, a book, a

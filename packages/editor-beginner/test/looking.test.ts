@@ -14,7 +14,7 @@ import {
   lookAt,
   lookAtNearest,
   useLooking,
-} from '../src/shared/model/looking';
+} from '../src/shared/model/stage/looking';
 
 /*
  * What the column is about: between what is selected of the picture and the

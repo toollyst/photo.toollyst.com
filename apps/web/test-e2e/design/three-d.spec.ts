@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched, setLine } from '../retouch/retouch';
 import { share } from './paint-bucket';
 import { penOn, spot, undo } from './pen';
-import { retouched, setLine } from './retouch';
 import {
   boxAt,
   drawnNow,

@@ -1,9 +1,9 @@
-import type { XY } from '../area-draw';
-import { doWork } from '../area-work';
 import { stubEraseModel, test, ui } from '../fixtures';
-import { at100 } from '../refined';
-import { drawn, setLine } from '../retouch';
-import { edgeThere, selectArea } from '../selection';
+import { at100 } from '../masks/refined';
+import { drawn, setLine } from '../retouch/retouch';
+import type { XY } from '../selection/area-draw';
+import { doWork } from '../selection/area-work';
+import { edgeThere, selectArea } from '../selection/selection';
 import { moves } from './moves';
 import { openWall } from './wall';
 

@@ -9,7 +9,7 @@ import type {
 import { Grid3x3Icon, RadarIcon, ShellIcon, SplineIcon } from 'lucide-react';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import type { WayOf } from '../../../shared/ui/ways';
 
 export const LINE_SHAPES = 'line-shapes';

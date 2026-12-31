@@ -1,5 +1,5 @@
-import type { ExportStep } from './export-settings';
-import type { FileMetadata } from './library';
+import type { ExportStep } from '../files/export-settings';
+import type { FileMetadata } from '../library/library';
 
 /*
  * Several shots made into one new photo: a bracket of exposures (HDR), a

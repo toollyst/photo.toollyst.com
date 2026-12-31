@@ -24,7 +24,7 @@ import {
 
 type GradientOverlayKind = GradientStyle['style'];
 
-import type { GlobalLight } from './global-light';
+import type { GlobalLight } from '../layers/global-light';
 import {
   blendToPsd,
   canvasBlendFromPsd,

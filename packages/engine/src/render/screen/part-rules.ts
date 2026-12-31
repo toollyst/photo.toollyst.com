@@ -1,18 +1,18 @@
-import { presenceSizes } from '../adjust/presence';
-import type { LayerData, Size } from '../core/types';
-import { blurReach, noiseReach, sharpenReach } from '../filters/detail';
-import { getLayerSpec, type LayerKind } from '../layers';
-import { crop, cropRect } from '../layers/crop/spec';
-import { layerSchema } from '../layers/define';
-import type { PixelBox } from '../retouch/pixels';
-import { normalizeProps } from '../schema';
-import type { StepJob } from './protocol';
+import { presenceSizes } from '../../adjust/presence';
+import type { LayerData, Size } from '../../core/types';
+import { blurReach, noiseReach, sharpenReach } from '../../filters/detail';
+import { getLayerSpec, type LayerKind } from '../../layers';
+import { crop, cropRect } from '../../layers/crop/spec';
+import { layerSchema } from '../../layers/define';
+import type { PixelBox } from '../../retouch/pixels';
+import { normalizeProps } from '../../schema';
+import type { StepJob } from '../protocol';
 
 /*
  * Which layers may be drawn on a part of the photo, cut out of it at full
  * size, and come out as they do on the whole: what the screen shows at
  * 100 % and over while a value that only shows there is dragged
- * (`render/part.ts`). A kind left out here can't be, so a new layer is
+ * (`render/screen/part.ts`). A kind left out here can't be, so a new layer is
  * never drawn wrong for want of a word about it. Pure: the window asks the
  * same to say what keeps the picture soft.
  */

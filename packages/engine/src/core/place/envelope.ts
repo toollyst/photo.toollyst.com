@@ -1,3 +1,5 @@
+import { bendPath, type PathData, type PathXY } from '../path/vector-path';
+import type { Size, WarpMesh } from '../types';
 import { type PuppetMode, pinnedPoint } from './mls';
 import {
   applyHomography,
@@ -6,8 +8,6 @@ import {
   squareToQuad,
   warpPoint,
 } from './placement';
-import type { Size, WarpMesh } from './types';
-import { bendPath, type PathData, type PathXY } from './vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from './warp-styles';
 
 /*
@@ -15,9 +15,9 @@ import { type WarpMap, type WarpStyle, warpMap } from './warp-styles';
  * through a ready-made warp (Make with Warp: the styles text bends by,
  * `warpMap`), a mesh (Make with Mesh: `WarpMesh`, as pictures bend),
  * four corners seen in perspective (a projective map: the perspective
- * grid's planes, `core/perspective-grid.ts`) or another object's outline
+ * grid's planes, `core/place/perspective-grid.ts`) or another object's outline
  * (Make with Top Object: a Coons patch over its four sides) or pins
- * (Illustrator's Puppet Warp: moving least squares, `core/mls.ts`), the
+ * (Illustrator's Puppet Warp: moving least squares, `core/place/mls.ts`), the
  * curves cut finely and kept curves (`bendPath`, as bent text is). Both are
  * maps of the layer's box, 0–1 across and down; the outline stays vector
  * and the envelope stays values on the layer, to change or take off.

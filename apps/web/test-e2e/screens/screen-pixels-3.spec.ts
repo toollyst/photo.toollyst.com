@@ -1,5 +1,5 @@
-import { test } from './fixtures';
-import { pixelsTrue } from './screen-pixels';
+import { test } from '../fixtures';
+import { pixelsTrue } from '../screen-pixels';
 
 test.use({
   deviceScaleFactor: 3,

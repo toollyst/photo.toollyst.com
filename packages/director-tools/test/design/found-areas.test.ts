@@ -1,9 +1,9 @@
 import type { AreaAnswer } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import type { ModelItemView } from '../src';
-import { createMemoryWindow, type MemoryWindow, seenIn } from '../testing';
-import { connectAgent } from './connect';
+import type { ModelItemView } from '../../src';
+import { createMemoryWindow, type MemoryWindow, seenIn } from '../../testing';
+import { connectAgent } from '../connect';
 
 const SELECT = {
   photoId: null,

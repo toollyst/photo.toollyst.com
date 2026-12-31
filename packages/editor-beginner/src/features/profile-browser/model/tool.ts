@@ -1,7 +1,10 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { SwatchBookIcon } from 'lucide-react';
 
-import { leaveGrid, PROFILE_BROWSER } from '../../../shared/model/pick-grid';
+import {
+  leaveGrid,
+  PROFILE_BROWSER,
+} from '../../../shared/model/tools/pick-grid';
 import { ProfileOptions } from '../ui/profile-options';
 import { beginPicking, endPicking } from './profiles';
 

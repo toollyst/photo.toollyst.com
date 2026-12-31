@@ -10,7 +10,7 @@ import {
   readMerged,
   referenceOf,
   stopsOf,
-} from '../src';
+} from '../../src';
 
 describe('several shots merged into one', () => {
   it('is the engine’s layer, with values it has', () => {

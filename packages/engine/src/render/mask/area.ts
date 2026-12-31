@@ -9,39 +9,71 @@ import {
   isOver,
   type Over,
   type Sampled,
-} from '../core/area';
+} from '../../core/area/area';
 import {
   areaMatrixFrom,
   areaMatrixPixels,
   movedFrom,
-} from '../core/area-transform';
-import type { Rect, Size, Stroke } from '../core/types';
-import { pathExtent } from '../core/vector-path';
-import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
-import { subjectAlpha } from '../layers/cutout/subject-alpha';
-import type { RenderContext } from '../layers/define';
-import { calculate } from '../selection/calculations';
-import { depthRange } from '../selection/depth';
-import { type EdgeWork, softened } from '../selection/edging/edged';
-import { noiseTable, type PhotoNoise } from '../selection/edging/noise';
-import type { MaskPart } from '../selection/edging/plane';
-import { edgeInPixels, featherInPixels } from '../selection/edging/seen-at';
-import { focusArea } from '../selection/focus';
-import { border, contract, expand, similar, smooth } from '../selection/modify';
+} from '../../core/area/area-transform';
+import { pathExtent } from '../../core/path/vector-path';
+import type { Rect, Size, Stroke } from '../../core/types';
+import { cachedSubjectMask, maskCanvas } from '../../layers/cutout/segment';
+import { subjectAlpha } from '../../layers/cutout/subject-alpha';
+import type { RenderContext } from '../../layers/define';
+import { calculate } from '../../selection/calculations';
+import { depthRange } from '../../selection/depth';
+import { type EdgeWork, softened } from '../../selection/edging/edged';
+import { noiseTable, type PhotoNoise } from '../../selection/edging/noise';
+import type { MaskPart } from '../../selection/edging/plane';
+import { edgeInPixels, featherInPixels } from '../../selection/edging/seen-at';
+import { focusArea } from '../../selection/focus';
+import {
+  border,
+  contract,
+  expand,
+  similar,
+  smooth,
+} from '../../selection/modify';
 import {
   answerOf,
   maskOnGrid,
   strokeAsk,
   underStroke,
-} from '../selection/objects';
-import { peopleMask, personIn } from '../selection/people';
-import { quickSelect } from '../selection/quick';
-import { colorRange } from '../selection/range';
-import { refineEdge } from '../selection/refine';
-import { type Laid, laidUnder } from '../selection/spread/lay';
-import { changeWithin } from '../selection/within';
-import type { Alpha } from '../style/alpha';
-import { APART, type Asker, lookingAt, SELECTED } from './answering';
+} from '../../selection/objects';
+import { peopleMask, personIn } from '../../selection/people';
+import { quickSelect } from '../../selection/quick';
+import { colorRange } from '../../selection/range';
+import { refineEdge } from '../../selection/refine';
+import { type Laid, laidUnder } from '../../selection/spread/lay';
+import { changeWithin } from '../../selection/within';
+import type { Alpha } from '../../style/alpha';
+import { assetPixels, isAssetHere } from '../assets';
+import { taken } from '../breath';
+import { letGoOf } from '../cache';
+import { createCanvas } from '../canvas';
+import { APART, type Asker, lookingAt, SELECTED } from '../models/answering';
+import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
+import { cachedDepth } from '../models/depth';
+import {
+  cachedObjectAt,
+  cachedObjectMask,
+  cachedObjectUnder,
+} from '../models/objects';
+import { cachedPeople } from '../models/people';
+import { cachedSkyMask } from '../models/sky';
+import type {
+  AreaDraw,
+  AreaModifyJob,
+  AreaShapeJob,
+  KnownEdge,
+  PaintedEdge,
+  SampledJob,
+  StepJob,
+} from '../protocol';
+import { rubbed, spreading } from '../strokes/area-rub';
+import { keepStrokes, strokesKept } from '../strokes/edge-strokes';
+import { pictureKey, strokeKeys } from '../strokes/stroke-cache';
+import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
 import {
   type EdgeJob,
   edgeName,
@@ -52,14 +84,6 @@ import {
   noiseIn,
   paintedOf,
 } from './area-edge';
-import { rubbed, spreading } from './area-rub';
-import { assetPixels, isAssetHere } from './assets';
-import { lazyPixels, paintMaskStrokes } from './auto-mask';
-import { taken } from './breath';
-import { letGoOf } from './cache';
-import { createCanvas } from './canvas';
-import { cachedDepth } from './depth';
-import { keepStrokes, strokesKept } from './edge-strokes';
 import { maskBytes } from './mask-bytes';
 import {
   fillBox,
@@ -68,21 +92,7 @@ import {
   fillRadial,
   softenAndInvert,
 } from './mask-shapes';
-import { cachedObjectAt, cachedObjectMask, cachedObjectUnder } from './objects';
-import { cachedPeople } from './people';
-import type {
-  AreaDraw,
-  AreaModifyJob,
-  AreaShapeJob,
-  KnownEdge,
-  PaintedEdge,
-  SampledJob,
-  StepJob,
-} from './protocol';
 import { selectColor } from './select-color';
-import { cachedSkyMask } from './sky';
-import { pictureKey, strokeKeys } from './stroke-cache';
-import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
  * Worker only. An area selection drawn as a mask over its picture: each

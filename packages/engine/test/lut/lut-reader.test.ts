@@ -2,8 +2,8 @@ import { Worker as NodeWorker } from 'node:worker_threads';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lutAsset, lutFileBytes, parseCube } from '../../src/core/lut';
-import { readSmallLut, smallLut } from '../../src/core/lut-small';
+import { lutAsset, lutFileBytes, parseCube } from '../../src/core/color/lut';
+import { readSmallLut, smallLut } from '../../src/core/color/lut-small';
 import {
   isLutStopped,
   LutReader,

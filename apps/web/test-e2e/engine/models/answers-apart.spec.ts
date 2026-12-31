@@ -1,8 +1,13 @@
 import type { Page } from '@playwright/test';
 import { initializeCanvas, writePsdUint8Array } from 'ag-psd';
-
-import { addByTyping, steps } from '../add-sheet';
-import { expect, pixelPng, stubAgPsd, type TestFile, test } from '../fixtures';
+import {
+  expect,
+  pixelPng,
+  stubAgPsd,
+  type TestFile,
+  test,
+} from '../../fixtures';
+import { addByTyping, steps } from '../../screens/add-sheet';
 import {
   addLayer,
   box,
@@ -15,7 +20,8 @@ import {
   standInLaunchQueue,
   start,
   unzip,
-} from './agent';
+} from '../agent';
+import { keptText, openFromDisk, putOnDisk } from '../files/on-disk';
 import { scene, startWithEveryModel } from './every-model';
 import {
   answersSaved,
@@ -27,7 +33,6 @@ import {
   savedProject,
   zipped,
 } from './kept';
-import { keptText, openFromDisk, putOnDisk } from './on-disk';
 
 /*
  * What is kept of the models holds while what each looked at is as it was,

@@ -1,8 +1,8 @@
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step } from '../document';
+import { isStepOn, RAW_TOOL } from '../read';
+import { stepZone } from '../zone';
 import { ownStep } from './own-steps';
 import { DENOISE_TOOL } from './photo-side';
-import { isStepOn, RAW_TOOL } from './read';
-import { stepZone } from './zone';
 
 /*
  * AI noise reduction in a document made before it went on the photo's side

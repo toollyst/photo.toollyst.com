@@ -4,7 +4,7 @@ import {
   autoTone,
   autoWhiteBalance,
   pictureStats,
-} from '../../src/core/auto-settings';
+} from '../../../src/core/color/auto-settings';
 
 /** RGBA pixels: `count` of each color. */
 function pixels(...runs: [number, [number, number, number]][]) {

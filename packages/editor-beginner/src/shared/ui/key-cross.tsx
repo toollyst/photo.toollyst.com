@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 
-import { pictureUnder, type XY } from '../lib/drag-on-stage';
+import { pictureUnder, type XY } from '../lib/stage/drag-on-stage';
 
 /*
  * The keyboard's cross on the photo, for tools a mouse would press it with:

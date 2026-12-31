@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { addLayer } from './engine/agent';
-import { expect, ui } from './fixtures';
-import { retouched } from './retouch';
-import { boxAt, pick } from './three-d';
+import { boxAt, pick } from '../design/three-d';
+import { addLayer } from '../engine/agent';
+import { expect, ui } from '../fixtures';
+import { retouched } from '../retouch/retouch';
 
 /*
  * A graph by its sheet (docs/build/items/S-59.md), for the desktop's, the

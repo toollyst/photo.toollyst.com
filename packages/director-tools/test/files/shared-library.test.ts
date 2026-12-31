@@ -1,8 +1,8 @@
 import type { PhotoDocument } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const documentOf = (window: MemoryWindow, photoId: string) =>
   window.drafts.get(photoId) ?? window.committed.get(photoId);

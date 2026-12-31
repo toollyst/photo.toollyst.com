@@ -1,13 +1,13 @@
 import { defaultValues, sameData } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { RAW_TOOL } from '../read';
+import { ownValues } from '../reset';
+import { stepLayers } from '../step-layers';
 import { heldOwn, isSwitched, ownStep, ownStepsOf } from './own';
-import { RAW_TOOL } from './read';
-import { ownValues } from './reset';
-import { stepLayers } from './step-layers';
 
 /*
  * The photo's own values, as its develop panel has them: read where each

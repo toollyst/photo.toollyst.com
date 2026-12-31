@@ -1,5 +1,5 @@
 import { decodePngFloat, heifTestFile } from '@photo/engine/testing';
-import { expect, stubHeicDecoder, test } from '../fixtures';
+import { expect, stubHeicDecoder, test } from '../../fixtures';
 import {
   addLayer,
   exported,
@@ -7,7 +7,7 @@ import {
   photos,
   standInHeifDecoders,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * HEIC and AVIF at 10 and 12 bits (docs/high-bit-pipeline.md, P2): a

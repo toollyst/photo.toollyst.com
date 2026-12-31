@@ -15,8 +15,8 @@ import {
   type PhotoDocument,
   settle,
   transformSteps,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* A mask moved by itself, and let go of its layer (docs/build/items/S-96.md). */
 

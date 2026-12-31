@@ -1,8 +1,7 @@
 import { layerIs, layerKindOf } from '@photo/engine';
-
-import { drawsOnTop } from './bake';
-import type { PhotoDocument, Step } from './document';
-import { BOARD_TOOL, groupSteps } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { BOARD_TOOL, groupSteps } from '../read';
+import { drawsOnTop } from '../retouch/bake';
 import { isThingStep } from './thing-step';
 
 /*

@@ -1,19 +1,27 @@
-import { encodeTip } from '../core/brush-tip';
-import { isDistorted, pictureMap } from '../core/placement';
-import type { Size, Stroke } from '../core/types';
-import { getLayerSpec } from '../layers';
-import type { ArtSources } from '../layers/brushes';
-import { layerSchema } from '../layers/define';
-import { dimensionDrawing } from '../layers/dimension/gpu';
-import { graphDrawing } from '../layers/graph/gpu';
-import { boxCover, fittedMap, fittedSize } from '../layers/image/gpu';
-import { painting } from '../layers/paint/gpu';
-import { pathDrawing } from '../layers/path/gpu';
-import { shapeDrawing } from '../layers/shape/gpu';
-import { symbolsDrawing } from '../layers/symbols/gpu';
-import { textDrawing } from '../layers/text/gpu';
-import { normalizeProps } from '../schema';
-import { assetPixels, setAsset } from './assets';
+import { encodeTip } from '../../core/brush/brush-tip';
+import { isDistorted, pictureMap } from '../../core/place/placement';
+import type { Size, Stroke } from '../../core/types';
+import { getLayerSpec } from '../../layers';
+import type { ArtSources } from '../../layers/brushes';
+import { layerSchema } from '../../layers/define';
+import { dimensionDrawing } from '../../layers/dimension/gpu';
+import { graphDrawing } from '../../layers/graph/gpu';
+import { boxCover, fittedMap, fittedSize } from '../../layers/image/gpu';
+import { painting } from '../../layers/paint/gpu';
+import { pathDrawing } from '../../layers/path/gpu';
+import { shapeDrawing } from '../../layers/shape/gpu';
+import { symbolsDrawing } from '../../layers/symbols/gpu';
+import { textDrawing } from '../../layers/text/gpu';
+import { normalizeProps } from '../../schema';
+import { assetPixels, setAsset } from '../assets';
+import { createCanvas } from '../canvas';
+import { CoverCanvas, type Drawing, type DrawSink } from '../drawing';
+import { ExactDrawing } from '../drawing-exact';
+import { exactMapped } from '../exact';
+import { gpuDevice } from '../gpu/device';
+import { closePicture, floatsOf, pictureOfBitmap } from '../gpu/picture';
+import { meshOf } from '../gpu/resample';
+import { over } from '../style-exact';
 import { bmpOf } from './bench-bmp';
 import type { Floats } from './bench-exact-geometry';
 import {
@@ -24,14 +32,6 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { createCanvas } from './canvas';
-import { CoverCanvas, type Drawing, type DrawSink } from './drawing';
-import { ExactDrawing } from './drawing-exact';
-import { exactMapped } from './exact';
-import { gpuDevice } from './gpu/device';
-import { closePicture, floatsOf, pictureOfBitmap } from './gpu/picture';
-import { meshOf } from './gpu/resample';
-import { over } from './style-exact';
 
 /*
  * Worker only. The drawing layers (docs/high-bit-pipeline.md P5) in the

@@ -1,5 +1,5 @@
-import { passesSide, tileBoxes } from '../../core/picture-tiles';
-import type { Plane } from '../../core/spill-plane';
+import { passesSide, tileBoxes } from '../../core/pixels/picture-tiles';
+import type { Plane } from '../../core/pixels/spill-plane';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
 import { sizedParts, sizedPicture } from '../../render/gpu/resample-filter';

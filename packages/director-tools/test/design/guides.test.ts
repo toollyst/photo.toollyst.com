@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const NONE = {
   photoId: null,

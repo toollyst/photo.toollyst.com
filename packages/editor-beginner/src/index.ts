@@ -7,26 +7,16 @@
 
 // The screen, and the panel that puts it in the studio.
 export {
-  BeginnerEditor,
-  type BeginnerEditorProps,
   beginnerPanel,
-  EDITOR_FILL_WAYS,
   EDITOR_FORMS,
   EDITOR_PARTS,
   EDITOR_TOOLS,
 } from './pages/beginner-editor';
 // A feature that asks for something first: its form in the column, one line each.
 export {
-  type FeatureForm,
-  type FeatureScreen,
   featureForm,
   registerFeatureForms,
 } from './shared/lib/feature-forms';
 // One way to fill what is selected, listed at the top of Fill, one line each.
-export {
-  type FillWay,
-  fillWay,
-  registerFillWays,
-} from './shared/lib/fill-ways';
 // What a kind of thing shows first in the column, one line each.
 export { type OwnPart, registerOwnParts } from './shared/lib/own-parts';

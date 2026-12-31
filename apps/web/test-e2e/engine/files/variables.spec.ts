@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -10,7 +10,7 @@ import {
   newCanvas,
   start,
   unzip,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's variables and data sets as an agent uses them (variables):

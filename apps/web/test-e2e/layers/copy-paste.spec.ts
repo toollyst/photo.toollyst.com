@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { steps, toolIds } from './add-sheet';
 import {
   addLayer,
   box,
@@ -8,8 +6,9 @@ import {
   colorsAt,
   newCanvas,
   start,
-} from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
+} from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { steps, toolIds } from '../screens/add-sheet';
 
 /*
  * ⌘C, ⌘X and ⌘V with layers and with what is selected of the photo

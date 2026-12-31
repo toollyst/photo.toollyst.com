@@ -4,9 +4,9 @@ import {
   spellingLanguageOf,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { isStepLocked, isStepOn } from './read';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked, isStepOn } from '../read';
 import { atTheirSizes, editTextAt } from './text-style';
 
 /*

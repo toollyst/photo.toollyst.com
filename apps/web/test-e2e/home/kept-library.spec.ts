@@ -10,7 +10,7 @@ import {
   newCanvas,
   type Point,
   start,
-} from './engine/agent';
+} from '../engine/agent';
 import {
   dragFiles,
   expect,
@@ -21,7 +21,7 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * The person's library (docs/build/items/S-84.md): layers, colors and

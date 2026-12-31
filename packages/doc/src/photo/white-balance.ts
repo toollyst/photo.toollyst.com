@@ -8,7 +8,11 @@ import {
   whiteBalanceGains,
 } from '@photo/engine';
 
-import { hasBlankBottom } from './bottom';
+import { hasBlankBottom } from '../bottom';
+import type { PhotoDocument } from '../document';
+import { guarded } from '../flow-reads';
+import type { FlowProblem, PhotoPorts, Prepared } from '../flows';
+import { RAW_TOOL, zoneSpans } from '../read';
 import {
   ADJUST_TOOL,
   type DevelopOn,
@@ -16,13 +20,9 @@ import {
   heldFor,
   setDevelopValues,
 } from './develop-values';
-import type { PhotoDocument } from './document';
-import { guarded } from './flow-reads';
-import type { FlowProblem, PhotoPorts, Prepared } from './flows';
 import { ownEnd, ownIndex, ownSettings, ownStep } from './own';
 import { ownValue } from './own-values';
 import { rawStep } from './raw';
-import { RAW_TOOL, zoneSpans } from './read';
 
 /*
  * The white balance dropper: a place that should be gray, and the

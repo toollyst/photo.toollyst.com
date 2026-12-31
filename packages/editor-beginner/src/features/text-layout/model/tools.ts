@@ -2,8 +2,8 @@ import { selectedThing } from '@photo/doc';
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { SplineIcon, SquarePlusIcon } from 'lucide-react';
 
-import { NEXT_BOX, TEXT_ONTO } from '../../../shared/model/text-room';
-import { TEXT_TOOL } from '../../../shared/model/typing';
+import { NEXT_BOX, TEXT_ONTO } from '../../../shared/model/tools/text-room';
+import { TEXT_TOOL } from '../../../shared/model/tools/typing';
 import { NextBoxOptions, NextBoxStage } from '../ui/next-box';
 import { OntoOptions, OntoStage } from '../ui/onto';
 

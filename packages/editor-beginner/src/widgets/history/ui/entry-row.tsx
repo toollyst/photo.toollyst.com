@@ -4,7 +4,7 @@ import { cn, usePhotoStore, useT } from '@photo/editor';
 import { AiMark } from '@photo/ui-scene';
 import { EllipsisIcon } from 'lucide-react';
 
-import { entryWords } from '../../../shared/model/moments';
+import { entryWords } from '../../../shared/model/stage/moments';
 import type { HistoryRow } from '../lib/rows';
 import { LeftEdits } from './left-edits';
 

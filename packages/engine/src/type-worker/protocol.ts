@@ -1,4 +1,4 @@
-import type { PathData } from '../core/vector-path';
+import type { PathData } from '../core/path/vector-path';
 import type { FontMatch } from '../reading/match';
 import type { Strip } from '../reading/strip';
 

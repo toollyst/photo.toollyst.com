@@ -1,6 +1,6 @@
 import { pointColorReach } from '../adjust/point-color';
-import { hsbOf, LINEAR_OF_BYTE } from '../core/color-space';
-import { lumaOf } from '../core/histogram';
+import { hsbOf, LINEAR_OF_BYTE } from '../core/color/color-space';
+import { lumaOf } from '../core/color/histogram';
 import { bandShares, colorIn } from '../layers/mixer/bands';
 import type { ReachView } from './protocol';
 

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -9,7 +9,7 @@ import {
   openImage,
   output,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * GIF and PNG-8, as Photoshop's Save for Web writes them: the output in a

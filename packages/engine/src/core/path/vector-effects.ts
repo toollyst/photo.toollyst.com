@@ -1,4 +1,4 @@
-import { seededRandom } from '../render/random';
+import { seededRandom } from '../../render/random';
 import {
   type Affine,
   affinePoint,
@@ -6,7 +6,7 @@ import {
   rotateAffine,
   scaleAffine,
   translateAffine,
-} from './affine';
+} from '../place/affine';
 import { ellipsePath } from './line-tools';
 import { type Cubic, cubicAt, reverseSubpath, segmentOf } from './path-edit';
 import { polylineOf } from './path-walk';

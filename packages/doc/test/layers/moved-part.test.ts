@@ -8,10 +8,10 @@ import {
 } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { type Reframe, reframeStep, type Step } from '../src';
-import { turnedCopy, turnLinear } from '../src/canvas-turn';
-import { sentStep } from '../src/mask-sent';
-import { EMPTY } from './fixtures';
+import { type Reframe, reframeStep, type Step } from '../../src';
+import { turnedCopy, turnLinear } from '../../src/canvas/canvas-turn';
+import { sentStep } from '../../src/mask/mask-sent';
+import { EMPTY } from '../fixtures';
 
 /*
  * A part of the photo moved or copied (docs/build/items/S-29.md) stays as it

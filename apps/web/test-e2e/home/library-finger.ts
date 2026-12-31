@@ -4,7 +4,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
-} from './fixtures';
+} from '../fixtures';
 import { keepLibrary, libraryOf } from './library';
 
 /** A finger that stays on a photo. */

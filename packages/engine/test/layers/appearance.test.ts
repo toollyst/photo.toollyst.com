@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pathExtent } from '../../src/core/vector-path';
+import { pathExtent } from '../../src/core/path/vector-path';
 import { getLayerSpec } from '../../src/layers';
 import {
   appearanceHasEffects,

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BrushWorkerRequest } from '../../src/brush-worker/protocol';
-import type { Stroke } from '../../src/core/types';
-import { LiveBrush } from '../../src/render/live-brush';
+import type { BrushWorkerRequest } from '../../../src/brush-worker/protocol';
+import type { Stroke } from '../../../src/core/types';
+import { LiveBrush } from '../../../src/render/strokes/live-brush';
 
 /* A stroke on its way between the window and the brush worker. */
 

@@ -7,7 +7,7 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import { boundsOf } from './canvas-turn';
+import { boundsOf } from '../canvas/canvas-turn';
 
 /*
  * What was looked for, where kept pixels are what was found of it: where on

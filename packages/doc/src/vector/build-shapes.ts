@@ -10,13 +10,13 @@ import {
   shapeRegions,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, replaceStep, withoutSteps } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, replaceStep, withoutSteps } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { PATH_TOOL } from '../read';
 import { madeValues } from './path-ops';
 import { propsOf, shapeOutlines } from './paths';
-import { PATH_TOOL } from './read';
 
 /*
  * Shape Builder: what overlapping shapes are divided into, put together or

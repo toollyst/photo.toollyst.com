@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, type TestFile, test } from '../fixtures';
+import { expect, pixelPng, type TestFile, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -9,7 +9,7 @@ import {
   openImage,
   type Point,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * A brush and a pattern an agent makes of a picture are its own pixels:

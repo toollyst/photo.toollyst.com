@@ -11,8 +11,8 @@ import {
   seenPoint,
   TURN_TOOL,
   turnOf,
-} from '../src';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { EMPTY } from '../fixtures';
 
 const SIZE = { width: 1200, height: 800 };
 

@@ -12,7 +12,7 @@ import { Button } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import { EyeIcon, EyeOffIcon, PipetteIcon, Trash2Icon } from 'lucide-react';
-
+import { ownPoint } from '../../../shared/model/layer-values';
 import {
   isPickGrayed,
   POINT_COLOR_TOOL,
@@ -20,12 +20,11 @@ import {
   shownPoint,
   togglePointPick,
   useColorView,
-} from '../../../shared/model/color-view';
-import { triedHeld } from '../../../shared/model/held';
-import { ownPoint } from '../../../shared/model/layer-values';
-import { GrayedNote } from '../../../shared/ui/color-notes';
+} from '../../../shared/model/stage/color-view';
+import { triedHeld } from '../../../shared/model/tools/held';
+import { GrayedNote } from '../../../shared/ui/color/color-notes';
+import { PointEditor } from '../../../shared/ui/color/point-editor';
 import { Swatch } from '../../../shared/ui/glass';
-import { PointEditor } from '../../../shared/ui/point-editor';
 
 /** What a picked color is moved by. */
 const POINT_MOVES = ['hue', 'saturation', 'lightness'] as const;

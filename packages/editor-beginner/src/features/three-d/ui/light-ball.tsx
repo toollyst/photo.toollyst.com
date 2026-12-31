@@ -6,7 +6,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import type { LayerValues } from '../../../shared/model/layer-values';
 import { ARROWS } from '../../../shared/ui/key-cross';
 

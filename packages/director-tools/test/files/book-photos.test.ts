@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 describe('a book to a file', () => {
   test('a size, a cover and layouts in turn, for every open photo', async () => {

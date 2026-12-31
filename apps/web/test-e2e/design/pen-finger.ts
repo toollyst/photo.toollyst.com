@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, blank, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -11,9 +8,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { areaStage, blank, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { editing, paths, waiting } from './pen';
-import { expectFingerSized } from './polish';
 
 /*
  * The pen and a path's points under a finger, for the tablet's and the

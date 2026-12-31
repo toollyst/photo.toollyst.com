@@ -1,9 +1,8 @@
 import type { Browser, Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
-import { onScreen, type XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
 import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
+import { onScreen, type XY } from '../selection/area-draw';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
 

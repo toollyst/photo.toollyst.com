@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
-import { clearPng, expect, pixelPng, test } from '../fixtures';
-import { addLayer, openImage, output, setValues, start, undo } from './agent';
+import { clearPng, expect, pixelPng, test } from '../../fixtures';
+import { addLayer, openImage, output, setValues, start, undo } from '../agent';
+import { ASIS, apart, type Kept, keep, looked } from '../areas/looked';
 import { startWithEveryModel } from './every-model';
-import { ASIS, apart, type Kept, keep, looked } from './looked';
 
 /*
  * A blur by depth, the depth model stood in for (docs/build S-16): what is

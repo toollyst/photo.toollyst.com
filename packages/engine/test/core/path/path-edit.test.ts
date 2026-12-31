@@ -22,9 +22,9 @@ import {
   setSubpathClosed,
   shiftPoints,
   withHandle,
-} from '../../src/core/path-edit';
-import type { PathData, PathXY } from '../../src/core/vector-path';
-import { flatten } from './flatten';
+} from '../../../src/core/path/path-edit';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
+import { flatten } from '../flatten';
 
 /** An S curve: two curved segments through three points. */
 const S: PathData = [

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrowheads, customDashes, hasDots } from '../../src/core/stroke-style';
-import type { PathData } from '../../src/core/vector-path';
-import { strokeOf } from '../../src/layers/stroke';
+import {
+  arrowheads,
+  customDashes,
+  hasDots,
+} from '../../../src/core/path/stroke-style';
+import type { PathData } from '../../../src/core/path/vector-path';
+import { strokeOf } from '../../../src/layers/stroke';
 
 const LINE: PathData = [
   {

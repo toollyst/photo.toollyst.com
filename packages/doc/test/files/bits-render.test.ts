@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { bitsRender, type PhotoDocument, type Step } from '../src';
-import { EMPTY, layered } from './fixtures';
+import { bitsRender, type PhotoDocument, type Step } from '../../src';
+import { EMPTY, layered } from '../fixtures';
 
 const step = (id: string, toolId: string, values = {}): Step => ({
   id,

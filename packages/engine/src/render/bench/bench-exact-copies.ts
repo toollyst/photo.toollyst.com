@@ -1,18 +1,30 @@
-import { applyAffine } from '../core/affine';
-import { placementBox } from '../core/geometry';
+import { type RepeatSettings, repeatMaps } from '../../core/path/repeat';
+import { applyAffine } from '../../core/place/affine';
+import { placementBox } from '../../core/place/geometry';
 import {
   nineSliceCells,
   nineSliceCuts,
   slicedSource,
-} from '../core/nine-slice';
+} from '../../core/place/nine-slice';
 import {
   isDistorted,
   isWholeFrame,
   pictureMap,
   warpCells,
-} from '../core/placement';
-import { type RepeatSettings, repeatMaps } from '../core/repeat';
-import type { Placement, Rect, Size } from '../core/types';
+} from '../../core/place/placement';
+import type { Placement, Rect, Size } from '../../core/types';
+import { gpuDevice } from '../gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+  pictureOfFloats,
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import { drawnBox } from '../screen/drawn';
+import { NO_SETTINGS } from '../state';
+import { over } from '../style-exact';
 import type { CompositeLayers } from './bench-composite';
 import { laidOver, placedExactly } from './bench-drawing';
 import type { Floats } from './bench-exact-geometry';
@@ -24,18 +36,6 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { drawnBox } from './drawn';
-import { gpuDevice } from './gpu/device';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfBitmap,
-  pictureOfFloats,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import { NO_SETTINGS } from './state';
-import { over } from './style-exact';
 
 /*
  * Worker only. The layers that draw a picture again in the benches

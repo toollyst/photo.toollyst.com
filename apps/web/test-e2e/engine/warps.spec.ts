@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { addLayer, call, exported, openImage, setValues, start } from './agent';
-import { rgbPng } from './noise';
+import { rgbPng } from './models/noise';
 
 /*
  * The photo moved by hand (docs/build/items/S-31.md): what liquify's brushes

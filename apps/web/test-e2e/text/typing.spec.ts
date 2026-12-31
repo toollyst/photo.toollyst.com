@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer, call, start } from './engine/agent';
+import { MOD } from '../design/pen';
+import { addLayer, call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -9,9 +8,9 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { undos } from './mask';
-import { MOD } from './pen';
+} from '../fixtures';
+import { undos } from '../masks/mask';
+import type { XY } from '../selection/area-draw';
 import {
   at,
   caret,

@@ -1,19 +1,19 @@
-import type { Stroke } from '../core/types';
-import { finish, type Steps } from '../selection/edging/plane';
+import type { Stroke } from '../../core/types';
+import { finish, type Steps } from '../../selection/edging/plane';
 import {
   type Bent,
   type BrushRules,
   copyOf,
   FieldBrush,
   untouched,
-} from '../warp/brush';
+} from '../../warp/brush';
 import {
   eased,
   fieldBounds,
   type LiquifyField,
   readCells,
-} from '../warp/field';
-import type { FloatPixels, Pixels } from './resample';
+} from '../../warp/field';
+import type { FloatPixels, Pixels } from '../resample';
 import { drawnSoFar, keepDrawn, strokeKeys } from './stroke-cache';
 
 /*
@@ -27,7 +27,7 @@ export {
   fieldSize,
   type LiquifyField,
   smoothField,
-} from '../warp/field';
+} from '../../warp/field';
 
 export type LiquifyRules = BrushRules & {
   /** How much of what the strokes do is done, 0–100. */

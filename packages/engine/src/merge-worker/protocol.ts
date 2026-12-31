@@ -1,4 +1,4 @@
-import type { Box } from '../core/spill-plane';
+import type { Box } from '../core/pixels/spill-plane';
 import type { LinedUpBy } from '../stack/align';
 import type { Gray } from '../stack/features';
 import type { Fusion, FusionShot, StripPlan } from '../stack/fusion';

@@ -6,8 +6,8 @@ import {
   type PhotoDocument,
   SYMBOLS_TOOL,
   sprayLayerSymbols,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 const across = Array.from({ length: 30 }, (_, i) => ({

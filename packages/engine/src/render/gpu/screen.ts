@@ -1,4 +1,4 @@
-import { fitSide } from '../copy-sizes';
+import { fitSide } from '../screen/copy-sizes';
 import { scaledPicture } from './copies';
 import { BUFFER } from './flags';
 import { closePicture, type Picture } from './picture';

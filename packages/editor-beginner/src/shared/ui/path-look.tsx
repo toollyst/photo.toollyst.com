@@ -3,7 +3,7 @@
 import { layerFrame, usePhotoStore, useT } from '@photo/editor';
 import { useId } from 'react';
 
-import { LINE_WIDTH, setPathLook, usePathLook } from '../model/path-look';
+import { LINE_WIDTH, setPathLook, usePathLook } from '../model/tools/path-look';
 import { BarChip } from './glass';
 import { ValueLine } from './px-slider';
 

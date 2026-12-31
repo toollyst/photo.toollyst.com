@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   blockFont,
@@ -12,7 +12,7 @@ import {
   newCanvas,
   photoOf,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Font files a photo holds, as Photoshop and Illustrator use any font the

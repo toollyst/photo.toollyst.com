@@ -19,15 +19,15 @@ import {
   useRef,
   useState,
 } from 'react';
+import { toEighth } from '../../../shared/lib/eighths';
 import {
   keysOf,
   type Moved,
   pictureUnder,
-} from '../../../shared/lib/drag-on-stage';
-import { toEighth } from '../../../shared/lib/eighths';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import type { XY } from '../lib/box';
 import { type Held, KeysHeld } from '../lib/keys';
 import { linePath } from '../lib/live-line';

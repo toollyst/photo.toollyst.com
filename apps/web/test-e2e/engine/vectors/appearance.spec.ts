@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -16,7 +16,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's Appearance, as an agent sets it (set_values with

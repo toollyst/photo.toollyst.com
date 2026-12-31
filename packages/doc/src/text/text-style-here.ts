@@ -6,8 +6,8 @@ import {
   type TextRun,
 } from '@photo/engine';
 
-import type { NamedStyle, PhotoDocument, Step } from './document';
-import { stepLayers } from './step-layers';
+import type { NamedStyle, PhotoDocument, Step } from '../document';
+import { stepLayers } from '../step-layers';
 import {
   asStyled,
   LINK,

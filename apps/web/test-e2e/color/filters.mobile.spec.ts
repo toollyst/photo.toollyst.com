@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { openAdd, scene, steps } from './add-sheet';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +8,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, scene, steps } from '../screens/add-sheet';
 
 /*
  * The Filters tab on a phone (360 px wide, the narrowest), every heading of

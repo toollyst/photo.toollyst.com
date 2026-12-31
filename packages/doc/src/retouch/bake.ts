@@ -14,17 +14,17 @@ import {
   tipAssets,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { boardMove } from './board-move';
 import type {
   DocumentLibrary,
   PhotoDocument,
   Step,
   StepGroup,
-} from './document';
-import { type Edit, mixValues, toolName, toolStep } from './edit';
-import { aloneJobs, jobOf, loose } from './jobs';
-import { laidBlends, NORMAL } from './laid-blend';
-import { nextLayerName } from './layers';
+} from '../document';
+import { type Edit, mixValues, toolName, toolStep } from '../edit';
+import { aloneJobs, jobOf, loose } from '../jobs';
+import { boardMove } from '../layers/board-move';
+import { laidBlends, NORMAL } from '../layers/laid-blend';
+import { nextLayerName } from '../layers/layers';
 import {
   BOARD_TOOL,
   boardOf,
@@ -39,8 +39,8 @@ import {
   stepOf,
   stepZone,
   zoneSpans,
-} from './read';
-import { stepLayers } from './step-layers';
+} from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * Baking: layers drawn into pixels of their own (an asset), as Photoshop's

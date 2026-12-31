@@ -1,6 +1,6 @@
+import type { PathData, PathXY } from '../path/vector-path';
 import type { BevelShape, ThreeDSettings } from '../three-d';
 import type { Rect } from '../types';
-import type { PathData, PathXY } from '../vector-path';
 import { type Outline, type OutlinePoint, outlinesOf } from './outline';
 import { type Pillow, pillowOf, puff } from './pillow';
 

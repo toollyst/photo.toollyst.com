@@ -13,8 +13,8 @@ import {
   type Size,
 } from '@photo/engine';
 import { lineD } from '../../../shared/lib/path-svg';
-import { leaveInk } from '../../../shared/model/ink';
-import { inked, pathLook } from '../../../shared/model/path-look';
+import { leaveInk } from '../../../shared/model/tools/ink';
+import { inked, pathLook } from '../../../shared/model/tools/path-look';
 import { type Drawn, drawnOf, lineThrough, type Way } from '../lib/drawn';
 
 /** The tools' ids: the first two are their features'. */

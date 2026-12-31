@@ -17,8 +17,8 @@ import {
   stepHoles,
   syncSettings,
   takeBackFlow,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* Erasing with a brush where the window looks first, and patches (docs/build/items/S-30.md). */
 

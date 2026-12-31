@@ -1,4 +1,4 @@
-import type { PathData, PathXY } from '../vector-path';
+import type { PathData, PathXY } from '../path/vector-path';
 
 /*
  * A path as the fine polylines a 3D object is built from: curves cut so

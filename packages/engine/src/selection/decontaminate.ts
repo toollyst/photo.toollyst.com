@@ -1,4 +1,4 @@
-import { boxBlur, boxRadii } from '../core/box-blur';
+import { boxBlur, boxRadii } from '../core/pixels/box-blur';
 
 /*
  * Photoshop's Decontaminate Colors (Select and Mask): along a soft mask's

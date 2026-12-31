@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { expect, ui } from './fixtures';
-import { retouchStage } from './retouch';
+import { expect, ui } from '../fixtures';
+import { retouchStage } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 
 /* A hand with the Brush (docs/build/items/S-74.md), for its tests. */
 

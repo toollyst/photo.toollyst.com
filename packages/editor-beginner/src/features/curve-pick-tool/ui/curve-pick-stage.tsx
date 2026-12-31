@@ -29,7 +29,7 @@ import {
   placeByKey,
   placeOn,
   useStageFocus,
-} from '../../../shared/lib/stage-places';
+} from '../../../shared/lib/stage/stage-places';
 import {
   colorRead,
   followColor,
@@ -37,15 +37,15 @@ import {
   useStepColor,
 } from '../../../shared/lib/step-color';
 import { showColumnForLayer } from '../../../shared/model/column';
+import { ownLayer, selectedLayer } from '../../../shared/model/layer-values';
 import {
   CURVE_LAYER,
   type CurveValues,
   channelOf,
   useCurveView,
-} from '../../../shared/model/curve-view';
-import { triedHeld } from '../../../shared/model/held';
-import { ownLayer, selectedLayer } from '../../../shared/model/layer-values';
-import { useTarget } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/curve-view';
+import { useTarget } from '../../../shared/model/stage/looking';
+import { triedHeld } from '../../../shared/model/tools/held';
 import { toneOn } from '../lib/tone';
 
 /**

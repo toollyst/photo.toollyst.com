@@ -8,10 +8,9 @@ import {
   MAX_APPEARANCE_LENGTH,
 } from '@photo/engine';
 import { CopyIcon, Trash2Icon } from 'lucide-react';
-
+import { GradientBar } from '../../../shared/ui/color/gradient-bar';
 import { FillKinds, PAINT_KINDS } from '../../../shared/ui/fill-part';
 import { BarChip } from '../../../shared/ui/glass';
-import { GradientBar } from '../../../shared/ui/gradient-bar';
 import {
   CORNERS,
   ENDS,

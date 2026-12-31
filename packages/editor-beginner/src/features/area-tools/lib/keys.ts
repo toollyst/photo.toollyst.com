@@ -1,6 +1,6 @@
 import type { AreaChange } from '@photo/doc';
 
-import type { Held } from '../../../shared/lib/drag-on-stage';
+import type { Held } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * What ⇧ and ⌥ mean while an area is drawn: one rule for every tool. Held

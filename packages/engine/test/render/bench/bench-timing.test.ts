@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { timeRuns, timingOf } from '../../src/render/bench-timing';
+import { timeRuns, timingOf } from '../../../src/render/bench/bench-timing';
 
 /*
  * The G5 bench's numbers (docs/high-bit-pipeline.md §4): a run's times

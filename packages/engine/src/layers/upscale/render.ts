@@ -1,8 +1,8 @@
-import { colorSink, hasTransparency, withAlpha } from '../../core/tiles';
-import { type Asker, answered, NOT_KEPT } from '../../render/answering';
+import { colorSink, hasTransparency, withAlpha } from '../../core/pixels/tiles';
 import { breath } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
-import { pictureKept, pixelsHash } from '../../render/model-pictures';
+import { type Asker, answered, NOT_KEPT } from '../../render/models/answering';
+import { pictureKept, pixelsHash } from '../../render/models/model-pictures';
 import type { LayerRenderer, RenderContext } from '../define';
 import { MISSING_MODEL, upscaledSize, upscaler } from './model';
 import { type upscale, upscaleFactor } from './spec';
@@ -14,7 +14,7 @@ import { type upscale, upscaleFactor } from './spec';
  * copy scaled smoothly: the same size and place as the result, without the
  * model, which runs once, on the full-size photo, when the edits settle.
  *
- * What the model draws is kept (`render/model-pictures.ts`): a look at the
+ * What the model draws is kept (`render/models/model-pictures.ts`): a look at the
  * photo (an agent's render or check), or the photo opened again, takes it
  * from there, and one asked while it draws waits for it. A picture looked
  * back at that no answer is kept of is the copy scaled smoothly too.

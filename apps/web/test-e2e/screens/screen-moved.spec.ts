@@ -1,16 +1,15 @@
 import type { Page } from '@playwright/test';
-
-import { stageOf } from './compare';
-import { photoBox } from './detail';
-import { test as base, expect, ui } from './fixtures';
+import { test as base, expect, ui } from '../fixtures';
+import { stageOf } from '../photo/compare';
+import { photoBox } from '../photo/detail';
 import {
   engineDraws,
   expectZoom,
   idle,
   offPhoto,
   openCoded,
-} from './screen-pixels';
-import { edgeOf, edgeThere, selectArea } from './selection';
+} from '../screen-pixels';
+import { edgeOf, edgeThere, selectArea } from '../selection/selection';
 
 /*
  * The window taken from a screen of a pixel to a CSS px to one of two, and

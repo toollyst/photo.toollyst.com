@@ -1,5 +1,5 @@
 import type { Stroke } from '../../core/types';
-import { type Retouch, retouching } from '../../render/retouch';
+import { type Retouch, retouching } from '../../render/strokes/retouch';
 import type { PlaneEdges } from '../../retouch/plane';
 import type { LayerRenderer } from '../define';
 import { clone } from './spec';

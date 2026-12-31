@@ -1,5 +1,5 @@
+import { pathExtent, tracePath } from '../../core/path/vector-path';
 import type { Rect } from '../../core/types';
-import { pathExtent, tracePath } from '../../core/vector-path';
 import { appearanceMarks } from '../appearance';
 import {
   NO_FILL,

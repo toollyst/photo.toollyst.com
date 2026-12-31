@@ -1,4 +1,4 @@
-import { FULL_PLACEMENT } from '../../core/placement';
+import { FULL_PLACEMENT } from '../../core/place/placement';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { symbolsVector } from './vector';

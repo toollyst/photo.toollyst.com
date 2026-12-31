@@ -6,14 +6,14 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import {
   expectFingerHit,
   expectFingerSized,
   homeWithRecent,
   LONG_HANGUL,
   nameReach,
-} from './polish';
+} from '../polish';
 
 /*
  * The studio on a phone, held to the UI rules where a review found them

@@ -12,9 +12,9 @@ import {
   dragOnStage,
   pictureUnder,
   type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { turned, useSymmetry } from '../model/symmetry';
 
 /** How far its turning knob is from its middle, in CSS px. */

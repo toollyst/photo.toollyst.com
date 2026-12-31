@@ -4,10 +4,10 @@ import {
   areaUsesModel,
   normalizeArea,
   normalizeAreaShape,
-} from '../../src/core/area';
+} from '../../src/core/area/area';
 import type { Rect, Size } from '../../src/core/types';
-import { liveAreaDraw } from '../../src/render/area';
-import { depthSize } from '../../src/render/depth';
+import { liveAreaDraw } from '../../src/render/mask/area';
+import { depthSize } from '../../src/render/models/depth';
 import { depthRange, normalizeDepth } from '../../src/selection/depth';
 import {
   bestMask,

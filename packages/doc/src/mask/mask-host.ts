@@ -6,11 +6,21 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { selectionOf } from './area';
-import { maskOnOf } from './area-uses';
+import { selectionOf } from '../area/area';
+import { maskOnOf } from '../area/area-uses';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { ownStep } from '../photo/own-steps';
+import {
+  BOARD_TOOL,
+  boardOf,
+  onlyThingOn,
+  ownStepOf,
+  selectedThing,
+  stepOf,
+  stepZone,
+} from '../read';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
 import {
   CUTOUT_TOOL,
   keepsMask,
@@ -20,16 +30,6 @@ import {
   maskNow,
   withPart,
 } from './mask-parts';
-import { ownStep } from './own-steps';
-import {
-  BOARD_TOOL,
-  boardOf,
-  onlyThingOn,
-  ownStepOf,
-  selectedThing,
-  stepOf,
-  stepZone,
-} from './read';
 
 /*
  * What a layer's mask is put on. Most hold one themselves; one that says by

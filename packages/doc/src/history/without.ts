@@ -1,12 +1,11 @@
 import type { Size } from '@photo/engine';
-
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { runsModel } from './jobs';
-import { type OwnValue, resetOwnValues, startOver } from './own-values';
-import { groupChain, ownStepOf } from './read';
-import { settleOn } from './reframe';
-import { resetStepValues } from './reset';
+import { settleOn } from '../canvas/reframe';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { runsModel } from '../jobs';
+import { type OwnValue, resetOwnValues, startOver } from '../photo/own-values';
+import { groupChain, ownStepOf } from '../read';
+import { resetStepValues } from '../reset';
 
 /*
  * Values put back to where they start, by a button, and the photo without

@@ -15,16 +15,16 @@ import {
   sourceOfEyes,
 } from '@photo/engine';
 
-import { maskValues } from './area';
-import { areaBox } from './area-box';
-import { hasBlankBottom } from './bottom';
-import type { PhotoDocument, Step } from './document';
+import { maskValues } from '../area/area';
+import { areaBox } from '../area/area-box';
+import { hasBlankBottom } from '../bottom';
+import type { PhotoDocument, Step } from '../document';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts, PixelsAround } from '../flows';
+import { isStepLocked } from '../read';
+import { editTo, laidAt } from '../retouch/retouch-paint';
+import { retouchOn, strokesPlace } from '../retouch/retouch-place';
 import type { FoundFace } from './face';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts, PixelsAround } from './flows';
-import { isStepLocked } from './read';
-import { editTo, laidAt } from './retouch-paint';
-import { retouchOn, strokesPlace } from './retouch-place';
 
 /*
  * The open eyes of a person from another picture of theirs, put on a face

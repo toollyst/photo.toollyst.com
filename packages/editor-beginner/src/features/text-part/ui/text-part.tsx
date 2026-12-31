@@ -46,8 +46,9 @@ import {
 } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
 import { windowLayout } from '../../../shared/model/column';
+import { useTabs } from '../../../shared/model/tabs';
 import {
   isBold,
   pickedOf,
@@ -60,10 +61,13 @@ import {
   shownAlign,
   shownSize,
   shownStyle,
-} from '../../../shared/model/letters';
-import { ONE_LETTER } from '../../../shared/model/one-letter';
-import { useTabs } from '../../../shared/model/tabs';
-import { focusTyping, useTyping, wordsOf } from '../../../shared/model/typing';
+} from '../../../shared/model/tools/letters';
+import { ONE_LETTER } from '../../../shared/model/tools/one-letter';
+import {
+  focusTyping,
+  useTyping,
+  wordsOf,
+} from '../../../shared/model/tools/typing';
 import { BarChip, Swatch } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';

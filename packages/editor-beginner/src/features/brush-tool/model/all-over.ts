@@ -7,7 +7,7 @@ import {
 } from '@photo/editor';
 import { type Stroke, stableStringify } from '@photo/engine';
 
-import { useStrokes } from '../../../shared/model/strokes';
+import { useStrokes } from '../../../shared/model/tools/strokes';
 
 /*
  * The photo painted all over as the brush in hand paints, drawn before the

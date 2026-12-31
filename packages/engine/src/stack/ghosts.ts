@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 
 /*
  * What moved between the exposures of a bracket, so that a merge shows it

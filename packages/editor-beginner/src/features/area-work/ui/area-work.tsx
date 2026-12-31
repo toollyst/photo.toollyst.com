@@ -24,7 +24,11 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { pressErase, useDone, useUses } from '../../../shared/model/area-work';
+import {
+  pressErase,
+  useDone,
+  useUses,
+} from '../../../shared/model/tools/area-work';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { WORKS, type Work } from '../model/works';
 import { AimLine } from './aim-line';

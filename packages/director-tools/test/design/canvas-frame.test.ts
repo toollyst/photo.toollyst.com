@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 /*
  * RT-184: a script crops a 24 MP photo and reveals all at once, before the

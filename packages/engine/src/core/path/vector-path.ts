@@ -1,5 +1,5 @@
-import { applyAffine, invertAffine, placementAffine } from './placement';
-import type { Placement, Rect, Size } from './types';
+import { applyAffine, invertAffine, placementAffine } from '../place/placement';
+import type { Placement, Rect, Size } from '../types';
 
 /*
  * Vector paths, as a pen tool draws them: anchor points with optional

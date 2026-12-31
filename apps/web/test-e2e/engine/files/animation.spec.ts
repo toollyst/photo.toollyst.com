@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -9,7 +9,7 @@ import {
   exported,
   newCanvas,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's frame animation as an agent makes it: frames that hide and

@@ -15,10 +15,10 @@ import {
   releasePerspective,
   resizeCanvas,
   setPerspectiveGrid,
-} from '../src';
-import { pictureBox } from '../src/distort';
-import { layoutOf } from '../src/version';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { layoutOf } from '../../src/history/version';
+import { pictureBox } from '../../src/photo/distort';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 1000, height: 800 };
 

@@ -1,6 +1,6 @@
+import type { PathData, PathXY } from './path/vector-path';
 import { outlinesOf } from './solid/outline';
 import { pillowOf, puff, riseAt } from './solid/pillow';
-import type { PathData, PathXY } from './vector-path';
 
 /*
  * Illustrator's Effect › 3D and Materials, as flat faces: an outline made a

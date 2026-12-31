@@ -1,6 +1,5 @@
-import { steps } from './add-sheet';
-import { openValues } from './column';
-import { call, start } from './engine/agent';
+import { shapes } from '../canvas/line-up';
+import { call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -9,8 +8,9 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { shapes } from './line-up';
+} from '../fixtures';
+import { steps } from '../screens/add-sheet';
+import { openValues } from '../screens/column';
 
 /* Locking a part of a layer and the values of several by a finger (docs/build/items/S-94.md). */
 

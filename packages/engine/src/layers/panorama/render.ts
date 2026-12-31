@@ -1,5 +1,5 @@
 import { letGoOfBytes } from '../../core/let-go';
-import type { Box } from '../../core/spill-plane';
+import type { Box } from '../../core/pixels/spill-plane';
 import type { StitchedPart } from '../../merge-worker/protocol';
 import { createCanvas, fitScale } from '../../render/canvas';
 import { away, awayOnce, sharedOut } from '../../render/merging';

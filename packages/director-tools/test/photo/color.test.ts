@@ -1,10 +1,10 @@
 import { rgbProfile, writeIcc } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { gamutOf } from '../src/check/gamut';
-import { averageColor } from '../src/check/sample';
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { gamutOf } from '../../src/check/gamut';
+import { averageColor } from '../../src/check/sample';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const documentOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   window.drafts.get(photoId) ?? window.committed.get(photoId);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { type PhotoDocument, replayChange } from '../src/index';
+import { type PhotoDocument, replayChange } from '../../src/index';
 
 const document = (
   steps: Record<string, Record<string, unknown>>,

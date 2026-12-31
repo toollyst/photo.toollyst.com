@@ -22,8 +22,8 @@ import {
   turnOf,
   turnPhoto,
   wholeOf,
-} from '../src';
-import { EMPTY, tools } from './fixtures';
+} from '../../src';
+import { EMPTY, tools } from '../fixtures';
 
 const PHOTO = { width: 1200, height: 800 };
 const HALF: Rect = { x: 0.5, y: 0, width: 0.5, height: 1 };

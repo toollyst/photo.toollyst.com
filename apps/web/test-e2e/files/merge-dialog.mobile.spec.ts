@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { mergeByFinger } from './merge-dialog-finger';
 
 test.use({ diskProfile: true });

@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { onPhoto, openGroup, openValues } from './column';
+import { stepsOf, valuesOf } from '../engine/develop';
+import { expect, pixelPng, settle, test, ui } from '../fixtures';
+import { onPhoto, openGroup, openValues } from '../screens/column';
 import { open } from './develop';
-import { stepsOf, valuesOf } from './engine/develop';
-import { expect, pixelPng, settle, test, ui } from './fixtures';
 import {
   cornerOf,
   counts,

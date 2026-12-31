@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { addByTyping, openAdd } from './add-sheet';
+import { addLuts, cellOf, gridOf, lutFile, tinted } from '../color/lut';
+import { addLayer, setValues } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { refineIt, setEdge } from '../masks/refined';
+import { middle } from '../photo/blur';
+import { addByTyping, openAdd } from '../screens/add-sheet';
 import { areaStage, take } from './area-draw';
 import {
   aimLine,
@@ -15,12 +19,7 @@ import {
   toolsNow,
   work,
 } from './area-work';
-import { middle } from './blur';
-import { addLayer, setValues } from './engine/agent';
 import { openThings, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
-import { addLuts, cellOf, gridOf, lutFile, tinted } from './lut';
-import { refineIt, setEdge } from './refined';
 import { edgeThere, selectArea } from './selection';
 
 /*

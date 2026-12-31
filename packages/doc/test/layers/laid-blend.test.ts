@@ -8,8 +8,8 @@ import {
   groupIntoBoard,
   jobsOf,
   type PhotoDocument,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const blends = (photo: PhotoDocument) =>
   jobsOf(photo).map(({ layers }) => layers[0].props.blend);

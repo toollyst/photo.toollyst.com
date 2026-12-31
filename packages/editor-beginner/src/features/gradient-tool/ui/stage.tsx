@@ -3,9 +3,9 @@
 import type { ToolStageProps } from '@photo/editor';
 import { useStageView, useT } from '@photo/editor';
 
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { useGraded } from '../model/on-photo';
 import { GradientLineStage } from './line-stage';
 import { MeshStage } from './mesh-stage';

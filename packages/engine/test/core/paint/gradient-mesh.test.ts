@@ -10,7 +10,7 @@ import {
   meshPlaceAt,
   meshTriangles,
   normalizeColorMesh,
-} from '../../src/core/gradient-mesh';
+} from '../../../src/core/paint/gradient-mesh';
 
 /** Two columns: red on the left, blue on the right. */
 const redToBlue = () => {

@@ -10,8 +10,8 @@ import {
   touch,
   untouch,
   useOneLetter,
-} from '../../../shared/model/one-letter';
-import { wordsOf } from '../../../shared/model/typing';
+} from '../../../shared/model/tools/one-letter';
+import { wordsOf } from '../../../shared/model/tools/typing';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says } from '../../../shared/ui/ways';
 

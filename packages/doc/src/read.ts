@@ -2,9 +2,9 @@ import type { Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { keptIndex, keptOf, setIndex } from './document-index';
-import { isGrayedOut } from './own-steps';
-import { photoSideRank, placedCanvas } from './photo-side';
-import { isThingStep } from './thing-step';
+import { isThingStep } from './layers/thing-step';
+import { isGrayedOut } from './photo/own-steps';
+import { photoSideRank, placedCanvas } from './photo/photo-side';
 import { stepZone } from './zone';
 
 export { stepZone } from './zone';

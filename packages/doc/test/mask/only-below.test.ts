@@ -20,8 +20,8 @@ import {
   setOnlyBelow,
   settle,
   transformSteps,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const BOX = { x: 0.2, y: 0.2, width: 0.4, height: 0.4, rotation: 0 };
 const MOVE = {

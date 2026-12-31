@@ -4,9 +4,8 @@ import { useT } from '@photo/editor';
 import { IconButton } from '@photo/ui-fields';
 import { ScanEyeIcon } from 'lucide-react';
 import { useEffect } from 'react';
-
-import { useColorView } from '../model/color-view';
 import type { LayerValues } from '../model/layer-values';
+import { useColorView } from '../model/stage/color-view';
 
 /**
  * Shows on the photo where the color looked at reaches, all else gray. On

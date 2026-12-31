@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, ui } from '../fixtures';
-import { agentOnMask } from '../mask';
+import { expect, test, ui } from '../../fixtures';
+import { agentOnMask } from '../../masks/mask';
 import {
   edgeOf,
   edgeThere,
   maskOf,
   selectArea,
   useSelection,
-} from '../selection';
+} from '../../selection/selection';
 import {
   addLayer,
   box,
@@ -21,10 +21,10 @@ import {
   standInLaunchQueue,
   start,
   undo,
-} from './agent';
-import { startWithEveryModel } from './every-model';
-import { drawn, idle, isSaved, reopened, savedProject } from './kept';
-import { keptOf, keptText } from './on-disk';
+} from '../agent';
+import { keptOf, keptText } from '../files/on-disk';
+import { startWithEveryModel } from '../models/every-model';
+import { drawn, idle, isSaved, reopened, savedProject } from '../models/kept';
 
 /*
  * What is selected, and what was saved of it, keep what they came to

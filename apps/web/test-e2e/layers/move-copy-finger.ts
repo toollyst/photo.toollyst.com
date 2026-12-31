@@ -1,8 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { photoBox, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -12,10 +8,19 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
-import { drawn, openPixels, retouched, retouchStage, wallAt } from './retouch';
-import { edgeThere, selectArea } from './selection';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import {
+  drawn,
+  openPixels,
+  retouched,
+  retouchStage,
+  wallAt,
+} from '../retouch/retouch';
+import { closeValues } from '../screens/column';
+import { photoBox, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
+import { edgeThere, selectArea } from '../selection/selection';
 
 /*
  * What is selected moved and copied by a finger, for the tablet's and the

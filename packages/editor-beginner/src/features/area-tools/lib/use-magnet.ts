@@ -1,7 +1,7 @@
 import { EdgeFinder, useScreenRatio, useStageView } from '@photo/editor';
 import { Magnet, type Size } from '@photo/engine';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-import { seenOf } from '../../../shared/lib/seen-part';
+import { seenOf } from '../../../shared/lib/stage/seen-part';
 import { useAreaTools } from '../model/options';
 import type { XY } from './box';
 import { linePath } from './live-line';

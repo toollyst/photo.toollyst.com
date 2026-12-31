@@ -9,12 +9,12 @@ import {
   type Stroke,
   sameData,
 } from '@photo/engine';
-import { clipTo } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit } from './edit';
-import { editStepProp } from './edits';
-import { addLayer } from './layers';
-import { isHeld } from './locks';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit } from '../edit';
+import { editStepProp } from '../edits';
+import { addLayer } from '../layers/layers';
+import { isHeld } from '../layers/locks';
+import { clipTo } from '../mask/clip';
 import {
   BOARD_TOOL,
   groupChain,
@@ -23,8 +23,8 @@ import {
   onlyThingOn,
   selectedThing,
   zoneSpans,
-} from './read';
-import { stepLayers } from './step-layers';
+} from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * Painting with the Brush: where a stroke goes, and what the photo would be

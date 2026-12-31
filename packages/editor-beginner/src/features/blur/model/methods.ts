@@ -1,7 +1,7 @@
 import type { Step } from '@photo/doc';
 import { blurByDepth, stopFinding, useFinding } from '@photo/editor';
 
-import { methodOf } from '../../../shared/model/blur';
+import { methodOf } from '../../../shared/model/stage/blur';
 import { write } from './write';
 
 /**

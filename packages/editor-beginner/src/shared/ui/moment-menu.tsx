@@ -12,7 +12,12 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { HistoryIcon } from 'lucide-react';
 
-import { entryWords, type Moment, momentKey, OPENED } from '../model/moments';
+import {
+  entryWords,
+  type Moment,
+  momentKey,
+  OPENED,
+} from '../model/stage/moments';
 
 /** As many edits as a menu offers, the last first: the rest are in the history. */
 const EDITS = 12;

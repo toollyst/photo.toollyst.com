@@ -12,16 +12,16 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { hasBlankBottom } from './bottom';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { removeStep } from './edits';
+import { hasBlankBottom } from '../bottom';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { removeStep } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { isStepLocked, isStepOn } from '../read';
+import { editTo, laidAt } from '../retouch/retouch-paint';
+import { retouchOn, strokesPlace } from '../retouch/retouch-place';
 import { orderFaces } from './face';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { isStepLocked, isStepOn } from './read';
-import { editTo, laidAt } from './retouch-paint';
-import { retouchOn, strokesPlace } from './retouch-place';
 
 /*
  * What a flash left in eyes, as an edit: each eye a mark on one layer over

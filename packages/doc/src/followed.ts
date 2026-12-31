@@ -6,11 +6,10 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox } from './align';
-import type { BoardMove } from './board-move';
 import type { PhotoDocument, Step } from './document';
-import { placedMove, withMovedMasks } from './linked-mask';
+import { placedBox } from './layers/align';
+import type { BoardMove } from './layers/board-move';
+import { placedMove, withMovedMasks } from './mask/linked-mask';
 import { BOARD_TOOL, groupSteps, inGroup, onlyThingOn } from './read';
 
 /*

@@ -28,7 +28,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 
-import { BLUR_LINES, BLUR_PINS } from '../../../shared/model/blur';
+import { BLUR_LINES, BLUR_PINS } from '../../../shared/model/stage/blur';
 import { TOOL_NAMES } from '../model/names';
 import { write } from '../model/write';
 import { PartButton, ToolButton } from './tool-button';

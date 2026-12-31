@@ -5,7 +5,7 @@ import {
   areaParts,
   levelTurn,
   lineMeasure,
-} from '../../src/core/measure';
+} from '../../../src/core/graph/measure';
 
 /** A mask `width` × `height` selecting where `inside` says. */
 function maskOf(

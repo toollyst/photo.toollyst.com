@@ -8,8 +8,8 @@ import {
   writeIcc,
 } from '@photo/engine/testing';
 import { deepPng } from '@photo/test-assets';
-import { callTool, expect, test } from '../fixtures';
-import { addLayer, openImage, start } from './agent';
+import { callTool, expect, test } from '../../fixtures';
+import { addLayer, openImage, start } from '../agent';
 
 /*
  * G9 (docs/high-bit-pipeline.md §4): colors past sRGB in a Display P3,

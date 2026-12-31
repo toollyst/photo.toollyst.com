@@ -1,4 +1,4 @@
-import type { PathData } from '../core/vector-path';
+import type { PathData } from '../core/path/vector-path';
 import { maskOutline } from '../trace/outline';
 import type { Ink } from './ink';
 import type { Strip } from './strip';

@@ -20,18 +20,27 @@ import type { ComponentType } from 'react';
 
 import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
 import { AI_NOISE_STRENGTH } from '../../../shared/model/ai-noise';
-import type { End } from '../../../shared/model/clipping';
 import type { LayerValues } from '../../../shared/model/layer-values';
-import { CURVE_SHOWN, CurveEditor } from '../../../shared/ui/curve-editor';
+import type { End } from '../../../shared/model/stage/clipping';
+import {
+  CURVE_SHOWN,
+  CurveEditor,
+} from '../../../shared/ui/color/curve-editor';
 import {
   GRADING_SHOWN,
   GradingEditor,
-} from '../../../shared/ui/grading-editor';
-import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/gray-editor';
-import { LEVELS_SHOWN, LevelsEditor } from '../../../shared/ui/levels-editor';
-import { LUT_SHOWN, LutEditor } from '../../../shared/ui/lut-editor';
-import { MIXER_SHOWN, MixerEditor } from '../../../shared/ui/mixer-editor';
-import { POINT_SHOWN } from '../../../shared/ui/point-editor';
+} from '../../../shared/ui/color/grading-editor';
+import { GRAY_SHOWN, GrayEditor } from '../../../shared/ui/color/gray-editor';
+import {
+  LEVELS_SHOWN,
+  LevelsEditor,
+} from '../../../shared/ui/color/levels-editor';
+import { LUT_SHOWN, LutEditor } from '../../../shared/ui/color/lut-editor';
+import {
+  MIXER_SHOWN,
+  MixerEditor,
+} from '../../../shared/ui/color/mixer-editor';
+import { POINT_SHOWN } from '../../../shared/ui/color/point-editor';
 import { NoiseLead, OwnEdges, SharpnessLead } from '../ui/detail-parts';
 import { LensLead } from '../ui/lens-profile';
 import { PerspectiveLead } from '../ui/perspective-lead';

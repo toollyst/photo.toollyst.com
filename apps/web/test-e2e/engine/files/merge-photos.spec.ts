@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from '../agent';
 
 /*
  * Merging shots of one scene (Photoshop's Statistics, Auto-Blend, Merge to

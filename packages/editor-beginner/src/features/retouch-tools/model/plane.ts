@@ -9,7 +9,7 @@ import {
 import { useLayoutEffect } from 'react';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { selectedLayer } from '../../../shared/model/layer-values';
 
 /*

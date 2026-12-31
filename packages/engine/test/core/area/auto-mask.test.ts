@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { autoMaskWeights } from '../../src/core/auto-mask';
+import { autoMaskWeights } from '../../../src/core/area/auto-mask';
 
 const WIDTH = 60;
 const HEIGHT = 20;

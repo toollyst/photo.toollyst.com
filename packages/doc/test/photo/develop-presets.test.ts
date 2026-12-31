@@ -6,8 +6,8 @@ import {
   developPresetOf,
   type PhotoDocument,
   readDevelopPreset,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 /** Warmer and brighter in Adjust, the highlights down, a vignette, a crop, text. */
 function developed(): PhotoDocument {

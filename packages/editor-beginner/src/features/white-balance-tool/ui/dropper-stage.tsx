@@ -12,10 +12,10 @@ import {
 } from '@photo/editor';
 import { useState } from 'react';
 
-import { inside, type Place } from '../../../shared/lib/stage-places';
+import { inside, type Place } from '../../../shared/lib/stage/stage-places';
 import { showColumnForLayer } from '../../../shared/model/column';
-import { triedHeld } from '../../../shared/model/held';
-import { Dropper } from '../../../shared/ui/dropper';
+import { triedHeld } from '../../../shared/model/tools/held';
+import { Dropper } from '../../../shared/ui/color/dropper';
 
 /** The white balance dropper over the photo: where it is let go the photo is made gray. */
 export function DropperStage({ photoId }: ToolStageProps) {

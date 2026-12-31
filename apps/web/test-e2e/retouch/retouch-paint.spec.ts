@@ -1,6 +1,6 @@
-import { title, undoOn } from './area-draw';
-import { apart, keepPicture } from './area-work';
-import { expect, test, ui } from './fixtures';
+import { expect, test, ui } from '../fixtures';
+import { title, undoOn } from '../selection/area-draw';
+import { apart, keepPicture } from '../selection/area-work';
 import {
   drawn,
   mostApart,

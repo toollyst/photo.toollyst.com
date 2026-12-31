@@ -10,8 +10,8 @@ import {
   type PhotoDocument,
   setLensProfile,
   syncSettings,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 const profile = (name: string, d2: number): LensProfile => ({
   name,

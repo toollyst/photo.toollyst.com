@@ -1,5 +1,17 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call, setValues } from '../engine/agent';
+import {
+  expect,
+  expectNoCutText,
+  LONG_NAME,
+  layoutChanges,
+  measureLayout,
+  test,
+  ui,
+} from '../fixtures';
+import { setEdge } from '../masks/refined';
+import { nameLong } from '../screens/layout-shift';
+import { THINGS } from '../things';
 import { areaStage, take, title, undoOn, type XY } from './area-draw';
 import {
   aimLine,
@@ -19,21 +31,8 @@ import {
   work,
   workButton,
 } from './area-work';
-import { addLayer, call, setValues } from './engine/agent';
 import { areaTool, finder, openThings, THINGS_SIZE } from './find';
-import {
-  expect,
-  expectNoCutText,
-  LONG_NAME,
-  layoutChanges,
-  measureLayout,
-  test,
-  ui,
-} from './fixtures';
-import { nameLong } from './layout-shift';
-import { setEdge } from './refined';
 import { edgeThere, maskOf, selectArea } from './selection';
-import { THINGS } from './things';
 
 /*
  * What is done with a selection, by a hand (docs/build/items/S-23.md):

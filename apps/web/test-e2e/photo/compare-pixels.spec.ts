@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
-
-import { dragOn, openGroup, put } from './column';
+import { fill } from '../color/develop';
+import { call, colorsAt, type Point, standInLibRaw } from '../engine/agent';
+import { H, light, RAW, values16, valuesOf, W } from '../engine/develop';
+import { startWithEveryModel } from '../engine/models/every-model';
+import { drawn, idle } from '../engine/models/kept';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { brushAt, historyOf, openHistory, paintBack } from '../layers/history';
+import { dragOn, openGroup, put } from '../screens/column';
 import {
   beforeOn,
   bytesOf,
@@ -15,13 +21,6 @@ import {
   stageOf,
   whileHeld,
 } from './compare';
-import { fill } from './develop';
-import { call, colorsAt, type Point, standInLibRaw } from './engine/agent';
-import { H, light, RAW, values16, valuesOf, W } from './engine/develop';
-import { startWithEveryModel } from './engine/every-model';
-import { drawn, idle } from './engine/kept';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { brushAt, historyOf, openHistory, paintBack } from './history';
 
 /*
  * What a comparison shows, to the pixel (docs/build/items/S-18.md): at 100 %

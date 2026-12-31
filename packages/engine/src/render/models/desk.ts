@@ -1,10 +1,10 @@
-import type { Rect, Size } from '../core/types';
-import type { Desk } from '../layers/define';
-import { jobRunsAgain } from '../layers/refs';
-import type { PixelBox } from '../retouch/pixels';
-import { previewScaleOf } from './copy-sizes';
-import { boxesUnder, partReaches } from './part-rules';
-import type { PhotoState } from './state';
+import type { Rect, Size } from '../../core/types';
+import type { Desk } from '../../layers/define';
+import { jobRunsAgain } from '../../layers/refs';
+import type { PixelBox } from '../../retouch/pixels';
+import { previewScaleOf } from '../screen/copy-sizes';
+import { boxesUnder, partReaches } from '../screen/part-rules';
+import type { PhotoState } from '../state';
 
 /*
  * Worker only. What a layer drawing an open photo is told of it (`Desk`):

@@ -12,7 +12,9 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, SetFrame, Step } from '../document';
+import { CROP_TOOL, TURN_TOOL } from '../photo/photo-side';
+import { isStepOn, zoneSpans } from '../read';
 import { sizeAfter } from './canvas-change';
 import {
   boundsOf,
@@ -21,9 +23,6 @@ import {
   turnIn,
   turnLinear,
 } from './canvas-turn';
-import type { PhotoDocument, SetFrame, Step } from './document';
-import { CROP_TOOL, TURN_TOOL } from './photo-side';
-import { isStepOn, zoneSpans } from './read';
 import { NOT_TURNED, type Turn } from './turn';
 
 /*

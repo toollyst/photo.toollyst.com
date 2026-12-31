@@ -14,12 +14,15 @@ import {
 import type { Size } from '@photo/engine';
 import { useLayoutEffect, useMemo, useState } from 'react';
 
-import { pressAt } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { lettersHere, useLetters } from '../../../shared/model/typing';
+import { pressAt } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { lettersHere, useLetters } from '../../../shared/model/tools/typing';
 import { useWords } from '../../../shared/model/words';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { goOn, useFound } from '../model/found';
 
 type XY = readonly [number, number];

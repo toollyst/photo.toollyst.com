@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { traceByFinger } from './vector-trace-finger';
 
 /* Image trace on a phone. */

@@ -6,7 +6,7 @@ import {
   fitFileName,
   fittedFileName,
   nameBytes,
-} from '../src';
+} from '../../src';
 
 /*
  * Names are kept whole in the document (RT-139), but a file system takes

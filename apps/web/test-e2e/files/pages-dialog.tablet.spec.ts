@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { pagesByFinger } from './pages-dialog-finger';
 
 test.use({ diskProfile: true });

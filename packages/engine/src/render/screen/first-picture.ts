@@ -1,4 +1,4 @@
-import type { PhotoState } from './state';
+import type { PhotoState } from '../state';
 
 /*
  * Worker only. A large photo is drawn small first, in a quarter of a

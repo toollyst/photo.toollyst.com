@@ -1,7 +1,7 @@
 import { COLORIZE_SIDE, colorizeInput } from '../../filters/colorize';
-import { answered } from '../../render/answering';
-import { pixelsHash, planesKept } from '../../render/model-pictures';
-import { onnxSession } from '../../render/onnx';
+import { answered } from '../../render/models/answering';
+import { pixelsHash, planesKept } from '../../render/models/model-pictures';
+import { onnxSession } from '../../render/models/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 
@@ -9,7 +9,7 @@ import type { RenderContext } from '../define';
  * Worker only. The colors the colorize item's model (DDColor, see the
  * catalog) gives a picture: two planes (a and b) of 512 × 512, from its
  * gray copy at that size. They are kept by the picture's pixels, with the
- * photo too (`render/model-pictures.ts`); for the GPU engine the last two
+ * photo too (`render/models/model-pictures.ts`); for the GPU engine the last two
  * are, by that copy, so a look at the photo (an agent's render) doesn't run
  * the model again.
  */

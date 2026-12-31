@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, call, exported, openImage, start } from './engine/agent';
-import { expect, photo, settle, test } from './fixtures';
+import { addLayer, call, exported, openImage, start } from '../engine/agent';
+import { expect, photo, settle, test } from '../fixtures';
 import {
   crossings,
   edgeOf,

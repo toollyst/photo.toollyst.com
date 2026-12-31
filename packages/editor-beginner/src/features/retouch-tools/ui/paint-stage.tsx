@@ -22,28 +22,30 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import { strokeOf } from '../../../shared/lib/hand-stroke';
 import { say } from '../../../shared/lib/say';
-import { useFrame } from '../../../shared/lib/use-frame';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import { strokeOf } from '../../../shared/lib/stage/hand-stroke';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   atNow,
   canPaint,
   lookUnder,
   useRetouchOn,
-} from '../../../shared/model/aim';
-import { watchSelection } from '../../../shared/model/inside';
-import { usePen } from '../../../shared/model/pen';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { paintLive } from '../../../shared/model/strokes';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+} from '../../../shared/model/stage/aim';
+import { watchSelection } from '../../../shared/model/tools/inside';
+import { usePen } from '../../../shared/model/tools/pen';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
+import { paintLive } from '../../../shared/model/tools/strokes';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
 import {
   type Over,
   overOf,
   PhotoSurface,
-} from '../../../shared/ui/photo-surface';
+} from '../../../shared/ui/stage/photo-surface';
 import { useBrushKeys, useMarkKeys } from '../lib/keys';
 import { type Dot, dotsOf, fromOf, nearest } from '../lib/marks';
 import { hearMarks } from '../model/mark-keys';

@@ -12,7 +12,7 @@ import {
   wentTo,
   withEdit,
   withoutEdits,
-} from '../src';
+} from '../../src';
 
 const entry = (id: string) => ({ id });
 

@@ -54,8 +54,8 @@ import { showPhotoValues } from '../lib/photo-layers';
 import { pasteHere } from '../model/copying';
 import { EDITS_KEYS } from '../model/edits-keys';
 import { pickFavorites } from '../model/favorites';
-import { openForm } from '../model/opened-view';
-import { togglePrint, usePrint } from '../model/print';
+import { openForm } from '../model/stage/opened-view';
+import { togglePrint, usePrint } from '../model/stage/print';
 import { BarTile } from './glass';
 import { SheetRow } from './more-menu';
 

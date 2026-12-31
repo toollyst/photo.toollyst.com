@@ -16,7 +16,11 @@ import {
   startFraming,
   useFraming,
 } from '../../../shared/model/framing';
-import { drawWhole, forgetWhole, useWholes } from '../../../shared/model/whole';
+import {
+  drawWhole,
+  forgetWhole,
+  useWholes,
+} from '../../../shared/model/stage/whole';
 import { FramedPicture, KeptPictures, WholePicture } from '../ui/ground';
 
 type Ground = { ground: StageGround | null; coming: boolean };

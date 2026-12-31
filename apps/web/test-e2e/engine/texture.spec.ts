@@ -13,10 +13,10 @@ import {
   start,
   undo,
 } from './agent';
-import { startWithEveryModel } from './every-model';
-import { answersSaved, idle, reopened, savedProject } from './kept';
-import { rgbPng } from './noise';
-import { openFromDisk } from './on-disk';
+import { openFromDisk } from './files/on-disk';
+import { startWithEveryModel } from './models/every-model';
+import { answersSaved, idle, reopened, savedProject } from './models/kept';
+import { rgbPng } from './models/noise';
 
 /*
  * What the erase model draws is soft up close: the photo's own texture goes

@@ -12,8 +12,8 @@ import {
   savedDocument,
   setFontVariations,
   setInstalledFont,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FACE = { id: 'face', name: '', family: 'Brand Sans', style: 'Bold' };
 

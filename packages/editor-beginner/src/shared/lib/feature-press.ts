@@ -5,7 +5,7 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 
-import { openView } from '../model/opened-view';
+import { openView } from '../model/stage/opened-view';
 import { featureFormOf } from './feature-forms';
 
 /** What a feature's press does here, where it isn't running it: its own screen or tool opens. */

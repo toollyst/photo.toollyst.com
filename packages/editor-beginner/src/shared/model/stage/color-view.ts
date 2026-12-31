@@ -19,10 +19,9 @@ import {
 } from '@photo/editor';
 import type { BandShare, ReachView } from '@photo/engine';
 import { create } from 'zustand';
-
-import { DROPPER } from './dropper';
-import { ownLayer, selectedLayer } from './layer-values';
-import { useValuePress } from './value-press';
+import { ownLayer, selectedLayer } from '../layer-values';
+import { DROPPER } from '../tools/dropper';
+import { useValuePress } from '../value-press';
 
 /*
  * What the column shows of the photo's color: which of the mixer's colors,

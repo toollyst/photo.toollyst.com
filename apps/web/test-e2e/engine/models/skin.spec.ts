@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubFaceModel, test } from '../fixtures';
-import { call, colorsAt, type Point, start } from './agent';
+import { expect, stubFaceModel, test } from '../../fixtures';
+import { call, colorsAt, type Point, start } from '../agent';
 
 /*
  * Smoothing skin (docs/local-models.md): the face layer evens out the tone

@@ -40,7 +40,7 @@ afterEach(() => {
 
 const load = async () => ({
   ...(await import('../../src/model-worker/gpu-line')),
-  ...(await import('../../src/render/hand')),
+  ...(await import('../../src/render/screen/hand')),
   queue: new GPUQueue(),
   buffer: new GPUBuffer(),
 });

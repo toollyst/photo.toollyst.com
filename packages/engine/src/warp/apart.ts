@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import { SQUARE, type Steps } from '../selection/edging/plane';
 import { distanceToShape } from '../style/alpha';
 import type { ReadBox } from './read';

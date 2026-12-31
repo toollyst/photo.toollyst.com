@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { call, decode, exported, pngSize, start, unzip } from './agent';
+import { expect, test } from '../../fixtures';
+import { call, decode, exported, pngSize, start, unzip } from '../agent';
 
 /*
  * Fifty pages moved and laid out with what is on them are fifty files, each

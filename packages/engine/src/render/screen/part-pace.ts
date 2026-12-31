@@ -1,6 +1,6 @@
-import { stableStringify } from '../core/hash';
-import { KEPT_MS } from './briefly';
-import type { StepJob } from './protocol';
+import { stableStringify } from '../../core/hash';
+import { KEPT_MS } from '../briefly';
+import type { StepJob } from '../protocol';
 
 /*
  * How much of what a dense screen shows at 100 % a value is drawn on while

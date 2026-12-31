@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -12,7 +12,7 @@ import {
   setValues,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Type past plain lines, as an agent sets it: text along a path, vertical

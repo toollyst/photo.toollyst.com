@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -10,7 +10,7 @@ import {
   photoOf,
   start,
   unzip,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's slices and Trim, Illustrator's Asset Export, as an agent

@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer } from './engine/agent';
-import { retouched } from './retouch';
+import { addLayer } from '../engine/agent';
+import { retouched } from '../retouch/retouch';
+import type { XY } from '../selection/area-draw';
 import { at, SIZE, texts, textThere } from './typing';
 
 /*

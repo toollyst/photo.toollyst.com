@@ -10,16 +10,15 @@ import {
 } from '@photo/editor';
 import type { Size, Stroke, StrokeOnScreen } from '@photo/engine';
 import { create } from 'zustand';
-
-import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
+import { dragOnStage, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { atNow } from '../../../shared/model/stage/aim';
 import {
   byHand,
   layStrokes,
   liftStrokes,
   paintLive,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { fromOf } from '../lib/marks';
 import { type PickedStroke, pickedNow, pickStroke } from './marks';
 import { HEAL, useRetouch } from './settings';

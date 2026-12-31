@@ -1,4 +1,4 @@
-import type { Brush, Stroke } from './types';
+import type { Brush, Stroke } from '../types';
 
 /*
  * Photoshop's paint symmetry: each stroke painted again mirrored across

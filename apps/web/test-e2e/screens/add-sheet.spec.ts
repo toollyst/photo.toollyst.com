@@ -1,24 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
-
-import {
-  addByTyping,
-  openAdd,
-  SEEN,
-  scene,
-  steps,
-  tilePictures,
-  tilesAsked,
-  toolIds,
-  VARIED,
-  watchTiles,
-} from './add-sheet';
 import {
   call,
   newCanvas,
   openImage,
   photos,
   standInLibRaw,
-} from './engine/agent';
+} from '../engine/agent';
 import {
   callTool,
   expect,
@@ -34,7 +21,19 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import {
+  addByTyping,
+  openAdd,
+  SEEN,
+  scene,
+  steps,
+  tilePictures,
+  tilesAsked,
+  toolIds,
+  VARIED,
+  watchTiles,
+} from './add-sheet';
 
 /*
  * The Add sheet with every layer that is laid over a photo: found by typing

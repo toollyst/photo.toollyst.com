@@ -2,11 +2,10 @@
 
 import { SettingRows, useT } from '@photo/editor';
 import { type CSSProperties, Fragment } from 'react';
-
-import { GRAY_TOOL, useColorView } from '../model/color-view';
-import type { LayerValues } from '../model/layer-values';
-import { LayerRow } from './layer-row';
-import { PullButton } from './pull-button';
+import type { LayerValues } from '../../model/layer-values';
+import { GRAY_TOOL, useColorView } from '../../model/stage/color-view';
+import { LayerRow } from '../layer-row';
+import { PullButton } from '../pull-button';
 
 /** The six colors a gray is made from, where each is on the wheel. */
 const COLORS = [

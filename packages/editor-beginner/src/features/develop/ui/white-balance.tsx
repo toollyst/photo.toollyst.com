@@ -13,7 +13,7 @@ import { PipetteIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { DROPPER } from '../../../shared/model/dropper';
+import { DROPPER } from '../../../shared/model/tools/dropper';
 
 /** White balance's own line, over its two values: Auto for it alone, and the dropper. */
 export function WhiteBalance({

@@ -1,4 +1,4 @@
-import { triangleLod } from '../resample';
+import { triangleLod } from '../../resample';
 
 /*
  * The triangles the GPU draws a picture through a mesh with

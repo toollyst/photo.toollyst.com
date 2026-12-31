@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 describe('a distortion’s center', () => {
   test('is said by help and moved with set_values', async () => {

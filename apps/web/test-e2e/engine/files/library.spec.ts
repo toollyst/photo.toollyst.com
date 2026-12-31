@@ -1,4 +1,10 @@
-import { expect, jpegWithExif, openPhotoCount, photo, test } from '../fixtures';
+import {
+  expect,
+  jpegWithExif,
+  openPhotoCount,
+  photo,
+  test,
+} from '../../fixtures';
 import {
   addLayer,
   call,
@@ -12,7 +18,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Lightroom's library, as an agent drives it: stars, flags, labels,

@@ -5,4 +5,3 @@
 // `/not-found`) so a route pulls in only what it shows; data without React is
 // in `/seo`.
 
-export type { PageMetadata } from './shared/lib/metadata';

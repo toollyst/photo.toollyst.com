@@ -1,10 +1,10 @@
-import type { RenderContext } from '../layers/define';
+import type { RenderContext } from '../../layers/define';
 import {
   PEOPLE_SIDE,
   type People,
   type PeopleFound,
   splitPeople,
-} from '../selection/people';
+} from '../../selection/people';
 import { type Asker, answered } from './answering';
 import { rememberedOf } from './model-answers';
 import { pixelsHash, planesKept } from './model-pictures';

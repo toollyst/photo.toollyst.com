@@ -1,6 +1,6 @@
-import type { Rect, Stroke } from '../core/types';
-import type { RenderContext } from '../layers/define';
-import { SAM21_TINY } from '../models/catalog';
+import type { Rect, Stroke } from '../../core/types';
+import type { RenderContext } from '../../layers/define';
+import { SAM21_TINY } from '../../models/catalog';
 import {
   bestMask,
   inView,
@@ -11,7 +11,7 @@ import {
   pointInView,
   pointView,
   strokePoints,
-} from '../selection/objects';
+} from '../../selection/objects';
 import { type Asker, answered, digestOf, type Question } from './answering';
 import { answerKey, rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';

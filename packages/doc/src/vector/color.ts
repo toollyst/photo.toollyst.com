@@ -5,10 +5,9 @@ import {
   type Intent,
   type PressProfile,
 } from '@photo/engine';
-
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { withLayout } from './guides';
+import { withLayout } from '../canvas/guides';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
 
 /*
  * A document's color management (Photoshop's Edit › Color Settings, View ›

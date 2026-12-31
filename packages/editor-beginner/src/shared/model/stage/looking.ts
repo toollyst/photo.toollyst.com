@@ -16,7 +16,7 @@ import {
 import type { Area } from '@photo/engine';
 import { create } from 'zustand';
 
-import { useManyPicked } from '../lib/use-many';
+import { useManyPicked } from '../../lib/use/use-many';
 
 /**
  * What the column is about, one thing at a time: several picked together,

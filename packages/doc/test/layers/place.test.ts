@@ -1,7 +1,7 @@
 import { boxToImage, clampPlacement, type PathData } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { MIN_SIDE, placePath, turnedPlacement } from '../src/place';
+import { MIN_SIDE, placePath, turnedPlacement } from '../../src/layers/place';
 
 const FRAME = { width: 1000, height: 500 };
 

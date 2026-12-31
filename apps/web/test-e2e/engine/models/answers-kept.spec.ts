@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
-import { maskOf, selectArea, useSelection } from '../selection';
+import { expect, test } from '../../fixtures';
+import { maskOf, selectArea, useSelection } from '../../selection/selection';
 import {
   addLayer,
   box,
@@ -11,7 +11,7 @@ import {
   photos,
   standInLaunchQueue,
   start,
-} from './agent';
+} from '../agent';
 import { startWithEveryModel } from './every-model';
 import {
   answersSaved,

@@ -1,8 +1,8 @@
 import { layerSize, type Size } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { isStepOn, zoneSpans } from './read';
-import { stepLayers } from './step-layers';
+import type { PhotoDocument, Step } from '../document';
+import { isStepOn, zoneSpans } from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * The canvas the layers draw on, worked out from the document rather than

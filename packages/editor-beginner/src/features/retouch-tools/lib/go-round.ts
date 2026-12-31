@@ -1,7 +1,7 @@
 import type { Size } from '@photo/engine';
 
-import type { Moved, XY } from '../../../shared/lib/drag-on-stage';
-import type { Over } from '../../../shared/ui/photo-surface';
+import type { Moved, XY } from '../../../shared/lib/stage/drag-on-stage';
+import type { Over } from '../../../shared/ui/stage/photo-surface';
 
 /** So far (CSS px) before a press goes round something. */
 export const SLOP = 4;

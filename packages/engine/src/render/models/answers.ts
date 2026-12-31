@@ -1,20 +1,27 @@
-import { type Homography, invertHomography } from '../core/placement';
-import { SAME_PLACE } from '../layers/canvas-map';
+import { type Homography, invertHomography } from '../../core/place/placement';
+import { SAME_PLACE } from '../../layers/canvas-map';
 import type {
   AnswerJob,
   AnswerTo,
   AreaAnswer,
   AreaAsk,
-} from '../selection/answers';
-import { type DepthMap, depthOn } from '../selection/depth';
+} from '../../selection/answers';
+import { type DepthMap, depthOn } from '../../selection/depth';
+import { onUnder, underOf } from '../bake';
+import { reading } from '../cache';
+import { createCanvas } from '../canvas';
+import { noiseIn } from '../mask/area-edge';
+import { colorAt } from '../mask/select-color';
+import { noiseSeen } from '../noise';
+import { drawOnClear } from '../pipeline';
+import type { SampledJob, StepJob } from '../protocol';
+import { photoSideOf, sceneUnder } from '../scene';
+import { sourceOf } from '../sources';
+import type { PhotoState, Work } from '../state';
+import { cachedWords, lineStrip } from '../words';
 import { type Asker, answeringOf, askerFor, selecting } from './answering';
-import { noiseIn } from './area-edge';
-import { onUnder, underOf } from './bake';
-import { reading } from './cache';
-import { createCanvas } from './canvas';
 import { cachedDepth, depthSize } from './depth';
 import { pixelsHash } from './model-pictures';
-import { noiseSeen } from './noise';
 import {
   cachedObjectAt,
   cachedObjectUnder,
@@ -22,13 +29,6 @@ import {
   passedObjectAt,
 } from './objects';
 import { cachedPeople } from './people';
-import { drawOnClear } from './pipeline';
-import type { SampledJob, StepJob } from './protocol';
-import { photoSideOf, sceneUnder } from './scene';
-import { colorAt } from './select-color';
-import { sourceOf } from './sources';
-import type { PhotoState, Work } from './state';
-import { cachedWords, lineStrip } from './words';
 
 /*
  * Worker only. What a picture says of a place on it before anything is

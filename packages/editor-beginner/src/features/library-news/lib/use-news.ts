@@ -12,7 +12,7 @@ import { toast } from '@photo/ui/components/toast';
 import { useEffect, useState } from 'react';
 
 import { useLibraryEntries } from '../../../shared/model/library';
-import { type Look, pressLook } from '../../../shared/model/looks';
+import { type Look, pressLook } from '../../../shared/model/stage/looks';
 
 const NONE: readonly LibraryUpdate[] = [];
 

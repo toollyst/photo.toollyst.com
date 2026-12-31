@@ -11,14 +11,13 @@ import {
   type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox } from './align';
-import { bentBox, distortStep, pictureBox } from './distort';
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit } from './edit';
-import { editStepProps } from './edits';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { placedBox } from '../layers/align';
+import { bentBox, distortStep, pictureBox } from '../photo/distort';
+import { BOARD_TOOL, isStepLocked } from '../read';
 import { drawnAspect, drawnPlacement, type PictureAspect } from './layout';
-import { BOARD_TOOL, isStepLocked } from './read';
 
 /*
  * Illustrator's Perspective Grid as edits: the grid set (one-, two- or
@@ -28,7 +27,7 @@ import { BOARD_TOOL, isStepLocked } from './read';
  * by its corners (Photoshop's Distort), a shape, path or text by a
  * perspective envelope (`warp: 'perspective'`, the four corners in its
  * `warpMesh`), each still editable. Release takes the perspective off.
- * The geometry is the engine's (`core/perspective-grid.ts`). One undo each.
+ * The geometry is the engine's (`core/place/perspective-grid.ts`). One undo each.
  */
 
 /** A grid as asked: a ready one (`points`), or its parts changed. */

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { setMemoryBudget, useScratch } from '../../src/render/cache';
+import { setMemoryBudget, useScratch } from '../../../src/render/cache';
 import {
   givePicture,
   isWhole,
@@ -16,9 +16,9 @@ import {
   pieceOf,
   planesKept,
   wholeOf,
-} from '../../src/render/model-pictures';
-import type { Scratch } from '../../src/render/scratch';
-import { fileThreads } from './file-threads';
+} from '../../../src/render/models/model-pictures';
+import type { Scratch } from '../../../src/render/scratch';
+import { fileThreads } from '../file-threads';
 
 /*
  * What a model drew of a picture is minutes of work: kept while memory

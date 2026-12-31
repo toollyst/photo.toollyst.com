@@ -9,17 +9,20 @@ import {
 } from '@photo/editor';
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import {
   type Over,
   overOf,
   PhotoSurface,
-} from '../../../shared/ui/photo-surface';
+} from '../../../shared/ui/stage/photo-surface';
 import { LIQUIFY } from '../model/settings';
 import { shapeStroke } from '../model/shape-liquify';
 

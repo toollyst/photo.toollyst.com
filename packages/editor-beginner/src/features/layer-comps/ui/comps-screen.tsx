@@ -25,7 +25,7 @@ import {
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
-import { useVersionPicture } from '../../../shared/lib/use-version-picture';
+import { useVersionPicture } from '../../../shared/lib/use/use-version-picture';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { NameField } from '../../../shared/ui/name-field';
 import { OrderList } from '../../../shared/ui/order-list';

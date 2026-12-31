@@ -2,7 +2,7 @@ import type {
   WarpPictures,
   WarpWorkerMessage,
   WarpWorkerRequest,
-} from '../warp-worker/protocol';
+} from '../../warp-worker/protocol';
 
 /*
  * Main thread. The photo as a hand bends it, worked out by a worker of its

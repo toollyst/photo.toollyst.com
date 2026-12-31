@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from './add-sheet';
-import { onScreen, title, type XY } from './area-draw';
-import { apart, keepPicture } from './area-work';
-import { addLayer, call } from './engine/agent';
-import { openThings, THINGS_SIZE } from './find';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
+import { addLayer, call } from '../engine/agent';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
+import { onScreen, title, type XY } from '../selection/area-draw';
+import { apart, keepPicture } from '../selection/area-work';
+import { openThings, THINGS_SIZE } from '../selection/find';
+import { selectArea } from '../selection/selection';
 import {
   drawn,
   openWall,
@@ -20,7 +20,6 @@ import {
   takeRetouch,
   WALL,
 } from './retouch';
-import { selectArea } from './selection';
 
 /*
  * What each retouching brush does beyond its first stroke

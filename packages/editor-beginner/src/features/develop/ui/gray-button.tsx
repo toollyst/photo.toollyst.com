@@ -4,7 +4,7 @@ import { GRAY_TOOL, heldOwn, switchGray } from '@photo/doc';
 import { usePhotoStore, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 
-import { triedHeld } from '../../../shared/model/held';
+import { triedHeld } from '../../../shared/model/tools/held';
 
 /** The photo in black and white, or back in color. What was set in either stays. */
 export const turnGray = (photoId: string) =>

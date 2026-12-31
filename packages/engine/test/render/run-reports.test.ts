@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayerRenderer } from '../../src/layers/define';
 import { renderers } from '../../src/layers/renderers';
-import { pictureTaken } from '../../src/render/first-picture';
 import { frameOf } from '../../src/render/frames';
 import type { StepJob, WorkerMessage } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
+import { pictureTaken } from '../../src/render/screen/first-picture';
 import {
   type PhotoState,
   photos,

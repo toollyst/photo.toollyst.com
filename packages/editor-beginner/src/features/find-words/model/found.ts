@@ -17,7 +17,7 @@ import type { SpellingLanguage } from '@photo/engine';
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 
-import { TEXT_TOOL } from '../../../shared/model/typing';
+import { TEXT_TOOL } from '../../../shared/model/tools/typing';
 import { useWords } from '../../../shared/model/words';
 
 /** What the spelling of a photo's texts is: looked at again whenever they, the language or the words known change. */

@@ -1,9 +1,9 @@
 import { FULL_PLACEMENT, type Placement } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { BOARD_TOOL } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { BOARD_TOOL } from '../read';
 
 /*
  * Photoshop's Edit › Sky Replacement, of layers there are: a group that

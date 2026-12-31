@@ -25,7 +25,7 @@ import { Label } from '@photo/ui/components/label';
 import { Switch } from '@photo/ui/components/switch';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { showWhole } from '../lib/show-whole';
+import { showWhole } from '../lib/stage/show-whole';
 import {
   aiNoiseSeen,
   getAiNoise,
@@ -35,7 +35,7 @@ import {
   useAiNoiseUnseen,
   useAiNoiseWaits,
 } from '../model/ai-noise';
-import { useBlankBottom } from '../model/counted-picture';
+import { useBlankBottom } from '../model/stage/counted-picture';
 import { LongLayerNote } from './long-layer';
 
 /** What takes a part of the photo away. */

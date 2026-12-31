@@ -1,7 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { ScanTextIcon } from 'lucide-react';
 
-import { PHOTO_TEXT } from '../../../shared/model/photo-text';
+import { PHOTO_TEXT } from '../../../shared/model/tools/photo-text';
 import { LinesMore, LinesOptions, LinesRow } from '../ui/lines-options';
 import { LinesStage } from '../ui/lines-stage';
 import { stopMaking, takeLines } from './lines';

@@ -4,8 +4,8 @@ import {
   type SubjectMask,
 } from '../../layers/cutout/segment';
 import type { RenderContext } from '../../layers/define';
-import { viewOf } from '../model-answers';
-import { pictureKey, samePixels } from '../stroke-cache';
+import { viewOf } from '../models/model-answers';
+import { pictureKey, samePixels } from '../strokes/stroke-cache';
 import { bitmapOf, type Picture } from './picture';
 
 /*

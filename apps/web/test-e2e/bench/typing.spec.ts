@@ -1,8 +1,8 @@
-import { largeScene } from '../add-sheet';
-import { photoBox } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
 import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
-import { caretAt, field } from '../typing';
+import { largeScene } from '../screens/add-sheet';
+import { photoBox } from '../selection/area-draw';
+import { caretAt, field } from '../text/typing';
 import { traced } from './traced';
 
 /*

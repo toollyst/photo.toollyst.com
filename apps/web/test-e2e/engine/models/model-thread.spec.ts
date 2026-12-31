@@ -8,8 +8,8 @@ import {
   stubCutoutModel,
   stubFaceModel,
   test,
-} from '../fixtures';
-import { addLayer, call, exported, openImage, start } from './agent';
+} from '../../fixtures';
+import { addLayer, call, exported, openImage, start } from '../agent';
 
 /*
  * Models run in a worker of their own. A model holds the thread it runs on

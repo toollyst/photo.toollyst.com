@@ -14,8 +14,8 @@ import {
   withPart,
   withRow,
   withStroke,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * A mask as a list of parts. What the engine makes of an area is folded here

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clippedPicture, countLevels } from '../../src/core/histogram';
+import { clippedPicture, countLevels } from '../../../src/core/color/histogram';
 
 const pixels = (...all: [number, number, number, number?][]) =>
   Uint8ClampedArray.from(

@@ -1,14 +1,14 @@
-import { type Area, isAreaKept } from '../core/area';
-import type { Size } from '../core/types';
-import { paintedBuffers } from '../selection/edging/handed';
-import { seenWhole, wholeView } from '../selection/edging/views';
-import { answeringOf, askerFor } from './answering';
+import { type Area, isAreaKept } from '../../core/area/area';
+import type { Size } from '../../core/types';
+import { paintedBuffers } from '../../selection/edging/handed';
+import { seenWhole, wholeView } from '../../selection/edging/views';
+import { areaEdgeOf, areaMaskBytes } from '../bake';
+import { letGoOf } from '../cache';
+import { createCanvas } from '../canvas';
+import { answeringOf, askerFor } from '../models/answering';
+import type { AreaJob, KnownEdge, MaskBytes, PaintedEdge } from '../protocol';
+import type { PhotoState, Work } from '../state';
 import { type AreaSources, areaAlpha } from './area';
-import { areaEdgeOf, areaMaskBytes } from './bake';
-import { letGoOf } from './cache';
-import { createCanvas } from './canvas';
-import type { AreaJob, KnownEdge, MaskBytes, PaintedEdge } from './protocol';
-import type { PhotoState, Work } from './state';
 
 /*
  * Worker only. An area selection over its photo as bytes, no file of it

@@ -1,7 +1,7 @@
-import { FULL_RECT } from '../../core/geometry';
-import { whiteBalance } from '../../core/white-balance';
+import { whiteBalance } from '../../core/color/white-balance';
+import { FULL_RECT } from '../../core/place/geometry';
 import { createCanvas } from '../../render/canvas';
-import { partPixels } from '../../render/past-edges';
+import { partPixels } from '../../render/screen/past-edges';
 import type { LayerRenderer } from '../define';
 import type { balance } from './spec';
 

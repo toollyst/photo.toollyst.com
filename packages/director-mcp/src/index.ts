@@ -15,42 +15,24 @@ export {
   type ClientInfo,
   type Mode,
   type Principal,
-  SCOPES,
-  type Scope,
   scopesFor,
 } from './caller';
-export {
-  type CallOptions,
-  DirectorClient,
-  DirectorError,
-  type McpClient,
-} from './client';
+export { DirectorClient } from './client';
 export {
   EDIT_META,
-  OUTCOME_META,
   RUN_META,
-  SCOPE_META,
-  STRICT_META,
 } from './meta';
 export {
-  type Content,
   ErrorCode,
-  type ImageContent,
   isRequest,
   type JsonObject,
   type JsonRpcMessage,
   type JsonRpcNotification,
-  type JsonRpcRequest,
   type JsonRpcResponse,
   type JsonValue,
   PROTOCOL_VERSION,
   type RequestId,
-  type ResourceContent,
-  type ResourceContents,
-  type ResourceInfo,
-  type ResourceTemplateInfo,
   SUPPORTED_VERSIONS,
-  type TextContent,
   type ToolInfo,
   type ToolResult,
 } from './protocol';
@@ -59,23 +41,16 @@ export {
   type CallOutcome,
   type CallRecord,
   type DirectorConnection,
-  type DirectorOptions,
   DirectorServer,
 } from './server';
 export {
-  anySignal,
   CanceledError,
   cancellation,
-  type Signal,
   throwIfCanceled,
 } from './signal';
 export {
-  errorResult,
   jsonResult,
-  matchTemplate,
   type Provider,
-  type Resource,
-  type ResourceTemplate,
   type Tool,
   type ToolContext,
   textResult,

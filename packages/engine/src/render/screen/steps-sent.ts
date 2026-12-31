@@ -1,4 +1,4 @@
-import type { StepJob } from './protocol';
+import type { StepJob } from '../protocol';
 
 /*
  * A photo's steps as they go to the render worker for a run. A document of

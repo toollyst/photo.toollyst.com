@@ -17,24 +17,29 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import { pictureUnder, type XY } from '../../../shared/lib/drag-on-stage';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import type { Way } from '../../../shared/lib/hand-stroke';
 import { pathD } from '../../../shared/lib/path-svg';
-import { seenOf } from '../../../shared/lib/seen-part';
-import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
-import { useFrame } from '../../../shared/lib/use-frame';
-import type { Ink } from '../../../shared/model/ink';
-import { usePaint } from '../../../shared/model/paint';
-import { inked, usePathLook } from '../../../shared/model/path-look';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
-import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import { pictureUnder, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import type { Way } from '../../../shared/lib/stage/hand-stroke';
+import { seenOf } from '../../../shared/lib/stage/seen-part';
+import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import type { Ink } from '../../../shared/model/tools/ink';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { inked, usePathLook } from '../../../shared/model/tools/path-look';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
 import { InkOver } from '../../../shared/ui/ink';
-import { Dots } from '../../../shared/ui/path-dots';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
+import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { Dots } from '../../../shared/ui/stage/path-dots';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { eraserOn, perform, type Stroke, shareOf } from '../model/run';
 import { PATH_ERASER, PENCIL, useHandPaths } from '../model/ways';
 

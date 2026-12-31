@@ -1,6 +1,6 @@
 import type { Size } from '../core/types';
-import { type AreaSources, areaAlpha, areaEdge } from '../render/area';
-import { edges } from '../render/area-edge';
+import { type AreaSources, areaAlpha, areaEdge } from '../render/mask/area';
+import { edges } from '../render/mask/area-edge';
 import type { PixelBytes } from '../render/protocol';
 import type { DrawOutline } from './serve';
 

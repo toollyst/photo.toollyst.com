@@ -11,14 +11,13 @@ import {
   normalizeArea,
   type Stroke,
 } from '@photo/engine';
-
-import { isDepthBlur, isUnfocused, withFocusOf } from './depth-focus';
-import type { PhotoDocument, Step } from './document';
-import { askedShape } from './found-shape';
-import { fromBelow } from './jobs';
+import { askedShape } from '../area/found-shape';
+import type { PhotoDocument, Step } from '../document';
+import { fromBelow } from '../jobs';
+import { isDepthBlur, isUnfocused, withFocusOf } from '../photo/depth-focus';
+import { maskOf } from '../photo/own-steps';
+import { BOARD_TOOL, groupChain } from '../read';
 import { CUTOUT_TOOL, maskNow, maskRows } from './mask-parts';
-import { maskOf } from './own-steps';
-import { BOARD_TOOL, groupChain } from './read';
 
 /*
  * What of a photo's masks goes to another photo with its settings: copied to

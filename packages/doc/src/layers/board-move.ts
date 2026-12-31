@@ -6,8 +6,8 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { BOARD_TOOL, groupChain, ownStepOf } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { BOARD_TOOL, groupChain, ownStepOf } from '../read';
 
 /*
  * A layer that moves or bends what is on it as one picture (a smart object):

@@ -10,11 +10,12 @@ import {
   type Size,
 } from '@photo/engine';
 
-import { type AreaChange, cleanedBy, modifyArea } from './area';
+import { type AreaChange, cleanedBy, modifyArea } from '../area/area';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { takesFringe } from '../layers/draws';
+import { isStepLocked } from '../read';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { takesFringe } from './draws';
-import type { Edit } from './edit';
 import {
   isOfAnother,
   looksIn,
@@ -24,7 +25,6 @@ import {
 } from './mask-found';
 import { changeMask } from './mask-host';
 import { contentOf, emptied, maskEdit, maskNow, withPart } from './mask-parts';
-import { isStepLocked } from './read';
 
 /*
  * Lightroom's masks as edits: a layer's mask made of an area (`mask:

@@ -14,8 +14,8 @@ import {
   placeByKey,
   placeOn,
   useStageFocus,
-} from '../lib/stage-places';
-import { Loupe, type LoupeAt } from './loupe';
+} from '../../lib/stage/stage-places';
+import { Loupe, type LoupeAt } from '../stage/loupe';
 
 /**
  * A dropper over the photo, whatever it is for: a loupe on `picture` beside

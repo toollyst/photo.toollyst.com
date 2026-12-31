@@ -19,8 +19,8 @@ import {
   turnedBy,
   turnOf,
   WHOLE_CORNERS,
-} from '../src';
-import { after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, tools } from '../fixtures';
 
 const SIZE = { width: 4000, height: 3000 };
 

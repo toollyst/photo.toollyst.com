@@ -7,7 +7,7 @@ import {
   readMetadataPreset,
   withMetadataPreset,
   withoutMetadataPreset,
-} from '../src';
+} from '../../src';
 
 describe('metadata presets', () => {
   test('keep what is often said: texts, stars, a label and keywords to add', () => {

@@ -1,9 +1,8 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import { standInRecognition } from '../faces';
-import { expect, stubFaceModel, test } from '../fixtures';
-import { call, keepModels, newCanvas, start } from './agent';
+import { expect, stubFaceModel, test } from '../../fixtures';
+import { standInRecognition } from '../../retouch/faces';
+import { call, keepModels, newCanvas, start } from '../agent';
 
 /*
  * Lightroom's People view, as an agent uses it: faces found in the open

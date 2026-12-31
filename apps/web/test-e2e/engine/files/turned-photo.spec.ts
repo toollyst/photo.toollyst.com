@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, test } from '../fixtures';
+import { expect, pixelPng, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -11,7 +11,7 @@ import {
   setValues,
   standInLibRaw,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * A photo turned, mirrored and straightened under its crop and what is laid

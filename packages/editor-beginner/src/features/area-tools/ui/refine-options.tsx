@@ -38,8 +38,9 @@ import {
   SunIcon,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { openOptions } from '../../../shared/model/column';
+import { COVER_FILL, useCover } from '../../../shared/model/stage/mask-cover';
 import {
   EDGE_LOOKS,
   type EdgeLookAs,
@@ -48,15 +49,14 @@ import {
   setEdgeLook,
   showBefore,
   useEdgeLook,
-} from '../../../shared/model/edge-look';
-import { COVER_FILL, useCover } from '../../../shared/model/mask-cover';
+} from '../../../shared/model/tools/edge-look';
 import {
   brushFromSlider,
   brushToSlider,
   PX_BRUSH,
   setPxBrush,
   usePxBrush,
-} from '../../../shared/model/px-brush';
+} from '../../../shared/model/tools/px-brush';
 import { pressName } from '../../../shared/model/value-press';
 import { BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';

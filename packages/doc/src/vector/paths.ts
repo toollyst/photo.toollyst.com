@@ -17,16 +17,16 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
-import { placePath } from './place';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, mixValues, replaceStep, withoutSteps } from '../edit';
+import { placePath } from '../layers/place';
 import {
   BOARD_TOOL,
   groupChain,
   isStepLocked,
   isStepOn,
   PATH_TOOL,
-} from './read';
+} from '../read';
 
 /*
  * Shapes and paths as outlines: a shape turned into a path (Convert to path),

@@ -18,15 +18,11 @@ import {
 } from '@photo/engine';
 import { stepName } from '@photo/engine-tools';
 
-import { areaJob } from './area';
-import { type BakePlan, drawsOnTop } from './bake';
-import type { LayerMark, PhotoDocument, Step, StepGroup } from './document';
-import { toolName } from './edit';
-import { aloneJobs, fromBelow, jobOf } from './jobs';
-import { laidBlends } from './laid-blend';
-import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
-import { smartFiltersToPsd } from './psd-filters';
-import { shapeToPsd } from './psd-shape';
+import { areaJob } from '../area/area';
+import type { LayerMark, PhotoDocument, Step, StepGroup } from '../document';
+import { toolName } from '../edit';
+import { aloneJobs, fromBelow, jobOf } from '../jobs';
+import { laidBlends } from '../layers/laid-blend';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -36,7 +32,11 @@ import {
   parentOf,
   stepRows,
   zoneSpans,
-} from './read';
+} from '../read';
+import { type BakePlan, drawsOnTop } from '../retouch/bake';
+import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
+import { smartFiltersToPsd } from './psd-filters';
+import { shapeToPsd } from './psd-shape';
 
 /*
  * A photo as a Photoshop file (F4a): what the render worker draws for each

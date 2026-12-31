@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-
+import type { Fill } from '../../../src/core/paint/paint-geometry';
+import {
+  gradientPlane,
+  planeAt,
+} from '../../../src/core/paint/vector-gradient';
 import {
   type Affine,
   applyAffine,
@@ -8,9 +12,7 @@ import {
   rotateAffine,
   skewXAffine,
   translateAffine,
-} from '../../src/core/affine';
-import type { Fill } from '../../src/core/paint-geometry';
-import { gradientPlane, planeAt } from '../../src/core/vector-gradient';
+} from '../../../src/core/place/affine';
 
 type Linear = Extract<Fill, { type: 'linear' }>;
 type Radial = Extract<Fill, { type: 'radial' }>;

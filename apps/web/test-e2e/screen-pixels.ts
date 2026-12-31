@@ -1,11 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openGroup, put } from './column';
-import { beforeOn, compareBar, compareButton, stageOf } from './compare';
-import { at100, photoBox } from './detail';
 import { call } from './engine/agent';
-import { rgbPng } from './engine/noise';
+import { rgbPng } from './engine/models/noise';
 import { expect, notBusy, openWithPicker, settle, test, ui } from './fixtures';
+import { beforeOn, compareBar, compareButton, stageOf } from './photo/compare';
+import { at100, photoBox } from './photo/detail';
+import { openGroup, put } from './screens/column';
 
 /*
  * 100 % is a pixel of the photo on one of the screen's

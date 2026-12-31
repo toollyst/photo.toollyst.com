@@ -5,7 +5,7 @@ import {
   hexOfRgb,
 } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { type Graded, gradedNow, pointsOf, setGraded } from './on-photo';
 import { pickedNow, pickPoints } from './picked';
 

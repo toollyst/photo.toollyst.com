@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { drawnBox, grownBox } from '../../src/render/drawn';
+import { drawnBox, grownBox } from '../../../src/render/screen/drawn';
 
 /** A clear width × height picture with the given pixels drawn. */
 function picture(width: number, height: number, drawn: [number, number][]) {

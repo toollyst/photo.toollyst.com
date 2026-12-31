@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
+import { expect, openWithPicker, photo, settle, test, ui } from '../fixtures';
 import {
   boxAt,
   closeValues,
@@ -7,8 +7,7 @@ import {
   openValues,
   put,
   takePhotoTool,
-} from './column';
-import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
+} from '../screens/column';
 
 /*
  * The room the editor leaves the photo (docs/build/items/S-01.md, "사진

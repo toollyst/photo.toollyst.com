@@ -1,8 +1,8 @@
 import type { LensProfile } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { setToolProp } from './edits';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { setToolProp } from '../edits';
 import { ownStep } from './own';
 import { LENS_TOOL } from './photo-side';
 

@@ -2,8 +2,11 @@ import { usePhotoStore } from '@photo/editor';
 import type { WordLine } from '@photo/engine';
 import { useMemo } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
-import { takenLines, useMadeTexts } from '../../../shared/model/photo-text';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  takenLines,
+  useMadeTexts,
+} from '../../../shared/model/tools/photo-text';
 import { useLines } from './lines';
 
 const NONE: readonly WordLine[] = [];

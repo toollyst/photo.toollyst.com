@@ -1,4 +1,4 @@
-import { PATTERNS, type PatternName } from '../../core/pattern';
+import { PATTERNS, type PatternName } from '../../core/paint/pattern';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { UPRIGHT } from '../on-picture';

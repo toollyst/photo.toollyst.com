@@ -8,9 +8,9 @@ import {
   useT,
 } from '@photo/editor';
 
-import { usePhotoPalette } from '../lib/use-photo-palette';
-import { usePaint } from '../model/paint';
-import { Swatch } from './glass';
+import { usePhotoPalette } from '../../lib/use/use-photo-palette';
+import { usePaint } from '../../model/tools/paint';
+import { Swatch } from '../glass';
 
 /** Always there besides the photo's own colors. */
 const BASICS = [

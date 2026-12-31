@@ -1,6 +1,6 @@
-import { BUFFER, MAP_READ } from './flags';
-import { type PixelPass, runPixelPass } from './pass';
-import { closePicture, newPicture, type Picture } from './picture';
+import { BUFFER, MAP_READ } from '../flags';
+import { type PixelPass, runPixelPass } from '../pass';
+import { closePicture, newPicture, type Picture } from '../picture';
 
 /*
  * Worker only. A rank filter on the GPU (`filters/stylize.ts`'s

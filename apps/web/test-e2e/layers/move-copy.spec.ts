@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { onScreen, title, type XY } from './area-draw';
+import { call, exported } from '../engine/agent';
+import { expect, pixelPng, test, ui } from '../fixtures';
+import { drawn, type Rgb, retouched, setLine } from '../retouch/retouch';
+import { onScreen, title, type XY } from '../selection/area-draw';
 import {
   apart,
   doWork,
@@ -9,12 +11,9 @@ import {
   openKept,
   pixelsOf,
   work,
-} from './area-work';
-import { call, exported } from './engine/agent';
-import { finder, openThings } from './find';
-import { expect, pixelPng, test, ui } from './fixtures';
-import { drawn, type Rgb, retouched, setLine } from './retouch';
-import { edgeThere, selectArea, useSelection } from './selection';
+} from '../selection/area-work';
+import { finder, openThings } from '../selection/find';
+import { edgeThere, selectArea, useSelection } from '../selection/selection';
 
 /*
  * What is selected moved and copied by hand (docs/build/items/S-29.md): it

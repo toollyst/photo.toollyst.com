@@ -9,7 +9,7 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * What the person sees of a layer that couldn't be drawn (E-12): a mark on

@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-
+import type { StepJob } from '../../../src/render/protocol';
 import {
   AT_ONCE_MS,
   changedValue,
   type Pace,
   paceAfter,
   paceBefore,
-} from '../../src/render/part-pace';
-import { middleOf, piecesRound } from '../../src/render/part-pieces';
-import type { StepJob } from '../../src/render/protocol';
+} from '../../../src/render/screen/part-pace';
+import { middleOf, piecesRound } from '../../../src/render/screen/part-pieces';
 
 /*
  * On a dense screen what is seen of a photo at 100 % is four times what it

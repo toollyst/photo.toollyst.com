@@ -9,10 +9,9 @@ import {
   usePicked,
 } from '@photo/editor';
 import type { Size } from '@photo/engine';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
-import { type Ink, leaveInk } from '../../../shared/model/ink';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { type Ink, leaveInk } from '../../../shared/model/tools/ink';
 
 const photoOf = (photoId: string): Photo | undefined =>
   usePhotoStore.getState().photos[photoId];

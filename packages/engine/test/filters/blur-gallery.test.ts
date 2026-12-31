@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizePins } from '../../src/core/pins';
+import { normalizePins } from '../../src/core/place/pins';
 import {
   depthBlurMask,
   fieldIsSlow,

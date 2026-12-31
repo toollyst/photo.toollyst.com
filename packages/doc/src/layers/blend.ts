@@ -1,10 +1,10 @@
 import type { PathData, PathPoint, PathXY, Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { outlineOf, pathValues } from './paths';
-import { PATH_TOOL } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { PATH_TOOL } from '../read';
+import { outlineOf, pathValues } from '../vector/paths';
 
 /*
  * Illustrator's Blend: steps between two shapes, their boxes, colors,

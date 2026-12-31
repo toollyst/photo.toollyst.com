@@ -1,8 +1,8 @@
 import type { Stroke } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { pathStrokes, strokePath } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { pathStrokes, strokePath } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 400, height: 200 };
 

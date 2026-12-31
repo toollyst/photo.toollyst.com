@@ -22,15 +22,15 @@ import {
   simplifyPath,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, withoutSteps } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { addLayer } from './layers';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, withoutSteps } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { addLayer } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { PATH_TOOL, SHAPE_TOOL } from '../read';
 import { erasePaths, extendPath, pathStepOf } from './path-points';
 import { fillShows, propsOf, replaceWithPath, shapeOutlines } from './paths';
-import { placePath } from './place';
-import { PATH_TOOL, SHAPE_TOOL } from './read';
 
 /*
  * Illustrator's freehand tools, drawn into editable paths: the Pencil (a

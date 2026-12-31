@@ -1,5 +1,5 @@
-import { expect, stubPaper, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, newCanvas, start } from './agent';
+import { expect, stubPaper, test } from '../../fixtures';
+import { addLayer, box, call, colorsAt, newCanvas, start } from '../agent';
 
 /*
  * Illustrator's Shape Builder: a stroke joins the regions overlapping shapes

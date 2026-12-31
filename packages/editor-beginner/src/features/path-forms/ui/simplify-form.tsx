@@ -17,7 +17,7 @@ import {
   type Line,
   lineOfPhoto,
   useLine,
-} from '../../../shared/model/photo-line';
+} from '../../../shared/model/tools/photo-line';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says } from '../../../shared/ui/ways';
 import { useMade } from '../model/use-made';

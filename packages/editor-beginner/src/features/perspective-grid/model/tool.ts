@@ -1,7 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { Rotate3dIcon } from 'lucide-react';
 
-import { WALLS } from '../../../shared/model/three-d';
+import { WALLS } from '../../../shared/model/tools/three-d';
 import { OptionsTile } from '../../../shared/ui/ways';
 import { WallsOptions, WallsRow } from '../ui/options';
 import { WallsStage } from '../ui/walls-stage';

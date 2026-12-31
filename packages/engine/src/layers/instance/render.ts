@@ -4,11 +4,11 @@ import {
   slicedBox,
   slicedScale,
   uprightBox,
-} from '../../core/copy-box';
-import { placementBox } from '../../core/geometry';
-import { nineSliceCells, type SliceCell } from '../../core/nine-slice';
-import { isDistorted, isWholeFrame } from '../../core/placement';
-import { trimBox } from '../../core/trim';
+} from '../../core/area/copy-box';
+import { trimBox } from '../../core/pixels/trim';
+import { placementBox } from '../../core/place/geometry';
+import { nineSliceCells, type SliceCell } from '../../core/place/nine-slice';
+import { isDistorted, isWholeFrame } from '../../core/place/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { letGoOf } from '../../render/cache';
 import { createCanvas, toBitmap } from '../../render/canvas';

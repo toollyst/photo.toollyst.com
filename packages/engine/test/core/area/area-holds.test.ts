@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Area, AreaPart } from '../../src/core/area';
-import { areaHolds } from '../../src/core/area-holds';
+import type { Area, AreaPart } from '../../../src/core/area/area';
+import { areaHolds } from '../../../src/core/area/area-holds';
 
 const area = (...parts: AreaPart[]): Area => ({
   parts,

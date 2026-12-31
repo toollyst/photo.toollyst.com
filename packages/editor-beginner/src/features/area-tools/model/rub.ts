@@ -1,7 +1,7 @@
 import type { AreaOp } from '@photo/engine';
 import { create } from 'zustand';
 
-import { beginBrushAt } from '../../../shared/model/px-brush';
+import { beginBrushAt } from '../../../shared/model/tools/px-brush';
 
 /*
  * The brushes that select: the one rubbed over the photo, which spreads to

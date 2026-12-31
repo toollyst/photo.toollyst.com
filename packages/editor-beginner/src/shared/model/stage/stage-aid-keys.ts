@@ -8,7 +8,7 @@ import {
 } from '@photo/editor';
 import { DEFAULT_PPI, toPixels, type Unit } from '@photo/engine';
 
-import { say } from '../lib/say';
+import { say } from '../../lib/say';
 
 /** What is shown to line up by, on and off. */
 export const STAGE_AID_KEYS = {

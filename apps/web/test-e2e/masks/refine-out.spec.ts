@@ -1,9 +1,15 @@
 import type { Page } from '@playwright/test';
-
-import { title } from './area-draw';
-import { addLayer, call, colorsAt, exported } from './engine/agent';
-import { openThings } from './find';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, colorsAt, exported } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { title } from '../selection/area-draw';
+import { openThings } from '../selection/find';
+import {
+  useSelection as changeSelection,
+  edgeThere,
+  maskOf,
+  type Point,
+  selectArea,
+} from '../selection/selection';
 import {
   at100,
   HAIR,
@@ -15,13 +21,6 @@ import {
   shot,
   viewThere,
 } from './refined';
-import {
-  useSelection as changeSelection,
-  edgeThere,
-  maskOf,
-  type Point,
-  selectArea,
-} from './selection';
 
 /*
  * Where a refined selection goes (docs/build/items/S-22.md): a layer's

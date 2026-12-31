@@ -1,9 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { blank, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { valuesButton } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -12,8 +8,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { valuesButton } from '../screens/column';
+import { blank, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { caretAt, field, picked, said, texts } from './typing';
 
 /*

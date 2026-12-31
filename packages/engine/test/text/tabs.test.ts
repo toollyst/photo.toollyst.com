@@ -4,7 +4,7 @@ import {
   parseTabStops,
   tabPlace,
   tabStopsText,
-} from '../../src/core/tab-stops';
+} from '../../src/core/text/tab-stops';
 import { type Measurer, planText } from '../../src/layers/text/plan';
 import {
   isRich,

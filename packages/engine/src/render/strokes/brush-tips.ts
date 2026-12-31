@@ -1,8 +1,13 @@
-import { giveTip, hasTip, type Tip, tipAsset } from '../core/brush-tip';
-import type { Stroke } from '../core/types';
+import {
+  giveTip,
+  hasTip,
+  type Tip,
+  tipAsset,
+} from '../../core/brush/brush-tip';
+import type { Stroke } from '../../core/types';
 
 /*
- * Brush tips kept as assets (`core/brush-tip.ts`): a PNG whose alpha is the
+ * Brush tips kept as assets (`core/brush/brush-tip.ts`): a PNG whose alpha is the
  * paint, black, so it shows as the tip does wherever pictures do. Any
  * thread reads one; the render worker has those of a layer's strokes at
  * hand before it paints them.

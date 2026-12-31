@@ -11,8 +11,8 @@ import {
   type PhotoDocument,
   photoLight,
   setExposure,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 /**
  * A window that draws a photo of one gray (`level`, sRGB), with half of it

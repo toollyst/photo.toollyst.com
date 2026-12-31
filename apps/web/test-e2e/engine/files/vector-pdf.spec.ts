@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
+import { callTool, expect, test } from '../../fixtures';
 
 /*
  * The design as a vector PDF (export's `format: "pdf"`): the same plan as

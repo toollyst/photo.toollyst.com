@@ -23,8 +23,8 @@ import {
 import type { Rect } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { pickSlices } from '../../../shared/model/slice-picks';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { pickSlices } from '../../../shared/model/tools/slice-picks';
 
 /** One change of the slices, what it made in hand. */
 function change<R>(

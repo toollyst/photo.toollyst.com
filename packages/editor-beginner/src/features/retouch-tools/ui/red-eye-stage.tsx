@@ -10,8 +10,8 @@ import {
 } from '@photo/editor';
 import { eyeCircle } from '@photo/engine';
 
-import { useFrame } from '../../../shared/lib/use-frame';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { useCirclePress } from '../lib/circle-press';
 import { useMarkKeys } from '../lib/keys';
 import { pressEye, removeEye, useEyes, useRedEye } from '../model/red-eye';

@@ -12,7 +12,7 @@ import {
   stackedItems,
   stackWorks,
   unstack,
-} from '../src';
+} from '../../src';
 
 /** A photo taken `seconds` after 18:35:00, or with no time. */
 const shot = (id: string, seconds: number | null): LibraryItem => ({

@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call, openImage, paste, photos } from '../engine/agent';
+import { expect, photo, test, ui } from '../fixtures';
+import { setEdge } from '../masks/refined';
+import { THINGS, thingsPhoto } from '../things';
 import { take, type XY } from './area-draw';
 import {
   aimLine,
@@ -15,12 +18,8 @@ import {
   stepsNow,
   toolsNow,
 } from './area-work';
-import { addLayer, call, openImage, paste, photos } from './engine/agent';
 import { finder, openThings, THINGS_SIZE } from './find';
-import { expect, photo, test, ui } from './fixtures';
-import { setEdge } from './refined';
 import { edgeThere, selectArea } from './selection';
-import { THINGS, thingsPhoto } from './things';
 
 /*
  * Only what is selected is kept, the rest clear (docs/build/items/S-23.md):

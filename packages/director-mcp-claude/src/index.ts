@@ -5,7 +5,6 @@
 // Desktop runs the bridge.
 
 export {
-  type BridgeOptions,
   NOT_PAIRED,
   NOT_RUNNING,
   startBridge,
@@ -15,7 +14,5 @@ export {
   DIRNAME,
   ENV,
   EXTENSION_FILE_NAME,
-  type ExtensionOptions,
-  extensionManifest,
   MANIFEST_VERSION,
 } from './bundle';

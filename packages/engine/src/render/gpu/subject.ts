@@ -1,11 +1,11 @@
-import { type SubjectGrid, wholePixelsIn } from '../../core/subject';
+import { type SubjectGrid, wholePixelsIn } from '../../core/area/subject';
 import { type PixelPass, runPixelPass } from './pass';
 import type { Picture } from './picture';
 
 /*
  * Worker only. The subject model's grid (`cachedSubjectMask`) over a
  * picture on the GPU, in floats: each pixel's likelihood read between the
- * grid's cells at its middle, as `core/subject.ts`'s `subjectAlphas` reads
+ * grid's cells at its middle, as `core/area/subject.ts`'s `subjectAlphas` reads
  * it (the 8-bit engine draws the same grid on a canvas, its cells rounded
  * to bytes: `maskCanvas`). A closer look's finer cells decide over the
  * whole pixels inside its part; past the view the model saw, nothing.

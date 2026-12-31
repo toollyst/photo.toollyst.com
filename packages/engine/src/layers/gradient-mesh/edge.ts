@@ -1,4 +1,4 @@
-import type { MeshTriangles } from '../../core/gradient-mesh';
+import type { MeshTriangles } from '../../core/paint/gradient-mesh';
 
 /** Worker only. The mesh's outline as a path, what its fill is clipped smooth by (both engines). */
 export function meshEdge(triangles: MeshTriangles): Path2D {

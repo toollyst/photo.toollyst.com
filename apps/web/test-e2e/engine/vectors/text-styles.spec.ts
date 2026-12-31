@@ -1,7 +1,7 @@
 import { EN_US_EXCEPTIONS, EN_US_PATTERNS } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   blockFont,
@@ -13,7 +13,7 @@ import {
   newCanvas,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Styles on parts of one text, as an agent sets them (text_style): a word

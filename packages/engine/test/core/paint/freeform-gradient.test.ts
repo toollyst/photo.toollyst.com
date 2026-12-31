@@ -7,8 +7,8 @@ import {
   freeformIsSlow,
   freeformSources,
   normalizeFreeformPoints,
-} from '../../src/core/freeform-gradient';
-import { fillOf } from '../../src/core/paint-geometry';
+} from '../../../src/core/paint/freeform-gradient';
+import { fillOf } from '../../../src/core/paint/paint-geometry';
 
 const at = (data: Uint8ClampedArray, width: number, x: number, y: number) => [
   ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4),

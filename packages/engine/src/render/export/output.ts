@@ -1,4 +1,4 @@
-import { artboardPieces, piecesOf } from '../../core/pieces';
+import { artboardPieces, piecesOf } from '../../core/pixels/pieces';
 import {
   DEFAULT_OUTPUT,
   encodeBitmap,

@@ -3,10 +3,10 @@ import type {
   DocumentVariable,
   PhotoDocument,
   VariableKind,
-} from './document';
-import type { Edit } from './edit';
-import { layerName } from './layer-name';
-import { type LayerNode, layerTree } from './layer-tree';
+} from '../document';
+import type { Edit } from '../edit';
+import { layerName } from '../layers/layer-name';
+import { type LayerNode, layerTree } from '../layers/layer-tree';
 import { freeName, layerExists, valueFor, withVariables } from './variables';
 
 /*

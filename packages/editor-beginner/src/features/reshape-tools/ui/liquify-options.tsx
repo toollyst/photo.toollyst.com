@@ -27,9 +27,9 @@ import {
 } from 'lucide-react';
 import { useId } from 'react';
 
-import { useInside } from '../../../shared/lib/use-inside';
-import { useRetouchOn } from '../../../shared/model/aim';
-import { useOnlyInside } from '../../../shared/model/inside';
+import { useInside } from '../../../shared/lib/use/use-inside';
+import { useRetouchOn } from '../../../shared/model/stage/aim';
+import { useOnlyInside } from '../../../shared/model/tools/inside';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { InsideSwitch } from '../../../shared/ui/inside-switch';
 import { PenChips } from '../../../shared/ui/pen-chips';

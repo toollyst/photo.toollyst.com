@@ -12,7 +12,7 @@ import {
 import { useId } from 'react';
 
 import { featureForm } from '../../../shared/lib/feature-forms';
-import { sayDone } from '../../../shared/model/area-work';
+import { sayDone } from '../../../shared/model/tools/area-work';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ColorPick } from './fill-values';

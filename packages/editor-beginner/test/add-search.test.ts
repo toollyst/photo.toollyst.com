@@ -39,7 +39,7 @@ describe('finding what to add', () => {
   });
 
   test('a blur, by what photographers call it', () => {
-    // The Korean set says each its own way: apps/web/test-e2e/blur-add.spec.ts.
+    // The Korean set says each its own way: apps/web/test-e2e/photo/blur-add.spec.ts.
     for (const typed of [
       'depth of field',
       'bokeh',

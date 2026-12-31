@@ -2,7 +2,7 @@ import { pictureAfter, usePhotoStore } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
-import { smallPicture } from './small-picture';
+import { smallPicture } from '../stage/small-picture';
 
 /**
  * A small copy of an open photo's picture after a step (`source`: as it was

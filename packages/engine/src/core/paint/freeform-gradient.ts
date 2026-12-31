@@ -10,7 +10,7 @@ import { followsSwatch } from './paint-geometry';
  * distance, squared): a point's own color where it sits, the colors
  * meeting between. Mixed premultiplied, so a see-through point fades
  * rather than darkens. Pure: the points in, RGBA out. The GPU engine
- * works it out in floats at every pixel (`render/gpu/paint.ts`, against
+ * works it out in floats at every pixel (`render/gpu/paint/paint.ts`, against
  * `freeformAt`); the 8-bit engine in bytes on a small grid, stretched.
  */
 

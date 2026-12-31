@@ -11,7 +11,7 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * The studio's addresses: Home is the page's own, an open photo its work,

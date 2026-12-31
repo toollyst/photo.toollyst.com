@@ -1,7 +1,7 @@
 import { MAX_LUT_3D } from '@photo/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { heldAsset, holdAsset, takeHeldAssets } from '../src/assets';
+import { heldAsset, holdAsset, takeHeldAssets } from '../../src/assets';
 
 /*
  * Tables a .cube input made wait here for their edit. They are bounded by

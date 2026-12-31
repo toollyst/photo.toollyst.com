@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { penOn, undo } from './pen';
-import { retouched } from './retouch';
-import { apart } from './svg-apart';
+import { penOn, undo } from '../design/pen';
+import { apart } from '../design/svg-apart';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * What more a shape is painted with, in the order it is listed, and the

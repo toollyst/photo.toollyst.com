@@ -42,7 +42,11 @@ import { create } from 'zustand';
 
 import { photoKey } from '../../../shared/lib/photo-key';
 import { say } from '../../../shared/lib/say';
-import { byHand, layBend, liftStrokes } from '../../../shared/model/strokes';
+import {
+  byHand,
+  layBend,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 import { usePart } from './people-parts';
 
 /*

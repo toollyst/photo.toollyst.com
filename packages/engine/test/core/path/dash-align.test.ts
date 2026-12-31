@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { alignedDashes } from '../../src/core/dash-align';
-import type { PathData, Subpath } from '../../src/core/vector-path';
+import { alignedDashes } from '../../../src/core/path/dash-align';
+import type { PathData, Subpath } from '../../../src/core/path/vector-path';
 
 const line = (...points: [number, number][]): Subpath => ({
   closed: false,

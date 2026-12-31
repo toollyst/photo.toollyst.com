@@ -4,14 +4,13 @@ import {
   type Size,
   sameData,
 } from '@photo/engine';
-
+import type { PhotoDocument, Step } from '../document';
+import { DENOISE_TOOL } from '../photo/photo-side';
+import { isStepOn, RAW_TOOL, zoneSpans } from '../read';
+import { stepLayers } from '../step-layers';
 import { canvasMap, mapThrough, onlyScales } from './canvas-map';
 import { turnIn } from './canvas-turn';
-import type { PhotoDocument, Step } from './document';
-import { DENOISE_TOOL } from './photo-side';
-import { isStepOn, RAW_TOOL, zoneSpans } from './read';
 import type { Reframe } from './reframe';
-import { stepLayers } from './step-layers';
 
 /*
  * How the picture under a photo's layers moved between two documents, from

@@ -1,8 +1,5 @@
-import { onScreen } from './area-draw';
-import { takeBrush } from './brush';
-import { boxAt, put } from './column';
-import { call } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
 import {
   drawn,
   openWall,
@@ -12,7 +9,10 @@ import {
   stroke,
   WALL,
   wallAt,
-} from './retouch';
+} from '../retouch/retouch';
+import { boxAt, put } from '../screens/column';
+import { onScreen } from '../selection/area-draw';
+import { takeBrush } from './brush';
 
 /* A color taken of the photo with the brush in hand, and a line drawn with a picture (docs/build/items/S-74.md). */
 

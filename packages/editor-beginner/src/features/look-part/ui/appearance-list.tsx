@@ -19,8 +19,8 @@ import { PlusIcon } from 'lucide-react';
 import { memo, useState } from 'react';
 
 import { selectedLayer } from '../../../shared/model/layer-values';
+import { gradientCss } from '../../../shared/ui/color/gradient-bar';
 import { BarChip } from '../../../shared/ui/glass';
-import { gradientCss } from '../../../shared/ui/gradient-bar';
 import { OrderList } from '../../../shared/ui/order-list';
 import { ownPaints, Round } from '../../../shared/ui/round';
 import { RowHead } from '../../../shared/ui/row-head';

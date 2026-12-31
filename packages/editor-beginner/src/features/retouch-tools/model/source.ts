@@ -10,9 +10,9 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { finishedStep } from '../../../shared/lib/small-picture';
-import { pxBrush } from '../../../shared/model/px-brush';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { finishedStep } from '../../../shared/lib/stage/small-picture';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
 import { isStraight, STRAIGHT } from '../lib/turned';
 import { CLONE, type PaintTool } from './settings';
 

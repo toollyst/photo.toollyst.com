@@ -9,8 +9,8 @@ import {
   styleText,
   toggleLock,
   wordsOf,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** Two text layers, the second on top. */
 function poster() {

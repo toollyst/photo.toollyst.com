@@ -9,17 +9,7 @@ import { agentHost } from '@photo/editor/platform';
 
 import { serveAgents } from './model/agents';
 
-export { installTestClient, type TestClient } from './lib/test-client';
-export { type AiState, aiStateOf, useAiState } from './model/agent-state';
-export { useAgents } from './model/agents';
-export { type LoggedCall, useCallLog } from './model/call-log';
-export { startWithAi } from './model/connect';
-export {
-  type PageCredential,
-  pageCredential,
-  windowDirector,
-} from './model/director';
-export { useAiOverlayOpen } from './model/scene';
+export { installTestClient } from './lib/test-client';
 export { agentsPanel } from './panel';
 
 /**

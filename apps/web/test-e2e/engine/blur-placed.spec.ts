@@ -1,6 +1,6 @@
 import { expect, pixelPng, test } from '../fixtures';
 import { addLayer, openImage, output, start } from './agent';
-import { ASIS, apart, keep } from './looked';
+import { ASIS, apart, keep } from './areas/looked';
 
 /*
  * The blurs that have a place, a way or a line on the photo (docs/build

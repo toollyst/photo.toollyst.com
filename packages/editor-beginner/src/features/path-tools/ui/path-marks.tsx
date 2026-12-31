@@ -8,8 +8,8 @@ import {
   type Size,
 } from '@photo/engine';
 import { pathD } from '../../../shared/lib/path-svg';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { Dots, FIXED, Line } from '../../../shared/ui/path-dots';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { Dots, FIXED, Line } from '../../../shared/ui/stage/path-dots';
 import { type Handle, placeKey, pointIn } from '../lib/hit';
 
 /**

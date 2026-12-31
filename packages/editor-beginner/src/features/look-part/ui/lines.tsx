@@ -7,7 +7,7 @@ import {
 } from '@photo/ui/components/native-select';
 import { useId } from 'react';
 
-import { useSteady } from '../../../shared/lib/use-steady';
+import { useSteady } from '../../../shared/lib/use/use-steady';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { said, type Unit } from '../model/unit';
 

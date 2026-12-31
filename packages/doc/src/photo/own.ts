@@ -1,5 +1,5 @@
-import type { PhotoDocument, Step } from './document';
-import { runsModel } from './jobs';
+import type { PhotoDocument, Step } from '../document';
+import { runsModel } from '../jobs';
 import {
   GRAY_TOOL,
   hasMany,

@@ -7,9 +7,9 @@ import {
   normalizePath,
   pathExtent,
   pathInto,
-} from '../../src/core/vector-path';
-import { MASK_PROPS } from '../../src/layers/mask';
-import { normalizeValue, prop } from '../../src/schema';
+} from '../../../src/core/path/vector-path';
+import { MASK_PROPS } from '../../../src/layers/mask';
+import { normalizeValue, prop } from '../../../src/schema';
 
 describe('vector paths', () => {
   it('keep what is valid of a path, and nothing when nothing is', () => {

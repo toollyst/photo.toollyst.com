@@ -5,7 +5,7 @@ import { type Photo, shortenMiddle, useT } from '@photo/editor';
 import { LibraryBigIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { endLooks, lookOver } from '../../../shared/model/looks';
+import { endLooks, lookOver } from '../../../shared/model/stage/looks';
 import { BarChip, GlassBar } from '../../../shared/ui/glass';
 import { follow, leave, newsLook, useNews } from '../lib/use-news';
 

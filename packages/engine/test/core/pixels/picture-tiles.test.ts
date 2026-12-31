@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { passesSide, rowBands, tileBoxes } from '../../src/core/picture-tiles';
+import {
+  passesSide,
+  rowBands,
+  tileBoxes,
+} from '../../../src/core/pixels/picture-tiles';
 
 describe('tiles of a picture', () => {
   it('is the whole picture when it fits', () => {

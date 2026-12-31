@@ -13,8 +13,8 @@ import {
   type Step,
   stepLayers,
   withStroke,
-} from '../src';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { EMPTY } from '../fixtures';
 
 /*
  * A photo of 3000 × 2000 cropped to 450 × 300 and the crop taken off again:

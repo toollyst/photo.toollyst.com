@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { expect, test } from './fixtures';
+import { lookOf } from '../color/look';
+import { expect, test } from '../fixtures';
 import { importDrawn, infoOf, libraryOf, withLibrary } from './library';
-import { lookOf } from './look';
 
 /*
  * What is said of Home's photos (docs/build/items/S-42.md): their texts and

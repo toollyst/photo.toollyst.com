@@ -28,13 +28,11 @@ import {
 } from '@photo/engine';
 import { getTool, stepName } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, replaceStep, withoutSteps } from './edit';
-import { addBoard, moveGroupTo } from './edits';
-import { hasLiveOutline, isBrushed } from './live-effects';
-import { fillShows, named, outlineOf, propsOf } from './paths';
-import { placePath } from './place';
-import { withinRange } from './prop-range';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, replaceStep, withoutSteps } from '../edit';
+import { addBoard, moveGroupTo } from '../edits';
+import { placePath } from '../layers/place';
+import { withinRange } from '../prop-range';
 import {
   boardOf,
   groupChain,
@@ -43,8 +41,10 @@ import {
   isStepOn,
   onlyThingOn,
   PATH_TOOL,
-} from './read';
-import { pathFits } from './text-path';
+} from '../read';
+import { pathFits } from '../text/text-path';
+import { hasLiveOutline, isBrushed } from './live-effects';
+import { fillShows, named, outlineOf, propsOf } from './paths';
 
 /*
  * Illustrator's Live Paint as edits: shapes and paths made one Live Paint

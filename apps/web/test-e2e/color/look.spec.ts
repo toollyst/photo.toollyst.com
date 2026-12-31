@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, call, photoOf, photos } from './engine/agent';
+import { addLayer, call, photoOf, photos } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,8 +10,8 @@ import {
   stubHeicDecoder,
   test,
   ui,
-} from './fixtures';
-import { importDrawn, infoOf, keepLibrary, libraryOf } from './library';
+} from '../fixtures';
+import { importDrawn, infoOf, keepLibrary, libraryOf } from '../home/library';
 import { dotOf, lookOf, pixelsAt, reads, shownNames } from './look';
 
 /*

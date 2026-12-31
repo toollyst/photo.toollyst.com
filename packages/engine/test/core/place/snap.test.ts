@@ -6,7 +6,7 @@ import {
   slantAcross,
   snapPoint,
   snapRect,
-} from '../../src/core/snap';
+} from '../../../src/core/place/snap';
 
 const canvas = { width: 1000, height: 600 };
 

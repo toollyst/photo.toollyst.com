@@ -1,5 +1,5 @@
+import { expect, test } from '../fixtures';
 import { exportByFinger } from './export-dialog-finger';
-import { expect, test } from './fixtures';
 
 test.use({ diskProfile: true });
 

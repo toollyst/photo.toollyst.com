@@ -1,5 +1,4 @@
-import { openValues } from './column';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -7,8 +6,9 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { openPixels, WALL, wallAt } from './retouch';
+} from '../fixtures';
+import { openPixels, WALL, wallAt } from '../retouch/retouch';
+import { openValues } from '../screens/column';
 
 /*
  * Guides, the units, a line measured and things counted by a finger

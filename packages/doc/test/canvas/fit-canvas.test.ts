@@ -7,8 +7,8 @@ import {
   fitArtboard,
   revealAll,
   setArtboards,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const PHOTO = { width: 1000, height: 500 };
 

@@ -13,11 +13,10 @@
 
 import { defaultValues, getLayerSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { stepAssets } from './bake';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { sentPhoto } from './mask-sent';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { sentPhoto } from '../mask/mask-sent';
+import { stepAssets } from '../retouch/bake';
 import {
   SYNC_PARTS,
   type SyncOnto,

@@ -1,4 +1,4 @@
-import type { PathData } from '../core/vector-path';
+import type { PathData } from '../core/path/vector-path';
 import type { MaskBytes, PixelBytes } from '../render/protocol';
 import type { TraceSettings } from '../trace/settings';
 import type { TracedPicture } from '../trace/trace';

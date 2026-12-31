@@ -6,16 +6,25 @@ import type { Rect } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { isEmpty } from '../../../shared/lib/histogram';
-import { markedView, useClipping } from '../../../shared/model/clipping';
-import { useColorView, useReachView } from '../../../shared/model/color-view';
 import { toolWithOptions } from '../../../shared/model/column';
+import { markedView, useClipping } from '../../../shared/model/stage/clipping';
+import {
+  useColorView,
+  useReachView,
+} from '../../../shared/model/stage/color-view';
 import {
   countedStep,
   useBlankBottom,
-} from '../../../shared/model/counted-picture';
-import { type MarkView, watchMarks } from '../../../shared/model/counting';
-import { useEdgesShown, useEdgesView } from '../../../shared/model/edges-view';
-import { useTarget } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/counted-picture';
+import {
+  type MarkView,
+  watchMarks,
+} from '../../../shared/model/stage/counting';
+import {
+  useEdgesShown,
+  useEdgesView,
+} from '../../../shared/model/stage/edges-view';
+import { useTarget } from '../../../shared/model/stage/looking';
 
 /**
  * What is marked over the photo: highlights lost in red and shadows in

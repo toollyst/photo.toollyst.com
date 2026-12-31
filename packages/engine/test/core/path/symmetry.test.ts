@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Symmetry, symmetricStrokes } from '../../src/core/symmetry';
-import type { Stroke } from '../../src/core/types';
+import {
+  type Symmetry,
+  symmetricStrokes,
+} from '../../../src/core/path/symmetry';
+import type { Stroke } from '../../../src/core/types';
 
 const stroke: Stroke = {
   erase: false,

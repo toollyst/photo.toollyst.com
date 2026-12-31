@@ -1,6 +1,6 @@
 import { BRUSH_KEYS, isTypingTarget, keyCommand } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
-import { brushStep, pxBrush, setPxBrush } from '../model/px-brush';
+import { brushStep, pxBrush, setPxBrush } from '../../model/tools/px-brush';
 import { type BrushHand, pxSize, useBrushHand } from './use-brush-hand';
 
 /** Hears the keys of a brush on the picture: its size, whether it takes back (`swap`), ⌥ while it is held (`turn`), and what every brush has (`use-brush-hand.ts`). */

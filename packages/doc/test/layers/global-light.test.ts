@@ -7,8 +7,8 @@ import {
   readDocument,
   savedDocument,
   setGlobalLight,
-} from '../src';
-import { add, after, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY } from '../fixtures';
 
 /** Two shapes, each on its board; the boards' ids. */
 function twoBoards() {

@@ -21,12 +21,15 @@ import {
 } from '@photo/editor';
 import type { Area, AreaOp, AreaShape } from '@photo/engine';
 import { create } from 'zustand';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
-import { useMoving } from '../../../shared/model/moving';
-import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { atNow } from '../../../shared/model/stage/aim';
+import { useMoving } from '../../../shared/model/stage/moving';
+import {
+  byHand,
+  layStrokes,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 import type { Put } from './lift';
 import { planeNow } from './plane';
 

@@ -1,5 +1,5 @@
 import { assetBitmaps } from '../../render/gpu/asset-pictures';
-import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnPicture } from '../../render/gpu/paint/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { faceArtOf } from './fills';

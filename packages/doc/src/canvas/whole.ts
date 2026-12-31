@@ -8,13 +8,10 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { canvasChange } from './canvas-change';
-import { onlyScales } from './canvas-map';
-import type { PhotoDocument, Step } from './document';
-import { runsModel } from './jobs';
-import { layerCanvas } from './layer-canvas';
-import { ownStep, ownSteps } from './own-steps';
+import type { PhotoDocument, Step } from '../document';
+import { runsModel } from '../jobs';
+import { layerCanvas } from '../layers/layer-canvas';
+import { ownStep, ownSteps } from '../photo/own-steps';
 import {
   CROP_TOOL,
   LENS_TOOL,
@@ -22,11 +19,13 @@ import {
   placeInCanvas,
   TURN_TOOL,
   WIDE_ANGLE_TOOL,
-} from './photo-side';
-import { isStepOn, zoneSpans } from './read';
+} from '../photo/photo-side';
+import { wideAngleStep } from '../photo/wide-lines';
+import { isStepOn, zoneSpans } from '../read';
+import { stepLayers } from '../step-layers';
+import { canvasChange } from './canvas-change';
+import { onlyScales } from './canvas-map';
 import { hasPlacedLayers, isPlaced, settleOn } from './reframe';
-import { stepLayers } from './step-layers';
-import { wideAngleStep } from './wide-lines';
 
 /*
  * The whole photo a frame is put on: what a tool that crops it shows while

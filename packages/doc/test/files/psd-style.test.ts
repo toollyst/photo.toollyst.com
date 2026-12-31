@@ -15,8 +15,8 @@ import {
   psdPixels,
   styleFromPsd,
   styleToPsd,
-} from '../src';
-import { add, EMPTY } from './fixtures';
+} from '../../src';
+import { add, EMPTY } from '../fixtures';
 
 /*
  * Layer styles and Photoshop's layer effects, both ways, with ag-psd's own

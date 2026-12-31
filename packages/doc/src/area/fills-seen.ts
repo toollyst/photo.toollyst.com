@@ -1,8 +1,9 @@
 import type { PixelBox, Size, Stroke } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { holeKey } from './erase';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { holeKey } from '../retouch/erase';
+import { editTo } from '../retouch/retouch-paint';
 import {
   type Hole,
   holesOf,
@@ -10,7 +11,6 @@ import {
   stepHoles,
   strokePiece,
 } from './holes';
-import { editTo } from './retouch-paint';
 
 /*
  * Which fills an edit left to be drawn, told hole by hole: not by the step's

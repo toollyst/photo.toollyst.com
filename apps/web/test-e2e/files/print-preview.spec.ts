@@ -1,9 +1,9 @@
 import { printerProfileFile } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { call, decode, near, start } from './engine/agent';
-import { idle, reopened } from './engine/kept';
-import { openFromDisk } from './engine/on-disk';
+import { call, decode, near, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { idle, reopened } from '../engine/models/kept';
 import {
   dragFiles,
   expect,
@@ -13,8 +13,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { openPixels } from './retouch';
+} from '../fixtures';
+import { openPixels } from '../retouch/retouch';
 
 /* The photo as it prints (docs/build/items/S-83.md). */
 

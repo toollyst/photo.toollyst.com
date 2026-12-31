@@ -30,13 +30,13 @@ import {
   type FeatureGroup,
   featureGroups,
 } from '../../../shared/model/feature-list';
-import { triedHeld } from '../../../shared/model/held';
-import { type Target, useTarget } from '../../../shared/model/looking';
+import { type Target, useTarget } from '../../../shared/model/stage/looking';
 import {
   closeView,
   leaveViews,
   openView,
-} from '../../../shared/model/opened-view';
+} from '../../../shared/model/stage/opened-view';
+import { triedHeld } from '../../../shared/model/tools/held';
 import { ThingCard } from '../../../shared/ui/thing-card';
 
 /** Of the photo itself, before its values: not a second time under them. */

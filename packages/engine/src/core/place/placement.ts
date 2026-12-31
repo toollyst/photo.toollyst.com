@@ -1,5 +1,5 @@
+import type { Placement, Rect, Size, WarpMade, WarpMesh } from '../types';
 import { type Affine, applyAffine, invertAffine } from './affine';
-import type { Placement, Rect, Size, WarpMade, WarpMesh } from './types';
 import {
   WARP_STYLES,
   type WarpOptions,

@@ -27,7 +27,7 @@ import {
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import { useEffect, useId, useMemo } from 'react';
-import { keysOf } from '../../../shared/lib/drag-on-stage';
+import { keysOf } from '../../../shared/lib/stage/drag-on-stage';
 import { openOptions, openWorks } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
 import { FINDERS, pressFind } from '../model/find';

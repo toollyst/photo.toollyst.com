@@ -4,8 +4,8 @@ import { follow, type ToolStageProps, useT } from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import { useState } from 'react';
 
-import type { Place } from '../../../shared/lib/stage-places';
-import { useDepthOf } from '../../../shared/model/depth-view';
+import type { Place } from '../../../shared/lib/stage/stage-places';
+import { useDepthOf } from '../../../shared/model/stage/depth-view';
 import { usePlaced } from '../lib/use-placed';
 import { pickFocus } from '../model/focus';
 import { useBlurTools } from '../model/options';

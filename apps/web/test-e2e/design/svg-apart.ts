@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { exported } from './engine/agent';
+import { exported } from '../engine/agent';
 import { SIZE } from './pen';
 
 /** How many pixels of the exported photo and of its SVG differ to the eye, and how many are a red line's. */

@@ -1,31 +1,36 @@
-import { colorProfile, type Intent, type ProfileSpec } from '../color/icc';
-import { readIcc, writeIcc } from '../color/icc-file';
-import { CMYK_DEFAULT, cmykProfile } from '../color/ink';
+import { colorProfile, type Intent, type ProfileSpec } from '../../color/icc';
+import { readIcc, writeIcc } from '../../color/icc-file';
+import { CMYK_DEFAULT, cmykProfile } from '../../color/ink';
 import {
   RGB_SPACES,
   type RgbSpaceId,
   rgbProfile,
   SRGB_CURVE,
   srgbProfile,
-} from '../color/profiles';
+} from '../../color/profiles';
 import {
   type ColorSettings,
   pressProfile,
   resolveColor,
-} from '../color/settings';
-import { pcsMapping } from '../color/transform';
+} from '../../color/settings';
+import { pcsMapping } from '../../color/transform';
 import {
   extendedCurve,
   fromWorkingSpace,
   workingSpaceProgram,
-} from '../color/working-space';
-import { inverse, type Mat3, toLinear, transform } from '../core/color-space';
-import { gpuConvertProfile } from '../layers/convert-profile/gpu';
-import { programPicture } from './gpu/color-program';
-import { gpuDevice } from './gpu/device';
-import { inkLevelsOf, inkPictureOf, shownInkPicture } from './gpu/ink';
-import { closePicture, floatsOf, pictureOfFloats } from './gpu/picture';
-import { NO_SETTINGS } from './state';
+} from '../../color/working-space';
+import {
+  inverse,
+  type Mat3,
+  toLinear,
+  transform,
+} from '../../core/color/color-space';
+import { gpuConvertProfile } from '../../layers/convert-profile/gpu';
+import { programPicture } from '../gpu/color-program';
+import { gpuDevice } from '../gpu/device';
+import { inkLevelsOf, inkPictureOf, shownInkPicture } from '../gpu/paint/ink';
+import { closePicture, floatsOf, pictureOfFloats } from '../gpu/picture';
+import { NO_SETTINGS } from '../state';
 
 /*
  * Worker only. ICC conversions on the GPU against the CPU's color engine

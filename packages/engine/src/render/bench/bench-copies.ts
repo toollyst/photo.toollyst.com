@@ -1,29 +1,15 @@
-import { dither8 } from '../codecs/dither';
-import { sample16 } from '../codecs/float-picture';
-import { rgbOfHex } from '../core/color-space';
-import type { Rect, Size } from '../core/types';
-import { bandingOf, ramp16 } from './banding';
-import {
-  bytesOf,
-  farthest,
-  layerOf,
-  pictureOf,
-  shownApart,
-} from './bench-pictures';
-import { createCanvas, scaledCopy } from './canvas';
-import {
-  areaPixels,
-  fitSide,
-  previewScaleOf,
-  scaledSize,
-  thumbnailSizeOf,
-} from './copy-sizes';
-import { thumbnailOf } from './encode';
-import { exactShrunk } from './exact';
-import { copyOf } from './frames';
-import { previewPicture, scaledPicture, thumbnailPicture } from './gpu/copies';
-import { gpuDevice } from './gpu/device';
-import { emptyPicture } from './gpu/empty';
+import { dither8 } from '../../codecs/dither';
+import { sample16 } from '../../codecs/float-picture';
+import { rgbOfHex } from '../../core/color/color-space';
+import type { Rect, Size } from '../../core/types';
+import { bandingOf, ramp16 } from '../banding';
+import { createCanvas, scaledCopy } from '../canvas';
+import { thumbnailOf } from '../encode';
+import { exactShrunk } from '../exact';
+import { copyOf } from '../frames';
+import { previewPicture, scaledPicture, thumbnailPicture } from '../gpu/copies';
+import { gpuDevice } from '../gpu/device';
+import { emptyPicture } from '../gpu/empty';
 import {
   closePicture,
   floatsOf,
@@ -32,13 +18,27 @@ import {
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
-} from './gpu/picture';
+} from '../gpu/picture';
 import {
   ditheredLevelsOf,
   floatPictureOf,
   measuredFloatsOf,
-} from './gpu/readout';
-import { screenFrameOf } from './gpu/screen';
+} from '../gpu/readout';
+import { screenFrameOf } from '../gpu/screen';
+import {
+  areaPixels,
+  fitSide,
+  previewScaleOf,
+  scaledSize,
+  thumbnailSizeOf,
+} from '../screen/copy-sizes';
+import {
+  bytesOf,
+  farthest,
+  layerOf,
+  pictureOf,
+  shownApart,
+} from './bench-pictures';
 
 /*
  * Worker only. The GPU parts a picture leaves the engine's steps by,

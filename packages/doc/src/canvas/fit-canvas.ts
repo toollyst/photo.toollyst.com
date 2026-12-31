@@ -1,5 +1,7 @@
 import type { Artboard, Size } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { turnedBounds, unionOf } from '../layers/transform';
 import {
   artboardsOf,
   type CanvasSize,
@@ -7,10 +9,7 @@ import {
   editArtboard,
   resizeCanvas,
 } from './artboards';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
 import { placedItems } from './layout';
-import { turnedBounds, unionOf } from './transform';
 
 /*
  * The canvas and its pages fitted to what is on them: Photoshop's Image ›

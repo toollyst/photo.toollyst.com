@@ -4,8 +4,8 @@ import { type Photo, useShownPicture, useT } from '@photo/editor';
 import { hexOfRgb } from '@photo/engine';
 import { useEffect } from 'react';
 
-import { meanAt } from '../lib/mean-color';
-import { endColorDrop, useColorDrop } from '../model/color-drop';
+import { meanAt } from '../../lib/mean-color';
+import { endColorDrop, useColorDrop } from '../../model/tools/color-drop';
 import { Dropper } from './dropper';
 
 /** Over whatever is in hand while a color is picked off the photo, as it shows; Escape or a press elsewhere calls it off. */

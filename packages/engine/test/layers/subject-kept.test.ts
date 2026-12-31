@@ -6,7 +6,7 @@ import {
   letGoOfPictures,
   letGoSparePictures,
   pictureFile,
-} from '../../src/render/model-pictures';
+} from '../../src/render/models/model-pictures';
 import { fileThreads } from '../render/file-threads';
 
 /*

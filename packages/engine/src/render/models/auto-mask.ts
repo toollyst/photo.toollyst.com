@@ -2,12 +2,12 @@
 // brush (`Stroke.autoMask`): Lightroom's Auto Mask, Photoshop's Background
 // Eraser and Color Replacement.
 
-import type { Painted } from '../brush/paint';
-import { autoMaskWeights, type PixelBox } from '../core/auto-mask';
-import type { Pixels } from '../core/palette';
-import type { Stroke } from '../core/types';
-import { createCanvas } from './canvas';
-import { paintStrokes } from './mask-shapes';
+import type { Painted } from '../../brush/paint';
+import { autoMaskWeights, type PixelBox } from '../../core/area/auto-mask';
+import type { Pixels } from '../../core/color/palette';
+import type { Stroke } from '../../core/types';
+import { createCanvas } from '../canvas';
+import { paintStrokes } from '../mask/mask-shapes';
 
 /** A picture's pixels, read once when a stroke first asks. */
 export function lazyPixels(

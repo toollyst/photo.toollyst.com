@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, colorsAt, newCanvas, start } from '../agent';
 
 /*
  * Red eye: the round red spots inside the frame turn to dark pupils; a red

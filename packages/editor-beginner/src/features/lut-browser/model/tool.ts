@@ -2,7 +2,7 @@ import { type HeldTool, LUT_BROWSER, msg } from '@photo/editor';
 import { SwatchBookIcon } from 'lucide-react';
 
 import { begin, end, isStill } from '../../../shared/model/lut-pick';
-import { leaveGrid } from '../../../shared/model/pick-grid';
+import { leaveGrid } from '../../../shared/model/tools/pick-grid';
 import { LutOptions } from '../ui/lut-options';
 
 /**

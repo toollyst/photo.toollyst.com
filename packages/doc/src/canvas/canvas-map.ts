@@ -7,9 +7,9 @@ import {
   type Size,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { isStepOn } from './read';
-import { stepLayers } from './step-layers';
+import type { PhotoDocument, Step } from '../document';
+import { isStepOn } from '../read';
+import { stepLayers } from '../step-layers';
 
 export { mapThrough } from '@photo/engine';
 

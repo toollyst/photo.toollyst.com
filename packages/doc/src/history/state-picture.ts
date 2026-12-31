@@ -1,10 +1,10 @@
 import { type Size, sameData } from '@photo/engine';
 
-import { canvasChange, movesCanvas } from './canvas-change';
-import type { PhotoDocument, Step } from './document';
-import { inZoneOrder, isStepOn, zoneSpans } from './read';
-import { hasPlacedLayers, keepLayers } from './reframe';
-import { stepLayers } from './step-layers';
+import { canvasChange, movesCanvas } from '../canvas/canvas-change';
+import { hasPlacedLayers, keepLayers } from '../canvas/reframe';
+import type { PhotoDocument, Step } from '../document';
+import { inZoneOrder, isStepOn, zoneSpans } from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * The photo as it was at another moment, on the canvas as it is now: what

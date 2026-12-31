@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues, valuesButton } from './column';
 import {
   expect,
   expectNoCutText,
@@ -10,8 +7,10 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues, valuesButton } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import { stubSpelling } from './spelling';
 import { drawn, said, textThere } from './typing';
 import { canvas } from './typing-finger';

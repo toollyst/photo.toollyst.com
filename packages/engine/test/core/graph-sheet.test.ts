@@ -18,7 +18,7 @@ import {
   withRowAt,
   withSeries,
   withSeriesAt,
-} from '../../src/core/graph-data';
+} from '../../src/core/graph/graph-data';
 
 const SHEET = ',2025,2026\nQ1,12,15\nQ2,18,21.50';
 const roundTrip = (text: string) => graphSheetText(graphSheetOf(text));

@@ -8,12 +8,12 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
-import { editStepProps } from './edits';
-import { outlineOf } from './paths';
-import { placePath, turnedPlacement } from './place';
-import { isStepLocked, PATH_TOOL, SHAPE_TOOL } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, mixValues, replaceStep, withoutSteps } from '../edit';
+import { editStepProps } from '../edits';
+import { placePath, turnedPlacement } from '../layers/place';
+import { isStepLocked, PATH_TOOL, SHAPE_TOOL } from '../read';
+import { outlineOf } from '../vector/paths';
 import { withWraps } from './text-wrap';
 
 /*

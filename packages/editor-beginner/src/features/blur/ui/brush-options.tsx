@@ -6,7 +6,7 @@ import { Button } from '@photo/ui/components/button';
 import { HelpTip, ValueSlider } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
 
-import { BLUR_BRUSH, placedBlur } from '../../../shared/model/blur';
+import { BLUR_BRUSH, placedBlur } from '../../../shared/model/stage/blur';
 import { BrushSize, BrushSlider } from '../../../shared/ui/brush-size';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { useBlurTools } from '../model/options';

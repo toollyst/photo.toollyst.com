@@ -1,5 +1,5 @@
 import { editStepProp, insertStep, snapSceneOf } from '@photo/doc';
-import { materialize } from '@photo/engine';
+import { layersMade } from '@photo/engine';
 import { describe, expect, test, vi } from 'vitest';
 
 import { type Photo, stepHandles, stepPlaces } from '../../src/entities/photo';
@@ -11,10 +11,14 @@ import {
 
 vi.mock('@photo/engine', async (original) => {
   const engine = await original<typeof import('@photo/engine')>();
-  return { ...engine, materialize: vi.fn(engine.materialize) };
+  return { ...engine, layersMade: vi.fn(engine.layersMade) };
 });
 
-const made = vi.mocked(materialize);
+const asked = vi.mocked(layersMade);
+/** How many steps' layers were made, not given again, since `seen`. */
+const madeSince = (seen: ReadonlySet<unknown>) =>
+  new Set(asked.mock.results.map(({ value }) => value)).difference(seen).size;
+const seenNow = () => new Set<unknown>(asked.mock.results.map((r) => r.value));
 const FRAME = { width: 6000, height: 4000 };
 
 /** What the stage reads of the photo each time it is drawn, `stepId` selected. */
@@ -53,18 +57,19 @@ describe('a layer dragged on the stage', () => {
     const handles = lookAt(photo, id);
     const box = { ...(handles?.value as object), x: 0.4 };
 
-    made.mockClear();
+    const before = seenNow();
+    expect(before.size).toBeGreaterThanOrEqual(40);
     const moved = editStepProp(photo, id, handles?.path ?? '', box, {
       frame: FRAME,
     });
     const after = lookAt({ ...photo, ...moved } as Photo, id);
     expect(after?.value).toMatchObject({ x: 0.4 });
-    expect(made).toHaveBeenCalledTimes(1);
+    expect(madeSince(before)).toBe(1);
 
     // Drawn again with nothing of it changed (a picture came in): none.
-    made.mockClear();
+    const drawn = seenNow();
     lookAt({ ...photo, ...moved } as Photo, id);
-    expect(made).not.toHaveBeenCalled();
+    expect(madeSince(drawn)).toBe(0);
   });
 });
 

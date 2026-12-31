@@ -1,4 +1,4 @@
-import type { Artboard, Size } from './types';
+import type { Artboard, Size } from '../types';
 
 /*
  * The parts of a picture that save as files (or pages) of their own: the

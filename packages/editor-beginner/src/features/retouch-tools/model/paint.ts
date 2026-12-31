@@ -29,17 +29,17 @@ import type {
   StrokeOnScreen,
 } from '@photo/engine';
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
-import { OUTSIDE } from '../../../shared/model/aim-words';
-import type { useFillBy } from '../../../shared/model/area-work';
-import { insideNow } from '../../../shared/model/inside';
+import { atNow } from '../../../shared/model/stage/aim';
+import { OUTSIDE } from '../../../shared/model/stage/aim-words';
+import type { useFillBy } from '../../../shared/model/tools/area-work';
+import { insideNow } from '../../../shared/model/tools/inside';
 import {
   byHand,
   cameStrokes,
   comeStrokes,
   layStrokes,
   liftStrokes,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { pickStroke } from './marks';
 import {
   CLONE,

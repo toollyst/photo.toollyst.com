@@ -11,7 +11,7 @@ import {
 import type { PathData } from '@photo/engine';
 import { useState } from 'react';
 
-import type { Place } from '../../../shared/lib/stage-places';
+import type { Place } from '../../../shared/lib/stage/stage-places';
 import { usePlaced } from '../lib/use-placed';
 import { write } from '../model/write';
 import { PlaceSurface } from './place-surface';

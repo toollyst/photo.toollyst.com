@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { viewsTrueByFinger } from './refine-finger';
 
 /*

@@ -8,8 +8,8 @@ import {
   insertStep,
   keepLayers,
   type PhotoDocument,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 const PHOTO = { width: 2000, height: 1000 };
 

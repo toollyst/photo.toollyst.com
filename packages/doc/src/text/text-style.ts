@@ -22,10 +22,10 @@ import type {
   NamedStyle,
   PhotoDocument,
   Step,
-} from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
-import { stepLayers } from './step-layers';
+} from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { stepLayers } from '../step-layers';
 
 /*
  * Styles on parts of a text, as Photoshop's Character and Paragraph panels

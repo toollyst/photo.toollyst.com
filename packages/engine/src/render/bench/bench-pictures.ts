@@ -1,6 +1,6 @@
-import type { BrushArt } from '../layers/brushes';
-import { createCanvas } from './canvas';
-import { cutToDrawn } from './drawn';
+import type { BrushArt } from '../../layers/brushes';
+import { createCanvas } from '../canvas';
+import { cutToDrawn } from '../screen/drawn';
 
 /*
  * Worker only. The made-up pictures the engine's benches and GPU parity

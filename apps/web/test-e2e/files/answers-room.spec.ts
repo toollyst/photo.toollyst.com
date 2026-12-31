@@ -7,17 +7,23 @@ import {
   standInLaunchQueue,
   start,
   unzip,
-} from './engine/agent';
-import { startWithEveryModel } from './engine/every-model';
-import { drawn, failing, idle, reopened, savedProject } from './engine/kept';
-import { keptOf } from './engine/on-disk';
+} from '../engine/agent';
+import { keptOf } from '../engine/files/on-disk';
+import { startWithEveryModel } from '../engine/models/every-model';
+import {
+  drawn,
+  failing,
+  idle,
+  reopened,
+  savedProject,
+} from '../engine/models/kept';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * What the models made for a photo, where the disk has little room (S-36):

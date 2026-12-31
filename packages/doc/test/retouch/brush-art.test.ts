@@ -6,7 +6,7 @@ import {
   layBrushArt,
   type PhotoDocument,
   settle,
-} from '../src';
+} from '../../src';
 
 const EMPTY: PhotoDocument = {
   steps: [],

@@ -9,11 +9,10 @@ import {
   type Rect,
   type Size,
 } from '@photo/engine';
-
-import type { PhotoDocument, Step } from './document';
-import { placedItem } from './layout';
-import { outlineOf } from './paths';
-import { BOARD_TOOL, groupSteps, isStepOn } from './read';
+import { placedItem } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import { BOARD_TOOL, groupSteps, isStepOn } from '../read';
+import { outlineOf } from '../vector/paths';
 import { turnedBounds, unionOf } from './transform';
 
 /*

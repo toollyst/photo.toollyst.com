@@ -1,8 +1,8 @@
-import { dabBins } from '../../brush/dab-bins';
-import type { Dab } from '../../brush/dabs';
-import { type BrushTip, dabReach } from '../../brush/paint';
-import { type GatherPass, runGatherPass } from './gather';
-import type { Picture } from './picture';
+import { dabBins } from '../../../brush/dab-bins';
+import type { Dab } from '../../../brush/dabs';
+import { type BrushTip, dabReach } from '../../../brush/paint';
+import { type GatherPass, runGatherPass } from '../gather';
+import type { Picture } from '../picture';
 
 /*
  * Worker only. A brush stroke's dabs stamped on the GPU into its own

@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-
-import { affinePoint } from '../../src/core/affine';
-import { type Area, normalizeArea } from '../../src/core/area';
+import { type Area, normalizeArea } from '../../../src/core/area/area';
 import {
   areaMatrixFrom,
   areaTransformMatrix,
   movedFrom,
   reframeMatrix,
   transformArea,
-} from '../../src/core/area-transform';
+} from '../../../src/core/area/area-transform';
+import { affinePoint } from '../../../src/core/place/affine';
 
 const FRAME = { width: 200, height: 100 };
 

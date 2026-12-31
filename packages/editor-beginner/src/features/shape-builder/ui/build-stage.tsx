@@ -14,14 +14,21 @@ import {
 } from 'react';
 
 import { along } from '../../../shared/lib/along';
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import { pictureUnder, type XY } from '../../../shared/lib/drag-on-stage';
 import { toEighth } from '../../../shared/lib/eighths';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import { pictureUnder, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { InkOver } from '../../../shared/ui/ink';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import {
+  DrawnLine,
+  LitPart,
+  OnPicture,
+} from '../../../shared/ui/stage/drawn-line';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { type Parts, useBuildsOn, useParts } from '../model/parts';
 import { bringInFront, build, cut } from '../model/run';
 import { type BuildWay, useBuildWay, wayWith } from '../model/ways';

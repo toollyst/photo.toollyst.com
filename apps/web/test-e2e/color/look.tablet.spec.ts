@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { lookByFinger } from './look-finger';
 
 // The photos' files are found again by their handles, which a private window

@@ -4,7 +4,7 @@ import { type Photo, useT } from '@photo/editor';
 import { Switch } from '@photo/ui/components/switch';
 import { useId } from 'react';
 
-import { useOnlyInside } from '../model/inside';
+import { useOnlyInside } from '../model/tools/inside';
 
 /** Only what is selected is painted on, while something is. */
 export function InsideSwitch({ photo }: { photo: Photo }) {

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage } from './area-draw';
+import { expect, test, ui } from '../fixtures';
+import { areaStage } from '../selection/area-draw';
 import {
   areaTool,
   hover,
@@ -10,10 +10,9 @@ import {
   press,
   readThere,
   takeFinder,
-} from './find';
-import { expect, test, ui } from './fixtures';
-import { maskOf, selectedNow } from './selection';
-import { THINGS } from './things';
+} from '../selection/find';
+import { maskOf, selectedNow } from '../selection/selection';
+import { THINGS } from '../things';
 
 /*
  * A finder whose model failed, and one that finds people but not the part

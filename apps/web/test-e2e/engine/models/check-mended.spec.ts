@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, type TestFile, test } from '../fixtures';
-import { addLayer, call, openImage, setValues } from './agent';
+import { expect, type TestFile, test } from '../../fixtures';
+import { addLayer, call, openImage, setValues } from '../agent';
 import { startWithEveryModel } from './every-model';
 import { rgbPng } from './noise';
 

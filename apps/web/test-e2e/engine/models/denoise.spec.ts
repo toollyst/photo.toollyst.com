@@ -1,4 +1,4 @@
-import { expect, stubDenoiseModel, test } from '../fixtures';
+import { expect, stubDenoiseModel, test } from '../../fixtures';
 import {
   addLayer,
   type Color,
@@ -8,7 +8,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 import { noisyPhoto } from './noise';
 
 /*

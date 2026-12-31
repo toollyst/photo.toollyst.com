@@ -11,9 +11,9 @@ import {
   setMeasureScale,
   setRulerZero,
   settleOn,
-} from '../src';
-import { mapLayout } from '../src/layout-moved';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { mapLayout } from '../../src/canvas/layout-moved';
+import { after, EMPTY } from '../fixtures';
 
 const SIZE = { width: 400, height: 300 };
 

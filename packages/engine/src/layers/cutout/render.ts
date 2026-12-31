@@ -1,10 +1,14 @@
-import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
+import {
+  contactShadow,
+  type ShadowPart,
+  subjectBox,
+} from '../../core/area/subject';
 import type { Rect } from '../../core/types';
 import { defringe } from '../../filters/matting';
 import { decontaminated } from '../../render/blend';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
-import { type MaskValues, MISSING_AREA, maskOf } from '../../render/mask';
+import { type MaskValues, MISSING_AREA, maskOf } from '../../render/mask/mask';
 import type { PropsOf } from '../../schema';
 import type { LayerRenderer, RenderContext } from '../define';
 import { backgroundBlur } from './edge';

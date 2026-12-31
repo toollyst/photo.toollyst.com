@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { blurred, DEPTH_IS_BLUE, depths } from './blur';
-import { blurByFinger, own, take } from './blur-finger';
-import { startWithEveryModel } from './engine/every-model';
+import { startWithEveryModel } from '../engine/models/every-model';
 import {
   expect,
   expectNoCutText,
@@ -11,7 +8,9 @@ import {
   settle,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { blurred, DEPTH_IS_BLUE, depths } from './blur';
+import { blurByFinger, own, take } from './blur-finger';
 
 /* A blur on a phone. */
 

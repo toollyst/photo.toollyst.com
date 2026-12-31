@@ -11,10 +11,9 @@ import {
   SquareStackIcon,
   Trash2Icon,
 } from 'lucide-react';
-
+import { ColorPicks } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { NameField } from '../../../shared/ui/name-field';
-import { ColorPicks } from '../../../shared/ui/paint-colors';
 import { Says } from '../../../shared/ui/ways';
 import {
   countPlaces,

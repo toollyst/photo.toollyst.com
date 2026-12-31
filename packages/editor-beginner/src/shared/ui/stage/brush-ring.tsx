@@ -4,8 +4,8 @@ import { cn } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { type Ref, useImperativeHandle, useRef } from 'react';
 
-import type { XY } from '../lib/drag-on-stage';
-import { usePxBrush } from '../model/px-brush';
+import type { XY } from '../../lib/stage/drag-on-stage';
+import { usePxBrush } from '../../model/tools/px-brush';
 
 export type RingHandle = {
   /** Puts the ring where the brush is, in pixels of the picture, and the cross where it copies from, 0–1; null: nowhere. */

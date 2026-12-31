@@ -1,4 +1,4 @@
-import type { Box, Plane, SpillPool, Values } from '../core/spill-plane';
+import type { Box, Plane, SpillPool, Values } from '../core/pixels/spill-plane';
 import { inpaint } from '../retouch/patch-match';
 import {
   COVERED,
@@ -28,7 +28,7 @@ import {
  * Panoramas larger than the memory they may hold (high-bit-pipeline.md
  * §3, RT-154; Merge photos does the same on the GPU, `render/gpu/bands.ts`):
  * the shots, the panorama and every
- * picture in between in tiles (`core/spill-plane.ts`), the tiles not
+ * picture in between in tiles (`core/pixels/spill-plane.ts`), the tiles not
  * used for the longest on the disk's scratch past the pool's limit, read
  * back when needed; the work goes through them a band of rows (or a
  * strip of columns) at a time. Each is made a part at a time by the same kernels the

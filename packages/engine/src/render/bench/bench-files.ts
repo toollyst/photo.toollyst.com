@@ -1,34 +1,34 @@
-import { linearOf, sample16 } from '../codecs/float-picture';
-import { readFloatTiff } from '../codecs/float-tiff';
-import { decodePngFloat } from '../codecs/png-float';
-import { decodeTiffFloat } from '../codecs/tiff';
-import { rowBands } from '../core/picture-tiles';
-import type { Piece } from '../core/pieces';
-import type { OutputSettings } from '../core/types';
-import { pictureOfAssetFile } from './assets';
-import { areaFileOfMask, areaReportOf, cutOut, cutOutPicture } from './bake';
-import { bytesOf, layerOf, pictureOf } from './bench-pictures';
-import { createCanvas } from './canvas';
-import { cutPictureOf, cutPictureOfPicture } from './drawn';
-import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from './encode';
-import { basePicture, basePictureOfPicture } from './export/base-picture';
-import { encodeDocument, encodeDocumentOfPicture } from './export/pdf';
-import { encodePieces, encodePiecesOfPicture } from './export/tiles';
-import { readPixelFile } from './files';
-import { mattedPicture } from './gpu/copies';
-import { gpuDevice } from './gpu/device';
-import { emptyPicture } from './gpu/empty';
+import { linearOf, sample16 } from '../../codecs/float-picture';
+import { readFloatTiff } from '../../codecs/float-tiff';
+import { decodePngFloat } from '../../codecs/png-float';
+import { decodeTiffFloat } from '../../codecs/tiff';
+import { rowBands } from '../../core/pixels/picture-tiles';
+import type { Piece } from '../../core/pixels/pieces';
+import type { OutputSettings } from '../../core/types';
+import { pictureOfAssetFile } from '../assets';
+import { areaFileOfMask, areaReportOf, cutOut, cutOutPicture } from '../bake';
+import { createCanvas } from '../canvas';
+import { DEFAULT_OUTPUT, encodeBitmap, encodePicture } from '../encode';
+import { basePicture, basePictureOfPicture } from '../export/base-picture';
+import { encodeDocument, encodeDocumentOfPicture } from '../export/pdf';
+import { encodePieces, encodePiecesOfPicture } from '../export/tiles';
+import { readPixelFile } from '../files';
+import { mattedPicture } from '../gpu/copies';
+import { gpuDevice } from '../gpu/device';
+import { emptyPicture } from '../gpu/empty';
 import {
   closePicture,
   floatsOf,
   type Picture,
   pictureOfFloats,
   READ_BAND_BYTES,
-} from './gpu/picture';
-import { ditheredLevelsOf } from './gpu/readout';
-import { keepInside } from './mask';
-import { NO_SETTINGS } from './state';
-import { traceBytesOfPicture } from './trace';
+} from '../gpu/picture';
+import { ditheredLevelsOf } from '../gpu/readout';
+import { keepInside } from '../mask/mask';
+import { cutPictureOf, cutPictureOfPicture } from '../screen/drawn';
+import { NO_SETTINGS } from '../state';
+import { traceBytesOfPicture } from '../trace';
+import { bytesOf, layerOf, pictureOf } from './bench-pictures';
 
 /*
  * Worker only. The files the GPU engine's picture leaves by (P7's WP4a

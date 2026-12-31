@@ -22,8 +22,8 @@ import {
   straightenTo,
   toggleGroup,
   updateStepValues,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 const SOURCE = { width: 200, height: 100 };
 

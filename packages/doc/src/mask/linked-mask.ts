@@ -35,12 +35,12 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { drawnAs } from './area-drawn';
-import type { Step } from './document';
-import { mapAsked } from './found-shape';
+import { drawnAs } from '../area/area-drawn';
+import { mapAsked } from '../area/found-shape';
+import type { Step } from '../document';
+import { stepLayers } from '../step-layers';
 import { moveLeaningMask } from './leaning-mask';
 import { maskPixels } from './mask-pixels';
-import { stepLayers } from './step-layers';
 
 /*
  * Photoshop's linked masks: a mask drawn over the whole picture (a frame,

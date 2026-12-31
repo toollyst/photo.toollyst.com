@@ -13,8 +13,8 @@ import {
   type PhotoDocument,
   patchArea,
   settle,
-} from '../src';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { EMPTY } from '../fixtures';
 
 const dot = (
   x: number,

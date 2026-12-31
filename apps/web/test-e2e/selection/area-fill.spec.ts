@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { THINGS } from '../things';
 import { areaStage, onScreen, take, title, undoOn, type XY } from './area-draw';
 import {
   aimLine,
@@ -17,11 +19,8 @@ import {
   work,
   workButton,
 } from './area-work';
-import { addLayer, call, start } from './engine/agent';
 import { openThings, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
 import { edgeThere, selectArea } from './selection';
-import { THINGS } from './things';
 
 /*
  * Filling what is selected, and drawing along its edge

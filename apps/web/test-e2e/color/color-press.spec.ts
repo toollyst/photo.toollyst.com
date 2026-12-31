@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from './add-sheet';
+import {
+  addLayer,
+  call,
+  newCanvas,
+  openImage,
+  type Point,
+  refused,
+} from '../engine/agent';
+import { CARD, roomPhoto, valuesOf } from '../engine/develop';
+import { expect, pixelPng, settle, test, ui } from '../fixtures';
+import { shownOnCrop } from '../photo/crop';
+import { largeScene } from '../screens/add-sheet';
+import { onPhoto, openGroup, put } from '../screens/column';
 import {
   between,
   documentOf,
@@ -18,19 +29,7 @@ import {
   reachOf,
   takePull,
 } from './color';
-import { onPhoto, openGroup, put } from './column';
-import { shownOnCrop } from './crop';
 import { dropper, fill, open, pickAt, undoOnce } from './develop';
-import {
-  addLayer,
-  call,
-  newCanvas,
-  openImage,
-  type Point,
-  refused,
-} from './engine/agent';
-import { CARD, roomPhoto, valuesOf } from './engine/develop';
-import { expect, pixelPng, settle, test, ui } from './fixtures';
 import { rests, shownAt, watchCounts } from './histogram';
 import { picker, pointsIn, takePicker } from './levels-curves';
 

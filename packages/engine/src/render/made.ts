@@ -2,10 +2,8 @@ import type { ShotsRead } from '../stack/kind';
 import { grayOf } from '../stack/panorama';
 import { restSource } from './cache';
 import { createCanvas, scaledCopy } from './canvas';
-import type { KnownAnswers } from './kept-answer';
-import { pictureOf } from './look';
 import { away } from './merging';
-import { previewScale } from './previews';
+import type { KnownAnswers } from './models/kept-answer';
 import type {
   HowFar,
   MadeAs,
@@ -13,6 +11,8 @@ import type {
   StepFailure,
   StepJob,
 } from './protocol';
+import { pictureOf } from './screen/look';
+import { previewScale } from './screen/previews';
 import { openDrawn, sourceOf } from './sources';
 import { type PhotoState, photos, STALE } from './state';
 

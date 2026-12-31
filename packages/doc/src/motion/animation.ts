@@ -7,14 +7,13 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import type { BakePlan } from './bake';
-import { sameData } from './diff';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { jobOf } from './jobs';
-import { isStepOn, ownStepOf, zoneSpans } from './read';
-import { transformSteps } from './transform';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { sameData } from '../history/diff';
+import { jobOf } from '../jobs';
+import { transformSteps } from '../layers/transform';
+import { isStepOn, ownStepOf, zoneSpans } from '../read';
+import type { BakePlan } from '../retouch/bake';
 
 /*
  * Photoshop's frame animation: frames kept on one Animation step among the

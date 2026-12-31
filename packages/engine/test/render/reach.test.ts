@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lumaOf } from '../../src/core/histogram';
+import { lumaOf } from '../../src/core/color/histogram';
 import { reachPicture } from '../../src/render/reach';
 
 const pixels = (...all: [number, number, number, number?][]) =>

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -14,7 +14,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Lightroom's masks: an adjustment shown only where its live mask is, made

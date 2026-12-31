@@ -23,7 +23,7 @@ import {
   typedOver,
   unitsAt,
 } from '../../../shared/lib/typed-units';
-import { growLetters, toggleStyle } from '../../../shared/model/letters';
+import { growLetters, toggleStyle } from '../../../shared/model/tools/letters';
 import {
   compose,
   pauseTyping,
@@ -33,7 +33,7 @@ import {
   type Typing,
   type,
   typedText,
-} from '../../../shared/model/typing';
+} from '../../../shared/model/tools/typing';
 import { FIND_WORDS, openWords } from '../../../shared/model/words';
 
 /** ⌘ with one of these sets the letters picked so, or no more. */

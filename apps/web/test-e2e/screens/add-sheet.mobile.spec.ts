@@ -1,5 +1,14 @@
 import type { Locator } from '@playwright/test';
-
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
 import {
   openAdd,
   SEEN,
@@ -10,16 +19,6 @@ import {
   watchTiles,
 } from './add-sheet';
 import { closeValues } from './column';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openWithPicker,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
 
 /*
  * The Add sheet on a phone (360 px wide, the narrowest): from the bottom,

@@ -1,6 +1,6 @@
-import { FIELDS, fields } from '../color';
+import { FIELDS, fields } from '../color/color';
+import { cubeOf, lutFile, tinted } from '../color/lut';
 import { expect, test } from '../fixtures';
-import { cubeOf, lutFile, tinted } from '../lut';
 import {
   addLayer,
   call,

@@ -15,7 +15,7 @@ import { type Brush, stableStringify, tipFromPixels } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { say } from '../../../shared/lib/say';
-import { pxBrush } from '../../../shared/model/px-brush';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
 import {
   BRUSH,
   type BrushKey,

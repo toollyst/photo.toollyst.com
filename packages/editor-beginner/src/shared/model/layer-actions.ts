@@ -68,8 +68,8 @@ import {
 
 import { nameLayerInList } from './layer-list';
 import { keepInLibrary } from './library';
-import { isShapely, keepShape } from './own-shapes';
-import { makeAssets } from './slice-picks';
+import { isShapely, keepShape } from './tools/own-shapes';
+import { makeAssets } from './tools/slice-picks';
 
 /*
  * What can be done with the layers selected, in one list: the menu of a

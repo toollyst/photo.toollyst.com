@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   liquifyPathAlong,
   type VectorLiquifyTool,
-} from '../../src/core/vector-liquify';
-import type { PathData, PathXY } from '../../src/core/vector-path';
+} from '../../../src/core/path/vector-liquify';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
 
 /** A square 100 across round (100, 100), corners only. */
 const SQUARE: PathData = [

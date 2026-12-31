@@ -8,8 +8,8 @@ import {
   areaName,
   isFindable,
   normalizeArea,
-} from '../../src/core/area';
-import { normalizeStroke } from '../../src/core/stroke';
+} from '../../src/core/area/area';
+import { normalizeStroke } from '../../src/core/path/stroke';
 import { layerSchema } from '../../src/layers/define';
 import { inpaint } from '../../src/layers/inpaint/spec';
 import { MASK_PROPS, maskSaid } from '../../src/layers/mask';

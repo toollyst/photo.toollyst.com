@@ -1,7 +1,7 @@
 import { patternsMade } from '@photo/doc';
 import { pressFeature, usePhotoStore } from '@photo/editor';
 
-import { editPattern } from '../../../shared/model/pattern-edit';
+import { editPattern } from '../../../shared/model/tools/pattern-edit';
 
 /** What is selected made a pattern, open at once where it repeats: one undo with its making. */
 export async function startPattern(photoId: string) {

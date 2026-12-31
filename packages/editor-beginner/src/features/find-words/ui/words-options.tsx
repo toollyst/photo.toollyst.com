@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { wordsOf } from '../../../shared/model/typing';
+import { wordsOf } from '../../../shared/model/tools/typing';
 import { useWords, type WordsWay } from '../../../shared/model/words';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { Says, type WayOf, Ways } from '../../../shared/ui/ways';

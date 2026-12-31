@@ -9,9 +9,9 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import type { PointerEvent } from 'react';
 
-import { isBlankBottom, useBlankBottom } from '../model/counted-picture';
+import { isBlankBottom, useBlankBottom } from '../model/stage/counted-picture';
 import { meanAt, type Rgb } from './mean-color';
-import type { Place } from './stage-places';
+import type { Place } from './stage/stage-places';
 
 /*
  * Reading the color a layer is given at a place of the photo, for the tools

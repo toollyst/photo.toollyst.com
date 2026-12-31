@@ -1,4 +1,4 @@
-import type { PathData } from '../core/vector-path';
+import type { PathData } from '../core/path/vector-path';
 import type { Shares } from './colors';
 import { areaOf, contours } from './contour';
 import { fitLoop } from './fit';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxBlur } from '../../src/core/box-blur';
+import { boxBlur } from '../../src/core/pixels/box-blur';
 import { reduceNoise, sharpenPixels } from '../../src/filters/detail';
 
 const W = 64;

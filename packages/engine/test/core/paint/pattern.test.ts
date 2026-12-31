@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PATTERNS, patternTile } from '../../src/core/pattern';
+import { PATTERNS, patternTile } from '../../../src/core/paint/pattern';
 
 const at = (tile: ReturnType<typeof patternTile>, x: number, y: number) =>
   Array.from(

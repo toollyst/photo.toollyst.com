@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer, call, exported, pasteFile } from './engine/agent';
+import { addLayer, call, exported, pasteFile } from '../engine/agent';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import type { XY } from '../selection/area-draw';
 import {
   type Drawn,
   eyeAt,
@@ -10,8 +11,6 @@ import {
   showPhoto,
   startWithEyes,
 } from './eyes';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { undos } from './mask';
 import { pixelsOf } from './people';
 import { type Rgb, retouched } from './retouch';
 

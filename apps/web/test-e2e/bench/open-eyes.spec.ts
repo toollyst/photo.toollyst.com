@@ -1,7 +1,13 @@
-import { onScreen, type XY } from '../area-draw';
-import { type Drawn, eyeAt, picture, showPhoto, startWithEyes } from '../eyes';
 import { expect, openWithPicker, settle, test, ui } from '../fixtures';
-import type { Rgb } from '../retouch';
+import {
+  type Drawn,
+  eyeAt,
+  picture,
+  showPhoto,
+  startWithEyes,
+} from '../retouch/eyes';
+import type { Rgb } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 import { idle } from './bending';
 
 /*

@@ -107,7 +107,7 @@ describe('the Korean set', () => {
       'psd-shape.ts',
       'psd-smart.ts',
     ]
-      .map((file) => readFileSync(join(srcOf('doc'), file), 'utf8'))
+      .map((file) => readFileSync(join(srcOf('doc'), 'files', file), 'utf8'))
       .join('\n');
     const phrases = [
       ...mapper.matchAll(/(?:skip\(|reason: )\s*'([^']*)'/g),

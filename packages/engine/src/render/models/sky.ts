@@ -1,9 +1,9 @@
-import { FULL_RECT } from '../core/geometry';
-import { modelView } from '../core/model-view';
-import { MASKS, type SubjectMask } from '../layers/cutout/segment';
-import type { RenderContext } from '../layers/define';
-import { SKYSEG } from '../models/catalog';
-import { cleanSky } from '../selection/sky';
+import { modelView } from '../../core/model-view';
+import { FULL_RECT } from '../../core/place/geometry';
+import { MASKS, type SubjectMask } from '../../layers/cutout/segment';
+import type { RenderContext } from '../../layers/define';
+import { SKYSEG } from '../../models/catalog';
+import { cleanSky } from '../../selection/sky';
 import { type Asker, answered } from './answering';
 import { rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';

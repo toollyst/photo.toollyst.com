@@ -1,12 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { share } from './paint-bucket';
-import { drag, penOn, press, undo } from './pen';
+import { share } from '../design/paint-bucket';
+import { drag, penOn, press, undo } from '../design/pen';
+import { boxAt, drawnNow, pick, withRect } from '../design/three-d';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
 import { retouched, setLine } from './retouch';
-import { boxAt, drawnNow, pick, withRect } from './three-d';
 import {
   laidAt,
   layOnButton,

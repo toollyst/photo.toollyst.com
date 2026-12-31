@@ -44,14 +44,14 @@ import {
   ZoomBar,
   ZoomButton,
 } from '../../../features/view-zoom';
-import { fading, useAside } from '../../../shared/lib/use-aside';
-import { useLayout, useWindowWidth } from '../../../shared/lib/use-layout';
+import { fading, useAside } from '../../../shared/lib/use/use-aside';
+import { useLayout, useWindowWidth } from '../../../shared/lib/use/use-layout';
 import {
   columnWidth,
   startsFolded,
   useColumn,
 } from '../../../shared/model/column';
-import { holdWithout } from '../../../shared/model/looks';
+import { holdWithout } from '../../../shared/model/stage/looks';
 import { LongLayerPill } from '../../../shared/ui/long-layer';
 import { RecordingPill } from '../../../widgets/action-recording';
 import { AddSheet } from '../../../widgets/add-sheet';
@@ -86,7 +86,7 @@ import '../model/parts';
 import '../model/presses';
 import '../model/tools';
 import '../model/words';
-import { PhotoColors } from '../../../shared/ui/photo-colors';
+import { PhotoColors } from '../../../shared/ui/color/photo-colors';
 import { LayersAndHistory, PhoneLayers } from './layers-and-history';
 
 /** The photos' strip along the stage's bottom (`h-18`), in px. */

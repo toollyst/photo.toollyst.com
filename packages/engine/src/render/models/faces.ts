@@ -1,11 +1,11 @@
-import { unpack } from '../answer-worker/packed';
+import { unpack } from '../../answer-worker/packed';
 import {
   hasLivePaintGraph,
   keepLivePaintGraph,
   keyOfDrawing,
   type LivePaintDrawing,
-} from '../layers/live-paint/graph';
-import { askApart, type StartAnswer } from './ask-apart';
+} from '../../layers/live-paint/graph';
+import { askApart, type StartAnswer } from '../ask-apart';
 
 type Working = {
   /** How many wait for it. */

@@ -1,15 +1,15 @@
-import { type PointColor, pointColorMove } from '../adjust/point-color';
-import { lookOf, type Profile } from '../adjust/profile';
-import type { Intent } from '../color/icc';
-import type { RgbSpaceId } from '../color/profiles';
+import { type PointColor, pointColorMove } from '../../adjust/point-color';
+import { lookOf, type Profile } from '../../adjust/profile';
+import type { Intent } from '../../color/icc';
+import type { RgbSpaceId } from '../../color/profiles';
 import {
   BLEND_MODES,
   dissolveSeed,
   dissolveShare,
   isCanvasBlend,
-} from '../core/blend-modes';
-import { toLinear, toSrgb } from '../core/color-space';
-import { lutAsset, lutFromFunction } from '../core/lut';
+} from '../../core/color/blend-modes';
+import { toLinear, toSrgb } from '../../core/color/color-space';
+import { lutAsset, lutFromFunction } from '../../core/color/lut';
 import {
   motionBlur,
   motionSteps,
@@ -17,28 +17,60 @@ import {
   spinSteps,
   zoomBlur,
   zoomSteps,
-} from '../filters/blurs';
-import type { Planes } from '../filters/planes';
-import { oilPaint } from '../filters/stylize';
-import { getLayerSpec, type LayerKind } from '../layers';
+} from '../../filters/blurs';
+import type { Planes } from '../../filters/planes';
+import { oilPaint } from '../../filters/stylize';
+import { getLayerSpec, type LayerKind } from '../../layers';
 import {
   adjustNumbers,
   slidColor,
   slidersMove,
-} from '../layers/adjust/sliders';
-import { profileReading, readRgb } from '../layers/assign-profile/reading';
-import { convertRgb, rgbConversion } from '../layers/convert-profile/linear';
-import { isMaskable, layerSchema } from '../layers/define';
-import { displaceLights } from '../layers/displace/gpu';
-import { duotoneColor, duotoneNumbers } from '../layers/duotone/tone';
-import { LOOKS, lookColor } from '../layers/filter/looks';
-import { gpuRenderers } from '../layers/gpu-renderers';
-import { type HueSettings, hueColor } from '../layers/hue/color';
-import { layerStyle } from '../layers/style';
-import { fillBytesOf } from '../layers/transform/gpu';
-import { guidedFilter } from '../retouch/guided-filter';
-import { normalizeProps, type PropSchema } from '../schema';
-import { assetPixels, setAsset } from './assets';
+} from '../../layers/adjust/sliders';
+import { profileReading, readRgb } from '../../layers/assign-profile/reading';
+import { convertRgb, rgbConversion } from '../../layers/convert-profile/linear';
+import { isMaskable, layerSchema } from '../../layers/define';
+import { displaceLights } from '../../layers/displace/gpu';
+import { duotoneColor, duotoneNumbers } from '../../layers/duotone/tone';
+import { LOOKS, lookColor } from '../../layers/filter/looks';
+import { gpuRenderers } from '../../layers/gpu-renderers';
+import { type HueSettings, hueColor } from '../../layers/hue/color';
+import { layerStyle } from '../../layers/style';
+import { fillBytesOf } from '../../layers/transform/gpu';
+import { guidedFilter } from '../../retouch/guided-filter';
+import { normalizeProps, type PropSchema } from '../../schema';
+import { assetPixels, setAsset } from '../assets';
+import { blendOver } from '../blend';
+import { blurCanvas } from '../blur';
+import { createCanvas, drawOnCpu } from '../canvas';
+import { exactBlur, exactFaded, exactShrunk } from '../exact';
+import { assetPictures } from '../gpu/asset-pictures';
+import { blendPictures } from '../gpu/blend';
+import { blurPicture, premultiplied } from '../gpu/blur';
+import { decontaminatedPicture } from '../gpu/decontaminate';
+import { gpuDevice } from '../gpu/device';
+import { guidedPicture, selfGuidedPicture } from '../gpu/guided';
+import { kuwaharaPicture } from '../gpu/kuwahara';
+import { layerMaskOf } from '../gpu/mask';
+import { smearPicture } from '../gpu/paint/smear';
+import { type PixelPass, runPixelPass } from '../gpu/pass';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+  pictureOfFloats,
+} from '../gpu/picture';
+import { regionPicture } from '../gpu/region';
+import type { GpuContext } from '../gpu/renderer';
+import { shrinkPicture } from '../gpu/resample';
+import { styledPicture } from '../gpu/style';
+import type { MaskValues } from '../mask/mask';
+import { withinRegion } from '../mask/region';
+import { computeStep } from '../pipeline';
+import type { BenchEngine, BenchResult, ParityResult } from '../protocol';
+import { NO_SETTINGS, SILENT } from '../state';
+import { styled } from '../style';
+import { exactStyled, over } from '../style-exact';
 import { parityBright } from './bench-bright';
 import { parityColorView } from './bench-color-view';
 import { exactComposites, parityComposite } from './bench-composite';
@@ -99,38 +131,6 @@ import {
 } from './bench-pictures';
 import { holdRawAssets, RAW_GIVEN, RAW_PICTURES } from './bench-raw';
 import { exactRetouches, parityRetouch } from './bench-retouch';
-import { blendOver } from './blend';
-import { blurCanvas } from './blur';
-import { createCanvas, drawOnCpu } from './canvas';
-import { exactBlur, exactFaded, exactShrunk } from './exact';
-import { assetPictures } from './gpu/asset-pictures';
-import { blendPictures } from './gpu/blend';
-import { blurPicture, premultiplied } from './gpu/blur';
-import { decontaminatedPicture } from './gpu/decontaminate';
-import { gpuDevice } from './gpu/device';
-import { guidedPicture, selfGuidedPicture } from './gpu/guided';
-import { kuwaharaPicture } from './gpu/kuwahara';
-import { layerMaskOf } from './gpu/mask';
-import { type PixelPass, runPixelPass } from './gpu/pass';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfBitmap,
-  pictureOfFloats,
-} from './gpu/picture';
-import { regionPicture } from './gpu/region';
-import type { GpuContext } from './gpu/renderer';
-import { shrinkPicture } from './gpu/resample';
-import { smearPicture } from './gpu/smear';
-import { styledPicture } from './gpu/style';
-import type { MaskValues } from './mask';
-import { computeStep } from './pipeline';
-import type { BenchEngine, BenchResult, ParityResult } from './protocol';
-import { withinRegion } from './region';
-import { NO_SETTINGS, SILENT } from './state';
-import { styled } from './style';
-import { exactStyled, over } from './style-exact';
 
 /*
  * Worker only. How long one layer takes on a picture of a given size: the

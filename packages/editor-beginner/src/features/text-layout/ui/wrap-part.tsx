@@ -5,7 +5,7 @@ import { msg, type Photo, usePhotoStore, useT } from '@photo/editor';
 import { getLayerSpec, isWrapping, layerKindOf } from '@photo/engine';
 import { MinusIcon, SquareIcon, WrapTextIcon } from 'lucide-react';
 
-import { TEXT_TOOL } from '../../../shared/model/typing';
+import { TEXT_TOOL } from '../../../shared/model/tools/typing';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { type WayOf, Ways } from '../../../shared/ui/ways';
 

@@ -26,9 +26,9 @@ import type { PointerEvent } from 'react';
 import { useEffect, useRef } from 'react';
 
 import { switchOnly } from '../../../features/only-below';
-import { useManyPicked } from '../../../shared/lib/use-many';
-import { useRowWindow } from '../../../shared/lib/use-row-window';
-import { useStillResults } from '../../../shared/lib/use-still';
+import { useManyPicked } from '../../../shared/lib/use/use-many';
+import { useRowWindow } from '../../../shared/lib/use/use-row-window';
+import { useStillResults } from '../../../shared/lib/use/use-still';
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import { useLayerList } from '../../../shared/model/layer-list';
 import { LayerMenuItems, RIGHT_CLICK } from '../../../shared/ui/more-menu';

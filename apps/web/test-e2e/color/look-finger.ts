@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-import { expectNoCutText, expectNoHorizontalOverflow } from './fixtures';
-import { importDrawn, libraryOf } from './library';
-import { hold, toPhotos } from './library-finger';
+import { expectNoCutText, expectNoHorizontalOverflow } from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
+import { hold, toPhotos } from '../home/library-finger';
 import { dotOf, lookOf, reads, shownNames } from './look';
 
 type At = { x: number; y: number };

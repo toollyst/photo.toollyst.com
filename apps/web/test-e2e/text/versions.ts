@@ -1,7 +1,7 @@
 import type { Download, Page } from '@playwright/test';
 
-import { call, decode, type Picture, unzip } from './engine/agent';
-import { expect, ui } from './fixtures';
+import { call, decode, type Picture, unzip } from '../engine/agent';
+import { expect, ui } from '../fixtures';
 
 /* The features that keep versions of a photo: its layer comps, its saved selections, its sheet. */
 

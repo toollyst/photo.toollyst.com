@@ -13,8 +13,8 @@ import {
   recordCommands,
   type Step,
   syncSettings,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * What goes to another photo of a mask found in this one, and of a cutout

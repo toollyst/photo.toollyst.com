@@ -1,6 +1,19 @@
 import type { Page } from '@playwright/test';
-import { closeValues, onPhoto, openValues } from './column';
-
+import { fill } from '../color/develop';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  photo,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { historyOf, openHistory, said, tabOf } from '../layers/history';
+import { expectFingerSized } from '../polish';
+import { closeValues, onPhoto, openValues } from '../screens/column';
 import {
   beforeOn,
   bytesOf,
@@ -16,20 +29,6 @@ import {
   saidOf,
   stageOf,
 } from './compare';
-import { fill } from './develop';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openWithPicker,
-  photo,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
-import { historyOf, openHistory, said, tabOf } from './history';
-import { expectFingerSized } from './polish';
 
 /*
  * The comparing and the history brush under a finger (docs/build/items/

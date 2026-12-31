@@ -10,7 +10,7 @@ import type { WireAsk } from './wires';
 
 /*
  * Messages of the selection workers: the same code twice
- * (`render/selections.ts`). One only draws the line round a selection
+ * (`render/mask/selections.ts`). One only draws the line round a selection
  * (marching ants) on the stage's own canvases, from masks it keeps; the
  * other works out what takes a while (an outline's mask, a mask's levels,
  * the way along an edge) and paints what a press would select, so the line

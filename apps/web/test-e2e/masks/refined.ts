@@ -1,14 +1,13 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, onScreen, type XY } from './area-draw';
-import { call, openImage, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { call, openImage, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { areaStage, onScreen, type XY } from '../selection/area-draw';
 import {
   useSelection as changeSelection,
   edgeOf,
   edgeThere,
   selectArea,
-} from './selection';
+} from '../selection/selection';
 
 /*
  * A hand that refines the edge of what is selected (docs/build/items/

@@ -2,8 +2,8 @@
 
 import type { Size } from '@photo/engine';
 
-import { type Ink, useInk } from '../model/ink';
-import { OnPicture } from './drawn-line';
+import { type Ink, useInk } from '../model/tools/ink';
+import { OnPicture } from './stage/drawn-line';
 
 /** How much of a fill shows that goes under what is there. */
 export const UNDER = 0.6;

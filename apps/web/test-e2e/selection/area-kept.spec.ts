@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-
+import { call, exported, pasteFile, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
 import {
   areaStage,
   blank,
@@ -9,8 +10,6 @@ import {
   title,
   type XY,
 } from './area-draw';
-import { call, exported, pasteFile, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
 
 /*

@@ -1,6 +1,6 @@
-import { areaPixels, fitSide } from '../render/copy-sizes';
+import { areaPixels, fitSide } from '../../render/screen/copy-sizes';
+import type { Rect, Size } from '../types';
 import type { Within } from './scopes';
-import type { Rect, Size } from './types';
 
 /*
  * Counting a picture's levels, one way for all who do: the histogram and

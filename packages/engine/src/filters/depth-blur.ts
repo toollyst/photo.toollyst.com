@@ -1,4 +1,4 @@
-import type { Homography } from '../core/placement';
+import type { Homography } from '../core/place/placement';
 import { type DepthMap, depthAt } from '../selection/depth';
 import { type FineDepth, fineDepthOf } from '../selection/edging/guided-all';
 import type { Steps } from '../selection/edging/plane';

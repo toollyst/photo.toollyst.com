@@ -17,8 +17,8 @@ import {
   strokeGoesOn,
   withoutPicture,
   withoutStayingMask,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* The photo moved by hand: which layer strokes, pins and planes go on (docs/build/items/S-31.md). */
 

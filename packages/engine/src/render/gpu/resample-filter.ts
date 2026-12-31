@@ -4,13 +4,13 @@ import {
   preserveAmount,
   type ResampleMethod,
   type Taps,
-} from '../../core/resample-filter';
+} from '../../core/pixels/resample-filter';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, type Picture } from './picture';
 
 /*
  * Worker only. Photoshop's Image Size resampling on the GPU
- * (`core/resample-filter.ts`'s `resamplePixels`, the same taps and steps):
+ * (`core/pixels/resample-filter.ts`'s `resamplePixels`, the same taps and steps):
  * Nearest Neighbor, or far reductions halved exactly first, then the
  * filter across and down in premultiplied color, and Preserve Details'
  * sharpening; in floats, nothing rounded, colors not clipped.

@@ -14,8 +14,8 @@ import {
   type PhotoDocument,
   placePicture,
   selectArea,
-} from '../src';
-import { after as apply, EMPTY } from './fixtures';
+} from '../../src';
+import { after as apply, EMPTY } from '../fixtures';
 
 const FRAME = { width: 1000, height: 1000 };
 const PORTS = {

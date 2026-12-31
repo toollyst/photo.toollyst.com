@@ -4,7 +4,7 @@ import {
   RESAMPLE_METHODS,
   type RgbaPixels,
   resamplePixels,
-} from '../../src/core/resample-filter';
+} from '../../../src/core/pixels/resample-filter';
 
 /** A picture made from a function of each pixel's place. */
 function picture(

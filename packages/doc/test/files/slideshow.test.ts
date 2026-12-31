@@ -9,7 +9,7 @@ import {
   slideAt,
   slideshowLength,
   slideshowSlides,
-} from '../src';
+} from '../../src';
 
 const photo = (id: string, width = 600, height = 400): PrintPhoto => ({
   id,

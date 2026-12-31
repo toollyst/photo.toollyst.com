@@ -1,6 +1,6 @@
 import type { Size } from '@photo/engine';
 
-import type { ExportStep, SharpenAmount } from './export-settings';
+import type { ExportStep, SharpenAmount } from '../files/export-settings';
 import {
   placementOf,
   rectangle,
@@ -8,7 +8,7 @@ import {
   typeStyleOf,
   wholeBox,
   words,
-} from './print';
+} from '../files/print';
 
 /*
  * A photo before and after its edits in one picture: beside each other,

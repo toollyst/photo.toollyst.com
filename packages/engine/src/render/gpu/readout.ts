@@ -7,7 +7,7 @@ import {
 import type { FloatPicture } from '../../codecs/float-picture';
 import type { Rect } from '../../core/types';
 import { canvasOfLevels } from '../canvas';
-import { areaPixels, fitSide } from '../copy-sizes';
+import { areaPixels, fitSide } from '../screen/copy-sizes';
 import { scaledPicture, thumbnailPicture } from './copies';
 import {
   closePicture,

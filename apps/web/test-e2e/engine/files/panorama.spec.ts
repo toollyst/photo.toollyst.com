@@ -1,4 +1,4 @@
-import { expect, pixelPng, test } from '../fixtures';
+import { expect, pixelPng, test } from '../../fixtures';
 import {
   addLayer,
   colorsAt,
@@ -6,7 +6,7 @@ import {
   output,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photomerge: two overlapping shots of a scene stitched back into it. The

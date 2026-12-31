@@ -4,10 +4,10 @@ import { ResetButton, useT } from '@photo/editor';
 import { NumberInput } from '@photo/ui-fields';
 import { useRef } from 'react';
 
-import { useSeen } from '../lib/use-seen';
-import { useLevels } from '../model/counting';
-import type { LayerValues } from '../model/layer-values';
-import { type Handle, HandleNumbers, HandleTrack } from './handle-track';
+import { useSeen } from '../../lib/use/use-seen';
+import type { LayerValues } from '../../model/layer-values';
+import { useLevels } from '../../model/stage/counting';
+import { type Handle, HandleNumbers, HandleTrack } from '../stage/handle-track';
 import { BrightnessHistogram } from './histogram';
 
 const [LEAST, MOST] = [1, 255];

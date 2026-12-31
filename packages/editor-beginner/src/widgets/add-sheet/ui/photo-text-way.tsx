@@ -2,7 +2,7 @@ import { toolOf, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { PHOTO_TEXT } from '../../../shared/model/photo-text';
+import { PHOTO_TEXT } from '../../../shared/model/tools/photo-text';
 
 /** Under the texts to add: the way to the text that is in the photo already. */
 export function PhotoTextWay({ photoId }: { photoId: string }) {

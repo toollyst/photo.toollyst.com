@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, test } from '../fixtures';
 import { pasteByFinger } from './paste-edits-finger';
 
 test.use({ diskProfile: true });

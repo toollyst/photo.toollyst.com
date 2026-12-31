@@ -1,4 +1,4 @@
-import type { PixelBox } from '../retouch/pixels';
+import type { PixelBox } from '../../retouch/pixels';
 
 /*
  * What strokes painted on a picture, kept: the next stroke's source is

@@ -7,7 +7,7 @@ import {
   BLUR_LINES,
   BLUR_PINS,
   placedBlur,
-} from '../../../shared/model/blur';
+} from '../../../shared/model/stage/blur';
 import { FocusBrushOptions, FocusBrushRow } from '../ui/brush-options';
 import { BrushStage } from '../ui/brush-stage';
 import { FocusStage } from '../ui/focus-stage';

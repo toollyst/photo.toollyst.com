@@ -28,7 +28,7 @@ import {
 import { useLayoutEffect } from 'react';
 import { create } from 'zustand';
 
-import { type Soft, softIn } from './soft-because';
+import { type Soft, softIn } from '../soft-because';
 
 /*
  * Looks: what a grid offers (a LUT, a profile), seen on the photo itself

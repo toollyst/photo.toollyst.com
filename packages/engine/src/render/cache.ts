@@ -1,6 +1,5 @@
 import { letGoOfBytes } from '../core/let-go';
 import { createCanvas } from './canvas';
-import { drewNow } from './drew';
 import { assetTableBytes, letGoAssetTables } from './gpu/asset-tables';
 import {
   letGoPooledPictures,
@@ -20,14 +19,15 @@ import {
   letGoSparePictures,
   modelPictureBytes,
   whenModelPicturesKept,
-} from './model-pictures';
+} from './models/model-pictures';
 import { keepScratch, type Scratch, type Spill } from './scratch';
+import { drewNow } from './screen/drew';
 import { assets, type Entry, jobRefs, type PhotoState, photos } from './state';
 import {
   letGoStrokeDrawings,
   strokeDrawingBytes,
   whenStrokesKept,
-} from './stroke-cache';
+} from './strokes/stroke-cache';
 
 /*
  * Worker only. Pixels are a cache, not the truth: the source file and the

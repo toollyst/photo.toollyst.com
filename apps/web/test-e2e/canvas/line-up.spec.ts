@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, expectNoCutText, settle, test, ui } from '../fixtures';
 import { alignPart, CANVAS, placePart, shapes, shownOf } from './line-up';
 
 /*

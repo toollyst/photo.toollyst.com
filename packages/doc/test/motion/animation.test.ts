@@ -10,8 +10,8 @@ import {
   setAnimation,
   setFrame,
   tweenFrames,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A photo with a shape on a layer: its document, the shape's step and its layer. */
 function scene() {

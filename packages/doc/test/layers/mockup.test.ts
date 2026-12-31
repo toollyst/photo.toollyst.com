@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { BOARD_TOOL, makeMockup, type PhotoDocument } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { BOARD_TOOL, makeMockup, type PhotoDocument } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 400, height: 200 };
 /** A rectangle drawn at x 100–200, y 50–150, on a layer of its own. */

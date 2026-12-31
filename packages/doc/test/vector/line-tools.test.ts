@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { drawLines, type PhotoDocument } from '../src';
-import { after, EMPTY } from './fixtures';
+import { drawLines, type PhotoDocument } from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 400, height: 200 };
 

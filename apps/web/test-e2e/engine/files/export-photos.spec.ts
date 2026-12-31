@@ -7,7 +7,7 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
+import { callTool, expect, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -17,8 +17,8 @@ import {
   openImage,
   type Point,
   start,
-} from './agent';
-import { roughPhoto } from './noise';
+} from '../agent';
+import { roughPhoto } from '../models/noise';
 
 /*
  * Lightroom's Export: several photos made into files the same way (size,

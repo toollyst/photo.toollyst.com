@@ -1,5 +1,9 @@
-import { type Affine, IDENTITY_AFFINE, invertAffine } from '../core/affine';
-import { paintStrokes } from '../core/paint-strokes';
+import { paintStrokes } from '../core/brush/paint-strokes';
+import {
+  type Affine,
+  IDENTITY_AFFINE,
+  invertAffine,
+} from '../core/place/affine';
 import type { Rect, Size, Stroke, ToneMode, ToneRange } from '../core/types';
 import { EDGE, FAINT } from '../layers/heal/reach';
 import { FIRST_REACH, INSIDE, nearColors } from '../selection/decontaminate';

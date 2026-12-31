@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -11,7 +11,7 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's symbol sets, as an agent sprays them (paint with

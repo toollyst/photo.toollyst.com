@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 
-import { useStill } from '../../../shared/lib/use-still';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { LengthNumber } from '../../../shared/ui/length-number';
 import { lineUp } from '../model/line-up';

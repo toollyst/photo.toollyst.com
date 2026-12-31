@@ -5,8 +5,9 @@ import {
   layerKindOf,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step, StepGroup } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL, groupWithin, inGroup, ownStepOf, stepOf } from '../read';
 import {
   type MaskNow,
   type MaskRow,
@@ -16,7 +17,6 @@ import {
   withoutRow,
   withPart,
 } from './mask-parts';
-import { BOARD_TOOL, groupWithin, inGroup, ownStepOf, stepOf } from './read';
 
 /*
  * Clipping masks, as Photoshop's (⌥⌘G) and Illustrator's clip groups: a

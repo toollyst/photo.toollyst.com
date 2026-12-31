@@ -10,8 +10,8 @@ import {
   standLike,
   turnedApart,
 } from '@photo/engine';
-
-import type { PhotoDocument } from './document';
+import { onItsSide, takenPoint } from '../canvas/turn';
+import type { PhotoDocument } from '../document';
 import {
   groundOf,
   type LensGround,
@@ -20,7 +20,6 @@ import {
   written,
 } from './lens-stand';
 import { LENS_TOOL } from './photo-side';
-import { onItsSide, takenPoint } from './turn';
 
 /*
  * What straightens a photo by itself, as the sliders of its own Lens

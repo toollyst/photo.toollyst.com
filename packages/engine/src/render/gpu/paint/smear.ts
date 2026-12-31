@@ -1,6 +1,6 @@
-import type { Move, SmearStep } from '../../filters/blurs';
-import { type PixelPass, runPixelPass } from './pass';
-import { closePicture, type Picture } from './picture';
+import type { Move, SmearStep } from '../../../filters/blurs';
+import { type PixelPass, runPixelPass } from '../pass';
+import { closePicture, type Picture } from '../picture';
 
 /*
  * Worker only. A smear on the GPU (`filters/blurs.ts`'s motion, spin and

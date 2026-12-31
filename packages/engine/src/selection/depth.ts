@@ -4,7 +4,7 @@
  * depths, fading out on each side. Plain arithmetic, no canvas.
  */
 
-import { applyHomography, type Homography } from '../core/placement';
+import { applyHomography, type Homography } from '../core/place/placement';
 import type { Size } from '../core/types';
 
 /** Depth 0–100 on a `width` × `height` grid over the picture. */

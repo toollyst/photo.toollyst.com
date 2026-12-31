@@ -1,6 +1,4 @@
 import { hashString, type Size } from '@photo/engine';
-
-import { libraryAssets } from './bake';
 import type {
   DocumentLibrary,
   FontFile,
@@ -8,13 +6,14 @@ import type {
   NamedStyle,
   PhotoDocument,
   Swatch,
-} from './document';
-import { chained, type Edit } from './edit';
-import { type Element, followElement } from './elements';
-import { defineGraphicStyle } from './graphic-style';
-import { changeSwatch } from './swatches';
-import { defineTextStyle } from './text-style';
-import { libraryOf } from './version';
+} from '../document';
+import { chained, type Edit } from '../edit';
+import { libraryOf } from '../history/version';
+import { type Element, followElement } from '../layers/elements';
+import { defineGraphicStyle } from '../layers/graphic-style';
+import { libraryAssets } from '../retouch/bake';
+import { defineTextStyle } from '../text/text-style';
+import { changeSwatch } from '../vector/swatches';
 
 /*
  * A library shared between photos (Illustrator's and Photoshop's

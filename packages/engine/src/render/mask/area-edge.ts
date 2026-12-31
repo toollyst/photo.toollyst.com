@@ -1,20 +1,20 @@
-import { stableStringify } from '../core/hash';
-import type { Size } from '../core/types';
-import type { PixelBox } from '../retouch/pixels';
-import { EdgeWork, laidSize } from '../selection/edging/edged';
-import { noiseOf, type PhotoNoise } from '../selection/edging/noise';
-import { onlyIn, PixelBlocks } from '../selection/edging/pixels';
-import type { Laying, PaintedTile } from '../selection/edging/strokes';
-import { taken } from './breath';
-import { createCanvas } from './canvas';
-import { holdElsewhere } from './memory-budget';
+import { stableStringify } from '../../core/hash';
+import type { Size } from '../../core/types';
+import type { PixelBox } from '../../retouch/pixels';
+import { EdgeWork, laidSize } from '../../selection/edging/edged';
+import { noiseOf, type PhotoNoise } from '../../selection/edging/noise';
+import { onlyIn, PixelBlocks } from '../../selection/edging/pixels';
+import type { Laying, PaintedTile } from '../../selection/edging/strokes';
+import { taken } from '../breath';
+import { createCanvas } from '../canvas';
+import { holdElsewhere } from '../memory-budget';
 import type {
   AreaDraw,
   AreaModifyJob,
   KnownEdge,
   PaintedEdge,
   SampledJob,
-} from './protocol';
+} from '../protocol';
 
 /*
  * Worker only. The edge of a selection refined (`selection/edging`) at the

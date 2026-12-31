@@ -7,7 +7,7 @@ import { serveSelections } from './serve';
 
 /*
  * A selection worker, which the window starts on first use
- * (`render/selections.ts`), twice: one draws the line round the selection
+ * (`render/mask/selections.ts`), twice: one draws the line round the selection
  * on the stage, the other works out what the line is drawn from. Neither
  * waits for a photo being calculated.
  */

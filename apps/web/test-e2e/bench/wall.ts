@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from '../area-draw';
 import { openWithPicker, settle } from '../fixtures';
+import type { XY } from '../selection/area-draw';
 import { idle } from './followed';
 
 /** Black dots all over a grained wall, `every` pixels apart. */

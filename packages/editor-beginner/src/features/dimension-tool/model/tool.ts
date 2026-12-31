@@ -1,7 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { RulerDimensionLineIcon } from 'lucide-react';
 
-import { DIMENSION } from '../../../shared/model/three-d';
+import { DIMENSION } from '../../../shared/model/tools/three-d';
 import { OptionsTile } from '../../../shared/ui/ways';
 import { DimensionStage } from '../ui/dimension-stage';
 import { DimensionOptions, DimensionRow } from '../ui/options';

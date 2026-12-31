@@ -22,7 +22,7 @@ import {
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
-import { MarginLine } from '../../../shared/ui/margin-line';
+import { MarginLine } from '../../../shared/ui/stage/margin-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
 
 const BY: { fill: FillBy; name: string }[] = [

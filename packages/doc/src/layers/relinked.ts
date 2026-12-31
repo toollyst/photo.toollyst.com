@@ -1,4 +1,4 @@
-import type { Step } from './document';
+import type { Step } from '../document';
 
 /*
  * Copies of steps made together: a mask that names one of them (what it is

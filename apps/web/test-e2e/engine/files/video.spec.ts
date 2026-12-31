@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   call,
   exported,
@@ -9,7 +9,7 @@ import {
   photoOf,
   recordedVideo,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Video clips on the video timeline, as an agent brings them (open_image

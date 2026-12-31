@@ -8,7 +8,7 @@ import {
   HistoryLog,
   NO_HISTORY,
   withEdit,
-} from '../src';
+} from '../../src';
 
 type Step = { id: string; values: Record<string, unknown> };
 type Doc = { steps: Step[]; groups: object; selection: unknown };

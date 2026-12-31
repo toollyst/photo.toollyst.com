@@ -1,11 +1,10 @@
 import type { Placement, Size } from '@photo/engine';
-
-import { placedBox } from './align';
-import type { PhotoDocument } from './document';
-import { type Edit, withoutSteps } from './edit';
-import { editStepProps } from './edits';
-import { outlineOf } from './paths';
-import { isStepLocked } from './read';
+import type { PhotoDocument } from '../document';
+import { type Edit, withoutSteps } from '../edit';
+import { editStepProps } from '../edits';
+import { placedBox } from '../layers/align';
+import { isStepLocked } from '../read';
+import { outlineOf } from '../vector/paths';
 import { textStepProps } from './text-path';
 
 /*

@@ -3,9 +3,13 @@
 import { usePhotoStore, useT } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { useFinger } from '../../../shared/lib/use-finger';
-import { useRowWindow } from '../../../shared/lib/use-row-window';
-import { type Moment, momentKey, OPENED } from '../../../shared/model/moments';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { useRowWindow } from '../../../shared/lib/use/use-row-window';
+import {
+  type Moment,
+  momentKey,
+  OPENED,
+} from '../../../shared/model/stage/moments';
 import { historyRows } from '../lib/rows';
 import { EntryMenu } from './entry-menu';
 import { EntryRow } from './entry-row';

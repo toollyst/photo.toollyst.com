@@ -35,14 +35,14 @@ import {
   SwatchBookIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { layerPx, pickedOf } from '../../../shared/model/letters';
 import { keepOwnInLibrary } from '../../../shared/model/library';
+import { layerPx, pickedOf } from '../../../shared/model/tools/letters';
 import {
   focusTyping,
   type Typing,
   typingNow,
   wordsOf,
-} from '../../../shared/model/typing';
+} from '../../../shared/model/tools/typing';
 import { NameField } from '../../../shared/ui/name-field';
 
 /** What a style sets, by name; the rest is said together. */

@@ -14,13 +14,13 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { ChevronDownIcon } from 'lucide-react';
 import { useRef } from 'react';
-import { useFitting } from '../../../shared/lib/use-fitting';
+import { useFitting } from '../../../shared/lib/use/use-fitting';
 import {
   setAim,
   setFillBy,
   useAim,
   useFillBy,
-} from '../../../shared/model/area-work';
+} from '../../../shared/model/tools/area-work';
 import { linesOf, wholeLine } from '../lib/line';
 
 /** One thing to choose, and what is changed then. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pathExtent } from '../../src/core/vector-path';
+import { pathExtent } from '../../src/core/path/vector-path';
 import { hasTextEffects, withTextEffects } from '../../src/layers/text/effects';
 import {
   glyphInkTop,

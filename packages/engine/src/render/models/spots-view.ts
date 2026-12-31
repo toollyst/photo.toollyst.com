@@ -1,4 +1,4 @@
-import type { SpotsMessage, SpotsRequest } from '../spots-worker/protocol';
+import type { SpotsMessage, SpotsRequest } from '../../spots-worker/protocol';
 
 /**
  * Main thread. The view of a photo's dust and specks while it is on, worked

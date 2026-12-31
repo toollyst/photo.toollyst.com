@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { historyByFinger } from './history-finger';
 
 /* The history on a phone, as narrow as they come. */

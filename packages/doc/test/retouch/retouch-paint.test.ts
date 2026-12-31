@@ -26,8 +26,8 @@ import {
   USUAL_MARGIN,
   withMargin,
   withStrokeMargin,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* Strokes that heal, copy and dodge: which layer they go on, and going back to them (docs/build/items/S-30.md). */
 

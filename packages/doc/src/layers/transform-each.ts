@@ -14,13 +14,12 @@ import {
   seededRandom,
   translateAffine,
 } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import { chained, type Edit } from '../edit';
+import { duplicate } from '../edits';
+import { boxMove } from '../mask/linked-mask';
+import { BOARD_TOOL } from '../read';
 import { placedBox, thingsOf } from './align';
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { duplicate } from './edits';
-import { boxMove } from './linked-mask';
-import { BOARD_TOOL } from './read';
 import {
   moveAll,
   placedBounds,

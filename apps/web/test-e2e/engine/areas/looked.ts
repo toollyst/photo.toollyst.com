@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect } from '../fixtures';
-import { exported } from './agent';
+import { expect } from '../../fixtures';
+import { exported } from '../agent';
 
 /** Runs `look` in the page on the photo's file: its RGBA and size. */
 export async function looked<T, A>(

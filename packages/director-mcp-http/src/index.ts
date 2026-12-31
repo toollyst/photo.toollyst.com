@@ -4,15 +4,9 @@
 // the desktop app's main process runs it and hands each session to the
 // window's Director. The web has nothing like it.
 
-export {
-  createPairings,
-  type Pairing,
-  type PairingStorage,
-  type Pairings,
-} from './pairings';
+export { createPairings } from './pairings';
 export {
   type HttpConnection,
-  type McpHttpOptions,
   type McpHttpServer,
   sessionNotices,
   startMcpHttpServer,

@@ -1,14 +1,14 @@
-import { drawnSoFar, keepDrawn } from '../stroke-cache';
+import { drawnSoFar, keepDrawn } from '../../strokes/stroke-cache';
 import {
   closePicture,
   copyOfPicture,
   type Picture,
   pictureBytes,
-} from './picture';
+} from '../picture';
 
 /*
- * Worker only. The GPU engine's strokes kept (`render/stroke-cache.ts`),
- * as `render/stroke-canvas.ts` keeps the 8-bit engine's: a copy of what
+ * Worker only. The GPU engine's strokes kept (`render/strokes/stroke-cache.ts`),
+ * as `render/strokes/stroke-canvas.ts` keeps the 8-bit engine's: a copy of what
  * the longest run of a layer's strokes painted to go on painting over,
  * and a copy of what the picture holds once the rest are painted, kept
  * for the next stroke. Copies are exact: floats moved, not drawn.

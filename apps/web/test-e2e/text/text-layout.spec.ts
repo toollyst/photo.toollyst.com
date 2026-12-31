@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { blank } from './area-draw';
-import { pickStep } from './column';
-import { addLayer, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { pickStep } from '../screens/column';
+import type { XY } from '../selection/area-draw';
+import { blank } from '../selection/area-draw';
 import {
   boxThere,
   circleThere,

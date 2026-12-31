@@ -1,5 +1,5 @@
-import { expect, test } from './fixtures';
-import { importDrawn, libraryOf } from './library';
+import { expect, test } from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
 import { dotOf, lookOf, reads } from './look';
 
 /*

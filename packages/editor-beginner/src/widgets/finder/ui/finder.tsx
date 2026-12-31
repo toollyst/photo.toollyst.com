@@ -26,9 +26,9 @@ import {
 } from 'react';
 
 import { findItems } from '../../../features/add-items';
-import { useBeginner } from '../../../shared/model/beginner';
 import { FIND_ANY_KEY } from '../../../shared/model/find-key';
-import { stopTyping, typingNow } from '../../../shared/model/typing';
+import { useBeginner } from '../../../shared/model/stage/beginner';
+import { stopTyping, typingNow } from '../../../shared/model/tools/typing';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
 import { type Command, commandsNow, KIND_NAMES } from '../model/commands';
 import { noteFound, recentlyFound } from '../model/recent';

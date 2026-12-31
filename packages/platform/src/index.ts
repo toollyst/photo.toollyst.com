@@ -3,9 +3,7 @@
 // and hands them in. Nothing here knows about a browser or Electron.
 
 export type {
-  AgentApp,
   AgentEndpoint,
-  AgentFile,
   AgentFileData,
   AgentFolder,
   AgentHost,
@@ -23,13 +21,11 @@ export type {
 } from './app-menu';
 export type {
   DocumentFiles,
-  DocumentMaker,
   DocumentPlace,
 } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export {
-  type DroppedEntries,
   droppedEntries,
   withFolderPath,
 } from './folder-files';
@@ -39,7 +35,6 @@ export { NotSaved, type NotSavedWhy } from './not-saved';
 export { OPENABLE_EXTENSIONS, OPENABLE_TYPES } from './openable';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type {
-  FoundPhoto,
   PhotoRef,
   PhotoSources,
   PhotoStamp,

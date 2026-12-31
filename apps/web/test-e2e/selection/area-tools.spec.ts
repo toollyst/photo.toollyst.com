@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-
+import { call, start } from '../engine/agent';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
 import {
   areaStage,
   blank,
@@ -11,16 +20,6 @@ import {
   title,
   type XY,
 } from './area-draw';
-import { call, start } from './engine/agent';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
 
 /*

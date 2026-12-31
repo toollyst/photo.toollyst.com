@@ -1,7 +1,6 @@
 import { layerFrame, usePhotoStore } from '@photo/editor';
-
-import { pictureUnder, pixelAt } from '../../../shared/lib/drag-on-stage';
 import { addTextInMiddle } from '../../../shared/lib/photo-layers';
+import { pictureUnder, pixelAt } from '../../../shared/lib/stage/drag-on-stage';
 import { wordAt } from '../../../shared/lib/typed-units';
 import { showColumnForLayer, windowLayout } from '../../../shared/model/column';
 import {
@@ -10,7 +9,7 @@ import {
   startTyping,
   TEXT_TOOL,
   wordsOf,
-} from '../../../shared/model/typing';
+} from '../../../shared/model/tools/typing';
 
 /**
  * Typing without a place pressed (a phone's tile, Enter): in the text

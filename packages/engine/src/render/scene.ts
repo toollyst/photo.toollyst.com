@@ -1,9 +1,9 @@
-import type { Homography } from '../core/placement';
+import type { Homography } from '../core/place/placement';
 import type { LayerData, Size } from '../core/types';
 import { getLayerSpec, layerIs } from '../layers';
 import { canvasMapOf, mapThrough, SAME_PLACE } from '../layers/canvas-map';
-import { readsNear } from './part-rules';
 import type { StepJob } from './protocol';
+import { readsNear } from './screen/part-rules';
 
 /*
  * What the photo shows, as it was taken: its own picture (Camera RAW, the

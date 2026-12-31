@@ -1,6 +1,9 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { SliceIcon } from 'lucide-react';
-import { pickSlices, SLICE_TOOL } from '../../../shared/model/slice-picks';
+import {
+  pickSlices,
+  SLICE_TOOL,
+} from '../../../shared/model/tools/slice-picks';
 import { OptionsTile } from '../../../shared/ui/ways';
 import { SliceOptions, SliceRow } from '../ui/slice-options';
 import { SliceStage } from '../ui/slice-stage';

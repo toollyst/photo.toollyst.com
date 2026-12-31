@@ -13,17 +13,17 @@ import { HelpTip, NumberInput } from '@photo/ui-fields';
 import { BrushIcon, FocusIcon, LayersIcon, ScanFaceIcon } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 
-import { BLUR_BRUSH, BLUR_FOCUS } from '../../../shared/model/blur';
+import { BLUR_BRUSH, BLUR_FOCUS } from '../../../shared/model/stage/blur';
 import {
   toggleDepthView,
   useDepthOf,
   useDepthView,
-} from '../../../shared/model/depth-view';
+} from '../../../shared/model/stage/depth-view';
 import {
   type Handle,
   HandleNumbers,
   HandleTrack,
-} from '../../../shared/ui/handle-track';
+} from '../../../shared/ui/stage/handle-track';
 import { type End, endsOf, movedBy, withEnd } from '../lib/range';
 import { pickFocus } from '../model/focus';
 import { TOOL_NAMES } from '../model/names';

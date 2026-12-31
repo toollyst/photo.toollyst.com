@@ -1,8 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openAdd } from './add-sheet';
-import { call } from './engine/agent';
-import { expect } from './fixtures';
+import { call } from '../engine/agent';
+import { expect } from '../fixtures';
+import { openAdd } from '../screens/add-sheet';
 
 /*
  * Image size (S-34) for its desktop, tablet and phone tests: opening it

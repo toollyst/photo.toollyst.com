@@ -1,14 +1,13 @@
 import type { Page } from '@playwright/test';
-
-import { expect, stubFaceModel, test } from '../fixtures';
-import { keptFinders, standInFoundModels } from '../found-models';
+import { keptFinders, standInFoundModels } from '../../files/found-models';
+import { expect, stubFaceModel, test } from '../../fixtures';
 import {
   useSelection as changeSelection,
   maskOf,
   selectArea,
   selectedNow,
-} from '../selection';
-import { THINGS, thingsPhoto } from '../things';
+} from '../../selection/selection';
+import { THINGS, thingsPhoto } from '../../things';
 import {
   addLayer,
   call,
@@ -19,7 +18,7 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Selecting what is found in a photo (docs/build/items/S-21.md): the thing

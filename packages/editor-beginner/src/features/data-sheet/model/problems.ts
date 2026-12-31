@@ -13,8 +13,8 @@ import {
 } from '@photo/editor';
 import { useEffect, useState } from 'react';
 
-import { textRoom } from '../../../shared/model/text-room';
-import { lettersHere } from '../../../shared/model/typing';
+import { textRoom } from '../../../shared/model/tools/text-room';
+import { lettersHere } from '../../../shared/model/tools/typing';
 
 /*
  * What of a sheet won't come out as it says, found before anything is made:

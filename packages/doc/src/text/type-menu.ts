@@ -1,8 +1,8 @@
 import type { Size, TextRun } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { isStepLocked } from './read';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked } from '../read';
 import { atTheirSizes, editTextAt, type LettersChange } from './text-style';
 
 /*

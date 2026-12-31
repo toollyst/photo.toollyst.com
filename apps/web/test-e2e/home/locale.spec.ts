@@ -8,8 +8,8 @@ import {
   photo,
   test,
   wrappedLabels,
-} from './fixtures';
-import { everyPartOfTheEditor } from './walk';
+} from '../fixtures';
+import { everyPartOfTheEditor } from '../walk';
 
 /*
  * The studio in Korean, under /ko: said in Korean from the static HTML on.

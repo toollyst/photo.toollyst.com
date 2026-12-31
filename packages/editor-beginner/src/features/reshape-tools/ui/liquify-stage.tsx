@@ -16,37 +16,39 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import { strokeOf, type Way } from '../../../shared/lib/hand-stroke';
 import { say } from '../../../shared/lib/say';
-import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
-import { useCover } from '../../../shared/lib/use-cover';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useInside } from '../../../shared/lib/use-inside';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import { strokeOf, type Way } from '../../../shared/lib/stage/hand-stroke';
+import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
+import { useCover } from '../../../shared/lib/use/use-cover';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useInside } from '../../../shared/lib/use/use-inside';
 import {
   atNow,
   canPaint,
   lookUnder,
   useRetouchOn,
-} from '../../../shared/model/aim';
-import { OUTSIDE } from '../../../shared/model/aim-words';
+} from '../../../shared/model/stage/aim';
+import { OUTSIDE } from '../../../shared/model/stage/aim-words';
 import {
   type Bending,
   newStrokeId,
   setBending,
   told,
-} from '../../../shared/model/bending';
-import { useOnlyInside } from '../../../shared/model/inside';
-import { usePen } from '../../../shared/model/pen';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+} from '../../../shared/model/tools/bending';
+import { useOnlyInside } from '../../../shared/model/tools/inside';
+import { usePen } from '../../../shared/model/tools/pen';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
 import {
   type Over,
   overOf,
   PhotoSurface,
-} from '../../../shared/ui/photo-surface';
+} from '../../../shared/ui/stage/photo-surface';
 import { bendingOf, liquifyLayer, putPush } from '../model/liquify';
 import { goesOnHeld, LIQUIFY, modeNow, useLiquify } from '../model/settings';
 import { useShapesUnder } from '../model/shapes-under';

@@ -1,6 +1,6 @@
 import { getLayerSpec, layerKindOf } from '@photo/engine';
 
-import type { Step } from './document';
+import type { Step } from '../document';
 
 /**
  * Whether a step is a thing laid on the photo (text, a shape, a picture, a

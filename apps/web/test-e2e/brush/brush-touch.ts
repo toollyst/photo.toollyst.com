@@ -5,8 +5,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { drawn, openPixels, retouched, WALL, wallAt } from './retouch';
+} from '../fixtures';
+import { drawn, openPixels, retouched, WALL, wallAt } from '../retouch/retouch';
 
 /* The Brush under a finger: every one of its screens fits, and it paints (docs/build/items/S-74.md). */
 

@@ -23,14 +23,14 @@ import {
 } from '@photo/editor';
 import type { QuadShape } from '@photo/engine';
 import { create } from 'zustand';
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import {
   type Ratio,
   ratioFrom,
   ratioText,
   swapped,
 } from '../../../shared/lib/ratios';
-import { cropTo } from '../../../shared/model/whole';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { cropTo } from '../../../shared/model/stage/whole';
 import { seenCorners, takenCorners } from '../lib/corners';
 
 /*

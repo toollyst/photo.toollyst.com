@@ -3,7 +3,7 @@ import { settings } from '@photo/editor/platform';
 import type { ToneMode, ToneRange } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { Brushing } from '../../../shared/lib/hand-stroke';
+import type { Brushing } from '../../../shared/lib/stage/hand-stroke';
 
 /*
  * How the retouching brushes paint: each its own softness and strength, the

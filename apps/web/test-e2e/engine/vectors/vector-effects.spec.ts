@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -15,7 +15,7 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's live effects (Offset Path, Round Corners, Transform with

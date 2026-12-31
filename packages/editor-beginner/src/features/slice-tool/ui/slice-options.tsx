@@ -36,14 +36,14 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useStill } from '../../../shared/lib/use-still';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import {
   makeAssets,
   pickSlices,
   usePickedSlices,
-} from '../../../shared/model/slice-picks';
+} from '../../../shared/model/tools/slice-picks';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { LengthNumber } from '../../../shared/ui/length-number';
 import { NameField } from '../../../shared/ui/name-field';

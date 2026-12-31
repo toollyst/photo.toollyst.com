@@ -1,12 +1,12 @@
+import { expectCountFits, holdModelDownloads } from '../files/held-download';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   ui,
-} from './fixtures';
-import { expectCountFits, holdModelDownloads } from './held-download';
-import { checker } from './walk';
+} from '../fixtures';
+import { checker } from '../walk';
 
 // Settings on a phone: its sections in a row on top, each one fitting.
 

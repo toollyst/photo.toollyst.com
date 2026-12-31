@@ -1,8 +1,8 @@
 import type { JsonValue } from '@photo/director-mcp';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent as connect } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent as connect } from '../connect';
 
 /* The history as an agent reads and walks it. */
 

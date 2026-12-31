@@ -17,12 +17,15 @@ import {
   useState,
 } from 'react';
 
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import { pictureUnder } from '../../../shared/lib/drag-on-stage';
-import { REACH } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import { pictureUnder } from '../../../shared/lib/stage/drag-on-stage';
+import { REACH } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { ARROWS } from '../../../shared/ui/key-cross';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { pointIn } from '../lib/hit';
 import {
   doWithPoints,

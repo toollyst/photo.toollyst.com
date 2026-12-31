@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toSrgb } from '../../src/core/color-space';
+import { toSrgb } from '../../../src/core/color/color-space';
 import {
   developRaw,
   developRawFloats,
@@ -10,7 +10,7 @@ import {
   rollOff,
   unpackRawPixels,
   whiteBalanceGains,
-} from '../../src/core/raw-develop';
+} from '../../../src/core/color/raw-develop';
 
 /** A RAW of `pixels` (linear 0–1 RGB), each repeated `times`. */
 const raw = (pixels: [number, number, number][], times = 1) => {

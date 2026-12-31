@@ -6,15 +6,14 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import { PipetteIcon } from 'lucide-react';
-
+import { showColumnForLayer } from '../../../shared/model/column';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import {
   POINT_COLOR_TOOL,
   POINT_PICK,
   useColorView,
-} from '../../../shared/model/color-view';
-import { showColumnForLayer } from '../../../shared/model/column';
-import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
-import { lookAt } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/color-view';
+import { lookAt } from '../../../shared/model/stage/looking';
 import { PointPickStage } from '../ui/point-pick-stage';
 
 const selectedOn = (photoId: string) =>

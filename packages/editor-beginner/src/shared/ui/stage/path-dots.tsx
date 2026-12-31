@@ -2,7 +2,7 @@
 
 import type { PathXY } from '@photo/engine';
 
-import { dotsD } from '../lib/path-svg';
+import { dotsD } from '../../lib/path-svg';
 
 /** As thick at any zoom, nothing in it. */
 export const FIXED = 'fill-none [vector-effect:non-scaling-stroke]';

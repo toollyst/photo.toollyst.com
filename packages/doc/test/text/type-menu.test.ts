@@ -6,8 +6,8 @@ import {
   type PhotoDocument,
   replaceFont,
   smartPunctuation,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const text = (photo: PhotoDocument, values: Record<string, unknown>) =>
   layered(photo, 'layer:text', { values });

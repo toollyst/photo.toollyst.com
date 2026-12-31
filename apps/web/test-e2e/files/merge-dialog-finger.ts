@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-import { openPhotoCount, test } from './fixtures';
-import { libraryOf } from './library';
-import { hold, toPhotos } from './library-finger';
+import { openPhotoCount, test } from '../fixtures';
+import { libraryOf } from '../home/library';
+import { hold, toPhotos } from '../home/library-finger';
 import { importShots, mergedToast, mergeOf } from './merge-shots';
 import { isForFingers } from './pages-dialog-finger';
 

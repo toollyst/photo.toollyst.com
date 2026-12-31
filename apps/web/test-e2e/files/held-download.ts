@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { expect } from './fixtures';
+import { expect } from '../fixtures';
 
 /*
  * A model download held mid-way: the window's requests for model files get

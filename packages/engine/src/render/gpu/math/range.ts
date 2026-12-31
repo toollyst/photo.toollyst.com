@@ -1,5 +1,5 @@
-import { BUFFER, MAP_READ } from './flags';
-import type { Picture } from './picture';
+import { BUFFER, MAP_READ } from '../flags';
+import type { Picture } from '../picture';
 
 /*
  * Worker only. The least and greatest value of each channel over a

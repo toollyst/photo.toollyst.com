@@ -6,11 +6,10 @@ import {
   standInRuntime,
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { call, keepModels, modelsKept, start } from './engine/agent';
+import { call, keepModels, modelsKept, start } from '../engine/agent';
+import { pixelPng, settle } from '../fixtures';
+import type { XY } from '../selection/area-draw';
 import { standInRecognition } from './faces';
-import { pixelPng, settle } from './fixtures';
 import type { Rgb } from './retouch';
 
 /*

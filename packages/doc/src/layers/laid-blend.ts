@@ -1,5 +1,5 @@
-import type { PhotoDocument, Step } from './document';
-import { aloneThings, BOARD_TOOL } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { aloneThings, BOARD_TOOL } from '../read';
 import { isThingStep } from './thing-step';
 
 /*

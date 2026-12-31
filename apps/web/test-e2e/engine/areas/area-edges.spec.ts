@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubPaper, test } from '../fixtures';
-import { maskOf } from '../selection';
-import { addLayer, call, exported, newCanvas, start } from './agent';
+import { expect, stubPaper, test } from '../../fixtures';
+import { maskOf } from '../../selection/selection';
+import { addLayer, call, exported, newCanvas, start } from '../agent';
 
 /*
  * The very pixels of a selection past the picture's edge, of one with a

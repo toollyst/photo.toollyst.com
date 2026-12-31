@@ -1,20 +1,20 @@
-import type { Rect, Size } from '../core/types';
+import type { Rect, Size } from '../../core/types';
 import {
   edgeMask,
   edgeStrength,
   sharpenOnCopy,
   sharpenReach,
-} from '../filters/detail';
-import { maskFromOriginal } from '../layers/sharpen/edges';
-import type { PixelBox } from '../retouch/pixels';
-import { reading } from './cache';
-import { createCanvas, scaledCopy } from './canvas';
-import { previewScaleOf, scaledSize } from './copy-sizes';
-import { pixelsOf } from './desk';
-import { grown } from './part-rules';
-import { pixelsAt } from './pipeline';
-import type { CountReport, EdgesView } from './protocol';
-import type { PhotoState } from './state';
+} from '../../filters/detail';
+import { maskFromOriginal } from '../../layers/sharpen/edges';
+import type { PixelBox } from '../../retouch/pixels';
+import { reading } from '../cache';
+import { createCanvas, scaledCopy } from '../canvas';
+import { pixelsOf } from '../models/desk';
+import { pixelsAt } from '../pipeline';
+import type { CountReport, EdgesView } from '../protocol';
+import { previewScaleOf, scaledSize } from '../screen/copy-sizes';
+import { grown } from '../screen/part-rules';
+import type { PhotoState } from '../state';
 
 /*
  * Worker only. The edges a sharpening keeps to (Lightroom's Masking held

@@ -1,6 +1,6 @@
-import type { Size } from '../core/types';
-import type { PixelBox } from '../retouch/pixels';
-import type { SeenPart } from './protocol';
+import type { Size } from '../../core/types';
+import type { PixelBox } from '../../retouch/pixels';
+import type { SeenPart } from '../protocol';
 
 /*
  * What a screen shows of a photo at 100 % and over, in the order it is

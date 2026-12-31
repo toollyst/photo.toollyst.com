@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup, openValues, pickStep } from './column';
+import {
+  dragSlider,
+  fill,
+  numberOf,
+  open,
+  panelOf,
+  undoOnce,
+} from '../color/develop';
+import { call, exported } from '../engine/agent';
+import { roomPhoto, stepsOf, valuesOf } from '../engine/develop';
+import { roughPhoto } from '../engine/models/noise';
+import { expect, notBusy, settle, test, ui } from '../fixtures';
+import { openGroup, openValues, pickStep } from '../screens/column';
 import {
   add,
   at100,
@@ -11,11 +22,6 @@ import {
   pan,
   photoBox,
 } from './detail';
-import { dragSlider, fill, numberOf, open, panelOf, undoOnce } from './develop';
-import { call, exported } from './engine/agent';
-import { roomPhoto, stepsOf, valuesOf } from './engine/develop';
-import { roughPhoto } from './engine/noise';
-import { expect, notBusy, settle, test, ui } from './fixtures';
 
 /*
  * Sharpness in the develop panel (docs/build/items/S-14.md): judged at

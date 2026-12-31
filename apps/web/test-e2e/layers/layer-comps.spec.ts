@@ -10,8 +10,8 @@ import {
   newCanvas,
   setValues,
   start,
-} from './engine/agent';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
+} from '../engine/agent';
+import { expect, expectNoCutText, settle, test, ui } from '../fixtures';
 import {
   column,
   exportAll,
@@ -20,7 +20,7 @@ import {
   rename,
   saveComp,
   selectPhoto,
-} from './versions';
+} from '../text/versions';
 
 /* Versions of a design kept by name (docs/build/items/S-72.md): seen under the mouse, brought back, and all made into files. */
 

@@ -5,8 +5,8 @@ import {
   openWithPicker,
   photo,
   test,
-} from './fixtures';
-import { expectFingerHit } from './polish';
+} from '../fixtures';
+import { expectFingerHit } from '../polish';
 
 /*
  * On a tablet, the mark on a layer that couldn't be drawn (E-12) takes a

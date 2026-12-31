@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ComposeItem, composeParagraph } from '../../src/core/compose';
+import {
+  type ComposeItem,
+  composeParagraph,
+} from '../../../src/core/brush/compose';
 
 const word = (width: number): ComposeItem => ({
   tight: width,

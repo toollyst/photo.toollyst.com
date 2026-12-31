@@ -1,5 +1,9 @@
-import { type LevelTileSink, runTiles, type TileSink } from '../../core/tiles';
-import { onnxSession } from '../../render/onnx';
+import {
+  type LevelTileSink,
+  runTiles,
+  type TileSink,
+} from '../../core/pixels/tiles';
+import { onnxSession } from '../../render/models/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 import { keepBroadColor } from './color';

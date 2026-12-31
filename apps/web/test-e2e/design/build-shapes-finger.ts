@@ -1,8 +1,4 @@
-import { blank, onScreen } from './area-draw';
-import { hand } from './area-finger';
-import { lit, parts, shapesNow, withShapes } from './build-shapes';
-import { openValues } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -12,9 +8,13 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
+import { blank, onScreen } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
+import { lit, parts, shapesNow, withShapes } from './build-shapes';
 import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
 
 /*
  * Shapes built with a finger, for the tablet's and the phone's tests

@@ -7,7 +7,7 @@ import {
   DEFAULT_COLLAGE,
   normalizeCollage,
   type PrintPhoto,
-} from '../src';
+} from '../../src';
 
 const SHAPES = [
   [3000, 2000],

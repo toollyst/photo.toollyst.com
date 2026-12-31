@@ -6,16 +6,15 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import { CrosshairIcon } from 'lucide-react';
-
+import { showColumnForLayer } from '../../../shared/model/column';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import {
   COLOR_PULL,
   GRAY_TOOL,
   MIXER_TOOL,
   useColorView,
-} from '../../../shared/model/color-view';
-import { showColumnForLayer } from '../../../shared/model/column';
-import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
-import { lookAt } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/color-view';
+import { lookAt } from '../../../shared/model/stage/looking';
 import { ColorPullStage } from '../ui/color-pull-stage';
 
 const selectedOn = (photoId: string) =>

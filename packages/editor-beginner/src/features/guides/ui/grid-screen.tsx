@@ -4,7 +4,10 @@ import { setGrid, setMeasure } from '@photo/doc';
 import { layerFrame, type Photo, usePhotoStore, useT } from '@photo/editor';
 
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
-import { firstGrid, showGrid } from '../../../shared/model/stage-aid-keys';
+import {
+  firstGrid,
+  showGrid,
+} from '../../../shared/model/stage/stage-aid-keys';
 import { LengthNumber } from '../../../shared/ui/length-number';
 import { NamedLine } from '../../../shared/ui/named-line';
 import { SettledNumber } from '../../../shared/ui/settled-number';

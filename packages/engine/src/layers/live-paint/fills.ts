@@ -1,6 +1,13 @@
-import type { LivePaintMark } from '../../core/live-paint';
-import { type Fill, type FillProps, fillOf } from '../../core/paint-geometry';
-import { patternArtId, patternPictureId } from '../../core/pattern-tiling';
+import {
+  type Fill,
+  type FillProps,
+  fillOf,
+} from '../../core/paint/paint-geometry';
+import {
+  patternArtId,
+  patternPictureId,
+} from '../../core/paint/pattern-tiling';
+import type { LivePaintMark } from '../../core/path/live-paint';
 import type { BrushArt, BrushArtLookup } from '../brushes';
 import { brushArtOf } from '../brushes';
 import { withArtwork } from '../pattern-fill';

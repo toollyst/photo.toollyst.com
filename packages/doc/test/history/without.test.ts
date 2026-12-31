@@ -9,8 +9,8 @@ import {
   resetEdit,
   setToolProp,
   settleOn,
-} from '../src';
-import { add, after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered, tools } from '../fixtures';
 
 const SOURCE = { width: 200, height: 100 };
 

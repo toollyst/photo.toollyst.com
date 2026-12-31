@@ -1,6 +1,6 @@
-import { BUFFER, MAP_READ } from './flags';
-import { WGSL_COLOR } from './pass';
-import type { Picture } from './picture';
+import { BUFFER, MAP_READ } from '../flags';
+import { WGSL_COLOR } from '../pass';
+import type { Picture } from '../picture';
 
 /*
  * Worker only. A pass that adds up four numbers over every pixel of a

@@ -1,6 +1,4 @@
-import { blank } from './area-draw';
-import { hand } from './area-finger';
-import { colorsAt, start } from './engine/agent';
+import { colorsAt, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +8,10 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { blank } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import {
   BARE,
   kinds,
@@ -21,7 +22,6 @@ import {
   withLines,
 } from './paint-bucket';
 import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
 
 /*
  * A drawing's spaces painted with a finger, for the tablet's and the

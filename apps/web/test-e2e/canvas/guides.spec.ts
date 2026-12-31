@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { call } from './engine/agent';
+import { MOD, undo } from '../design/pen';
+import { call } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -9,10 +9,9 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { undos } from './mask';
-import { MOD, undo } from './pen';
-import { retouched } from './retouch';
+} from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * Rulers, guides, the grid, and what the photo is measured in

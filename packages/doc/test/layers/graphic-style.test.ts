@@ -9,8 +9,8 @@ import {
   readDocument,
   savedDocument,
   unlinkGraphicStyle,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const valuesOf = (photo: PhotoDocument, id: string) =>
   photo.steps.find((step) => step.id === id)?.values ?? {};

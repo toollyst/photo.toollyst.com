@@ -3,7 +3,6 @@ import { manualLayerTool } from './layers';
 
 export {
   BRUSH_GROUPS,
-  type BrushGroup,
   OUR_BRUSHES,
   type OurBrush,
   ourBrush,
@@ -16,15 +15,18 @@ export {
 } from './groups';
 export { shownNumber } from './labels';
 export { type LayerChoice, layerMenu } from './layers';
-export { type TextPreset, textPresets } from './text-presets';
-export { changeText, valueText } from './value-text';
+export { textPresets } from './text-presets';
+export { changeText } from './value-text';
 export {
   type LayerVariant,
   layerVariants,
   startVariant,
   stepName,
 } from './variants';
-export { toolZone, ZONES, type Zone } from './zones';
+export {
+  toolZone,
+  type Zone,
+} from './zones';
 
 /**
  * What a step can be: one engine layer, as `layer:<kind>`, with its name,

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, stubAgPsd, test, ui } from '../fixtures';
+import { callTool, expect, stubAgPsd, test, ui } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -12,10 +12,10 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
-import { startWithEveryModel } from './every-model';
-import { drawn, idle, reopened } from './kept';
-import { layered } from './layered';
+} from '../agent';
+import { layered } from '../layered';
+import { startWithEveryModel } from '../models/every-model';
+import { drawn, idle, reopened } from '../models/kept';
 import { keptText, openFromDisk } from './on-disk';
 
 /*

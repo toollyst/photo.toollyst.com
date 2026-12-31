@@ -22,7 +22,7 @@ import {
   takenAt,
   takenOf,
   withoutWorks,
-} from '../src';
+} from '../../src';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 9, 19, 12);

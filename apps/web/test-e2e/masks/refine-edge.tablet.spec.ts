@@ -1,4 +1,3 @@
-import { openThings } from './find';
 import {
   expect,
   expectNoCutText,
@@ -7,10 +6,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openThings } from '../selection/find';
+import { edgeThere, selectArea } from '../selection/selection';
 import { refinedByFinger } from './refine-finger';
-import { edgeThere, selectArea } from './selection';
 
 refinedByFinger();
 

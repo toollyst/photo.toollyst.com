@@ -1,6 +1,6 @@
 import { usePhotoStore } from '@photo/editor';
 
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
 import { useBucket } from './bucket';
 
 const FIRST = '#ff8800';

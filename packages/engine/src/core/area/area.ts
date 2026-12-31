@@ -1,15 +1,15 @@
-import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
+import { CALC_BLENDS, type CalcBlend } from '../../selection/calculations';
 import {
   EDGE_BRUSHES,
   type EdgeBrush,
   type EdgeStroke,
-} from '../selection/edging/brushes';
-import { type Affine, invertAffine } from './affine';
-import { anywhereRect, clamp, clampRect } from './geometry';
-import { hashString, stableStringify } from './hash';
-import { normalizeStroke, STROKE_SIZE } from './stroke';
-import type { Line, Rect, Stroke } from './types';
-import { normalizePath, type PathData } from './vector-path';
+} from '../../selection/edging/brushes';
+import { hashString, stableStringify } from '../hash';
+import { normalizeStroke, STROKE_SIZE } from '../path/stroke';
+import { normalizePath, type PathData } from '../path/vector-path';
+import { type Affine, invertAffine } from '../place/affine';
+import { anywhereRect, clamp, clampRect } from '../place/geometry';
+import type { Line, Rect, Stroke } from '../types';
 
 /*
  * An area selection, as the marquee, lasso, Select Subject and the magic
@@ -176,7 +176,7 @@ export type AreaShape =
    * A selection moved, scaled, turned or slanted as a whole (Select ›
    * Transform Selection), when it is not outlines to move point by point:
    * `matrix` maps 0–1 units of the picture (canvas order), made in its
-   * pixels (`core/area-transform.ts`).
+   * pixels (`core/area/area-transform.ts`).
    */
   | {
       kind: 'moved';

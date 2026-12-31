@@ -5,14 +5,14 @@ import { stepName } from '@photo/engine-tools';
 import { Spinner } from '@photo/ui/components/spinner';
 
 import { noBeforeWords } from '../../../shared/lib/no-before-words';
-import { useBefore } from '../../../shared/model/before';
+import type { Soft } from '../../../shared/model/soft-because';
+import { useBefore } from '../../../shared/model/stage/before';
 import {
   type Looked,
   useHeldLook,
   useLooked,
-} from '../../../shared/model/looks';
-import { momentWords } from '../../../shared/model/moments';
-import type { Soft } from '../../../shared/model/soft-because';
+} from '../../../shared/model/stage/looks';
+import { momentWords } from '../../../shared/model/stage/moments';
 
 const whyWords = (why: NonNullable<Looked['why']>, t: Translate): string =>
   typeof why === 'object'

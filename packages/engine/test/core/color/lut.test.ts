@@ -11,7 +11,7 @@ import {
   parseCube,
   readLutFile,
   sampleLut,
-} from '../../src/core/lut';
+} from '../../../src/core/color/lut';
 
 /*
  * RT-97 (the user's decision, 2026-10-23): a LUT is kept as the .cube

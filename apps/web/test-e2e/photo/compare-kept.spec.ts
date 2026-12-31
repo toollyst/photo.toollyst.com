@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup, put } from './column';
+import { fill } from '../color/develop';
+import { call } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { layered } from '../engine/layered';
+import {
+  answersSaved,
+  idle,
+  reopened,
+  savedProject,
+} from '../engine/models/kept';
+import { expect, openWithPicker, settle, stubAgPsd, test } from '../fixtures';
+import { openGroup, put } from '../screens/column';
 import {
   bytesOf,
   colorsIn,
@@ -10,12 +20,6 @@ import {
   lookOn,
   nowOn,
 } from './compare';
-import { fill } from './develop';
-import { call } from './engine/agent';
-import { answersSaved, idle, reopened, savedProject } from './engine/kept';
-import { layered } from './engine/layered';
-import { openFromDisk } from './engine/on-disk';
-import { expect, openWithPicker, settle, stubAgPsd, test } from './fixtures';
 
 /*
  * The photo as it was opened is the file's own picture however often it is

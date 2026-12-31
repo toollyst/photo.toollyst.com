@@ -5,7 +5,7 @@ import {
   spotDetail,
   spotMap,
   spotShades,
-} from '../../src/core/spots';
+} from '../../../src/core/color/spots';
 
 const WIDTH = 400;
 const HEIGHT = 300;

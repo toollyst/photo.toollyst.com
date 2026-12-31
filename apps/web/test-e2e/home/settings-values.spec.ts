@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -8,7 +8,7 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import {
   add,
   cutValues,

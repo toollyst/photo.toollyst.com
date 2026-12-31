@@ -1,7 +1,7 @@
-import type { Area } from './area';
-import type { PatternName } from './pattern';
-import type { Symmetry } from './symmetry';
-import type { WarpStyle } from './warp-styles';
+import type { Area } from './area/area';
+import type { PatternName } from './paint/pattern';
+import type { Symmetry } from './path/symmetry';
+import type { WarpStyle } from './place/warp-styles';
 /** Width and height in pixels. */
 export type Size = { width: number; height: number };
 
@@ -21,7 +21,7 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * The rest is optional and left out when unused, so older documents read the
  * same. A point of the box (0–1 of it) lands on the image as: warp, then
  * corners (both pictures only: image and Pixels), then mirror, slant and
- * turn about the box's middle (`core/placement.ts`).
+ * turn about the box's middle (`core/place/placement.ts`).
  */
 export type Placement = Rect & {
   rotation: number;
@@ -307,7 +307,7 @@ export type Brush = {
   /** Keeps what it picked up for the next stroke instead of being cleaned. */
   dirty?: boolean;
   /**
-   * A sampled tip (Photoshop's Define Brush Preset, `core/brush-tip.ts`):
+   * A sampled tip (Photoshop's Define Brush Preset, `core/brush/brush-tip.ts`):
    * a picture's paint instead of the round tip, its longer side the size.
    */
   tip?: string;
@@ -382,7 +382,7 @@ export type Curve = Record<CurveChannel, number[]>;
 
 /**
  * A color lookup table loaded from a file: its name and the asset that
- * holds the table, the file's own grid in floats (`core/lut.ts`'s
+ * holds the table, the file's own grid in floats (`core/color/lut.ts`'s
  * `lutAsset`). An empty `asset` is no table.
  */
 export type Lut = { name: string; asset: string };

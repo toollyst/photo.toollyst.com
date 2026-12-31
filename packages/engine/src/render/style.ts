@@ -1,4 +1,4 @@
-import { noiseRamp } from '../core/noise-gradient';
+import { noiseRamp } from '../core/paint/noise-gradient';
 import { withStops } from '../layers/paint';
 import type {
   GlowStyle,
@@ -25,9 +25,9 @@ import {
 import { styleGradientField } from '../style/paint';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
-import { drawnBox } from './drawn';
 import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
 import { builtInTile, patternPaint } from './pattern';
+import { drawnBox } from './screen/drawn';
 
 /*
  * Worker only. A layer's style drawn from what is on it, as Photoshop

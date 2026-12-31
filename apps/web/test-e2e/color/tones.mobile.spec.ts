@@ -1,7 +1,7 @@
-import { openValues } from './column';
+import { roomPhoto } from '../engine/develop';
+import { expect, test } from '../fixtures';
+import { openValues } from '../screens/column';
 import { numberOf, open } from './develop';
-import { roomPhoto } from './engine/develop';
-import { expect, test } from './fixtures';
 import { histogramOf } from './histogram';
 import { tonesByFinger } from './tones-finger';
 

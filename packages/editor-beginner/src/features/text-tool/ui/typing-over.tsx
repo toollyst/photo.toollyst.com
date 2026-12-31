@@ -2,7 +2,7 @@
 
 import type { Size, TextLetters } from '@photo/engine';
 
-import { OnPicture } from '../../../shared/ui/drawn-line';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 
 type XY = readonly [number, number];
 

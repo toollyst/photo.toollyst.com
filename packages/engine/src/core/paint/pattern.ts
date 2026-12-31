@@ -4,7 +4,7 @@
 // smooth), that the canvas then repeats, turned and scaled. Pure, so the
 // tiles are tested without a canvas.
 
-import type { Pixels } from './palette';
+import type { Pixels } from '../color/palette';
 
 export const PATTERNS = [
   'checker',

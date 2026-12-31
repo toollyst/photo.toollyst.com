@@ -1,6 +1,6 @@
 import type { Rect } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * The box a rectangle or an ellipse is drawn in, in whole pixels of the

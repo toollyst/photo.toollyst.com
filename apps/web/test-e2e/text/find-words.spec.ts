@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { blank } from './area-draw';
-import { addLayer, call, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
-import { undos } from './mask';
-import { MOD } from './pen';
+import { MOD } from '../design/pen';
+import { addLayer, call, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { blank } from '../selection/area-draw';
 import { stubSpelling } from './spelling';
 import {
   at,

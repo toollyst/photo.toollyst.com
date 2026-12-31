@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { artworkBox, repeatLayer, repeatOn } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { artworkBox, repeatLayer, repeatOn } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

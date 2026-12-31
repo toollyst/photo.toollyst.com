@@ -16,15 +16,15 @@ import { Button } from '@photo/ui/components/button';
 import { IconButton } from '@photo/ui-fields';
 import { FileUpIcon, FolderPlusIcon, LayersIcon, XIcon } from 'lucide-react';
 
-import { useSmallPicture } from '../lib/use-small-picture';
-import { useBlankBottom } from '../model/counted-picture';
-import { triedHeld } from '../model/held';
-import type { LayerValues } from '../model/layer-values';
-import { pickLutFor } from '../model/lut-pick';
-import { OPENS } from '../model/pick-grid';
-import { LayerRow } from './layer-row';
+import { useSmallPicture } from '../../lib/use/use-small-picture';
+import type { LayerValues } from '../../model/layer-values';
+import { pickLutFor } from '../../model/lut-pick';
+import { useBlankBottom } from '../../model/stage/counted-picture';
+import { triedHeld } from '../../model/tools/held';
+import { OPENS } from '../../model/tools/pick-grid';
+import { LayerRow } from '../layer-row';
+import { MOST_RATIO } from '../tile-picture';
 import { LutTile } from './lut-tile';
-import { MOST_RATIO } from './tile-picture';
 
 /** The values of a LUT layer this shows, for a form beside it to leave out. */
 export const LUT_SHOWN: readonly string[] = ['lut', 'opacity'];

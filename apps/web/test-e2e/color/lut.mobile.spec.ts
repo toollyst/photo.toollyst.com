@@ -1,9 +1,5 @@
-import { toolIds } from './add-sheet';
-import { FIELDS, fields } from './color';
-import { valuesButton } from './column';
-import { open, undoOnce } from './develop';
-import { colorsAt, near } from './engine/agent';
-import { valuesOf } from './engine/develop';
+import { colorsAt, near } from '../engine/agent';
+import { valuesOf } from '../engine/develop';
 import {
   expect,
   expectNoCutText,
@@ -15,7 +11,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { toolIds } from '../screens/add-sheet';
+import { valuesButton } from '../screens/column';
+import { FIELDS, fields } from './color';
+import { open, undoOnce } from './develop';
 import {
   addLuts,
   cellOf,

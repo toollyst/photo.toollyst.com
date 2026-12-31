@@ -36,8 +36,8 @@ import {
   smartCrop,
   smartFiltersToPsd,
   smartPlacement,
-} from '../src';
-import { add, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, EMPTY, tools } from '../fixtures';
 
 /*
  * Photoshop files (F4a), as ag-psd reads them: built in code here, and

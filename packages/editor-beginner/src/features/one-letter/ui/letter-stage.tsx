@@ -15,8 +15,8 @@ import {
   useState,
 } from 'react';
 
-import { pictureUnder, pixelAt } from '../../../shared/lib/drag-on-stage';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { pictureUnder, pixelAt } from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   letterUnder,
   ownOf,
@@ -24,11 +24,14 @@ import {
   touch,
   useOneLetter,
   type XY,
-} from '../../../shared/model/one-letter';
-import { useLetters, wordsOf } from '../../../shared/model/typing';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+} from '../../../shared/model/tools/one-letter';
+import { useLetters, wordsOf } from '../../../shared/model/tools/typing';
 import { ARROWS } from '../../../shared/ui/key-cross';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 
 /** The turn's knob is so far over the letter, in CSS px. */
 const OVER = 26;

@@ -7,7 +7,7 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import { editor, LANGUAGES, nothingJumps } from './layout-shift';
 
 /*

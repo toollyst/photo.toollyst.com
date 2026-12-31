@@ -17,13 +17,13 @@ import {
 } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { picturePart } from '../../../shared/lib/picture-part';
-import { coverStyle, useCover } from '../../../shared/model/mask-cover';
+import { picturePart } from '../../../shared/lib/stage/picture-part';
+import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
 import {
   placeStrokes,
   showStrokes,
   useStrokes,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { placedView, styleOf } from '../lib/over-place';
 
 /** How strong the tint of a stroke is, and of its margin. */

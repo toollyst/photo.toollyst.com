@@ -5,7 +5,7 @@ import {
   apartFromExact,
   farthest,
   layerApart,
-} from '../../src/render/bench-pictures';
+} from '../../../src/render/bench/bench-pictures';
 
 describe('layerApart', () => {
   const levels = (...v: number[]) => Float32Array.from(v, (x) => x / 255);

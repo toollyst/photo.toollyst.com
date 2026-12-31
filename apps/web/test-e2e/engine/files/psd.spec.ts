@@ -7,8 +7,14 @@ import {
   writePsdUint8Array,
 } from 'ag-psd';
 
-import { callTool, expect, stubAgPsd, type TestFile, test } from '../fixtures';
-import { openImage, colorsAt as outputColors, pasteFile } from './agent';
+import {
+  callTool,
+  expect,
+  stubAgPsd,
+  type TestFile,
+  test,
+} from '../../fixtures';
+import { openImage, colorsAt as outputColors, pasteFile } from '../agent';
 
 /*
  * Photoshop files (docs/desktop-strategy.md F4a): a .psd opens as a canvas

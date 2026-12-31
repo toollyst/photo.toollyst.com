@@ -1,6 +1,6 @@
 import { defaultValues, sameData } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
 import {
   ADJUST_TOOL,
   type DevelopOn,
@@ -9,7 +9,6 @@ import {
   exposureUnits,
   setDevelopValues,
 } from './develop-values';
-import type { PhotoDocument, Step } from './document';
 import { ownIndex, ownStep } from './own';
 import { ownValue } from './own-values';
 import { rawStep } from './raw';

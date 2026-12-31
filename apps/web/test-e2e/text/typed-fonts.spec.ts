@@ -1,15 +1,15 @@
 import { variableFontFile } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { call, start } from './engine/agent';
+import { call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   ui,
-} from './fixtures';
-import { undos } from './mask';
+} from '../fixtures';
+import { undos } from '../masks/mask';
 import {
   at,
   drawn,

@@ -1,8 +1,8 @@
 import type { Rect } from '../core/types';
 import { scaledCopy } from './canvas';
-import { fitSide } from './copy-sizes';
 import { pixelsAt } from './pipeline';
-import { previewAt, previewScale } from './previews';
+import { fitSide } from './screen/copy-sizes';
+import { previewAt, previewScale } from './screen/previews';
 import { sourceOf } from './sources';
 import { type PhotoState, tick } from './state';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resamplePixels } from '../../src/core/resample-filter';
+import { resamplePixels } from '../../src/core/pixels/resample-filter';
 import { shearCurve } from '../../src/filters/displace';
 import { defringe } from '../../src/filters/lens';
 import {
@@ -25,7 +25,7 @@ import { normalizeProps } from '../../src/schema';
  * The pure pieces both engines share for the layers that change the
  * picture's size or bend it (the 8-bit renderers and the GPU ones read
  * them alike), and the float paths of the 8-bit filters that the GPU
- * engine's exact references run (`render/bench-exact-geometry.ts`).
+ * engine's exact references run (`render/bench/bench-exact-geometry.ts`).
  */
 
 const props = (kind: string, given: Record<string, unknown> = {}) =>

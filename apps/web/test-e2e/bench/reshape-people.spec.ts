@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { call } from '../engine/agent';
 import { expect, test, ui } from '../fixtures';
-import { startWithPeople } from '../people';
-import { at100 } from '../refined';
+import { at100 } from '../masks/refined';
+import { startWithPeople } from '../retouch/people';
 import { idle, measured, open24 } from './bending';
 
 /*

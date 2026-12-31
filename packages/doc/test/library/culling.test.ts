@@ -1,7 +1,7 @@
 import type { CullReading } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { cullPhotos, cullVerdict, faceReasons } from '../src';
+import { cullPhotos, cullVerdict, faceReasons } from '../../src';
 
 const face = (open: number, blur: number | null, height = 0.3) => ({
   box: { x: 0.3, y: 0.2, width: 0.25, height },

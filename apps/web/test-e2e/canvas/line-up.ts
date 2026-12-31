@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, call, newCanvas, start } from './engine/agent';
-import { settle, ui } from './fixtures';
+import { addLayer, call, newCanvas, start } from '../engine/agent';
+import { settle, ui } from '../fixtures';
 
 /* Things to line up on a canvas of 1000 × 600, and what shows of each: for the specs of the mouse and of a finger. */
 

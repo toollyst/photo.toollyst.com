@@ -14,7 +14,7 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * Home (designs 01, 01b, 02, 18): what the studio shows while nothing is

@@ -1,7 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -9,8 +6,10 @@ import {
   settle,
   test,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import {
   circleThere,
   kinds,

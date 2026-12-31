@@ -1,5 +1,5 @@
-import { strokeDabs } from '../brush/dabs';
-import type { Rect, Stroke } from './types';
+import { strokeDabs } from '../../brush/dabs';
+import type { Rect, Stroke } from '../types';
 
 type Context = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 

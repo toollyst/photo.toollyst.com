@@ -1,14 +1,14 @@
 import type { Lut } from '@photo/engine';
 
-import type { AreaMask } from './area';
-import { layMasked } from './area-work';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps, insertStep, removeStep } from './edits';
+import type { AreaMask } from '../area/area';
+import { layMasked } from '../area/area-work';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, insertStep, removeStep } from '../edits';
+import { isStepLocked } from '../read';
+import { stepZone } from '../zone';
 import { LUT_TOOL, maskOf, ownIndex, ownStep } from './own';
 import { startOver } from './own-values';
-import { isStepLocked } from './read';
-import { stepZone } from './zone';
 
 /*
  * Putting a LUT on a photo: from a dropped file, the LUTs the person keeps

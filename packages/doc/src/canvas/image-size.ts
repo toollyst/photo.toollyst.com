@@ -13,15 +13,14 @@ import {
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { insertStep } from '../edits';
+import { isStepOn, zoneSpans } from '../read';
+import { stepLayers } from '../step-layers';
 import { scaledArtboards } from './artboards';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { insertStep } from './edits';
 import { setMeasure } from './guides';
 import { mapLayout } from './layout-moved';
-import { isStepOn, zoneSpans } from './read';
-import { stepLayers } from './step-layers';
 
 export const RESIZE_TOOL = 'layer:resize';
 export const UPSCALE_TOOL = 'layer:upscale';

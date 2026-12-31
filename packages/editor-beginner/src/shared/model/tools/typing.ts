@@ -32,7 +32,7 @@ import {
 import { useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 
-import { lookAt } from './looking';
+import { lookAt } from '../stage/looking';
 
 /*
  * A text typed in on the photo: which, and what of it is picked. Every

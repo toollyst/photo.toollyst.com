@@ -13,9 +13,9 @@ import {
 import { Button } from '@photo/ui/components/button';
 import { type ComponentType, useRef } from 'react';
 
-import { useBox } from '../../../shared/lib/use-box';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { useStill } from '../../../shared/lib/use-still';
+import { useBox } from '../../../shared/lib/use/use-box';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { useStill } from '../../../shared/lib/use/use-still';
 import {
   COLUMN,
   columnWidth,

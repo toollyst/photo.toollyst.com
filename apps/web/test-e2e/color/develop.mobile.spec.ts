@@ -1,8 +1,8 @@
-import { closeValues, openValues } from './column';
+import { roomPhoto } from '../engine/develop';
+import { expect, test } from '../fixtures';
+import { closeValues, openValues } from '../screens/column';
 import { expectEveryValue, GROUPS, numberOf, open } from './develop';
 import { byFinger } from './develop-finger';
-import { roomPhoto } from './engine/develop';
-import { expect, test } from './fixtures';
 
 /* The develop panel in a phone's sheet. */
 

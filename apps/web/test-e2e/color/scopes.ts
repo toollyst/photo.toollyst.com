@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { expect, openWithPicker, pixelPng, settle, ui } from './fixtures';
+import { expect, openWithPicker, pixelPng, settle, ui } from '../fixtures';
+import { onScreen, type XY } from '../selection/area-draw';
 
 /*
  * The scopes over the photo's values and the samples pinned on it

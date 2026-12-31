@@ -1,8 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { steps } from './add-sheet';
-import { onScreen } from './area-draw';
-import { takeBrush } from './brush';
+import { takeBrush } from '../brush/brush';
+import { CANVAS, shapes, shownOf } from '../canvas/line-up';
 import {
   addLayer,
   call,
@@ -10,10 +8,11 @@ import {
   newCanvas,
   refused,
   start,
-} from './engine/agent';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
+} from '../engine/agent';
+import { expect, expectNoCutText, settle, test, ui } from '../fixtures';
+import { steps } from '../screens/add-sheet';
+import { onScreen } from '../selection/area-draw';
 import { rows } from './layer-list-drags';
-import { CANVAS, shapes, shownOf } from './line-up';
 
 /*
  * What of a layer is locked, layers linked, and the values of several at

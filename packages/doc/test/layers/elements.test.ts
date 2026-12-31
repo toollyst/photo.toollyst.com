@@ -15,8 +15,8 @@ import {
   reframeSteps,
   removeStep,
   transformSteps,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 1000 };
 const box = (x: number, y: number, width: number, height: number) => ({

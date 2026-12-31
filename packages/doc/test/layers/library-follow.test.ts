@@ -24,8 +24,8 @@ import {
   savedDocument,
   saveToLibrary,
   takeFromLibrary,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * What a photo took from the shared library, when the library's is made

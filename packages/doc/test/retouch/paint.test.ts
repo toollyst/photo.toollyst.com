@@ -12,8 +12,8 @@ import {
   settleOn,
   strokesOn,
   TURN_TOOL,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 300, height: 200 };
 const line: Stroke = {

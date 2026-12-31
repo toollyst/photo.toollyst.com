@@ -12,12 +12,12 @@ import {
   type Step,
   settle,
   syncPartOf,
-} from '../src';
-import { turnLinear } from '../src/canvas-turn';
-import { photosRead } from '../src/photo-refs';
-import { strokeMarks } from '../src/retouch-marks';
-import { eraseShape } from '../src/retouch-strokes';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { turnLinear } from '../../src/canvas/canvas-turn';
+import { photosRead } from '../../src/photo-refs';
+import { strokeMarks } from '../../src/retouch/retouch-marks';
+import { eraseShape } from '../../src/retouch/retouch-strokes';
+import { EMPTY } from '../fixtures';
 
 /*
  * Where the clone stamp and the healing brush copy from (docs/build/items/

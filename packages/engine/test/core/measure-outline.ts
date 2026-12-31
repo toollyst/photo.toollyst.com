@@ -1,4 +1,4 @@
-import type { PathData, PathXY } from '../../src/core/vector-path';
+import type { PathData, PathXY } from '../../src/core/path/vector-path';
 
 /*
  * Measuring outlines without paper.js, for the vector accuracy corpus

@@ -11,7 +11,10 @@ import {
   type Sampled,
   sameData,
 } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, FlowProblem, PhotoPorts, Prepared } from '../flows';
 import {
   type AreaChange,
   answerJob,
@@ -20,10 +23,6 @@ import {
   sampledNow,
   selectArea,
 } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, FlowProblem, PhotoPorts, Prepared } from './flows';
 
 /*
  * Selecting what is found in the picture: the subject, the sky, people, a

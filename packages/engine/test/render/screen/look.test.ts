@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { LayerRenderer } from '../../src/layers/define';
-import { renderers } from '../../src/layers/renderers';
-import { answered } from '../../src/render/answering';
-import { MODEL_NOT_ASKED } from '../../src/render/kept-answer';
-import { lookOf, pictureOf } from '../../src/render/look';
-import { lookPart } from '../../src/render/part';
-import type { StepJob } from '../../src/render/protocol';
-import { run } from '../../src/render/run';
-import { type PhotoState, photos, STALE } from '../../src/render/state';
+import type { LayerRenderer } from '../../../src/layers/define';
+import { renderers } from '../../../src/layers/renderers';
+import { answered } from '../../../src/render/models/answering';
+import { MODEL_NOT_ASKED } from '../../../src/render/models/kept-answer';
+import type { StepJob } from '../../../src/render/protocol';
+import { run } from '../../../src/render/run';
+import { lookOf, pictureOf } from '../../../src/render/screen/look';
+import { lookPart } from '../../../src/render/screen/part';
+import { type PhotoState, photos, STALE } from '../../../src/render/state';
 
 /*
  * A LUT or a profile looked at on the photo before it is put on (S-13): the
@@ -235,9 +235,9 @@ describe('the photo with other steps than it has', () => {
     // a browser takes them in turn. By timers it does, too.
     vi.stubGlobal('MessageChannel', undefined);
     vi.resetModules();
-    const look = await import('../../src/render/look');
-    const fresh = await import('../../src/render/state');
-    const drawing = await import('../../src/layers/renderers');
+    const look = await import('../../../src/render/screen/look');
+    const fresh = await import('../../../src/render/state');
+    const drawing = await import('../../../src/layers/renderers');
     const busy: LayerRenderer<never> = async (input) => {
       calls.push('adjust');
       const until = performance.now() + 15;

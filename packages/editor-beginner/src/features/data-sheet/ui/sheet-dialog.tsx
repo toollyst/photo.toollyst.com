@@ -36,7 +36,7 @@ import {
   useState,
 } from 'react';
 
-import { useVersionPicture } from '../../../shared/lib/use-version-picture';
+import { useVersionPicture } from '../../../shared/lib/use/use-version-picture';
 import { BarChip } from '../../../shared/ui/glass';
 import { VersionPicture } from '../../../shared/ui/version-picture';
 import { useSheetProblems } from '../model/problems';

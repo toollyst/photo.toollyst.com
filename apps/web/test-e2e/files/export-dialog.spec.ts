@@ -7,8 +7,8 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   test,
-} from './fixtures';
-import { hidePhoto, importDrawn, libraryOf } from './library';
+} from '../fixtures';
+import { hidePhoto, importDrawn, libraryOf } from '../home/library';
 import { grays, keptOf, notice } from './put-on-photos';
 
 /*

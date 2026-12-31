@@ -1,5 +1,5 @@
-import { start } from './engine/agent';
-import { expect, stubPaper, test } from './fixtures';
+import { start } from '../engine/agent';
+import { expect, stubPaper, test } from '../fixtures';
 import { paths, penOn, spot } from './pen';
 
 /* With no connection the first time (docs/build/items/S-51.md): what was drawn waits, and is made once it is asked again. */

@@ -10,8 +10,8 @@ import {
   rotateAffine,
   scaleAffine,
   translateAffine,
-} from './affine';
-import type { Size } from './types';
+} from '../place/affine';
+import type { Size } from '../types';
 
 export const REPEAT_MODES = ['radial', 'grid', 'mirror'] as const;
 export type RepeatMode = (typeof REPEAT_MODES)[number];

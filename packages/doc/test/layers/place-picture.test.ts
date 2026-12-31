@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { BITMAP_TOOL, BOARD_TOOL, placePicture } from '../src';
-import { after, EMPTY } from './fixtures';
+import { BITMAP_TOOL, BOARD_TOOL, placePicture } from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 1000, height: 1000 };
 

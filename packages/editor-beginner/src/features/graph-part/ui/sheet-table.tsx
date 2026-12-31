@@ -17,7 +17,7 @@ import {
   useState,
 } from 'react';
 
-import { useFinger } from '../../../shared/lib/use-finger';
+import { useFinger } from '../../../shared/lib/use/use-finger';
 import {
   type Graph,
   pasteCells,

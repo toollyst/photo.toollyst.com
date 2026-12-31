@@ -1,14 +1,14 @@
-import { channelBlend } from '../core/blend-modes';
-import { boxBlur } from '../core/box-blur';
 import {
   decodeTip,
   type Tip,
   tipAsset,
   tipAt,
   tipFor,
-} from '../core/brush-tip';
-import { type PatternName, patternTile } from '../core/pattern';
-import { STROKE_SIZE } from '../core/stroke';
+} from '../core/brush/brush-tip';
+import { channelBlend } from '../core/color/blend-modes';
+import { type PatternName, patternTile } from '../core/paint/pattern';
+import { STROKE_SIZE } from '../core/path/stroke';
+import { boxBlur } from '../core/pixels/box-blur';
 import type {
   Brush,
   BrushBlend,
@@ -771,7 +771,7 @@ export function layStroke(
 /**
  * `layStroke` on straight RGBA floats (0–1, free to go past it): the same
  * rules, nothing rounded or clipped. What the GPU engine's strokes give
- * (`render/gpu/drawing.ts`).
+ * (`render/gpu/paint/drawing.ts`).
  */
 export function layStrokeOnFloats(
   pixels: Float32Array,

@@ -3,16 +3,15 @@ import {
   magneticPath,
   simplifyPath,
 } from '@photo/engine';
-
+import { sliceRender } from '../canvas/slice-files';
+import type { PhotoDocument } from '../document';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { aloneJobs } from '../jobs';
+import { addLayer } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { PATH_TOOL } from '../read';
 import { type AreaChange, selectArea } from './area';
-import type { PhotoDocument } from './document';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { aloneJobs } from './jobs';
-import { addLayer } from './layers';
-import { placePath } from './place';
-import { PATH_TOOL } from './read';
-import { sliceRender } from './slice-files';
 
 /*
  * Photoshop's Magnetic Lasso: the points a person clicks around something,

@@ -3,11 +3,10 @@
 import { SettingRows, useT, ValueRow } from '@photo/editor';
 import { fieldSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { aloneWhileAlt } from '../model/clipping';
-import type { LayerValues } from '../model/layer-values';
-import { EdgesButton } from './edges-button';
-import { SeeAt100 } from './see-at-100';
+import type { LayerValues } from '../../model/layer-values';
+import { aloneWhileAlt } from '../../model/stage/clipping';
+import { EdgesButton } from '../edges-button';
+import { SeeAt100 } from '../see-at-100';
 
 /** The values of a Sharpen layer this shows, for a form beside it to leave out. */
 export const SHARPEN_SHOWN: readonly string[] = ['masking'];

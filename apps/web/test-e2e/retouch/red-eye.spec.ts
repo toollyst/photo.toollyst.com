@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { call } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
+import { call } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { onScreen, type XY } from '../selection/area-draw';
 import { CAT, openEyes, PUPIL, SCARF, SIZE } from './red-eyes';
 import { retouched, setLine, shownAt } from './retouch';
 

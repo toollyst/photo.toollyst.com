@@ -1,12 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { colorsAt, start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { share } from './paint-bucket';
-import { penOn, spot, undo } from './pen';
+import { share } from '../design/paint-bucket';
+import { penOn, spot, undo } from '../design/pen';
+import { boxAt, drawnNow, withRect } from '../design/three-d';
+import { colorsAt, start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
 import { retouched, setLine } from './retouch';
-import { boxAt, drawnNow, withRect } from './three-d';
 
 /*
  * Pins and liquify's brushes on a shape: the outline itself bends, and is

@@ -1,8 +1,8 @@
-import type { Asker } from '../../render/answering';
-import { answered, NOT_KEPT } from '../../render/answering';
 import { taken } from '../../render/breath';
 import { quiltOnFiles } from '../../render/files';
-import { hex, planesKept } from '../../render/model-pictures';
+import type { Asker } from '../../render/models/answering';
+import { answered, NOT_KEPT } from '../../render/models/answering';
+import { hex, planesKept } from '../../render/models/model-pictures';
 import type { Pixels } from '../../retouch/pixels';
 import {
   BLOCKS,

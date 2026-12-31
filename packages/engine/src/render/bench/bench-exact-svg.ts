@@ -1,4 +1,4 @@
-import { svgFilterFloats } from '../filters/svg-filter';
+import { svgFilterFloats } from '../../filters/svg-filter';
 
 /*
  * The SVG filter worked out on the CPU in floats (`filters/svg-filter.ts`,

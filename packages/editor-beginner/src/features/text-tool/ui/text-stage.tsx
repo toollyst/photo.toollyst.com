@@ -17,25 +17,24 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { pathD } from '../../../shared/lib/path-svg';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import {
   dragOnStage,
   pictureUnder,
   pixelAt,
   type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { inkOver } from '../../../shared/lib/ink-over';
-import { pathD } from '../../../shared/lib/path-svg';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { inkOver } from '../../../shared/lib/stage/ink-over';
 import {
   betweenLetters,
   paragraphAt,
   wordAt,
 } from '../../../shared/lib/typed-units';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { lineUnder } from '../../../shared/model/photo-line';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { useTabs } from '../../../shared/model/tabs';
-import { startOn } from '../../../shared/model/text-room';
+import { lineUnder } from '../../../shared/model/tools/photo-line';
+import { startOn } from '../../../shared/model/tools/text-room';
 import {
   canType,
   caretThen,
@@ -52,10 +51,17 @@ import {
   useLetters,
   useTyping,
   wordsOf,
-} from '../../../shared/model/typing';
-import { DrawnLine, LitLine, OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+} from '../../../shared/model/tools/typing';
+import {
+  DrawnLine,
+  LitLine,
+  OnPicture,
+} from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { typeInMiddle } from '../model/start';
 import { PickedEnds } from './picked-ends';
 import { TabRuler } from './tab-ruler';

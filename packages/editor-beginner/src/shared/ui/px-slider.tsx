@@ -13,7 +13,7 @@ import {
 import { NumberInput, ValueSlider } from '@photo/ui-fields';
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 
-import { useSteady } from '../lib/use-steady';
+import { useSteady } from '../lib/use/use-steady';
 import type { LayerValues } from '../model/layer-values';
 
 const WAYS: Readonly<Record<string, 1 | -1 | undefined>> = {

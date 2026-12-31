@@ -6,7 +6,7 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * The studio's way to the Mac app's page, in test builds (the shipped web

@@ -37,7 +37,7 @@ describe('a kind that reads what is under its layer', () => {
     const saying = kinds
       .filter((kind) => getLayerSpec(kind)?.seesThrough)
       .sort();
-    // The retouching brushes read through `render/retouch.ts`.
+    // The retouching brushes read through `render/strokes/retouch.ts`.
     expect(saying.filter((kind) => !reading.includes(kind))).toEqual([
       'clone',
       'dodge',

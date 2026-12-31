@@ -8,8 +8,8 @@ import {
   stableStringify,
 } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import { boardPath, isStepOn } from './read';
+import type { PhotoDocument } from '../document';
+import { boardPath, isStepOn } from '../read';
 import { type Snapshot, snapshotLayers } from './snapshot';
 import type { SavedDocument } from './version';
 

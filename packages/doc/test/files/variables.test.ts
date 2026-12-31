@@ -12,8 +12,8 @@ import {
   removeVariable,
   renameVariable,
   savedDocument,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const text = layered(EMPTY, 'layer:text', { values: { text: 'Hello' } });
 const shape = layered(text.photo, 'layer:shape');

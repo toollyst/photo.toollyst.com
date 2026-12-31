@@ -6,9 +6,9 @@ import {
   type Rect,
 } from '@photo/engine';
 
-import { areaJob } from './area';
-import type { PhotoDocument } from './document';
-import type { PhotoPorts } from './flows';
+import { areaJob } from '../area/area';
+import type { PhotoDocument } from '../document';
+import type { PhotoPorts } from '../flows';
 
 /*
  * Who a face or a body found on the photo is of, as pixels a layer that

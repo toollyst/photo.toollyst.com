@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { addLayer, call, setValues, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { drag, penOn, spot, undo } from './pen';
-import { retouched } from './retouch';
+import { drag, penOn, spot, undo } from '../design/pen';
+import { addLayer, call, setValues, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * Copies of a layer sprayed by a stroke, and changed by more

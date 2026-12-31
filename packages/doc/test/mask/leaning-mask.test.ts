@@ -16,9 +16,9 @@ import {
   type Step,
   settleOn,
   TURN_TOOL,
-} from '../src';
-import { withMovedMasks } from '../src/linked-mask';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { withMovedMasks } from '../../src/mask/linked-mask';
+import { EMPTY } from '../fixtures';
 
 /*
  * A layer's rectangle or ellipse mask on a photo that was straightened: a

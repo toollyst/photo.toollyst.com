@@ -7,7 +7,7 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /** A stroke's first point, in pixels of the picture. */
 export const startOf = ({ points }: Stroke, frame: Size): XY => ({

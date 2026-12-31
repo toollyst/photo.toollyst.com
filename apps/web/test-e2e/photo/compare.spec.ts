@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup, pickStep, put, takePhotoTool } from './column';
+import { dragSlider, fill, numberOf } from '../color/develop';
+import { call } from '../engine/agent';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  settle,
+  test,
+  ui,
+} from '../fixtures';
+import { historyOf, openHistory, stepsOf } from '../layers/history';
+import { openGroup, pickStep, put, takePhotoTool } from '../screens/column';
 import {
   beforeOn,
   bytesOf,
@@ -19,18 +30,6 @@ import {
   watchFrames,
   whileHeld,
 } from './compare';
-import { dragSlider, fill, numberOf } from './develop';
-import { call } from './engine/agent';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openWithPicker,
-  settle,
-  test,
-  ui,
-} from './fixtures';
-import { historyOf, openHistory, stepsOf } from './history';
 
 /*
  * The photo compared with how it was (docs/build/items/S-18.md): a value,

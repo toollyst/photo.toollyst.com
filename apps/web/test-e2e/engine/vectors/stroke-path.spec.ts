@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -8,7 +8,7 @@ import {
   newCanvas,
   photoOf,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's Stroke Path: a brush drawn along a shape's outline, the

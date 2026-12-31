@@ -1,15 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { openValues, put } from './column';
-import {
-  becomes,
-  dragSlider,
-  numberOf,
-  open,
-  press,
-  sliderOf,
-  undoOnce,
-} from './develop';
 import {
   addLayer,
   call,
@@ -20,7 +9,7 @@ import {
   photos,
   setValues,
   standInLibRaw,
-} from './engine/agent';
+} from '../engine/agent';
 import {
   H,
   light,
@@ -30,7 +19,7 @@ import {
   values16,
   valuesOf,
   W,
-} from './engine/develop';
+} from '../engine/develop';
 import {
   expect,
   photo,
@@ -40,7 +29,17 @@ import {
   stubCutoutModel,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openValues, put } from '../screens/column';
+import {
+  becomes,
+  dragSlider,
+  numberOf,
+  open,
+  press,
+  sliderOf,
+  undoOnce,
+} from './develop';
 import {
   cornerOf,
   counts,

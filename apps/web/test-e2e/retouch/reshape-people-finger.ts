@@ -1,9 +1,5 @@
 import type { StandInFace } from '@photo/engine/testing';
 import type { Locator, Page } from '@playwright/test';
-
-import { photoBox, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -13,9 +9,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { closeValues } from '../screens/column';
+import { photoBox, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { someone, startWithPeople } from './people';
-import { expectFingerSized } from './polish';
 import { retouched } from './retouch';
 
 /*

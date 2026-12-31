@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { put } from './column';
-import { call, start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { drag, penOn, press, SIZE, undo } from './pen';
-import { drawn } from './retouch';
+import { drag, penOn, press, SIZE, undo } from '../design/pen';
+import { call, start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { drawn } from '../retouch/retouch';
+import { put } from '../screens/column';
 
 /*
  * Slices drawn, moved, copied, sized, divided and named by hand, a layer

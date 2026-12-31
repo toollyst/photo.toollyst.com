@@ -13,7 +13,7 @@ import {
 import { useMemo } from 'react';
 import { create } from 'zustand';
 
-import { lineOfPhoto } from '../../../shared/model/photo-line';
+import { lineOfPhoto } from '../../../shared/model/tools/photo-line';
 
 /** The line whose width is changed: the shape or path selected, in pixels of the photo. */
 export type WideLine = {

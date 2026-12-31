@@ -1,18 +1,21 @@
-import type { Area } from '../core/area';
-import type { Line, Rect, Stroke } from '../core/types';
-import type { PathData } from '../core/vector-path';
+import type { Area } from '../../core/area/area';
+import type { PathData } from '../../core/path/vector-path';
+import type { Line, Rect, Stroke } from '../../core/types';
 import {
   cachedSubjectMask,
   maskCanvas,
   type SubjectMask,
-} from '../layers/cutout/segment';
-import type { RenderContext } from '../layers/define';
-import type { Asker } from './answering';
+} from '../../layers/cutout/segment';
+import type { RenderContext } from '../../layers/define';
+import type { Within } from '../blur';
+import { letGoOf } from '../cache';
+import { createCanvas } from '../canvas';
+import type { Asker } from '../models/answering';
+import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
+import type { AreaDraw } from '../protocol';
+import { pictureKey, strokeKeys } from '../strokes/stroke-cache';
+import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
 import { areaCanvas, keysOfKept, liveAreaDraw } from './area';
-import { lazyPixels, paintMaskStrokes } from './auto-mask';
-import type { Within } from './blur';
-import { letGoOf } from './cache';
-import { createCanvas } from './canvas';
 import {
   fillBox,
   fillLinear,
@@ -20,9 +23,6 @@ import {
   invert,
   softenAndInvert,
 } from './mask-shapes';
-import type { AreaDraw } from './protocol';
-import { pictureKey, strokeKeys } from './stroke-cache';
-import { keepCanvas, resumedCanvas } from './stroke-canvas';
 
 /*
  * Worker only. A layer's mask as the alpha of a canvas the size of its input:

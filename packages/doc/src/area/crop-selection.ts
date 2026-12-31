@@ -1,12 +1,12 @@
 import type { Rect, Size } from '@photo/engine';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, insertStep } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { CROP_TOOL, framesPicture } from '../photo/photo-side';
+import { isStepOn, zoneSpans } from '../read';
 import { areaJob, areaReads } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { editStepProps, insertStep } from './edits';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { CROP_TOOL, framesPicture } from './photo-side';
-import { isStepOn, zoneSpans } from './read';
 
 /*
  * Photoshop's Image › Crop with a selection: the canvas cut to the box

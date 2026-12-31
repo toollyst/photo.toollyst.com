@@ -1,8 +1,8 @@
-import { boxRadii } from '../../core/box-blur';
+import { boxRadii } from '../../core/pixels/box-blur';
 
 /*
  * A Gaussian-like blur of whole numbers (three box blurs, as
- * `core/box-blur.ts`), each mean rounded to one again: worked out from a
+ * `core/pixels/box-blur.ts`), each mean rounded to one again: worked out from a
  * part, away from its cut edges it says the same as from the whole. Past
  * the grid's edges its last values go on.
  */

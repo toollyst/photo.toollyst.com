@@ -11,8 +11,8 @@ import {
   tileStarts,
   tilesOf,
   withAlpha,
-} from '../../src/core/tiles';
-import type { LevelPixels, Pixels } from '../../src/retouch/pixels';
+} from '../../../src/core/pixels/tiles';
+import type { LevelPixels, Pixels } from '../../../src/retouch/pixels';
 
 /** A picture of noise, the same every run. */
 function noise(width: number, height: number, alpha = () => 255): Pixels {

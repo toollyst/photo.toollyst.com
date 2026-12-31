@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { scene, steps, toolIds } from './add-sheet';
 import {
   callTool,
   expect,
@@ -10,7 +8,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { scene, steps, toolIds } from './add-sheet';
 
 /*
  * What can be done with what is selected, by name, in the column

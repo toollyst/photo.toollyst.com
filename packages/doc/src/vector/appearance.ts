@@ -10,9 +10,9 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { changeList, type ListChange } from './list-change';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { changeList, type ListChange } from '../layers/list-change';
 
 /*
  * Illustrator's Appearance panel as edits: more fills and strokes on a

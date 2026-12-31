@@ -1,12 +1,9 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import type { AreaAnswer } from '../selection/answers';
-import { areaAnswer, handedOver } from './answers';
-import { areaBytes, areaEdgeBytes, edgeBuffers, leaveArea } from './area-bytes';
 import { assetFile, setAsset } from './assets';
 import { areaFile, areaMeasured, areaRubbed, bake } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
-import { drawnOn } from './drawn';
 import { brought, connectElsewhere, noteElsewhere } from './elsewhere';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
@@ -23,16 +20,25 @@ import {
   pixelFileOfFloats,
 } from './files';
 import { findSource } from './find-source';
-import { pictureTaken } from './first-picture';
 import { copyOf, frameOf } from './frames';
 import { countedPicture } from './histogram';
-import { lookOf } from './look';
 import { openMade, readShots } from './made';
+import {
+  areaBytes,
+  areaEdgeBytes,
+  edgeBuffers,
+  leaveArea,
+} from './mask/area-bytes';
 import { holdElsewhere } from './memory-budget';
 import { connectMerging, mergePorts, mergingLost } from './merging';
-import { givePicture, pictureFile } from './model-pictures';
-import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
-import { lookPart } from './part';
+import { areaAnswer, handedOver } from './models/answers';
+import { givePicture, pictureFile } from './models/model-pictures';
+import {
+  connectModels,
+  forgetSessions,
+  modelPort,
+  modelsLost,
+} from './models/onnx';
 import { inkAt, inksOf, onPress, separated } from './press';
 import type {
   CountReport,
@@ -46,16 +52,20 @@ import type {
 } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
-import { noteSeen } from './screen';
+import { drawnOn } from './screen/drawn';
+import { pictureTaken } from './screen/first-picture';
+import { lookOf } from './screen/look';
+import { lookPart } from './screen/part';
+import { noteSeen } from './screen/screen';
+import { inFull } from './screen/steps-sent';
+import { through } from './screen/through';
 import { drop, openPhoto } from './sources';
 import { message, type PhotoState, photos, replaceRuns, STALE } from './state';
-import { inFull } from './steps-sent';
-import { through } from './through';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
-const bench = () => import('./bench');
-const gates = () => import('./bench-gates');
+const bench = () => import('./bench/bench');
+const gates = () => import('./bench/bench-gates');
 
 /*
  * The render worker. It owns every photo's pixels: the decoded source and the

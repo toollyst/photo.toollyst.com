@@ -35,18 +35,17 @@ import {
   type StrokeOnScreen,
 } from '@photo/engine';
 import { create } from 'zustand';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
-import { fillByNow, setFillBy } from '../../../shared/model/area-work';
-import { useMoving } from '../../../shared/model/moving';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { atNow } from '../../../shared/model/stage/aim';
+import { useMoving } from '../../../shared/model/stage/moving';
+import { fillByNow, setFillBy } from '../../../shared/model/tools/area-work';
 import {
   byHand,
   layStrokes,
   liftStrokes,
   paintLive,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { around, SIZES } from '../lib/turned';
 import { shareOf, takeUp, usePatches } from './patch';
 import { showFirst } from './show';

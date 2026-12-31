@@ -6,8 +6,8 @@ import {
   setTextLook,
   TEXT_BOX_COLOR,
   textLookOf,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const boardOf = (photo: PhotoDocument) =>
   photo.steps.find((step) => step.toolId === BOARD_TOOL);

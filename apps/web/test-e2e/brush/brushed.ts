@@ -1,10 +1,9 @@
 import { pixelPng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
-
-import { onScreen, pull, take, type XY } from './area-draw';
-import { paintedOn, readThere } from './find';
-import { expect, notBusy, settle, ui } from './fixtures';
-import { maskOf } from './selection';
+import { expect, notBusy, settle, ui } from '../fixtures';
+import { onScreen, pull, take, type XY } from '../selection/area-draw';
+import { paintedOn, readThere } from '../selection/find';
+import { maskOf } from '../selection/selection';
 
 /*
  * A hand on the brushes that select (docs/build/items/S-25.md), for their

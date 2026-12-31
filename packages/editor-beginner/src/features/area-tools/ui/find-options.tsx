@@ -26,16 +26,16 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { NumberInput } from '@photo/ui-fields';
 import { useEffect, useId, useRef, useState } from 'react';
-import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { PART_NAMES } from '../../../shared/lib/person-parts';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { paint } from '../../../shared/model/painted';
+import { keysOf } from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { paint } from '../../../shared/model/tools/painted';
 import { BarChip, Swatch } from '../../../shared/ui/glass';
 import {
   type Handle,
   HandleNumbers,
   HandleTrack,
-} from '../../../shared/ui/handle-track';
+} from '../../../shared/ui/stage/handle-track';
 import {
   pickDepth,
   pickPerson,

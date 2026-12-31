@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
-import { addLayer, box, exported, newCanvas, setValues, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, exported, newCanvas, setValues, start } from '../agent';
 
 /*
  * A text's weight, Thin to Black, and italics, as an agent sets them: a

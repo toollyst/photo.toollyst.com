@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, photo, test } from '../fixtures';
+import { expect, photo, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -16,7 +16,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Vectors: text into shapes, a path's points, SVG files brought in as

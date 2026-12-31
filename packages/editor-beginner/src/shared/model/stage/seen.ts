@@ -6,7 +6,7 @@ import {
 } from '@photo/editor';
 import { applyAffine, invertAffine } from '@photo/engine';
 
-import { type Kept, useFraming } from './framing';
+import { type Kept, useFraming } from '../framing';
 
 /** What is under a place on the photo while its crop is in hand: a picture, the place in its pixels, and how many of them a pixel of the photo is. */
 export type Seen = {

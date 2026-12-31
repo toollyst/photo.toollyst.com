@@ -12,8 +12,8 @@ import {
   type GeoPoint,
   NO_INFO,
   type PhotoInfo,
-} from './library';
-import { sharedInfo } from './library-info';
+} from '../library/library';
+import { sharedInfo } from '../library/library-info';
 
 /*
  * Lightroom's Export dialog as settings: the file (format, quality, a size

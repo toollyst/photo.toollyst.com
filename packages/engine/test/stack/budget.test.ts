@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { tileBoxes } from '../../src/core/picture-tiles';
-import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
+import { tileBoxes } from '../../src/core/pixels/picture-tiles';
+import { memoryDisk, SpillPool } from '../../src/core/pixels/spill-plane';
 import { memoryBudgetOf } from '../../src/render/memory-budget';
 import {
   panoramaBytes,

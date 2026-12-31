@@ -1,6 +1,6 @@
-import type { PhotoDocument, Step } from './document';
-import { stepLayers } from './step-layers';
-import { stepZone } from './zone';
+import type { PhotoDocument, Step } from '../document';
+import { stepLayers } from '../step-layers';
+import { stepZone } from '../zone';
 
 /*
  * Which of a photo's steps are its own settings, and which of those its

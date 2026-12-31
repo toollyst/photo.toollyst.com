@@ -1,4 +1,4 @@
-import { boxBlurDrawn } from '../core/box-blur';
+import { boxBlurDrawn } from '../core/pixels/box-blur';
 import type { PixelBox } from '../retouch/pixels';
 import { createCanvas } from './canvas';
 

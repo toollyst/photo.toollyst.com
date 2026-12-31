@@ -12,9 +12,8 @@ import {
   normalizeArea,
   shapeLooks,
 } from '@photo/engine';
-
+import { WHOLE } from '../mask/mask-pixels';
 import { drawnArea } from './area-drawn';
-import { WHOLE } from './mask-pixels';
 
 /*
  * What a selection came to, kept with the document beside it

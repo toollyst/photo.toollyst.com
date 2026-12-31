@@ -1,11 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { openAdd, steps, toolIds } from './add-sheet';
-import { documentOf, FIELDS, fields } from './color';
-import { boxAt, onPhoto, openGroup, put } from './column';
-import { dragSlider, fill, open, undoOnce } from './develop';
-import { call, colorsAt, near, newCanvas, paste } from './engine/agent';
-import { valuesOf } from './engine/develop';
+import { call, colorsAt, near, newCanvas, paste } from '../engine/agent';
+import { valuesOf } from '../engine/develop';
 import {
   cubeFile,
   dragFiles,
@@ -21,7 +16,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, steps, toolIds } from '../screens/add-sheet';
+import { boxAt, onPhoto, openGroup, put } from '../screens/column';
+import { documentOf, FIELDS, fields } from './color';
+import { dragSlider, fill, open, undoOnce } from './develop';
 import { shownAt } from './histogram';
 import {
   addFolder,

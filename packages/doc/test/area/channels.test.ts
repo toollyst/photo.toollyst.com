@@ -12,8 +12,8 @@ import {
   saveChannel,
   savedDocument,
   selectArea,
-} from '../src';
-import { after as apply, EMPTY } from './fixtures';
+} from '../../src';
+import { after as apply, EMPTY } from '../fixtures';
 
 const RECT = { x: 0.1, y: 0.1, width: 0.3, height: 0.3 };
 const OVAL = { x: 0.5, y: 0.5, width: 0.4, height: 0.4 };

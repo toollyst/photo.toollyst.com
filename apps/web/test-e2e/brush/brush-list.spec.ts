@@ -1,7 +1,5 @@
 import { type AbrObject, abrFile, prc, pxl } from '@photo/test-assets/abr';
 import type { Page } from '@playwright/test';
-
-import { chip, takeBrush } from './brush';
 import {
   dragFiles,
   expect,
@@ -9,7 +7,7 @@ import {
   test,
   ui,
   undoSaid,
-} from './fixtures';
+} from '../fixtures';
 import {
   drawn,
   openWall,
@@ -18,8 +16,9 @@ import {
   shownAt,
   stroke,
   WALL,
-} from './retouch';
-import { selectArea } from './selection';
+} from '../retouch/retouch';
+import { selectArea } from '../selection/selection';
+import { chip, takeBrush } from './brush';
 
 /* The brushes to paint with: ours, the person's own, and those of a file (docs/build/items/S-74.md). */
 

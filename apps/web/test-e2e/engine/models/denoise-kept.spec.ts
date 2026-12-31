@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, notBusy, test } from '../fixtures';
+import { expect, notBusy, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -12,9 +12,9 @@ import {
   setValues,
   standInLaunchQueue,
   start,
-} from './agent';
+} from '../agent';
+import { keptOf, keptText, openFromDisk } from '../files/on-disk';
 import { noiseModel, noisyPhoto, progressOf } from './noise';
-import { keptOf, keptText, openFromDisk } from './on-disk';
 
 /*
  * What the noise model drew stays with the photo's work and in its project

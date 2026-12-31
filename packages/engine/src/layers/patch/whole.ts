@@ -1,4 +1,4 @@
-import { type Area, normalizeArea } from '../../core/area';
+import { type Area, normalizeArea } from '../../core/area/area';
 import { hashString, stableStringify } from '../../core/hash';
 import type { Rect } from '../../core/types';
 

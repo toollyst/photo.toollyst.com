@@ -1,4 +1,4 @@
-import type { Tip } from '../core/brush-tip';
+import type { Tip } from '../core/brush/brush-tip';
 
 /*
  * The tips of our own brushes, drawn by code: any thread makes one the

@@ -1,11 +1,11 @@
+import { gpuRetouching } from '../../render/gpu/paint/retouch';
 import {
   closePicture,
   floatsOf,
   pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { gpuRetouching } from '../../render/gpu/retouch';
-import { alphaOf, moved } from '../../render/retouch';
+import { alphaOf, moved } from '../../render/strokes/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox } from '../../retouch/pixels';
 import { spotOffset } from '../../retouch/spot';

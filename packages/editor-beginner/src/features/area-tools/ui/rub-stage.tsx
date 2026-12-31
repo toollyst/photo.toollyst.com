@@ -11,13 +11,13 @@ import {
 import { normalizeStroke, type Stroke } from '@photo/engine';
 import { useEffect, useRef } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
-import { pxBrush, usePxBrush } from '../../../shared/model/px-brush';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { pxBrush, usePxBrush } from '../../../shared/model/tools/px-brush';
 import {
   cameStrokes,
   comeStrokes,
   paintLive,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { startReading, useReadingOf } from '../model/reading';
 import { OBJECT_BRUSH, QUICK_TOOL, takesAway, useRub } from '../model/rub';
 import { SpreadAhead } from '../model/spread-ahead';

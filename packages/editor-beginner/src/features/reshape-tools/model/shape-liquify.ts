@@ -3,7 +3,7 @@ import { layerFrame, usePhotoStore, usePicked } from '@photo/editor';
 import type { VectorLiquifyTool } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * Liquify on what is drawn (shapes and paths), not on the photo: the brush

@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { bucketByFinger } from './paint-bucket-finger';
 
 /* A drawing painted on a phone. */

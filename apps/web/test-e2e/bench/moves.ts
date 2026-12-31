@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { XY } from '../area-draw';
+import type { XY } from '../selection/area-draw';
 
 /** How many moves a drag is measured by. */
 export const MOVES = 60;

@@ -5,9 +5,9 @@ import {
   noiseGradientValues,
   type Size,
 } from '@photo/engine';
-import type { Step } from './document';
-import { outlineOf } from './paths';
-import { withinRange } from './prop-range';
+import type { Step } from '../document';
+import { withinRange } from '../prop-range';
+import { outlineOf } from '../vector/paths';
 import {
   blendFromPsd,
   colorFromPsd,

@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -12,12 +9,14 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { retouched } from '../retouch/retouch';
+import { sidesOf } from '../retouch/walls';
+import { openValues } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import { penOn } from './pen';
-import { expectFingerSized } from './polish';
-import { retouched } from './retouch';
 import { boxAt, drawnNow, withRect } from './three-d';
-import { sidesOf } from './walls';
 
 /*
  * A shape bent by pins and by a brush, and laid on a wall, by a finger, for

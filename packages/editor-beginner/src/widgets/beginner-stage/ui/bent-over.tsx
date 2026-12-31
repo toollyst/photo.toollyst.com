@@ -16,10 +16,9 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import { type Bending, useBending } from '../../../shared/model/bending';
-import { coverStyle, useCover } from '../../../shared/model/mask-cover';
-import { useStrokes } from '../../../shared/model/strokes';
+import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
+import { type Bending, useBending } from '../../../shared/model/tools/bending';
+import { useStrokes } from '../../../shared/model/tools/strokes';
 import { BentScreen } from '../lib/bent-screen';
 import { placedView } from '../lib/over-place';
 import { useStill } from '../lib/use-still';
@@ -31,7 +30,7 @@ const PAST = 160;
 
 /**
  * The photo as a hand bends it, over the stage's picture: liquify, pins and
- * planes tell what it is bent by (`shared/model/bending.ts`), and it stands
+ * planes tell what it is bent by (`shared/model/tools/bending.ts`), and it stands
  * there from the first move until the photo itself is drawn so.
  */
 export function BentOver({

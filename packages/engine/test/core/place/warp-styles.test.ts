@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { warpPoint, warpStyle } from '../../src/core/placement';
-import { WARP_STYLES, warpMap } from '../../src/core/warp-styles';
+import { warpPoint, warpStyle } from '../../../src/core/place/placement';
+import { WARP_STYLES, warpMap } from '../../../src/core/place/warp-styles';
 
 const grid = [0, 0.25, 0.5, 0.75, 1];
 

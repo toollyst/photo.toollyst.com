@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 import {
   areaStage,
   blank,
@@ -8,9 +8,8 @@ import {
   photoBox,
   take,
   type XY,
-} from '../area-draw';
-import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
-import { edgeThere, selectArea } from '../selection';
+} from '../selection/area-draw';
+import { edgeThere, selectArea } from '../selection/selection';
 import { tellMoves as tell, traced } from './traced';
 
 /*

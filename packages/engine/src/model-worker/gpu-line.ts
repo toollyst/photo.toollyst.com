@@ -1,4 +1,4 @@
-import { handMoves, handStill } from '../render/hand';
+import { handMoves, handStill } from '../render/screen/hand';
 
 /*
  * Model worker only. A run of a large model is seconds of work for the GPU,

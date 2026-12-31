@@ -1,8 +1,8 @@
 import type { FocusOn } from '@photo/doc';
 import { focusByHand, stepMade } from '@photo/editor';
 
-import { placedBlur } from '../../../shared/model/blur';
-import { useDepthView } from '../../../shared/model/depth-view';
+import { placedBlur } from '../../../shared/model/stage/blur';
+import { useDepthView } from '../../../shared/model/stage/depth-view';
 
 /** Room for the stage to fetch the picture once it is made, in ms. */
 const FETCH = 80;

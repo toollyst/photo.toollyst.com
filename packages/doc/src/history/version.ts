@@ -14,9 +14,9 @@ import {
   perspectiveGridOf,
   runStyle,
 } from '@photo/engine';
-import type { KeptPicture } from './area-kept';
-import { sampleSizeOf } from './color-samples';
-import { type CustomShape, readCustomShape } from './custom-shapes';
+import type { KeptPicture } from '../area/area-kept';
+import { sampleSizeOf } from '../canvas/color-samples';
+import { MEASURE_KEYS } from '../canvas/measure-records';
 import type {
   ColorSamples,
   CountGroup,
@@ -40,15 +40,15 @@ import type {
   Step,
   StepGroup,
   Swatch,
-} from './document';
-import { keptOf, validSelection } from './edit';
+} from '../document';
+import { keptOf, validSelection } from '../edit';
 
-import { lightOf } from './global-light';
-import { graphicLook } from './graphic-style';
-import type { LiveBlend } from './live-blend';
-import { MEASURE_KEYS } from './measure-records';
-import type { ObjectsOnPath } from './objects-on-path';
-import { cleanParents } from './read';
+import { lightOf } from '../layers/global-light';
+import { graphicLook } from '../layers/graphic-style';
+import type { LiveBlend } from '../layers/live-blend';
+import { cleanParents } from '../read';
+import { type CustomShape, readCustomShape } from '../vector/custom-shapes';
+import type { ObjectsOnPath } from '../vector/objects-on-path';
 
 /*
  * A document kept outside the editor (a work, a project file) carries the

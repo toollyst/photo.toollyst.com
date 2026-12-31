@@ -1,6 +1,6 @@
-import { largeScene } from '../add-sheet';
 import { call } from '../engine/agent';
 import { openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 import { followed, idle } from './followed';
 
 /*

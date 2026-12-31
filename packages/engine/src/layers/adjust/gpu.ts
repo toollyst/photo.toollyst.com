@@ -4,9 +4,9 @@ import {
   profileLook,
 } from '../../adjust/profile';
 import { WGSL_OKLAB } from '../../render/gpu/color';
+import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { WGSL_TRIG } from '../../render/gpu/trig';
 import { adjustNumbers, slidersMove } from './sliders';
 import type { adjust } from './spec';
 

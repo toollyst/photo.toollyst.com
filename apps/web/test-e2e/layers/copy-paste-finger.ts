@@ -1,6 +1,4 @@
-import { toolIds } from './add-sheet';
-import { openValues } from './column';
-import { addLayer, call, newCanvas, start } from './engine/agent';
+import { addLayer, call, newCanvas, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -9,7 +7,9 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { toolIds } from '../screens/add-sheet';
+import { openValues } from '../screens/column';
 
 /* A layer copied and pasted by a finger, which has no ⌘C (docs/build/items/S-93.md). */
 

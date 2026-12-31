@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
+import { pdfBlend, svgBlend } from '../../../src/core/color/blend-modes';
 import {
   appearanceFill,
   appearanceStack,
@@ -7,8 +7,7 @@ import {
   normalizeAppearance,
   resolveEntry,
   scaleAppearance,
-} from '../../src/core/appearance';
-import { pdfBlend, svgBlend } from '../../src/core/blend-modes';
+} from '../../../src/core/path/appearance';
 
 describe('appearance entries', () => {
   it('keeps only what differs from the defaults', () => {

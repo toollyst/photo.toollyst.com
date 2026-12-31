@@ -25,12 +25,6 @@ import { createDesktopMachine } from './machine';
 
 export type {
   DesktopBridge,
-  DesktopFiles,
-  DesktopFolders,
-  DesktopMachine,
-  DesktopPartWrites,
-  DesktopPhotos,
-  DiskFile,
   OpenedFile,
 } from './bridge';
 export { PART } from './bridge';

@@ -6,8 +6,8 @@ import {
   type PhotoDocument,
   placedBounds,
   placedBox,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /** A shape on a layer of its own, at x, y with the size given. */
 function shape(photo: PhotoDocument, x: number, y: number, size = 0.1) {

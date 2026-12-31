@@ -1,5 +1,5 @@
-import { type Cubic, cubicAt, segmentCount, segmentOf } from './path-edit';
-import type { PathData, PathXY } from './vector-path';
+import { type Cubic, cubicAt, segmentCount, segmentOf } from './path/path-edit';
+import type { PathData, PathXY } from './path/vector-path';
 
 /** Places looked at along each segment, fewer in a drawing with many. */
 const ALONG = 8;

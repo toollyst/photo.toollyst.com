@@ -9,8 +9,8 @@ import {
   type Step,
   startOver,
   takeLutOff,
-} from '../src';
-import { add, after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered, tools } from '../fixtures';
 
 /*
  * Where a LUT goes (S-13): the photo has one of its own, in its place among

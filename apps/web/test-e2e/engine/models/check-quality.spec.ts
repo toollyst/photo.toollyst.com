@@ -1,7 +1,7 @@
 import { pixelPng } from '@photo/test-assets';
 
-import { expect, test } from '../fixtures';
-import { addLayer, call, openImage, setValues, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, call, openImage, setValues, start } from '../agent';
 
 /*
  * check looks as a retoucher does zoomed in: an edge whose color is not

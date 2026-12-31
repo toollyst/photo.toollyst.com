@@ -1,4 +1,4 @@
-import { areaMeasure, areaParts } from '../core/measure';
+import { areaMeasure, areaParts } from '../core/graph/measure';
 import type { AreaMeasured, MeasureRequest } from './questions';
 
 /* Worker only: a selection's numbers (`questions.ts`). */

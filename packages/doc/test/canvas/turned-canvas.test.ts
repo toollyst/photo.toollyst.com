@@ -31,9 +31,9 @@ import {
   settleOn,
   TURN_TOOL,
   zoneSpans,
-} from '../src';
-import { turnedHeading } from '../src/canvas-turn';
-import { add, EMPTY } from './fixtures';
+} from '../../src';
+import { turnedHeading } from '../../src/canvas/canvas-turn';
+import { add, EMPTY } from '../fixtures';
 
 /*
  * What is laid over a photo stays on it when the photo is turned, mirrored,

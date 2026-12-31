@@ -1,5 +1,5 @@
-import type { Rect } from '../core/types';
-import { createCanvas } from './canvas';
+import type { Rect } from '../../core/types';
+import { createCanvas } from '../canvas';
 
 /*
  * Worker only. A picture as the vision models here take it: the part of it

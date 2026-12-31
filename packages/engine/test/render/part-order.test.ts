@@ -9,7 +9,7 @@ import type {
   WorkerMessage,
 } from '../../src/render/protocol';
 import { run } from '../../src/render/run';
-import { cameMore, noteSeen } from '../../src/render/screen';
+import { cameMore, noteSeen } from '../../src/render/screen/screen';
 import {
   type PhotoState,
   photos,

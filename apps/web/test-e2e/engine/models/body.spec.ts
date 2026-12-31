@@ -6,7 +6,7 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -20,7 +20,7 @@ import {
   photoOf,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Reshaping a body (docs/local-models.md): the pose model on the device

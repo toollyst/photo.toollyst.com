@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { blank, onScreen, type XY } from './area-draw';
-import { addLayer, exported } from './engine/agent';
-import { expect, notBusy, settle, ui } from './fixtures';
-import { MOD } from './pen';
-import { retouched } from './retouch';
+import { MOD } from '../design/pen';
+import { addLayer, exported } from '../engine/agent';
+import { expect, notBusy, settle, ui } from '../fixtures';
+import { retouched } from '../retouch/retouch';
+import { blank, onScreen, type XY } from '../selection/area-draw';
 
 /*
  * A hand typing in texts on the photo (docs/build/items/S-60.md): what the

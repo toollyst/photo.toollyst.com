@@ -24,11 +24,11 @@ import {
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useStill } from '../../../shared/lib/use-still';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { openOptions } from '../../../shared/model/column';
-import { lineOfPhoto } from '../../../shared/model/photo-line';
+import { lineOfPhoto } from '../../../shared/model/tools/photo-line';
+import { PaintColors } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
-import { PaintColors } from '../../../shared/ui/paint-colors';
 import { LineWidth, LookChips } from '../../../shared/ui/path-look';
 import { canFinish } from '../model/draw';
 import { setPathOptions, usePathOptions } from '../model/options';

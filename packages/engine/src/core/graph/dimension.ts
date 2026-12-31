@@ -1,6 +1,6 @@
-import { arcCubics } from './arcs';
+import { arcCubics } from '../path/arcs';
+import type { PathData, PathPoint } from '../path/vector-path';
 import { DEFAULT_PPI, fromPixels, type Unit } from './units';
-import type { PathData, PathPoint } from './vector-path';
 
 /*
  * Illustrator's Dimension tool, as plain geometry: a linear dimension

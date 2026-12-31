@@ -1,9 +1,9 @@
+import { open, sliderOf } from '../color/develop';
+import { roughPhoto } from '../engine/models/noise';
+import { expect, test } from '../fixtures';
+import { goTo100 } from '../photo/detail';
+import { engineDraws, expectZoom, idle } from '../screen-pixels';
 import { openGroup, openValues } from './column';
-import { goTo100 } from './detail';
-import { open, sliderOf } from './develop';
-import { roughPhoto } from './engine/noise';
-import { expect, test } from './fixtures';
-import { engineDraws, expectZoom, idle } from './screen-pixels';
 
 /*
  * A large screen of a pixel to a CSS px (docs/build/items/S-26.md): what is

@@ -1,9 +1,9 @@
 import { tonesHdr } from '../../adjust/hdr-toning';
 import { selfGuidedPicture } from '../../render/gpu/guided';
+import { runSumPass } from '../../render/gpu/math/sum';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { runSumPass } from '../../render/gpu/sum';
 import type { hdrToning } from './spec';
 
 /*

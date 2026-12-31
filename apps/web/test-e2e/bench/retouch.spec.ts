@@ -1,16 +1,15 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from '../area-draw';
 import { call } from '../engine/agent';
 import { expect, settle, test } from '../fixtures';
-import { at100 } from '../refined';
+import { at100 } from '../masks/refined';
 import {
   drawn,
   type RetouchTool,
   retouched,
   setLine,
   takeRetouch,
-} from '../retouch';
+} from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 import { moves } from './moves';
 import { EVERY, openWall } from './wall';
 

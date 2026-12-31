@@ -8,8 +8,8 @@ import {
   magneticLassoFlow,
   magneticPenFlow,
   type PhotoDocument,
-} from '../src';
-import { add, after, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY } from '../fixtures';
 
 const S = 100;
 

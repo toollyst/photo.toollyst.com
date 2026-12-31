@@ -6,14 +6,14 @@ import {
   warpPoint,
   warpStyle,
   withWarp,
-} from '../../src/core/placement';
+} from '../../../src/core/place/placement';
 import {
   pulledWarp,
   putWarpPoint,
   regridWarp,
   warpOf,
   warpPlace,
-} from '../../src/core/warp-mesh';
+} from '../../../src/core/place/warp-mesh';
 
 /* A warp's mesh as a hand works on it (docs/build/items/S-31.md). */
 

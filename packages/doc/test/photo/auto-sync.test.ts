@@ -9,8 +9,8 @@ import {
   syncPartsOf,
   syncSettings,
   toggleStep,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 const own = (photo: PhotoDocument, toolId: string) =>
   photo.steps.find((step) => step.toolId === toolId && !step.groupId);

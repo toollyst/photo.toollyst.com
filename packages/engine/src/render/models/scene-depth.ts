@@ -1,15 +1,18 @@
-import { type Homography, invertHomography } from '../core/placement';
-import type { DepthRead } from '../filters/depth-blur';
-import type { RenderContext } from '../layers/define';
-import type { DepthMap } from '../selection/depth';
-import { depthByColor, type FineDepth } from '../selection/edging/guided-all';
+import { type Homography, invertHomography } from '../../core/place/placement';
+import type { DepthRead } from '../../filters/depth-blur';
+import type { RenderContext } from '../../layers/define';
+import type { DepthMap } from '../../selection/depth';
+import {
+  depthByColor,
+  type FineDepth,
+} from '../../selection/edging/guided-all';
+import { taken } from '../breath';
+import { reading } from '../cache';
+import { boxReader } from '../mask/area-edge';
+import { holdElsewhere } from '../memory-budget';
+import { pictureKey } from '../strokes/stroke-cache';
 import { type Asker, lookingAt } from './answering';
-import { boxReader } from './area-edge';
-import { taken } from './breath';
-import { reading } from './cache';
 import { cachedDepth } from './depth';
-import { holdElsewhere } from './memory-budget';
-import { pictureKey } from './stroke-cache';
 
 /*
  * Worker only. How far the things a layer is drawn on are: asked of the

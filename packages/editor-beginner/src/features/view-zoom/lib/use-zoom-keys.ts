@@ -15,7 +15,7 @@ import {
   giveHandBack,
   holdHand,
   letHandGo,
-} from '../../../shared/lib/lent-hand';
+} from '../../../shared/lib/stage/lent-hand';
 import { VIEW_KEYS } from '../model/keys';
 
 /** What each view command does to the view. */

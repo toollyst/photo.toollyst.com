@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { recognizeShape, type ShaperShape } from '../../src/core/shaper';
-import type { PathXY } from '../../src/core/vector-path';
+import {
+  recognizeShape,
+  type ShaperShape,
+} from '../../../src/core/path/shaper';
+import type { PathXY } from '../../../src/core/path/vector-path';
 
 /** Points along a closed ring of corners, `step` apart, a little shaky. */
 function drawn(corners: PathXY[], step = 2, shake = 0.8): PathXY[] {

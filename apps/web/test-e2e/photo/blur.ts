@@ -1,8 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { put } from './column';
-import { call } from './engine/agent';
-import { looked } from './engine/looked';
+import { call } from '../engine/agent';
+import { looked } from '../engine/areas/looked';
 import {
   expect,
   notBusy,
@@ -10,7 +8,8 @@ import {
   pixelPng,
   settle,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { put } from '../screens/column';
 
 /*
  * A blur's places on the photo (docs/build/items/S-16.md), for its tests in

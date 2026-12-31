@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
-import { crc32, expect, notBusy, type TestFile, ui } from '../fixtures';
-import { addLayer, call, exported } from './agent';
+import { crc32, expect, notBusy, type TestFile, ui } from '../../fixtures';
+import { addLayer, call, exported } from '../agent';
+import { keptOf, keptText, openFromDisk } from '../files/on-disk';
 import { type EveryModel, scene } from './every-model';
-import { keptOf, keptText, openFromDisk } from './on-disk';
 
 /*
  * A photo with what models answered for it, made, kept and opened again:

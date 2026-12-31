@@ -1,4 +1,4 @@
-import { madeTip, madeTipName } from '../brush/made-tips';
+import { madeTip, madeTipName } from '../../brush/made-tips';
 
 /*
  * A sampled brush tip (Photoshop's Define Brush Preset): a grayscale

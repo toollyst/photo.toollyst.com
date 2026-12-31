@@ -1,14 +1,14 @@
+import { activeEffects, applyVectorEffects } from '../core/path/vector-effects';
+import { mapPath, type PathData, pathInto } from '../core/path/vector-path';
 import {
   type Envelope,
   envelopeMap,
   envelopePath,
   meshCorners,
-} from '../core/envelope';
-import { identityWarp } from '../core/placement';
+} from '../core/place/envelope';
+import { identityWarp } from '../core/place/placement';
+import { WARP_STYLES, type WarpStyle } from '../core/place/warp-styles';
 import type { Size, Stroke, WarpMesh } from '../core/types';
-import { activeEffects, applyVectorEffects } from '../core/vector-effects';
-import { mapPath, type PathData, pathInto } from '../core/vector-path';
-import { WARP_STYLES, type WarpStyle } from '../core/warp-styles';
 import { pinsOf } from '../filters/puppet';
 import { prop } from '../schema';
 import { strokeOutlines } from './stroke';
@@ -17,8 +17,8 @@ import { WARP_LABELS } from './text/spec';
 /*
  * What shapes and paths share to be bent and changed live, as
  * Illustrator's Effect menu and Envelope Distort: a list of effects
- * (`core/vector-effects.ts`) and an envelope (a warp style or a mesh,
- * `core/envelope.ts`, named as text's warp so one set of values bends
+ * (`core/path/vector-effects.ts`) and an envelope (a warp style or a mesh,
+ * `core/place/envelope.ts`, named as text's warp so one set of values bends
  * both). Defined once (`effectsProp`, `envelopeProps`) and applied once
  * (`liveOutline`), where a shape's or path's outline is drawn: the canvas,
  * SVG, PDF and Outline stroke all take it from there. None by default, so

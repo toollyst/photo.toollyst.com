@@ -27,10 +27,9 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-
-import { useShownLook } from '../../../shared/model/edge-look';
-import { noteEdge, useShownEdge } from '../../../shared/model/shown-edge';
-import { DrawnLine, OnPicture } from '../../../shared/ui/drawn-line';
+import { noteEdge, useShownEdge } from '../../../shared/model/stage/shown-edge';
+import { useShownLook } from '../../../shared/model/tools/edge-look';
+import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { EdgeLine } from '../lib/edge-line';
 import { RefinedView } from './refined-view';
 

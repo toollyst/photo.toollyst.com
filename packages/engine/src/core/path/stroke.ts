@@ -1,6 +1,6 @@
-import { isTip, tipAsset } from './brush-tip';
-import { clamp } from './geometry';
-import { PATTERNS, type PatternName } from './pattern';
+import { isTip, tipAsset } from '../brush/brush-tip';
+import { PATTERNS, type PatternName } from '../paint/pattern';
+import { clamp } from '../place/geometry';
 import type {
   Brush,
   BrushBlend,
@@ -12,14 +12,14 @@ import type {
   TextureMode,
   ToneMode,
   ToneRange,
-} from './types';
+} from '../types';
 
 /*
  * Brush strokes as they are stored (masks, retouching, liquify, painted
  * selections): made valid. Every stroke and every point is kept (RT-139,
  * the user, 2026-10-25): Photoshop paints pixels and has no count, so a
  * layer keeps all its strokes as values, and the render worker draws
- * only a new one over what the earlier ones drew (`render/stroke-cache.ts`).
+ * only a new one over what the earlier ones drew (`render/strokes/stroke-cache.ts`).
  */
 
 const HEX = /^#[0-9a-f]{6}$/i;

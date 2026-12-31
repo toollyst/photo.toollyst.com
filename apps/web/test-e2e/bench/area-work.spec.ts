@@ -1,7 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
-import { take, type XY } from '../area-draw';
+import { addLayer, call } from '../engine/agent';
+import { expect, openWithPicker, test, ui } from '../fixtures';
+import { setEdge } from '../masks/refined';
+import { pill } from '../photo/detail';
+import { largeScene } from '../screens/add-sheet';
+import { take, type XY } from '../selection/area-draw';
 import {
   doWork,
   idle,
@@ -9,13 +12,9 @@ import {
   toolsNow,
   type WorkId,
   work,
-} from '../area-work';
-import { pill } from '../detail';
-import { addLayer, call } from '../engine/agent';
-import { finder, openThings } from '../find';
-import { expect, openWithPicker, test, ui } from '../fixtures';
-import { setEdge } from '../refined';
-import { edgeThere, selectArea } from '../selection';
+} from '../selection/area-work';
+import { finder, openThings } from '../selection/find';
+import { edgeThere, selectArea } from '../selection/selection';
 import { THINGS } from '../things';
 
 /*

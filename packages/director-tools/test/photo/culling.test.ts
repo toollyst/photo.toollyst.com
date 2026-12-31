@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const face = (open: number, blur: number) => ({
   box: { x: 0.3, y: 0.2, width: 0.25, height: 0.3 },

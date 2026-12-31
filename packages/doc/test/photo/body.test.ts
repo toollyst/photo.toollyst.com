@@ -10,8 +10,8 @@ import {
   orderBodies,
   type PhotoDocument,
   reshapeBody,
-} from '../src';
-import { add, after, bodyAt, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, bodyAt, EMPTY, tools } from '../fixtures';
 
 const LEFT = bodyAt(0.3, 0.05, 0.8);
 const RIGHT = bodyAt(0.7, 0.1, 0.7);

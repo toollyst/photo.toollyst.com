@@ -1,8 +1,8 @@
-import type { AutoPart } from './auto-settings';
-import type { Bake } from './bake';
-import type { Edit } from './edit';
-import type { LensBy } from './lens-gathered';
-import type { ProfileAmounts } from './lens-profile';
+import type { Edit } from '../edit';
+import type { AutoPart } from '../photo/auto-settings';
+import type { LensBy } from '../photo/lens-gathered';
+import type { ProfileAmounts } from '../photo/lens-profile';
+import type { Bake } from '../retouch/bake';
 
 /*
  * What an edit asked of its photo, beside what came of it: Auto, a horizon

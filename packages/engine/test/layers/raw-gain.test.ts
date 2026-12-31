@@ -4,7 +4,7 @@ import {
   developRaw,
   packRawPixels,
   type RawPixels,
-} from '../../src/core/raw-develop';
+} from '../../src/core/color/raw-develop';
 import type { RenderContext } from '../../src/layers/define';
 import { setAsset } from '../../src/render/assets';
 
@@ -15,8 +15,9 @@ import { setAsset } from '../../src/render/assets';
  */
 
 const counted = vi.hoisted(() => ({ times: 0 }));
-vi.mock('../../src/core/raw-develop', async (original) => {
-  const real = await original<typeof import('../../src/core/raw-develop')>();
+vi.mock('../../src/core/color/raw-develop', async (original) => {
+  const real =
+    await original<typeof import('../../src/core/color/raw-develop')>();
   return {
     ...real,
     rawGain: (raw: RawPixels) => {

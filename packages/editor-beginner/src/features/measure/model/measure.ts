@@ -21,8 +21,8 @@ import { lineMeasure, type Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import type { Ends } from '../../../shared/ui/line-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import type { Ends } from '../../../shared/ui/stage/line-stage';
 
 /*
  * Measuring on the photo: a line between two places, which is looked at and

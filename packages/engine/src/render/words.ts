@@ -15,9 +15,9 @@ import { tiltOf } from '../reading/tilt';
 import type { WordLine } from '../reading/words';
 import { breath } from './breath';
 import { createCanvas } from './canvas';
-import { rememberedOf } from './model-answers';
-import { imagenetPlanes } from './model-input';
-import { onnxSession } from './onnx';
+import { rememberedOf } from './models/model-answers';
+import { imagenetPlanes } from './models/model-input';
+import { onnxSession } from './models/onnx';
 
 /*
  * Worker only. The lines of text in a picture (the `words` item's models,

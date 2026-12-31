@@ -1,12 +1,12 @@
-import type { Area } from '../core/area';
-import type { RenderContext } from '../layers/define';
-import type { Steps } from '../selection/edging/plane';
-import { Apart, edgeAt, FAINT } from '../warp/apart';
-import type { ReadBox } from '../warp/read';
-import { taken } from './breath';
-import { createCanvas } from './canvas';
-import { type MaskValues, maskOf } from './mask';
-import { forgetElsewhere, holdElsewhere } from './memory-budget';
+import type { Area } from '../../core/area/area';
+import type { RenderContext } from '../../layers/define';
+import type { Steps } from '../../selection/edging/plane';
+import { Apart, edgeAt, FAINT } from '../../warp/apart';
+import type { ReadBox } from '../../warp/read';
+import { taken } from '../breath';
+import { createCanvas } from '../canvas';
+import { type MaskValues, maskOf } from '../mask/mask';
+import { forgetElsewhere, holdElsewhere } from '../memory-budget';
 
 /*
  * Worker only. The person a layer moves (a face, a body), told apart from

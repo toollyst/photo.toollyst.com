@@ -5,7 +5,7 @@ import {
   type StrokeDone,
   type StrokePart,
   StrokesKept,
-} from '../../src/render/strokes-kept';
+} from '../../../src/render/strokes/strokes-kept';
 
 /*
  * What a stroke painted is used again only on just what it was painted on:

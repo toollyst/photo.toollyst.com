@@ -17,9 +17,9 @@ import type { PenPoint, Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { say } from '../../../shared/lib/say';
-import { type Ink, leaveInk } from '../../../shared/model/ink';
-import { usePaint } from '../../../shared/model/paint';
-import { usePathLook } from '../../../shared/model/path-look';
+import { type Ink, leaveInk } from '../../../shared/model/tools/ink';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { usePathLook } from '../../../shared/model/tools/path-look';
 import { PATH_ERASER, PENCIL, useHandPaths } from './ways';
 
 /** What a hand did, let go of: where it went (0–1 of the photo, with how hard a pen pressed) and what it was drawn as. */

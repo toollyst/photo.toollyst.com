@@ -1,5 +1,5 @@
-import { fromView, inView, modelView } from './model-view';
-import type { Rect, Size } from './types';
+import { fromView, inView, modelView } from '../model-view';
+import type { Rect, Size } from '../types';
 
 /*
  * Geometry around the subject the cutout model finds: the box it takes, a

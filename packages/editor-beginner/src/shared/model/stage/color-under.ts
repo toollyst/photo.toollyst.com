@@ -3,7 +3,7 @@ import type { MeanColor } from '@photo/engine';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import { placeOn } from '../lib/stage-places';
+import { placeOn } from '../../lib/stage/stage-places';
 import { watchCount } from './counting';
 
 /*

@@ -1,4 +1,4 @@
-import { placementLinear } from '../../core/placement';
+import { placementLinear } from '../../core/place/placement';
 import type { Placement, Size } from '../../core/types';
 import { isFlowed } from './flow';
 import { ensureFont, fontEpoch } from './fonts';

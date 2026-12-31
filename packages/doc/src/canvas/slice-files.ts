@@ -1,14 +1,13 @@
 import type { Piece, Size } from '@photo/engine';
-
+import type { PhotoDocument, Slice, SliceScale, Step } from '../document';
+import { EXPORT_MIME } from '../files/export-settings';
+import { fitFileName } from '../files/file-name';
+import { transformSteps, unionOf } from '../layers/transform';
+import { groupChain, inGroup, zoneSpans } from '../read';
 import { ARTBOARDS_TOOL } from './artboards';
-import type { PhotoDocument, Slice, SliceScale, Step } from './document';
-import { EXPORT_MIME } from './export-settings';
-import { fitFileName } from './file-name';
 import { layerBounds } from './guides';
-import { groupChain, inGroup, zoneSpans } from './read';
 import { reframeSteps } from './reframe';
 import { sliceScalesOf, slicesOf } from './slices';
-import { transformSteps, unionOf } from './transform';
 
 /*
  * The files slices and assets save as: what each is called and how large it

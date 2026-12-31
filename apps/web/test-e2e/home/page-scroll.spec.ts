@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { addText, expect, openWithPicker, photo, test, ui } from './fixtures';
+import { addText, expect, openWithPicker, photo, test, ui } from '../fixtures';
 
 /** The studio fills the window; only Home's own area scrolls, never the page. */
 const pageOverflow = (page: Page) =>

@@ -17,8 +17,8 @@ import {
   savedDocument,
   settle,
   stepAssets,
-} from '../src';
-import { add, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { add, EMPTY, layered, tools } from '../fixtures';
 
 const PLACEMENT = { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 0 };
 

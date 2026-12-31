@@ -1,19 +1,19 @@
-import { rgbProfile, SRGB_CURVE, srgbProfile } from '../color/profiles';
+import { rgbProfile, SRGB_CURVE, srgbProfile } from '../../color/profiles';
 import {
   type ColorSettings,
   GAMUT_LIMIT,
   pressProfile,
   resolveColor,
-} from '../color/settings';
-import { colorTransform, pcsMapping } from '../color/transform';
-import { colorViewAsset, WARNING_GRAY } from '../color/view';
-import { extendedCurve } from '../color/working-space';
-import { labOfXyz, type Mat3, transform } from '../core/color-space';
-import { gpuLut } from '../layers/lut/gpu';
-import { setAsset } from './assets';
-import { gpuDevice } from './gpu/device';
-import { closePicture, floatsOf, pictureOfFloats } from './gpu/picture';
-import { NO_SETTINGS } from './state';
+} from '../../color/settings';
+import { colorTransform, pcsMapping } from '../../color/transform';
+import { colorViewAsset, WARNING_GRAY } from '../../color/view';
+import { extendedCurve } from '../../color/working-space';
+import { labOfXyz, type Mat3, transform } from '../../core/color/color-space';
+import { gpuLut } from '../../layers/lut/gpu';
+import { setAsset } from '../assets';
+import { gpuDevice } from '../gpu/device';
+import { closePicture, floatsOf, pictureOfFloats } from '../gpu/picture';
+import { NO_SETTINGS } from '../state';
 
 /*
  * Worker only. The proof and the gamut warning on the GPU (the LUT layer's

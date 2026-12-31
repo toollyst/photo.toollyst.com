@@ -6,7 +6,7 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   test,
-} from './fixtures';
+} from '../fixtures';
 import { infoOf, libraryOf, withLibrary } from './library';
 
 /*

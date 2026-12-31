@@ -5,7 +5,7 @@ import { type Photo, shortenMiddle, useEscape, useT } from '@photo/editor';
 import {
   endPattern,
   useEditedPattern,
-} from '../../../shared/model/pattern-edit';
+} from '../../../shared/model/tools/pattern-edit';
 import { BarChip, GlassBar } from '../../../shared/ui/glass';
 
 /** A name in the bar this long at the most: it is whole among the layers. */

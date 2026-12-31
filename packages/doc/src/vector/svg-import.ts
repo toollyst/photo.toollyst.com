@@ -17,12 +17,12 @@ import {
   type SvgPattern,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step, StepGroup } from './document';
-import type { Edit } from './edit';
-import { MIN_SIDE, placePath, turnedPlacement } from './place';
-import { withinRange } from './prop-range';
-import { BOARD_TOOL } from './read';
-import { pathFits } from './text-path';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import type { Edit } from '../edit';
+import { MIN_SIDE, placePath, turnedPlacement } from '../layers/place';
+import { withinRange } from '../prop-range';
+import { BOARD_TOOL } from '../read';
+import { pathFits } from '../text/text-path';
 
 /*
  * An SVG drawing (engine `readSvg`) put on a photo as layers: each of its

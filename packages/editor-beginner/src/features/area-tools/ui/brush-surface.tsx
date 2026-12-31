@@ -16,20 +16,20 @@ import {
   dragOnStage,
   keysOf,
   type Moved,
-} from '../../../shared/lib/drag-on-stage';
-import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stage/stroke-ends';
 import {
   type BrushHand,
   pxSize,
   useBrushHand,
-} from '../../../shared/lib/use-brush-hand';
+} from '../../../shared/lib/use/use-brush-hand';
 import {
   brushStep,
   pxBrush,
   setPxBrush,
   usePxBrush,
-} from '../../../shared/model/px-brush';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/model/tools/px-brush';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import type { XY } from '../lib/box';
 import { KeysHeld } from '../lib/keys';
 import { AreaSurface, type Hover } from './area-surface';

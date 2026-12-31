@@ -1,10 +1,10 @@
-import { boxRadii } from '../../core/box-blur';
+import { boxRadii } from '../../../core/pixels/box-blur';
+import { BUFFER } from '../flags';
+import { closePicture, newPicture, type Picture } from '../picture';
 import { f64Parts, WGSL_F64 } from './f64';
-import { BUFFER } from './flags';
-import { closePicture, newPicture, type Picture } from './picture';
 
 /*
- * Worker only. Box blurs as the CPU's `core/box-blur.ts` works them on
+ * Worker only. Box blurs as the CPU's `core/pixels/box-blur.ts` works them on
  * floats, to the bit: each window's sum kept exactly (integers: 64 bits
  * of whole, 32 of fraction, two's complement), and each mean that sum as
  * a double times the double 1 / (2r + 1), rounded to a float as a

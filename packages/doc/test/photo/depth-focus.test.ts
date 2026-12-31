@@ -11,8 +11,8 @@ import {
   type Flow,
   isFlowProblem,
   type PhotoDocument,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 /*
  * What a blur by depth has in focus: found where a person or an agent

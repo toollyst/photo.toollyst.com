@@ -19,12 +19,14 @@ import {
   simplifyPath,
   smoothPath,
 } from '@photo/engine';
-
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, replaceStep, withoutSteps } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { placePath } from '../layers/place';
+import { PATH_TOOL } from '../read';
+import { pathFits } from '../text/text-path';
 import { fillsOnly } from './appearance';
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, replaceStep, withoutSteps } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
 import { expandAppearance, isBanded, NO_LIVE_EFFECTS } from './live-effects';
 import {
   fillShows,
@@ -33,9 +35,6 @@ import {
   propsOf,
   shapeOutlines,
 } from './paths';
-import { placePath } from './place';
-import { PATH_TOOL } from './read';
-import { pathFits } from './text-path';
 
 /*
  * Illustrator's Object › Path and the rest of its Pathfinder, on shapes and

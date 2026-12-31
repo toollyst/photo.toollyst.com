@@ -16,23 +16,26 @@ import {
   useState,
 } from 'react';
 
-import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import type { Way } from '../../../shared/lib/hand-stroke';
-import { SteadyHand } from '../../../shared/lib/steady-hand';
-import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
-import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { insideFor, watchSelection } from '../../../shared/model/inside';
-import { usePaint } from '../../../shared/model/paint';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { paintLive, strokesPlaced } from '../../../shared/model/strokes';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
+import { dragOnStage, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import type { Way } from '../../../shared/lib/stage/hand-stroke';
+import { SteadyHand } from '../../../shared/lib/stage/steady-hand';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stage/stroke-ends';
+import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { insideFor, watchSelection } from '../../../shared/model/tools/inside';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
+import { paintLive, strokesPlaced } from '../../../shared/model/tools/strokes';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
 import {
   type Over,
   overOf,
   PhotoSurface,
-} from '../../../shared/ui/photo-surface';
+} from '../../../shared/ui/stage/photo-surface';
 import { colorShown } from '../lib/color-shown';
 import { allOver, forgetAllOver } from '../model/all-over';
 import {

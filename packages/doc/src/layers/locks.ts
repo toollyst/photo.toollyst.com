@@ -1,9 +1,9 @@
 import { sameData } from '@photo/engine';
 
-import type { Hold, PhotoDocument, Step, StepGroup } from './document';
-import type { Edit } from './edit';
-import { groupChain, isStepLocked } from './read';
-import { stepLayers } from './step-layers';
+import type { Hold, PhotoDocument, Step, StepGroup } from '../document';
+import type { Edit } from '../edit';
+import { groupChain, isStepLocked } from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * Photoshop's locks: all of a layer, or only where it is, what is drawn on

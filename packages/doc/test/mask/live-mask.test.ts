@@ -15,8 +15,8 @@ import {
   removeGroup,
   resizeCanvas,
   selectArea,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const RADIAL: AreaShape = {
   kind: 'radial',

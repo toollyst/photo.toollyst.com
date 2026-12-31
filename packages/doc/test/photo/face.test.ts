@@ -12,8 +12,8 @@ import {
   type PhotoDocument,
   personOf,
   reshapeFace,
-} from '../src';
-import { add, after, EMPTY, faceAt, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, faceAt, tools } from '../fixtures';
 
 const LEFT = faceAt(0.3, 0.5, 0.2);
 const RIGHT = faceAt(0.7, 0.45, 0.2);

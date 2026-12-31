@@ -1,7 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import { PipetteIcon } from 'lucide-react';
 
-import { DROPPER } from '../../../shared/model/dropper';
+import { DROPPER } from '../../../shared/model/tools/dropper';
 import { DropperStage } from '../ui/dropper-stage';
 
 /**

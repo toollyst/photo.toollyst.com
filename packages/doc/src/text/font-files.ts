@@ -6,11 +6,10 @@ import {
   parseVariations,
   variationsText,
 } from '@photo/engine';
-
-import { documentAssets } from './bake';
-import type { FontFile, PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
+import type { FontFile, PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { documentAssets } from '../retouch/bake';
 import { styleText } from './text-style';
 
 /*

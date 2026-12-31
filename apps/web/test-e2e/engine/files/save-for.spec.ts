@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, photo, test } from '../fixtures';
-import { addLayer, decode, exported, openImage, undo } from './agent';
+import { expect, photo, test } from '../../fixtures';
+import { addLayer, decode, exported, openImage, undo } from '../agent';
 
 /*
  * Save for (Original, Instagram 1080 px wide, Small 1280 px on the long

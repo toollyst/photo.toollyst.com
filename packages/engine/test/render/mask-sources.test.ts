@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { gpuMaskOf } from '../../src/render/gpu/mask';
 import type { Picture } from '../../src/render/gpu/picture';
-import { type MaskValues, maskShape } from '../../src/render/mask';
+import { type MaskValues, maskShape } from '../../src/render/mask/mask';
 
 /*
  * RT-44: a mask that reads something else (a layer to clip by, a pixel

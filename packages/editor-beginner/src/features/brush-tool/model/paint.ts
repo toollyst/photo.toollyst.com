@@ -11,8 +11,12 @@ import {
 import type { Stroke, StrokeOnScreen } from '@photo/engine';
 
 import { say } from '../../../shared/lib/say';
-import { OUTSIDE } from '../../../shared/model/aim-words';
-import { type Inside, insideFor, reaches } from '../../../shared/model/inside';
+import { OUTSIDE } from '../../../shared/model/stage/aim-words';
+import {
+  type Inside,
+  insideFor,
+  reaches,
+} from '../../../shared/model/tools/inside';
 import {
   byHand,
   cameStrokes,
@@ -20,7 +24,7 @@ import {
   layStrokes,
   liftStrokes,
   useStrokes,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { filesOfStroke, useBrushInHand } from './brush';
 import type { LivePaint } from './live';
 import { wetPainted } from './wet';

@@ -8,13 +8,16 @@ import {
   useState,
 } from 'react';
 
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { LANDS, pressAt } from '../../../shared/lib/reach';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
-import { Dots, Line } from '../../../shared/ui/path-dots';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { LANDS, pressAt } from '../../../shared/lib/stage/reach';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
+import { Dots, Line } from '../../../shared/ui/stage/path-dots';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { between, nearest } from '../lib/places';
 import { type Graded, gradedNow, pointsOf } from '../model/on-photo';
 import { letPointsGo, pickPoints, usePickedPoints } from '../model/picked';

@@ -1,5 +1,5 @@
+import type { LutTable } from '../core/color/lut';
 import { hashString, stableStringify } from '../core/hash';
-import type { LutTable } from '../core/lut';
 import { changeLut, PLATES, type Plate, platesLut, totalLut } from './inks';
 import { knowPress, pressBytes } from './press';
 import { runProgram } from './program';

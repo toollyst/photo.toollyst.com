@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { importDrawn, libraryOf } from '../library';
+import { importDrawn, libraryOf } from '../home/library';
 
 /*
  * A hundred photos of 24 MP exported to a folder, 2048 px on the long side

@@ -1,4 +1,7 @@
-import { keepPicture, resumedPicture } from '../../render/gpu/kept-strokes';
+import {
+  keepPicture,
+  resumedPicture,
+} from '../../render/gpu/paint/kept-strokes';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
   closePicture,
@@ -6,8 +9,12 @@ import {
   pictureOfBitmap,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { strokeCoverage } from '../../render/retouch';
-import { pictureKey, settingsKey, strokeKeys } from '../../render/stroke-cache';
+import { strokeCoverage } from '../../render/strokes/retouch';
+import {
+  pictureKey,
+  settingsKey,
+  strokeKeys,
+} from '../../render/strokes/stroke-cache';
 import { clipBox } from '../../retouch/pixels';
 import { strokeBounds } from '../../retouch/strokes';
 import { dodge } from './spec';
@@ -91,7 +98,7 @@ export const gpuDodge: GpuRenderer<typeof dodge.props> = (
   const { width, height } = input;
   const all = props.sample === 'all' && under ? 1 : 0;
   // What the earlier strokes painted, kept: a new stroke paints only
-  // itself over it (`render/stroke-cache.ts`). Every stroke reads the picture.
+  // itself over it (`render/strokes/stroke-cache.ts`). Every stroke reads the picture.
   const keys = strokeKeys(
     `gpu dodge ${width}x${height} ${settingsKey(dodge.props, props, 'strokes')} ${pictureKey(input)} ${all ? pictureKey(under) : ''}`,
     props.strokes,

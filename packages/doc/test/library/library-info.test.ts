@@ -8,7 +8,7 @@ import {
   type LibraryItem,
   NO_INFO,
   sharedInfo,
-} from '../src';
+} from '../../src';
 
 const item = (
   id: string,

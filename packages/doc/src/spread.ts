@@ -11,9 +11,9 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { PLACE } from './locks';
+import { PLACE } from './layers/locks';
 import { stepLayers } from './step-layers';
-import { setLetterSize, styleLetters } from './text-style';
+import { setLetterSize, styleLetters } from './text/text-style';
 
 /*
  * The values of several layers at once: what an edit changed of one of

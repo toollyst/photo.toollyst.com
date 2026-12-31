@@ -1,18 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import {
-  FILTER_ICONS,
-  largeScene,
-  openAdd,
-  SEEN,
-  scene,
-  steps,
-  tilePictures,
-  toolIds,
-  VARIED,
-  watchTiles,
-} from './add-sheet';
-import { decode, type Point } from './engine/agent';
+import { decode, type Point } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -24,8 +11,20 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { parts, takeMask } from './mask';
+} from '../fixtures';
+import { parts, takeMask } from '../masks/mask';
+import {
+  FILTER_ICONS,
+  largeScene,
+  openAdd,
+  SEEN,
+  scene,
+  steps,
+  tilePictures,
+  toolIds,
+  VARIED,
+  watchTiles,
+} from '../screens/add-sheet';
 
 /*
  * The Filters tab and what its filters do on the photo: a tile for each

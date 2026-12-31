@@ -1,7 +1,7 @@
-import { largeScene } from '../add-sheet';
-import { onScreen, type XY } from '../area-draw';
+import { editing, withPath } from '../design/pen';
 import { expect, notBusy, openWithPicker, settle, test } from '../fixtures';
-import { editing, withPath } from '../pen';
+import { largeScene } from '../screens/add-sheet';
+import { onScreen, type XY } from '../selection/area-draw';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
 

@@ -9,8 +9,8 @@ import {
 import { hashString, stableStringify } from '@photo/engine';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { NoBefore } from '../../../shared/model/before';
-import { layersAt, useMoment } from '../../../shared/model/moments';
+import type { NoBefore } from '../../../shared/model/stage/before';
+import { layersAt, useMoment } from '../../../shared/model/stage/moments';
 
 const SOURCE = 'source';
 

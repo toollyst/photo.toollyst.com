@@ -1,9 +1,9 @@
 import type { StandInFace } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { undos } from './mask';
+import { call } from '../engine/agent';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
 import { someone, startWithPeople } from './people';
 import { retouched, setLine } from './retouch';
 

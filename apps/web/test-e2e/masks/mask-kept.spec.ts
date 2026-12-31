@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
 import { initializeCanvas, readPsd } from 'ag-psd';
-
-import { apart, keepPicture, openAgain, openKept, toolsNow } from './area-work';
 import {
   addLayer,
   call,
@@ -12,12 +10,19 @@ import {
   photos,
   standInLaunchQueue,
   start,
-} from './engine/agent';
-import { savedProject } from './engine/kept';
-import { expect, stubAgPsd, test } from './fixtures';
+} from '../engine/agent';
+import { savedProject } from '../engine/models/kept';
+import { expect, stubAgPsd, test } from '../fixtures';
+import {
+  apart,
+  keepPicture,
+  openAgain,
+  openKept,
+  toolsNow,
+} from '../selection/area-work';
+import { selectArea } from '../selection/selection';
+import { thingsPhoto } from '../things';
 import { agentOnMask, maskInHand, rested, rowMask } from './mask';
-import { selectArea } from './selection';
-import { thingsPhoto } from './things';
 
 /*
  * Masks kept with the photo (docs/build/items/S-24.md): opened again,

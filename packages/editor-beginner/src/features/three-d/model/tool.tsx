@@ -1,7 +1,7 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { BoxIcon } from 'lucide-react';
 
-import { THREE_D } from '../../../shared/model/three-d';
+import { THREE_D } from '../../../shared/model/tools/three-d';
 import { OptionsTile } from '../../../shared/ui/ways';
 import { SolidOptions, SolidRow } from '../ui/options';
 import { TurnStage } from '../ui/turn-stage';

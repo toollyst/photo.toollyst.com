@@ -1,5 +1,13 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, near, newCanvas, start } from './agent';
+import { expect, test } from '../../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  start,
+} from '../agent';
 
 /*
  * Illustrator's and Photoshop's Libraries as an agent uses them

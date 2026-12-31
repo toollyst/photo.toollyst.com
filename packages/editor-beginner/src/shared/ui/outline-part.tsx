@@ -19,11 +19,11 @@ import {
 import { ArrowLeftRightIcon, ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
 import { pressTool } from '../lib/photo-layers';
-import { useSteady } from '../lib/use-steady';
+import { useSteady } from '../lib/use/use-steady';
 import { selectedLayer } from '../model/layer-values';
+import { ColorPicks } from './color/paint-colors';
 import { BarChip, BarTile } from './glass';
 import { LineBrush } from './line-brush';
-import { ColorPicks } from './paint-colors';
 import { ValueLine } from './px-slider';
 import { Says } from './ways';
 

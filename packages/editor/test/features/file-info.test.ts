@@ -11,7 +11,7 @@ import { md5Hex } from '../../src/shared/lib/md5';
 /*
  * What was said about a photo, in every format an export makes that holds
  * it. Other programs read our exports in the E2E tests
- * (apps/web/test-e2e/engine/file-info.spec.ts).
+ * (apps/web/test-e2e/engine/files/file-info.spec.ts).
  */
 
 const INFO = {

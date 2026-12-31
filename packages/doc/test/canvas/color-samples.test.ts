@@ -8,8 +8,8 @@ import {
   samplesOf,
   setSampleSize,
   settleOn,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const pinned = (...places: { x: number; y: number }[]) =>
   after(EMPTY, addSamples(EMPTY, places));

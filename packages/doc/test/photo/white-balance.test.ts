@@ -16,8 +16,8 @@ import {
   type Step,
   type WhiteBalancePorts,
   whiteBalanceFlow,
-} from '../src';
-import { after, EMPTY, levelsAt } from './fixtures';
+} from '../../src';
+import { after, EMPTY, levelsAt } from '../fixtures';
 
 /*
  * The white balance dropper: what it is told of the color there, and the

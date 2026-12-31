@@ -1,4 +1,4 @@
-import { addLayer, box, call, newCanvas, start } from './engine/agent';
+import { addLayer, box, call, newCanvas, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -7,7 +7,7 @@ import {
   settle,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
 
 /* The person's library under a finger (docs/build/items/S-84.md). */
 

@@ -1,11 +1,11 @@
 import { editRequest, getLayerSpec, materialize } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit } from './edit';
-import { toggleGroup } from './edits';
-import { layerName } from './layer-name';
-import { groupSteps, inGroup, isStepLocked } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit } from '../edit';
+import { toggleGroup } from '../edits';
+import { layerName } from '../layers/layer-name';
+import { groupSteps, inGroup, isStepLocked } from '../read';
 
 /*
  * Illustrator's Effect › 3D and Materials on a shape or path: its 3D values

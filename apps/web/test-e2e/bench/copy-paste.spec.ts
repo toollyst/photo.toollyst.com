@@ -1,6 +1,6 @@
+import { longTasks, watchTasks } from '../color/lut';
 import { call, start } from '../engine/agent';
 import { expect, openWithPicker, photo, settle, test } from '../fixtures';
-import { longTasks, watchTasks } from '../lut';
 
 /*
  * What copying and pasting cost on a photo of 24 megapixels

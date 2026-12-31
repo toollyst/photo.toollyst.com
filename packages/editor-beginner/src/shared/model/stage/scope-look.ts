@@ -3,7 +3,7 @@ import { settings } from '@photo/editor/platform';
 import type { ScopeKind } from '@photo/engine';
 import { create } from 'zustand';
 
-import { NOTATIONS, type Notation } from '../lib/said-color';
+import { NOTATIONS, type Notation } from '../../lib/said-color';
 
 /*
  * What the box over the photo's values shows of its light and color, and

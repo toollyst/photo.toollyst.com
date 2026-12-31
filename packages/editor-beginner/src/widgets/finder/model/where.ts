@@ -18,10 +18,10 @@ import {
 } from '../../../features/hand-paths';
 import { usePart } from '../../../features/reshape-tools';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
-import { useBeginner } from '../../../shared/model/beginner';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
 import { openImageSize } from '../../../shared/model/image-size';
-import { openForm } from '../../../shared/model/opened-view';
+import { useBeginner } from '../../../shared/model/stage/beginner';
+import { openForm } from '../../../shared/model/stage/opened-view';
 
 /*
  * Where each feature with a screen or a button of its own is, for finding

@@ -7,16 +7,15 @@ import type {
   Size,
   StepJob,
 } from '@photo/engine';
-
+import { onlyScales } from '../canvas/canvas-map';
+import { wholeOf } from '../canvas/whole';
+import type { PhotoDocument, Step } from '../document';
+import { jobOf, runsModel } from '../jobs';
+import { layerCanvas } from '../layers/layer-canvas';
+import { CROP_TOOL } from '../photo/photo-side';
+import { isStepOn, zoneSpans } from '../read';
 import { answerJob, shownEnd } from './area';
 import { edgeKept } from './area-edge';
-import { onlyScales } from './canvas-map';
-import type { PhotoDocument, Step } from './document';
-import { jobOf, runsModel } from './jobs';
-import { layerCanvas } from './layer-canvas';
-import { CROP_TOOL } from './photo-side';
-import { isStepOn, zoneSpans } from './read';
-import { wholeOf } from './whole';
 
 /*
  * Where the noise of a picture is read from, for an edge to be found again

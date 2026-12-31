@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 
-import { meanOf, REACH } from '../lib/mean-color';
+import { meanOf, REACH } from '../../lib/mean-color';
 import { DrawnLine } from './drawn-line';
 
 /** Pixels across it, each this many CSS px. */

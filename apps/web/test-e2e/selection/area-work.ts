@@ -1,11 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { onScreen, title } from './area-draw';
-import { exported, keepModels, modelsKept, start } from './engine/agent';
-import { reopened } from './engine/kept';
-import { openFromDisk } from './engine/on-disk';
-import { THINGS_SIZE } from './find';
+import { exported, keepModels, modelsKept, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { reopened } from '../engine/models/kept';
+import { keptFinders, standInFoundModels } from '../files/found-models';
 import {
   callTool,
   expect,
@@ -13,9 +10,11 @@ import {
   settle,
   type TestFile,
   ui,
-} from './fixtures';
-import { keptFinders, standInFoundModels } from './found-models';
-import { thingsPhoto } from './things';
+} from '../fixtures';
+import { thingsPhoto } from '../things';
+import type { XY } from './area-draw';
+import { onScreen, title } from './area-draw';
+import { THINGS_SIZE } from './find';
 
 /*
  * What a hand does with a selection (docs/build/items/S-23.md): the group's

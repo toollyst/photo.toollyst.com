@@ -1,4 +1,4 @@
-import { type Affine, multiplyAffine } from '../core/affine';
+import { type Affine, multiplyAffine } from '../core/place/affine';
 import type { Rect } from '../core/types';
 import { FAINT } from '../layers/heal/reach';
 import { healPatch } from './membrane';

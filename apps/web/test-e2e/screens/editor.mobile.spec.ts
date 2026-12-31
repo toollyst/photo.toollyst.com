@@ -1,17 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { largeScene, openAdd, scene, steps, toolIds } from './add-sheet';
-import {
-  boxAt,
-  closeValues,
-  dragOn,
-  onPhoto,
-  openValues,
-  put,
-  takePhotoTool,
-  valuesButton,
-} from './column';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   addText,
   expect,
@@ -25,9 +13,20 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectAllNamed } from './keyboard';
-import { expectFingerHit, expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectAllNamed } from '../keyboard';
+import { expectFingerHit, expectFingerSized } from '../polish';
+import { largeScene, openAdd, scene, steps, toolIds } from './add-sheet';
+import {
+  boxAt,
+  closeValues,
+  dragOn,
+  onPhoto,
+  openValues,
+  put,
+  takePhotoTool,
+  valuesButton,
+} from './column';
 
 /*
  * The editor on a phone (docs/build/items/S-01.md): everything for the hand

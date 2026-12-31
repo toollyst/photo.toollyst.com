@@ -1,4 +1,4 @@
-import { seededRandom } from '../render/random';
+import { seededRandom } from '../../render/random';
 import { type PathWalk, polylineOf, walkLine } from './path-walk';
 import { type Pen, penStroke } from './variable-stroke';
 import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';

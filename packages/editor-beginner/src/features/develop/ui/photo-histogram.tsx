@@ -20,25 +20,28 @@ import { memo, type PointerEvent, useMemo, useRef, useState } from 'react';
 
 import { type Channel, isEmpty, lostIn } from '../../../shared/lib/histogram';
 import { type Notation, saidIn } from '../../../shared/lib/said-color';
-import { useSeen } from '../../../shared/lib/use-seen';
+import { useSeen } from '../../../shared/lib/use/use-seen';
 import {
   type End,
   toggleClipping,
   useClipping,
-} from '../../../shared/model/clipping';
-import { useColorUnder, useReadUnder } from '../../../shared/model/color-under';
+} from '../../../shared/model/stage/clipping';
+import {
+  useColorUnder,
+  useReadUnder,
+} from '../../../shared/model/stage/color-under';
 import {
   countedStep,
   useBlankBottom,
-} from '../../../shared/model/counted-picture';
-import { useCounted } from '../../../shared/model/counting';
+} from '../../../shared/model/stage/counted-picture';
+import { useCounted } from '../../../shared/model/stage/counting';
 import {
   SCOPE_TALL,
   type ScopeView,
   useScopeLook,
-} from '../../../shared/model/scope-look';
-import { useSelectedWithin } from '../../../shared/model/selected-within';
-import { ColorHistogram, inkOf } from '../../../shared/ui/histogram';
+} from '../../../shared/model/stage/scope-look';
+import { useSelectedWithin } from '../../../shared/model/stage/selected-within';
+import { ColorHistogram, inkOf } from '../../../shared/ui/color/histogram';
 import { type DevelopRow, developGroups, specOf, startOf } from '../lib/groups';
 import { setValue } from '../model/change';
 import { useRawWait } from '../model/raw-wait';

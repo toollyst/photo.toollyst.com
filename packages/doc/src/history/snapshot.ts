@@ -1,7 +1,8 @@
-import { stepAssets } from './bake';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import type { Edit } from '../edit';
+import { stepAssets } from '../retouch/bake';
+import { stepZone } from '../zone';
 import { sameData } from './diff';
-import type { PhotoDocument, Step, StepGroup } from './document';
-import type { Edit } from './edit';
 import {
   isGroup,
   isOtherVersion,
@@ -10,7 +11,6 @@ import {
   type SavedDocument,
   savedDocument,
 } from './version';
-import { stepZone } from './zone';
 
 /*
  * Snapshots, as Lightroom's: a named moment of a photo's document (its

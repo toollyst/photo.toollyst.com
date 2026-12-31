@@ -17,10 +17,10 @@ import {
 } from '@photo/ui/components/native-select';
 import { useId } from 'react';
 
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
-import { useUses } from '../../../shared/model/area-work';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
+import { useUses } from '../../../shared/model/tools/area-work';
 import { Swatch } from '../../../shared/ui/glass';
-import { MarginLine } from '../../../shared/ui/margin-line';
+import { MarginLine } from '../../../shared/ui/stage/margin-line';
 import { LayerValues } from './layer-values';
 
 type Change<Value> = {

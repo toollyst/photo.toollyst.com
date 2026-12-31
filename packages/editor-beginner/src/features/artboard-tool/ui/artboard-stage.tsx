@@ -25,9 +25,9 @@ import {
 } from '@photo/engine';
 import { memo } from 'react';
 
-import { boxStyle } from '../../../shared/lib/boxes';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { BoxStage } from '../../../shared/ui/box-stage';
+import { boxStyle } from '../../../shared/lib/stage/boxes';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { BoxStage } from '../../../shared/ui/stage/box-stage';
 import {
   boardsOf,
   dropArtboards,

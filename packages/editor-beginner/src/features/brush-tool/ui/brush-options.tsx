@@ -5,10 +5,10 @@ import { stableStringify } from '@photo/engine';
 import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { PaintColors } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { InsideSwitch } from '../../../shared/ui/inside-switch';
-import { PaintColors } from '../../../shared/ui/paint-colors';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import {

@@ -151,9 +151,13 @@ const statuses: Said[] = sourcesOf(ENGINE).flatMap((file) =>
 const DRAWN_BY = [
   'layers',
   'retouch',
-  ...['area', 'assets', 'canvas', 'client', 'depth', 'mask', 'mask-shapes']
-    .concat(['model-input', 'objects', 'people', 'pipeline', 'retouch'])
-    .concat(['sky', 'sources', 'state'])
+  ...['assets', 'canvas', 'client', 'pipeline', 'sources', 'state']
+    .concat(['mask/area', 'mask/mask', 'mask/mask-shapes', 'strokes/retouch'])
+    .concat(
+      ['depth', 'model-input', 'objects', 'people', 'sky'].map((file) =>
+        join('models', file),
+      ),
+    )
     .map((file) => join('render', `${file}.ts`)),
 ];
 // `Error('…')`, or a constant it says: `MISSING_… = '…'`, `stopped: '…'`.

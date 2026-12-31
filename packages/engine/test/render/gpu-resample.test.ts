@@ -8,7 +8,7 @@ import {
   hullTriangles,
   meshCorners,
   RECORD_FLOATS,
-} from '../../src/render/gpu/mesh';
+} from '../../src/render/gpu/paint/mesh';
 import { halvesOf } from '../../src/render/gpu/resample';
 import {
   cubicWeights,

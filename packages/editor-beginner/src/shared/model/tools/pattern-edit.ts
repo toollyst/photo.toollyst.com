@@ -19,7 +19,7 @@ import { getLayerSpec, layerKindOf, type Rect, vectorArt } from '@photo/engine';
 import { useLayoutEffect } from 'react';
 import { create } from 'zustand';
 
-import { say } from '../lib/say';
+import { say } from '../../lib/say';
 
 /*
  * A pattern changed while it repeats: its own layer, hidden else, is shown

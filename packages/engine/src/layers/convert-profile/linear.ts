@@ -13,7 +13,7 @@ import {
   multiply,
   toLinear,
   toSrgb,
-} from '../../core/color-space';
+} from '../../core/color/color-space';
 
 /*
  * Convert to Profile between RGB spaces made of primaries and a tone

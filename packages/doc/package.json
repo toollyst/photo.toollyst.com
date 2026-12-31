@@ -7,7 +7,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./file-name": "./src/file-name.ts"
+    "./file-name": "./src/files/file-name.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

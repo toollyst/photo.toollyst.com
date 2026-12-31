@@ -11,12 +11,12 @@ import { breather } from './breath';
 import { keptBriefly } from './briefly';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
-import { drawnOver } from './drawn-over';
 import { drawOnClear } from './pipeline';
 import type { SourceAsk, SourceFound } from './protocol';
-import { canvasOf, Retouch } from './retouch';
+import { drawnOver } from './screen/drawn-over';
 import { type PhotoState, STALE, type Work } from './state';
-import { boxesMeet, partsIn, StrokesKept } from './strokes-kept';
+import { canvasOf, Retouch } from './strokes/retouch';
+import { boxesMeet, partsIn, StrokesKept } from './strokes/strokes-kept';
 
 /*
  * Worker only. Where a healing stroke copies from, found as it is painted

@@ -16,8 +16,8 @@ import {
   removeTextStyle,
   savedDocument,
   styleText,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const stepOf = (photo: PhotoDocument, id: string) =>
   photo.steps.find((step) => step.id === id);

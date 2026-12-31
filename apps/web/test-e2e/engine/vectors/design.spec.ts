@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubPaper, test } from '../fixtures';
+import { expect, stubPaper, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -14,7 +14,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Composing on a blank canvas: shapes beyond rectangles, gradients,

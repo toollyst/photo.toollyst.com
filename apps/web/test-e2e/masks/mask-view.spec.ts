@@ -1,7 +1,13 @@
-import { blank, onScreen, type XY } from './area-draw';
-import { addLayer, call, start } from './engine/agent';
-import { openThings, paintedOn, paintedThere, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { blank, onScreen, type XY } from '../selection/area-draw';
+import {
+  openThings,
+  paintedOn,
+  paintedThere,
+  THINGS_SIZE,
+} from '../selection/find';
+import { edgeThere, maskOf, selectArea } from '../selection/selection';
 import {
   addPart,
   areaStage,
@@ -18,7 +24,6 @@ import {
   takeMask,
   way,
 } from './mask';
-import { edgeThere, maskOf, selectArea } from './selection';
 
 /*
  * How the mask that is changed shows (docs/build/items/S-24.md): in a color

@@ -34,17 +34,15 @@ import type { LineSet, TypeRequest } from '../type-worker/protocol';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
 import { askApart } from './ask-apart';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
-import type { DrawnOn } from './drawn';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
-import { findFaces } from './faces';
-import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { LineSetter } from './line-set';
-import { BrushPictures, LiveBrush } from './live-brush';
-import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
+import { Selections } from './mask/selections';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
-import { sameView } from './part-pieces';
+import { findFaces } from './models/faces';
+import type { KnownAnswers, StepAnswer } from './models/kept-answer';
+import { SpotsView } from './models/spots-view';
 import type {
   AreaExtent,
   AreaJob,
@@ -84,10 +82,12 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
-import { Selections } from './selections';
+import type { DrawnOn } from './screen/drawn';
+import { sameView } from './screen/part-pieces';
+import { shortened } from './screen/steps-sent';
 import { Speller } from './speller';
-import { SpotsView } from './spots-view';
-import { shortened } from './steps-sent';
+import { BrushPictures, LiveBrush } from './strokes/live-brush';
+import { LiveBending } from './strokes/live-warp';
 import { type TraceOptions, Tracer } from './tracer';
 import { fileWorkerCount, WorkerPool } from './worker-pool';
 
@@ -1425,7 +1425,7 @@ export const renderEngine = {
       status,
     ),
 
-  /** The line round what is selected, drawn off the window (`render/selections.ts`). */
+  /** The line round what is selected, drawn off the window (`render/mask/selections.ts`). */
   selections,
 
   /**

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, photo, test } from '../fixtures';
+import { callTool, expect, photo, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -9,7 +9,7 @@ import {
   openImage,
   photoOf,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * The pixels the app keeps are written as float TIFFs by file workers of

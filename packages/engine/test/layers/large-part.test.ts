@@ -31,7 +31,7 @@ vi.mock('../../src/filters/grain', async (original) => {
   const own = await original<typeof import('../../src/filters/grain')>();
   return { ...own, grainNoise: vi.fn(own.grainNoise) };
 });
-vi.mock('../../src/render/model-pictures', async (original) => ({
+vi.mock('../../src/render/models/model-pictures', async (original) => ({
   ...(await original<object>()),
   isWhole: () => true,
   wholeOf: async () => cleaned.whole,

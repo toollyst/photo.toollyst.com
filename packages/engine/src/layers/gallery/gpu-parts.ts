@@ -1,19 +1,19 @@
 import type { GallerySettings } from '../../filters/gallery';
 import { cellSeeds } from '../../filters/pixelate';
 import { boxBlurPicture } from '../../render/gpu/blur';
-import { exactBoxBlur, WGSL_EXACT_SUM } from '../../render/gpu/exact-box';
+import { type GatherPass, runGatherPass } from '../../render/gpu/gather';
+import { kuwaharaLevels } from '../../render/gpu/kuwahara';
+import { exactBoxBlur, WGSL_EXACT_SUM } from '../../render/gpu/math/exact-box';
 import {
   f64Names,
   f64Values,
   WGSL_F64,
   WGSL_GRAY601_D,
   wgslDouble,
-} from '../../render/gpu/f64';
-import { type GatherPass, runGatherPass } from '../../render/gpu/gather';
-import { WGSL_HASH } from '../../render/gpu/hash';
-import { kuwaharaLevels } from '../../render/gpu/kuwahara';
+} from '../../render/gpu/math/f64';
+import { WGSL_HASH } from '../../render/gpu/math/hash';
+import { rangeOf } from '../../render/gpu/math/range';
 import { closePicture, type Picture } from '../../render/gpu/picture';
-import { rangeOf } from '../../render/gpu/range';
 import { posterizeTable, smearTable, TAP, textureTable } from './gpu-tables';
 
 /*

@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
-import { nameIn } from '../compare';
-import { fill, sliderOf } from '../develop';
+import { fill, sliderOf } from '../color/develop';
 import { addLayer, call } from '../engine/agent';
 import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
-import { historyOf, openHistory, tabOf } from '../history';
+import { historyOf, openHistory, tabOf } from '../layers/history';
+import { nameIn } from '../photo/compare';
+import { largeScene } from '../screens/add-sheet';
 import { traced } from './traced';
 
 /*

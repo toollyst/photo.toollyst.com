@@ -1,9 +1,9 @@
 import type { InstanceOverride } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { groupSteps } from '../read';
 import { lookKeys } from './graphic-style';
-import { groupSteps } from './read';
 
 /*
  * Illustrator's dynamic symbols: an instance recolors parts of what it

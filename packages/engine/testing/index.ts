@@ -35,7 +35,7 @@ export { writeIcc } from '../src/color/icc-file';
 export { RGB_SPACES, type RgbSpaceId } from '../src/color/profiles';
 export { toWorkingSpace } from '../src/color/working-space';
 /** The curve a `prop.curve` channel's points draw: float64 references (G1). */
-export { curveFunction } from '../src/core/curve';
+export { curveFunction } from '../src/core/color/curve';
 /** Hue's float math and the HSL it shares with Color Balance: float64 references (G1). */
 export {
   chromaAt,
@@ -52,7 +52,7 @@ export {
   type GoldenApart,
   goldenApart,
   goldenOf,
-} from '../src/render/golden';
+} from '../src/render/bench/golden';
 /** Content-aware fill both ways, to hold the GPU's parallel fill to the sequential one's quality. */
 export { inpaint } from '../src/retouch/patch-match';
 export { inpaintParallel } from '../src/retouch/patch-match-parallel';

@@ -7,8 +7,8 @@ import {
   setThreeD,
   takesThreeD,
   thenEdit,
-} from '../src';
-import { add, after, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY } from '../fixtures';
 
 describe('3D', () => {
   it('makes a shape a 3D object and takes it off, one undo each', () => {

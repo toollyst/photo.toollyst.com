@@ -6,7 +6,7 @@ import {
   layerHandleValues,
 } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { type Graded, setGraded } from './on-photo';
 
 /*

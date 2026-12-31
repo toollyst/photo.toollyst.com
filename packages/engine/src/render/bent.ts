@@ -5,7 +5,7 @@ import { cellsAt, goingAlong } from '../warp/unsure';
 import { breath, taken } from './breath';
 import { createCanvas } from './canvas';
 import { filesBeside, readOnFiles } from './files';
-import type { PersonOnBox } from './person';
+import type { PersonOnBox } from './models/person';
 
 /*
  * Worker only. A layer's input read through a displacement field

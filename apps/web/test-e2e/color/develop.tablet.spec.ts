@@ -1,8 +1,8 @@
-import { openValues } from './column';
+import { roomPhoto } from '../engine/develop';
+import { test } from '../fixtures';
+import { openValues } from '../screens/column';
 import { expectEveryValue, GROUPS, open } from './develop';
 import { byFinger } from './develop-finger';
-import { roomPhoto } from './engine/develop';
-import { test } from './fixtures';
 
 /* The develop panel under an upright tablet's photo, two by two. */
 

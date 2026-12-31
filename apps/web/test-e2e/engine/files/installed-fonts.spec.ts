@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   blockFont,
@@ -16,7 +16,7 @@ import {
   photoOf,
   refused,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Fonts installed on the device, as Photoshop's font menu lists them: an

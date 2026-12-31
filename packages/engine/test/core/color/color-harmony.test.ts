@@ -5,8 +5,8 @@ import {
   harmonyColors,
   hueOfWheel,
   wheelOfHue,
-} from '../../src/core/color-harmony';
-import { hsbOf, rgbOfHex } from '../../src/core/color-space';
+} from '../../../src/core/color/color-harmony';
+import { hsbOf, rgbOfHex } from '../../../src/core/color/color-space';
 
 const hueOf = (hex: string) => hsbOf(...rgbOfHex(hex))[0];
 

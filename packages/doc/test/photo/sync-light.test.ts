@@ -11,8 +11,8 @@ import {
   type Step,
   type SyncPart,
   syncSettings,
-} from '../src';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { EMPTY } from '../fixtures';
 
 /*
  * Exposure and white balance between a RAW, which has them on its camera's

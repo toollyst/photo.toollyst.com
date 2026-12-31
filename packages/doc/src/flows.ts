@@ -62,32 +62,32 @@ import {
   type StrokeLocation,
   strokeArea,
   strokeBand,
-} from './area';
-import { cleanEdge, maskedLayer } from './area-out';
+} from './area/area';
+import { cleanEdge, maskedLayer } from './area/area-out';
+import type { PhotoDocument } from './document';
+import { chained, type Edit } from './edit';
+import { guarded } from './flow-reads';
+import type { NoState } from './history/state-picture';
+import { aloneJobs } from './jobs';
+import { foundMaskFor, maskAssets, maskOnLayer } from './mask/mask-found';
+import { hostedMasks } from './mask/mask-host';
+import type { HeldOwn } from './photo/own';
 import {
   type Bake,
   type Baked,
   type BakePlan,
   bakeLayers,
   bakePlan,
-} from './bake';
-import { brushTipRender, saveBrush } from './brushes';
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { guarded } from './flow-reads';
-import { aloneJobs } from './jobs';
-import { foundMaskFor, maskAssets, maskOnLayer } from './mask-found';
-import { hostedMasks } from './mask-host';
-import type { HeldOwn } from './own';
+} from './retouch/bake';
+import { brushTipRender, saveBrush } from './retouch/brushes';
+import { contentAwareFill, type PatchMode, patchArea } from './retouch/retouch';
+import { convertTextToPath, pathFits, textStepProps } from './text/text-path';
 import {
   convertToPath,
   isShapeStep,
   replaceWithPath,
   shapeOutlines,
-} from './paths';
-import { contentAwareFill, type PatchMode, patchArea } from './retouch';
-import type { NoState } from './state-picture';
-import { convertTextToPath, pathFits, textStepProps } from './text-path';
+} from './vector/paths';
 
 /** What the window does for an edit of one photo: the work outside a pure function. */
 /** Pixels of a part of a picture (RGBA bytes): where it is in it, and how large that is. */

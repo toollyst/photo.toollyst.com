@@ -5,7 +5,7 @@ import {
   nineSliceCells,
   nineSliceCuts,
   slicedSource,
-} from '../../src/core/nine-slice';
+} from '../../../src/core/place/nine-slice';
 
 describe('9-slice scaling', () => {
   const drawn = { x: 100, y: 50, width: 200, height: 100 };

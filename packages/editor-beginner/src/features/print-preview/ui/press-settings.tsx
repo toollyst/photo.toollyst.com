@@ -36,7 +36,7 @@ import {
 } from '@photo/ui/components/select';
 import { HelpTip, IconButton } from '@photo/ui-fields';
 import { ChevronRightIcon, FolderOpenIcon, XIcon } from 'lucide-react';
-import { limitOf, usePrint } from '../../../shared/model/print';
+import { limitOf, usePrint } from '../../../shared/model/stage/print';
 import { NamedLine } from '../../../shared/ui/named-line';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { SwitchLine } from '../../../shared/ui/switch-line';

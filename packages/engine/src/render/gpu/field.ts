@@ -1,4 +1,4 @@
-import { fieldBounds, type LiquifyField } from '../liquify';
+import { fieldBounds, type LiquifyField } from '../strokes/liquify';
 import { closePicture, type Picture, pictureOfFloats } from './picture';
 import { type MapPass, remappedByPass } from './remap';
 
@@ -6,7 +6,7 @@ import { type MapPass, remappedByPass } from './remap';
  * Worker only. A picture read through a liquify-like field on the GPU
  * (Liquify's strokes, Puppet Warp's pins): the field, a coarse grid the
  * same at any size (in cells, x in red and y in green), and each pixel
- * reading it between its cells as `render/liquify.ts`'s `fieldReader`
+ * reading it between its cells as `render/strokes/liquify.ts`'s `fieldReader`
  * does, rather than the CPU reading it for every pixel and sending the
  * map up. Edges held, pixels the field doesn't move kept, as
  * `displacePixels`.

@@ -8,7 +8,7 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
 import { made, openWith, pressRow, rowOf } from './layer-list-drags';
 
 /*

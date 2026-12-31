@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, stubEraseModel, test } from '../fixtures';
-import { colorsAt as outputColors } from './agent';
+import { callTool, expect, stubEraseModel, test } from '../../fixtures';
+import { colorsAt as outputColors } from '../agent';
 
 /*
  * Retouching layers (clone stamp, healing brush, content-aware fill, dodge

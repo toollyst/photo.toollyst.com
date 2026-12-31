@@ -11,7 +11,7 @@ import {
   readInfo,
   readTrack,
   trackPlace,
-} from '../src';
+} from '../../src';
 
 const SEOUL = { latitude: 37.5665, longitude: 126.978 };
 const BUSAN = { latitude: 35.1796, longitude: 129.0756 };

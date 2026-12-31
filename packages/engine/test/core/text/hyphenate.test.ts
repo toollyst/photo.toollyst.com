@@ -4,7 +4,7 @@ import {
   HYPHEN_RULES,
   hyphenPoints,
   readHyphenation,
-} from '../../src/core/hyphenate';
+} from '../../../src/core/text/hyphenate';
 
 // The TeXbook's own example: the patterns that break "hyphenation".
 const PATTERNS = `

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { XY } from '../area-draw';
+import type { XY } from '../selection/area-draw';
 
 /** Where the picture changed after each move, in ms since it. */
 export async function follows(page: Page, places: XY[]) {

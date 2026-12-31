@@ -19,16 +19,15 @@ import {
 } from '@photo/editor';
 import { ensureFont, type Size, type WordLine } from '@photo/engine';
 import { create } from 'zustand';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import {
   linesUnder,
   PHOTO_TEXT,
   takenLines,
   useMadeTexts,
-} from '../../../shared/model/photo-text';
-import { lettersHere, startTyping } from '../../../shared/model/typing';
+} from '../../../shared/model/tools/photo-text';
+import { lettersHere, startTyping } from '../../../shared/model/tools/typing';
 
 /*
  * The lines of text in the photo itself: read once the tool is taken, and

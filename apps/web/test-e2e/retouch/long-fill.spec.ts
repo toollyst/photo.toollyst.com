@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene, type Row, steps, toolIds } from './add-sheet';
-import { keepStage, offBy, pill } from './detail';
-import { addLayer, box, call, exported, pasteFile } from './engine/agent';
-import { openFromDisk } from './engine/on-disk';
-import { expect, notBusy, openWithPicker, test, ui } from './fixtures';
+import { addLayer, box, call, exported, pasteFile } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { expect, notBusy, openWithPicker, test, ui } from '../fixtures';
+import { keepStage, offBy, pill } from '../photo/detail';
+import { largeScene, type Row, steps, toolIds } from '../screens/add-sheet';
 
 /*
  * A large fill from around takes many seconds: it says how far it is, and

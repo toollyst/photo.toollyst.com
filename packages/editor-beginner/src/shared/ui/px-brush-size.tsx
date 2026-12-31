@@ -11,7 +11,7 @@ import {
   PX_BRUSH,
   setPxBrush,
   usePxBrush,
-} from '../model/px-brush';
+} from '../model/tools/px-brush';
 import { arrowStep, ValueLine } from './px-slider';
 
 const shortOf = ({ width, height }: Size) => Math.min(width, height);

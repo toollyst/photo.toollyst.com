@@ -1,12 +1,12 @@
 import type { Rect, Size } from '@photo/engine';
-import { meetOf, shownBox } from './area-box';
-import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { isPicture, isThing } from './draws';
-import { layerName } from './layer-name';
-import { type PictureAspect, showsThrough } from './layout';
-import { ownIndex } from './own';
-import { ownEnd } from './own-steps';
+import { type PictureAspect, showsThrough } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import { isPicture, isThing } from '../layers/draws';
+import { layerName } from '../layers/layer-name';
+import { turnedBounds } from '../layers/transform';
+import { maskStepOf } from '../mask/clip';
+import { ownIndex } from '../photo/own';
+import { ownEnd } from '../photo/own-steps';
 import {
   BOARD_TOOL,
   groupChain,
@@ -21,10 +21,10 @@ import {
   stepIndex,
   stepZone,
   zoneSpans,
-} from './read';
-import { isHandStep } from './retouch';
-import { stepLayers } from './step-layers';
-import { turnedBounds } from './transform';
+} from '../read';
+import { isHandStep } from '../retouch/retouch';
+import { stepLayers } from '../step-layers';
+import { meetOf, shownBox } from './area-box';
 
 /*
  * What is done with a selection, and on what: the one place where it is

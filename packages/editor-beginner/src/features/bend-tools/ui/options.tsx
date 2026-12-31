@@ -21,8 +21,8 @@ import { RotateCcwIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { bendable, bentOf } from '../../../shared/model/bent-box';
-import { PINS, THREE_D, WALLS } from '../../../shared/model/three-d';
+import { bendable, bentOf } from '../../../shared/model/tools/bent-box';
+import { PINS, THREE_D, WALLS } from '../../../shared/model/tools/three-d';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { CORNERS, putCorners, putWarp, useWarpGrid, WARP } from '../model/bend';

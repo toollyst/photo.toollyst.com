@@ -6,10 +6,10 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step } from '../document';
+import { BOARD_TOOL, isStepLocked, isStepOn } from '../read';
+import { outlineOf } from '../vector/paths';
 import { INSTANCE_TOOL } from './instance';
-import { outlineOf } from './paths';
-import { BOARD_TOOL, isStepLocked, isStepOn } from './read';
 
 /*
  * Illustrator's Select › Same, and Global Edit (the same shape, any size):

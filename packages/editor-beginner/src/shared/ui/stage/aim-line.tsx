@@ -14,9 +14,13 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import { useRef } from 'react';
 
-import { useFitting } from '../lib/use-fitting';
-import { setRetouchAim, useRetouchAim, useRetouchOn } from '../model/aim';
-import { aimLines, HELD_WORDS } from '../model/aim-words';
+import { useFitting } from '../../lib/use/use-fitting';
+import {
+  setRetouchAim,
+  useRetouchAim,
+  useRetouchOn,
+} from '../../model/stage/aim';
+import { aimLines, HELD_WORDS } from '../../model/stage/aim-words';
 
 /** One thing to aim at, and what it means. */
 function Aim({

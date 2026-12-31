@@ -1,7 +1,7 @@
 import type { Size } from '../core/types';
-import { drawGrid } from '../render/area';
-import { paintStrokes } from '../render/mask-shapes';
-import { colorMask } from '../render/select-color';
+import { drawGrid } from '../render/mask/area';
+import { paintStrokes } from '../render/mask/mask-shapes';
+import { colorMask } from '../render/mask/select-color';
 import {
   type MaskAnswer,
   type Paint,

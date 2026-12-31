@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyHomography } from '../../src/core/placement';
+import { applyHomography } from '../../src/core/place/placement';
 import { kindsWith } from '../../src/layers';
 import type { StepJob } from '../../src/render/protocol';
 import {

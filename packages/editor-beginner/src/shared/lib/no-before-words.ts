@@ -1,6 +1,6 @@
 import type { Translate } from '@photo/editor';
 
-import type { NoBefore } from '../model/before';
+import type { NoBefore } from '../model/stage/before';
 
 /** Why a moment of the photo can't be put on it as it is now. */
 export function noBeforeWords(why: NoBefore, t: Translate): string {

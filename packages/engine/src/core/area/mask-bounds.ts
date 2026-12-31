@@ -1,4 +1,4 @@
-import type { PixelBox } from '../retouch/pixels';
+import type { PixelBox } from '../../retouch/pixels';
 
 /** Each byte / 255, as `floatsOfBytes`. */
 export const BYTE_SHARES = Float32Array.from(

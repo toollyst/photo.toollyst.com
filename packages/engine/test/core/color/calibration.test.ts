@@ -7,9 +7,9 @@ import {
   calibrationMatrix,
   shadowShare,
   shadowsTintOf,
-} from '../../src/core/calibration';
-import { transform } from '../../src/core/color-space';
-import { COLORS, finite } from '../adjust/past-white';
+} from '../../../src/core/color/calibration';
+import { transform } from '../../../src/core/color/color-space';
+import { COLORS, finite } from '../../adjust/past-white';
 
 const PLAIN: Calibration = {
   shadowsTint: 0,

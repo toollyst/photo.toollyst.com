@@ -1,5 +1,5 @@
 import { handedOver } from '../core/handed-over';
-import type { Box } from '../core/spill-plane';
+import type { Box } from '../core/pixels/spill-plane';
 import { lineUp } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
 import { fillEdges } from '../stack/fill-edges';

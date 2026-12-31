@@ -20,7 +20,7 @@ import {
   SCOPE_VIEWS,
   setScopeLook,
   useScopeLook,
-} from '../../../shared/model/scope-look';
+} from '../../../shared/model/stage/scope-look';
 
 const ITEM = 'pointer-coarse:min-h-11';
 

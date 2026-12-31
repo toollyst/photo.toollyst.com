@@ -4,11 +4,10 @@
 // only says where its box goes, and `moveAll` moves it there.
 
 import type { Rect, Size } from '@photo/engine';
-
+import type { PictureAspect } from '../canvas/layout';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
 import { type Thing, thingsOf } from './align';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import type { PictureAspect } from './layout';
 import { groupMove, moveAll, transformBox, unionOf } from './transform';
 
 /** How items are laid out. */

@@ -10,8 +10,8 @@ import {
   piecesToDraw,
   selectArea,
   settleOn,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 2000, height: 1000 };
 

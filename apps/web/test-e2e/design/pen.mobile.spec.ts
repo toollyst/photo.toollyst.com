@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { penByFinger } from './pen-finger';
 
 /* The pen on a phone. */

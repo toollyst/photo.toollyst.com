@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { type RulerSide, rulerStep, rulerTicks } from '../../src/core/ruler';
-import { toPixels, UNITS } from '../../src/core/units';
+import {
+  type RulerSide,
+  rulerStep,
+  rulerTicks,
+} from '../../../src/core/graph/ruler';
+import { toPixels, UNITS } from '../../../src/core/graph/units';
 
 const side = (extra: Partial<RulerSide>): RulerSide => ({
   unit: 'px',

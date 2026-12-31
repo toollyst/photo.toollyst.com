@@ -1,4 +1,4 @@
-import { isDistorted, pictureMap, warpCells } from '../../core/placement';
+import { isDistorted, pictureMap, warpCells } from '../../core/place/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { meshGrid } from '../distort';
 import { BUFFER, TEXTURE } from './flags';
@@ -9,7 +9,7 @@ import {
   hullTriangles,
   meshCorners,
   RECORD_FLOATS,
-} from './mesh';
+} from './paint/mesh';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, newPicture, type Picture } from './picture';
 

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { fieldAt } from '../../src/core/gradient-field';
+import { fieldAt } from '../../../src/core/paint/gradient-field';
 import {
   type NoiseGradient,
   noiseGradientValues,
   noiseRamp,
   noiseStops,
-} from '../../src/core/noise-gradient';
-import { fillOf, paintStops } from '../../src/core/paint-geometry';
-import { noiseGradientOf } from '../../src/layers/noise-gradient';
+} from '../../../src/core/paint/noise-gradient';
+import { fillOf, paintStops } from '../../../src/core/paint/paint-geometry';
+import { noiseGradientOf } from '../../../src/layers/noise-gradient';
 
 const BASE: NoiseGradient = {
   roughness: 50,

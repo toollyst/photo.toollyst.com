@@ -1,7 +1,7 @@
 import { bandShares, colorIn, grayShares, hsbOf } from '@photo/engine';
 
 import type { Rgb } from '../../../shared/lib/mean-color';
-import type { Pull } from '../../../shared/model/color-view';
+import type { Pull } from '../../../shared/model/stage/color-view';
 
 /*
  * Dragging a color of the photo: which of a layer's values that color is

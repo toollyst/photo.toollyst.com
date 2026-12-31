@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { readSwatchFile, writeAse } from '../../src/codecs/swatches';
-import { labOf, rgbOfLab } from '../../src/core/color-space';
+import { labOf, rgbOfLab } from '../../src/core/color/color-space';
 
 /** Bytes written big-endian, as both files are. */
 class Bytes {

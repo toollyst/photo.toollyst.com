@@ -5,7 +5,7 @@ import {
   finishedStep,
   isCalculating,
   smallPicture,
-} from '../../../shared/lib/small-picture';
+} from '../../../shared/lib/stage/small-picture';
 import {
   isPlain,
   type TilePictureDeps,

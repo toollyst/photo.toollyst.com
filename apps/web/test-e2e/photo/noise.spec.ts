@@ -1,7 +1,40 @@
 import type { Page } from '@playwright/test';
-
-import { addByTyping, openAdd } from './add-sheet';
-import { openGroup } from './column';
+import {
+  dragSlider,
+  fill,
+  numberOf,
+  open,
+  panelOf,
+  pickAt,
+  sliderOf,
+  takeDropper,
+  undoOnce,
+} from '../color/develop';
+import { longTasks, watchTasks } from '../color/lut';
+import { call, colorsAt, type Point, photos } from '../engine/agent';
+import { stepsOf, valuesOf } from '../engine/develop';
+import {
+  COPY_TILES,
+  FULL_TILES,
+  noiseModel,
+  noisyPhoto,
+  progressOf,
+  type TileAsked,
+} from '../engine/models/noise';
+import { standInDownloads } from '../files/found-downloads';
+import {
+  callTool,
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  notBusy,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { addByTyping, openAdd } from '../screens/add-sheet';
+import { openGroup } from '../screens/column';
 import {
   add,
   aiNoise,
@@ -14,40 +47,6 @@ import {
   pill,
   shownPart,
 } from './detail';
-import {
-  dragSlider,
-  fill,
-  numberOf,
-  open,
-  panelOf,
-  pickAt,
-  sliderOf,
-  takeDropper,
-  undoOnce,
-} from './develop';
-import { call, colorsAt, type Point, photos } from './engine/agent';
-import { stepsOf, valuesOf } from './engine/develop';
-import {
-  COPY_TILES,
-  FULL_TILES,
-  noiseModel,
-  noisyPhoto,
-  progressOf,
-  type TileAsked,
-} from './engine/noise';
-import {
-  callTool,
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  notBusy,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
-import { standInDownloads } from './found-downloads';
-import { longTasks, watchTasks } from './lut';
 
 /*
  * AI noise reduction in the develop panel (docs/build/items/S-14.md): turned

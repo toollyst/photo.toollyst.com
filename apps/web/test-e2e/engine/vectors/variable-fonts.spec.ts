@@ -1,7 +1,7 @@
 import { variableFontFile } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -12,7 +12,7 @@ import {
   newCanvas,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Variable fonts, as Photoshop's and Illustrator's sliders set them: an

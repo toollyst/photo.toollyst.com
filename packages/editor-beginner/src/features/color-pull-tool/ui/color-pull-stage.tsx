@@ -24,24 +24,24 @@ import {
   placeByKey,
   placeOn,
   useStageFocus,
-} from '../../../shared/lib/stage-places';
+} from '../../../shared/lib/stage/stage-places';
 import {
   colorRead,
   followColor,
   type Read,
   useStepColor,
 } from '../../../shared/lib/step-color';
+import { showColumnForLayer } from '../../../shared/model/column';
+import { ownLayer, selectedLayer } from '../../../shared/model/layer-values';
 import {
   type Band,
   GRAY_TOOL,
   isColorlessProfile,
   MIXER_TOOL,
   useColorView,
-} from '../../../shared/model/color-view';
-import { showColumnForLayer } from '../../../shared/model/column';
-import { triedHeld } from '../../../shared/model/held';
-import { ownLayer, selectedLayer } from '../../../shared/model/layer-values';
-import { useTarget } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/color-view';
+import { useTarget } from '../../../shared/model/stage/looking';
+import { triedHeld } from '../../../shared/model/tools/held';
 import {
   hasColor,
   type Pulled,

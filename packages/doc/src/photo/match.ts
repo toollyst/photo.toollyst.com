@@ -1,7 +1,7 @@
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
-import { photosRead } from './photo-refs';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { photosRead } from '../photo-refs';
 
 /*
  * The photo a Match color layer takes its colors from.

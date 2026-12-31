@@ -14,13 +14,13 @@ import {
   scaleAffine,
   translateAffine,
 } from '@photo/engine';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { followed, followsThing } from '../followed';
+import { placeBox, withMovedMasks } from '../mask/linked-mask';
+import { stepLayers } from '../step-layers';
 import { layerOf, placedOf, reachOf } from './align';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { followed, followsThing } from './followed';
-import { placeBox, withMovedMasks } from './linked-mask';
 import { isHeld } from './locks';
-import { stepLayers } from './step-layers';
 import { tiedWith } from './ties';
 
 /**

@@ -1,10 +1,10 @@
-import type { Placement, Size } from '../core/types';
-import { getLayerSpec } from '../layers';
-import { type BrushArt, threeDArtIds } from '../layers/brushes';
-import { letGoOf } from './cache';
-import { cutToDrawn } from './drawn';
-import type { StepJob } from './protocol';
-import { jobRefs } from './state';
+import type { Placement, Size } from '../../core/types';
+import { getLayerSpec } from '../../layers';
+import { type BrushArt, threeDArtIds } from '../../layers/brushes';
+import { letGoOf } from '../cache';
+import type { StepJob } from '../protocol';
+import { cutToDrawn } from '../screen/drawn';
+import { jobRefs } from '../state';
 
 /*
  * Worker only. A layer that is a picture (text, an image) laid on a 3D

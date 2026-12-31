@@ -17,8 +17,8 @@ import {
   wideLinesOf,
   withLine,
   without,
-} from '../../../shared/model/line-tools';
-import { LineStage } from '../../../shared/ui/line-stage';
+} from '../../../shared/model/tools/line-tools';
+import { LineStage } from '../../../shared/ui/stage/line-stage';
 
 type Props = { photo: Photo; image: ToolStageProps['image'] };
 

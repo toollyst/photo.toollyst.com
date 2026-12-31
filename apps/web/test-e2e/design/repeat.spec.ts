@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 import { rgb, share } from './paint-bucket';
 import { penOn, spot, undo } from './pen';
-import { retouched } from './retouch';
 
 /*
  * What is on a layer drawn again around a circle, in a grid or mirrored,

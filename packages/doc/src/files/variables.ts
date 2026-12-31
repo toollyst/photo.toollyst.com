@@ -7,9 +7,9 @@ import type {
   PhotoDocument,
   Step,
   VariableKind,
-} from './document';
-import { chained, type Edit } from './edit';
-import { editText } from './text-style';
+} from '../document';
+import { chained, type Edit } from '../edit';
+import { editText } from '../text/text-style';
 
 /*
  * Photoshop's variables and data sets (Image › Variables, File › Export ›

@@ -1,16 +1,16 @@
 import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
-import type { Outline, Paper } from '../../src/core/path-ops';
+import type { Outline, Paper } from '../../../src/core/path/path-ops';
 import {
   atOnce,
   buildShapes,
   type RegionWork,
   regionsOnLines,
   shapeRegions,
-} from '../../src/core/shape-regions';
-import type { PathData, PathXY } from '../../src/core/vector-path';
-import { filledArea } from './measure-outline';
+} from '../../../src/core/path/shape-regions';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
+import { filledArea } from '../measure-outline';
 
 const lib = paper as unknown as Paper;
 const area = (path: PathData) => Math.round(filledArea(path, 'nonzero'));

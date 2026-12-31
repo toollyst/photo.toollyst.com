@@ -1,4 +1,4 @@
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 export const between = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 

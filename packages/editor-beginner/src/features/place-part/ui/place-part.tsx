@@ -19,7 +19,7 @@ import {
 import { Link2Icon, Link2OffIcon } from 'lucide-react';
 import { create } from 'zustand';
 
-import { useStill } from '../../../shared/lib/use-still';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarTile } from '../../../shared/ui/glass';
 import { LengthNumber } from '../../../shared/ui/length-number';

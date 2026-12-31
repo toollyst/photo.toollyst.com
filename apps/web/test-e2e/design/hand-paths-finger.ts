@@ -1,6 +1,4 @@
-import { blank } from './area-draw';
-import { hand } from './area-finger';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,10 +8,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { blank } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { paths } from './pen';
 import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
 
 /*
  * The pencil and the path eraser under a finger, for the tablet's and the

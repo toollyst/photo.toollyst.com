@@ -5,7 +5,11 @@ import { isLinearCurve, LINEAR_POINTS } from '@photo/engine';
 import { HelpTip } from '@photo/ui-fields';
 import { useEffect, useState } from 'react';
 
-import { penCurve, setPenCurve, usePenCurve } from '../model/pen-curve';
+import {
+  penCurve,
+  setPenCurve,
+  usePenCurve,
+} from '../../model/tools/pen-curve';
 
 const FLAT = [...LINEAR_POINTS];
 

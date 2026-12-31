@@ -25,8 +25,8 @@ import {
   selectArea,
   settleOn,
   simpleAreaMask,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 const PHOTO = { width: 6000, height: 4000 };
 

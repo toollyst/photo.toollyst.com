@@ -1,7 +1,7 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { TextSearchIcon } from 'lucide-react';
 
-import { TEXT_TOOL } from '../../../shared/model/typing';
+import { TEXT_TOOL } from '../../../shared/model/tools/typing';
 import { beginWords, FIND_WORDS } from '../../../shared/model/words';
 import { WordsOptions } from '../ui/words-options';
 import { WordsStage } from '../ui/words-stage';

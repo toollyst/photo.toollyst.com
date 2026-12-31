@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { exported } from './engine/agent';
+import { exported } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -9,8 +9,9 @@ import {
   LONG_NAME,
   openPhotoCount,
   test,
-} from './fixtures';
-import { hidePhoto, libraryOf } from './library';
+} from '../fixtures';
+import { hidePhoto, libraryOf } from '../home/library';
+import { apart, isAsShown, smallOf } from '../screens/small-pictures';
 import {
   askedToMerge,
   drawShots,
@@ -19,7 +20,6 @@ import {
   mergeOf,
   type Shot,
 } from './merge-shots';
-import { apart, isAsShown, smallOf } from './small-pictures';
 
 /*
  * Several shots merged into a new photo (docs/build/items/S-35.md): what

@@ -10,7 +10,7 @@ import { registerPlatform } from '@photo/editor/platform';
 import { PencilIcon } from 'lucide-react';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { layoutOf } from '../src/shared/lib/use-layout';
+import { layoutOf } from '../src/shared/lib/use/use-layout';
 
 const kept = new Map<string, string>();
 registerPlatform({

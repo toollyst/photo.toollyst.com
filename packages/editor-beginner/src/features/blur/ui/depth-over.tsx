@@ -11,8 +11,8 @@ import {
 import type { Stroke } from '@photo/engine';
 import { useEffect } from 'react';
 
-import { useDepthView } from '../../../shared/model/depth-view';
-import { paint, usePainted } from '../../../shared/model/painted';
+import { useDepthView } from '../../../shared/model/stage/depth-view';
+import { paint, usePainted } from '../../../shared/model/tools/painted';
 
 const NONE: Stroke[] = [];
 

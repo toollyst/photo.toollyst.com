@@ -26,8 +26,8 @@ import {
   snapshotNow,
   snapshotSteps,
   takeSnapshot,
-} from '../src';
-import { add, after, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY } from '../fixtures';
 
 /** A photo developed as Lightroom would: white balance and tone in Adjust, a LUT, a crop, text. */
 function developed(): PhotoDocument {

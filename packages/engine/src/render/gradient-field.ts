@@ -1,5 +1,5 @@
-import { type GradientField, paintField } from '../core/gradient-field';
-import type { GradientStop } from '../core/paint-geometry';
+import { type GradientField, paintField } from '../core/paint/gradient-field';
+import type { GradientStop } from '../core/paint/paint-geometry';
 import { withStops } from '../layers/paint';
 import { createCanvas } from './canvas';
 

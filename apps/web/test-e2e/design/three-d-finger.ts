@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -11,9 +8,11 @@ import {
   stubPaper,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import { penOn } from './pen';
-import { expectFingerSized } from './polish';
 import {
   drawnNow,
   kindTile,

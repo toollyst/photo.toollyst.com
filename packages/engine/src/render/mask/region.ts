@@ -1,5 +1,5 @@
-import type { RegionValues } from '../layers/region';
-import { createCanvas } from './canvas';
+import type { RegionValues } from '../../layers/region';
+import { createCanvas } from '../canvas';
 
 type Source = ImageBitmap | OffscreenCanvas;
 

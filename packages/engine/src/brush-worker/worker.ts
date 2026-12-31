@@ -1,8 +1,8 @@
 import { type Live, LiveMix, type LivePiece, LiveStroke } from '../brush/live';
 import type { Pickup } from '../brush/mixer';
 import type { Box } from '../brush/paint';
-import { giveTip } from '../core/brush-tip';
-import { symmetricStrokes } from '../core/symmetry';
+import { giveTip } from '../core/brush/brush-tip';
+import { symmetricStrokes } from '../core/path/symmetry';
 import type { BrushWorkerMessage, BrushWorkerRequest } from './protocol';
 
 /*

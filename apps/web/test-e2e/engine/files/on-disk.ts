@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, type TestFile, ui } from '../fixtures';
+import { expect, type TestFile, ui } from '../../fixtures';
 
 /*
  * A photo that is a file of the person's, which the browser finds again

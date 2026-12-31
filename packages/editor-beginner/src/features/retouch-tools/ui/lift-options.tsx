@@ -21,13 +21,12 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
-
-import { setFillBy, useFillBy } from '../../../shared/model/area-work';
 import { selectedLayer } from '../../../shared/model/layer-values';
-import { useMoving } from '../../../shared/model/moving';
+import { useMoving } from '../../../shared/model/stage/moving';
+import { setFillBy, useFillBy } from '../../../shared/model/tools/area-work';
 import { BarChip } from '../../../shared/ui/glass';
-import { MarginLine } from '../../../shared/ui/margin-line';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { MarginLine } from '../../../shared/ui/stage/margin-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import {
   detailOf,

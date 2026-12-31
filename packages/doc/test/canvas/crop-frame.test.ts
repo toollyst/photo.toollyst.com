@@ -16,9 +16,9 @@ import {
   settleOn,
   TURN_TOOL,
   turnPhoto,
-} from '../src';
-import { zoneSpans } from '../src/read';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { zoneSpans } from '../../src/read';
+import { EMPTY } from '../fixtures';
 
 /*
  * What a crop keeps when the photo under it is turned, mirrored and

@@ -1,4 +1,4 @@
-import { boxBlur, boxRadii } from '../core/box-blur';
+import { boxBlur, boxRadii } from '../core/pixels/box-blur';
 import {
   exposureWeight,
   FOCUS_STEP,

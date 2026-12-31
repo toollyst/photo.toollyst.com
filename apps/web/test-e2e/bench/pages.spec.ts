@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 import { expect, test } from '../fixtures';
-import { importDrawn, libraryOf } from '../library';
+import { importDrawn, libraryOf } from '../home/library';
 
 /*
  * A hundred photos of 24 MP nobody opened, made into a print of a hundred

@@ -14,11 +14,11 @@ import type {
   Unit,
 } from '@photo/engine';
 
-import type { KeptPicture } from './area-kept';
-import type { CustomShape } from './custom-shapes';
-import type { ScreenScale } from './export-settings';
-import type { LiveBlend } from './live-blend';
-import type { ObjectsOnPath } from './objects-on-path';
+import type { KeptPicture } from './area/area-kept';
+import type { ScreenScale } from './files/export-settings';
+import type { LiveBlend } from './layers/live-blend';
+import type { CustomShape } from './vector/custom-shapes';
+import type { ObjectsOnPath } from './vector/objects-on-path';
 
 /**
  * What of a layer can be locked alone, as Photoshop's locks: where it is

@@ -9,19 +9,25 @@ import type {
   Words,
 } from '@photo/engine';
 
-import { answerJob, maskValues } from './area';
-import { photoIndex } from './area-uses';
-import type { FillBy } from './area-work';
-import type { PhotoDocument, Step } from './document';
-import { isThing } from './draws';
-import type { Edit } from './edit';
-import { settle } from './edit';
-import { insertStep } from './edits';
-import { guarded } from './flow-reads';
-import type { Flow, FlowProblem, PhotoPorts } from './flows';
-import { addLayer } from './layers';
-import { BOARD_TOOL, groupChain, groupSpan, isStepOn, zoneSpans } from './read';
-import { NEW_FILL } from './retouch';
+import { answerJob, maskValues } from '../area/area';
+import { photoIndex } from '../area/area-uses';
+import type { FillBy } from '../area/area-work';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { settle } from '../edit';
+import { insertStep } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, FlowProblem, PhotoPorts } from '../flows';
+import { isThing } from '../layers/draws';
+import { addLayer } from '../layers/layers';
+import {
+  BOARD_TOOL,
+  groupChain,
+  groupSpan,
+  isStepOn,
+  zoneSpans,
+} from '../read';
+import { NEW_FILL } from '../retouch/retouch';
 
 /*
  * The text in a photo written anew: its lines are found and read on the

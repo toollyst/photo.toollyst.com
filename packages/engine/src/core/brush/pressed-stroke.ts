@@ -1,4 +1,4 @@
-import type { PathData, PathPoint, PathXY } from './vector-path';
+import type { PathData, PathPoint, PathXY } from '../path/vector-path';
 
 /*
  * A stroke as thick as a pen pressed at each place, as filled pieces: a

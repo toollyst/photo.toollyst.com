@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { namesFit } from './long-names';
 
 /* Layers' names on a phone: its row, and its sheet of values. */

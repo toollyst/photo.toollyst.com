@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Affine } from '../../src/core/affine';
+import type { Affine } from '../../src/core/place/affine';
 import {
   type EdgeView,
   edgeOf,

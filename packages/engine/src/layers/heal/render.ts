@@ -1,5 +1,10 @@
 import type { Stroke } from '../../core/types';
-import { alphaOf, moved, type Retouch, retouching } from '../../render/retouch';
+import {
+  alphaOf,
+  moved,
+  type Retouch,
+  retouching,
+} from '../../render/strokes/retouch';
 import { healPatch } from '../../retouch/membrane';
 import { clipBox, type PixelBox } from '../../retouch/pixels';
 import type { PlaneEdges } from '../../retouch/plane';

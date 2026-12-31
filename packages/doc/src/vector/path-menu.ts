@@ -1,14 +1,13 @@
 import { combinePaths, type PathData, type Size } from '@photo/engine';
-
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, withoutSteps } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { addGuides } from './guides';
+import { addGuides } from '../canvas/guides';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, withoutSteps } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { turnedBounds } from '../layers/transform';
+import { isStepLocked, isStepOn, PATH_TOOL, SHAPE_TOOL } from '../read';
 import { replaceWithPieces } from './path-ops';
 import { isCombinable, outlineOf, propsOf, shapeOutlines } from './paths';
-import { isStepLocked, isStepOn, PATH_TOOL, SHAPE_TOOL } from './read';
-import { turnedBounds } from './transform';
 
 /*
  * The rest of Illustrator's Object › Path menu, on whole layers: Split

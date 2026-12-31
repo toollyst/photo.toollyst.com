@@ -45,9 +45,8 @@ import {
 import { type KeyboardEvent, useEffect, useState } from 'react';
 
 import { type LookSection, placeOf } from '../../../shared/lib/look-rows';
-import { useLayout } from '../../../shared/lib/use-layout';
-import { useSmallPicture } from '../../../shared/lib/use-small-picture';
-import { lookOver } from '../../../shared/model/looks';
+import { useLayout } from '../../../shared/lib/use/use-layout';
+import { useSmallPicture } from '../../../shared/lib/use/use-small-picture';
 import {
   findAndPress,
   intoOf,
@@ -63,9 +62,10 @@ import {
   stepAt,
   useLutPick,
 } from '../../../shared/model/lut-pick';
+import { lookOver } from '../../../shared/model/stage/looks';
+import { LookGrid, type LookItem } from '../../../shared/ui/color/look-grid';
+import { LutTile } from '../../../shared/ui/color/lut-tile';
 import { LayerRow } from '../../../shared/ui/layer-row';
-import { LookGrid, type LookItem } from '../../../shared/ui/look-grid';
-import { LutTile } from '../../../shared/ui/lut-tile';
 import { PressedAlone } from '../../../shared/ui/pressed-alone';
 import { Stuck } from '../../../shared/ui/stuck';
 import { MOST_RATIO } from '../../../shared/ui/tile-picture';

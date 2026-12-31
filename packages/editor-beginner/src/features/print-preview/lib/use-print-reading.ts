@@ -4,7 +4,11 @@ import { type Photo, usePhotoStore } from '@photo/editor';
 import type { PressReading } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
-import { inkOfPlace, limitOf, readPrint } from '../../../shared/model/print';
+import {
+  inkOfPlace,
+  limitOf,
+  readPrint,
+} from '../../../shared/model/stage/print';
 
 /** What the photo comes to on its paper, kept as it was until it is read again. */
 export function usePrintReading(photo: Photo, limit: number | null) {

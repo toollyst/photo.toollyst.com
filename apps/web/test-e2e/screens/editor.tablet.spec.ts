@@ -1,4 +1,3 @@
-import { boxAt, openValues, put } from './column';
 import {
   expect,
   expectNoCutText,
@@ -10,8 +9,9 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { boxAt, openValues, put } from './column';
 
 /*
  * The editor on a tablet held upright (docs/build/items/S-01.md): the

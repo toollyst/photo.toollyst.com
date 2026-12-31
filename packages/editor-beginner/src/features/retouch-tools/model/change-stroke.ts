@@ -1,6 +1,6 @@
 import { editStroke } from '@photo/editor';
 import type { CloneTransform, Stroke } from '@photo/engine';
-import type { Brushing } from '../../../shared/lib/hand-stroke';
+import type { Brushing } from '../../../shared/lib/stage/hand-stroke';
 import { isStraight } from '../lib/turned';
 import type { PickedStroke } from './marks';
 

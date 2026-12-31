@@ -18,10 +18,14 @@ import {
 import type { Area, Stroke } from '@photo/engine';
 
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
-import { type Bending, told } from '../../../shared/model/bending';
 import { selectedLayer } from '../../../shared/model/layer-values';
-import { byHand, layBend, liftStrokes } from '../../../shared/model/strokes';
+import { atNow } from '../../../shared/model/stage/aim';
+import { type Bending, told } from '../../../shared/model/tools/bending';
+import {
+  byHand,
+  layBend,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 import { LIQUIFY } from './settings';
 
 /*

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect } from './fixtures';
+import { expect } from '../fixtures';
 
 /* Pictures compared as they look, made small: what a screen shows and the file of it. */
 

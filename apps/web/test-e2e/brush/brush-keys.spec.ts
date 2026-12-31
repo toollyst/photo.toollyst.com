@@ -1,6 +1,4 @@
-import { onScreen } from './area-draw';
-import { takeBrush } from './brush';
-import { expect, test, ui, undoSaid } from './fixtures';
+import { expect, test, ui, undoSaid } from '../fixtures';
 import {
   drawn,
   openWall,
@@ -9,7 +7,9 @@ import {
   setLine,
   takeRetouch,
   WALL,
-} from './retouch';
+} from '../retouch/retouch';
+import { onScreen } from '../selection/area-draw';
+import { takeBrush } from './brush';
 
 /* What every brush does without leaving the photo (docs/build/items/S-74.md). */
 

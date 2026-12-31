@@ -11,7 +11,7 @@ import {
   isCanvasBlend,
   notOnCanvas,
   type Rgb,
-} from '../../src/core/blend-modes';
+} from '../../../src/core/color/blend-modes';
 
 /*
  * The blend modes on floats past 0–1 (RT-121; the user's decision,

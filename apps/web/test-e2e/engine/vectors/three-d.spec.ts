@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -14,7 +14,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's 3D and Materials, as an agent sets it (set_values with the

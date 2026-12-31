@@ -2,20 +2,20 @@ import {
   BLEND_IF_CHANNELS,
   type BlendIf,
   isFullRange,
-} from '../../core/blend-if';
+} from '../../core/color/blend-if';
 import { type PixelPass, runPixelPass } from './pass';
 import type { Picture } from './picture';
 
 /*
  * Worker only. Photoshop's Blend If on the GPU (`render/blend.ts`'s
- * `withBlendIf`, `core/blend-if.ts`'s `blendIfWeight`): how much a layer
+ * `withBlendIf`, `core/color/blend-if.ts`'s `blendIfWeight`): how much a layer
  * shows by its own pixels and the ones under it, worked out at each pixel
  * unrounded and folded into its mask. Ranges are in levels (0–255), as
  * the layer keeps them. Past 0–255 (RT-122): a white end with both
  * points at 255 is open above (a value past white counts as inside it), a
  * black end with both points at 0 open below (a value under 0 counts as
  * inside it); an end with a point moved in keeps its limit, a fade to the
- * far end running on past it, as `core/blend-if.ts`'s `rangeWeight` has
+ * far end running on past it, as `core/color/blend-if.ts`'s `rangeWeight` has
  * it.
  */
 

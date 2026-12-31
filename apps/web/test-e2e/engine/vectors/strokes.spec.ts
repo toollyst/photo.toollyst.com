@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubPaper, test } from '../fixtures';
+import { expect, stubPaper, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -15,7 +15,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's strokes and Object › Path, as an agent does them: a line's

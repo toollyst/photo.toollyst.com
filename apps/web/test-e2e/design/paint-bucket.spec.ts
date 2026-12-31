@@ -7,9 +7,9 @@ import {
   exported,
   setValues,
   start,
-} from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+} from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
 import {
   BARE,
   BL,

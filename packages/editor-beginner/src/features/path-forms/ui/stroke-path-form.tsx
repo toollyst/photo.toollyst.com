@@ -5,8 +5,8 @@ import { Switch } from '@photo/ui/components/switch';
 import { useId } from 'react';
 
 import { featureForm } from '../../../shared/lib/feature-forms';
-import { usePaint } from '../../../shared/model/paint';
-import { PaintColors } from '../../../shared/ui/paint-colors';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { PaintColors } from '../../../shared/ui/color/paint-colors';
 import { ValueLine } from '../../../shared/ui/px-slider';
 
 type StrokePathPick = {

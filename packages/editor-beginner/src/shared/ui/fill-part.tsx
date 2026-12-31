@@ -14,10 +14,10 @@ import { type CSSProperties, useId } from 'react';
 
 import { FILLS, fillIn, paintOf } from '../lib/fills';
 import { pressTool } from '../lib/photo-layers';
-import { useSteady } from '../lib/use-steady';
+import { useSteady } from '../lib/use/use-steady';
 import { selectedLayer } from '../model/layer-values';
+import { GradientBar } from './color/gradient-bar';
 import { BarTile, Swatch } from './glass';
-import { GradientBar } from './gradient-bar';
 import { PATTERN_KEYS, PatternPicker } from './pattern-picker';
 import { ValueLine } from './px-slider';
 

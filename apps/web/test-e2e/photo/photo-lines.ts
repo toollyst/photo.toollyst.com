@@ -1,13 +1,13 @@
 import { KOREAN_LETTERS, keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { keepModels, start } from './engine/agent';
+import { keepModels, start } from '../engine/agent';
 import {
   openWithPicker,
   pixelPng,
   settle,
   standInOutlineFont,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * A photo of a wall with lines of text on it (docs/build/items/A-12.md),

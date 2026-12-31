@@ -4,8 +4,8 @@ import { cn } from '@photo/editor';
 import type { Brush } from '@photo/engine';
 import { useEffect, useRef } from 'react';
 
-import { useBox } from '../../../shared/lib/use-box';
-import { useSeen } from '../../../shared/lib/use-seen';
+import { useBox } from '../../../shared/lib/use/use-box';
+import { useSeen } from '../../../shared/lib/use/use-seen';
 import { useBrushPicture } from '../lib/brush-picture';
 
 /** Two pixels a CSS px: as sharp as any screen needs of a stroke so small. */

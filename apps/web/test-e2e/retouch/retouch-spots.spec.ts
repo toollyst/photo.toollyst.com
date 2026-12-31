@@ -1,4 +1,4 @@
-import { expect, test, ui } from './fixtures';
+import { expect, test, ui } from '../fixtures';
 import {
   drawn,
   openPixels,

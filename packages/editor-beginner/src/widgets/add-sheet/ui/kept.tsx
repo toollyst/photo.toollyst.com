@@ -30,7 +30,7 @@ import {
   useState,
 } from 'react';
 
-import { useSeen } from '../../../shared/lib/use-seen';
+import { useSeen } from '../../../shared/lib/use/use-seen';
 import {
   removeItem,
   renameItem,

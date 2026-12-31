@@ -27,8 +27,8 @@ import {
   untieLayers,
   withinLocks,
   withLinked,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME: Size = { width: 1200, height: 800 };
 const at = (x: number, y = 0.1): Placement => ({

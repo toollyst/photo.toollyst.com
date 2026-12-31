@@ -6,11 +6,10 @@ import {
   sameData,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import { isStepOn } from '../read';
 import { canvasChange, movingSteps } from './canvas-change';
 import { canvasMap } from './canvas-map';
-import type { PhotoDocument, Step } from './document';
-import { isStepOn } from './read';
 import { isPlaced } from './reframe';
 import { turnOf } from './turn';
 

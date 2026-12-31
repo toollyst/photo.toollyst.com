@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { type Drawn, libraryOf } from './library';
+import { type Drawn, libraryOf } from '../home/library';
 
 /*
  * What the specs of putting edits, or an action, on many photos share.

@@ -10,13 +10,13 @@ import {
 import { Button } from '@photo/ui/components/button';
 import { HelpTip } from '@photo/ui-fields';
 import { SlidersHorizontalIcon, Undo2Icon } from 'lucide-react';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useFillBy } from '../../../shared/model/area-work';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { openOptions } from '../../../shared/model/column';
-import { RetouchAimLine } from '../../../shared/ui/aim-line';
+import { useFillBy } from '../../../shared/model/tools/area-work';
 import { BarTile } from '../../../shared/ui/glass';
 import { InsideSwitch } from '../../../shared/ui/inside-switch';
 import { BrushSizeRow } from '../../../shared/ui/px-brush-size';
+import { RetouchAimLine } from '../../../shared/ui/stage/aim-line';
 import { isSourceOut } from '../lib/marks';
 import { usePickedStroke } from '../model/marks';
 import { eraseItInstead, LARGE } from '../model/paint';

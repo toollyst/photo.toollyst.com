@@ -42,10 +42,13 @@ import {
   recentItems,
 } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
-import { isOnArea } from '../../../shared/model/area-work';
-import { useBeginner } from '../../../shared/model/beginner';
 import { useLibraryEntries } from '../../../shared/model/library';
-import { readOwnShapes, useOwnShapes } from '../../../shared/model/own-shapes';
+import { useBeginner } from '../../../shared/model/stage/beginner';
+import { isOnArea } from '../../../shared/model/tools/area-work';
+import {
+  readOwnShapes,
+  useOwnShapes,
+} from '../../../shared/model/tools/own-shapes';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { GroupRow } from './group-row';
 import { LibraryFoot } from './kept';

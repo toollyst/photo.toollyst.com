@@ -12,11 +12,11 @@ import { applyHomography, clamp, type Size, squareToQuad } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { useRef, useState } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useFinger } from '../../../shared/lib/use/use-finger';
 import { ARROWS } from '../../../shared/ui/key-cross';
-import { LineLoupe, type LoupeAt } from '../../../shared/ui/loupe';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { LineLoupe, type LoupeAt } from '../../../shared/ui/stage/loupe';
 import { edgesOf } from '../model/plane';
 
 const CORNERS = [

@@ -4,7 +4,7 @@ import type { Step } from '@photo/doc';
 import { useT } from '@photo/editor';
 import { layerVariants } from '@photo/engine-tools';
 
-import { METHOD_GROUPS, methodOf } from '../../../shared/model/blur';
+import { METHOD_GROUPS, methodOf } from '../../../shared/model/stage/blur';
 import { BarChip } from '../../../shared/ui/glass';
 import { pickMethod } from '../model/methods';
 

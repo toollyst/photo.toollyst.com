@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { blank, type XY } from './area-draw';
-import { addLayer, call, photoOf } from './engine/agent';
-import { openThings, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, photoOf } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { blank, type XY } from '../selection/area-draw';
+import { openThings, THINGS_SIZE } from '../selection/find';
+import { selectArea } from '../selection/selection';
 import {
   addPart,
   agentOnMask,
@@ -18,7 +18,6 @@ import {
   takeMask,
   undos,
 } from './mask';
-import { selectArea } from './selection';
 
 /*
  * A layer's mask made by an agent and by a hand (docs/build/items/S-24.md):

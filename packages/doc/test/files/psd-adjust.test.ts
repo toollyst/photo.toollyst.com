@@ -7,8 +7,8 @@ import {
   adjustmentFromPsd,
   adjustmentToPsd,
   levelsCurve,
-} from '../src/psd-adjust';
-import { psdLutBytes } from '../src/psd-import';
+} from '../../src/files/psd-adjust';
+import { psdLutBytes } from '../../src/files/psd-import';
 
 /*
  * Photoshop's adjustment layers (as ag-psd reads them) as the adjustment

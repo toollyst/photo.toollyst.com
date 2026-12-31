@@ -4,7 +4,7 @@ import {
   standInRuntime,
 } from '@photo/engine/testing';
 
-import { expect, makePng, photo, stubFaceModel, test } from '../fixtures';
+import { expect, makePng, photo, stubFaceModel, test } from '../../fixtures';
 import {
   call,
   colorsAt,
@@ -14,7 +14,7 @@ import {
   photoOf,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Faces (docs/local-models.md): the face model on the device finds the

@@ -10,15 +10,15 @@ import {
   pathfinder,
   simplifyPath,
   smoothPath,
-} from '../../src/core/path-ops';
+} from '../../../src/core/path/path-ops';
 import {
   type StrokeGeometry,
   strokeLoops,
-} from '../../src/core/stroke-outline';
-import type { PathData, PathXY } from '../../src/core/vector-path';
-import { shapePath } from '../../src/layers/shape/to-path';
-import { layerStrokeOutline } from '../../src/vector/outline-stroke';
-import { flatten } from './flatten';
+} from '../../../src/core/path/stroke-outline';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
+import { shapePath } from '../../../src/layers/shape/to-path';
+import { layerStrokeOutline } from '../../../src/vector/outline-stroke';
+import { flatten } from '../flatten';
 
 const lib = paper as unknown as Paper;
 

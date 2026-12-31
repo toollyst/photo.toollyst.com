@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { SpotsView } from '../../src/render/spots-view';
-import type { SpotsRequest } from '../../src/spots-worker/protocol';
+import { SpotsView } from '../../../src/render/models/spots-view';
+import type { SpotsRequest } from '../../../src/spots-worker/protocol';
 
 /* The view of a photo's spots: one worked out at a time, the last asked for next. */
 

@@ -1,9 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { photoBox } from './area-draw';
-import { hand } from './area-finger';
-import { openFace } from './blemished';
-import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -12,8 +7,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { closeValues } from '../screens/column';
+import { photoBox } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
+import { openFace } from './blemished';
 
 /*
  * The blemish tool under a finger, for the tablet's and the phone's tests

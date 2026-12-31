@@ -1,12 +1,11 @@
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { nextLayerName } from '../layers/layers';
+import { maskStepOf } from '../mask/clip';
+import { BOARD_TOOL, zoneSpans } from '../read';
+import { type Baked, bitmapStep } from '../retouch/bake';
 import { type AreaMask, maskValues } from './area';
-import { type Baked, bitmapStep } from './bake';
-import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { nextLayerName } from './layers';
-import { BOARD_TOOL, zoneSpans } from './read';
 
 /*
  * Where a refined selection goes (Select and Mask's Output To): the mask of

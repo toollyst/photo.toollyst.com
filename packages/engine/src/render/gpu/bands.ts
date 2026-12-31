@@ -1,4 +1,4 @@
-import type { Plane, SpillPool } from '../../core/spill-plane';
+import type { Plane, SpillPool } from '../../core/pixels/spill-plane';
 import { type RowSpan, rowsAround, sameRows } from '../../stack/band-rows';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 import { closePicture, newPicture, type Picture } from './picture';

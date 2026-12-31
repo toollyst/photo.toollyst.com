@@ -1,5 +1,13 @@
-import { expect, stubPaper, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, near, newCanvas, start } from './agent';
+import { expect, stubPaper, test } from '../../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  start,
+} from '../agent';
 
 /*
  * Photoshop's Magnetic Lasso as an agent uses it: points clicked loosely

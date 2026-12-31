@@ -1,4 +1,4 @@
-import type { Tile } from '../../core/tiles';
+import type { Tile } from '../../core/pixels/tiles';
 import type { PixelBox } from '../../retouch/pixels';
 
 /*

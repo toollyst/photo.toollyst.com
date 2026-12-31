@@ -3,7 +3,7 @@ import { layerFrame, type Photo, usePhotoStore } from '@photo/editor';
 import { nearestOnPath, type PathData, type Size } from '@photo/engine';
 import { useMemo } from 'react';
 
-import type { XY } from '../lib/drag-on-stage';
+import type { XY } from '../../lib/stage/drag-on-stage';
 
 /** The layer whose points can be edited, a path, a shape or a live paint, and its line in pixels of the photo. */
 export type Line = { stepId: string; path: PathData; frame: Size };

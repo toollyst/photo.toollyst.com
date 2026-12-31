@@ -1,10 +1,9 @@
 import type { ColorStop } from '@photo/engine';
-
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
 import { appearanceOf, editAppearance } from './appearance';
 import { colorsOf, mapColors } from './colors';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
 import { propsOf } from './paths';
 
 /*

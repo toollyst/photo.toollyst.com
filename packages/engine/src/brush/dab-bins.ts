@@ -3,7 +3,7 @@ import { dabReach } from './paint';
 
 /*
  * A stroke's dabs sorted into square tiles of the box they cover, for a
- * GPU pass that stamps them (`render/gpu/dabs.ts`): each pixel reads its
+ * GPU pass that stamps them (`render/gpu/paint/dabs.ts`): each pixel reads its
  * tile's list and lays those dabs in order, as `paintedStroke` lays each
  * dab over the pixels from `dabReach` round it. Pure.
  */

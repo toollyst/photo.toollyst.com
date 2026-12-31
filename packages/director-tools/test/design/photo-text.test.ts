@@ -1,8 +1,8 @@
 import type { WordLine } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const PHOTO = 'beach.jpg';
 

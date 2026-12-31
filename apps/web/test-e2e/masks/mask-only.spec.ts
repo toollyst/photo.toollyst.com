@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { blank, onScreen, type XY } from './area-draw';
-import { apart, type Box, keepPicture, pixelsOf } from './area-work';
-import { addLayer, call, colorsAt, setValues, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, colorsAt, setValues, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { blank, onScreen, type XY } from '../selection/area-draw';
+import { apart, type Box, keepPicture, pixelsOf } from '../selection/area-work';
 import {
   addPart,
   maskInHand,

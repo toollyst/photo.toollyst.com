@@ -1,4 +1,4 @@
-import { type Rgb, rgbOfHex } from './color-space';
+import { type Rgb, rgbOfHex } from '../color/color-space';
 
 /*
  * Illustrator's symbol sets: copies of one artwork (a symbol), each its own

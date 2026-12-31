@@ -1,9 +1,9 @@
 import { getLayerSpec, layerKindOf, type Rect } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { BOARD_TOOL, groupSpan, ownStepOf } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { BOARD_TOOL, groupSpan, ownStepOf } from '../read';
 
 /*
  * Matting (Photoshop's Layer › Matting) works on what is on a layer, where

@@ -20,8 +20,8 @@ import {
   reframeArea,
   selectArea,
   transformSelection,
-} from '../src';
-import { after as apply, EMPTY } from './fixtures';
+} from '../../src';
+import { after as apply, EMPTY } from '../fixtures';
 
 const FRAME = { width: 6000, height: 4000 };
 const RECT = {

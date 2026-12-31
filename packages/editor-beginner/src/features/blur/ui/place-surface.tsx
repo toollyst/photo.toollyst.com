@@ -7,7 +7,7 @@ import {
   type Place,
   placeByKey,
   useStageFocus,
-} from '../../../shared/lib/stage-places';
+} from '../../../shared/lib/stage/stage-places';
 
 /**
  * The photo under a tool that takes places on it: a press anywhere, or by

@@ -1,21 +1,15 @@
-import { hashString, stableStringify } from '../core/hash';
-import type { Rect, Size } from '../core/types';
-import type { RenderContext } from '../layers/define';
-import type { PixelBox } from '../retouch/pixels';
-import type { Answering } from './answering';
-import { breath, breather } from './breath';
-import { pin, reading, retire, scheduleSweep, unpin } from './cache';
-import { createCanvas, scaledCopy } from './canvas';
-import { scaledSize } from './copy-sizes';
-import { deskOf, pixelsOf } from './desk';
-import { asRun, type LookAsk } from './look';
-import { type Pace, paceAfter, paceBefore } from './part-pace';
-import { middleOf, piecesRound, sameView } from './part-pieces';
-import { boxesUnder, boxOn, partReaches, showsInPixels } from './part-rules';
-import { chainsOf, computeStep, pixelsAt, SOURCE } from './pipeline';
-import { previewScale } from './previews';
-import type { PartPicture, StepJob } from './protocol';
-import { sourceOf } from './sources';
+import { hashString, stableStringify } from '../../core/hash';
+import type { Rect, Size } from '../../core/types';
+import type { RenderContext } from '../../layers/define';
+import type { PixelBox } from '../../retouch/pixels';
+import { breath, breather } from '../breath';
+import { pin, reading, retire, scheduleSweep, unpin } from '../cache';
+import { createCanvas, scaledCopy } from '../canvas';
+import type { Answering } from '../models/answering';
+import { deskOf, pixelsOf } from '../models/desk';
+import { chainsOf, computeStep, pixelsAt, SOURCE } from '../pipeline';
+import type { PartPicture, StepJob } from '../protocol';
+import { sourceOf } from '../sources';
 import {
   NO_SETTINGS,
   type PhotoState,
@@ -25,7 +19,13 @@ import {
   type Telling,
   tick,
   type Work,
-} from './state';
+} from '../state';
+import { scaledSize } from './copy-sizes';
+import { asRun, type LookAsk } from './look';
+import { type Pace, paceAfter, paceBefore } from './part-pace';
+import { middleOf, piecesRound, sameView } from './part-pieces';
+import { boxesUnder, boxOn, partReaches, showsInPixels } from './part-rules';
+import { previewScale } from './previews';
 
 /*
  * Worker only. What is on the screen at 100 % and over, in the photo's own

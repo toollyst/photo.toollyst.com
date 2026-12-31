@@ -8,8 +8,8 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import type { TestFile } from '../fixtures';
-import { start } from './agent';
+import type { TestFile } from '../../fixtures';
+import { start } from '../agent';
 import { rgbPng } from './noise';
 
 /*

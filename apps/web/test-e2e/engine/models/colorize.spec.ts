@@ -1,4 +1,4 @@
-import { expect, stubColorizeModel, test } from '../fixtures';
+import { expect, stubColorizeModel, test } from '../../fixtures';
 import {
   addLayer,
   colorsAt,
@@ -7,7 +7,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's Colorize (docs/local-models.md): the colorize model on the

@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { steps } from './add-sheet';
-import { onScreen, type XY } from './area-draw';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   expect,
   notBusy,
@@ -10,7 +7,9 @@ import {
   pixelPng,
   settle,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { steps } from '../screens/add-sheet';
+import { onScreen, type XY } from '../selection/area-draw';
 
 /*
  * A hand that mends the photo (docs/build/items/S-30.md): the photo it

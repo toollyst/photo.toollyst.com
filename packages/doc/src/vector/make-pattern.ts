@@ -9,10 +9,10 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, settle, toolStep } from './edit';
-import { duplicate, groupIntoBoard } from './edits';
-import { BOARD_TOOL, groupSteps, isStepLocked, zoneSpans } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, settle, toolStep } from '../edit';
+import { duplicate, groupIntoBoard } from '../edits';
+import { BOARD_TOOL, groupSteps, isStepLocked, zoneSpans } from '../read';
 
 /*
  * Illustrator's Object › Pattern › Make: the chosen artwork copied into a

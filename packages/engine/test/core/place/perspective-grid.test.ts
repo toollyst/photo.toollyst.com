@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { cornersMap, envelopeMap, meshCorners } from '../../src/core/envelope';
+import {
+  cornersMap,
+  envelopeMap,
+  meshCorners,
+} from '../../../src/core/place/envelope';
 import {
   gridByCorner,
   gridWithCell,
@@ -13,8 +17,8 @@ import {
   rectOnPlane,
   WALL_CORNERS,
   wallCorners,
-} from '../../src/core/perspective-grid';
-import { identityWarp } from '../../src/core/placement';
+} from '../../../src/core/place/perspective-grid';
+import { identityWarp } from '../../../src/core/place/placement';
 
 const SIZE = { width: 1000, height: 800 };
 

@@ -6,10 +6,10 @@ import {
   knife,
   type Outline,
   type Paper,
-} from '../../src/core/path-ops';
-import type { PathData, PathXY } from '../../src/core/vector-path';
-import { shapePath } from '../../src/layers/shape/to-path';
-import { flatten } from './flatten';
+} from '../../../src/core/path/path-ops';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
+import { shapePath } from '../../../src/layers/shape/to-path';
+import { flatten } from '../flatten';
 
 const lib = paper as unknown as Paper;
 

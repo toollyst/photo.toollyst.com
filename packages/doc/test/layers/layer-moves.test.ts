@@ -16,8 +16,8 @@ import {
   onlyThingOn,
   type PhotoDocument,
   setOnlyBelow,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** The tree said in words: a layer's name, then what is in it, the highest first. */
 const said = (photo: PhotoDocument) => {

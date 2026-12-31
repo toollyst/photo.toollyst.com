@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -9,7 +9,7 @@ import {
   newCanvas,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * A layer's strokes have no count (RT-139, the user, 2026-10-25): the

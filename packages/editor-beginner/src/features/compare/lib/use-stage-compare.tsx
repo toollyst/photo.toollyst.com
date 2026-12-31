@@ -4,9 +4,9 @@ import { Spinner } from '@photo/ui/components/spinner';
 import { useEffect } from 'react';
 
 import { noBeforeWords } from '../../../shared/lib/no-before-words';
-import { useBefore } from '../../../shared/model/before';
-import { endCompare, useComparing } from '../../../shared/model/compare';
-import { momentWords } from '../../../shared/model/moments';
+import { useBefore } from '../../../shared/model/stage/before';
+import { endCompare, useComparing } from '../../../shared/model/stage/compare';
+import { momentWords } from '../../../shared/model/stage/moments';
 
 /** What the photo is compared with on its stage, while it is. */
 export function useStageCompare(photo: Photo, size: Size): StageCompare | null {

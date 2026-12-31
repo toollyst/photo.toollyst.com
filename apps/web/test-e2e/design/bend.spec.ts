@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { addLayer, box, call, openImage } from './engine/agent';
-import { expect, pixelPng, settle, test, ui } from './fixtures';
-import { undos } from './mask';
-import { BANDS, openBands } from './reshape';
-import { retouched, setLine } from './retouch';
+import { addLayer, box, call, openImage } from '../engine/agent';
+import { expect, pixelPng, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { BANDS, openBands } from '../retouch/reshape';
+import { retouched, setLine } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 
 /*
  * A picture laid on the photo bent by hand (docs/build/items/S-31.md): the

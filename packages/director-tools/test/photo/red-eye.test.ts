@@ -1,8 +1,8 @@
 import { eyesOf } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 describe('red_eye', () => {
   test('fixes the eyes pointed at on one layer, and says which had none', async () => {

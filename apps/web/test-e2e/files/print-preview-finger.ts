@@ -4,8 +4,8 @@ import {
   expectNoHorizontalOverflow,
   test,
   wrappedLabels,
-} from './fixtures';
-import { openPixels } from './retouch';
+} from '../fixtures';
+import { openPixels } from '../retouch/retouch';
 
 /* The print preview under a finger (docs/build/items/S-83.md). */
 

@@ -6,7 +6,7 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
+import { callTool, expect, test } from '../../fixtures';
 import {
   call,
   decode,
@@ -15,7 +15,7 @@ import {
   openImage,
   standInAvifEncoder,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Each format an export makes, opened again: its size, its colors in the

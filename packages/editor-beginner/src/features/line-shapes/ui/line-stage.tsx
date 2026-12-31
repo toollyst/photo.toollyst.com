@@ -8,20 +8,22 @@ import {
   useT,
 } from '@photo/editor';
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { pathD } from '../../../shared/lib/path-svg';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import {
   dragOnStage,
   pictureUnder,
   type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { pathD } from '../../../shared/lib/path-svg';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { type Ink, leaveInk } from '../../../shared/model/ink';
-import { usePaint } from '../../../shared/model/paint';
-import { inked, usePathLook } from '../../../shared/model/path-look';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { type Ink, leaveInk } from '../../../shared/model/tools/ink';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { inked, usePathLook } from '../../../shared/model/tools/path-look';
 import { InkOver } from '../../../shared/ui/ink';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { endsOf, shapeOf } from '../model/ways';
 
 /** Shorter than this on the screen, a drag drew nothing. */

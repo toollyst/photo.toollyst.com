@@ -11,8 +11,8 @@ import {
   styleText,
   textStyleFrom,
   textStyleHere,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

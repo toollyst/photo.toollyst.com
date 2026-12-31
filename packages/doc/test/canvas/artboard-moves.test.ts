@@ -22,7 +22,7 @@ import {
   showLayers,
   sizeArtboards,
   withArtScaled,
-} from '../src';
+} from '../../src';
 
 const FRAME = { width: 1000, height: 400 };
 const BOARDS = [

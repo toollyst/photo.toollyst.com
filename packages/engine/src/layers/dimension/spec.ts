@@ -3,8 +3,8 @@ import {
   DIMENSION_KINDS,
   DIMENSION_UNITS,
   type DimensionUnit,
-} from '../../core/dimension';
-import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
+} from '../../core/graph/dimension';
+import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { TEXT_FONTS } from '../text/spec';

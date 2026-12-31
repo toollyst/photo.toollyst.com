@@ -2,15 +2,13 @@ import type { Rect } from '@photo/engine';
 import { getLayerSpec, layerKindOf, movesPicture } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { maskOnOf } from './area-uses';
-import { type Unit, unitBelow, unitLevel, unitOf, unitSteps } from './bake';
-import { clippedBy, clipTo, releaseClip } from './clip';
-import type { PhotoDocument, Step, StepGroup } from './document';
-import { isThing } from './draws';
-import { type Edit, toolStep } from './edit';
-import { layerName } from './layer-name';
-import { maskNow } from './mask-parts';
-import { ownEnd } from './own-steps';
+import { maskOnOf } from '../area/area-uses';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { isThing } from '../layers/draws';
+import { layerName } from '../layers/layer-name';
+import { isThingStep } from '../layers/thing-step';
+import { ownEnd } from '../photo/own-steps';
 import {
   BOARD_TOOL,
   boardOf,
@@ -22,9 +20,17 @@ import {
   parentOf,
   stepIndex,
   stepOf,
-} from './read';
-import { isRetouchStep } from './retouch';
-import { isThingStep } from './thing-step';
+} from '../read';
+import {
+  type Unit,
+  unitBelow,
+  unitLevel,
+  unitOf,
+  unitSteps,
+} from '../retouch/bake';
+import { isRetouchStep } from '../retouch/retouch';
+import { clippedBy, clipTo, releaseClip } from './clip';
+import { maskNow } from './mask-parts';
 
 /*
  * A layer for the one under it only. A correction is put, with its mask, on

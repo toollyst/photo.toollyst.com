@@ -3,11 +3,11 @@ import type {
   ModelPortRequest,
   OpenedModel,
   TensorData,
-} from '../model-worker/protocol';
-import type { PeopleFound } from '../selection/people';
-import { GivenPorts } from './given-ports';
-import { forgetElsewhere, holdElsewhere } from './memory-budget';
-import type { WorkerMessage } from './protocol';
+} from '../../model-worker/protocol';
+import type { PeopleFound } from '../../selection/people';
+import { GivenPorts } from '../given-ports';
+import { forgetElsewhere, holdElsewhere } from '../memory-budget';
+import type { WorkerMessage } from '../protocol';
 
 /*
  * Worker only. The render worker's layers run models in the model worker,

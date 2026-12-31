@@ -1,9 +1,9 @@
-import { onScreen, type XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
 import { test, ui } from '../fixtures';
-import { at100 } from '../refined';
-import { bentDrawn, takeReshape } from '../reshape';
-import { setLine } from '../retouch';
+import { at100 } from '../masks/refined';
+import { bentDrawn, takeReshape } from '../retouch/reshape';
+import { setLine } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 import { idle, measured, open24, SIZE } from './bending';
 import { moves } from './moves';
 

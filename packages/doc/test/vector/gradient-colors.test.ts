@@ -10,8 +10,8 @@ import {
   turnedGradient,
   withGradientColor,
   withoutGradientColor,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const plain = (photo: PhotoDocument, where: GradientIn) =>
   gradientColors(photo, where)?.map(({ at, color }) => `${at} ${color}`);

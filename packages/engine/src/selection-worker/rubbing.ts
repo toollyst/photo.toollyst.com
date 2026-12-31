@@ -1,5 +1,5 @@
-import type { Pixels } from '../core/palette';
-import { strokeKeys } from '../render/stroke-cache';
+import type { Pixels } from '../core/color/palette';
+import { strokeKeys } from '../render/strokes/stroke-cache';
 import type { MaskAnswer, Paint } from '../selection/answers';
 import type { EdgeView } from '../selection/edge';
 import type { Steps } from '../selection/edging/plane';

@@ -1,11 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { call } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
-import { boxesOn, inkOf, LINES, openSign, SIZE, wallAt } from './photo-lines';
-import { shownAt } from './retouch';
+import { call } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import {
+  boxesOn,
+  inkOf,
+  LINES,
+  openSign,
+  SIZE,
+  wallAt,
+} from '../photo/photo-lines';
+import { shownAt } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 
 /*
  * The text in the photo (docs/build/items/A-12.md): the tool reads its

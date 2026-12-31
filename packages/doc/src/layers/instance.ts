@@ -7,14 +7,13 @@ import {
   type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument } from '../document';
+import { type Edit, mixValues, toolStep } from '../edit';
+import { copiesOf, renamedGroups } from '../edits';
+import { BOARD_TOOL, groupSteps } from '../read';
 import { originalBox } from './copies';
-import type { PhotoDocument } from './document';
-import { type Edit, mixValues, toolStep } from './edit';
-import { copiesOf, renamedGroups } from './edits';
 import { layerName } from './layer-name';
 import { addLayer } from './layers';
-import { BOARD_TOOL, groupSteps } from './read';
 import { overriddenSteps, overridesOf } from './symbol-overrides';
 
 export const INSTANCE_TOOL = 'layer:instance';

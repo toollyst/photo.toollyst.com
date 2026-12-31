@@ -21,8 +21,8 @@ import { IconButton } from '@photo/ui-fields';
 import { ChevronDownIcon, Link2Icon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { fading, useAside } from '../../../shared/lib/use-aside';
-import { useWindowHeight } from '../../../shared/lib/use-layout';
+import { fading, useAside } from '../../../shared/lib/use/use-aside';
+import { useWindowHeight } from '../../../shared/lib/use/use-layout';
 import { foldStrip, LOW, useStrip } from '../../../shared/model/strip';
 
 /** One open photo: pressed, it shows; its × closes it. */

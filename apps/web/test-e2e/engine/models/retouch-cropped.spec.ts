@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, test } from '../fixtures';
-import { addLayer, call, exported, openImage, setValues, start } from './agent';
+import { expect, pixelPng, test } from '../../fixtures';
+import {
+  addLayer,
+  call,
+  exported,
+  openImage,
+  setValues,
+  start,
+} from '../agent';
 
 /*
  * What was retouched stays as it was when the photo is cropped after: where

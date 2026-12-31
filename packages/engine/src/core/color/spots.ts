@@ -1,4 +1,4 @@
-import { boxMean } from './box-blur';
+import { boxMean } from '../pixels/box-blur';
 import type { Pixels } from './palette';
 
 /*

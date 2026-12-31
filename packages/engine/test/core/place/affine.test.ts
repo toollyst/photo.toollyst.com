@@ -12,13 +12,13 @@ import {
   scaleAffine,
   skewXAffine,
   translateAffine,
-} from '../../src/core/affine';
+} from '../../../src/core/place/affine';
 import {
   placementAffine,
   placementFromAffine,
   placementOutline,
-} from '../../src/core/placement';
-import type { Placement } from '../../src/core/types';
+} from '../../../src/core/place/placement';
+import type { Placement } from '../../../src/core/types';
 
 const close = (a: number[], b: number[]) => {
   a.forEach((value, i) => {

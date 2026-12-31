@@ -10,9 +10,9 @@ import {
 import type { WordLine } from '@photo/engine';
 import { LoaderCircleIcon } from 'lucide-react';
 
-import { pictureUnder, pixelAt } from '../../../shared/lib/drag-on-stage';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { pictureUnder, pixelAt } from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { makeTexts, useLines } from '../model/lines';
 import { useLinesLeft, useLooking, useMaking } from '../model/use-lines';
 

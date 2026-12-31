@@ -18,8 +18,8 @@ import {
   settle,
   settleOn,
   updateStepValues,
-} from '../src';
-import { EMPTY, layered } from './fixtures';
+} from '../../src';
+import { EMPTY, layered } from '../fixtures';
 
 /*
  * What a selection came to, kept beside it: drawn from that until a value of

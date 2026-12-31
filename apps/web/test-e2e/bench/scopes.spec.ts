@@ -1,6 +1,6 @@
-import { largeScene } from '../add-sheet';
+import { boxOf, pickScope } from '../color/scopes';
 import { expect, notBusy, openWithPicker, test, ui } from '../fixtures';
-import { boxOf, pickScope } from '../scopes';
+import { largeScene } from '../screens/add-sheet';
 
 /*
  * What the scopes cost a drag (docs/build/items/N-03.md): one value of a

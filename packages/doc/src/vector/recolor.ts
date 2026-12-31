@@ -1,6 +1,6 @@
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
 import { colorsOf, mapColors } from './colors';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
 import { named } from './paths';
 
 /*

@@ -65,14 +65,18 @@ import {
   askAiNoise,
   NOISE_MODELS,
 } from '../../../shared/model/ai-noise';
-import { aimedAt, layHere, showMade } from '../../../shared/model/area-work';
-import { BLUR_METHODS, takeFirstTool } from '../../../shared/model/blur';
 import { showColumnForLayer } from '../../../shared/model/column';
-import { isBlankBottom } from '../../../shared/model/counted-picture';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
-import { useOwnShapes } from '../../../shared/model/own-shapes';
+import { BLUR_METHODS, takeFirstTool } from '../../../shared/model/stage/blur';
+import { isBlankBottom } from '../../../shared/model/stage/counted-picture';
+import {
+  aimedAt,
+  layHere,
+  showMade,
+} from '../../../shared/model/tools/area-work';
+import { useOwnShapes } from '../../../shared/model/tools/own-shapes';
 import { isElsewhere } from './elsewhere';
 import { FILTER_GROUPS, isFilter, tilesOf } from './filters';
 import { LIBRARY_ID, libraryItems } from './library-items';

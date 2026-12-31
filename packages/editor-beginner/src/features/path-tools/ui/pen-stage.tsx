@@ -24,25 +24,27 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { toEighth } from '../../../shared/lib/eighths';
+import { lineD, pathD } from '../../../shared/lib/path-svg';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import {
   dragOnStage,
   type Moved,
   type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { toEighth } from '../../../shared/lib/eighths';
-import { lineD, pathD } from '../../../shared/lib/path-svg';
-import { pressAt, REACH } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { usePaint } from '../../../shared/model/paint';
-import { inked, usePathLook } from '../../../shared/model/path-look';
-import { useLine } from '../../../shared/model/photo-line';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { pressAt, REACH } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { inked, usePathLook } from '../../../shared/model/tools/path-look';
+import { useLine } from '../../../shared/model/tools/photo-line';
 import { InkOver } from '../../../shared/ui/ink';
-import { Dots, Line } from '../../../shared/ui/path-dots';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
+import { Dots, Line } from '../../../shared/ui/stage/path-dots';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import {
   type Drawn,
   type DrawnPoint,

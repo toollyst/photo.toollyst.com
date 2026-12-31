@@ -18,7 +18,7 @@ import {
   screenRuns,
   watermarkBox,
   withKeptLogo,
-} from '../src';
+} from '../../src';
 
 const settings = (value: unknown) => normalizeExportSettings(value);
 const WIDE = { width: 6000, height: 4000 };

@@ -12,11 +12,11 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addLayer } from './layers';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addLayer } from '../layers/layers';
+import { addStrokes } from '../retouch/retouch';
 import { named, outlineOf } from './paths';
-import { addStrokes } from './retouch';
 
 export type StrokePathInput = {
   /** The shapes and paths (or layers, for what is on them) whose outlines are stroked. */

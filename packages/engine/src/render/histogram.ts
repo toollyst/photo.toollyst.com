@@ -5,16 +5,16 @@ import {
   meanColor,
   pickedPixels,
   squareAt,
-} from '../core/histogram';
-import { countScope, scopePicture } from '../core/scopes';
+} from '../core/color/histogram';
+import { countScope, scopePicture } from '../core/color/scopes';
 import type { Rect } from '../core/types';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
-import { edgesPicture } from './edges-picture';
 import { frameOf } from './frames';
+import { edgesPicture } from './mask/edges-picture';
 import type { CountAsk, CountReport, EdgesView, MarkedView } from './protocol';
 import { reachPicture } from './reach';
-import { soFarName } from './so-far';
+import { soFarName } from './screen/so-far';
 import type { PhotoState } from './state';
 
 /*
@@ -23,7 +23,7 @@ import type { PhotoState } from './state';
  * a picture: what the histogram and the marks over the photo show, and an
  * agent's `sample` says. It is the picture the worker has already; nothing
  * is drawn for it. This is the whole of what another engine answers its own
- * way (`gpu/count.ts` counts every pixel).
+ * way (`gpu/math/count.ts` counts every pixel).
  */
 
 /** What the picture counted was made from, and whether it is a preview. */

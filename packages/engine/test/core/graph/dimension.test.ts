@@ -6,8 +6,8 @@ import {
   formatDimension,
   offsetTo,
   pixelsIn,
-} from '../../src/core/dimension';
-import { pathExtent } from '../../src/core/vector-path';
+} from '../../../src/core/graph/dimension';
+import { pathExtent } from '../../../src/core/path/vector-path';
 
 const settings = (
   more: Partial<DimensionSettings> = {},

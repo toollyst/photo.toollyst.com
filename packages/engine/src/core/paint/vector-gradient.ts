@@ -4,7 +4,7 @@ import {
   multiplyAffine,
   scaleAffine,
   translateAffine,
-} from './affine';
+} from '../place/affine';
 import type { Fill } from './paint-geometry';
 
 /*
@@ -13,7 +13,7 @@ import type { Fill } from './paint-geometry';
  * the drawing's transform: a linear gradient between two points, or a
  * radial one from a focal point (radius 0) out to the circle of radius 1,
  * stretched to an ellipse. The GPU engine paints the same place in floats
- * (`render/gpu/drawing.ts`); `planeAt` is the same on the CPU. Plain math.
+ * (`render/gpu/paint/drawing.ts`); `planeAt` is the same on the CPU. Plain math.
  */
 
 type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;

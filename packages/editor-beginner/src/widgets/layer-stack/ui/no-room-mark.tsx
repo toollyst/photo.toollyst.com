@@ -5,8 +5,8 @@ import { cn, layerFrame, type Photo, useT } from '@photo/editor';
 import { TypeIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { textRoom } from '../../../shared/model/text-room';
-import { TEXT_TOOL } from '../../../shared/model/typing';
+import { textRoom } from '../../../shared/model/tools/text-room';
+import { TEXT_TOOL } from '../../../shared/model/tools/typing';
 
 /** How long a photo rests before its letters are looked at again, in ms. */
 const REST_MS = 300;

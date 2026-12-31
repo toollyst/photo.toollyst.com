@@ -1,10 +1,10 @@
-import { rgbOfHex } from '../core/color-space';
-import { colorizeRgb } from '../core/path-brushes';
-import { stainRgb } from '../core/symbols';
-import type { BrushPainting, Painting } from '../layers/vector';
-import { createCanvas } from './canvas';
-import { layMapped, pictureLevels } from './distort';
-import { paintSolid } from './solid-paint';
+import { rgbOfHex } from '../../core/color/color-space';
+import { colorizeRgb } from '../../core/path/path-brushes';
+import { stainRgb } from '../../core/path/symbols';
+import type { BrushPainting, Painting } from '../../layers/vector';
+import { createCanvas } from '../canvas';
+import { layMapped, pictureLevels } from '../distort';
+import { paintSolid } from '../solid-paint';
 
 /*
  * Worker only. What a brush paints that no vector file can say

@@ -1,9 +1,14 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, blank, onScreen, photoBox, type XY } from './area-draw';
-import { addLayer, call } from './engine/agent';
-import { expect, ui } from './fixtures';
-import { retouched } from './retouch';
+import { addLayer, call } from '../engine/agent';
+import { expect, ui } from '../fixtures';
+import { retouched } from '../retouch/retouch';
+import {
+  areaStage,
+  blank,
+  onScreen,
+  photoBox,
+  type XY,
+} from '../selection/area-draw';
 
 /*
  * A hand with the pen, the curvature tool and a path's points

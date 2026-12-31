@@ -1,6 +1,6 @@
 import { settings } from '@photo/editor/platform';
 
-import type { FillWay } from '../lib/fill-ways';
+import type { FillWay } from '../../lib/fill-ways';
 
 /*
  * How the last selection was filled, on this device: the way, and what each

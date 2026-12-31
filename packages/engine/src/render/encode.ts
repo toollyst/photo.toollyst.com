@@ -10,11 +10,11 @@ import type { RgbSpaceId } from '../color/profiles';
 import type { OutputSettings, Size } from '../core/types';
 import { outputBitsOf, outputTypeOf } from '../layers/encode/spec';
 import { canvasOfLevels, createCanvas } from './canvas';
-import { scaledSize, thumbnailSizeOf } from './copy-sizes';
 import { avifOnFiles, deflateOnFiles } from './files';
 import { mattedPicture, scaledPicture } from './gpu/copies';
 import { closePicture, type Picture } from './gpu/picture';
 import { ditheredLevelsOf, floatPictureOf } from './gpu/readout';
+import { scaledSize, thumbnailSizeOf } from './screen/copy-sizes';
 
 const LOSSY = ['image/jpeg', 'image/webp', 'image/avif'];
 const SEARCH_STEPS = 7;

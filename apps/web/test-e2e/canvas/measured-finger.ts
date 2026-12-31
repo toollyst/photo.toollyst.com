@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { start } from './engine/agent';
+import { penOn } from '../design/pen';
+import { drawnNow } from '../design/three-d';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -12,12 +11,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import { cell, dataNow, sheet, withGraph } from './graph';
-import { penOn } from './pen';
-import { expectFingerSized } from './polish';
-import { retouched } from './retouch';
-import { drawnNow } from './three-d';
 
 /*
  * A graph's sheet and a dimension under a finger, for the tablet's and the

@@ -1,5 +1,5 @@
-import { type PatternName, patternTile } from '../../core/pattern';
-import { patternPicture } from '../../render/gpu/paint';
+import { type PatternName, patternTile } from '../../core/paint/pattern';
+import { patternPicture } from '../../render/gpu/paint/paint';
 import {
   closePicture,
   type Picture,

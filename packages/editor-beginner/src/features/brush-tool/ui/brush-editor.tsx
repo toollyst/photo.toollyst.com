@@ -15,7 +15,7 @@ import { useState } from 'react';
 
 import { BarTile } from '../../../shared/ui/glass';
 import { NameField } from '../../../shared/ui/name-field';
-import { PenCurve } from '../../../shared/ui/pen-curve';
+import { PenCurve } from '../../../shared/ui/stage/pen-curve';
 import { resetBrush, useBrushInHand } from '../model/brush';
 import {
   isChanged,

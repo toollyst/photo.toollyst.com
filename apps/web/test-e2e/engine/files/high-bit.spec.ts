@@ -17,7 +17,13 @@ import {
   rgbOfHcl,
 } from '@photo/engine/testing';
 import { deepPng, pixelPng } from '@photo/test-assets';
-import { callTool, expect, stubAgPsd, type TestFile, test } from '../fixtures';
+import {
+  callTool,
+  expect,
+  stubAgPsd,
+  type TestFile,
+  test,
+} from '../../fixtures';
 import {
   addLayer,
   type Exported,
@@ -27,7 +33,7 @@ import {
   type Point,
   standInLibRaw,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * What the GPU engine's 32 bits keep that 8 bits lose

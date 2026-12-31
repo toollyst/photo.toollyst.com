@@ -11,7 +11,7 @@ import {
 import { invertHomography, type Size, squareToQuad } from '@photo/engine';
 import { useLayoutEffect, useRef } from 'react';
 
-import { useBox } from '../../../shared/lib/use-box';
+import { useBox } from '../../../shared/lib/use/use-box';
 import type { Kept } from '../../../shared/model/framing';
 
 /** A bitmap as large as the box it is in; it stays its maker's. */

@@ -1,18 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openAdd, scene, steps, toolIds } from './add-sheet';
-import {
-  boxAt,
-  closeValues,
-  dragOn,
-  onPhoto,
-  openGroup,
-  openValues,
-  pickStep,
-  put,
-  takePhotoTool,
-} from './column';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   expect,
   openWithPicker,
@@ -23,8 +10,20 @@ import {
   stubEraseModel,
   test,
   ui,
-} from './fixtures';
-import { sizeDialog } from './image-size';
+} from '../fixtures';
+import { sizeDialog } from '../photo/image-size';
+import { openAdd, scene, steps, toolIds } from '../screens/add-sheet';
+import {
+  boxAt,
+  closeValues,
+  dragOn,
+  onPhoto,
+  openGroup,
+  openValues,
+  pickStep,
+  put,
+  takePhotoTool,
+} from '../screens/column';
 
 /*
  * Everything the editor did before its frame, where it is now: a test for

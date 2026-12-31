@@ -1,3 +1,4 @@
+import { mapPath, type PathData, type PathXY } from '../path/vector-path';
 import {
   type Affine,
   affinePoint,
@@ -8,7 +9,9 @@ import {
   skewXAffine,
   skewYAffine,
   translateAffine,
-} from './affine';
+} from '../place/affine';
+import { MAX_SKEW } from '../place/placement';
+import type { Rect, Size } from '../types';
 import {
   type Area,
   type AreaShape,
@@ -16,9 +19,6 @@ import {
   normalizeArea,
   normalizeAreaModify,
 } from './area';
-import { MAX_SKEW } from './placement';
-import type { Rect, Size } from './types';
-import { mapPath, type PathData, type PathXY } from './vector-path';
 
 /*
  * Photoshop's Select › Transform Selection: the selection's edge moved,

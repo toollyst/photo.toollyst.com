@@ -7,7 +7,7 @@ import {
   type PhotoDocument,
   setToolProp,
   settle,
-} from '../src';
+} from '../../src';
 
 /* Where places of a photo as opened are on the photo as it is seen. */
 

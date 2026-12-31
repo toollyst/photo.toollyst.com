@@ -4,8 +4,8 @@ import { type Photo, usePhotoStore, useT } from '@photo/editor';
 import { Switch } from '@photo/ui/components/switch';
 import { useId } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
-import { ColorPicks } from '../../../shared/ui/paint-colors';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { ColorPicks } from '../../../shared/ui/color/paint-colors';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says, Ways } from '../../../shared/ui/ways';

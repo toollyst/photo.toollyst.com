@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromPixels, parseLength, toPixels } from '../../src/core/units';
+import {
+  fromPixels,
+  parseLength,
+  toPixels,
+} from '../../../src/core/graph/units';
 
 describe('units', () => {
   it('turns print units into pixels at a resolution, and back', () => {

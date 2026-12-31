@@ -1,12 +1,12 @@
 import { hashString, stableStringify } from '../core/hash';
 import { lessNoise, type PhotoNoise } from '../selection/edging/noise';
-import { noiseIn } from './area-edge';
 import { reading } from './cache';
-import { pictureOf } from './look';
+import { noiseIn } from './mask/area-edge';
 import { chainsOf } from './pipeline';
 import type { NoiseJob, SampledJob, StepJob } from './protocol';
+import { pictureOf } from './screen/look';
 import type { PhotoState, Work } from './state';
-import { pictureKey } from './stroke-cache';
+import { pictureKey } from './strokes/stroke-cache';
 
 /*
  * Worker only. How much of the picture an edge is found again in is only

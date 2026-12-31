@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ADD_TABS } from '../src/features/add-items';
 import { blurPart } from '../src/features/blur';
-import { METHOD_GROUPS } from '../src/shared/model/blur';
+import { METHOD_GROUPS } from '../src/shared/model/stage/blur';
 
 /* Every way to blur, where it is picked: by what it is for, and in the Add sheet. */
 

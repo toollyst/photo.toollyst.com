@@ -6,7 +6,7 @@ import {
   spraySymbols,
   stainRgb,
   symbolism,
-} from '../../src/core/symbols';
+} from '../../../src/core/path/symbols';
 
 const BOX = { width: 400, height: 200 };
 const one = (x: number, y: number, extra: Partial<SymbolInstance> = {}) => ({

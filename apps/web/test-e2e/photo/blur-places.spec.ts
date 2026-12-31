@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
-
+import { detailAt } from '../engine/areas/looked';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { openValues, put } from '../screens/column';
 import {
   blurred,
   centerOf,
@@ -13,9 +15,6 @@ import {
   squares,
   undo,
 } from './blur';
-import { openValues, put } from './column';
-import { detailAt } from './engine/looked';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
 
 /*
  * Where a blur is, dragged on the photo: a tilt-shift's band, an iris's

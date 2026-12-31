@@ -1,9 +1,9 @@
-import { spotDetail, spotShades } from '../core/spots';
+import { spotDetail, spotShades } from '../core/color/spots';
 import type { SpotsMessage, SpotsRequest } from './protocol';
 
 /*
  * The spots worker: a photo's dust and specks as a picture in black and
- * white (`render/spots-view.ts` starts it and ends it).
+ * white (`render/models/spots-view.ts` starts it and ends it).
  */
 
 const scope = self as unknown as {

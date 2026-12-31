@@ -2,7 +2,7 @@ import type { AreaChange } from '@photo/doc';
 import { aimedAt, keepBack, layerFrame, selectByHand } from '@photo/editor';
 import type { AreaShape, Rect, Size } from '@photo/engine';
 
-import { noteDrawn } from '../../../shared/model/shown-edge';
+import { noteDrawn } from '../../../shared/model/stage/shown-edge';
 import type { XY } from '../lib/box';
 import { boxPath, linePath } from '../lib/live-line';
 import { goesRound, lineOf, type Piece } from '../lib/outline';

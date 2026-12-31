@@ -4,8 +4,8 @@ import {
   dragOnStage,
   keysOf,
   type Moved,
-} from '../../../shared/lib/drag-on-stage';
-import { dragEdge } from '../../../shared/model/shown-edge';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { dragEdge } from '../../../shared/model/stage/shown-edge';
 import type { XY } from './box';
 import { KeysHeld } from './keys';
 

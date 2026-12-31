@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { affinePoint } from '../../../src/core/affine';
+import { affinePoint } from '../../../src/core/place/affine';
 import {
   boxOfEyes,
   EYE_SIDES,

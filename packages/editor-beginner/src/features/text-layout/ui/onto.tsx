@@ -24,20 +24,23 @@ import {
 } from '@photo/engine';
 import { Switch } from '@photo/ui/components/switch';
 import { useId, useState } from 'react';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { pathD } from '../../../shared/lib/path-svg';
-import { pressAt } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { pressAt } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   lineOfText,
   type Onto,
   putRoom,
   startOn,
   useOnto,
-} from '../../../shared/model/text-room';
-import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+} from '../../../shared/model/tools/text-room';
+import {
+  DrawnLine,
+  LitPart,
+  OnPicture,
+} from '../../../shared/ui/stage/drawn-line';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { Says } from '../../../shared/ui/ways';
 
 type Target = { id: string; path: PathData };

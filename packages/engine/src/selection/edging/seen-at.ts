@@ -1,4 +1,4 @@
-import type { AreaEdge } from '../../core/area';
+import type { AreaEdge } from '../../core/area/area';
 import type { Size } from '../../core/types';
 import type { PixelBox } from '../../retouch/pixels';
 import type { EdgeView } from '../edge';

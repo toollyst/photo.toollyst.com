@@ -6,10 +6,10 @@ import {
   type WrapObject,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { isStepLocked, isStepOn } from './read';
-import { stepLayers } from './step-layers';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked, isStepOn } from '../read';
+import { stepLayers } from '../step-layers';
 
 /*
  * Illustrator's Text Wrap: a shape, picture or text with Text wrap on

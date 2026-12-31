@@ -29,8 +29,8 @@ import {
   switchGray,
   switchOwn,
   waitsForModel,
-} from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered, tools } from '../fixtures';
 
 const ADJUST = 'layer:adjust';
 const TONE = 'layer:tone';

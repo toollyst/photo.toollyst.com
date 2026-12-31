@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { photoBox, type XY } from './area-draw';
-import { takePhotoTool } from './column';
-import { openImage, photoOf, start } from './engine/agent';
+import { openImage, photoOf, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,9 +7,11 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { expectFingerHit, expectFingerSized } from './polish';
-import { sheetPhoto } from './sheet-photo';
+} from '../fixtures';
+import { expectFingerHit, expectFingerSized } from '../polish';
+import { takePhotoTool } from '../screens/column';
+import { photoBox, type XY } from '../selection/area-draw';
+import { sheetPhoto } from '../text/sheet-photo';
 
 /*
  * The perspective crop on a phone (360 × 560, the smallest): its corners

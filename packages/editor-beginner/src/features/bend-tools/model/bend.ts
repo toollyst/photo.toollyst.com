@@ -20,12 +20,12 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import {
   aspectOf,
   type Bent,
   envelopeBox,
-} from '../../../shared/model/bent-box';
+} from '../../../shared/model/tools/bent-box';
 
 /*
  * A picture laid on the photo, a layer as one, or a shape, a path or a

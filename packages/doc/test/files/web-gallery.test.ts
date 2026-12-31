@@ -7,7 +7,7 @@ import {
   normalizeWebGallerySettings,
   webGalleryExports,
   webGalleryPages,
-} from '../src';
+} from '../../src';
 
 const photo = (n: number, title?: string): GalleryPhoto => ({
   facts: {

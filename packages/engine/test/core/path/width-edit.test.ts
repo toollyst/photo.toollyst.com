@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { strokeBands } from '../../src/core/stroke-gradient';
+import { strokeBands } from '../../../src/core/paint/stroke-gradient';
 import {
   variableStroke,
   type WidthPoint,
   widthAt,
   widthShare,
-} from '../../src/core/variable-stroke';
-import type { PathData } from '../../src/core/vector-path';
+} from '../../../src/core/path/variable-stroke';
+import type { PathData } from '../../../src/core/path/vector-path';
 import {
   edgePlaces,
   linesOf,
@@ -17,7 +17,7 @@ import {
   widthEdges,
   withWidthAt,
   withWidthPoint,
-} from '../../src/core/width-edit';
+} from '../../../src/core/path/width-edit';
 
 /** A corner: 100 px right, then 100 px down. */
 const CORNER: PathData = [

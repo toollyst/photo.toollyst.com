@@ -15,12 +15,12 @@ import {
   midtonesAt,
   whiteOf,
   withinLevels,
-} from '../lib/levels';
-import { useSeen } from '../lib/use-seen';
-import { aloneWhileAlt, type End } from '../model/clipping';
-import { useLevels } from '../model/counting';
-import type { LayerValues } from '../model/layer-values';
-import { type Handle, HandleNumbers, HandleTrack } from './handle-track';
+} from '../../lib/levels';
+import { useSeen } from '../../lib/use/use-seen';
+import type { LayerValues } from '../../model/layer-values';
+import { aloneWhileAlt, type End } from '../../model/stage/clipping';
+import { useLevels } from '../../model/stage/counting';
+import { type Handle, HandleNumbers, HandleTrack } from '../stage/handle-track';
 import { ColorHistogram } from './histogram';
 
 /** The values of Levels this shows, for a form beside it to leave out. */

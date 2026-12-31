@@ -1,8 +1,8 @@
 import type { JsonObject } from '@photo/director-mcp';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 /*
  * A photo asked to straighten itself, by every tool that can be asked: what

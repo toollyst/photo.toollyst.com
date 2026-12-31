@@ -1,9 +1,9 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbOfHex } from '../../core/color/color-space';
 import { type ExtrudeSettings, extrude } from '../../filters/extrude';
 import { hash } from '../../filters/hash';
 import { type GatherPass, runGatherPass } from '../../render/gpu/gather';
-import { WGSL_HASH } from '../../render/gpu/hash';
 import { kuwaharaPicture } from '../../render/gpu/kuwahara';
+import { WGSL_HASH } from '../../render/gpu/math/hash';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import {
   floatsOf,

@@ -3,7 +3,7 @@
 import { useShownPicture } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { create } from 'zustand';
-import type { Moved } from '../lib/drag-on-stage';
+import type { Moved } from '../../lib/stage/drag-on-stage';
 import { LineLoupe, type LoupeAt } from './loupe';
 
 type Finger = {

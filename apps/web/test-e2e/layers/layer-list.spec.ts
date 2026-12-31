@@ -1,4 +1,4 @@
-import { expect, expectNoCutText, settle, test } from './fixtures';
+import { expect, expectNoCutText, settle, test } from '../fixtures';
 import {
   dragTo,
   listed,

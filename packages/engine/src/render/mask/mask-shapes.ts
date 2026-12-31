@@ -1,9 +1,9 @@
-import type { Line, Rect } from '../core/types';
-import { type PathData, tracePath } from '../core/vector-path';
-import { anywhere, blurredWithin, type Within } from './blur';
+import { type PathData, tracePath } from '../../core/path/vector-path';
+import type { Line, Rect } from '../../core/types';
+import { anywhere, blurredWithin, type Within } from '../blur';
 
 // Brush strokes: the window draws them the same (the history brush).
-export { paintStrokes } from '../core/paint-strokes';
+export { paintStrokes } from '../../core/brush/paint-strokes';
 
 /*
  * Worker only. The shapes masks and area selections are drawn from, in

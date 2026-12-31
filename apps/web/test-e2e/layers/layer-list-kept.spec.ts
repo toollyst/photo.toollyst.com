@@ -1,5 +1,5 @@
-import { reopened } from './engine/kept';
-import { expect, pasteFiles, settle, stubAgPsd, test, ui } from './fixtures';
+import { reopened } from '../engine/models/kept';
+import { expect, pasteFiles, settle, stubAgPsd, test, ui } from '../fixtures';
 import {
   BOX,
   listed,

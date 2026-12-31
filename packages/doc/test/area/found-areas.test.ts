@@ -22,8 +22,8 @@ import {
   retakeFlow,
   selectArea,
   transformSelection,
-} from '../src';
-import { add, after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered } from '../fixtures';
 
 /*
  * Selections found in the picture: what they go on looking at, what they

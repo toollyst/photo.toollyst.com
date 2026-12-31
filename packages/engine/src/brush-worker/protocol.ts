@@ -1,6 +1,6 @@
 import type { Box } from '../brush/paint';
-import type { Tip } from '../core/brush-tip';
-import type { Symmetry } from '../core/symmetry';
+import type { Tip } from '../core/brush/brush-tip';
+import type { Symmetry } from '../core/path/symmetry';
 import type { Size, Stroke } from '../core/types';
 
 /*

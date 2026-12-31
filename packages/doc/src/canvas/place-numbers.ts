@@ -1,12 +1,20 @@
 import { placementBounds, type Size } from '@photo/engine';
-
-import { type AlignOptions, thingsOf } from './align';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { type AlignOptions, thingsOf } from '../layers/align';
+import {
+  moveAll,
+  movedBy,
+  type ThingsMove,
+  unionOf,
+} from '../layers/transform';
+import {
+  movedByMap,
+  transformOne,
+  transformTogether,
+} from '../layers/transform-each';
+import { boxMove } from '../mask/linked-mask';
 import { drawnPlacement } from './layout';
-import { boxMove } from './linked-mask';
-import { moveAll, movedBy, type ThingsMove, unionOf } from './transform';
-import { movedByMap, transformOne, transformTogether } from './transform-each';
 
 /*
  * Where things are and how big, in numbers of the picture's pixels, read

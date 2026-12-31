@@ -1,14 +1,13 @@
 import { type Brush, normalizeBrush } from '@photo/engine';
-
+import { sliceRender } from '../canvas/slice-files';
 import type {
   DocumentLibrary,
   NamedStyle,
   PhotoDocument,
   Step,
-} from './document';
-import type { Edit } from './edit';
-import { zoneSpans } from './read';
-import { sliceRender } from './slice-files';
+} from '../document';
+import type { Edit } from '../edit';
+import { zoneSpans } from '../read';
 
 /*
  * Brush presets (Photoshop's Brushes panel and Edit › Define Brush Preset):

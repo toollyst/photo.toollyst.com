@@ -1,4 +1,4 @@
-import { rowBands } from '../../core/picture-tiles';
+import { rowBands } from '../../core/pixels/picture-tiles';
 import { onDeviceLost } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';
 import { WGSL_NEAREST_LEVEL } from './levels';

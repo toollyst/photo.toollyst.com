@@ -6,13 +6,13 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import { hasBlankBottom } from './bottom';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { removeStep } from './edits';
-import { orderFaces } from './face';
-import type { FlowProblem, PhotoPorts } from './flows';
-import { isStepLocked, isStepOn } from './read';
+import { hasBlankBottom } from '../bottom';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { removeStep } from '../edits';
+import type { FlowProblem, PhotoPorts } from '../flows';
+import { orderFaces } from '../photo/face';
+import { isStepLocked, isStepOn } from '../read';
 import { editTo, laidAt, strokesOf } from './retouch-paint';
 import { retouchOn, strokesPlace } from './retouch-place';
 

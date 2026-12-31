@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { expectNoCutText, expectNoHorizontalOverflow, ui } from './fixtures';
+import { expectNoCutText, expectNoHorizontalOverflow, ui } from '../fixtures';
 import { infoOf, keepLibrary, libraryOf } from './library';
 import { hold, toPhotos } from './library-finger';
 

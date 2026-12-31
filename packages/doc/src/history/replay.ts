@@ -1,6 +1,6 @@
 import { stableStringify } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step } from '../document';
 
 /*
  * A drag on the photo is worked out from the layers as they were when it

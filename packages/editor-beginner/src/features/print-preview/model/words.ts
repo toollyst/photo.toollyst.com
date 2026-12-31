@@ -2,7 +2,7 @@ import { msg, type Photo } from '@photo/editor';
 import type { BlackGeneration, Intent, PrintPaper } from '@photo/engine';
 import { resolveColor } from '@photo/engine';
 
-import type { PrintShow } from '../../../shared/model/print';
+import type { PrintShow } from '../../../shared/model/stage/print';
 
 export const PAPER_NAMES: Record<PrintPaper, string> = {
   coated: msg('Coated paper'),

@@ -1,3 +1,14 @@
+import { standInDownloads } from '../files/found-downloads';
+import {
+  expect,
+  expectNoCutText,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { THINGS } from '../things';
 import { hand, pick } from './area-finger';
 import {
   expectTitle,
@@ -8,18 +19,7 @@ import {
   paintedOn,
   paintedThere,
 } from './find';
-import {
-  expect,
-  expectNoCutText,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
-import { standInDownloads } from './found-downloads';
-import { expectFingerSized } from './polish';
 import { edgeThere, maskOf, selectedNow } from './selection';
-import { THINGS } from './things';
 
 /*
  * The tools that find under a finger, for the tablet's and the phone's

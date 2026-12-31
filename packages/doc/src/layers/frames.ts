@@ -1,10 +1,9 @@
 import { FULL_PLACEMENT, getLayerSpec, layerKindOf } from '@photo/engine';
-
-import { clippedBy } from './clip';
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { editStepProps, groupIntoBoard, insertStep } from './edits';
-import { BOARD_TOOL, isStepLocked } from './read';
+import type { PhotoDocument } from '../document';
+import { chained, type Edit } from '../edit';
+import { editStepProps, groupIntoBoard, insertStep } from '../edits';
+import { clippedBy } from '../mask/clip';
+import { BOARD_TOOL, isStepLocked } from '../read';
 import { placedBounds } from './transform';
 
 /*

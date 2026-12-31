@@ -10,9 +10,7 @@ import {
   startValues,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import type { Again } from './again';
-import { drawnOf, type KeptPicture } from './area-kept';
-import { withCopies } from './copies';
+import { drawnOf, type KeptPicture } from './area/area-kept';
 import type {
   DocumentLayout,
   DocumentLibrary,
@@ -25,13 +23,14 @@ import type {
   StepGroup,
 } from './document';
 import { handIndex } from './document-index';
-import { withGlobalLight } from './global-light';
-import { withGrownEffects } from './layer-effects';
-import { withLiveBlends } from './live-blend';
-import { withinLocks } from './locks';
-import { noiseFirst } from './noise-first';
-import { withObjectsOnPath } from './objects-on-path';
-import { photoSided } from './photo-side';
+import type { Again } from './history/again';
+import { withCopies } from './layers/copies';
+import { withGlobalLight } from './layers/global-light';
+import { withGrownEffects } from './layers/layer-effects';
+import { withLiveBlends } from './layers/live-blend';
+import { withinLocks } from './layers/locks';
+import { noiseFirst } from './photo/noise-first';
+import { photoSided } from './photo/photo-side';
 import {
   BOARD_TOOL,
   boardsFirst,
@@ -43,6 +42,7 @@ import {
   rowKey,
   zoneSpans,
 } from './read';
+import { withObjectsOnPath } from './vector/objects-on-path';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever

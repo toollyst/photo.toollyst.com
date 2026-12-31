@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 import { selectedIn } from '../../../shared/lib/selected-in';
-import { openView } from '../../../shared/model/opened-view';
+import { openView } from '../../../shared/model/stage/opened-view';
 import { BarChip } from '../../../shared/ui/glass';
 import { KeepOwn } from '../../../shared/ui/keep-own';
 import { NameField } from '../../../shared/ui/name-field';

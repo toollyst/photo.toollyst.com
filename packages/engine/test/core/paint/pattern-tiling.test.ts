@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tilingRepeat } from '../../src/core/pattern-tiling';
+import { tilingRepeat } from '../../../src/core/paint/pattern-tiling';
 
 const tiling = (
   kind: Parameters<typeof tilingRepeat>[0]['kind'],

@@ -7,8 +7,8 @@
 
 import { GLOBAL_LIGHT, GLOBAL_LIGHT_VALUES, type PropSet } from '@photo/engine';
 
-import type { DocumentLayout, PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { DocumentLayout, PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
 
 /** Where the light comes from: degrees counterclockwise from the right, and above the picture (0–90). */
 export type GlobalLight = { angle: number; altitude: number };

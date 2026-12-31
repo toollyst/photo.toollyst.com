@@ -7,8 +7,6 @@ import {
 } from '@photo/editor';
 import { defaultValues, sameData, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { triedHeld } from './held';
 import {
   NO_STARTS,
   putBack,
@@ -17,6 +15,7 @@ import {
   setOwn,
   startingAt,
 } from './own-values';
+import { triedHeld } from './tools/held';
 
 /**
  * One layer's values for a control of its own (levels, the curve), whether

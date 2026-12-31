@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, box, call, newCanvas, start } from './engine/agent';
-import { expect, expectNoCutText, settle, test } from './fixtures';
-import { column, openFeature, selectBand, selectPhoto } from './versions';
+import { addLayer, box, call, newCanvas, start } from '../engine/agent';
+import { expect, expectNoCutText, settle, test } from '../fixtures';
+import { column, openFeature, selectBand, selectPhoto } from '../text/versions';
 
 /* Selections kept by name, and those the photo's light makes (docs/build/items/S-72.md). */
 

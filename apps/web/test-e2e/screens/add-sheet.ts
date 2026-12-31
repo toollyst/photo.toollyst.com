@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, pixelPng, type TestFile, ui } from './fixtures';
+import { callTool, expect, pixelPng, type TestFile, ui } from '../fixtures';
 
 /*
  * The Add sheet, for its desktop, tablet and phone tests: opening it, what

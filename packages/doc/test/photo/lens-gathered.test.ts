@@ -20,9 +20,9 @@ import {
   takenPoint,
   turnOf,
   wallsDocument,
-} from '../src';
-import { EMPTY, tools } from './fixtures';
-import { onScreen, PROFILE, SIZE, set } from './on-screen';
+} from '../../src';
+import { onScreen, PROFILE, SIZE, set } from '../canvas/on-screen';
+import { EMPTY, tools } from '../fixtures';
 
 const KEYSTONE = 0.6;
 const by = (

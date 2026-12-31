@@ -1,6 +1,6 @@
 import { bent } from '../../render/bent';
 import { taken } from '../../render/breath';
-import { liquifySteps } from '../../render/liquify';
+import { liquifySteps } from '../../render/strokes/liquify';
 import type { LayerRenderer } from '../define';
 import type { liquify } from './spec';
 

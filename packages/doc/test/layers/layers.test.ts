@@ -8,8 +8,8 @@ import {
   nextLayerName,
   type PhotoDocument,
   settle,
-} from '../src';
-import { add as added, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add as added, EMPTY, tools } from '../fixtures';
 
 /** A layer added where the selection puts it. */
 const add = (photo: PhotoDocument, toolId: string) =>

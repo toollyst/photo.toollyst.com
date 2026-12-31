@@ -13,7 +13,11 @@ import {
   useState,
 } from 'react';
 
-import { type Moment, momentKey, OPENED } from '../../../shared/model/moments';
+import {
+  type Moment,
+  momentKey,
+  OPENED,
+} from '../../../shared/model/stage/moments';
 import { useMomentActions } from '../model/moment-actions';
 
 function Items({ photoId, moment }: { photoId: string; moment: Moment }) {

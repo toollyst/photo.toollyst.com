@@ -5,7 +5,7 @@ import {
   seenCorners,
   takenCorners,
 } from '../src/features/perspective-crop-tool/lib/corners';
-import { moved, placeOf } from '../src/shared/lib/corners';
+import { moved, placeOf } from '../src/shared/lib/stage/corners';
 
 const TURNS: Turn[] = [0, 90, 180, 270].flatMap((rotate) =>
   [

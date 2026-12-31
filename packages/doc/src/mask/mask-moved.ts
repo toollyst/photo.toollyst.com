@@ -1,9 +1,10 @@
 import type { Affine, Area, Size } from '@photo/engine';
 
-import { areaBox } from './area-box';
-import { drawnArea } from './area-drawn';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import { areaBox } from '../area/area-box';
+import { drawnArea } from '../area/area-drawn';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked } from '../read';
 import { shapeMoved } from './linked-mask';
 import {
   type MaskNow,
@@ -12,7 +13,6 @@ import {
   rowAt,
   withRow,
 } from './mask-parts';
-import { isStepLocked } from './read';
 
 /*
  * A mask moved, sized and turned by itself, what it masks staying where it

@@ -1,4 +1,4 @@
-import { type Affine, invertAffine } from '../core/affine';
+import { type Affine, invertAffine } from '../core/place/affine';
 import type { Rect, Size } from '../core/types';
 
 /*

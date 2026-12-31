@@ -8,18 +8,18 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps, insertStep } from './edits';
-import { layerCanvas } from './layer-canvas';
-import { ownStep } from './own-steps';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, insertStep } from '../edits';
+import { layerCanvas } from '../layers/layer-canvas';
+import { ownStep } from '../photo/own-steps';
 import {
   CROP_TOOL,
   PERSPECTIVE_CROP_TOOL,
   placeInCanvas,
   TURN_TOOL,
-} from './photo-side';
-import { zoneSpans } from './read';
+} from '../photo/photo-side';
+import { zoneSpans } from '../read';
 import { type Turn, turnOf } from './turn';
 
 /*

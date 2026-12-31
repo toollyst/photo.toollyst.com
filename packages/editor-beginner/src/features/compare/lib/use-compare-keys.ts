@@ -11,8 +11,8 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { toggleCompare } from '../../../shared/model/compare';
-import { holdLook } from '../../../shared/model/looks';
+import { toggleCompare } from '../../../shared/model/stage/compare';
+import { holdLook } from '../../../shared/model/stage/looks';
 import { COMPARE_KEYS } from '../model/keys';
 
 /**

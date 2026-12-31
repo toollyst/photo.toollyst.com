@@ -30,9 +30,8 @@ import {
   snapPoint,
 } from '@photo/engine';
 import { create } from 'zustand';
-
-import { pixelAt, type XY } from '../../../shared/lib/drag-on-stage';
 import { lengthsOf } from '../../../shared/lib/lengths';
+import { pixelAt, type XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * A guide in a hand: pulled out of a ruler, taken by its mark there or by

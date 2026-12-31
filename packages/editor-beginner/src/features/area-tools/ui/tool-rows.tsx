@@ -22,8 +22,8 @@ import {
   ImageMinusIcon,
   SquareUserIcon,
 } from 'lucide-react';
-import { keysOf } from '../../../shared/lib/drag-on-stage';
 import { pressTool } from '../../../shared/lib/photo-layers';
+import { keysOf } from '../../../shared/lib/stage/drag-on-stage';
 import { toolsIn } from '../../../shared/lib/tool-order';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';

@@ -1,5 +1,10 @@
-import { rgbOfHex } from '../core/color-space';
-import { type Fill, type FillProps, fillOf } from '../core/paint-geometry';
+import { rgbOfHex } from '../core/color/color-space';
+import {
+  type Fill,
+  type FillProps,
+  fillOf,
+} from '../core/paint/paint-geometry';
+import { mapPath, type PathData, pathInto } from '../core/path/vector-path';
 import { extrudedSide, sidesOf } from '../core/solid/mesh';
 import { solidPicture } from '../core/solid/picture';
 import {
@@ -11,7 +16,6 @@ import {
   threeDScene,
 } from '../core/three-d';
 import type { Placement, Rect, Size } from '../core/types';
-import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { prop } from '../schema';
 import {
   artMarks,

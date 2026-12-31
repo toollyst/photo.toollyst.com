@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { type PhotoDocument, type Step, setMatchReference } from '../src';
-import { after, EMPTY } from './fixtures';
+import { type PhotoDocument, type Step, setMatchReference } from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const matching = (values: Step['values']): PhotoDocument => ({
   ...EMPTY,

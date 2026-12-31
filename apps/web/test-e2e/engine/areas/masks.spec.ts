@@ -7,7 +7,7 @@ import {
   solidPhoto,
   stubCutoutModel,
   test,
-} from '../fixtures';
+} from '../../fixtures';
 import {
   addLayer,
   colorsAt,
@@ -18,7 +18,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Masks on a layer: a frame, an ellipse, a gradient, brush strokes, and

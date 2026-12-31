@@ -26,8 +26,8 @@ import {
   lookAt,
   type Target,
   useTarget,
-} from '../../../shared/model/looking';
-import { useOpenedView } from '../../../shared/model/opened-view';
+} from '../../../shared/model/stage/looking';
+import { useOpenedView } from '../../../shared/model/stage/opened-view';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 import { PhotoMore } from '../../../shared/ui/photo-more';
 

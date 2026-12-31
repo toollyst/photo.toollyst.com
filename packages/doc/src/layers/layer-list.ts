@@ -1,6 +1,4 @@
 import { getLayerSpec, isStyled, layerKindOf, sameData } from '@photo/engine';
-
-import { unitOf, unitSteps } from './bake';
 import {
   HOLDS,
   type Hold,
@@ -8,11 +6,9 @@ import {
   type PhotoDocument,
   type Step,
   type StepGroup,
-} from './document';
-import type { Edit } from './edit';
-import { duplicate, removeGroup, removeStep } from './edits';
-import { NORMAL } from './laid-blend';
-import { layerName } from './layer-name';
+} from '../document';
+import type { Edit } from '../edit';
+import { duplicate, removeGroup, removeStep } from '../edits';
 import {
   BOARD_TOOL,
   groupChain,
@@ -22,7 +18,10 @@ import {
   listedAs,
   onlyThingOn,
   ownStepOf,
-} from './read';
+} from '../read';
+import { unitOf, unitSteps } from '../retouch/bake';
+import { NORMAL } from './laid-blend';
+import { layerName } from './layer-name';
 
 /*
  * What the layers' list does to one layer or to several at once, each one

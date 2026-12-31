@@ -1,21 +1,26 @@
 import type { Page } from '@playwright/test';
-
-import { toolIds } from './add-sheet';
-import { openGroup, openValues } from './column';
-import { holdBefore, lookOn, nameIn, stageOf, whileHeld } from './compare';
-import { goTo100, keepStage, offBy } from './detail';
-import { dragSlider, fill, open, sliderOf, undoOnce } from './develop';
-import { placeOf } from './engine/develop';
-import { noisyPhoto, rgbPng, roughPhoto } from './engine/noise';
-import { expect, test, ui } from './fixtures';
+import { dragSlider, fill, open, sliderOf, undoOnce } from '../color/develop';
+import { placeOf } from '../engine/develop';
+import { noisyPhoto, rgbPng, roughPhoto } from '../engine/models/noise';
+import { expect, test, ui } from '../fixtures';
+import {
+  holdBefore,
+  lookOn,
+  nameIn,
+  stageOf,
+  whileHeld,
+} from '../photo/compare';
+import { goTo100, keepStage, offBy } from '../photo/detail';
 import {
   engineDraws,
   expectZoom,
   idle,
   offPhoto,
   openCoded,
-} from './screen-pixels';
-import { crossings, edgeThere, selectArea } from './selection';
+} from '../screen-pixels';
+import { crossings, edgeThere, selectArea } from '../selection/selection';
+import { toolIds } from './add-sheet';
+import { openGroup, openValues } from './column';
 
 /*
  * A value dragged at 100 % on a laptop's screen, two of its pixels to a CSS

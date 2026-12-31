@@ -12,11 +12,11 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { LayerComp, PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { LayerComp, PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL, onlyThingOn, stepZone } from '../read';
+import { KEPT_NAMES } from '../reset';
 import { nameFor } from './layer-list';
-import { BOARD_TOOL, onlyThingOn, stepZone } from './read';
-import { KEPT_NAMES } from './reset';
 
 /*
  * Layer comps (Photoshop's): snapshots of how the layers are shown, placed

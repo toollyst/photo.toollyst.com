@@ -16,8 +16,8 @@ import {
   isErasing,
   noteFillsDrawn,
   unseenHoles,
-} from '../src/shared/model/erasing';
-import { stopLongLayer } from '../src/shared/model/long-layer';
+} from '../src/shared/model/tools/erasing';
+import { stopLongLayer } from '../src/shared/model/tools/long-layer';
 
 /*
  * Stopping a fill a hand asked for with a brush: only what was never seen

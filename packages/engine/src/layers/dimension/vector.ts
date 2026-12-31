@@ -8,10 +8,10 @@ import {
   formatDimension,
   offsetTo,
   pixelsIn,
-} from '../../core/dimension';
-import { estimateWidth } from '../../core/graph-layout';
+} from '../../core/graph/dimension';
+import { estimateWidth } from '../../core/graph/graph-layout';
+import { mapPath, type PathData, tracePath } from '../../core/path/vector-path';
 import type { Line, Size } from '../../core/types';
-import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import { isDeviceFont } from '../text/device-faces';
 import { readableFont } from '../text/fonts';
 import { outlineWords } from '../text/labels';

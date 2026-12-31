@@ -1,8 +1,8 @@
 import { defaultValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { inZoneOrder } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { inZoneOrder } from '../read';
 
 /*
  * Photoshop's Channels panel as a view: one color channel or the

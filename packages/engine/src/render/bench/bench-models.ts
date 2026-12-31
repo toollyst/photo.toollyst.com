@@ -1,37 +1,58 @@
-import { boxBlur } from '../core/box-blur';
-import { FULL_RECT, parseAspect } from '../core/geometry';
-import { resamplePixels } from '../core/resample-filter';
 import {
   contactShadow,
   frameAround,
   type SubjectGrid,
   subjectAlphas,
   subjectBox,
-} from '../core/subject';
-import { levelSink, withAlpha } from '../core/tiles';
-import type { LayerKind } from '../layers';
-import { bodyField } from '../layers/body/field';
-import { BODY_POINT_COUNT, JOINTS } from '../layers/body/points';
+} from '../../core/area/subject';
+import { boxBlur } from '../../core/pixels/box-blur';
+import { resamplePixels } from '../../core/pixels/resample-filter';
+import { levelSink, withAlpha } from '../../core/pixels/tiles';
+import { FULL_RECT, parseAspect } from '../../core/place/geometry';
+import type { LayerKind } from '../../layers';
+import { bodyField } from '../../layers/body/field';
+import { BODY_POINT_COUNT, JOINTS } from '../../layers/body/points';
 import {
   backgroundBlur,
   edgeCurve,
   REFINE_EPS,
   refineRadius,
   shadowCoverage,
-} from '../layers/cutout/edge';
-import { denoiseInto } from '../layers/denoise/model';
-import { faceField } from '../layers/face/field';
-import { FACE_POINT_COUNT, faceParts } from '../layers/face/points';
-import { skinArea } from '../layers/face/skin-mask';
-import { gpuRenderers } from '../layers/gpu-renderers';
-import { REMOVE_SIZE, removeModel } from '../layers/inpaint/model-fill';
-import { fillParts, holeOfAlpha, holeOnSquare } from '../layers/inpaint/parts';
-import { upscaler } from '../layers/upscale/model';
-import { guidedFilter } from '../retouch/guided-filter';
-import { inpaintParallel } from '../retouch/patch-match-parallel';
-import type { LevelPixels } from '../retouch/pixels';
-import { smoothSkin } from '../retouch/skin';
-import { dilate } from '../retouch/spot';
+} from '../../layers/cutout/edge';
+import { denoiseInto } from '../../layers/denoise/model';
+import { faceField } from '../../layers/face/field';
+import { FACE_POINT_COUNT, faceParts } from '../../layers/face/points';
+import { skinArea } from '../../layers/face/skin-mask';
+import { gpuRenderers } from '../../layers/gpu-renderers';
+import { REMOVE_SIZE, removeModel } from '../../layers/inpaint/model-fill';
+import {
+  fillParts,
+  holeOfAlpha,
+  holeOnSquare,
+} from '../../layers/inpaint/parts';
+import { upscaler } from '../../layers/upscale/model';
+import { guidedFilter } from '../../retouch/guided-filter';
+import { inpaintParallel } from '../../retouch/patch-match-parallel';
+import type { LevelPixels } from '../../retouch/pixels';
+import { smoothSkin } from '../../retouch/skin';
+import { dilate } from '../../retouch/spot';
+import { exactBlur, exactDecontaminated } from '../exact';
+import { assetPictures } from '../gpu/asset-pictures';
+import { rgbaOf } from '../gpu/color';
+import { gpuDevice } from '../gpu/device';
+import { layerMaskOf, maskAlphaOf } from '../gpu/mask';
+import { subjectMaskOf } from '../gpu/model-input';
+import {
+  closePicture,
+  floatsOf,
+  levelsOf,
+  type Picture,
+  pictureOfFloats,
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import type { MaskValues } from '../mask/mask';
+import { NO_SETTINGS } from '../state';
+import { displacePixels } from '../strokes/liquify';
 import { brightPicture } from './bench-bright';
 import {
   type CompositeLayers,
@@ -47,23 +68,6 @@ import {
   shownApart,
 } from './bench-pictures';
 import { LevelCanvas } from './bench-retouch';
-import { exactBlur, exactDecontaminated } from './exact';
-import { assetPictures } from './gpu/asset-pictures';
-import { rgbaOf } from './gpu/color';
-import { gpuDevice } from './gpu/device';
-import { layerMaskOf, maskAlphaOf } from './gpu/mask';
-import { subjectMaskOf } from './gpu/model-input';
-import {
-  closePicture,
-  floatsOf,
-  levelsOf,
-  type Picture,
-  pictureOfFloats,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import { displacePixels } from './liquify';
-import type { MaskValues } from './mask';
-import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The layers that use the device's models (cutout, center

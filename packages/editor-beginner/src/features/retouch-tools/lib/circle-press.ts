@@ -2,9 +2,9 @@ import { useScreenRatio, useStageView } from '@photo/editor';
 import type { Circle, Size } from '@photo/engine';
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
 
-import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { overOf } from '../../../shared/ui/photo-surface';
+import { dragOnStage, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { overOf } from '../../../shared/ui/stage/photo-surface';
 
 /** A press is a circle once it goes this far, in CSS px. */
 const SLOP = 4;

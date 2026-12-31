@@ -8,15 +8,20 @@ import {
   wideAngleSettings,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps } from './edits';
-import { layerCanvas } from './layer-canvas';
+import {
+  NOT_TURNED,
+  seenPoint,
+  type Turn,
+  takenPoint,
+  turnOf,
+} from '../canvas/turn';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps } from '../edits';
+import { layerCanvas } from '../layers/layer-canvas';
+import { zoneSpans } from '../read';
 import { ownStep } from './own-steps';
 import { WIDE_ANGLE_TOOL } from './photo-side';
-import { zoneSpans } from './read';
-import { NOT_TURNED, seenPoint, type Turn, takenPoint, turnOf } from './turn';
 
 /*
  * The lines a wide angle correction makes straight, level or upright, drawn

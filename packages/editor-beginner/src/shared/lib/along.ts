@@ -1,4 +1,4 @@
-import type { XY } from './drag-on-stage';
+import type { XY } from './stage/drag-on-stage';
 
 /**
  * Goes along a hand's way as it grows and tells the regions it has been

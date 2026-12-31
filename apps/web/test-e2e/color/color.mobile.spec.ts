@@ -1,5 +1,5 @@
+import { test } from '../fixtures';
 import { colorByFinger } from './color-finger';
-import { test } from './fixtures';
 
 /* The photo's color in a phone's sheet. */
 

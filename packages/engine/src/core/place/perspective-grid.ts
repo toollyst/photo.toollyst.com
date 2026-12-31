@@ -1,9 +1,9 @@
+import type { Size } from '../types';
 import {
   applyHomography,
   type Homography,
   invertHomography,
 } from './placement';
-import type { Size } from './types';
 
 /*
  * Illustrator's Perspective Grid: one-, two- or three-point perspective,

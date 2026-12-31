@@ -1,10 +1,10 @@
-import { applyPresence } from '../adjust/presence';
-import { boxBlur } from '../core/box-blur';
-import { rgbOfHex, toLinear, toSrgb } from '../core/color-space';
-import { noiseRamp } from '../core/noise-gradient';
-import { type ColorStop, gradientStops } from '../core/paint-geometry';
-import { type PatternName, patternTile } from '../core/pattern';
-import type { Stroke, ToneMode, ToneRange } from '../core/types';
+import { applyPresence } from '../../adjust/presence';
+import { rgbOfHex, toLinear, toSrgb } from '../../core/color/color-space';
+import { noiseRamp } from '../../core/paint/noise-gradient';
+import { type ColorStop, gradientStops } from '../../core/paint/paint-geometry';
+import { type PatternName, patternTile } from '../../core/paint/pattern';
+import { boxBlur } from '../../core/pixels/box-blur';
+import type { Stroke, ToneMode, ToneRange } from '../../core/types';
 import {
   averageBlur,
   boxBlurPlanes,
@@ -13,7 +13,7 @@ import {
   spinBlur,
   surfaceBlur,
   zoomBlur,
-} from '../filters/blurs';
+} from '../../filters/blurs';
 import {
   COLORIZE_SIDE,
   type ColorizeSettings,
@@ -21,24 +21,24 @@ import {
   colorizeLinear,
   gridAt,
   squeezed,
-} from '../filters/colorize';
-import { sharpenPixels } from '../filters/detail';
-import { convolveInto, readKernel } from '../filters/displace';
-import { type GalleryEffect, galleryEffect } from '../filters/gallery';
-import { grainLevels } from '../filters/grain';
-import type { Planes } from '../filters/planes';
-import { gallerySettings } from '../layers/gallery/settings';
-import { gradientLayerField } from '../layers/gradient/field';
-import { noiseGradientOf } from '../layers/noise-gradient';
-import { areaGains, endShift, toneWidth } from '../layers/tone/curves';
-import { clipBox } from '../retouch/pixels';
-import { strokeBounds } from '../retouch/strokes';
-import { toneBrush } from '../retouch/tone';
-import { patternPlace } from '../style/paint';
-import { exactBlur } from './exact';
-import { CURVE_SAMPLES } from './gpu/tables';
-import { strokeCoverage } from './retouch';
-import { exactGradient, exactPattern, over } from './style-exact';
+} from '../../filters/colorize';
+import { sharpenPixels } from '../../filters/detail';
+import { convolveInto, readKernel } from '../../filters/displace';
+import { type GalleryEffect, galleryEffect } from '../../filters/gallery';
+import { grainLevels } from '../../filters/grain';
+import type { Planes } from '../../filters/planes';
+import { gallerySettings } from '../../layers/gallery/settings';
+import { gradientLayerField } from '../../layers/gradient/field';
+import { noiseGradientOf } from '../../layers/noise-gradient';
+import { areaGains, endShift, toneWidth } from '../../layers/tone/curves';
+import { clipBox } from '../../retouch/pixels';
+import { strokeBounds } from '../../retouch/strokes';
+import { toneBrush } from '../../retouch/tone';
+import { patternPlace } from '../../style/paint';
+import { exactBlur } from '../exact';
+import { CURVE_SAMPLES } from '../gpu/tables';
+import { strokeCoverage } from '../strokes/retouch';
+import { exactGradient, exactPattern, over } from '../style-exact';
 
 /*
  * The layers that read neighbouring pixels, worked out exactly in floats

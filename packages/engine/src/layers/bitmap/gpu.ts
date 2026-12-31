@@ -1,5 +1,5 @@
-import { placementBox } from '../../core/geometry';
-import { isDistorted } from '../../core/placement';
+import { placementBox } from '../../core/place/geometry';
+import { isDistorted } from '../../core/place/placement';
 import { windowOf } from '../../render/gpu/gather';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { placedPicture } from '../../render/gpu/resample';

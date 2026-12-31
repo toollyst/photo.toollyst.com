@@ -1,8 +1,8 @@
-import type { Stroke } from '../core/types';
+import type { Stroke } from '../../core/types';
+import { chainsOf } from '../pipeline';
+import type { StepJob } from '../protocol';
+import type { PhotoState } from '../state';
 import { asRun } from './look';
-import { chainsOf } from './pipeline';
-import type { StepJob } from './protocol';
-import type { PhotoState } from './state';
 
 /*
  * Worker only. How much of what is retouched is drawn already: a photo of

@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, take, type XY } from '../area-draw';
-import { rubs } from '../brushed';
+import { rubs } from '../brush/brushed';
 import { start } from '../engine/agent';
-import { paintedOn, readThere } from '../find';
 import { expect, notBusy, openWithPicker, test } from '../fixtures';
-import { edgeOf, edgeThere, maskOf } from '../selection';
+import { onScreen, take, type XY } from '../selection/area-draw';
+import { paintedOn, readThere } from '../selection/find';
+import { edgeOf, edgeThere, maskOf } from '../selection/selection';
 import { share } from './traced';
 
 /*

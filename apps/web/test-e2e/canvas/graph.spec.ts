@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { addByTyping } from './add-sheet';
-import { colorsAt, start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
+import { penOn, undo } from '../design/pen';
+import { drawnNow } from '../design/three-d';
+import { colorsAt, start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { addByTyping } from '../screens/add-sheet';
 import {
   act,
   cell,
@@ -13,9 +15,6 @@ import {
   sheet,
   withGraph,
 } from './graph';
-import { undos } from './mask';
-import { penOn, undo } from './pen';
-import { drawnNow } from './three-d';
 
 /*
  * A graph made and changed by hand: its kinds, and its numbers in a sheet

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { layerApart } from '../../src/render/bench-pictures';
+import { layerApart } from '../../../src/render/bench/bench-pictures';
 import {
   bytesHash,
   GOLDEN_GRID,
@@ -9,7 +9,7 @@ import {
   goldenApart,
   goldenOf,
   uniformPoints,
-} from '../../src/render/golden';
+} from '../../../src/render/bench/golden';
 
 const WIDTH = 192;
 const HEIGHT = 128;

@@ -2,8 +2,8 @@ import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
-import { expandCanvas } from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+import { expandCanvas } from '../../src';
+import { after, EMPTY, layered, tools } from '../fixtures';
 
 const PHOTO = { width: 1000, height: 500 };
 

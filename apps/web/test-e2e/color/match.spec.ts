@@ -1,8 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { openAdd, steps } from './add-sheet';
-import { put } from './column';
-import { open, press, undoOnce } from './develop';
 import {
   call,
   colorsAt,
@@ -12,7 +8,7 @@ import {
   type Point,
   photos,
   setValues,
-} from './engine/agent';
+} from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -24,7 +20,10 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, steps } from '../screens/add-sheet';
+import { put } from '../screens/column';
+import { open, press, undoOnce } from './develop';
 import { shownAt } from './histogram';
 
 /*

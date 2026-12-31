@@ -7,7 +7,7 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import { useEffect } from 'react';
-import { togglePrint } from '../../../shared/model/print';
+import { togglePrint } from '../../../shared/model/stage/print';
 import { PRINT_KEY } from '../model/keys';
 
 /** ⇧Y: the photo as it prints, and as it is again. */

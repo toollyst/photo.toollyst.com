@@ -23,8 +23,8 @@ import {
 import type { ComponentProps, MouseEvent, PointerEvent } from 'react';
 import { EffectsMark } from '../../../features/layer-effects';
 import { endNaming, nameLayerInList } from '../../../shared/model/layer-list';
-import { MARKS } from '../../../shared/ui/layer-marks';
 import { NameField } from '../../../shared/ui/name-field';
+import { MARKS } from '../../../shared/ui/stage/layer-marks';
 import type { StackRow } from '../lib/stack-rows';
 import { toggleRow, toggleShown } from '../model/rows';
 import { blendName } from './mix-button';

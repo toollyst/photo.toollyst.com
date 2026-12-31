@@ -1,9 +1,8 @@
 import { FULL_RECT, type Placement, type Size } from '@photo/engine';
-
-import { BITMAP_TOOL, bitmapStep } from './bake';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { BOARD_TOOL, inGroup, isStepLocked } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL, inGroup, isStepLocked } from '../read';
+import { BITMAP_TOOL, bitmapStep } from '../retouch/bake';
 
 /*
  * Photoshop's Layer › Smart Objects › Replace Contents (and Relink to

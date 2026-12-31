@@ -1,18 +1,18 @@
-import type { Stroke } from '../core/types';
-import type { LayerKind } from '../layers';
-import { gpuRenderers } from '../layers/gpu-renderers';
-import { EDGE, FAINT, SEARCH } from '../layers/heal/reach';
-import { cloneSourceMover } from '../retouch/clone-source';
-import { healPatch } from '../retouch/membrane';
+import type { Stroke } from '../../core/types';
+import type { LayerKind } from '../../layers';
+import { gpuRenderers } from '../../layers/gpu-renderers';
+import { EDGE, FAINT, SEARCH } from '../../layers/heal/reach';
+import { cloneSourceMover } from '../../retouch/clone-source';
+import { healPatch } from '../../retouch/membrane';
 import {
   areaIn,
   filledBox,
   landedBox,
   type PatchSettings,
   patchPlan,
-} from '../retouch/patch-area';
-import { inpaint } from '../retouch/patch-match';
-import { clipBox, type LevelPixels, type PixelBox } from '../retouch/pixels';
+} from '../../retouch/patch-area';
+import { inpaint } from '../../retouch/patch-match';
+import { clipBox, type LevelPixels, type PixelBox } from '../../retouch/pixels';
 import {
   isFlatPlane,
   type PlaneEdges,
@@ -20,9 +20,16 @@ import {
   readAt,
   sourcesBox,
   sourcesIn,
-} from '../retouch/plane';
-import { spotOffset } from '../retouch/spot';
-import { brushPixels, strokeBounds, strokeShift } from '../retouch/strokes';
+} from '../../retouch/plane';
+import { spotOffset } from '../../retouch/spot';
+import { brushPixels, strokeBounds, strokeShift } from '../../retouch/strokes';
+import { gpuDevice } from '../gpu/device';
+import { gpuMaskOf } from '../gpu/mask';
+import { closePicture, floatsOf } from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import type { MaskValues } from '../mask/mask';
+import { NO_SETTINGS } from '../state';
+import { alphaOf, moved, strokeCoverage } from '../strokes/retouch';
 import {
   backgroundOf,
   type CompositeLayers,
@@ -37,13 +44,6 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { gpuDevice } from './gpu/device';
-import { gpuMaskOf } from './gpu/mask';
-import { closePicture, floatsOf } from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import type { MaskValues } from './mask';
-import { alphaOf, moved, strokeCoverage } from './retouch';
-import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The retouching layers that copy (the clone stamp, the

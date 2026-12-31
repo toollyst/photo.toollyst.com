@@ -4,7 +4,10 @@ import { useT, useTools } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
+import {
+  REFINE_TOOL,
+  TRANSFORM_TOOL,
+} from '../../../shared/model/tools/edge-look';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { pressFind } from '../model/find';
 

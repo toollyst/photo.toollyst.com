@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, ui } from '../fixtures';
 
 /*
  * A hand on the area tools (docs/build/items/S-20.md), for their desktop,

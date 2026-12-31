@@ -4,21 +4,22 @@ import {
   type Stroke,
   sameData,
 } from '@photo/engine';
-import { maskValues } from './area';
-import { areaBox } from './area-box';
-import { USUAL_MARGIN } from './area-margin';
-import type { EraseBy } from './area-work';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import type { FillMargin } from './fill-margin';
-import { sourceAsk } from './find-source';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { holeValues, stepHoles } from './holes';
-import type { PictureAspect } from './layout';
-import { WHOLE } from './mask-pixels';
+import { maskValues } from '../area/area';
+import { areaBox } from '../area/area-box';
+import { USUAL_MARGIN } from '../area/area-margin';
+import type { EraseBy } from '../area/area-work';
+import type { FillMargin } from '../area/fill-margin';
+import { sourceAsk } from '../area/find-source';
+import { holeValues, stepHoles } from '../area/holes';
+import { brushMargin, withStrokeMargin } from '../area/stroke-margin';
+import type { PictureAspect } from '../canvas/layout';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { WHOLE } from '../mask/mask-pixels';
+import { isStepLocked } from '../read';
 import { covering } from './patching';
-import { isStepLocked } from './read';
 import { isHandStep, isRetouchStep, NEW_FILL } from './retouch';
 import { inPixels, looksFrom } from './retouch-marks';
 import {
@@ -30,7 +31,6 @@ import {
   withLayer,
 } from './retouch-paint';
 import { placeFor, type RetouchOn, type Seen, sampleAt } from './retouch-place';
-import { brushMargin, withStrokeMargin } from './stroke-margin';
 
 /*
  * What an agent retouches, as a hand would: strokes put on one after

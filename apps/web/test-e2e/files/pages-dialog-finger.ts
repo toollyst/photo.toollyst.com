@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-import { expectNoCutText, expectNoHorizontalOverflow, test } from './fixtures';
-import { importDrawn, libraryOf } from './library';
-import { hold, toPhotos } from './library-finger';
+import { expectNoCutText, expectNoHorizontalOverflow, test } from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
+import { hold, toPhotos } from '../home/library-finger';
 
 /** Every button of the dialog a finger's size, nothing cut or poking out. */
 export async function isForFingers(

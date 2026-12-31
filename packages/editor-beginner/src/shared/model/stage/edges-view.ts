@@ -2,9 +2,8 @@ import { SHARPEN_TOOL, type Step } from '@photo/doc';
 import { type Photo, useStageView } from '@photo/editor';
 import type { EdgesView } from '@photo/engine';
 import { create } from 'zustand';
-
+import { ownLayer, selectedLayer } from '../layer-values';
 import { useClipping } from './clipping';
-import { ownLayer, selectedLayer } from './layer-values';
 
 /*
  * The edges a sharpening keeps to (its Masking), shown black and white in

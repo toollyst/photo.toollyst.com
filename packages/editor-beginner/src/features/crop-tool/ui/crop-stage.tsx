@@ -15,14 +15,14 @@ import {
 import type { Rect, Size } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
-import { handleRoom, type Spot } from '../../../shared/lib/handle-room';
-import { useBox } from '../../../shared/lib/use-box';
-import { useFinger } from '../../../shared/lib/use-finger';
+import { handleRoom, type Spot } from '../../../shared/lib/stage/handle-room';
+import { useBox } from '../../../shared/lib/use/use-box';
+import { useFinger } from '../../../shared/lib/use/use-finger';
 import { useFraming } from '../../../shared/model/framing';
-import { useSeen } from '../../../shared/model/seen';
-import { OnPicture } from '../../../shared/ui/drawn-line';
-import { LineStage } from '../../../shared/ui/line-stage';
-import { LineLoupe, type LoupeAt } from '../../../shared/ui/loupe';
+import { useSeen } from '../../../shared/model/stage/seen';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { LineStage } from '../../../shared/ui/stage/line-stage';
+import { LineLoupe, type LoupeAt } from '../../../shared/ui/stage/loupe';
 import {
   HANDLES,
   type Handle,

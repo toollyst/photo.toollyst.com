@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { hand } from './area-finger';
-import { openValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -10,9 +7,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
-import { openPixels, type Rgb, retouched } from './retouch';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openPixels, type Rgb, retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
+import { hand } from '../selection/area-finger';
 
 /*
  * Image trace by a finger, for the tablet's and the phone's tests

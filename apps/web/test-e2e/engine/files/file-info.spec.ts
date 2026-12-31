@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-import { expect, photo, test } from '../fixtures';
+import { expect, photo, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -10,7 +10,7 @@ import {
   photos,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * What is said about a photo, in the files it exports, as other programs

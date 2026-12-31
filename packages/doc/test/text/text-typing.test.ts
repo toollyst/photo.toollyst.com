@@ -9,9 +9,9 @@ import {
   styleLetters,
   styleText,
   typeText,
-} from '../src';
-import { stepLayers } from '../src/step-layers';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { stepLayers } from '../../src/step-layers';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A canvas that measures every letter half an em wide. */
 class Measuring {

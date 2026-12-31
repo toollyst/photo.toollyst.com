@@ -22,15 +22,19 @@ import {
   useState,
 } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { canPaint, lookUnder, useRetouchOn } from '../../../shared/model/aim';
-import { setBending } from '../../../shared/model/bending';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  canPaint,
+  lookUnder,
+  useRetouchOn,
+} from '../../../shared/model/stage/aim';
+import { setBending } from '../../../shared/model/tools/bending';
 import { ARROWS } from '../../../shared/ui/key-cross';
-import { LineLoupe, type LoupeAt } from '../../../shared/ui/loupe';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
+import { LineLoupe, type LoupeAt } from '../../../shared/ui/stage/loupe';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { bentBy, bentLayer, putBent } from '../model/bent';
 import {
   type CornerAt,

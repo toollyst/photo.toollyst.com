@@ -5,8 +5,8 @@
 import type { JsonObject, Mode } from '@photo/director-mcp';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 async function connect(window: MemoryWindow, mode: Mode = 'propose') {
   const agent = await connectAgent(window, mode);

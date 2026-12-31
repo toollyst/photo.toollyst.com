@@ -4,8 +4,12 @@ import {
   type Rect,
   type Size,
 } from '@photo/engine';
-
-import { thingsOf } from './align';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit } from '../edit';
+import { thingsOf } from '../layers/align';
+import { duplicateLayers } from '../layers/layer-list';
+import { moveAll, movedBy, type ThingsMove } from '../layers/transform';
+import { groupChain, zoneSpans } from '../read';
 import {
   ARTBOARD_GAP,
   artboardsOf,
@@ -15,12 +19,7 @@ import {
   resizeCanvas,
   setArtboards,
 } from './artboards';
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit } from './edit';
-import { duplicateLayers } from './layer-list';
-import { groupChain, zoneSpans } from './read';
 import { reframeSteps } from './reframe';
-import { moveAll, movedBy, type ThingsMove } from './transform';
 
 /*
  * Pages moved, copied and laid out by hand with what is on them, as

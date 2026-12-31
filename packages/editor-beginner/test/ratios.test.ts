@@ -1,7 +1,5 @@
 import type { Size } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
-
-import { handleRoom } from '../src/shared/lib/handle-room';
 import {
   PAPERS,
   paperLike,
@@ -10,6 +8,7 @@ import {
   ratioText,
   swapped,
 } from '../src/shared/lib/ratios';
+import { handleRoom } from '../src/shared/lib/stage/handle-room';
 
 describe('the shapes a photo is cropped to', () => {
   it('knows a paper whichever way it lies', () => {

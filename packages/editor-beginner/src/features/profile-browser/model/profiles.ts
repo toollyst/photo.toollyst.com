@@ -21,10 +21,13 @@ import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 
 import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
-import { isCalculating, smallPicture } from '../../../shared/lib/small-picture';
+import {
+  isCalculating,
+  smallPicture,
+} from '../../../shared/lib/stage/small-picture';
 import type { TilePictureDeps } from '../../../shared/lib/tile-picture';
-import { type Look, pressLook } from '../../../shared/model/looks';
 import { modelOver } from '../../../shared/model/lut-pick';
+import { type Look, pressLook } from '../../../shared/model/stage/looks';
 
 const { adjust: ADJUST } = PHOTO_LAYERS;
 

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, box, call, openImage } from './engine/agent';
-import { scene, startWithEveryModel } from './engine/every-model';
+import { addLayer, box, call, openImage } from '../engine/agent';
+import { scene, startWithEveryModel } from '../engine/models/every-model';
 import {
   expect,
   notBusy,
@@ -10,7 +10,7 @@ import {
   stubPaper,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * Every command there is, done by a hand (docs/build/items/S-92.md): on a

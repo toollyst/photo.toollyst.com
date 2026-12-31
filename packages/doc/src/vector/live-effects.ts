@@ -39,14 +39,14 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, replaceStep, withoutSteps } from './edit';
-import { aloneJobs } from './jobs';
-import { changeList, type ListChange } from './list-change';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, replaceStep, withoutSteps } from '../edit';
+import { aloneJobs } from '../jobs';
+import { changeList, type ListChange } from '../layers/list-change';
+import { placePath } from '../layers/place';
+import { inGroup, isStepLocked, isStepOn, PATH_TOOL } from '../read';
+import { pathFits } from '../text/text-path';
 import { fillShows, outlineOf, pathValues } from './paths';
-import { placePath } from './place';
-import { inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
-import { pathFits } from './text-path';
 
 /*
  * Illustrator's live effects and Envelope Distort as edits: a shape's or

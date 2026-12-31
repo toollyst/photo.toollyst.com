@@ -1,4 +1,4 @@
-import type { ObjectTake, PersonPart } from '../core/area';
+import type { ObjectTake, PersonPart } from '../core/area/area';
 import type { Size, Stroke } from '../core/types';
 import type { TextBox } from '../reading/lines';
 import type { Strip } from '../reading/strip';
@@ -16,7 +16,7 @@ import type { SpreadStroke } from './spread/strokes';
 /*
  * What a picture says of a place on it before anything is selected there:
  * the thing at a point, its people, its depths, its pixels. The render
- * worker answers (`render/answers.ts`, models and all, remembered for the
+ * worker answers (`render/models/answers.ts`, models and all, remembered for the
  * picture as a selection's are); an edit keeps of it what a selection has
  * to (a thing's box, a color), and the selection worker paints what a press
  * would select from it, whatever moves, without asking again.

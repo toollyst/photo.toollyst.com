@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { toolIds } from './add-sheet';
-import { dragOn, openGroup, put } from './column';
+import { fill } from '../color/develop';
+import { call } from '../engine/agent';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
 import {
   askedFor,
   bytesOf,
@@ -10,10 +11,9 @@ import {
   nowOn,
   slowed,
   stageOf,
-} from './compare';
-import { fill } from './develop';
-import { call } from './engine/agent';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
+} from '../photo/compare';
+import { toolIds } from '../screens/add-sheet';
+import { dragOn, openGroup, put } from '../screens/column';
 import {
   brushAt,
   brushOptions,

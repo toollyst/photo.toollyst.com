@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { steps } from './add-sheet';
-import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
+import { expect, openWithPicker, photo, settle, test, ui } from '../fixtures';
+import { steps } from '../screens/add-sheet';
 
 /*
  * A slider of the values under the hand (docs/build/items/S-92.md): one

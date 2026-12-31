@@ -1,13 +1,13 @@
-import { openValues } from './column';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
 import { alignPart, placePart, shapes, shownOf } from './line-up';
-import { expectFingerSized } from './polish';
 
 /** Lining up, spacing and laying out with a finger: the things picked in the list, everything in reach and nothing cut. */
 export function lineUpWithFinger(phone: boolean) {

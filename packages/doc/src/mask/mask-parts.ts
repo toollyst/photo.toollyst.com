@@ -11,14 +11,13 @@ import {
   type Stroke,
   stableStringify,
 } from '@photo/engine';
-
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { maskOf } from '../photo/own-steps';
+import { isStepLocked } from '../read';
+import { stepLayers } from '../step-layers';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
 import { maskPixels, WHOLE } from './mask-pixels';
-import { maskOf } from './own-steps';
-import { isStepLocked } from './read';
-import { stepLayers } from './step-layers';
 
 /*
  * A layer's mask as a list of parts, whatever kind it is: what a hand's

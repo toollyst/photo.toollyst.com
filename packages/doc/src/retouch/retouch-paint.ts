@@ -16,21 +16,22 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { unseenBy } from './area';
-import { overRetouched } from './area-uses';
-import { laidOnShown, outerMove } from './board-move';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
-import { removeStep } from './edits';
-import { jobsOf } from './jobs';
-import { onOwnLayer } from './only-below';
+import { unseenBy } from '../area/area';
+import { overRetouched } from '../area/area-uses';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { removeStep } from '../edits';
+import { jobsOf } from '../jobs';
+import { laidOnShown, outerMove } from '../layers/board-move';
+import { onOwnLayer } from '../mask/only-below';
 import {
   boardOf,
   isStepLocked,
   isStepOn,
   selectedThing,
   stepIndex,
-} from './read';
+} from '../read';
+import { stepLayers } from '../step-layers';
 import { type HandKind, isHandStep, type RetouchKind } from './retouch';
 import {
   anyMeet,
@@ -49,7 +50,6 @@ import {
   type Seen,
   sampleAt,
 } from './retouch-place';
-import { stepLayers } from './step-layers';
 import { wayOf, waysTouch } from './stroke-touch';
 
 /*

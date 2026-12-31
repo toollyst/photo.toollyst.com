@@ -3,11 +3,11 @@ import {
   grainMoves,
   noiseOfSizes,
 } from '../../filters/composite';
+import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, floatsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
-import { WGSL_TRIG } from '../../render/gpu/trig';
 import type { matchGrain } from './spec';
 
 /*

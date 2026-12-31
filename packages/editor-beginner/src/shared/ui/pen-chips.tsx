@@ -2,7 +2,7 @@
 
 import { useT } from '@photo/editor';
 
-import { usePen } from '../model/pen';
+import { usePen } from '../model/tools/pen';
 import { BarChip } from './glass';
 
 /** What pressing a pen harder makes more of. */

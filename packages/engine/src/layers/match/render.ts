@@ -1,8 +1,8 @@
-import { colorStats, matchColors } from '../../core/color-match';
-import { FULL_RECT } from '../../core/geometry';
+import { colorStats, matchColors } from '../../core/color/color-match';
+import { FULL_RECT } from '../../core/place/geometry';
 import type { Rect } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
-import { partPixels } from '../../render/past-edges';
+import { partPixels } from '../../render/screen/past-edges';
 import type { LayerRenderer, RenderContext } from '../define';
 import { referenceOf } from './reference';
 import type { match } from './spec';

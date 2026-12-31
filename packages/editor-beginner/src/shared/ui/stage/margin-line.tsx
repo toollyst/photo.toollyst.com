@@ -3,7 +3,7 @@
 import { layerFrame, type Photo, useT } from '@photo/editor';
 import { useId } from 'react';
 
-import { ValueLine } from './px-slider';
+import { ValueLine } from '../px-slider';
 
 /** The most a margin reaches, in % of the photo's shorter side. */
 const MOST = 5;

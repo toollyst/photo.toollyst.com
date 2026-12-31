@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call } from '../engine/agent';
+import { standInDownloads } from '../files/found-downloads';
+import { expect, settle, test, ui } from '../fixtures';
+import { THINGS } from '../things';
 import {
   blank,
   onScreen,
@@ -9,7 +12,6 @@ import {
   undoOn,
   type XY,
 } from './area-draw';
-import { addLayer, call } from './engine/agent';
 import {
   expectTitle,
   finder,
@@ -22,10 +24,7 @@ import {
   THINGS_SIZE,
   takeFinder,
 } from './find';
-import { expect, settle, test, ui } from './fixtures';
-import { standInDownloads } from './found-downloads';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
-import { THINGS } from './things';
 
 /*
  * Finding what to select by hand (docs/build/items/S-21.md): the subject,

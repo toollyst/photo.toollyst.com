@@ -9,7 +9,7 @@ import {
   stubCutoutModel,
   stubHeicDecoder,
   test,
-} from '../fixtures';
+} from '../../fixtures';
 import {
   addLayer,
   call,
@@ -23,7 +23,7 @@ import {
   setValues,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Files in and out: HEIC decoded on the way in, metadata left out, the

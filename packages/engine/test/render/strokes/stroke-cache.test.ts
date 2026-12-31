@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { Brush, Stroke } from '../../src/core/types';
+import type { Brush, Stroke } from '../../../src/core/types';
 import {
   NOTHING_PAINTED,
   type PaintedSoFar,
   paintingFrom,
-} from '../../src/layers/paint/gpu';
-import { paint } from '../../src/layers/paint/spec';
-import { setMemoryBudget, trim } from '../../src/render/cache';
-import { CoverCanvas } from '../../src/render/drawing';
-import { ExactDrawing } from '../../src/render/drawing-exact';
-import { liquifyField } from '../../src/render/liquify';
+} from '../../../src/layers/paint/gpu';
+import { paint } from '../../../src/layers/paint/spec';
+import { setMemoryBudget, trim } from '../../../src/render/cache';
+import { CoverCanvas } from '../../../src/render/drawing';
+import { ExactDrawing } from '../../../src/render/drawing-exact';
+import { liquifyField } from '../../../src/render/strokes/liquify';
 import {
   drawnSoFar,
   forgetStrokeDrawings,
@@ -18,8 +18,8 @@ import {
   letGoStrokeDrawings,
   strokeDrawingBytes,
   strokeKeys,
-} from '../../src/render/stroke-cache';
-import { normalizeProps } from '../../src/schema';
+} from '../../../src/render/strokes/stroke-cache';
+import { normalizeProps } from '../../../src/schema';
 
 /*
  * Strokes are values with no count (RT-139, the user, 2026-10-25), and a

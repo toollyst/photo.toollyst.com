@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, photoBox, title, undoOn, type XY } from './area-draw';
 import {
   FRUIT,
   fruitPhoto,
@@ -15,11 +13,12 @@ import {
   sizeField,
   spreads,
   takeBrush,
-} from './brushed';
-import { openImage, start } from './engine/agent';
+} from '../brush/brushed';
+import { openImage, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { at100 } from '../masks/refined';
+import { onScreen, photoBox, title, undoOn, type XY } from './area-draw';
 import { paintedOn } from './find';
-import { expect, test, ui } from './fixtures';
-import { at100 } from './refined';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
 
 /*

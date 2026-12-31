@@ -24,9 +24,8 @@ import {
   type Stroke,
 } from '@photo/engine';
 import { create } from 'zustand';
-
-import type { XY } from '../../../shared/lib/drag-on-stage';
 import { say } from '../../../shared/lib/say';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * The marks on the skin of the photo's faces: pimples and sores healed as

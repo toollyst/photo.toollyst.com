@@ -1,11 +1,11 @@
 import type { Painted } from '../brush/paint';
-import type { Affine } from '../core/affine';
-import type { BlendMode } from '../core/blend-modes';
-import { boxSizesFor } from '../core/box-blur';
-import type { FreeformSources } from '../core/freeform-gradient';
-import { paintStopValues } from '../core/paint-geometry';
+import type { BlendMode } from '../core/color/blend-modes';
+import type { FreeformSources } from '../core/paint/freeform-gradient';
+import { paintStopValues } from '../core/paint/paint-geometry';
+import type { GradientPlane } from '../core/paint/vector-gradient';
+import { boxSizesFor } from '../core/pixels/box-blur';
+import type { Affine } from '../core/place/affine';
 import type { BrushBlend, Stroke } from '../core/types';
-import type { GradientPlane } from '../core/vector-gradient';
 import { createCanvas } from './canvas';
 
 /*
@@ -15,7 +15,7 @@ import { createCanvas } from './canvas';
  * the 8-bit engine makes (`layers/paint.ts`, `text/render.ts`); its paint
  * (a color, a gradient, a pattern, a freeform gradient) and how it is laid on are worked out
  * in floats. A layer's renderer says what it draws to a `DrawSink`, once:
- * the GPU's (`gpu/drawing.ts`) lays it in floats on the GPU, the exact
+ * the GPU's (`gpu/paint/drawing.ts`) lays it in floats on the GPU, the exact
  * one (`drawing-exact.ts`) in floats on the CPU, for the parity checks
  * (docs/high-bit-pipeline.md P5). Nothing the color touches is rounded to
  * 8 bits, so a gradient fill does not band.

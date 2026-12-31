@@ -1,12 +1,12 @@
 import { collagePlan, LAYOUTS, MAX_CANVAS, type Size } from '@photo/engine';
 
-import type { ExportStep } from './export-settings';
+import type { ExportStep } from '../files/export-settings';
 import {
   type PrintPhoto,
   type PrintSlot,
   placementOf,
   wholeBox,
-} from './print';
+} from '../files/print';
 
 /*
  * Photos laid out in one picture: a grid, a strip, one big beside small

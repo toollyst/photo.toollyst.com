@@ -1,17 +1,9 @@
-import { type BlendIf, FULL_RANGE } from '../core/blend-if';
-import { isDistorted, pictureMap, warpCells } from '../core/placement';
-import type { Placement, Rect } from '../core/types';
-import { MASK_PROPS } from '../layers/mask';
-import { normalizeProps } from '../schema';
-import {
-  alphaApart,
-  bytesOf,
-  fadeMask,
-  layerOf,
-  pictureOf,
-  shownApart,
-} from './bench-pictures';
-import { decontaminated, knockedOut, mixedInto, withBlendIf } from './blend';
+import { type BlendIf, FULL_RANGE } from '../../core/color/blend-if';
+import { isDistorted, pictureMap, warpCells } from '../../core/place/placement';
+import type { Placement, Rect } from '../../core/types';
+import { MASK_PROPS } from '../../layers/mask';
+import { normalizeProps } from '../../schema';
+import { decontaminated, knockedOut, mixedInto, withBlendIf } from '../blend';
 import {
   exactBlendIf,
   exactBlur,
@@ -20,22 +12,30 @@ import {
   exactLinear,
   exactLuminance,
   exactMapped,
-} from './exact';
-import { knockedOutPicture, mixedPictures } from './gpu/blend';
-import { blendIfPicture } from './gpu/blend-if';
-import { decontaminatedPicture } from './gpu/decontaminate';
-import { gpuDevice } from './gpu/device';
-import { gpuMaskOf, keepInsidePicture } from './gpu/mask';
+} from '../exact';
+import { knockedOutPicture, mixedPictures } from '../gpu/blend';
+import { blendIfPicture } from '../gpu/blend-if';
+import { decontaminatedPicture } from '../gpu/decontaminate';
+import { gpuDevice } from '../gpu/device';
+import { gpuMaskOf, keepInsidePicture } from '../gpu/mask';
 import {
   closePicture,
   floatsOf,
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
-} from './gpu/picture';
-import { meshOf, partOfPicture, placedPicture } from './gpu/resample';
-import { keepInside, type MaskValues, maskOf, maskShape } from './mask';
-import { drawPlaced, partOf } from './placed';
+} from '../gpu/picture';
+import { meshOf, partOfPicture, placedPicture } from '../gpu/resample';
+import { keepInside, type MaskValues, maskOf, maskShape } from '../mask/mask';
+import { drawPlaced, partOf } from '../placed';
+import {
+  alphaApart,
+  bytesOf,
+  fadeMask,
+  layerOf,
+  pictureOf,
+  shownApart,
+} from './bench-pictures';
 
 /*
  * Worker only. The GPU parts a layer's masking and mixing need, each

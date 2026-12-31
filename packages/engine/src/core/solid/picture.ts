@@ -1,3 +1,4 @@
+import type { PathData } from '../path/vector-path';
 import {
   eyeOf,
   fittingInset,
@@ -7,7 +8,6 @@ import {
   towardLight,
 } from '../three-d';
 import type { Size } from '../types';
-import type { PathData } from '../vector-path';
 import {
   drawSolid,
   type SeenSolid,

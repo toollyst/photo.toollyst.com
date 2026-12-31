@@ -14,7 +14,7 @@ import {
 import type { Stroke } from '@photo/engine';
 import { useEffect } from 'react';
 
-import { useBrushHand } from '../../../shared/lib/use-brush-hand';
+import { useBrushHand } from '../../../shared/lib/use/use-brush-hand';
 import { usePaintedPictures } from '../lib/use-pictures';
 import {
   HISTORY_BRUSH,

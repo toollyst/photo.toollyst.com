@@ -1,3 +1,3 @@
-import { brushedByFinger } from './brush-finger';
+import { brushedByFinger } from '../brush/brush-finger';
 
 brushedByFinger();

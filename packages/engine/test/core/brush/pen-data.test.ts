@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-
-import { calligraphicStroke } from '../../src/core/path-brushes';
 import {
   normalizePenSamples,
   penReading,
   penSamplesAlong,
-} from '../../src/core/pen-data';
-import type { PathData, PathXY } from '../../src/core/vector-path';
+} from '../../../src/core/brush/pen-data';
+import { calligraphicStroke } from '../../../src/core/path/path-brushes';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
 
 /** Whether a point is inside the pieces (nonzero). */
 function covers(pieces: PathData, { x, y }: PathXY): boolean {

@@ -1,4 +1,4 @@
-import { type PuppetMode, pinnedPoint } from '../core/mls';
+import { type PuppetMode, pinnedPoint } from '../core/place/mls';
 import type { Size, Stroke } from '../core/types';
 import { fieldSize, type LiquifyField, smoothField } from '../warp/field';
 

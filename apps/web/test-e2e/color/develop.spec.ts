@@ -1,7 +1,50 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { addByTyping, steps, scene as strongScene } from './add-sheet';
-import { boxAt, onPhoto, openGroup, openValues, pickStep, put } from './column';
+import {
+  addLayer,
+  call,
+  colorsAt,
+  decode,
+  exported,
+  type Point,
+  photos,
+  standInLibRaw,
+} from '../engine/agent';
+import {
+  CARD,
+  H,
+  light,
+  placeOf,
+  RAW,
+  roomPhoto,
+  spread,
+  stepsOf,
+  values16,
+  valuesOf,
+  W,
+} from '../engine/develop';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  photo,
+  pixelPng,
+  settle,
+  stubCutoutModel,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { cutValues, misplaced } from '../home/settings-panels';
+import { addByTyping, steps, scene as strongScene } from '../screens/add-sheet';
+import {
+  boxAt,
+  onPhoto,
+  openGroup,
+  openValues,
+  pickStep,
+  put,
+} from '../screens/column';
 import {
   becomes,
   dragSlider,
@@ -24,43 +67,6 @@ import {
   undoOnce,
   waits,
 } from './develop';
-import {
-  addLayer,
-  call,
-  colorsAt,
-  decode,
-  exported,
-  type Point,
-  photos,
-  standInLibRaw,
-} from './engine/agent';
-import {
-  CARD,
-  H,
-  light,
-  placeOf,
-  RAW,
-  roomPhoto,
-  spread,
-  stepsOf,
-  values16,
-  valuesOf,
-  W,
-} from './engine/develop';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openWithPicker,
-  photo,
-  pixelPng,
-  settle,
-  stubCutoutModel,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
-import { cutValues, misplaced } from './settings-panels';
 
 /*
  * The develop panel in the column: the photo's own light and color, a RAW's

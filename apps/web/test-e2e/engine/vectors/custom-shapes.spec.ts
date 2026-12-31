@@ -1,5 +1,13 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, near, newCanvas, start } from './agent';
+import { expect, test } from '../../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  start,
+} from '../agent';
 
 /*
  * Photoshop's custom shapes as an agent uses them: two shapes kept as one

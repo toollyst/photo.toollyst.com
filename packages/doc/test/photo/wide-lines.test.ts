@@ -15,8 +15,8 @@ import {
   wideAngleStep,
   wideCurve,
   wideLines,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const SIZE = { width: 1200, height: 800 };
 const HORIZON = {

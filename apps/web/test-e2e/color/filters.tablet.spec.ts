@@ -1,4 +1,3 @@
-import { openAdd, scene } from './add-sheet';
 import {
   expect,
   expectNoCutText,
@@ -8,7 +7,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, scene } from '../screens/add-sheet';
 
 /* The Filters tab and a point on a tablet, held either way: for a finger. */
 

@@ -8,24 +8,23 @@ import {
   sameData,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { isDepthBlur, isUnfocused, withFocusOf } from './depth-focus';
-import { ADJUST_TOOL, type DevelopOn } from './develop-values';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, photoFields } from './edit';
-import { copySteps } from './edits';
-import { CUTOUT_TOOL } from './mask-parts';
+import { settleOn } from '../canvas/reframe';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, photoFields } from '../edit';
+import { copySteps } from '../edits';
+import { CUTOUT_TOOL } from '../mask/mask-parts';
 import {
   holdsCutout,
   keepsSelected,
   ownKeys,
   sentPhoto,
   sentStep,
-} from './mask-sent';
+} from '../mask/mask-sent';
+import { photosRead } from '../photo-refs';
+import { isDepthBlur, isUnfocused, withFocusOf } from './depth-focus';
+import { ADJUST_TOOL, type DevelopOn } from './develop-values';
 import { maskOf } from './own';
-import { photosRead } from './photo-refs';
 import { rawStep } from './raw';
-import { settleOn } from './reframe';
 import {
   bothOnAdjust,
   LIGHT_KEYS,

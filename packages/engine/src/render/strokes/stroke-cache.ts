@@ -1,4 +1,4 @@
-import { stableStringify } from '../core/hash';
+import { stableStringify } from '../../core/hash';
 
 /*
  * Worker only. What a layer's earlier strokes drew, kept so a new stroke

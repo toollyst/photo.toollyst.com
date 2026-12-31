@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, pull, type XY } from './area-draw';
-import { apart, keepPicture } from './area-work';
-import { expect, test } from './fixtures';
+import { expect, test } from '../fixtures';
+import { onScreen, pull, type XY } from '../selection/area-draw';
+import { apart, keepPicture } from '../selection/area-work';
+import { edgeThere, selectArea } from '../selection/selection';
 import {
   drawn,
   openWall,
@@ -15,7 +15,6 @@ import {
   takeRetouch,
   WALL,
 } from './retouch';
-import { edgeThere, selectArea } from './selection';
 
 /*
  * The patch tool (docs/build/items/S-30.md): what is gone round is dragged

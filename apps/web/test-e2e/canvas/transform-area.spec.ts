@@ -1,17 +1,23 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, pull, take, title, undoOn, type XY } from './area-draw';
-import { call } from './engine/agent';
-import { finder, openThings, picks, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
-import { HAIR, hairy } from './refined';
+import { call } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { HAIR, hairy } from '../masks/refined';
+import {
+  onScreen,
+  pull,
+  take,
+  title,
+  undoOn,
+  type XY,
+} from '../selection/area-draw';
+import { finder, openThings, picks, THINGS_SIZE } from '../selection/find';
 import {
   useSelection as changeSelection,
   edgeOf,
   edgeThere,
   maskOf,
   selectArea,
-} from './selection';
+} from '../selection/selection';
 
 /*
  * The edge of what is selected moved, sized and turned by hand

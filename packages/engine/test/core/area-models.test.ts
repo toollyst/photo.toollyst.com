@@ -5,7 +5,7 @@ import {
   type AreaShape,
   areaModelItems,
   areaUsesModel,
-} from '../../src/core/area';
+} from '../../src/core/area/area';
 import { modelItem } from '../../src/models';
 
 const of = (...shapes: AreaShape[]): Area => ({

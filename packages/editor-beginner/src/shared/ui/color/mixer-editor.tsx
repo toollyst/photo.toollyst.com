@@ -7,13 +7,12 @@ import {
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
 import type { CSSProperties } from 'react';
-
-import { MIXER_TOOL, PULLS, useColorView } from '../model/color-view';
-import type { LayerValues } from '../model/layer-values';
-import { Swatch } from './glass';
-import { LayerRow } from './layer-row';
-import { PullButton } from './pull-button';
-import { ReachButton } from './reach-button';
+import type { LayerValues } from '../../model/layer-values';
+import { MIXER_TOOL, PULLS, useColorView } from '../../model/stage/color-view';
+import { Swatch } from '../glass';
+import { LayerRow } from '../layer-row';
+import { PullButton } from '../pull-button';
+import { ReachButton } from '../reach-button';
 
 /** The values of the Color mixer this shows, for a form beside it to leave out. */
 export const MIXER_SHOWN: readonly string[] = MIXER_BANDS.flatMap(({ id }) =>

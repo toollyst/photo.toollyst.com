@@ -1,8 +1,8 @@
 import { DEFAULT_COLLAGE, DEFAULT_MERGE } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 describe('several photos made into a new one', () => {
   test('merges them as asked, the rest of the settings as they are by default', async () => {

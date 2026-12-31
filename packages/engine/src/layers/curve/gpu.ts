@@ -3,7 +3,7 @@ import {
   isFlatParametric,
   isLinearCurve,
   parametricSamples,
-} from '../../core/curve';
+} from '../../core/color/curve';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import {

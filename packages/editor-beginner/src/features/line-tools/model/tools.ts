@@ -10,7 +10,7 @@ import { PencilRulerIcon } from 'lucide-react';
 import {
   PERSPECTIVE_LINES,
   WIDE_LINES,
-} from '../../../shared/model/line-tools';
+} from '../../../shared/model/tools/line-tools';
 import { PerspectiveLinesStage, WideLinesStage } from '../ui/line-stages';
 
 /**

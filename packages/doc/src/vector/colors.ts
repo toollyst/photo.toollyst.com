@@ -11,7 +11,7 @@ import {
   storedEntry,
 } from '@photo/engine';
 
-import type { Step } from './document';
+import type { Step } from '../document';
 
 /*
  * Every color a layer has, wherever it is: a value of its own, or one in a

@@ -5,7 +5,7 @@ import {
   type Symmetry,
   symmetricStrokes,
   symmetryLines,
-} from '../../src/core/symmetry';
+} from '../../src/core/path/symmetry';
 
 const SIZE = { width: 400, height: 300 };
 

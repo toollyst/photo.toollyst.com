@@ -4,8 +4,8 @@ import {
   isVariableWidth,
   variableStroke,
   widthAt,
-} from '../../src/core/variable-stroke';
-import type { PathData, PathXY } from '../../src/core/vector-path';
+} from '../../../src/core/path/variable-stroke';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
 
 /** How many times the pieces wind around `point` (nonzero: covered). */
 function winding(pieces: PathData, { x, y }: PathXY): number {

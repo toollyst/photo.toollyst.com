@@ -13,9 +13,8 @@ import {
   type Stroke,
   sameData,
 } from '@photo/engine';
-
-import { paint, usePainted } from '../../../shared/model/painted';
-import { useShownEdge } from '../../../shared/model/shown-edge';
+import { useShownEdge } from '../../../shared/model/stage/shown-edge';
+import { paint, usePainted } from '../../../shared/model/tools/painted';
 import { saysOf } from './reading';
 
 /** What a stroke goes on, as the selection worker has it. */

@@ -14,7 +14,10 @@ import { STYLE_PROPS, sameData } from '@photo/engine';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 
-import { type Handle, HandleTrack } from '../../../shared/ui/handle-track';
+import {
+  type Handle,
+  HandleTrack,
+} from '../../../shared/ui/stage/handle-track';
 
 /** The ends of the range a layer shows in: of its own light, and of what is under it. */
 const RANGES = [

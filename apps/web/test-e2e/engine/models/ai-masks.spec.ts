@@ -1,8 +1,7 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import { callTool, expect, stubFaceModel, test } from '../fixtures';
-import { standInFoundModels } from '../found-models';
+import { standInFoundModels } from '../../files/found-models';
+import { callTool, expect, stubFaceModel, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -15,8 +14,8 @@ import {
   setValues,
   start,
   textOf,
-} from './agent';
-import { standInObjectModel } from './object-model';
+} from '../agent';
+import { standInObjectModel } from '../object-model';
 import { standInSubjectModel } from './subject-model';
 
 /*

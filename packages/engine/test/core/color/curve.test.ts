@@ -5,7 +5,7 @@ import {
   curveTable,
   LINEAR_POINTS,
   parametricTable,
-} from '../../src/core/curve';
+} from '../../../src/core/color/curve';
 
 describe('curveFunction', () => {
   it('passes through every point', () => {

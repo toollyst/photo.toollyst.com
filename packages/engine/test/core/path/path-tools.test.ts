@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { cubicAt, segmentCount, segmentOf } from '../../src/core/path-edit';
-import { erasePathAlong, smoothPathAlong } from '../../src/core/path-tools';
-import type { PathData, Subpath } from '../../src/core/vector-path';
+import {
+  cubicAt,
+  segmentCount,
+  segmentOf,
+} from '../../../src/core/path/path-edit';
+import {
+  erasePathAlong,
+  smoothPathAlong,
+} from '../../../src/core/path/path-tools';
+import type { PathData, Subpath } from '../../../src/core/path/vector-path';
 
 const square: Subpath = {
   closed: true,

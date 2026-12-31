@@ -1,9 +1,9 @@
-import { addLayer, call, colorsAt, setValues, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, call, colorsAt, setValues, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 import { rgb, share } from './paint-bucket';
 import { drag, penOn, undo } from './pen';
-import { retouched } from './retouch';
 
 /*
  * A layer's linked copies (docs/build/items/S-56.md): made by a press,

@@ -1,7 +1,7 @@
+import { expect, expectNoCutText, settle, test, ui } from '../fixtures';
+import { takePhotoTool } from '../screens/column';
 import { photoBox, type XY } from './area-draw';
 import { areaByFinger } from './area-finger';
-import { takePhotoTool } from './column';
-import { expect, expectNoCutText, settle, test, ui } from './fixtures';
 import { maskOf } from './selection';
 
 areaByFinger();

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, ui, undoSaid } from '../fixtures';
-import { historyOf, openHistory } from '../history';
+import { expect, test, ui, undoSaid } from '../../fixtures';
+import { historyOf, openHistory } from '../../layers/history';
 import {
   addLayer,
   call,
@@ -11,8 +11,8 @@ import {
   start,
   undo,
   unzip,
-} from './agent';
-import { startWithEveryModel } from './every-model';
+} from '../agent';
+import { startWithEveryModel } from '../models/every-model';
 import {
   drawn,
   failing,
@@ -21,7 +21,7 @@ import {
   pictureOn,
   reopened,
   savedProject,
-} from './kept';
+} from '../models/kept';
 import { keptOf, keptText } from './on-disk';
 
 /*

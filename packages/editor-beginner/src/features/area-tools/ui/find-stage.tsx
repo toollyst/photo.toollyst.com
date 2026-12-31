@@ -14,9 +14,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { keysOf, type Moved } from '../../../shared/lib/drag-on-stage';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+import { keysOf, type Moved } from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { boxFrom, type XY } from '../lib/box';
 import { KeysHeld } from '../lib/keys';
 import { boxPath } from '../lib/live-line';

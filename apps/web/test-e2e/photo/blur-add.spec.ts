@@ -1,8 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { openAdd, scene, steps } from './add-sheet';
-import { blurred, drawn, squares } from './blur';
-import { pickStep, put } from './column';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +6,10 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, scene, steps } from '../screens/add-sheet';
+import { pickStep, put } from '../screens/column';
+import { blurred, drawn, squares } from './blur';
 
 /*
  * The fourteen ways to blur where they are picked (docs/build/items/

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, take, type XY } from '../area-draw';
+import { expect, notBusy, test, ui } from '../fixtures';
+import { onScreen, take, type XY } from '../selection/area-draw';
 import {
   areaTool,
   type FindTool,
@@ -8,9 +8,8 @@ import {
   openThings,
   paintedThere,
   readThere,
-} from '../find';
-import { expect, notBusy, test, ui } from '../fixtures';
-import { edgeOf, edgeThere } from '../selection';
+} from '../selection/find';
+import { edgeOf, edgeThere } from '../selection/selection';
 import { THINGS } from '../things';
 import { share, tellMoves, traced } from './traced';
 

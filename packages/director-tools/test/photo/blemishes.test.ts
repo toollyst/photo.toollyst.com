@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, faceAt } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, faceAt } from '../../testing';
+import { connectAgent } from '../connect';
 
 const mark = (x: number, kind: 'sore' | 'mole', strength = 0.3) => ({
   x,

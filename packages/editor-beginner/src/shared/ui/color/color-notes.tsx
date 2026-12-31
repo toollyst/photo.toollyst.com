@@ -3,7 +3,7 @@
 import { useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 
-import { setOwn } from '../model/own-values';
+import { setOwn } from '../../model/own-values';
 
 /** Why a color control does nothing, in its place or over it. */
 const NOTE = 'm-0 text-xs text-muted-foreground [overflow-wrap:anywhere]';

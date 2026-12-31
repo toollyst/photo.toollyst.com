@@ -1,9 +1,6 @@
 import { front } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import { fisheyeSea, type Sliders, scenePhoto } from './building-photo';
-import { openGroup, pickStep } from './column';
-import { numberOf, undoOnce } from './develop';
+import { numberOf, undoOnce } from '../color/develop';
 import {
   addLayer,
   call,
@@ -12,10 +9,16 @@ import {
   type Point,
   photos,
   start,
-} from './engine/agent';
-import { reopened } from './engine/kept';
-import { openFromDisk } from './engine/on-disk';
-import { expect, expectNoCutText, pixelPng, test, ui } from './fixtures';
+} from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { reopened } from '../engine/models/kept';
+import { expect, expectNoCutText, pixelPng, test, ui } from '../fixtures';
+import {
+  fisheyeSea,
+  type Sliders,
+  scenePhoto,
+} from '../retouch/building-photo';
+import { openGroup, pickStep } from '../screens/column';
 import {
   canvasOf,
   edgeContrast,

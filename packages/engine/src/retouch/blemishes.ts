@@ -1,4 +1,4 @@
-import { boxMean } from '../core/box-blur';
+import { boxMean } from '../core/pixels/box-blur';
 
 /*
  * Where a face's skin has small marks, to heal them one by one: each stands

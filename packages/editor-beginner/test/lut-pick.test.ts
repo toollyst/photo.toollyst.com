@@ -9,7 +9,6 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lutTarget } from '../src/features/add-items/model/over';
-import { type LookedAt, useLooks } from '../src/shared/model/looks';
 import {
   begin,
   end,
@@ -22,6 +21,7 @@ import {
   pressNoLut,
   useLutPick,
 } from '../src/shared/model/lut-pick';
+import { type LookedAt, useLooks } from '../src/shared/model/stage/looks';
 
 /*
  * Picking a LUT: for the place it was opened for, whatever is done to the
@@ -59,7 +59,7 @@ vi.mock('@photo/editor', async (original) => ({
   }),
   stepPictureSoon: async () => null,
 }));
-vi.mock('../src/shared/model/counted-picture', () => ({
+vi.mock('../src/shared/model/stage/counted-picture', () => ({
   isBlankBottom: async () => world.blank,
 }));
 vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next));

@@ -1,8 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-
-import { largeScene, openAdd, SEEN, steps } from '../add-sheet';
 import { callTool, expect, openWithPicker, test } from '../fixtures';
+import { largeScene, openAdd, SEEN, steps } from '../screens/add-sheet';
 import { followed, idle } from './followed';
 
 /*

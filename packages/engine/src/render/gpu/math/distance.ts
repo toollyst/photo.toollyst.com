@@ -1,5 +1,5 @@
-import { BUFFER } from './flags';
-import { newPicture, type Picture } from './picture';
+import { BUFFER } from '../flags';
+import { newPicture, type Picture } from '../picture';
 
 /*
  * Worker only. Each pixel's distance, in pixels, to the nearest pixel at

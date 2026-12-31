@@ -10,8 +10,8 @@ import {
   sameData,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { jobsOf } from './jobs';
+import type { PhotoDocument, Step } from '../document';
+import { jobsOf } from '../jobs';
 
 /*
  * What a model looked at when it answered for a step (`ModelAnswer.look`),

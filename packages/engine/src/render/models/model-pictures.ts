@@ -3,14 +3,14 @@ import {
   type AnswerPlanes,
   joinPlanes,
   planesIn,
-} from '../codecs/answer-file';
-import type { RgbPicture } from '../codecs/packed-picture';
-import type { Size } from '../core/types';
+} from '../../codecs/answer-file';
+import type { RgbPicture } from '../../codecs/packed-picture';
+import type { Size } from '../../core/types';
+import { createCanvas } from '../canvas';
+import { bring } from '../elsewhere';
+import { packAnswer, packPicture, unpackAnswer, unpackPicture } from '../files';
+import { type Scratch, scratchNow } from '../scratch';
 import type { Keeping } from './answering';
-import { createCanvas } from './canvas';
-import { bring } from './elsewhere';
-import { packAnswer, packPicture, unpackAnswer, unpackPicture } from './files';
-import { type Scratch, scratchNow } from './scratch';
 
 /*
  * Worker only. What models answered of pictures, kept by what they were

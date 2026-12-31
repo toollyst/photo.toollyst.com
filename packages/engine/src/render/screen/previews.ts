@@ -1,8 +1,6 @@
-import type { Size } from '../core/types';
-import { reading, retire, scheduleSweep } from './cache';
-import { scaledCopy } from './canvas';
-import { previewScaleOf, scaledSize } from './copy-sizes';
-import { noteUsed, usedAt } from './drew';
+import type { Size } from '../../core/types';
+import { reading, retire, scheduleSweep } from '../cache';
+import { scaledCopy } from '../canvas';
 import {
   boardStart,
   computePhotoBoard,
@@ -10,9 +8,9 @@ import {
   pixelsAt,
   stepText,
   stepWork,
-} from './pipeline';
-import { photoSideOf } from './scene';
-import { photoChain, sourceOf } from './sources';
+} from '../pipeline';
+import { photoSideOf } from '../scene';
+import { photoChain, sourceOf } from '../sources';
 import {
   jobRefs,
   NO_SETTINGS,
@@ -22,7 +20,9 @@ import {
   screenOf,
   tick,
   type Work,
-} from './state';
+} from '../state';
+import { previewScaleOf, scaledSize } from './copy-sizes';
+import { noteUsed, usedAt } from './drew';
 
 /*
  * Worker only. Large photos are previewed first, as photo editors do: the

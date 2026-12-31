@@ -17,12 +17,14 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { maskValues } from './area';
-import { BITMAP_TOOL, bitmapStep } from './bake';
-import type { PhotoDocument, Step, StepGroup } from './document';
-import { type Edit, toolStep } from './edit';
-import { type GlobalLight, usesGlobalLight } from './global-light';
-import { placePath, turnedPlacement } from './place';
+import { maskValues } from '../area/area';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { type GlobalLight, usesGlobalLight } from '../layers/global-light';
+import { placePath, turnedPlacement } from '../layers/place';
+import { BOARD_TOOL } from '../read';
+import { BITMAP_TOOL, bitmapStep } from '../retouch/bake';
+import { pointTextValues, weightFor } from '../vector/svg-import';
 import {
   blendFromPsd,
   colorFromPsd,
@@ -43,8 +45,6 @@ import {
 } from './psd-shape';
 import { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
 import { blendIfFromPsd, styleFromPsd } from './psd-style';
-import { BOARD_TOOL } from './read';
-import { pointTextValues, weightFor } from './svg-import';
 
 /*
  * A Photoshop file opened as layers (F4a). Each layer at the top of the

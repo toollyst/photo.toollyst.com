@@ -1,4 +1,4 @@
-import { newCanvas, start } from './engine/agent';
+import { newCanvas, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -7,7 +7,7 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
 
 /* Finding a command under a finger (docs/build/items/S-90.md). */
 

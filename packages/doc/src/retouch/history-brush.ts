@@ -4,17 +4,20 @@ import {
   type Stroke,
   stableStringify,
 } from '@photo/engine';
-
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProp } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import {
+  type HistoryState,
+  type NoState,
+  statePicture,
+} from '../history/state-picture';
+import { jobOf } from '../jobs';
+import { addLayer } from '../layers/layers';
+import { isStepLocked, isStepOn, zoneSpans } from '../read';
 import { type Baked, type BakePlan, BITMAP_TOOL, NotKept } from './bake';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProp } from './edits';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { jobOf } from './jobs';
-import { addLayer } from './layers';
-import { isStepLocked, isStepOn, zoneSpans } from './read';
-import { type HistoryState, type NoState, statePicture } from './state-picture';
 
 /*
  * Photoshop's History Brush: paint back the picture as it was at a moment

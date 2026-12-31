@@ -18,8 +18,8 @@ import {
   threadText,
   toggleLock,
   unthreadText,
-} from '../src';
-import { after as applied, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after as applied, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

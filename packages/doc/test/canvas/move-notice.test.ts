@@ -7,7 +7,7 @@ import {
   PERSPECTIVE_CROP_TOOL,
   type Step,
   TURN_TOOL,
-} from '../src';
+} from '../../src';
 
 const PHOTO = { width: 1200, height: 800 };
 

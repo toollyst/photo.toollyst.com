@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { everyPanel } from './settings-panels';
 
 // The narrowest phone the rows are laid out for.

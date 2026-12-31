@@ -3,7 +3,7 @@ import { fillFromAround, msg, type Photo, pressFeature } from '@photo/editor';
 import type { FormValues } from '@photo/engine';
 
 import { type FillWay, fillWay } from '../../../shared/lib/fill-ways';
-import { aimedAt } from '../../../shared/model/area-work';
+import { aimedAt } from '../../../shared/model/tools/area-work';
 import {
   AROUND,
   type AroundFill,

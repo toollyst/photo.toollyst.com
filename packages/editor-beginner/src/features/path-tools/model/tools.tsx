@@ -1,6 +1,6 @@
 import { type HeldTool, msg, usePhotoStore } from '@photo/editor';
 import { PenToolIcon, SplineIcon, VectorSquareIcon } from 'lucide-react';
-import { lineOfPhoto } from '../../../shared/model/photo-line';
+import { lineOfPhoto } from '../../../shared/model/tools/photo-line';
 import type { Way } from '../lib/drawn';
 import {
   PenOptions,

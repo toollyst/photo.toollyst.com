@@ -2,7 +2,7 @@
 
 import { type Photo, SELECT, useHeldTool } from '@photo/editor';
 
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { useMarkKeys } from '../lib/keys';
 import { dotsOf } from '../lib/marks';
 import { hearMarks } from '../model/mark-keys';

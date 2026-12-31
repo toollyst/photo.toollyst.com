@@ -1,12 +1,11 @@
 import { makePng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
-
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { rgb, share } from './paint-bucket';
-import { penOn, spot, undo } from './pen';
-import { retouched } from './retouch';
+import { rgb, share } from '../design/paint-bucket';
+import { penOn, spot, undo } from '../design/pen';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * What is between two things, things on a line, and another picture in a

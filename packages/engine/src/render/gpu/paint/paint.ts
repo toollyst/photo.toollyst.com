@@ -2,20 +2,23 @@ import {
   FREEFORM_POINT,
   FREEFORM_SEGMENT,
   type FreeformSources,
-} from '../../core/freeform-gradient';
-import type { GradientField } from '../../core/gradient-field';
-import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
-import type { GradientPlane } from '../../core/vector-gradient';
-import { type GatherPass, runGatherPass } from './gather';
-import { closePicture, copyInto, newPicture, type Picture } from './picture';
-import { WGSL_PAINT_AT } from './style-masks';
-import { WGSL_TRIG } from './trig';
+} from '../../../core/paint/freeform-gradient';
+import type { GradientField } from '../../../core/paint/gradient-field';
+import {
+  type GradientStop,
+  paintStopValues,
+} from '../../../core/paint/paint-geometry';
+import type { GradientPlane } from '../../../core/paint/vector-gradient';
+import { type GatherPass, runGatherPass } from '../gather';
+import { WGSL_TRIG } from '../math/trig';
+import { closePicture, copyInto, newPicture, type Picture } from '../picture';
+import { WGSL_PAINT_AT } from '../style-masks';
 
 /*
  * Worker only. Paints worked out where each pixel is, in floats: a
- * gradient over a field (`core/gradient-field.ts`), a tile repeated,
+ * gradient over a field (`core/paint/gradient-field.ts`), a tile repeated,
  * turned and scaled (a canvas pattern), and a freeform gradient's colors
- * (`core/freeform-gradient.ts`). The gradient and pattern fill layers,
+ * (`core/paint/freeform-gradient.ts`). The gradient and pattern fill layers,
  * the layer style's overlays and strokes and the drawn shapes paint with
  * them.
  */
@@ -193,7 +196,7 @@ export function patternPicture(
 }
 
 /**
- * A drawn gradient (`core/vector-gradient.ts`'s `planeAt`): each pixel
+ * A drawn gradient (`core/paint/vector-gradient.ts`'s `planeAt`): each pixel
  * center (moved by the part's corner `ox`, `oy`) taken to the gradient's
  * plane (`a`…`f`); along it for a linear one (`kind` 0), or the largest
  * circle from the focal point (`fx`, `fy`) to the unit circle through it

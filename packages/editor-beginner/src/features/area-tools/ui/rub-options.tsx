@@ -18,7 +18,7 @@ import { HelpTip } from '@photo/ui-fields';
 import { MinusIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { useEffect, useId } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { openOptions } from '../../../shared/model/column';
 import { BarTile } from '../../../shared/ui/glass';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';

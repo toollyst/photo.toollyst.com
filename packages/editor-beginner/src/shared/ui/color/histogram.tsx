@@ -10,7 +10,7 @@ import {
   heightFor,
   lowest,
   TALL,
-} from '../lib/histogram';
+} from '../../lib/histogram';
 
 type Channels = Readonly<Record<Channel, ArrayLike<number>>>;
 

@@ -1,15 +1,27 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, blank, onScreen, photoBox, type XY } from './area-draw';
+import { addLayer, call, colorsAt, photos, start } from '../engine/agent';
+import { expect, LONG_NAME, test, ui } from '../fixtures';
+import {
+  areaStage,
+  blank,
+  onScreen,
+  photoBox,
+  type XY,
+} from '../selection/area-draw';
 import {
   apart,
   doWork,
   keepPicture,
   selectionAgain,
   stepsNow,
-} from './area-work';
-import { addLayer, call, colorsAt, photos, start } from './engine/agent';
-import { expect, LONG_NAME, test, ui } from './fixtures';
+} from '../selection/area-work';
+import {
+  edgeOf,
+  edgeThere,
+  maskOf,
+  selectArea,
+  useSelection,
+} from '../selection/selection';
 import {
   addPart,
   areasDrawn,
@@ -29,13 +41,6 @@ import {
   undos,
   way,
 } from './mask';
-import {
-  edgeOf,
-  edgeThere,
-  maskOf,
-  selectArea,
-  useSelection,
-} from './selection';
 
 /*
  * A layer's mask by hand (docs/build/items/S-24.md): where it is seen in the

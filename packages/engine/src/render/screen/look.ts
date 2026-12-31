@@ -1,7 +1,7 @@
-import { breather } from './breath';
-import { reading } from './cache';
-import { copyOf } from './frames';
-import type { KnownAnswers } from './kept-answer';
+import { breather } from '../breath';
+import { reading } from '../cache';
+import { copyOf } from '../frames';
+import type { KnownAnswers } from '../models/kept-answer';
 import {
   boardStart,
   chainsOf,
@@ -11,12 +11,12 @@ import {
   failuresOf,
   floorOf,
   pixelsAt,
-} from './pipeline';
+} from '../pipeline';
+import type { StepJob } from '../protocol';
+import { photoSideOf } from '../scene';
+import { sourceOf } from '../sources';
+import { type Node, type PhotoState, STALE, type Work } from '../state';
 import { previewBelow, previewScale } from './previews';
-import type { StepJob } from './protocol';
-import { photoSideOf } from './scene';
-import { sourceOf } from './sources';
-import { type Node, type PhotoState, STALE, type Work } from './state';
 
 /*
  * Worker only. The photo as it would be with other steps than it has (a

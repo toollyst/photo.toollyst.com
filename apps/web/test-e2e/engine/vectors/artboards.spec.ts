@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, zipNames } from '../fixtures';
+import { expect, test, zipNames } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -10,7 +10,7 @@ import {
   near,
   photoOf,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Artboards (Illustrator's): one design, several named pages on one

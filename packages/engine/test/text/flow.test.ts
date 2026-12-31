@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { polylineOf } from '../../src/core/path-walk';
+import { polylineOf } from '../../src/core/path/path-walk';
 import { getLayerSpec } from '../../src/layers';
 import { normalizeValue } from '../../src/schema';
 // The layers' index hands the wrap its kinds.

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
-import { decode, newCanvas, start } from './agent';
+import { callTool, expect, test } from '../../fixtures';
+import { decode, newCanvas, start } from '../agent';
 
 /*
  * Lightroom's Web to a file: open photos made into a site of plain files

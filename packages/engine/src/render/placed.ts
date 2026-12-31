@@ -2,8 +2,8 @@
 // turned, slanted, flipped; bent by perspective or a warp): what a Pixels
 // layer does with its pixels and a layer (board) with what is on it.
 
-import { placementBox } from '../core/geometry';
-import { isDistorted, placeContext } from '../core/placement';
+import { placementBox } from '../core/place/geometry';
+import { isDistorted, placeContext } from '../core/place/placement';
 import type { Placement, Rect, Size } from '../core/types';
 import { createCanvas } from './canvas';
 import { drawDistorted } from './distort';

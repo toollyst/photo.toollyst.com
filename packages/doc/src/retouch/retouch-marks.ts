@@ -13,10 +13,9 @@ import {
   strokeBounds,
   textureLooks,
 } from '@photo/engine';
-
-import type { Step } from './document';
-import { holesOf, unionBox } from './holes';
-import { stepLayers } from './step-layers';
+import { holesOf, unionBox } from '../area/holes';
+import type { Step } from '../document';
+import { stepLayers } from '../step-layers';
 
 /*
  * Where a retouching layer changes the picture, and what of the picture it

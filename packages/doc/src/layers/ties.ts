@@ -1,7 +1,7 @@
-import type { PhotoDocument, Step, StepGroup } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import type { Edit } from '../edit';
+import { listedAs } from '../read';
 import { listedOf, ofLayers, withEach } from './layer-list';
-import { listedAs } from './read';
 
 /*
  * Photoshop's linked layers: those with the same `tie` are moved, scaled

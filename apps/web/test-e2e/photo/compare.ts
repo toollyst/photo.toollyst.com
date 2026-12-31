@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-
-import { openGroup } from './column';
-import { expect, settle, type TestFile, ui } from './fixtures';
-import { pictureFile } from './histogram';
+import { pictureFile } from '../color/histogram';
+import { expect, settle, type TestFile, ui } from '../fixtures';
+import { openGroup } from '../screens/column';
 
 /*
  * The photo compared with how it was (docs/build/items/S-18.md) for its

@@ -20,7 +20,7 @@ import {
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { DIMENSION } from '../../../shared/model/three-d';
+import { DIMENSION } from '../../../shared/model/tools/three-d';
 import { BarChip } from '../../../shared/ui/glass';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { Says, type WayOf, Ways } from '../../../shared/ui/ways';

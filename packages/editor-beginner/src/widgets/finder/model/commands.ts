@@ -83,8 +83,6 @@ import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
 import { say } from '../../../shared/lib/say';
 import { toolsInOrder } from '../../../shared/lib/tool-order';
-import { isOnArea } from '../../../shared/model/area-work';
-import { useBeginner } from '../../../shared/model/beginner';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { copyHere, cutHere, pasteHere } from '../../../shared/model/copying';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
@@ -97,8 +95,10 @@ import {
   selectedLayers,
   selectSame,
 } from '../../../shared/model/layer-actions';
-import { lookAt } from '../../../shared/model/looking';
-import { leaveViews, openForm } from '../../../shared/model/opened-view';
+import { useBeginner } from '../../../shared/model/stage/beginner';
+import { lookAt } from '../../../shared/model/stage/looking';
+import { leaveViews, openForm } from '../../../shared/model/stage/opened-view';
+import { isOnArea } from '../../../shared/model/tools/area-work';
 import { controlEnding, type Find, reveal } from '../lib/reveal';
 import {
   LAYER_WHERE,

@@ -3,9 +3,8 @@
 import { useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { ScanIcon } from 'lucide-react';
-
-import { toggleAt100, useAt100 } from '../model/at-100';
 import { type SoftOf, useSoftBecause } from '../model/soft-because';
+import { toggleAt100, useAt100 } from '../model/stage/at-100';
 
 /**
  * Brings the photo to 100 %, where sharpening and noise can be judged, and

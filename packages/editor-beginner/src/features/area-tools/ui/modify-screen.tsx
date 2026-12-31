@@ -6,7 +6,7 @@ import type { Area, AreaModify } from '@photo/engine';
 import { useId, useState } from 'react';
 
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { fromPlace, reachOf, toPlace } from '../model/edge-values';

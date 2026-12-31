@@ -18,11 +18,6 @@ import { pressTool } from '../../../shared/lib/photo-layers';
 import { say } from '../../../shared/lib/say';
 import { NEXT_TOOL_KEY, nextToolOf } from '../../../shared/lib/tool-order';
 import {
-  CLIPPING_KEY,
-  flipClipping,
-  useClipping,
-} from '../../../shared/model/clipping';
-import {
   showColumnForLayer,
   showTab,
   useColumn,
@@ -34,6 +29,11 @@ import {
   PHOTO_ONLY_KEYS,
 } from '../../../shared/model/edits-keys';
 import { FIND_KEY } from '../../../shared/model/layer-list';
+import {
+  CLIPPING_KEY,
+  flipClipping,
+  useClipping,
+} from '../../../shared/model/stage/clipping';
 import { openFinding } from '../../../widgets/layer-stack';
 
 function findLayers() {

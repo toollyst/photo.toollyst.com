@@ -36,7 +36,7 @@ vi.mock('@photo/engine', async (original) => ({
 }));
 
 const { usePhotoStore } = await import('@photo/editor');
-const { watchMarks } = await import('../src/shared/model/counting');
+const { watchMarks } = await import('../src/shared/model/stage/counting');
 
 /** The photo's picture after its one step, as the worker last reported it. */
 const picture = (chain: string | null, computing = false, preview = false) =>

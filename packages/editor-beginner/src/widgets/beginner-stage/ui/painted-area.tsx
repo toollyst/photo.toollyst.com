@@ -4,8 +4,8 @@ import { cn, type Photo, useScreenRatio, useStageView } from '@photo/editor';
 import { type PaintSurface, renderEngine } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { coverStyle, useCover } from '../../../shared/model/mask-cover';
-import { type Painted, usePainted } from '../../../shared/model/painted';
+import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
+import { type Painted, usePainted } from '../../../shared/model/tools/painted';
 import { type Over, OverPicture } from '../lib/over-picture';
 
 const NOWHERE = { x: 0, y: 0 };

@@ -6,7 +6,7 @@ import {
   type StrokeOnScreen,
 } from '@photo/engine';
 
-import { layStrokes, useStrokes } from '../../../shared/model/strokes';
+import { layStrokes, useStrokes } from '../../../shared/model/tools/strokes';
 
 /*
  * What the window can't work out itself of what was painted (what a model

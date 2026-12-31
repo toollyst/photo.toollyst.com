@@ -10,10 +10,10 @@ import {
   symbolism,
 } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { isStepLocked } from '../read';
 import { addLayer } from './layers';
-import { isStepLocked } from './read';
 
 /*
  * Illustrator's symbol sets as edits: the Symbol Sprayer (a stroke lays

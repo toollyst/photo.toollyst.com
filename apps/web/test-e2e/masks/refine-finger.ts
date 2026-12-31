@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, blank, photoBox, type XY } from './area-draw';
-import { hand, pick } from './area-finger';
-import { call, start } from './engine/agent';
+import { call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,15 +7,17 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { expectFingerSized } from './polish';
-import { expectViewsTrue, photoAlone, viewThere } from './refined';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { areaStage, blank, photoBox, type XY } from '../selection/area-draw';
+import { hand, pick } from '../selection/area-finger';
 import {
   useSelection as changeSelection,
   edgeThere,
   maskOf,
   selectArea,
-} from './selection';
+} from '../selection/selection';
+import { expectViewsTrue, photoAlone, viewThere } from './refined';
 
 /*
  * What is selected refined, sent out and transformed by a finger, for the

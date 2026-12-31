@@ -1,7 +1,7 @@
 import type { Stroke } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
 
 /*
  * Photoshop's Perspective Warp buttons: Automatically straighten near

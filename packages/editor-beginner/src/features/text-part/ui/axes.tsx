@@ -16,8 +16,8 @@ import {
   SelectValue,
 } from '@photo/ui/components/select';
 
-import { putStyle, shownStyle } from '../../../shared/model/letters';
-import type { Typing } from '../../../shared/model/typing';
+import { putStyle, shownStyle } from '../../../shared/model/tools/letters';
+import type { Typing } from '../../../shared/model/tools/typing';
 import { ValueLine } from '../../../shared/ui/px-slider';
 
 /** Names the registered axes are known by; a font's own say what they are. */

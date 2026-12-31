@@ -1,7 +1,7 @@
 import { isModKey, isTypingTarget } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { ARROWS } from '../../../shared/ui/key-cross';
 import { pickPoints } from '../model/picked';
 

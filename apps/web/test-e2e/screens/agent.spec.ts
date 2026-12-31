@@ -10,7 +10,7 @@ import {
   solidPhoto,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 
 /*
  * An agent edits through the window's Director (MCP). Here the tests are the

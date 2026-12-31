@@ -1,7 +1,7 @@
 import { colorProfile, type Pipe, pcsOfCoded } from '../../src/color/icc';
 import { writeIcc } from '../../src/color/icc-file';
 import { CMYK_DEFAULT, cmykSpec } from '../../src/color/ink';
-import { labOfXyz, xyzOfLab } from '../../src/core/color-space';
+import { labOfXyz, xyzOfLab } from '../../src/core/color/color-space';
 
 /**
  * A press's profile as printers' are: its perceptual table brings black up

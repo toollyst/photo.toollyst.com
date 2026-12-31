@@ -13,8 +13,8 @@ import {
   subjectAlphas,
   subjectAt,
   subjectBox,
-} from '../../src/core/subject';
-import type { Rect, Size } from '../../src/core/types';
+} from '../../../src/core/area/subject';
+import type { Rect, Size } from '../../../src/core/types';
 
 /** A size × size grid, 1 inside the cells [x0, x1) × [y0, y1). */
 function grid(size: number, x0: number, y0: number, x1: number, y1: number) {
@@ -505,7 +505,7 @@ describe('a closer look in tiles, its cells about a pixel (RT-36)', () => {
 
 /**
  * A stand-in for a subject model with a `size` square input, as the E2E
- * one (test-e2e/engine/subject-model.ts): a cell is subject where what it
+ * one (test-e2e/engine/models/subject-model.ts): a cell is subject where what it
  * is shown is red. Drawn down to its square, a cell is the average of the
  * picture under it; standardised as ImageNet's, a mix of red (#c02020) and
  * white reads red while its green is under the mean (0.456), so while red

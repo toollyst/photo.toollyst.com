@@ -8,7 +8,7 @@ import {
   photoOf,
   pngSize,
   start,
-} from './engine/agent';
+} from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -16,8 +16,8 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { DOTS, sheetPhoto, type XY } from './sheet-photo';
+} from '../fixtures';
+import { DOTS, sheetPhoto, type XY } from '../text/sheet-photo';
 
 /*
  * The perspective crop (docs/build/items/S-15.md): four corners put on a

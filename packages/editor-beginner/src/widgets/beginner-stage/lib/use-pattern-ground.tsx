@@ -17,7 +17,7 @@ import {
   outlineBounds,
   patternBounds,
   useEditedPattern,
-} from '../../../shared/model/pattern-edit';
+} from '../../../shared/model/tools/pattern-edit';
 import { Drawn } from '../ui/ground';
 
 type Repeated = { swatch: string; picture: ImageBitmap; bounds: Rect };

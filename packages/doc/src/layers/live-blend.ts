@@ -9,11 +9,10 @@
 
 import type { PathXY, Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { DocumentLayout, PhotoDocument, Step } from '../document';
+import { type Edit, toolStep, withoutSteps } from '../edit';
+import { stepWalk } from '../vector/paths';
 import { blendable, blendValue, MAX_BLEND_STEPS } from './blend';
-import type { DocumentLayout, PhotoDocument, Step } from './document';
-import { type Edit, toolStep, withoutSteps } from './edit';
-import { stepWalk } from './paths';
 
 /** How many steps a blend makes (Illustrator's Spacing). */
 export type BlendSpacing =

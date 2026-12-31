@@ -6,7 +6,7 @@ import {
   type Size,
 } from '@photo/engine';
 
-import { paint, usePainted } from '../../../shared/model/painted';
+import { paint, usePainted } from '../../../shared/model/tools/painted';
 import type { XY } from '../lib/box';
 import { findValues } from './find-values';
 import { saysOf } from './reading';

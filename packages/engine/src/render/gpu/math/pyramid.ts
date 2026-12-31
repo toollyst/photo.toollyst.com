@@ -1,12 +1,12 @@
-import { enlargedRows, halvedRows } from '../../stack/band-rows';
-import { halfOf, levelsFor } from '../../stack/pyramid';
+import { enlargedRows, halvedRows } from '../../../stack/band-rows';
+import { halfOf, levelsFor } from '../../../stack/pyramid';
 import {
   type BandInput,
   type BandKernel,
   type Grid,
   type Rows,
   sameInput,
-} from './bands';
+} from '../bands';
 
 /*
  * Worker only. `stack/merge.ts`'s `pyramidBlend` on the GPU, pass by pass

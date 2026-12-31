@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
+import { call } from '../engine/agent';
+import { expect, notBusy, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { onScreen, type XY } from '../selection/area-draw';
 import { MOLES, openFace, PIMPLES, SIZE } from './blemished';
-import { call } from './engine/agent';
-import { expect, notBusy, test, ui } from './fixtures';
-import { undos } from './mask';
 import { retouched, setLine, shownAt } from './retouch';
 
 /*

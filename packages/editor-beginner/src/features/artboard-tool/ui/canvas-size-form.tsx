@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react';
 
 import { featureForm } from '../../../shared/lib/feature-forms';
 import { lookAtMade, lookAway } from '../../../shared/model/made-look';
+import { ColorPicks } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { LengthNumber } from '../../../shared/ui/length-number';
-import { ColorPicks } from '../../../shared/ui/paint-colors';
 import { PointPad } from '../../../shared/ui/point-pad';
 
 const ID = 'canvas-size';

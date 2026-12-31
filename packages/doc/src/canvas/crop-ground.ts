@@ -1,11 +1,10 @@
 import { type Size, sameData } from '@photo/engine';
-
+import { pictureOn } from '../area/picture-on';
+import type { PhotoDocument, Step } from '../document';
+import { layerCanvas } from '../layers/layer-canvas';
+import { CROP_TOOL, placeInCanvas, TURN_TOOL } from '../photo/photo-side';
+import { isStepOn, zoneSpans } from '../read';
 import { type CropFrame, cropOf, cropStep, straightenTo } from './crop';
-import type { PhotoDocument, Step } from './document';
-import { layerCanvas } from './layer-canvas';
-import { CROP_TOOL, placeInCanvas, TURN_TOOL } from './photo-side';
-import { pictureOn } from './picture-on';
-import { isStepOn, zoneSpans } from './read';
 import { settleOn } from './reframe';
 import { NOT_TURNED, turnOf } from './turn';
 

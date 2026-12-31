@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-
-import { drewNow, noteUsed, usedAt } from '../../src/render/drew';
-import type { StepAnswer } from '../../src/render/kept-answer';
-import type { StepJob } from '../../src/render/protocol';
-import { type PhotoState, screenOf } from '../../src/render/state';
+import type { StepAnswer } from '../../../src/render/models/kept-answer';
+import type { StepJob } from '../../../src/render/protocol';
+import { drewNow, noteUsed, usedAt } from '../../../src/render/screen/drew';
+import { type PhotoState, screenOf } from '../../../src/render/state';
 
 /*
  * What models' answers a photo's steps are drawn with, told as they are

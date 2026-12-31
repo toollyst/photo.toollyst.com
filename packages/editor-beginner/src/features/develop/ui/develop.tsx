@@ -34,12 +34,6 @@ import {
 import { IconButton } from '@photo/ui-fields';
 import { ChevronDownIcon, RotateCcwIcon, StarIcon } from 'lucide-react';
 import { Fragment, memo, type ReactNode, useEffect } from 'react';
-
-import { aloneWhileAlt } from '../../../shared/model/clipping';
-import {
-  isColorlessProfile,
-  isPickGrayed,
-} from '../../../shared/model/color-view';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import {
   pickFavorites,
@@ -48,7 +42,12 @@ import {
 } from '../../../shared/model/favorites';
 import { ownLayer, sameOwnLayer } from '../../../shared/model/layer-values';
 import { putBack } from '../../../shared/model/own-values';
-import { ColorlessNote } from '../../../shared/ui/color-notes';
+import { aloneWhileAlt } from '../../../shared/model/stage/clipping';
+import {
+  isColorlessProfile,
+  isPickGrayed,
+} from '../../../shared/model/stage/color-view';
+import { ColorlessNote } from '../../../shared/ui/color/color-notes';
 import { canStar, favoriteId, favoritesOf } from '../lib/favorites';
 import {
   allRows,

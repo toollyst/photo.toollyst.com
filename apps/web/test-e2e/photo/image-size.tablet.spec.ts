@@ -1,4 +1,3 @@
-import { openAdd, toolIds } from './add-sheet';
 import {
   expect,
   expectNoCutText,
@@ -11,7 +10,8 @@ import {
   stubUpscaleModel,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, toolIds } from '../screens/add-sheet';
 import { checked, openImageSize } from './image-size';
 
 /*

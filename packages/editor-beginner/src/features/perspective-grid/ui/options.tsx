@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useId } from 'react';
 
-import { WALLS } from '../../../shared/model/three-d';
+import { WALLS } from '../../../shared/model/tools/three-d';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ToolMenu, ToolSwitch } from '../../../shared/ui/tool-switch';

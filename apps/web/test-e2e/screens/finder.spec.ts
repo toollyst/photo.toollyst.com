@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { steps, toolIds } from './add-sheet';
-import { addLayer, call, newCanvas, start } from './engine/agent';
+import { addLayer, call, newCanvas, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -11,7 +9,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { steps, toolIds } from './add-sheet';
 
 /*
  * Finding a command by its name (docs/build/items/S-90.md): ⌘K, a word,

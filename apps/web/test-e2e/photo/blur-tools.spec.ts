@@ -1,4 +1,7 @@
-import { addByTyping, steps } from './add-sheet';
+import { detailAt } from '../engine/areas/looked';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { addByTyping, steps } from '../screens/add-sheet';
+import { onPhoto } from '../screens/column';
 import {
   blurred,
   centerOf,
@@ -11,9 +14,6 @@ import {
   squares,
   undo,
 } from './blur';
-import { onPhoto } from './column';
-import { detailAt } from './engine/looked';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
 
 /*
  * The tools a blur's pins and lines are put on the photo with (docs/build/

@@ -1,8 +1,15 @@
 import type { StandInFace } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, stubFaceModel, test } from '../fixtures';
-import { addLayer, call, exported, newCanvas, openImage, start } from './agent';
+import { expect, stubFaceModel, test } from '../../fixtures';
+import {
+  addLayer,
+  call,
+  exported,
+  newCanvas,
+  openImage,
+  start,
+} from '../agent';
 
 /*
  * Lightroom's assisted culling, as an agent uses it: photos read on the

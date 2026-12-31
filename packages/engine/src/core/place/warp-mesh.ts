@@ -1,5 +1,5 @@
+import type { Placement, WarpMesh } from '../types';
 import { identityWarp, warpPoint } from './placement';
-import type { Placement, WarpMesh } from './types';
 
 /*
  * A warp's mesh as a hand works on it: in 0–1 of the box before the warp

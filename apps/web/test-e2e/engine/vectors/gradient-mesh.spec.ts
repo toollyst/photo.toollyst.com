@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -7,7 +7,7 @@ import {
   newCanvas,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's gradient mesh: colors on a grid of points, flowing between

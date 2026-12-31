@@ -29,9 +29,9 @@ import {
   resized,
   type Signs,
   squared,
-} from '../lib/boxes';
-import { crossCursor } from '../lib/cross-cursor';
-import { pictureUnder, pixelAt, type XY } from '../lib/drag-on-stage';
+} from '../../lib/stage/boxes';
+import { crossCursor } from '../../lib/stage/cross-cursor';
+import { pictureUnder, pixelAt, type XY } from '../../lib/stage/drag-on-stage';
 import { PhotoSurface } from './photo-surface';
 
 /** How far a press goes before it is a drag, and the least a box is drawn, in CSS px. */

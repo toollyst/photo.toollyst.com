@@ -9,9 +9,9 @@ import {
   normalizeArea,
 } from '@photo/engine';
 
-import type { Step } from './document';
-import { WHOLE } from './mask-pixels';
-import { stepLayers } from './step-layers';
+import type { Step } from '../document';
+import { WHOLE } from '../mask/mask-pixels';
+import { stepLayers } from '../step-layers';
 
 /*
  * A mask as it is drawn. A document says more of one than that: parts that

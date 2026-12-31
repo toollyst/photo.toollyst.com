@@ -4,12 +4,10 @@
 // Director: the desktop's agent screens drive it with a live session, the
 // web with a sample's replay.
 
-export { burst, holdBusy, ripple, speak } from './motion';
 export { AiMark } from './ui/ai-mark';
 export { DotOrb, type OrbState } from './ui/dot-orb';
 export { DotWater } from './ui/dot-water';
 export {
-  type SceneRequest,
   type SceneStep,
   SceneWords,
 } from './ui/scene-words';

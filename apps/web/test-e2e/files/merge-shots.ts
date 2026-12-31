@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect } from './fixtures';
-import { importFiles, libraryOf } from './library';
+import { expect } from '../fixtures';
+import { importFiles, libraryOf } from '../home/library';
 
 /*
  * Shots of one drawn scene, as a camera would take them: a part of it, at

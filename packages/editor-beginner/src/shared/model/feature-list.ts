@@ -2,7 +2,7 @@ import { FEATURE_GROUPS, type Feature, type FeatureTarget } from '@photo/doc';
 
 import { featureFormOf } from '../lib/feature-forms';
 import { hasButton, isOn } from './feature-state';
-import type { Target } from './looking';
+import type { Target } from './stage/looking';
 
 /** What the features of each target of the column are on. */
 const ON: Record<Target['kind'], readonly FeatureTarget[]> = {

@@ -2,10 +2,8 @@ import type { Size } from '../core/types';
 import type { LayerScene, RenderContext } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import type { PixelBox } from '../retouch/pixels';
-import type { Answering } from './answering';
-import type { GivenRubs } from './area-rub';
-import type { KnownAnswers, StepAnswer } from './kept-answer';
-import type { Pace } from './part-pace';
+import type { Answering } from './models/answering';
+import type { KnownAnswers, StepAnswer } from './models/kept-answer';
 import type {
   OutputReport,
   PartReport,
@@ -16,6 +14,8 @@ import type {
   StepReport,
 } from './protocol';
 import type { Spill } from './scratch';
+import type { Pace } from './screen/part-pace';
+import type { GivenRubs } from './strokes/area-rub';
 
 /*
  * Worker only. What the render worker holds: every open photo's pixels (the

@@ -1,5 +1,5 @@
-import { documentAssets } from './bake';
-import type { PhotoDocument } from './document';
+import type { PhotoDocument } from '../document';
+import { documentAssets } from '../retouch/bake';
 import { readDocument, type SavedDocument, savedDocument } from './version';
 
 /*

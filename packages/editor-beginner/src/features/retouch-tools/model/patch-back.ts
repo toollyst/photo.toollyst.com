@@ -1,8 +1,12 @@
 import { strokePiece } from '@photo/doc';
 import { layerFrame, takeBackUnder, usePhotoStore } from '@photo/editor';
 import type { Stroke, StrokeOnScreen } from '@photo/engine';
-import { atNow } from '../../../shared/model/aim';
-import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
+import { atNow } from '../../../shared/model/stage/aim';
+import {
+  byHand,
+  layStrokes,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 import { sayNothingThere } from './paint';
 import { PATCH } from './settings';
 import { showFirst } from './show';

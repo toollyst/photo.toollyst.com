@@ -1,8 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
-import { maskOf, selectArea, selectedNow, useSelection } from '../selection';
-import { addLayer, call, exported, openImage, refused, start } from './agent';
+import { expect, test } from '../../fixtures';
+import {
+  maskOf,
+  selectArea,
+  selectedNow,
+  useSelection,
+} from '../../selection/selection';
+import { addLayer, call, exported, openImage, refused, start } from '../agent';
 
 /*
  * A selection's edge refined, as an agent does it (`selection`'s refine):

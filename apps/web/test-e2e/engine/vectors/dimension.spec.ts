@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   type Color,
@@ -10,7 +10,7 @@ import {
   newCanvas,
   type Point,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's Dimension tool: a dimension layer measures a length (with

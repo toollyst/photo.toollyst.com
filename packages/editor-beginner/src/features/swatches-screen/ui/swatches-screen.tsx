@@ -24,7 +24,7 @@ import {
 import { useRef, useState } from 'react';
 
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
-import { usePhotoPalette } from '../../../shared/lib/use-photo-palette';
+import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
 import { BarChip } from '../../../shared/ui/glass';
 import { KeepOwn } from '../../../shared/ui/keep-own';
 import { NameField } from '../../../shared/ui/name-field';

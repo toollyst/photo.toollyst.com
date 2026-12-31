@@ -5,12 +5,12 @@ import type {
   TraceSettings,
 } from '@photo/engine';
 
-import { visibleJobs } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { aloneJobs } from './jobs';
+import { visibleJobs } from '../area/area';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { aloneJobs } from '../jobs';
 import { importSvgLayers } from './svg-import';
 
 /*

@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { expect } from './fixtures';
-import { spot } from './pen';
+import { spot } from '../design/pen';
+import { expect } from '../fixtures';
 
 /*
  * The perspective grid by hand (docs/build/items/S-58.md), for the

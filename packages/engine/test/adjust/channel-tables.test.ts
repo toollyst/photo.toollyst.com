@@ -4,8 +4,8 @@ import {
   photoFilter,
   photoFilterGains,
 } from '../../src/adjust/channels';
-import { isNeutralCalibration } from '../../src/core/calibration';
-import { byteOfLinear, LINEAR_OF_BYTE } from '../../src/core/color-space';
+import { isNeutralCalibration } from '../../src/core/color/calibration';
+import { byteOfLinear, LINEAR_OF_BYTE } from '../../src/core/color/color-space';
 
 /* What the GPU engine's channel passes read, shared with the 8-bit ones. */
 

@@ -10,9 +10,9 @@ import {
   type Unit,
 } from '@photo/engine';
 
-import type { CountGroup, DocumentLayout, PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { setToolProp } from './edits';
+import type { CountGroup, DocumentLayout, PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { setToolProp } from '../edits';
 import { withLayout } from './guides';
 import { measuredIn } from './measure-records';
 

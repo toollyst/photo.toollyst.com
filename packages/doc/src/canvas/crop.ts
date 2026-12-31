@@ -7,14 +7,13 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, insertStep } from '../edits';
+import { ownStep } from '../photo/own-steps';
+import { CROP_TOOL, TURN_TOOL } from '../photo/photo-side';
+import { zoneSpans } from '../read';
 import { shownFrame } from './crop-frame';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps, insertStep } from './edits';
-import { ownStep } from './own-steps';
-import { CROP_TOOL, TURN_TOOL } from './photo-side';
-import { zoneSpans } from './read';
 import { NOT_TURNED, type Turn, turnOf } from './turn';
 
 /*

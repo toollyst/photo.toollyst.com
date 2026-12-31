@@ -20,8 +20,8 @@ import {
   putColors,
   takeColorAway,
   usePickedColor,
-} from '../model/gradient';
-import { BarTile } from './glass';
+} from '../../model/tools/gradient';
+import { BarTile } from '../glass';
 
 const paintOf = (color: string) =>
   color === 'transparent' ? 'rgb(0 0 0 / 0)' : color;

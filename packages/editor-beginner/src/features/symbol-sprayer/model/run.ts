@@ -11,7 +11,7 @@ import {
 import { layerFrame, type Photo, usePhotoStore } from '@photo/editor';
 import { getLayerSpec, layerKindOf, type Size } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { useSpray } from './spray';
 
 /** What a stroke is on: a set there is, or the layer a new one is of. */

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { addText, expect, test, ui } from './fixtures';
+import { addText, expect, test, ui } from '../fixtures';
 
 /*
  * Pictures never show half ready. Opening a Recent work: until its layers

@@ -13,8 +13,8 @@ import {
   patternSurround,
   patternsMade,
   showPattern,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A star on a layer of its own, then a square to fill. */
 function poster() {

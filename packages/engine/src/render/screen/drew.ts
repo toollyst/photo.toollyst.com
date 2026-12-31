@@ -1,5 +1,5 @@
-import type { StepAnswer } from './kept-answer';
-import { type PhotoState, screenOf } from './state';
+import type { StepAnswer } from '../models/kept-answer';
+import { type PhotoState, screenOf } from '../state';
 
 /*
  * Worker only. Which of models' answers (`model-pictures.ts`) a photo's

@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, onScreen, pull, type XY } from './area-draw';
-import { call, colorsAt, type Point } from './engine/agent';
-import { callTool, expect, notBusy, settle, ui } from './fixtures';
+import { call, colorsAt, type Point } from '../engine/agent';
+import { callTool, expect, notBusy, settle, ui } from '../fixtures';
+import { areaStage, onScreen, pull, type XY } from '../selection/area-draw';
 
 /*
  * A hand on a layer's mask (docs/build/items/S-24.md), for its desktop,

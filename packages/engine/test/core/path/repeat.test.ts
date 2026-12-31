@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import { applyAffine } from '../../src/core/affine';
-import { type RepeatSettings, repeatMaps } from '../../src/core/repeat';
+import { type RepeatSettings, repeatMaps } from '../../../src/core/path/repeat';
+import { applyAffine } from '../../../src/core/place/affine';
 
 const SIZE = { width: 200, height: 100 };
 const BOX = { x: 10, y: 10, width: 20, height: 10 };

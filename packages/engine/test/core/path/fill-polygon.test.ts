@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fillPolygon } from '../../src/core/fill-polygon';
+import { fillPolygon } from '../../../src/core/path/fill-polygon';
 
 const filled = (cells: Uint8Array) => cells.reduce((sum, n) => sum + n, 0);
 

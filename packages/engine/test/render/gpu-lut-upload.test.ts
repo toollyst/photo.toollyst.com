@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { distanceProgram, proofProgram } from '../../src/color/settings';
 import { colorViewAsset } from '../../src/color/view';
-import { type LutTable, lutAsset, lutFromFunction } from '../../src/core/lut';
+import {
+  type LutTable,
+  lutAsset,
+  lutFromFunction,
+} from '../../src/core/color/lut';
 import { gpuLut } from '../../src/layers/lut/gpu';
 import { setAsset } from '../../src/render/assets';
 import { setMemoryBudget, trim } from '../../src/render/cache';

@@ -15,8 +15,8 @@ import {
   savedDocument,
   setSheetCell,
   sheetLayers,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const title = layered(EMPTY, 'layer:text', { values: { text: 'Hello' } });
 const badge = layered(title.photo, 'layer:shape');

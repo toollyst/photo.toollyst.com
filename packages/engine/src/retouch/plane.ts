@@ -4,7 +4,7 @@ import {
   invertHomography,
   isConvexQuad,
   squareToQuad,
-} from '../core/placement';
+} from '../core/place/placement';
 import type { Line, Stroke } from '../core/types';
 import {
   clipBox,

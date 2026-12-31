@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { create } from 'zustand';
 
-import { beginBrushAt } from '../../../shared/model/px-brush';
+import { beginBrushAt } from '../../../shared/model/tools/px-brush';
 import type { WayOf } from '../../../shared/ui/ways';
 
 /** The tools' ids. */

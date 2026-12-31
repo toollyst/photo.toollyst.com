@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { keepLibrary } from '../library';
+import { keepLibrary } from '../home/library';
 
 /*
  * How 5,000 photos show, scroll, filter and size on Home

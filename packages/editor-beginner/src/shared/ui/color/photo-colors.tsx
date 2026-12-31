@@ -11,9 +11,9 @@ import {
 } from '@photo/editor';
 import { type ReactNode, useMemo } from 'react';
 
-import { usePhotoPalette } from '../lib/use-photo-palette';
-import { dropColor } from '../model/color-drop';
-import { openForm } from '../model/opened-view';
+import { usePhotoPalette } from '../../lib/use/use-photo-palette';
+import { openForm } from '../../model/stage/opened-view';
+import { dropColor } from '../../model/tools/color-drop';
 
 const COUNT = 7;
 

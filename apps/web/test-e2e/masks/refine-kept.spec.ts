@@ -1,9 +1,22 @@
 import type { Page } from '@playwright/test';
-
-import { blank, onScreen, pull, take, title, type XY } from './area-draw';
-import { addLayer, call, exported, pasteFile, start } from './engine/agent';
-import { openFromDisk } from './engine/on-disk';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, exported, pasteFile, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { expect, test, ui } from '../fixtures';
+import {
+  blank,
+  onScreen,
+  pull,
+  take,
+  title,
+  type XY,
+} from '../selection/area-draw';
+import {
+  useSelection as changeSelection,
+  edgeOf,
+  edgeThere,
+  maskOf,
+  selectArea,
+} from '../selection/selection';
 import {
   at100,
   DISC,
@@ -21,13 +34,6 @@ import {
   viewOf,
   viewThere,
 } from './refined';
-import {
-  useSelection as changeSelection,
-  edgeOf,
-  edgeThere,
-  maskOf,
-  selectArea,
-} from './selection';
 
 /*
  * What a hand refined stays what it was (docs/build/items/S-22.md): with

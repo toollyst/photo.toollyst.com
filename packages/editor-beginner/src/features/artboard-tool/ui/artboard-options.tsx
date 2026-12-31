@@ -30,8 +30,8 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useStill } from '../../../shared/lib/use-still';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useStill } from '../../../shared/lib/use/use-still';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { LengthNumber } from '../../../shared/ui/length-number';
 import { NameField } from '../../../shared/ui/name-field';

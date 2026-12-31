@@ -1,4 +1,4 @@
-import { expect, openWithPicker, photo, settle, test, ui } from './fixtures';
+import { expect, openWithPicker, photo, settle, test, ui } from '../fixtures';
 import {
   expectAside,
   expectRoom,

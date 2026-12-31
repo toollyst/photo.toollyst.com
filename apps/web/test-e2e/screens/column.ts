@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, settle, ui } from '../fixtures';
 
 /*
  * The column (docs/build/items/S-01.md) for its tests in any window: on the

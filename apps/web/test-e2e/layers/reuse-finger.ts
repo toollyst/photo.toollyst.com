@@ -1,9 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { blank } from './area-draw';
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { addLayer, call, start } from './engine/agent';
+import { own, SIZE, takeOther } from '../design/pen-finger';
+import { addLayer, call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -13,10 +10,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
-import { retouched } from './retouch';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
+import { blank } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 
 /*
  * One layer drawn many times over, by a finger, for the tablet's and the

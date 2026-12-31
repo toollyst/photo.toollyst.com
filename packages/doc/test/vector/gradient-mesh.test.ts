@@ -7,8 +7,8 @@ import {
   createGradientMesh,
   GRADIENT_MESH_TOOL,
   isStepOn,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 describe('Create Gradient Mesh', () => {
   const star = layered(EMPTY, 'layer:shape', {

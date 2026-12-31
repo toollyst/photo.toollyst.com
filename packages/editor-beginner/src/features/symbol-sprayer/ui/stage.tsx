@@ -7,13 +7,19 @@ import {
   keysOf,
   pictureUnder,
   type XY,
-} from '../../../shared/lib/drag-on-stage';
-import { followStroke } from '../../../shared/lib/follow-stroke';
-import { useBrushKeys } from '../../../shared/lib/use-brush-keys';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { pxBrush } from '../../../shared/model/px-brush';
-import { BrushRing, type RingHandle } from '../../../shared/ui/brush-ring';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { followStroke } from '../../../shared/lib/stage/follow-stroke';
+import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { pxBrush } from '../../../shared/model/tools/px-brush';
+import {
+  BrushRing,
+  type RingHandle,
+} from '../../../shared/ui/stage/brush-ring';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import { sprayOn, strokeOf } from '../model/run';
 import { SPRAYER } from '../model/spray';
 

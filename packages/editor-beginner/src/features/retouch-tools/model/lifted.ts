@@ -10,7 +10,7 @@ import { type Cover, previewScaleOf } from '@photo/engine';
 import { useEffect, useMemo, useState } from 'react';
 
 import { photoKey } from '../../../shared/lib/photo-key';
-import { useMoving } from '../../../shared/model/moving';
+import { useMoving } from '../../../shared/model/stage/moving';
 import { modeOf, type Without } from './lift';
 import { patchIn, usePatches } from './patch';
 

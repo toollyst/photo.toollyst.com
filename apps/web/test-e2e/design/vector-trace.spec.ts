@@ -1,10 +1,16 @@
 import { pixelPng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
-import { addLayer, call, openImage, photos } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, call, openImage, photos } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import {
+  mostApart,
+  openPixels,
+  type Rgb,
+  retouched,
+  shownAt,
+} from '../retouch/retouch';
 import { undo } from './pen';
-import { mostApart, openPixels, type Rgb, retouched, shownAt } from './retouch';
 
 /*
  * Image trace (docs/build/items/S-57.md): what it would give is seen on the

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { callTool, expect } from './fixtures';
+import { call } from '../engine/agent';
+import { callTool, expect } from '../fixtures';
 
 /*
  * What is selected on the photo, as the tests see it: the line round it on

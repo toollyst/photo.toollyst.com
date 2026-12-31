@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { GitBranchIcon } from 'lucide-react';
-import { entryWords } from '../../../shared/model/moments';
+import { entryWords } from '../../../shared/model/stage/moments';
 import { editsLeft, type HistoryRow } from '../lib/rows';
 
 /**

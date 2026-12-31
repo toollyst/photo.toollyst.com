@@ -1,6 +1,9 @@
-import { type NoiseGradient, noiseRamp } from '../../core/noise-gradient';
-import { type GradientStop, paintStopValues } from '../../core/paint-geometry';
-import { type PatternName, patternTile } from '../../core/pattern';
+import { type NoiseGradient, noiseRamp } from '../../core/paint/noise-gradient';
+import {
+  type GradientStop,
+  paintStopValues,
+} from '../../core/paint/paint-geometry';
+import { type PatternName, patternTile } from '../../core/paint/pattern';
 import type {
   GlowStyle,
   GradientStyle,
@@ -13,7 +16,7 @@ import { blendPictures } from './blend';
 import { drawnBoxOf } from './bounds';
 import { compositePictures } from './composite';
 import { type GatherPass, runGatherPass, windowOf } from './gather';
-import { gradientPicture, patternPicture } from './paint';
+import { gradientPicture, patternPicture } from './paint/paint';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   closePicture,

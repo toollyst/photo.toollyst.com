@@ -2,7 +2,7 @@ import { type Scene, sceneAt } from '@photo/engine/testing';
 import { pixelPng, type TestFile } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
 
-import { decode, exported } from './engine/agent';
+import { decode, exported } from '../engine/agent';
 
 /*
  * A building as a camera held up sees it, its walls leaning in, and the sea

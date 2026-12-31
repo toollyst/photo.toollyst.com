@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { Point } from './engine/agent';
+import type { Point } from '../engine/agent';
 
 /*
  * The photo while its crop is in hand, for the tests: pictures of it lie

@@ -4,9 +4,9 @@ import {
   type DocumentLayout,
   type PhotoDocument,
   setPerspectiveGrid,
-} from '../src';
-import { layoutOf } from '../src/version';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { layoutOf } from '../../src/history/version';
+import { after, EMPTY } from '../fixtures';
 
 const frame = { width: 600, height: 400 };
 const grid = (photo: PhotoDocument) =>

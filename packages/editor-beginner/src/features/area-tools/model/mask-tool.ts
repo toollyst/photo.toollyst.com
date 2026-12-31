@@ -40,7 +40,10 @@ import { type AreaOp, type AreaShape, stableStringify } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
+import {
+  REFINE_TOOL,
+  TRANSFORM_TOOL,
+} from '../../../shared/model/tools/edge-look';
 import { useValuePress } from '../../../shared/model/value-press';
 import { OBJECT_BRUSH, QUICK_TOOL, useObjectDrag } from './rub';
 

@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, blank, onScreen, take, undoOn, type XY } from './area-draw';
-import { addLayer, call, exported } from './engine/agent';
+import { addLayer, call, exported } from '../engine/agent';
+import { callTool, closingAsks, expect, settle, test, ui } from '../fixtures';
+import {
+  areaStage,
+  blank,
+  onScreen,
+  take,
+  undoOn,
+  type XY,
+} from '../selection/area-draw';
 import {
   expectTitle,
   finder,
@@ -16,10 +23,14 @@ import {
   readThere,
   THINGS_SIZE,
   takeFinder,
-} from './find';
-import { callTool, closingAsks, expect, settle, test, ui } from './fixtures';
-import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
-import { THINGS } from './things';
+} from '../selection/find';
+import {
+  edgeThere,
+  maskOf,
+  selectArea,
+  selectedNow,
+} from '../selection/selection';
+import { THINGS } from '../things';
 
 /*
  * What is found by a hand, seen and changed (docs/build/items/S-21.md):

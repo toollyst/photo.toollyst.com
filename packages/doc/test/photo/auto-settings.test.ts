@@ -7,8 +7,8 @@ import {
   isFlowProblem,
   type PhotoDocument,
   setAutoValues,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 /** The photo's own Adjust's value `key`, 0 when none. */
 const adjustOf = (document: Pick<PhotoDocument, 'steps'>, key: string) =>

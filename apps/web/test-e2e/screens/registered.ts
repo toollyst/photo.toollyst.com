@@ -1,7 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openAdd, scene, steps, toolIds } from './add-sheet';
-import { closeValues, onPhoto, openValues, put } from './column';
 import {
   callTool,
   expect,
@@ -10,7 +7,9 @@ import {
   stubPaper,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, scene, steps, toolIds } from './add-sheet';
+import { closeValues, onPhoto, openValues, put } from './column';
 
 /*
  * What one line of a registry gives (docs/build/items/S-01.md): a tool, a

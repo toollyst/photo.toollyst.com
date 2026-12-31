@@ -13,7 +13,7 @@ import {
   settleOn,
   TURN_TOOL,
   withNoise,
-} from '../src';
+} from '../../src';
 
 const SIZE = { width: 1200, height: 800 };
 const OF = { source: SIZE };

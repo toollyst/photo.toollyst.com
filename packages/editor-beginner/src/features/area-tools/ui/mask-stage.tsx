@@ -33,18 +33,21 @@ import {
   dragOnStage,
   keysOf,
   type Moved,
-} from '../../../shared/lib/drag-on-stage';
-import { strokeEnd, strokeEnded } from '../../../shared/lib/stroke-ends';
-import { pxSize, useBrushHand } from '../../../shared/lib/use-brush-hand';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { nextCoverColor, OVERLAY_KEYS } from '../../../shared/model/mask-cover';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { strokeEnd, strokeEnded } from '../../../shared/lib/stage/stroke-ends';
+import { pxSize, useBrushHand } from '../../../shared/lib/use/use-brush-hand';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  nextCoverColor,
+  OVERLAY_KEYS,
+} from '../../../shared/model/stage/mask-cover';
 import {
   brushStep,
   pxBrush,
   setPxBrush,
   usePxBrush,
-} from '../../../shared/model/px-brush';
-import { fingerGone, showUnder } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/model/tools/px-brush';
+import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import type { XY } from '../lib/box';
 import { KeysHeld } from '../lib/keys';
 import { strokeMask, useMaskStrokes } from '../model/mask-strokes';

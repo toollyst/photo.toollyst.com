@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { solidByFinger } from './three-d-finger';
 
 /* A 3D object on a phone. */

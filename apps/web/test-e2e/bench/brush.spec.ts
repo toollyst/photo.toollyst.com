@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from '../area-draw';
-import { takeBrush } from '../brush';
+import { takeBrush } from '../brush/brush';
 import { settle, test } from '../fixtures';
-import { at100 } from '../refined';
-import { drawn, setLine } from '../retouch';
+import { at100 } from '../masks/refined';
+import { drawn, setLine } from '../retouch/retouch';
+import { onScreen, type XY } from '../selection/area-draw';
 import { openWall } from './wall';
 
 /*

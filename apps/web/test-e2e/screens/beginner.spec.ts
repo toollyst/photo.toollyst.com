@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup } from './column';
 import {
   addText,
   bringCutoutModel,
@@ -16,7 +14,8 @@ import {
   stubCutoutModel,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openGroup } from './column';
 
 /*
  * The Beginner editor: the photo on its dot grid, the small dock under it,

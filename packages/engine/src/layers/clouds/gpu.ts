@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbOfHex } from '../../core/color/color-space';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { clouds } from './spec';

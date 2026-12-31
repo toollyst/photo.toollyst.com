@@ -13,13 +13,13 @@ import {
   type Inside,
   insideFor,
   insideNow,
-} from '../../../shared/model/inside';
+} from '../../../shared/model/tools/inside';
 import {
   type PaintedView,
   paintLive,
   shownPart,
   strokesPlaced,
-} from '../../../shared/model/strokes';
+} from '../../../shared/model/tools/strokes';
 import { allOver, onAllOver } from './all-over';
 import { paintableNow } from './clear';
 import { mixes, wetIn } from './wet';

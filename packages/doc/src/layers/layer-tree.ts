@@ -1,7 +1,7 @@
-import type { PhotoDocument, Step, StepGroup } from './document';
-import { isOwnTool, maskOf, ownEnd } from './own';
-import { BOARD_TOOL, groupChain, zoneSpans } from './read';
-import { isRetouchStep } from './retouch';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import { isOwnTool, maskOf, ownEnd } from '../photo/own';
+import { BOARD_TOOL, groupChain, zoneSpans } from '../read';
+import { isRetouchStep } from '../retouch/retouch';
 import { isThingStep } from './thing-step';
 
 /*

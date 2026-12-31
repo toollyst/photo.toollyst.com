@@ -1,8 +1,20 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, onScreen, take, title, undoOn } from './area-draw';
-import { call } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import {
+  areaStage,
+  onScreen,
+  take,
+  title,
+  undoOn,
+} from '../selection/area-draw';
+import {
+  useSelection as changeSelection,
+  edgeOf,
+  edgeThere,
+  maskOf,
+  selectArea,
+} from '../selection/selection';
 import {
   DISC,
   edgeSlider,
@@ -19,13 +31,6 @@ import {
   viewsShowTrue,
   viewThere,
 } from './refined';
-import {
-  useSelection as changeSelection,
-  edgeOf,
-  edgeThere,
-  maskOf,
-  selectArea,
-} from './selection';
 
 /*
  * The edge of what is selected, refined by hand (docs/build/items/S-22.md):

@@ -16,8 +16,8 @@ import {
   comparing,
   endCompare,
   useComparing,
-} from '../../../shared/model/compare';
-import { holdLook } from '../../../shared/model/looks';
+} from '../../../shared/model/stage/compare';
+import { holdLook } from '../../../shared/model/stage/looks';
 import { BarTile } from '../../../shared/ui/glass';
 import { COMPARE_KEYS } from '../model/keys';
 

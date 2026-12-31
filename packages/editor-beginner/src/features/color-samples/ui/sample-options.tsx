@@ -17,7 +17,10 @@ import {
   NOTATIONS,
   saidIn,
 } from '../../../shared/lib/said-color';
-import { setScopeLook, useScopeLook } from '../../../shared/model/scope-look';
+import {
+  setScopeLook,
+  useScopeLook,
+} from '../../../shared/model/stage/scope-look';
 import { BarChip } from '../../../shared/ui/glass';
 import { Says } from '../../../shared/ui/ways';
 import {

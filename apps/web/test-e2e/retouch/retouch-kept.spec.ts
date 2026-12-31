@@ -1,4 +1,7 @@
-import { onScreen, pull, type XY } from './area-draw';
+import { addLayer, call, exported } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { pickStep } from '../screens/column';
+import { onScreen, pull, type XY } from '../selection/area-draw';
 import {
   apart,
   idle,
@@ -6,11 +9,8 @@ import {
   openAgain,
   openKept,
   pixelsOf,
-} from './area-work';
-import { pickStep } from './column';
-import { addLayer, call, exported } from './engine/agent';
-import { openThings, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
+} from '../selection/area-work';
+import { openThings, THINGS_SIZE } from '../selection/find';
 import {
   drawn,
   press,

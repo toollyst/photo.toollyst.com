@@ -11,7 +11,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { useMemo } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * What of the layer selected the gradient tool has hold of, and where its

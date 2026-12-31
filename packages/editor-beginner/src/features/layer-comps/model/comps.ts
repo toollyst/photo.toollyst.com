@@ -17,7 +17,11 @@ import {
   versionId,
 } from '@photo/editor';
 
-import { type Look, lookOver, pressLook } from '../../../shared/model/looks';
+import {
+  type Look,
+  lookOver,
+  pressLook,
+} from '../../../shared/model/stage/looks';
 
 /* What is done with a photo's layer comps: each one undo. */
 

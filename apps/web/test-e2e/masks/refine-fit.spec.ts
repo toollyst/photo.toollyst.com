@@ -1,5 +1,3 @@
-import { photoBox } from './area-draw';
-import { areaTool, openThings, THINGS_SIZE } from './find';
 import {
   expect,
   expectNoCutText,
@@ -8,9 +6,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { photoBox } from '../selection/area-draw';
+import { areaTool, openThings, THINGS_SIZE } from '../selection/find';
+import { edgeThere, maskOf, selectArea } from '../selection/selection';
 import { viewThere } from './refined';
-import { edgeThere, maskOf, selectArea } from './selection';
 
 /*
  * What refines a selection fits where it is (docs/build/items/S-22.md): the

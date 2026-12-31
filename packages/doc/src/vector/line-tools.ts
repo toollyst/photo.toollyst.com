@@ -1,7 +1,7 @@
 // Illustrator's line tools as edits: the Arc Segment, Spiral, Rectangular
 // Grid and Polar Grid tools each draw a new path layer, its points worked
 // out in the picture's pixels (so a wide picture's arcs and rings are
-// round) by the engine's `core/line-tools.ts`.
+// round) by the engine's `core/path/line-tools.ts`.
 
 import {
   type ArcOptions,
@@ -16,12 +16,12 @@ import {
   spiralPath,
 } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addLayer } from './layers';
-import { placePath } from './place';
-import { withinRange } from './prop-range';
-import { PATH_TOOL } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addLayer } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { withinRange } from '../prop-range';
+import { PATH_TOOL } from '../read';
 
 type XY = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };

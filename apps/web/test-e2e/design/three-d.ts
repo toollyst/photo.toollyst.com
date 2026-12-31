@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { idle } from './area-work';
-import { addLayer, call } from './engine/agent';
-import { expect, notBusy, settle, ui } from './fixtures';
+import { addLayer, call } from '../engine/agent';
+import { expect, notBusy, settle, ui } from '../fixtures';
+import { retouched } from '../retouch/retouch';
+import { idle } from '../selection/area-work';
 import { SIZE } from './pen';
-import { retouched } from './retouch';
 
 /*
  * A shape or a text made a 3D object by hand (docs/build/items/S-58.md),

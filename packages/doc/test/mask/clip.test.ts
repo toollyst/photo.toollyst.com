@@ -12,8 +12,8 @@ import {
   releaseClip,
   settle,
   updateStepValues,
-} from '../src';
-import { after as commit, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after as commit, EMPTY, layered } from '../fixtures';
 
 /** Adds an element on a layer of its own; returns the photo, its step and layer. */
 function add(

@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer, call } from './engine/agent';
-import { settle } from './fixtures';
+import { addLayer, call } from '../engine/agent';
+import { settle } from '../fixtures';
+import { retouched } from '../retouch/retouch';
+import type { XY } from '../selection/area-draw';
 import { SIZE, spot } from './pen';
-import { retouched } from './retouch';
 
 /*
  * Shapes to build with (docs/build/items/S-52.md): red and blue, which

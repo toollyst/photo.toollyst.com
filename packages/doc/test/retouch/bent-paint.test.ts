@@ -23,9 +23,9 @@ import {
   transformSteps,
   updateStepValues,
   warpStep,
-} from '../src';
-import { bentMove } from '../src/linked-mask';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { bentMove } from '../../src/mask/linked-mask';
+import { after, EMPTY } from '../fixtures';
 
 /* Strokes on a picture that is bent, and on one its layer moves: where they are kept, and how they go with it (docs/build/items/S-96.md). */
 

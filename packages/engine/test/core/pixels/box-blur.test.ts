@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boxBlur, boxBlurDrawn } from '../../src/core/box-blur';
+import { boxBlur, boxBlurDrawn } from '../../../src/core/pixels/box-blur';
 
 const WIDTH = 90;
 const HEIGHT = 64;

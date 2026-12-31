@@ -1,8 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { photoBox } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -11,9 +7,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { boxesOn, openSign } from './photo-lines';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { boxesOn, openSign } from '../photo/photo-lines';
+import { expectFingerSized } from '../polish';
+import { closeValues } from '../screens/column';
+import { photoBox } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 
 /*
  * The text in the photo under a finger, for the tablet's and the phone's

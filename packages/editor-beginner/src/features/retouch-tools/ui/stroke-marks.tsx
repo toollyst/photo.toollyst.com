@@ -10,8 +10,8 @@ import {
 } from '@photo/engine';
 import { type CSSProperties, useId, useRef } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useBox } from '../../../shared/lib/use-box';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useBox } from '../../../shared/lib/use/use-box';
 import { type Dot, fromOf, startOf, widthOf } from '../lib/marks';
 import type { PickedStroke } from '../model/marks';
 

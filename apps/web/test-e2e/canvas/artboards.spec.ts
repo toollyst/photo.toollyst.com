@@ -1,10 +1,10 @@
-import { callTool, expect, test, ui } from './fixtures';
+import { callTool, expect, test, ui } from '../fixtures';
 
 /*
  * A design's pages (artboards) on the stage: each one's frame and name
  * over the picture, nothing pressed on them, so what is on a page is
  * still picked by a click. What they save as is the engine's
- * (engine/artboards.spec.ts).
+ * (engine/vectors/artboards.spec.ts).
  */
 
 test('the stage frames each artboard with its name, and things on them stay pickable', async ({

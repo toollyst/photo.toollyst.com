@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memoryDisk, SpillPool } from '../../src/core/spill-plane';
+import { memoryDisk, SpillPool } from '../../src/core/pixels/spill-plane';
 import { mergeOn } from '../../src/layers/stack/merge-gpu';
 import {
   gridOfPicture,
@@ -24,7 +24,7 @@ import type { Layer } from '../../src/stack/pyramid';
 
 /*
  * The GPU merge's passes in order (`layers/stack/merge-gpu.ts`,
- * `render/gpu/pyramid.ts`), worked by a stand-in for the GPU that runs
+ * `render/gpu/math/pyramid.ts`), worked by a stand-in for the GPU that runs
  * each pass's arithmetic on the CPU as its WGSL writes it: the shots lined
  * up and merged give the CPU solvers' pixels (`stack/merge.ts`); a band
  * at a time, each pass given only the rows its band says it reads

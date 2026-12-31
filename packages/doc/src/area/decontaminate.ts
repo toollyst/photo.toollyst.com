@@ -1,9 +1,9 @@
 // Photoshop's Decontaminate Colors (Select and Mask) on a layer: the mask
 // value that takes the colors along its soft edge from those fully inside.
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { BOARD_TOOL } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL } from '../read';
 
 /**
  * Sets how much the layer `id` (a step, or a layer's group id for its own

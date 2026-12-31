@@ -2,7 +2,7 @@ import { removeStep } from '@photo/doc';
 import { historyOf, usePhotoStore } from '@photo/editor';
 import { beforeEach, expect, test } from 'vitest';
 
-import { stopLongLayer } from '../src/shared/model/long-layer';
+import { stopLongLayer } from '../src/shared/model/tools/long-layer';
 
 /*
  * Stopping a layer that takes long: a fill drawn for the first time goes,

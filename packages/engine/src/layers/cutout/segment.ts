@@ -1,17 +1,17 @@
-import { FULL_RECT } from '../../core/geometry';
 import {
   type SubjectGrid,
   seeSubject,
   wholePixelsIn,
-} from '../../core/subject';
+} from '../../core/area/subject';
+import { FULL_RECT } from '../../core/place/geometry';
 import type { Rect } from '../../core/types';
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
-import { type Asker, answered } from '../../render/answering';
 import { createCanvas } from '../../render/canvas';
-import { rememberedOf } from '../../render/model-answers';
-import { imagenetPlanes } from '../../render/model-input';
-import { pixelsHash, planesKept } from '../../render/model-pictures';
-import { onnxSession } from '../../render/onnx';
+import { type Asker, answered } from '../../render/models/answering';
+import { rememberedOf } from '../../render/models/model-answers';
+import { imagenetPlanes } from '../../render/models/model-input';
+import { pixelsHash, planesKept } from '../../render/models/model-pictures';
+import { onnxSession } from '../../render/models/onnx';
 import type { RenderContext } from '../define';
 
 /*

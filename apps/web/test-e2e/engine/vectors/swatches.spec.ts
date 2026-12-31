@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -12,7 +12,7 @@ import {
   setValues,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Global swatches and named text styles as an agent uses them (swatches):

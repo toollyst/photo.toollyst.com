@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { call } from './engine/agent';
-import { expect, notBusy, type TestFile, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { expect, notBusy, type TestFile, ui } from '../fixtures';
 
 /*
  * The histogram over the photo's values, what is lost, levels and curves

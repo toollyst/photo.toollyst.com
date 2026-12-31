@@ -8,7 +8,7 @@ import {
   pressLook,
   useLooks,
   watchLooks,
-} from '../src/shared/model/looks';
+} from '../src/shared/model/stage/looks';
 
 /*
  * What a grid offers, seen on the photo before it is put on: one drawn at a

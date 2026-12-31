@@ -1,7 +1,14 @@
-import { hashString, stableStringify } from '../core/hash';
-import { getLayerSpec, layerSpecs } from '../layers';
-import { layerSchema } from '../layers/define';
-import { normalizeProps } from '../schema';
+import { hashString, stableStringify } from '../../core/hash';
+import { getLayerSpec, layerSpecs } from '../../layers';
+import { layerSchema } from '../../layers/define';
+import { normalizeProps } from '../../schema';
+import { gpuDevice } from '../gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfBitmap,
+} from '../gpu/picture';
 import { benchProps, canvasStep, gpuContext, gpuLayer } from './bench';
 import { DRAWING_CASES } from './bench-drawing';
 import { PERFORMANCE_GATES } from './bench-performance';
@@ -14,13 +21,6 @@ import {
   shownApart,
 } from './bench-pictures';
 import { bytesHash, type Golden, goldenApart, goldenOf } from './golden';
-import { gpuDevice } from './gpu/device';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfBitmap,
-} from './gpu/picture';
 
 /*
  * Worker only. The release gates' hooks that outlive the 8-bit engine

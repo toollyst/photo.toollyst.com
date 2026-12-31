@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, photo, test } from '../fixtures';
-import { addLayer, call, exported, newCanvas, openImage, start } from './agent';
+import { callTool, expect, photo, test } from '../../fixtures';
+import {
+  addLayer,
+  call,
+  exported,
+  newCanvas,
+  openImage,
+  start,
+} from '../agent';
 
 /*
  * Image Trace runs in a trace worker of its own (RT-139): a large

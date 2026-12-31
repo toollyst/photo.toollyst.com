@@ -5,9 +5,9 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
-} from './fixtures';
-import { importDrawn, libraryOf } from './library';
-import { hold, toPhotos } from './library-finger';
+} from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
+import { hold, toPhotos } from '../home/library-finger';
 import { dialogOf, grays, keptOf } from './put-on-photos';
 
 /** The notices away: they are over what a hand presses next. */

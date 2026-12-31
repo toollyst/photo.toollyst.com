@@ -5,7 +5,7 @@ import type { Rgb } from '../../../shared/lib/mean-color';
 import {
   type CurveValues,
   rangesTable,
-} from '../../../shared/model/curve-view';
+} from '../../../shared/model/stage/curve-view';
 
 /**
  * Where a color of the picture that comes into the curve stands on a

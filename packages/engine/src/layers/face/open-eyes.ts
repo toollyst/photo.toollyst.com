@@ -1,10 +1,10 @@
+import { boxBlur } from '../../core/pixels/box-blur';
 import {
   type Affine,
   affinePoint,
   invertAffine,
   multiplyAffine,
-} from '../../core/affine';
-import { boxBlur } from '../../core/box-blur';
+} from '../../core/place/affine';
 import type { Size } from '../../core/types';
 import { edgeBlur, matchGrain } from '../../filters/composite';
 import type { PixelBox, Pixels } from '../../retouch/pixels';

@@ -1,4 +1,4 @@
-import type { PathXY } from '../core/vector-path';
+import type { PathXY } from '../core/path/vector-path';
 
 /*
  * What of a traced line is an ellipse, or a part of a circle, drawn as one

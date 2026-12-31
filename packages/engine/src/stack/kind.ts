@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 import { features, type Gray, matchFeatures } from './features';
 import { applyH, ransac } from './homography';
 

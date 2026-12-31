@@ -11,7 +11,7 @@ import {
 import { createCanvas, fitScale, scaledCopy } from './canvas';
 import { thumbnailOf } from './encode';
 import { openedFileBytes } from './files';
-import { letGoOfPictures } from './model-pictures';
+import { letGoOfPictures } from './models/model-pictures';
 import type { SourceInfo } from './protocol';
 import { type PhotoState, photos, replaceRuns, tick } from './state';
 

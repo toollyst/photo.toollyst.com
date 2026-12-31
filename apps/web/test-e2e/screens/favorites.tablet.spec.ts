@@ -1,6 +1,6 @@
+import { test } from '../fixtures';
 import { openValues } from './column';
 import { favoritesKept } from './favorites';
-import { test } from './fixtures';
 
 test.use({ colorScheme: 'dark' });
 

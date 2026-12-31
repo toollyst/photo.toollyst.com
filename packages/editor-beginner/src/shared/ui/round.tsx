@@ -2,7 +2,7 @@
 
 import { cn } from '@photo/editor';
 
-import { gradientCss } from './gradient-bar';
+import { gradientCss } from './color/gradient-bar';
 
 /** A round picture of a paint, the photo's own data. */
 export const Round = ({

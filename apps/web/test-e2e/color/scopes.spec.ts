@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { addLayer, call, exported, pasteFile } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, call, exported, pasteFile } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { onScreen, type XY } from '../selection/area-draw';
 import {
   BARS,
   boxOf,

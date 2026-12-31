@@ -12,12 +12,12 @@ import {
 import type { EdgeStroke } from '@photo/engine';
 import { useEffect, useRef } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   nextEdgeLook,
   REFINE_TOOL,
   showBefore,
-} from '../../../shared/model/edge-look';
+} from '../../../shared/model/tools/edge-look';
 import { REFINE_KEYS, strokeDoes, useRefineBrush } from '../model/refine';
 import { BrushSurface, useAltHeld } from './brush-surface';
 

@@ -1,11 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { apart, keepPicture, pixelsOf } from './area-work';
-import { addLayer, call, exported, start } from './engine/agent';
-import { idle, reopened, savedProject } from './engine/kept';
-import { openFromDisk } from './engine/on-disk';
-import { expect, openWithPicker, pixelPng, settle, test, ui } from './fixtures';
+import { addLayer, call, exported, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { idle, reopened, savedProject } from '../engine/models/kept';
+import {
+  expect,
+  openWithPicker,
+  pixelPng,
+  settle,
+  test,
+  ui,
+} from '../fixtures';
+import { onScreen, type XY } from '../selection/area-draw';
+import { apart, keepPicture, pixelsOf } from '../selection/area-work';
 import {
   drawn,
   openPixels,

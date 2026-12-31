@@ -4,10 +4,10 @@ import {
   slicedBox,
   slicedScale,
   uprightBox,
-} from '../../core/copy-box';
-import { placementBox } from '../../core/geometry';
-import { nineSliceCells, nineSliceCuts } from '../../core/nine-slice';
-import { isDistorted, isWholeFrame } from '../../core/placement';
+} from '../../core/area/copy-box';
+import { placementBox } from '../../core/place/geometry';
+import { nineSliceCells, nineSliceCuts } from '../../core/place/nine-slice';
+import { isDistorted, isWholeFrame } from '../../core/place/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { drawnBoxOf } from '../../render/gpu/bounds';
 import { emptyPicture } from '../../render/gpu/empty';
@@ -27,7 +27,7 @@ import type { instance } from './spec';
 
 /**
  * Each pixel of the 9-sliced picture read from its cell of the original
- * (`core/nine-slice.ts`'s `slicedSource`, across and down), between its
+ * (`core/place/nine-slice.ts`'s `slicedSource`, across and down), between its
  * pixels on premultiplied color; clear past the drawn part.
  */
 const SLICED: PixelPass = {

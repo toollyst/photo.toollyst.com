@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
+import { addLayer, call } from '../engine/agent';
+import { expect, pixelPng, test, ui } from '../fixtures';
+import { at100 } from '../masks/refined';
+import type { XY } from '../selection/area-draw';
 import {
   apart,
   idle,
@@ -8,11 +10,8 @@ import {
   openAgain,
   openKept,
   pixelsOf,
-} from './area-work';
-import { addLayer, call } from './engine/agent';
-import { openThings, THINGS_SIZE } from './find';
-import { expect, pixelPng, test, ui } from './fixtures';
-import { at100 } from './refined';
+} from '../selection/area-work';
+import { openThings, THINGS_SIZE } from '../selection/find';
 import {
   drawn,
   press,

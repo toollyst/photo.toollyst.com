@@ -1,7 +1,7 @@
 import { initializeCanvas, writePsdUint8Array } from 'ag-psd';
 
-import { callTool, expect, stubAgPsd, test } from '../fixtures';
-import { colorsAt } from './agent';
+import { callTool, expect, stubAgPsd, test } from '../../fixtures';
+import { colorsAt } from '../agent';
 
 /*
  * Photoshop's Edit › Auto-Align Layers, as an agent does it: two shots of

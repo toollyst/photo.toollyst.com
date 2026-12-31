@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
-
-import {
-  applyAffine,
-  invertAffine,
-  multiplyAffine,
-} from '../../src/core/affine';
 import {
   copiedBox,
   slicedBox,
   slicedScale,
   uprightBox,
-} from '../../src/core/copy-box';
-import { FULL_PLACEMENT, placementAffine } from '../../src/core/placement';
-import type { Placement } from '../../src/core/types';
+} from '../../../src/core/area/copy-box';
+import {
+  applyAffine,
+  invertAffine,
+  multiplyAffine,
+} from '../../../src/core/place/affine';
+import {
+  FULL_PLACEMENT,
+  placementAffine,
+} from '../../../src/core/place/placement';
+import type { Placement } from '../../../src/core/types';
 
 const IMAGE = { width: 1200, height: 800 };
 const box = (

@@ -1,15 +1,16 @@
 import { forgetSpill, reading, retire } from './cache';
-import { drewNow } from './drew';
 import { encodeOutput } from './export/output';
-import { untilTaken } from './first-picture';
-import { handMoved } from './hand';
-import type { KnownAnswers } from './kept-answer';
-import { handMovedToModels } from './onnx';
-import { noteGrounds, showPart, showRest } from './part';
+import type { KnownAnswers } from './models/kept-answer';
+import { handMovedToModels } from './models/onnx';
 import { failuresOf, linksOf, pixelsAt } from './pipeline';
-import { previewAt, previewScale } from './previews';
 import type { StepJob, WorkerMessage } from './protocol';
-import { cameMore } from './screen';
+import { drewNow } from './screen/drew';
+import { untilTaken } from './screen/first-picture';
+import { handMoved } from './screen/hand';
+import { noteGrounds, showPart, showRest } from './screen/part';
+import { previewAt, previewScale } from './screen/previews';
+import { cameMore } from './screen/screen';
+import { throughNow } from './screen/through';
 import { sourceOf } from './sources';
 import {
   type Node,
@@ -19,7 +20,6 @@ import {
   tick,
   type Work,
 } from './state';
-import { throughNow } from './through';
 
 /*
  * Worker only. A run: the photo's steps as the main thread last sent them,

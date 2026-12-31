@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { openValues } from './column';
-import { shownOnCrop } from './crop';
-import { undoOnce } from './develop';
+import { undoOnce } from '../color/develop';
 import {
   addLayer,
   call,
@@ -11,8 +8,8 @@ import {
   photoOf,
   pngSize,
   start,
-} from './engine/agent';
-import { noiseModel, noisyPhoto } from './engine/noise';
+} from '../engine/agent';
+import { noiseModel, noisyPhoto } from '../engine/models/noise';
 import {
   expect,
   expectNoCutText,
@@ -21,7 +18,9 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { openValues } from '../screens/column';
+import { shownOnCrop } from './crop';
 
 /*
  * The crop's tool (docs/build/items/S-15.md, unit 2): a frame on the photo

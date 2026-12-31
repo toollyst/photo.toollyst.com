@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, type XY } from './area-draw';
-import { apart, type Box, keepPicture, openAgain, openKept } from './area-work';
 import {
   addLayer,
   call,
@@ -11,8 +8,8 @@ import {
   setValues,
   standInLibRaw,
   start,
-} from './engine/agent';
-import { openThings } from './find';
+} from '../engine/agent';
+import { keptFinders, standInFoundModels } from '../files/found-models';
 import {
   expect,
   expectNoCutText,
@@ -23,8 +20,16 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { keptFinders, standInFoundModels } from './found-models';
+} from '../fixtures';
+import { areaStage, type XY } from '../selection/area-draw';
+import {
+  apart,
+  type Box,
+  keepPicture,
+  openAgain,
+  openKept,
+} from '../selection/area-work';
+import { openThings } from '../selection/find';
 import {
   addPart,
   documentNow,

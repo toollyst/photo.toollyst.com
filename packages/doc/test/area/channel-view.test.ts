@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { channelView, saveChannel, selectArea, stepZone } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { channelView, saveChannel, selectArea, stepZone } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const RECT = { x: 0.1, y: 0.1, width: 0.3, height: 0.3 };
 

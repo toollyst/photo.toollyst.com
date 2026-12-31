@@ -1,4 +1,4 @@
-import type { AreaMeasure, AreaPartMeasure } from '../core/measure';
+import type { AreaMeasure, AreaPartMeasure } from '../core/graph/measure';
 import type { Gathered } from '../filters/gather';
 import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { EyesLaid, PartOf } from '../layers/face/open-eyes';

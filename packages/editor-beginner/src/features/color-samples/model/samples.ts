@@ -16,8 +16,8 @@ import type { MeanColor } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { watchCount } from '../../../shared/model/counting';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { watchCount } from '../../../shared/model/stage/counting';
 
 const { getState } = usePhotoStore;
 

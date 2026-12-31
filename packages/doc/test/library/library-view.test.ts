@@ -9,7 +9,7 @@ import {
   NO_INFO,
   type PhotoInfo,
   sortItems,
-} from '../src';
+} from '../../src';
 
 const item = (
   id: string,

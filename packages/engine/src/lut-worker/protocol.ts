@@ -12,7 +12,7 @@ export type ReadLut = {
   asset: string;
   /** The file's TITLE; empty when it has none. */
   title: string;
-  /** The small table it is looked at by, as a file (`core/lut-small.ts`). */
+  /** The small table it is looked at by, as a file (`core/color/lut-small.ts`). */
   small: Uint8Array<ArrayBuffer>;
   /** The whole table, the asset's file: when asked for. */
   table?: Blob;

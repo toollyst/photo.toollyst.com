@@ -7,8 +7,8 @@ import {
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { type Exported, keepModels, modelsKept, start } from './engine/agent';
-import { rgbPng } from './engine/noise';
+import { type Exported, keepModels, modelsKept, start } from '../engine/agent';
+import { rgbPng } from '../engine/models/noise';
 
 /*
  * People before a wall of straight lines, drawn where the stand-in models

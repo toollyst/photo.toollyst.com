@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { colorsUsed, recolor, recolorFrom, recolorSteps } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { colorsUsed, recolor, recolorFrom, recolorSteps } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 describe('recolor', () => {
   it('maps a color to another, within a tolerance', () => {

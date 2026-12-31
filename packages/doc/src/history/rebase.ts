@@ -1,8 +1,8 @@
 import { stableStringify } from '@photo/engine';
 
-import { drawnOf } from './area-kept';
-import type { PhotoDocument } from './document';
-import { KEPT, type KeptKey, keptOf, sameSteps } from './edit';
+import { drawnOf } from '../area/area-kept';
+import type { PhotoDocument } from '../document';
+import { KEPT, type KeptKey, keptOf, sameSteps } from '../edit';
 
 /*
  * A draft (an agent's proposal) is made on the document as it was; the

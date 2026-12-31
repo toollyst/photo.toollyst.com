@@ -19,8 +19,8 @@ import {
   oklabOf,
   toLinear,
   toSrgb,
-} from '../core/color-space';
-import { applyLut, type LutTable, lutFromFunction } from '../core/lut';
+} from '../core/color/color-space';
+import { applyLut, type LutTable, lutFromFunction } from '../core/color/lut';
 
 export const PROFILES = [
   'standard',

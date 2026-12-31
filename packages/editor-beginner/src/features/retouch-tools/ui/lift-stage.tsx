@@ -17,14 +17,14 @@ import {
   useState,
 } from 'react';
 
-import { dragOnStage, keysOf } from '../../../shared/lib/drag-on-stage';
-import { useCover } from '../../../shared/lib/use-cover';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useInside } from '../../../shared/lib/use-inside';
-import { canPaint, lookUnder } from '../../../shared/model/aim';
-import { leaveEdge } from '../../../shared/model/shown-edge';
-import { paintLive } from '../../../shared/model/strokes';
-import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { dragOnStage, keysOf } from '../../../shared/lib/stage/drag-on-stage';
+import { useCover } from '../../../shared/lib/use/use-cover';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useInside } from '../../../shared/lib/use/use-inside';
+import { canPaint, lookUnder } from '../../../shared/model/stage/aim';
+import { leaveEdge } from '../../../shared/model/stage/shown-edge';
+import { paintLive } from '../../../shared/model/tools/strokes';
+import { overOf, PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { goingRound, SLOP } from '../lib/go-round';
 import { useMarkKeys } from '../lib/keys';
 import {

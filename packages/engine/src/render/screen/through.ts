@@ -1,6 +1,6 @@
-import { applyLut } from '../core/lut';
-import { lutTableHere, lutTableOf } from '../layers/lut/table';
-import { createCanvas } from './canvas';
+import { applyLut } from '../../core/color/lut';
+import { lutTableHere, lutTableOf } from '../../layers/lut/table';
+import { createCanvas } from '../canvas';
 
 /*
  * Worker only. A picture on its way to the screen seen through a color

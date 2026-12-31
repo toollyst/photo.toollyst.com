@@ -5,7 +5,7 @@ import { Button } from '@photo/ui/components/button';
 import { BrushIcon } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { PAINT_LAYER } from '../../../shared/model/paint';
+import { PAINT_LAYER } from '../../../shared/model/tools/paint';
 
 /** What paint shows first: the brush, to go on painting on it. */
 function PaintPart({ photo }: { photo: Photo }) {

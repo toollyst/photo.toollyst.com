@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { nearestAlong, polylineOf, walkPath } from '../../src/core/path-walk';
-import { bendPath, type PathData } from '../../src/core/vector-path';
+import {
+  nearestAlong,
+  polylineOf,
+  walkPath,
+} from '../../../src/core/path/path-walk';
+import { bendPath, type PathData } from '../../../src/core/path/vector-path';
 
 const K = 0.5522847498;
 

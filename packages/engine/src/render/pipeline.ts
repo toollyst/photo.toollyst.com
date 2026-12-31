@@ -1,7 +1,7 @@
-import { isOwnMask } from '../core/area';
-import { notOnCanvas } from '../core/blend-modes';
+import { isOwnMask } from '../core/area/area';
+import { notOnCanvas } from '../core/color/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
-import { movesPicture } from '../core/placement';
+import { movesPicture } from '../core/place/placement';
 import type { Placement, Rect, Size } from '../core/types';
 import { getLayerSpec, type LayerKind, layerIs } from '../layers';
 import type { BrushArt } from '../layers/brushes';
@@ -17,7 +17,6 @@ import { renderers } from '../layers/renderers';
 import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
-import { APART, NOT_KEPT, UNDER } from './answering';
 import { assetPixels } from './assets';
 import {
   blendOver,
@@ -39,13 +38,16 @@ import {
   unspillRows,
 } from './cache';
 import { createCanvas, toBitmap } from './canvas';
-import { deskOf } from './desk';
-import { noteUsed, usedAt } from './drew';
 import { thumbnailOf } from './encode';
-import { type StepAnswer, slotOf } from './kept-answer';
-import { pictureArt } from './laid-art';
-import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
-import { showsInPixels } from './part-rules';
+import {
+  keepInside,
+  type MaskSources,
+  type MaskValues,
+  maskOf,
+} from './mask/mask';
+import { APART, NOT_KEPT, UNDER } from './models/answering';
+import { deskOf } from './models/desk';
+import { type StepAnswer, slotOf } from './models/kept-answer';
 import { drawPlaced, partOf } from './placed';
 import type { StepFailure, StepJob, StepReport } from './protocol';
 import {
@@ -55,6 +57,8 @@ import {
   photoUnder,
   sceneUnder,
 } from './scene';
+import { noteUsed, usedAt } from './screen/drew';
+import { showsInPixels } from './screen/part-rules';
 import { photoChain, sourceOf } from './sources';
 import {
   type Entry,
@@ -71,7 +75,8 @@ import {
   tick,
   type Work,
 } from './state';
-import { pictureKey, samePixels } from './stroke-cache';
+import { pictureArt } from './strokes/laid-art';
+import { pictureKey, samePixels } from './strokes/stroke-cache';
 import { styled } from './style';
 
 /*

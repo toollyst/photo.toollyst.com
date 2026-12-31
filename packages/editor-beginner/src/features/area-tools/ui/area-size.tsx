@@ -18,7 +18,7 @@ import { IconButton } from '@photo/ui-fields';
 import { LinkIcon, UnlinkIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { LengthNumber } from '../../../shared/ui/length-number';
 
 const NO_MODEL = msg(

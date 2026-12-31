@@ -38,27 +38,16 @@ import {
   transformArea,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { areaBox } from './area-box';
-import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
-import {
-  areasOf,
-  asKept,
-  drawnOf,
-  type KeptPicture,
-  piecesOf,
-} from './area-kept';
-import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
-import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { takesFringe } from './draws';
-import { type Edit, toolStep } from './edit';
-import type { PhotoPorts } from './flows';
-import { aloneJobs, jobOf } from './jobs';
-import { addLayer, nextLayerName } from './layers';
-import { keepsMask, maskedValues, maskIn } from './mask-parts';
-import { WHOLE } from './mask-pixels';
-import { placePath } from './place';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, toolStep } from '../edit';
+import type { PhotoPorts } from '../flows';
+import { aloneJobs, jobOf } from '../jobs';
+import { takesFringe } from '../layers/draws';
+import { addLayer, nextLayerName } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { maskStepOf } from '../mask/clip';
+import { keepsMask, maskedValues, maskIn } from '../mask/mask-parts';
+import { WHOLE } from '../mask/mask-pixels';
 import {
   BOARD_TOOL,
   boardOf,
@@ -69,7 +58,17 @@ import {
   stepIndex,
   stepZone,
   zoneSpans,
-} from './read';
+} from '../read';
+import { type Baked, type BakePlan, BITMAP_TOOL } from '../retouch/bake';
+import { areaBox } from './area-box';
+import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
+import {
+  areasOf,
+  asKept,
+  drawnOf,
+  type KeptPicture,
+  piecesOf,
+} from './area-kept';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining

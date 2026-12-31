@@ -1,16 +1,15 @@
-import { ramp, type Tile, tilePlanes, tilesOf } from '../../core/tiles';
+import { ramp, type Tile, tilePlanes, tilesOf } from '../../core/pixels/tiles';
 import type { Size } from '../../core/types';
+import { breath } from '../../render/breath';
+import { pin, unpin } from '../../render/cache';
+import { createCanvas } from '../../render/canvas';
 import {
   type Asker,
   keysFor,
   NOT_KEPT,
   type Question,
   tellUsed,
-} from '../../render/answering';
-import { breath } from '../../render/breath';
-import { pin, unpin } from '../../render/cache';
-import { createCanvas } from '../../render/canvas';
-import { handStill, handTime } from '../../render/hand';
+} from '../../render/models/answering';
 import {
   isWhole,
   keepPiece,
@@ -20,7 +19,8 @@ import {
   modelPicture,
   pieceOf,
   pixelsHash,
-} from '../../render/model-pictures';
+} from '../../render/models/model-pictures';
+import { handStill, handTime } from '../../render/screen/hand';
 import { STALE } from '../../render/state';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
@@ -34,7 +34,7 @@ import { nextTile, TilePace } from './tile-order';
  * there is, and is drawn again as tiles come), or waits for all of it (the
  * photo's full-size run). Nobody who wants a picture any more: no more of
  * its tiles go to the model; the ones that came are kept
- * (`render/model-pictures.ts`), and it goes on from there when asked again.
+ * (`render/models/model-pictures.ts`), and it goes on from there when asked again.
  */
 
 /** Tiles taken at once: the next one is ready while the model draws the last, so the model never waits for it. */
@@ -318,7 +318,7 @@ async function join(picture: ModelPicture) {
 
 /**
  * A tile faded in over what is under it across what the tiles before it
- * cover (`core/tiles.ts`'s ramps), where it meets `box`, whose RGB bytes
+ * cover (`core/pixels/tiles.ts`'s ramps), where it meets `box`, whose RGB bytes
  * `into` holds.
  */
 export function layTile(

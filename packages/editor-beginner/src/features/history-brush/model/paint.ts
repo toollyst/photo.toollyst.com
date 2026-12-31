@@ -12,14 +12,18 @@ import {
 import type { Stroke, StrokeOnScreen } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { NoBefore } from '../../../shared/model/before';
+import type { NoBefore } from '../../../shared/model/stage/before';
 import {
   layersAt,
   type Moment,
   momentFor,
   pickMoment,
-} from '../../../shared/model/moments';
-import { byHand, layStrokes, liftStrokes } from '../../../shared/model/strokes';
+} from '../../../shared/model/stage/moments';
+import {
+  byHand,
+  layStrokes,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 
 export const HISTORY_BRUSH = 'history-brush';
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pixelSink, runTiles, type Tile, tilesOf } from '../../src/core/tiles';
+import {
+  pixelSink,
+  runTiles,
+  type Tile,
+  tilesOf,
+} from '../../src/core/pixels/tiles';
 import { layTile } from '../../src/layers/denoise/cleaning';
 import {
   nextTile,

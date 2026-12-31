@@ -1,8 +1,6 @@
-import { onScreen } from './area-draw';
-import { chip, keepShown, liveLook, shownApart, takeBrush } from './brush';
-import { call } from './engine/agent';
-import { savedProject } from './engine/kept';
-import { expect, openWithPicker, test, ui } from './fixtures';
+import { call } from '../engine/agent';
+import { savedProject } from '../engine/models/kept';
+import { expect, openWithPicker, test, ui } from '../fixtures';
 import {
   drawn,
   openWall,
@@ -11,7 +9,9 @@ import {
   setLine,
   stroke,
   WALL,
-} from './retouch';
+} from '../retouch/retouch';
+import { onScreen } from '../selection/area-draw';
+import { chip, keepShown, liveLook, shownApart, takeBrush } from './brush';
 
 /*
  * The Brush under the hand: what it paints is seen as it is painted, and is

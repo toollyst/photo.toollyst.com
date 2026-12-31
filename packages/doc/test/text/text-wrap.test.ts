@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { jobOf, setTextWrap, toggleLock, withWraps } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { jobOf, setTextWrap, toggleLock, withWraps } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * Illustrator's Text Wrap: the layers above area type with it on are what

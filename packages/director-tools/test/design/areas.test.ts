@@ -2,8 +2,8 @@ import type { JsonObject } from '@photo/director-mcp';
 import { BITMAP_TOOL, BOARD_TOOL, marginOf, USUAL_MARGIN } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const SELECT = {
   photoId: null,

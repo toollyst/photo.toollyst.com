@@ -4,19 +4,19 @@ import {
   colorStats,
   extremeness,
   matchColors,
-} from '../../src/core/color-match';
+} from '../../src/core/color/color-match';
 import {
   byteOfLinear,
   LINEAR_OF_BYTE,
   linearOfOklab,
   oklabOf,
   toLinear,
-} from '../../src/core/color-space';
+} from '../../src/core/color/color-space';
 import {
   areaColor,
   whiteBalance,
   whiteBalanceMatrix,
-} from '../../src/core/white-balance';
+} from '../../src/core/color/white-balance';
 
 type Picture = { width: number; height: number; data: Uint8ClampedArray };
 

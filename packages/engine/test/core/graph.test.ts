@@ -12,7 +12,7 @@ import {
   parseGraphData,
   parseTable,
   stepDecimals,
-} from '../../src/core/graph-data';
+} from '../../src/core/graph/graph-data';
 import {
   estimateWidth,
   GRAPH_TYPES,
@@ -20,8 +20,8 @@ import {
   type GraphLabel,
   type GraphOptions,
   graphLayout,
-} from '../../src/core/graph-layout';
-import type { PathData } from '../../src/core/vector-path';
+} from '../../src/core/graph/graph-layout';
+import type { PathData } from '../../src/core/path/vector-path';
 
 const OPTIONS: GraphOptions = {
   type: 'column',

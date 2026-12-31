@@ -8,7 +8,7 @@ import {
   settleOn,
   TURN_TOOL,
   wholeOf,
-} from '../src';
+} from '../../src';
 
 const SIZE = { width: 1200, height: 800 };
 const EMPTY: PhotoDocument = {

@@ -30,8 +30,8 @@ import { Fragment, useEffect, useRef } from 'react';
 
 import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
 import { dockGroups } from '../../../shared/lib/tool-order';
-import { fading, useAside } from '../../../shared/lib/use-aside';
-import { useBeginner } from '../../../shared/model/beginner';
+import { fading, useAside } from '../../../shared/lib/use/use-aside';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import {
   BarSeparator,
   BarTile,

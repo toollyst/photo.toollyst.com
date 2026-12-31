@@ -1,6 +1,6 @@
 import type { Size } from '@photo/engine';
 
-import { fingerGone, showUnder } from '../ui/finger-loupe';
+import { fingerGone, showUnder } from '../../ui/stage/finger-loupe';
 import { dragOnStage, type Held, type Moved, type XY } from './drag-on-stage';
 import { goOn, type Way } from './hand-stroke';
 import { strokeEnd, strokeEnded } from './stroke-ends';

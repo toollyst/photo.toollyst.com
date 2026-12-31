@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
 import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 import { moves } from './moves';
 
 /*

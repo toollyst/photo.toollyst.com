@@ -1,10 +1,10 @@
-import { artboardPieces, type Piece } from '../../core/pieces';
+import { artboardPieces, type Piece } from '../../core/pixels/pieces';
 import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
-import { type CutPicture, cutPictureOf } from '../drawn';
 import { drawOnClear, pixelsAt } from '../pipeline';
+import { type CutPicture, cutPictureOf } from '../screen/drawn';
 import type { PhotoState, Work } from '../state';
 import { type BasePicture, basePicture } from './base-picture';
 

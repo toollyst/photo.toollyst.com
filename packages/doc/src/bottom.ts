@@ -1,8 +1,7 @@
 import type { LevelCounts } from '@photo/engine';
-
+import { withoutSizing } from './canvas/image-size';
 import type { PhotoDocument } from './document';
 import type { PhotoPorts } from './flows';
-import { withoutSizing } from './image-size';
 import { isStepOn } from './read';
 
 /*

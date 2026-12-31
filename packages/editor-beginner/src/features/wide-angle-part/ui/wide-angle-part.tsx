@@ -21,7 +21,7 @@ import {
   WIDE_NAMES,
   wideLinesOf,
   without,
-} from '../../../shared/model/line-tools';
+} from '../../../shared/model/tools/line-tools';
 import { DrawLinesButton } from '../../../shared/ui/draw-lines-button';
 import { BarChip } from '../../../shared/ui/glass';
 import { LineList } from '../../../shared/ui/line-list';

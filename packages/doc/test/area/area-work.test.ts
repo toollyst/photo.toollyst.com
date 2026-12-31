@@ -31,8 +31,8 @@ import {
   sentStep,
   transformSteps,
   withMargin,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * What is done with a selection as edits: erased and filled, hidden of a

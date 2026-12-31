@@ -1,8 +1,8 @@
 'use client';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
+import { GradientBar } from '../../../shared/ui/color/gradient-bar';
 import { GradientButton } from '../../../shared/ui/fill-part';
-import { GradientBar } from '../../../shared/ui/gradient-bar';
 
 /** A mesh's points are changed on the photo. */
 export const meshPart: OwnPart = {

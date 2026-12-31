@@ -24,10 +24,10 @@ import {
   keysOf,
   pictureUnder,
   pixelAt,
-} from '../../../shared/lib/drag-on-stage';
-import { useStageFocus } from '../../../shared/lib/stage-places';
-import { FingerLoupe } from '../../../shared/ui/finger-loupe';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useStageFocus } from '../../../shared/lib/stage/stage-places';
 import { ARROWS, useKeyCross } from '../../../shared/ui/key-cross';
+import { FingerLoupe } from '../../../shared/ui/stage/finger-loupe';
 import type { XY } from '../lib/box';
 import { CURSORS } from '../lib/cursors';
 import { changeByKeys, type Held, type KeysHeld } from '../lib/keys';

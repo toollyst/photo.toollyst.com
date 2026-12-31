@@ -8,17 +8,17 @@ import {
   NOT_KEPT,
   type Question,
   UNDER,
-} from '../../src/render/answering';
+} from '../../../src/render/models/answering';
 import {
   type KnownAnswers,
   type StepAnswer,
   slotOf,
-} from '../../src/render/kept-answer';
+} from '../../../src/render/models/kept-answer';
 import {
   connectModels,
   forgetSessions,
   modelPort,
-} from '../../src/render/onnx';
+} from '../../../src/render/models/onnx';
 
 /*
  * A model is asked only for what nobody has: an answer the photo's list

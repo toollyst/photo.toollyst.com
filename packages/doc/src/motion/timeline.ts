@@ -12,15 +12,14 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, toolStep } from '../edit';
+import { addBoard } from '../edits';
+import { jobOf } from '../jobs';
+import { placedBounds, transformSteps } from '../layers/transform';
+import { groupChain, isStepOn, ownStepOf, zoneSpans } from '../read';
+import type { BakePlan } from '../retouch/bake';
 import { opacityOf, withOpacity } from './animation';
-import type { BakePlan } from './bake';
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, toolStep } from './edit';
-import { addBoard } from './edits';
-import { jobOf } from './jobs';
-import { groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
-import { placedBounds, transformSteps } from './transform';
 
 /*
  * Photoshop's video timeline: kept on one Video timeline step among the

@@ -1,7 +1,7 @@
 import { follow, panStage } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
-import { feltAs } from '../model/pen-curve';
+import { feltAs } from '../../model/tools/pen-curve';
 
 export type XY = { x: number; y: number };
 /** The keys that say more of a press. */

@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -9,7 +9,7 @@ import {
   newCanvas,
   start,
   unzip,
-} from './agent';
+} from '../agent';
 
 /*
  * Guides, the grid, units and resolution as an agent sets them (guides):

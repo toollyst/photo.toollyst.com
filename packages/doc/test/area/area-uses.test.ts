@@ -19,8 +19,8 @@ import {
   settle,
   shownBox,
   type UseOn,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * What is done with a selection, on what and where, told before anything is

@@ -1,13 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import {
-  boxAt,
-  closeValues,
-  openValues,
-  pickStep,
-  put,
-  takePhotoTool,
-} from './column';
 import {
   expect,
   expectNoCutText,
@@ -19,7 +10,15 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import {
+  boxAt,
+  closeValues,
+  openValues,
+  pickStep,
+  put,
+  takePhotoTool,
+} from './column';
 import { LANGUAGES, nameLong } from './layout-shift';
 
 /*

@@ -1,6 +1,6 @@
 import type { Size } from '@photo/engine';
 
-import type { XY } from './drag-on-stage';
+import type { XY } from './stage/drag-on-stage';
 
 /** `to` turned about `from` onto the nearest of eight ways, in the picture's pixels. */
 export function toEighth(from: XY, to: XY, { width, height }: Size): XY {

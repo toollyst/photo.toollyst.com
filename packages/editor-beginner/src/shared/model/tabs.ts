@@ -9,7 +9,7 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
-import { type Typing, wordsOf } from './typing';
+import { type Typing, wordsOf } from './tools/typing';
 
 /*
  * The tab ruler over a text that is typed in: whether it is there, and the

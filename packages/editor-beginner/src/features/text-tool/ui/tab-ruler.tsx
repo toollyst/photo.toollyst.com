@@ -9,7 +9,7 @@ import {
   useRef,
 } from 'react';
 
-import { pictureUnder } from '../../../shared/lib/drag-on-stage';
+import { pictureUnder } from '../../../shared/lib/stage/drag-on-stage';
 import {
   paragraphsPicked,
   putStops,
@@ -18,7 +18,7 @@ import {
   useTabs,
   withStop,
 } from '../../../shared/model/tabs';
-import { focusTyping, type Typing } from '../../../shared/model/typing';
+import { focusTyping, type Typing } from '../../../shared/model/tools/typing';
 import { TabMark } from '../../../shared/ui/tab-mark';
 
 /** How tall it is on the screen, and how far over the letters. */

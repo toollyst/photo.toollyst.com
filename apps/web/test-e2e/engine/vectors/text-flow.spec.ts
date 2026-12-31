@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -11,7 +11,7 @@ import {
   type Point,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's area type and threaded text: wrapped text inside a shape

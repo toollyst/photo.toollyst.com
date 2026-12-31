@@ -3,7 +3,7 @@ import { deflate, inflateAtMost } from './deflate';
 /*
  * A picture the app made, kept as it is: RGB bytes, nothing lost, packed.
  * What a model drew of a whole photo is written this way beside its work
- * and in a project file (`render/model-pictures.ts`), so it is never drawn
+ * and in a project file (`render/models/model-pictures.ts`), so it is never drawn
  * again: 24 MP takes 34 to 38 MB, half of what it is. Bands of rows, each
  * predicted as PNG's Paeth filter does and deflated on its own, so several
  * threads write and read one file at once.

@@ -1,9 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from '../area-draw';
-import { idle } from '../area-work';
 import { addLayer, call } from '../engine/agent';
-import { openThings } from '../find';
 import { expect, test, ui } from '../fixtures';
 import {
   agentOnMask,
@@ -13,8 +9,11 @@ import {
   overThere,
   takeMask,
   undos,
-} from '../mask';
-import { selectArea } from '../selection';
+} from '../masks/mask';
+import { onScreen, type XY } from '../selection/area-draw';
+import { idle } from '../selection/area-work';
+import { openThings } from '../selection/find';
+import { selectArea } from '../selection/selection';
 
 /*
  * A layer's mask painted on a photo of 24 MP (docs/build/items/S-24.md):

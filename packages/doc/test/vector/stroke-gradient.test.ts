@@ -8,8 +8,8 @@ import {
   isFlowProblem,
   outlineStrokeFlow,
   type PhotoDocument,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * Illustrator's gradient on a stroke kept by Outline stroke and Expand

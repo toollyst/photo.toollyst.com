@@ -1,4 +1,4 @@
-import type { PathPoint, PathXY, Subpath } from '../core/vector-path';
+import type { PathPoint, PathXY, Subpath } from '../core/path/vector-path';
 import type { Loop } from './contour';
 import { arcOf, ellipseOf } from './round';
 

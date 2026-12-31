@@ -1,4 +1,4 @@
-import { FULL_RECT } from '../../core/geometry';
+import { FULL_RECT } from '../../core/place/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

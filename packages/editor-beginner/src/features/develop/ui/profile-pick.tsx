@@ -3,7 +3,7 @@
 import { toggleTool, useT } from '@photo/editor';
 import { ChevronRightIcon } from 'lucide-react';
 
-import { OPENS, PROFILE_BROWSER } from '../../../shared/model/pick-grid';
+import { OPENS, PROFILE_BROWSER } from '../../../shared/model/tools/pick-grid';
 import { PROFILE, specOf } from '../lib/groups';
 
 /**

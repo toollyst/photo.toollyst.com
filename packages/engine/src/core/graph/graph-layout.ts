@@ -1,5 +1,6 @@
-import { arcCubics } from './arcs';
-import { LINEAR_OF_BYTE, luminanceOf, rgbOfHex } from './color-space';
+import { LINEAR_OF_BYTE, luminanceOf, rgbOfHex } from '../color/color-space';
+import { arcCubics } from '../path/arcs';
+import type { PathData, PathPoint } from '../path/vector-path';
 import {
   axisTicks,
   fixedAxis,
@@ -10,7 +11,6 @@ import {
   niceAxis,
   stepDecimals,
 } from './graph-data';
-import type { PathData, PathPoint } from './vector-path';
 
 /*
  * A graph laid out in its box (Illustrator's nine graph types): what it

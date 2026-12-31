@@ -1,6 +1,6 @@
 import { bent } from '../../render/bent';
 import { taken } from '../../render/breath';
-import { personApart } from '../../render/person';
+import { personApart } from '../../render/models/person';
 import type { LayerRenderer } from '../define';
 import { allShape, type BodyShape, bodyBendSteps, ownShape } from './field';
 import type { body } from './spec';

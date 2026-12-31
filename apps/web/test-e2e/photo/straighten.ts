@@ -7,9 +7,9 @@ import {
   openImage,
   pasteFile,
   photoOf,
-} from './engine/agent';
-import { zipped } from './engine/kept';
-import { expect, type TestFile } from './fixtures';
+} from '../engine/agent';
+import { zipped } from '../engine/models/kept';
+import { expect, type TestFile } from '../fixtures';
 
 /*
  * The buttons that straighten a photo by themselves

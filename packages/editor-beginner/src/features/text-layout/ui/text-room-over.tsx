@@ -18,8 +18,8 @@ import {
 import { boxToImage, type Placement, type Size, walkLine } from '@photo/engine';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
-import { pressAt } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { pressAt } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   fitText,
   lineOfText,
@@ -28,10 +28,14 @@ import {
   shareAlong,
   textRoom,
   useTextBox,
-} from '../../../shared/model/text-room';
-import { TEXT_TOOL, useLetters, useTyping } from '../../../shared/model/typing';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+} from '../../../shared/model/tools/text-room';
+import {
+  TEXT_TOOL,
+  useLetters,
+  useTyping,
+} from '../../../shared/model/tools/typing';
 import { ARROWS } from '../../../shared/ui/key-cross';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 
 /** Where on the photo, as its place in the stage. */
 const css = ({ x, y }: { x: number; y: number }, frame: Size) => ({

@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { type Row, scene, steps, toolIds } from './add-sheet';
-import { pickStep } from './column';
 import {
   addText,
   callTool,
@@ -11,8 +8,10 @@ import {
   stubEraseModel,
   test,
   ui,
-} from './fixtures';
-import { documentNow, parts, takeMask } from './mask';
+} from '../fixtures';
+import { documentNow, parts, takeMask } from '../masks/mask';
+import { type Row, scene, steps, toolIds } from './add-sheet';
+import { pickStep } from './column';
 
 /*
  * The tools in hand on the photo (docs/build/items/S-01.md): one at a time,

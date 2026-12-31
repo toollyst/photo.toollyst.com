@@ -8,7 +8,7 @@ import {
   type Scope,
   type ScopeKind,
   scopePicture,
-} from '../../src/core/scopes';
+} from '../../../src/core/color/scopes';
 
 type Rgb = readonly [number, number, number];
 

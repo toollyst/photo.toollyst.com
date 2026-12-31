@@ -1,7 +1,7 @@
 import {
   type ResampleMethod,
   resamplePixels,
-} from '../../core/resample-filter';
+} from '../../core/pixels/resample-filter';
 import { createCanvas, fillBackground } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import { type resize, resizeFilter, resizePlan, resizeTargetAt } from './spec';

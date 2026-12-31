@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type PhotoDocument, syncPartsOf, syncSettings } from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+import { type PhotoDocument, syncPartsOf, syncSettings } from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 /** A photo developed as Lightroom would: white balance and tone in Adjust, a LUT, a crop, text. */
 function developed(): PhotoDocument {

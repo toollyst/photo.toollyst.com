@@ -4,7 +4,7 @@ import { cn, smallLutOf } from '@photo/editor';
 import { applyLut, tableOfSmallLut } from '@photo/engine';
 import { useEffect, useRef } from 'react';
 
-import { inTurn } from '../lib/one-by-one';
+import { inTurn } from '../../lib/one-by-one';
 
 /**
  * The photo in small as a kept LUT makes it, at full strength, or as it is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyAffine } from '../../src/core/affine';
+import { applyAffine } from '../../src/core/place/affine';
 import {
   boxThrough,
   lightOf,

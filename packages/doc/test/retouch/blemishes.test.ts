@@ -9,7 +9,7 @@ import {
   type PhotoDocument,
   sortBlemishes,
   strokesOf,
-} from '../src';
+} from '../../src';
 
 const mark = (
   x: number,

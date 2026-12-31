@@ -3,17 +3,16 @@
 import { HexInput, SettingRows, useHeldTool, useT } from '@photo/editor';
 import { PipetteIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-
+import type { LayerValues } from '../../model/layer-values';
 import {
   POINT_COLOR_TOOL,
   POINT_PICK,
   togglePointPick,
   useColorView,
-} from '../model/color-view';
-import type { LayerValues } from '../model/layer-values';
-import { REACH_SLIDER } from '../model/value-press';
-import { LayerRow } from './layer-row';
-import { ReachButton } from './reach-button';
+} from '../../model/stage/color-view';
+import { REACH_SLIDER } from '../../model/value-press';
+import { LayerRow } from '../layer-row';
+import { ReachButton } from '../reach-button';
 
 /** The values of Point color this shows, for a form beside it to leave out. */
 export const POINT_SHOWN: readonly string[] = [

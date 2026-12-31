@@ -10,18 +10,18 @@ import {
   unwarped,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
 import { followed } from './followed';
-import { placeBox } from './linked-mask';
-import { CUTOUT_TOOL } from './mask-parts';
-import { ownKeys, sentStep } from './mask-sent';
-import { ownIndex, ownStep } from './own';
-import { maskOf, ownEnd } from './own-steps';
+import { placedBox } from './layers/align';
+import { relinked } from './layers/relinked';
+import { placeBox } from './mask/linked-mask';
+import { CUTOUT_TOOL } from './mask/mask-parts';
+import { ownKeys, sentStep } from './mask/mask-sent';
+import { ownIndex, ownStep } from './photo/own';
+import { maskOf, ownEnd } from './photo/own-steps';
+import { goesOnPhotoSide, photoSideIndex } from './photo/photo-side';
 import { photosRead } from './photo-refs';
-import { goesOnPhotoSide, photoSideIndex } from './photo-side';
 import {
   aloneThings,
   BOARD_TOOL,
@@ -39,7 +39,6 @@ import {
   stepZone,
   zoneSpans,
 } from './read';
-import { relinked } from './relinked';
 
 /*
  * Every edit of a photo's document. Each takes the document as it is and

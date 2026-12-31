@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { addLayer, box, near, newCanvas, start, undo } from './engine/agent';
-import { expect, expectNoCutText, settle, solidPhoto, test } from './fixtures';
+import { addLayer, box, near, newCanvas, start, undo } from '../engine/agent';
+import { expect, expectNoCutText, settle, solidPhoto, test } from '../fixtures';
 import {
   exportAll,
   openFeature,

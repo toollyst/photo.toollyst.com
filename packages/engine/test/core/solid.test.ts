@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
+import type { PathData, Subpath } from '../../src/core/path/vector-path';
 import {
   drawSolid,
   type SolidPaint,
@@ -18,7 +18,6 @@ import {
   threeDFaces,
   towardLight,
 } from '../../src/core/three-d';
-import type { PathData, Subpath } from '../../src/core/vector-path';
 
 const K = 0.5522847498;
 

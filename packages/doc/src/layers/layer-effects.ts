@@ -10,11 +10,11 @@ import {
   type StyleEffect,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { onOwnLayer } from '../mask/only-below';
+import { isStepLocked, onlyThingOn, ownStepOf, stepOf } from '../read';
 import { listedOf } from './layer-list';
-import { onOwnLayer } from './only-below';
-import { isStepLocked, onlyThingOn, ownStepOf, stepOf } from './read';
 import { isThingStep } from './thing-step';
 
 /*

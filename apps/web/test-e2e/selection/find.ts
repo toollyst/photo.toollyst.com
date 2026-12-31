@@ -1,15 +1,14 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, onScreen, title, type XY } from './area-draw';
-import { keepModels, modelsKept, openImage, start } from './engine/agent';
-import { expect, settle, stubFaceModel, type TestFile, ui } from './fixtures';
+import { keepModels, modelsKept, openImage, start } from '../engine/agent';
 import {
   type FoundModel,
   keptFinders,
   standInFoundModels,
-} from './found-models';
+} from '../files/found-models';
+import { expect, settle, stubFaceModel, type TestFile, ui } from '../fixtures';
+import { thingsPhoto } from '../things';
+import { areaStage, onScreen, title, type XY } from './area-draw';
 import { edgeThere, maskOf } from './selection';
-import { thingsPhoto } from './things';
 
 /*
  * A hand on the tools that find (docs/build/items/S-21.md), for their

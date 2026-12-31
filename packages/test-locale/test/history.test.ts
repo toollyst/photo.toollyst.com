@@ -90,10 +90,14 @@ describe('the history in Korean', () => {
   it('has a name for every edit', () => {
     const doc = srcOf('doc');
     const said = new Map<string, string>();
-    const files = readdirSync(doc).filter(
+    const files = readdirSync(doc, {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter(
       (file) =>
+        file.endsWith('.ts') &&
         !/^(features|library|culling|version|keywords|web-gallery|book|metadata-presets|psd-.*)\.ts$/.test(
-          file,
+          basename(file),
         ),
     );
     for (const file of files) {

@@ -5,10 +5,9 @@ import {
   standInRuntime,
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { keepModels, start } from './engine/agent';
-import { openWithPicker, pixelPng, settle } from './fixtures';
+import { keepModels, start } from '../engine/agent';
+import { openWithPicker, pixelPng, settle } from '../fixtures';
+import type { XY } from '../selection/area-draw';
 
 /*
  * Skin where the stand-in model says a face is, with pimples and moles on it:

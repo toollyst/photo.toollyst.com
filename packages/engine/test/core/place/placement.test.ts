@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-
-import { applyAffine } from '../../src/core/affine';
-import { normalizeAreaShape } from '../../src/core/area';
-import { clampPlacement, clampRect } from '../../src/core/geometry';
+import { normalizeAreaShape } from '../../../src/core/area/area';
+import { boxToImage, imageToBox } from '../../../src/core/path/vector-path';
+import { applyAffine } from '../../../src/core/place/affine';
+import { clampPlacement, clampRect } from '../../../src/core/place/geometry';
 import {
   applyHomography,
   cornersOnImage,
@@ -23,11 +23,10 @@ import {
   warpStyle,
   withCorners,
   withWarp,
-} from '../../src/core/placement';
-import type { Placement } from '../../src/core/types';
-import { boxToImage, imageToBox } from '../../src/core/vector-path';
-import { MASK_PROPS } from '../../src/layers/mask';
-import { normalizeValue, prop } from '../../src/schema';
+} from '../../../src/core/place/placement';
+import type { Placement } from '../../../src/core/types';
+import { MASK_PROPS } from '../../../src/layers/mask';
+import { normalizeValue, prop } from '../../../src/schema';
 
 const image = { width: 800, height: 500 };
 const box: Placement = { x: 0.2, y: 0.3, width: 0.4, height: 0.3, rotation: 0 };

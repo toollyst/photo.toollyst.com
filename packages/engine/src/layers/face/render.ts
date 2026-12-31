@@ -1,7 +1,7 @@
 import { bent } from '../../render/bent';
 import { taken } from '../../render/breath';
 import { createCanvas } from '../../render/canvas';
-import { personApart } from '../../render/person';
+import { personApart } from '../../render/models/person';
 import { smoothSkinSteps } from '../../retouch/skin';
 import type { LayerRenderer } from '../define';
 import { faceBendSteps } from './field';

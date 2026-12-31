@@ -1,8 +1,8 @@
 import { orderFaces } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, faceAt } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, faceAt } from '../../testing';
+import { connectAgent } from '../connect';
 
 const LEFT = faceAt(0.3, 0.5, 0.2);
 const RIGHT = faceAt(0.7, 0.45, 0.2);

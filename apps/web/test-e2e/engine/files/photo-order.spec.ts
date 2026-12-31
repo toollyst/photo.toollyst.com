@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, test } from '../fixtures';
+import { expect, pixelPng, test } from '../../fixtures';
 import {
   addLayer,
   exported,
@@ -8,7 +8,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * The one order of what is done to the photo itself (docs/build S-15): a

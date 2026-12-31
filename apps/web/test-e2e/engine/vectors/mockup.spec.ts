@@ -1,5 +1,13 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, newCanvas, start, undo } from './agent';
+import { expect, test } from '../../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  newCanvas,
+  start,
+  undo,
+} from '../agent';
 
 /*
  * Illustrator's Mockup: a layer's art put on something in the photo at

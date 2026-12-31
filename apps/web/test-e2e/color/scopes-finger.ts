@@ -1,8 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { onScreen } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues, openValues } from './column';
 import {
   expect,
   expectNoCutText,
@@ -11,8 +7,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { closeValues, openValues } from '../screens/column';
+import { onScreen } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { boxOf, onBar, openBars, SIZE, takeSampler } from './scopes';
 
 /*

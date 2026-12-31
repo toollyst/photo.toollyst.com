@@ -2,7 +2,7 @@ import { DENOISE_TOOL, heldOwn, ownStep, switchOwn } from '@photo/doc';
 import { getModels, stopModels, usePhotoStore } from '@photo/editor';
 import { create } from 'zustand';
 
-import { triedHeld } from './held';
+import { triedHeld } from './tools/held';
 
 /** What the model needs on this device. */
 export const NOISE_MODELS: readonly string[] = ['denoise'];

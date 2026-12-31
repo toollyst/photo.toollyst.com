@@ -2,7 +2,7 @@ import type { Step } from '@photo/doc';
 import type { Stroke } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * The planes of a perspective warp as a hand has them: laid along the walls

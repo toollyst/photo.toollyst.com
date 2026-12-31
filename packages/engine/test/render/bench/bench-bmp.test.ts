@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bmpOf } from '../../src/render/bench-bmp';
+import { bmpOf } from '../../../src/render/bench/bench-bmp';
 
 /*
  * The benches' picture assets are 32-bit BMP files, made without waiting

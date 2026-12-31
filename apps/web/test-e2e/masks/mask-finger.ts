@@ -1,8 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { areaStage, blank, photoBox, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues } from './column';
 import {
   addLayer,
   call,
@@ -10,8 +6,7 @@ import {
   openImage,
   setValues,
   start,
-} from './engine/agent';
-import { openThings } from './find';
+} from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -22,10 +17,14 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { contrastsOnScreen, expectFingerSized } from '../polish';
+import { closeValues } from '../screens/column';
+import { areaStage, blank, photoBox, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
+import { openThings } from '../selection/find';
 import { agentOnMask, parts, rested, rowMask, undos } from './mask';
 import { maskBox, maskedWhite, others, shows } from './mask-move';
-import { contrastsOnScreen, expectFingerSized } from './polish';
 
 /*
  * A layer's mask by a finger, for the tablet's and the phone's tests

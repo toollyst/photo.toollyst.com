@@ -8,7 +8,7 @@ import { selectedLayer } from '../../../shared/model/layer-values';
 import {
   SHARPEN_SHOWN,
   SharpenEditor,
-} from '../../../shared/ui/sharpen-editor';
+} from '../../../shared/ui/color/sharpen-editor';
 
 /** A Sharpen layer: judged at 100 %, and the edges its Masking keeps to, as in the photo's own panel. */
 export const sharpenPart: OwnPart = {

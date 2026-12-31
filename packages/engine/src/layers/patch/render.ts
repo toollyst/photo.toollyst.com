@@ -1,14 +1,18 @@
 // Worker only.
-import { placementBox } from '../../core/geometry';
-import { isDistorted, placeContext } from '../../core/placement';
+import { placementBox } from '../../core/place/geometry';
+import { isDistorted, placeContext } from '../../core/place/placement';
 import type { Within } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
-import { type MaskValues, maskWithin } from '../../render/mask';
-import { reachesPast, readPast } from '../../render/past-edges';
+import { type MaskValues, maskWithin } from '../../render/mask/mask';
 import { drawPlaced } from '../../render/placed';
-import { canvasOf, landedIn, samplePicture } from '../../render/retouch';
-import { pictureKey, strokeKeys } from '../../render/stroke-cache';
-import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
+import { reachesPast, readPast } from '../../render/screen/past-edges';
+import {
+  canvasOf,
+  landedIn,
+  samplePicture,
+} from '../../render/strokes/retouch';
+import { pictureKey, strokeKeys } from '../../render/strokes/stroke-cache';
+import { keepCanvas, resumedCanvas } from '../../render/strokes/stroke-canvas';
 import { withSmoothed } from '../../retouch/copied-through';
 import { healPatch } from '../../retouch/membrane';
 import {

@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { onPhoto, openGroup } from './column';
-import { panelOf } from './develop';
-import { call } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { panelOf } from '../color/develop';
+import { call } from '../engine/agent';
+import { expect, settle, ui } from '../fixtures';
+import { onPhoto, openGroup } from '../screens/column';
 
 /*
  * Sharpness and Noise in the develop panel (docs/build/items/S-14.md), for

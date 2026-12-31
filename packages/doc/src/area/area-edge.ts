@@ -15,10 +15,9 @@ import {
   normalizeArea,
   type Size,
 } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
 import { answerJob, areaEdit, sampledNow, shortOf } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
 
 /**
  * What the edge of a selection is given, the way one sees it: moved out is

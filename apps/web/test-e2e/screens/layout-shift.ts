@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { boxAt, onPhoto, put } from './column';
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   addText,
   expect,
@@ -14,7 +12,8 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { boxAt, onPhoto, put } from './column';
 
 /*
  * Selecting, taking a tool and adding things change nothing's size

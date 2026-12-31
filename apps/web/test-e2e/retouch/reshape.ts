@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer, call } from './engine/agent';
-import { expect, notBusy, settle, ui } from './fixtures';
+import { addLayer, call } from '../engine/agent';
+import { expect, notBusy, settle, ui } from '../fixtures';
+import type { XY } from '../selection/area-draw';
 import { openPixels, type Rgb, retouchStage, shownAt } from './retouch';
 
 /*

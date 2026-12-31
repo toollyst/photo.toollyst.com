@@ -1,14 +1,13 @@
 import { parse } from 'opentype.js';
 import { describe, expect, it } from 'vitest';
-
+import { pathExtent } from '../../src/core/path/vector-path';
 import {
   changeVariations,
   parseVariations,
   variationsText,
   withinAxes,
-} from '../../src/core/font-variations';
-import { normalizeRuns } from '../../src/core/text-runs';
-import { pathExtent } from '../../src/core/vector-path';
+} from '../../src/core/text/font-variations';
+import { normalizeRuns } from '../../src/core/text/text-runs';
 import {
   isOutlineProblem,
   type OutlineFont,

@@ -1,5 +1,32 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  addLayer,
+  call,
+  colorsAt,
+  decode,
+  exported,
+  near,
+  openImage,
+  pasteFile,
+  photos,
+} from '../engine/agent';
+import { valuesOf } from '../engine/develop';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openOwn,
+  pixelPng,
+  settle,
+  solidPhoto,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { cutValues, misplaced } from '../home/settings-panels';
+import { expectAllNamed, tabTo } from '../keyboard';
+import { onPhoto, openGroup, openValues, put } from '../screens/column';
+import {
   allSteps,
   between,
   documentOf,
@@ -26,7 +53,6 @@ import {
   toolsOf,
   wheelOf,
 } from './color';
-import { onPhoto, openGroup, openValues, put } from './column';
 import {
   becomes,
   fill,
@@ -38,33 +64,7 @@ import {
   press,
   undoOnce,
 } from './develop';
-import {
-  addLayer,
-  call,
-  colorsAt,
-  decode,
-  exported,
-  near,
-  openImage,
-  pasteFile,
-  photos,
-} from './engine/agent';
-import { valuesOf } from './engine/develop';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openOwn,
-  pixelPng,
-  settle,
-  solidPhoto,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
 import { pictureFile, shownAt } from './histogram';
-import { expectAllNamed, tabTo } from './keyboard';
-import { cutValues, misplaced } from './settings-panels';
 
 /*
  * The photo's color in the column (docs/build/items/S-12.md, "완료 기준"):

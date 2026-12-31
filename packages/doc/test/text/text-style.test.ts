@@ -8,8 +8,8 @@ import {
   styleParagraphs,
   styleText,
   touchType,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const runsOf = (photo: PhotoDocument, id: string) =>
   photo.steps.find((step) => step.id === id)?.values.runs;

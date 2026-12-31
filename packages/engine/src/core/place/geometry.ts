@@ -1,5 +1,5 @@
+import type { Placement, Rect, Size } from '../types';
 import { placementExtras } from './placement';
-import type { Placement, Rect, Size } from './types';
 
 export const FULL_RECT: Rect = { x: 0, y: 0, width: 1, height: 1 };
 

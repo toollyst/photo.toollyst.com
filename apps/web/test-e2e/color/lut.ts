@@ -1,9 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-
-import { openGroup } from './column';
-import { type cubeFile, expect, settle, ui } from './fixtures';
+import { type cubeFile, expect, settle, ui } from '../fixtures';
+import { openGroup } from '../screens/column';
 
 /*
  * The LUTs the person keeps and the grid they are picked from

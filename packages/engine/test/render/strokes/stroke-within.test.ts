@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../src/render/area', () => ({}));
-vi.mock('../../src/render/stroke-canvas', () => ({}));
+vi.mock('../../../src/render/mask/area', () => ({}));
+vi.mock('../../../src/render/strokes/stroke-canvas', () => ({}));
 
-import { layStroke } from '../../src/brush/paint';
+import { layStroke } from '../../../src/brush/paint';
 import {
   cutToWithin,
   mixWithin,
   paintedOnly,
-} from '../../src/render/stroke-within';
+} from '../../../src/render/strokes/stroke-within';
 
 describe('paint kept inside a selection', () => {
   it('goes as far as that covers', () => {

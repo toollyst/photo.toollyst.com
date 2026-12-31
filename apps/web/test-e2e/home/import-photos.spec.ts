@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
-import { addLayer, newCanvas } from './engine/agent';
+import { addLayer, newCanvas } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -15,7 +15,7 @@ import {
   stubRawDecoder,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import { libraryOf } from './library';
 
 /*

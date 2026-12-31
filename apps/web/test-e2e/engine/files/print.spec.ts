@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
-import { decode, density, newCanvas, type Point, start, unzip } from './agent';
+import { callTool, expect, test } from '../../fixtures';
+import { decode, density, newCanvas, type Point, start, unzip } from '../agent';
 
 /*
  * Lightroom's Print to a file: open photos laid out on pages by the

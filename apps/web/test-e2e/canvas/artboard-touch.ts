@@ -1,4 +1,4 @@
-import { call } from './engine/agent';
+import { call } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -6,8 +6,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { openPixels, WALL, wallAt } from './retouch';
+} from '../fixtures';
+import { openPixels, WALL, wallAt } from '../retouch/retouch';
 
 /* The artboards under a finger (docs/build/items/S-80.md). */
 

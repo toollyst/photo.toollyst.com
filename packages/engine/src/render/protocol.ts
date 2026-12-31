@@ -1,8 +1,8 @@
 import type { PressReading } from '../color/inks';
-import type { Affine } from '../core/affine';
-import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area';
-import type { ClipView, LevelCounts, MeanColor } from '../core/histogram';
-import type { ScopeAsk, Within } from '../core/scopes';
+import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area/area';
+import type { ClipView, LevelCounts, MeanColor } from '../core/color/histogram';
+import type { ScopeAsk, Within } from '../core/color/scopes';
+import type { Affine } from '../core/place/affine';
 import type { LayerData, Rect, Size, Stroke } from '../core/types';
 import type { BandShare } from '../layers/mixer/bands';
 import type { PixelBox } from '../retouch/pixels';
@@ -13,8 +13,8 @@ import type { Laid } from '../selection/spread/lay';
 import type { CanvasLimit } from './canvas';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
-import type { KnownAnswers, StepAnswer } from './kept-answer';
-import type { SentStep } from './steps-sent';
+import type { KnownAnswers, StepAnswer } from './models/kept-answer';
+import type { SentStep } from './screen/steps-sent';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
 export type EngineConfig = {
@@ -190,7 +190,7 @@ export type AreaDraw = {
 };
 
 /**
- * An area selection (`core/area.ts`) as the worker draws it, on the picture
+ * An area selection (`core/area/area.ts`) as the worker draws it, on the picture
  * `under` makes: that gives its size, and what Subject and Color look at.
  */
 export type AreaJob = AreaDraw & { under: StepJob[] };

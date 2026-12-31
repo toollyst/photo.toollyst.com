@@ -1,5 +1,5 @@
-import { toLinear } from '../../core/color-space';
-import type { Pixels } from '../../core/palette';
+import { toLinear } from '../../core/color/color-space';
+import type { Pixels } from '../../core/color/palette';
 import { finish, type Steps } from '../edging/plane';
 
 /*

@@ -24,7 +24,7 @@ import {
   useMaskCover,
   useMaskStrokes,
 } from '../../../features/area-tools';
-import { coverStyle, useCover } from '../../../shared/model/mask-cover';
+import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
 import { type Over, OverPicture } from '../lib/over-picture';
 
 const NOWHERE = { x: 0, y: 0 };

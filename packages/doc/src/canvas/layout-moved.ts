@@ -1,6 +1,6 @@
 import { type Affine, applyAffine, type Size } from '@photo/engine';
 
-import type { DocumentLayout } from './document';
+import type { DocumentLayout } from '../document';
 
 /*
  * What a layout holds in the canvas's pixels (guides, where the rulers'

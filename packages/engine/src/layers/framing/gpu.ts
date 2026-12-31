@@ -1,5 +1,5 @@
-import { FULL_RECT, parseAspect } from '../../core/geometry';
-import { frameAround, subjectBox } from '../../core/subject';
+import { frameAround, subjectBox } from '../../core/area/subject';
+import { FULL_RECT, parseAspect } from '../../core/place/geometry';
 import { rgbaOf } from '../../render/gpu/color';
 import { framedPicture } from '../../render/gpu/frame';
 import { subjectMaskOf } from '../../render/gpu/model-input';

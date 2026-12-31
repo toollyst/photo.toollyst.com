@@ -29,7 +29,7 @@ import {
   UnlinkIcon,
 } from 'lucide-react';
 
-import { layerPx } from '../../../shared/model/letters';
+import { layerPx } from '../../../shared/model/tools/letters';
 import {
   fitText,
   NEXT_BOX,
@@ -40,8 +40,8 @@ import {
   textRoom,
   useOnto,
   useTextBox,
-} from '../../../shared/model/text-room';
-import { stopTyping, useLetters } from '../../../shared/model/typing';
+} from '../../../shared/model/tools/text-room';
+import { stopTyping, useLetters } from '../../../shared/model/tools/typing';
 import { BarChip } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Tile } from './tile';

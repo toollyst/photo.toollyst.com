@@ -9,7 +9,7 @@ import {
   scaledSize,
   THUMBNAIL_SIZE,
   thumbnailSizeOf,
-} from '../../src/render/copy-sizes';
+} from '../../../src/render/screen/copy-sizes';
 
 /*
  * The sizes of a picture's smaller copies: the preview a large photo is

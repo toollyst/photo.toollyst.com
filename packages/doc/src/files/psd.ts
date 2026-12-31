@@ -1,6 +1,6 @@
 import { type BlendMode, isCanvasBlend } from '@photo/engine';
 
-import type { LayerMark } from './document';
+import type { LayerMark } from '../document';
 
 /*
  * A Photoshop file (PSD) as the ag-psd library reads and writes it, the

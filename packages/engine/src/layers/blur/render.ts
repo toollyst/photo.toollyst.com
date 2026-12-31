@@ -26,9 +26,9 @@ import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
 import { taken } from '../../render/breath';
 import { createCanvas, withPixels } from '../../render/canvas';
-import { paintStrokes } from '../../render/mask-shapes';
-import { withinRegion } from '../../render/region';
-import { fineDepth, onSceneDepth } from '../../render/scene-depth';
+import { paintStrokes } from '../../render/mask/mask-shapes';
+import { withinRegion } from '../../render/mask/region';
+import { fineDepth, onSceneDepth } from '../../render/models/scene-depth';
 import type { LayerRenderer, RenderContext } from '../define';
 import type { blur } from './spec';
 

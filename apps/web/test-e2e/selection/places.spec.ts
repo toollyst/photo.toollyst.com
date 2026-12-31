@@ -1,5 +1,5 @@
-import { scene } from './add-sheet';
-import { openWithPicker, test } from './fixtures';
+import { openWithPicker, test } from '../fixtures';
+import { scene } from '../screens/add-sheet';
 import { everyPlace, PLACES, viewCheck } from './places';
 
 everyPlace('in the column', { phone: false });

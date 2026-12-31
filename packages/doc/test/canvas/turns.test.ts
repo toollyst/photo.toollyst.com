@@ -8,8 +8,8 @@ import {
   toggleStep,
   turnOf,
   turnPhoto,
-} from '../src';
-import { after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, tools } from '../fixtures';
 
 const press = (photo: PhotoDocument, by: TurnBy) =>
   after(photo, turnPhoto(photo, by));

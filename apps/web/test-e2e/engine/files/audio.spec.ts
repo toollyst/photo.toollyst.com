@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   call,
   exported,
@@ -10,7 +10,7 @@ import {
   setValues,
   start,
   toneWav,
-} from './agent';
+} from '../agent';
 
 /*
  * Sound on the video timeline, as an agent brings it (open_image with a

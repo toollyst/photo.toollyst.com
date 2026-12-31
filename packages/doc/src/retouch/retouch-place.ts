@@ -1,13 +1,14 @@
 import { type PixelBox, type Size, sameData } from '@photo/engine';
 
-import { shownBox } from './area-box';
-import { overRetouched, photoIndex } from './area-uses';
-import { laidOnShown, outerMove } from './board-move';
-import type { PhotoDocument, Step } from './document';
-import { isPicture, isThing } from './draws';
-import { layerName } from './layer-name';
-import type { PictureAspect } from './layout';
-import { isHeld } from './locks';
+import { shownBox } from '../area/area-box';
+import { overRetouched, photoIndex } from '../area/area-uses';
+import type { PictureAspect } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import { laidOnShown, outerMove } from '../layers/board-move';
+import { isPicture, isThing } from '../layers/draws';
+import { layerName } from '../layers/layer-name';
+import { isHeld } from '../layers/locks';
+import { isThingStep } from '../layers/thing-step';
 import {
   BOARD_TOOL,
   boardOf,
@@ -20,7 +21,8 @@ import {
   selectedThing,
   stepIndex,
   zoneSpans,
-} from './read';
+} from '../read';
+import { stepLayers } from '../step-layers';
 import { type HandKind, isHandStep } from './retouch';
 import {
   anyMeet,
@@ -29,8 +31,6 @@ import {
   type Marks,
   marksOf,
 } from './retouch-marks';
-import { stepLayers } from './step-layers';
-import { isThingStep } from './thing-step';
 
 /*
  * What a retouching stroke is on, and where in the document it goes: the

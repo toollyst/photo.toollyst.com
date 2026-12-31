@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
-import type { XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
 import { expect, notBusy, openWithPicker, settle } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
+import type { XY } from '../selection/area-draw';
 import { moves } from './moves';
 
 /** How closely the photo goes with a hand that bends it, on 24 MP: for the speed tests of the tools that do. */

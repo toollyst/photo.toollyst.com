@@ -17,9 +17,13 @@ import {
 import type { FormValues, LiveBend } from '@photo/engine';
 
 import { say } from '../../../shared/lib/say';
-import { atNow } from '../../../shared/model/aim';
-import type { Bending } from '../../../shared/model/bending';
-import { byHand, layBend, liftStrokes } from '../../../shared/model/strokes';
+import { atNow } from '../../../shared/model/stage/aim';
+import type { Bending } from '../../../shared/model/tools/bending';
+import {
+  byHand,
+  layBend,
+  liftStrokes,
+} from '../../../shared/model/tools/strokes';
 import { layerOn } from './liquify';
 
 /*

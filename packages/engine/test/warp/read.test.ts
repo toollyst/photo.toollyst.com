@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Stroke } from '../../src/core/types';
-import { displacePixels, liquifyField } from '../../src/render/liquify';
 import { seededRandom } from '../../src/render/random';
+import { displacePixels, liquifyField } from '../../src/render/strokes/liquify';
 import { finish } from '../../src/selection/edging/plane';
 import { fieldBounds, type LiquifyField } from '../../src/warp/field';
 import { type ReadBy, readFrom, readSteps } from '../../src/warp/read';

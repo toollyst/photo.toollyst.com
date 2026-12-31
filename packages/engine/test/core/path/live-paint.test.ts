@@ -8,8 +8,8 @@ import {
   paintedFaces,
   pathHolds,
   strokedEdges,
-} from '../../src/core/live-paint';
-import type { PathData, Subpath } from '../../src/core/vector-path';
+} from '../../../src/core/path/live-paint';
+import type { PathData, Subpath } from '../../../src/core/path/vector-path';
 
 const K = 0.5523;
 

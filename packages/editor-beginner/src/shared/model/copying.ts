@@ -6,9 +6,8 @@ import {
   selectedLayerIds,
   usePhotoStore,
 } from '@photo/editor';
-
-import { isOnArea, pressErase } from './area-work';
 import { showColumnForLayer } from './column';
+import { isOnArea, pressErase } from './tools/area-work';
 
 /* Copying and pasting, for the keys, the menus and the finder alike. */
 

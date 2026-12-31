@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import { addLayer, call, start } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { undos } from './mask';
+import { addLayer, call, start } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import type { XY } from '../selection/area-draw';
 import {
   type Drawn,
   drag,

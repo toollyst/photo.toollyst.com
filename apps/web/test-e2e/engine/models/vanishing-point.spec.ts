@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -8,7 +8,7 @@ import {
   near,
   newCanvas,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's Vanishing Point, as an agent does it: a red tile far up a

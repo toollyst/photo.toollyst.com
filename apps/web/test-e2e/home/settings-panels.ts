@@ -1,7 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openValues } from './column';
-import { call, standInLibRaw } from './engine/agent';
+import { call, standInLibRaw } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -12,7 +10,8 @@ import {
   stubEveryModel,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openValues } from '../screens/column';
 
 /*
  * Every setting of any layer, for its desktop, tablet and phone tests: each

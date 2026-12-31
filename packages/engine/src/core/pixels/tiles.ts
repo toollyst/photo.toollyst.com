@@ -3,7 +3,7 @@ import {
   type LevelPixels,
   type PixelBox,
   type Pixels,
-} from '../retouch/pixels';
+} from '../../retouch/pixels';
 
 /*
  * A picture run through a model in tiles, on plain RGBA arrays (no canvas,

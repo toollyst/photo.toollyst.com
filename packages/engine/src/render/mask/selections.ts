@@ -1,30 +1,30 @@
-import type { Rect, Size } from '../core/types';
+import type { Rect, Size } from '../../core/types';
 import {
   answerBytes,
   type PaintedAnswer,
   type PaintJob,
-} from '../selection/answers';
-import type { EdgeView, MaskLevels } from '../selection/edge';
-import { paintedBuffers } from '../selection/edging/handed';
-import type { PhotoNoise } from '../selection/edging/noise';
-import type { SeenAt } from '../selection/edging/seen-at';
-import type { Laid } from '../selection/spread/lay';
-import type { SpreadStroke } from '../selection/spread/strokes';
-import type { EdgePaintJob, EdgeShown } from '../selection-worker/edging';
+} from '../../selection/answers';
+import type { EdgeView, MaskLevels } from '../../selection/edge';
+import { paintedBuffers } from '../../selection/edging/handed';
+import type { PhotoNoise } from '../../selection/edging/noise';
+import type { SeenAt } from '../../selection/edging/seen-at';
+import type { Laid } from '../../selection/spread/lay';
+import type { SpreadStroke } from '../../selection/spread/strokes';
+import type { EdgePaintJob, EdgeShown } from '../../selection-worker/edging';
 import type {
   SelectionWorkerMessage,
   SelectionWorkerRequest,
-} from '../selection-worker/protocol';
-import type { SpreadPaint } from '../selection-worker/rubbing';
-import type { WireAsk } from '../selection-worker/wires';
+} from '../../selection-worker/protocol';
+import type { SpreadPaint } from '../../selection-worker/rubbing';
+import type { WireAsk } from '../../selection-worker/wires';
 import type {
   AreaDraw,
   KnownEdge,
   MaskBytes,
   PaintedEdge,
   PixelBytes,
-} from './protocol';
-import { WorkerPool } from './worker-pool';
+} from '../protocol';
+import { WorkerPool } from '../worker-pool';
 
 /*
  * Main thread. The line round a selection, and what is asked of its mask,

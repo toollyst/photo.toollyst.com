@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup } from './column';
-import { valuesOf } from './engine/develop';
-import { expect, settle, ui } from './fixtures';
+import { valuesOf } from '../engine/develop';
+import { expect, settle, ui } from '../fixtures';
+import { openGroup } from '../screens/column';
 
 /*
  * Levels, the curve and picking on the photo (docs/build/items/S-11.md) for

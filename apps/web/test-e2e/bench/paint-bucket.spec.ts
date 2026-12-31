@@ -1,5 +1,5 @@
-import { largeScene } from '../add-sheet';
-import type { XY } from '../area-draw';
+import { spaces } from '../design/paint-bucket';
+import { spot } from '../design/pen';
 import { addLayer, call } from '../engine/agent';
 import {
   expect,
@@ -9,8 +9,8 @@ import {
   stubPaper,
   test,
 } from '../fixtures';
-import { spaces } from '../paint-bucket';
-import { spot } from '../pen';
+import { largeScene } from '../screens/add-sheet';
+import type { XY } from '../selection/area-draw';
 import { share, traced } from './traced';
 
 /*

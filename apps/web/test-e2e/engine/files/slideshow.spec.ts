@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
-import { loudness, newCanvas, start, toneWav, watchVideo } from './agent';
+import { callTool, expect, test } from '../../fixtures';
+import { loudness, newCanvas, start, toneWav, watchVideo } from '../agent';
 
 /*
  * Lightroom's Slideshow to a file: open photos made into slides by the

@@ -1,6 +1,6 @@
 import type { AreaChange } from '@photo/doc';
 
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 
 /** The pointer with an area tool, by what the next shape does to what is selected. */
 export const CURSORS: Record<AreaChange, string> = {

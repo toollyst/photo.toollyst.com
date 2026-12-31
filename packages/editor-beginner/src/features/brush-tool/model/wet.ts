@@ -7,7 +7,7 @@ import {
 } from '@photo/editor';
 import type { Cover, Rect, Stroke } from '@photo/engine';
 
-import { picturePart } from '../../../shared/lib/picture-part';
+import { picturePart } from '../../../shared/lib/stage/picture-part';
 
 /*
  * What a mixer brush that reads only its own layer picks up from: the paint

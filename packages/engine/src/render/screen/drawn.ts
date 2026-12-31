@@ -1,8 +1,8 @@
-import type { Size } from '../core/types';
-import { createCanvas } from './canvas';
-import { drawnBoxOf } from './gpu/bounds';
-import type { Picture } from './gpu/picture';
-import { ditheredCanvasOf } from './gpu/readout';
+import type { Size } from '../../core/types';
+import { createCanvas } from '../canvas';
+import { drawnBoxOf } from '../gpu/bounds';
+import type { Picture } from '../gpu/picture';
+import { ditheredCanvasOf } from '../gpu/readout';
 
 /*
  * Pixels cut to where something is drawn on them: baked layers and a vector

@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { openValues } from './column';
-import { addLayer, box, newCanvas, start } from './engine/agent';
+import { addLayer, box, newCanvas, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -9,8 +7,9 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
 import { pasteText, rename, saveComp, selectBand } from './versions';
 
 /** The photo itself picked with a finger, and one of its features opened. */

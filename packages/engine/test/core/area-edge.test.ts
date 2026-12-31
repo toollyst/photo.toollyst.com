@@ -9,8 +9,8 @@ import {
   newAreaModify,
   normalizeArea,
   normalizeAreaModify,
-} from '../../src/core/area';
-import { transformArea } from '../../src/core/area-transform';
+} from '../../src/core/area/area';
+import { transformArea } from '../../src/core/area/area-transform';
 import { autoEdge } from '../../src/selection/edging/auto';
 
 const FRAME = { width: 6000, height: 4000 };

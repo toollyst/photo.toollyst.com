@@ -10,7 +10,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 
-import { canPaint, useRetouchOn } from '../../../shared/model/aim';
+import { canPaint, useRetouchOn } from '../../../shared/model/stage/aim';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ToolMenu } from '../../../shared/ui/tool-switch';
 import { bentLayer, putBent, straightenPlanes } from '../model/bent';

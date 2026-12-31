@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
-import type { XY } from './area-draw';
-import { apart, apartBy, idle, keepPicture } from './area-work';
-import { addLayer, call, openImage, setValues } from './engine/agent';
-import { openThings, THINGS_SIZE } from './find';
-import { expect, pixelPng, test, ui } from './fixtures';
+import { addLayer, call, openImage, setValues } from '../engine/agent';
+import { expect, pixelPng, test, ui } from '../fixtures';
+import type { XY } from '../selection/area-draw';
+import { apart, apartBy, idle, keepPicture } from '../selection/area-work';
+import { openThings, THINGS_SIZE } from '../selection/find';
+import { selectArea } from '../selection/selection';
 import {
   drawn,
   mostApart,
@@ -19,7 +20,6 @@ import {
   WALL,
   wallAt,
 } from './retouch';
-import { selectArea } from './selection';
 
 /*
  * What a retouching tool works on (docs/build/items/S-30.md): the photo

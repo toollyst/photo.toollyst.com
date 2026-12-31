@@ -1,5 +1,5 @@
-import { expect, stubPaper, test } from '../fixtures';
-import { addLayer, call, colorsAt, newCanvas, start, undo } from './agent';
+import { expect, stubPaper, test } from '../../fixtures';
+import { addLayer, call, colorsAt, newCanvas, start, undo } from '../agent';
 
 /*
  * Two rings linked, as an agent does it: they cross twice, the red one

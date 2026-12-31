@@ -1,5 +1,10 @@
 import type { RgbSpaceId } from '../../color/profiles';
-import { inverse, type Mat3, toLinear, toSrgb } from '../../core/color-space';
+import {
+  inverse,
+  type Mat3,
+  toLinear,
+  toSrgb,
+} from '../../core/color/color-space';
 import {
   convertRgb,
   type RgbConversion,

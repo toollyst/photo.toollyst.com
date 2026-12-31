@@ -20,14 +20,14 @@ import {
   spotOfTint,
   type Tint,
   tintAt,
-} from '../lib/wheel';
+} from '../../lib/wheel';
+import type { LayerValues } from '../../model/layer-values';
 import {
   GRADES,
   GRADING_TOOL,
   type GradeRange,
   useColorView,
-} from '../model/color-view';
-import type { LayerValues } from '../model/layer-values';
+} from '../../model/stage/color-view';
 
 /** The hues, red on the right and on round against the clock. Hex, so they are mixed as bytes, as the engine does. */
 const HUES = `conic-gradient(from 90deg, ${[360, 300, 240, 180, 120, 60, 0].map(hueColor).join(', ')})`;

@@ -1,4 +1,4 @@
-import { expect, stubPaper, test } from '../fixtures';
+import { expect, stubPaper, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -8,7 +8,7 @@ import {
   photoOf,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's Knife, as an agent does it: a line drawn across a filled

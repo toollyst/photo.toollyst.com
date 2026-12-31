@@ -12,7 +12,7 @@ import {
   removeKeyword,
   renameKeywordIn,
   setKeyword,
-} from '../src';
+} from '../../src';
 
 const put = (
   list: KeywordEntry[],

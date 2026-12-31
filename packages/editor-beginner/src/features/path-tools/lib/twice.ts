@@ -1,4 +1,4 @@
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /** Two presses this soon (ms) and near (CSS px) are one pressed twice. */
 const TWICE = { soon: 400, mouse: 4, finger: 16 };

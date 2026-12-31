@@ -1,16 +1,27 @@
-import { boxBlur } from '../core/box-blur';
-import { colorStats, matchColors } from '../core/color-match';
-import { resamplePixels } from '../core/resample-filter';
-import type { Rect } from '../core/types';
+import { colorStats, matchColors } from '../../core/color/color-match';
+import { boxBlur } from '../../core/pixels/box-blur';
+import { resamplePixels } from '../../core/pixels/resample-filter';
+import type { Rect } from '../../core/types';
 import {
   harmonize,
   harmonyStats,
   matchFocus,
   matchGrain,
-} from '../filters/composite';
-import type { LayerKind } from '../layers';
-import { gpuRenderers } from '../layers/gpu-renderers';
-import { assetPixels } from './assets';
+} from '../../filters/composite';
+import type { LayerKind } from '../../layers';
+import { gpuRenderers } from '../../layers/gpu-renderers';
+import { assetPixels } from '../assets';
+import { createCanvas } from '../canvas';
+import { gpuDevice } from '../gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfFloats,
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import { computeStep } from '../pipeline';
+import { NO_SETTINGS, SILENT } from '../state';
 import { brightPicture } from './bench-bright';
 import {
   bytesOf,
@@ -21,17 +32,6 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { createCanvas } from './canvas';
-import { gpuDevice } from './gpu/device';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfFloats,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import { computeStep } from './pipeline';
-import { NO_SETTINGS, SILENT } from './state';
 
 /*
  * Worker only. The layers that put one picture with another (Apply Image,

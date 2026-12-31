@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Stroke } from '../../src/core/types';
-import { drawnOver } from '../../src/render/drawn-over';
-import { chainsOf } from '../../src/render/pipeline';
-import type { StepJob } from '../../src/render/protocol';
-import type { PhotoState } from '../../src/render/state';
+import type { Stroke } from '../../../src/core/types';
+import { chainsOf } from '../../../src/render/pipeline';
+import type { StepJob } from '../../../src/render/protocol';
+import { drawnOver } from '../../../src/render/screen/drawn-over';
+import type { PhotoState } from '../../../src/render/state';
 
 /*
  * The next stroke's source is looked for on what is drawn already: the

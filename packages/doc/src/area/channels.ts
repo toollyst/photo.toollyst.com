@@ -4,10 +4,9 @@ import {
   type CalcBlend,
   normalizeArea,
 } from '@photo/engine';
-
+import type { PhotoDocument, SavedChannel } from '../document';
+import type { Edit } from '../edit';
 import { type AreaChange, sampledNow, selectArea } from './area';
-import type { PhotoDocument, SavedChannel } from './document';
-import type { Edit } from './edit';
 
 /*
  * Selections saved by name, as Photoshop keeps them in alpha channels

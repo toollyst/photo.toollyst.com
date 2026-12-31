@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, type MemoryWindow } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, type MemoryWindow } from '../../testing';
+import { connectAgent } from '../connect';
 
 const documentOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   window.drafts.get(photoId) ?? window.committed.get(photoId);

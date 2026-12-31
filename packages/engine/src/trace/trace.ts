@@ -1,4 +1,4 @@
-import type { PathData, PathXY } from '../core/vector-path';
+import type { PathData, PathXY } from '../core/path/vector-path';
 import { inkShares, type Shares, sharesOf, toneShares } from './colors';
 import { kindOf, type Pixels } from './kind';
 import {

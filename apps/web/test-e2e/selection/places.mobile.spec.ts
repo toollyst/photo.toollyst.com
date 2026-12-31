@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { everyPlace } from './places';
 
 // The smallest window the app has: everything still in it.

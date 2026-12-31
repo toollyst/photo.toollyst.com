@@ -1,14 +1,13 @@
 import { fieldSpec, sameData, type Translate } from '@photo/engine';
 import { changeText, getTool, settingGroups } from '@photo/engine-tools';
-
+import type { PhotoDocument, Step } from '../document';
+import { sameArea, sameKept } from '../edit';
+import { layerName } from '../layers/layer-name';
+import { ownStepsOf } from '../photo/own-steps';
+import { CROP_TOOL, photoSideRank, TURN_TOOL } from '../photo/photo-side';
+import { stepZone } from '../read';
+import { stepLayers } from '../step-layers';
 import { diffDocuments } from './diff';
-import type { PhotoDocument, Step } from './document';
-import { sameArea, sameKept } from './edit';
-import { layerName } from './layer-name';
-import { ownStepsOf } from './own-steps';
-import { CROP_TOOL, photoSideRank, TURN_TOOL } from './photo-side';
-import { stepZone } from './read';
-import { stepLayers } from './step-layers';
 
 /*
  * What an entry of the history did, in a line: which value, from what to

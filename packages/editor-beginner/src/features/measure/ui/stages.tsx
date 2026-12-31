@@ -7,17 +7,19 @@ import {
   useT,
 } from '@photo/editor';
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
+import { withUnit } from '../../../shared/lib/lengths';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import {
   dragOnStage,
   pictureUnder,
   pixelAt,
-} from '../../../shared/lib/drag-on-stage';
-import { withUnit } from '../../../shared/lib/lengths';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { LineStage } from '../../../shared/ui/line-stage';
-import { type Over, PhotoSurface } from '../../../shared/ui/photo-surface';
+} from '../../../shared/lib/stage/drag-on-stage';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { LineStage } from '../../../shared/ui/stage/line-stage';
+import {
+  type Over,
+  PhotoSurface,
+} from '../../../shared/ui/stage/photo-surface';
 import {
   countAt,
   countNear,

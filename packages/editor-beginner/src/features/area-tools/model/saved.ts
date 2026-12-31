@@ -7,7 +7,7 @@ import {
 } from '@photo/editor';
 import type { AreaChannel } from '@photo/engine';
 
-import { type Look, lookOver } from '../../../shared/model/looks';
+import { type Look, lookOver } from '../../../shared/model/stage/looks';
 
 /* The selections a photo keeps by name, and those its light and colors make. */
 

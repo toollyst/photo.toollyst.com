@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbOfHex } from '../../core/color/color-space';
 import { clouds as drawClouds } from '../../filters/render';
 import { withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';

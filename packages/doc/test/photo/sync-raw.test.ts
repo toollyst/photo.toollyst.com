@@ -13,8 +13,8 @@ import {
   SYNC_PARTS,
   syncPartsOf,
   syncSettings,
-} from '../src';
-import { EMPTY, tools } from './fixtures';
+} from '../../src';
+import { EMPTY, tools } from '../fixtures';
 
 /*
  * A camera RAW's own data belongs to its photo: another photo given it

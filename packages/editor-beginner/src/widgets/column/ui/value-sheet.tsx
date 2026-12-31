@@ -17,16 +17,16 @@ import {
 } from 'react';
 
 import { toolsIn } from '../../../shared/lib/tool-order';
-import { useAside } from '../../../shared/lib/use-aside';
-import { useWindowHeight } from '../../../shared/lib/use-layout';
-import { useStill } from '../../../shared/lib/use-still';
+import { useAside } from '../../../shared/lib/use/use-aside';
+import { useWindowHeight } from '../../../shared/lib/use/use-layout';
+import { useStill } from '../../../shared/lib/use/use-still';
 import {
   closeSheet,
   sheetShown,
   toolWithOptions,
   useColumn,
 } from '../../../shared/model/column';
-import { closeView } from '../../../shared/model/opened-view';
+import { closeView } from '../../../shared/model/stage/opened-view';
 import { Title } from './title';
 import { ToolName } from './tool-name';
 import { GroupTools, hasGroupTools, MOST_NAMED, Values } from './values';

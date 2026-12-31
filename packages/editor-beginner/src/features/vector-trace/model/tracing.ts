@@ -7,7 +7,11 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
-import { type Look, lookOver, useLooks } from '../../../shared/model/looks';
+import {
+  type Look,
+  lookOver,
+  useLooks,
+} from '../../../shared/model/stage/looks';
 
 /*
  * A trace that is looked at before it is put on: worked out anew as what is

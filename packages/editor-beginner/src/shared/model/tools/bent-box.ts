@@ -24,7 +24,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { XY } from '../lib/drag-on-stage';
+import type { XY } from '../../lib/stage/drag-on-stage';
 
 /*
  * Where what is laid on the photo is drawn, bent or not: a picture and a

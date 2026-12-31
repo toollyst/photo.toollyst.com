@@ -1,5 +1,5 @@
-import { expect, stubRawDecoder, test } from '../fixtures';
-import { colorsAt, openImage, start } from './agent';
+import { expect, stubRawDecoder, test } from '../../fixtures';
+import { colorsAt, openImage, start } from '../agent';
 
 /*
  * Camera RAW opens as Lightroom starts it: decoded by LibRaw (a stand-in

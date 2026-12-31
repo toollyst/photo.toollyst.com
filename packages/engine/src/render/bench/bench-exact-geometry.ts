@@ -1,31 +1,31 @@
-import { toLinear, toSrgb } from '../core/color-space';
-import { fitAspect, parseAspect, pixelRect } from '../core/geometry';
-import { resamplePixels } from '../core/resample-filter';
-import { type TrimBy, trimBoxOfFloats } from '../core/trim';
-import type { Stroke } from '../core/types';
-import { displace as displaceLevels } from '../filters/displace';
-import { distort as distortPlanes } from '../filters/distort';
+import { toLinear, toSrgb } from '../../core/color/color-space';
+import { resamplePixels } from '../../core/pixels/resample-filter';
+import { type TrimBy, trimBoxOfFloats } from '../../core/pixels/trim';
+import { fitAspect, parseAspect, pixelRect } from '../../core/place/geometry';
+import type { Stroke } from '../../core/types';
+import { displace as displaceLevels } from '../../filters/displace';
+import { distort as distortPlanes } from '../../filters/distort';
 import {
   defringe,
   guidedUpright,
   lensCorrect,
   measureLines,
   type Upright,
-} from '../filters/lens';
+} from '../../filters/lens';
 import {
   quadOf,
   perspectiveCrop as straighten,
   straightenedSize,
-} from '../filters/perspective';
-import { perspectiveWarpMap, warpPlanes } from '../filters/perspective-warp';
-import { type PuppetMode, pinsOf, puppetField } from '../filters/puppet';
-import { contentAwareScale as carve } from '../filters/seam-carve';
-import { remapPixels, wideAngleMap } from '../filters/wide-angle';
-import { borderLayout } from '../layers/border/spec';
-import { collagePlan, PLACEHOLDER } from '../layers/collage/plan';
-import { seamPlan, skinOf } from '../layers/content-aware-scale/plan';
-import { guideLines } from '../layers/lens-correction/spec';
-import { anchorShare } from '../layers/options';
+} from '../../filters/perspective';
+import { perspectiveWarpMap, warpPlanes } from '../../filters/perspective-warp';
+import { type PuppetMode, pinsOf, puppetField } from '../../filters/puppet';
+import { contentAwareScale as carve } from '../../filters/seam-carve';
+import { remapPixels, wideAngleMap } from '../../filters/wide-angle';
+import { borderLayout } from '../../layers/border/spec';
+import { collagePlan, PLACEHOLDER } from '../../layers/collage/plan';
+import { seamPlan, skinOf } from '../../layers/content-aware-scale/plan';
+import { guideLines } from '../../layers/lens-correction/spec';
+import { anchorShare } from '../../layers/options';
 import {
   type ResizePlan,
   type ResizeProps,
@@ -33,18 +33,18 @@ import {
   resizePlan,
   resizeTargetAt,
   SMOOTHING_FILTERS,
-} from '../layers/resize/spec';
+} from '../../layers/resize/spec';
 import {
   straightenedSize as tiltedSize,
   tiltMap,
   turnedSize,
-} from '../layers/transform/spec';
-import { wideAngleSettings } from '../layers/wide-angle/spec';
-import { fillEdges } from '../stack/fill-edges';
-import { createCanvas } from './canvas';
-import { exactBlur, exactMapped } from './exact';
-import { meshOf } from './gpu/resample';
-import { displacePixels, liquifyField } from './liquify';
+} from '../../layers/transform/spec';
+import { wideAngleSettings } from '../../layers/wide-angle/spec';
+import { fillEdges } from '../../stack/fill-edges';
+import { createCanvas } from '../canvas';
+import { exactBlur, exactMapped } from '../exact';
+import { meshOf } from '../gpu/resample';
+import { displacePixels, liquifyField } from '../strokes/liquify';
 
 /*
  * The layers that move or resample pixels (geometry, and the pixel layers

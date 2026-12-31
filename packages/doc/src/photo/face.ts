@@ -11,13 +11,13 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { insertStep } from './edits';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { insertStep } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { stepZone } from '../read';
 import { findPerson, type PersonPorts } from './person';
-import { stepZone } from './read';
 
 /*
  * Reshaping a face and smoothing its skin as an edit. The face's points come

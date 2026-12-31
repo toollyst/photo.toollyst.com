@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 
-import { crc32, stubDenoiseModel, type TestFile } from '../fixtures';
+import { crc32, stubDenoiseModel, type TestFile } from '../../fixtures';
 
 /*
  * AI noise reduction with a stand-in model that blurs each tile: a photo

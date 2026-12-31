@@ -1,8 +1,8 @@
 import type { Size } from '../../core/types';
-import { type Asker, answered } from '../../render/answering';
 import { createCanvas } from '../../render/canvas';
-import { hex, pictureKept } from '../../render/model-pictures';
-import { onnxSession } from '../../render/onnx';
+import { type Asker, answered } from '../../render/models/answering';
+import { hex, pictureKept } from '../../render/models/model-pictures';
+import { onnxSession } from '../../render/models/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 import { textured } from './texture';

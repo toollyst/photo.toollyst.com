@@ -28,15 +28,18 @@ import { useEffect } from 'react';
 
 import { deletePicked } from '../../../features/area-tools';
 import { pressWork } from '../../../features/area-work';
-import { pointsGone } from '../../../shared/lib/lent-hand';
-import { isOnArea } from '../../../shared/model/area-work';
+import { pointsGone } from '../../../shared/lib/stage/lent-hand';
 import { toggleColumn } from '../../../shared/model/column';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
 import { FILL_KEY } from '../../../shared/model/edits-keys';
 import { selectedLayers } from '../../../shared/model/layer-actions';
 import { nameLayerInList, RENAME_KEY } from '../../../shared/model/layer-list';
-import { isAboutArea, lookAtNearest } from '../../../shared/model/looking';
-import { flipStageAid } from '../../../shared/model/stage-aid-keys';
+import {
+  isAboutArea,
+  lookAtNearest,
+} from '../../../shared/model/stage/looking';
+import { flipStageAid } from '../../../shared/model/stage/stage-aid-keys';
+import { isOnArea } from '../../../shared/model/tools/area-work';
 import { KEY_RUNS } from '../model/key-runs';
 
 const NOTHING = { selection: { kind: 'output' } } as const;

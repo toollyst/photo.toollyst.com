@@ -8,7 +8,7 @@ import {
 import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
 
-import { type Layout, layoutOf } from '../lib/use-layout';
+import { type Layout, layoutOf } from '../lib/use/use-layout';
 
 /** The column's narrowest and widest, in px. */
 export const COLUMN = { min: 280, max: 480 } as const;

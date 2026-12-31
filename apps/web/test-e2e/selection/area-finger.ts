@@ -1,5 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-
+import { call, start } from '../engine/agent';
+import { expect, settle, test, ui } from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { takePhotoTool } from '../screens/column';
 import {
   areaStage,
   blank,
@@ -9,10 +12,6 @@ import {
   undoOn,
   type XY,
 } from './area-draw';
-import { takePhotoTool } from './column';
-import { call, start } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
-import { expectFingerSized } from './polish';
 import { maskOf, selectedNow } from './selection';
 
 /*

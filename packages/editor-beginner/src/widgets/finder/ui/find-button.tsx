@@ -2,9 +2,8 @@
 
 import { useKeyLabels, useT } from '@photo/editor';
 import { SearchIcon } from 'lucide-react';
-
-import { useBeginner } from '../../../shared/model/beginner';
 import { FIND_ANY_KEY } from '../../../shared/model/find-key';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import { BarTile, notHeld } from '../../../shared/ui/glass';
 
 /** Opens the finder, for those who don't know its key yet. */

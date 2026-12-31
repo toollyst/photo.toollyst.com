@@ -1,5 +1,5 @@
-import { closeValues, onPhoto, openValues } from './column';
-import { expect, settle, test, ui } from './fixtures';
+import { expect, settle, test, ui } from '../fixtures';
+import { closeValues, onPhoto, openValues } from '../screens/column';
 import {
   expectAside,
   expectRoom,

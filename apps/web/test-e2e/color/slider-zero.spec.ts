@@ -1,8 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { blank } from './area-draw';
-import { start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { blank } from '../selection/area-draw';
 
 /*
  * A slider that goes both ways from 0 is filled from there: nothing at 0,

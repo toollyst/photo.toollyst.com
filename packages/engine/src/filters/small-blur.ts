@@ -1,6 +1,6 @@
 /*
  * A Gaussian blur of a few pixels, or less than one, that is really that
- * wide. Three box blurs (`core/box-blur.ts`) stand for a Gaussian from
+ * wide. Three box blurs (`core/pixels/box-blur.ts`) stand for a Gaussian from
  * about 2 px on: below that their widths are whole odd numbers, so under
  * 0.58 px nothing is blurred at all and 0.6 to 1 all come out the same.
  * Reading a Gaussian at the pixels fails as well: at 0.34 px it spreads a

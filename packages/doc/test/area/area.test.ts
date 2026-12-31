@@ -26,8 +26,8 @@ import {
   selectArea,
   simpleAreaMask,
   transformSelection,
-} from '../src';
-import { add, after as apply, EMPTY } from './fixtures';
+} from '../../src';
+import { add, after as apply, EMPTY } from '../fixtures';
 
 const lib = paper as unknown as Paper;
 const combine: Combine = (op, outlines) => combinePaths(lib, op, outlines);

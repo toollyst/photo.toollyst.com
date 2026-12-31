@@ -6,8 +6,8 @@ import {
   openWithPicker,
   photo,
   test,
-} from './fixtures';
-import { expectFingerHit } from './polish';
+} from '../fixtures';
+import { expectFingerHit } from '../polish';
 
 /*
  * On a phone, the button of the layers is marked while one of them couldn't

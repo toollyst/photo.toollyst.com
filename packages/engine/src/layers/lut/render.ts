@@ -1,4 +1,4 @@
-import { applyLut } from '../../core/lut';
+import { applyLut } from '../../core/color/lut';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { lut } from './spec';

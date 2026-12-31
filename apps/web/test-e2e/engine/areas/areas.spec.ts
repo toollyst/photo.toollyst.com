@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, stubPaper, test } from '../fixtures';
-import { output, colorsAt as outputColors } from './agent';
+import { callTool, expect, stubPaper, test } from '../../fixtures';
+import { output, colorsAt as outputColors } from '../agent';
 
 /*
  * Area selections and clipping masks (docs/desktop-strategy.md F2). No

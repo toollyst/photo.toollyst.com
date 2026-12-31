@@ -8,18 +8,17 @@ import {
   type SnapScene,
   type Unit,
 } from '@photo/engine';
-
-import { artboardsOf } from './artboards';
 import type {
   DocumentLayout,
   PhotoDocument,
   PlacedGuide,
   PlacedSlant,
-} from './document';
-import type { Edit } from './edit';
+} from '../document';
+import type { Edit } from '../edit';
+import { groupChain } from '../read';
+import { artboardsOf } from './artboards';
 import { type PictureAspect, placedItems } from './layout';
 import { slantAngle } from './layout-moved';
-import { groupChain } from './read';
 
 /*
  * Guides, the grid, units and resolution (Photoshop's View › Guides, Grid,

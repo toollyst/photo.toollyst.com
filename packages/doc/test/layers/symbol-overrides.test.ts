@@ -7,8 +7,8 @@ import {
   jobOf,
   overrideInstance,
   resetInstance,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** A red star on its layer and an instance of that layer. */
 function starAndInstance() {

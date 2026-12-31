@@ -1,15 +1,45 @@
 export {
+  addSamples,
+  moveSample,
+  removeSamples,
+  SAMPLE_SIZES,
+  samplesOf,
+  setSampleSize,
+} from './canvas/color-samples';
+export {
   type AbrFile,
   type AbrLeft,
   type BrushGiven,
   brushesOfAbr,
   oldAbr,
   tipsOfAbr,
-} from './abr';
+} from './files/abr';
 export {
-  ANIMATION_TOOL,
-  type Animation,
-  type AnimationFormat,
+  cutToBytes,
+  FILE_NAME_BYTES,
+  fitFileName,
+  fittedFileName,
+  nameBytes,
+} from './files/file-name';
+export { photosSeen, sawTheSame, showTheSame } from './history/answer-seen';
+export {
+  answerKeys,
+  answersAfter,
+  answersIn,
+  answersOn,
+  answersUnsaid,
+  type Drew,
+  isAnswerKey,
+  type ListedFor,
+  layersDigest,
+  listed,
+  NO_ANSWERS,
+  type PhotoAnswers,
+  readAnswers,
+  retargetAnswers,
+  type StepAnswers,
+} from './history/answers';
+export {
   addFrame,
   animationOf,
   frameDocument,
@@ -19,27 +49,19 @@ export {
   setAnimation,
   setFrame,
   tweenFrames,
-} from './animation';
-export { photosSeen, sawTheSame, showTheSame } from './answer-seen';
+} from './motion/animation';
+export { autoAlignFlow, autoBlendFlow } from './photo/auto-align';
 export {
-  answerKeys,
-  answersAfter,
-  answersIn,
-  answersOn,
-  answersUnsaid,
-  type Drew,
-  isAnswerKey,
-  type ListedAnswer,
-  type ListedFor,
-  layersDigest,
-  listed,
-  NO_ANSWERS,
-  type PhotoAnswers,
-  readAnswers,
-  retargetAnswers,
-  type StepAnswers,
-} from './answers';
-export { autoAlignFlow, autoBlendFlow } from './auto-align';
+  findWordsFlow,
+  type LineApart,
+  lineApart,
+  linesApart,
+  settable,
+  valuesInFont,
+  wordsReadOf,
+  wordsToText,
+  wordsToTextFlow,
+} from './photo/photo-words';
 export {
   BLEMISH_SENSITIVITY,
   BLEMISHES,
@@ -50,96 +72,13 @@ export {
   healBlemishes,
   healedBy,
   sortBlemishes,
-} from './blemishes';
-export {
-  addSamples,
-  moveSample,
-  removeSamples,
-  SAMPLE_SIZES,
-  samplesOf,
-  setSampleSize,
-} from './color-samples';
-export {
-  cutToBytes,
-  FILE_NAME_BYTES,
-  fitFileName,
-  fittedFileName,
-  nameBytes,
-} from './file-name';
-export {
-  boxInFont,
-  findWordsFlow,
-  type LineApart,
-  lineApart,
-  linesApart,
-  settable,
-  type TextsMade,
-  valuesInFont,
-  type WordsPorts,
-  type WordsToText,
-  wordsReadOf,
-  wordsToText,
-  wordsToTextFlow,
-} from './photo-words';
+} from './retouch/blemishes';
 
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
 // the AI's tools (director-tools) call the same ones. Nothing here knows
 // about a store, React, the render worker or MCP.
 
-export {
-  type ActionChange,
-  type ActionCommand,
-  type ActionSummary,
-  type AskedAgain,
-  actionAssets,
-  actionLooks,
-  actionSetsLight,
-  actionSummary,
-  type Changes,
-  changeActionCommand,
-  changedAction,
-  commandValues,
-  type FindPorts,
-  type LayerTarget,
-  lostCommands,
-  moveActionCommand,
-  type PhotoAction,
-  type Played,
-  type PlayOn,
-  playAction,
-  playFlow,
-  type RecordedEdit,
-  type RecordedGroup,
-  type RecordedStep,
-  type RecordHow,
-  readActions,
-  recordCommand,
-  recordCommands,
-  removeActionCommand,
-  type SkippedCommand,
-  type StepTarget,
-} from './actions';
-export { type Again, foundBy } from './again';
-export {
-  type Alignment,
-  type AlignOptions,
-  alignSteps,
-  placedBox,
-  spacingOf,
-  type Thing,
-  thingsOf,
-} from './align';
-export {
-  type AppearanceChange,
-  type AppearanceRow,
-  appearanceOf,
-  appearanceRows,
-  editAppearance,
-  fillsOnly,
-  moveAppearanceRow,
-  takesAppearance,
-} from './appearance';
 export {
   type AreaChange,
   type AreaFill,
@@ -157,18 +96,15 @@ export {
   clearArea,
   copyArea,
   copyPlan,
-  definePattern,
   eraseInArea,
   erasePlan,
   fillArea,
   invertArea,
-  type MaskPixels,
   mapSelection,
   maskValues,
   maskWithArea,
   modifyArea,
   nudgeArea,
-  patternPlan,
   type StrokeLocation,
   selectAgain,
   selectArea,
@@ -176,9 +112,12 @@ export {
   simpleAreaMask,
   strokeBand,
   transformSelection,
-} from './area';
-export { areaBox, meetOf, shownBox } from './area-box';
-export { drawnArea, layersDrawn, WHOLE_AREA } from './area-drawn';
+} from './area/area';
+export {
+  areaBox,
+  shownBox,
+} from './area/area-box';
+export { drawnArea } from './area/area-drawn';
 export {
   autoEdgeOf,
   beforeEdge,
@@ -192,8 +131,8 @@ export {
   isEdgeRefined,
   isEdgeReshaped,
   paintEdge,
-} from './area-edge';
-export { drawPieces, piecesToDraw } from './area-keep';
+} from './area/area-edge';
+export { drawPieces, piecesToDraw } from './area/area-keep';
 export {
   asKept,
   covers,
@@ -201,26 +140,27 @@ export {
   type KeptPicture,
   lacksPicture,
   underEdge,
-} from './area-kept';
-export { USUAL_MARGIN } from './area-margin';
-export { askNoise, noiseJob, type PhotoSize, withNoise } from './area-noise';
+} from './area/area-kept';
+export { USUAL_MARGIN } from './area/area-margin';
+export {
+  askNoise,
+  noiseJob,
+  type PhotoSize,
+  withNoise,
+} from './area/area-noise';
 export {
   CLEAN_ALL,
-  cleanEdge,
-  maskedLayer,
   maskedStepOf,
   maskIdOf,
-} from './area-out';
+} from './area/area-out';
 export {
   type AreaAim,
   type AreaUse,
   type AreaUses,
   areaUses,
-  maskOnOf,
   type UseOn,
-} from './area-uses';
+} from './area/area-uses';
 export {
-  type AreaFillBy,
   type EraseBy,
   eraseSelectedFlow,
   type FillBy,
@@ -229,14 +169,63 @@ export {
   layMasked,
   placeOfUse,
   removeBackgroundFlow,
-  takesMask,
-} from './area-work';
+} from './area/area-work';
 export {
-  type Arrangement,
-  type ArrangeOptions,
-  arrangeSteps,
-  readingOrder,
-} from './arrange';
+  type Brushed,
+  brushArea,
+  brushFlow,
+  type SelectBrush,
+  strokeGround,
+} from './area/brushed-area';
+export { channelView } from './area/channel-view';
+export {
+  addPixelChannels,
+  type CalcSource,
+  calculations,
+  deleteChannel,
+  loadChannel,
+  renameChannel,
+  saveChannel,
+} from './area/channels';
+export { cropToRect, cropToSelectionFlow } from './area/crop-selection';
+export { decontaminateColors } from './area/decontaminate';
+export { type FillMargin, marginOf, withMargin } from './area/fill-margin';
+export {
+  fillSteps,
+  fillsAs,
+  saidHoles,
+} from './area/fills-seen';
+export { sourceAsk, sourceAskOf } from './area/find-source';
+export {
+  type Hole,
+  holesOf,
+  holeValues,
+  piecesTouch,
+  stepHoles,
+  strokePiece,
+} from './area/holes';
+export {
+  MAGNETIC_SIDE,
+  type MagneticLassoInput,
+  type MagneticPenInput,
+  magneticLassoFlow,
+  magneticPenFlow,
+} from './area/magnetic-lasso';
+export { addMatting } from './area/matting';
+export {
+  changePick,
+  lastPick,
+  type PickMade,
+  pickFlow,
+  retakeFlow,
+} from './area/pick';
+export { type PictureOn, pictureOn } from './area/picture-on';
+export {
+  brushMargin,
+  strokeMargin,
+  withStrokeMargin,
+} from './area/stroke-margin';
+export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
 export {
   type ArtboardSide,
   addArtboardBeside,
@@ -250,9 +239,8 @@ export {
   orderArtboard,
   removeArtboards,
   sizeArtboards,
-  type WithArtboards,
   withArtScaled,
-} from './artboard-moves';
+} from './canvas/artboard-moves';
 export {
   ARTBOARD_GAP,
   ARTBOARDS_TOOL,
@@ -262,263 +250,183 @@ export {
   artboardIndex,
   artboardsOf,
   CANVAS_TOOL,
-  type CanvasAnchor,
   type CanvasSize,
   canvasSize,
   editArtboard,
-  freeArtboardName,
-  growCanvas,
   removeArtboard,
   resizeCanvas,
   setArtboards,
-} from './artboards';
-export {
-  AUTO_PARTS,
-  type AutoPart,
-  type AutoValues,
-  autoHeld,
-  autoSettingsFlow,
-  setAutoValues,
-} from './auto-settings';
-export {
-  type Bake,
-  type Baked,
-  type BakePlan,
-  BITMAP_TOOL,
-  bakeLayers,
-  bakePlan,
-  brushAssets,
-  canBake,
-  documentAssets,
-  libraryAssets,
-  mergeReachesUnder,
-  NotKept,
-  stepAssets,
-} from './bake';
-export {
-  type BeforeAfterPage,
-  type BeforeAfterSettings,
-  beforeAfterPage,
-  DEFAULT_BEFORE_AFTER,
-  normalizeBeforeAfter,
-} from './before-after';
-export {
-  type Bending,
-  type BendKind,
-  bend,
-  bendingLayer,
-  isPinMoved,
-  type PlacedPin,
-  pinStroke,
-  placedPins,
-  roundOfPin,
-  withoutPicture,
-  withoutStayingMask,
-} from './bending';
-export { bitsRender } from './bits-render';
-export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
-export {
-  BODY_DEFAULTS,
-  BODY_SETTINGS,
-  BODY_TOOL,
-  type BodyPorts,
-  type BodySettings,
-  bodyFlow,
-  bodyNeedsPerson,
-  bodySettingsAfter,
-  bodyShapeOf,
-  bodyStepFor,
-  changedBody,
-  type FoundBody,
-  headOf,
-  isBodyStep,
-  orderBodies,
-  reshapeBody,
-} from './body';
-export {
-  BOOK_LAYOUTS,
-  BOOK_SIZES,
-  type BookCover,
-  type BookLayout,
-  type BookPage,
-  type BookSettings,
-  type BookSize,
-  type BookText,
-  bookPages,
-  DEFAULT_BOOK,
-  isCutNear,
-  normalizeBookSettings,
-} from './book';
-export { hasBlankBottom, holdsPhotos, isOneColor } from './bottom';
-export {
-  BRUSH_ART,
-  type BrushArtKey,
-  layBrushArt,
-} from './brush-art';
-export {
-  type Brushed,
-  brushArea,
-  brushFlow,
-  type SelectBrush,
-  strokeGround,
-} from './brushed-area';
-export {
-  type BrushPreset,
-  brushesOf,
-  brushPreset,
-  brushTipRender,
-  removeBrush,
-  saveBrush,
-} from './brushes';
-export { builtFlow, type ShapeParts, shapeBuilderFlow } from './build-shapes';
-export { canvasChange } from './canvas-change';
-export { canvasMap, mapThrough } from './canvas-map';
-export { CHANNEL_VIEWS, channelView } from './channel-view';
-export {
-  addPixelChannels,
-  type CalcSource,
-  calculations,
-  deleteChannel,
-  loadChannel,
-  MAX_CHANNELS,
-  renameChannel,
-  saveChannel,
-} from './channels';
-export {
-  clippedBy,
-  clippedLayers,
-  clipSourceId,
-  clipTo,
-  maskStepOf,
-  releaseClip,
-  unitLayer,
-} from './clip';
-export {
-  COLLAGE_LAYOUTS,
-  COLLAGE_SHAPES,
-  type CollagePage,
-  type CollageSettings,
-  collagePages,
-  collageRoom,
-  DEFAULT_COLLAGE,
-  normalizeCollage,
-} from './collage';
-export { type ColorChange, colorSettings, setColorSettings } from './color';
-export { type ColorPlace, colorsOf } from './colors';
-export {
-  applyComp,
-  type CompUses,
-  changeComp,
-  compMissing,
-  compNow,
-  moveComp,
-  removeComp,
-  saveComp,
-} from './comps';
-export { artworkBox, originalBox } from './copies';
+} from './canvas/artboards';
+export { canvasChange } from './canvas/canvas-change';
+export { canvasMap } from './canvas/canvas-map';
 export {
   type CropFrame,
   cropOf,
   cropShown,
-  cropStep,
   isFramed,
   setCrop,
   startCropOver,
   straightenTo,
   type TurnEdges,
   turnEdges,
-} from './crop';
-export { type CropGround, cropGround, sameDrawn } from './crop-ground';
-export { cropToRect, cropToSelectionFlow } from './crop-selection';
+} from './canvas/crop';
 export {
-  CULL_FACE,
-  CULL_REASONS,
-  type CullReason,
-  type CullRules,
-  type CullVerdict,
-  cullPhotos,
-  cullVerdict,
-  faceReasons,
-} from './culling';
+  cropGround,
+  sameDrawn,
+} from './canvas/crop-ground';
+export { type ExpandFill, expandCanvas } from './canvas/expand';
+export { fitArtboard, revealAll } from './canvas/fit-canvas';
 export {
-  type CustomShape,
-  type CustomShapePreset,
-  customShape,
-  customShapesOf,
-  defineCustomShape,
-  type PlaceShapeInput,
-  placeCustomShape,
-  readCustomShape,
-  removeCustomShape,
-} from './custom-shapes';
+  addGuides,
+  addSlants,
+  allGuides,
+  type GuideLayout,
+  guideAngle,
+  guidePlace,
+  guidesFromLayers,
+  layerBounds,
+  layoutGuides,
+  moveGuide,
+  removeGuides,
+  setGrid,
+  setGuide,
+  setMeasure,
+  setRulerZero,
+  snapSceneOf,
+} from './canvas/guides';
 export {
-  type CellProblem,
-  linkColumn,
-  nameRowsBy,
-  putDataSheet,
-  removeSheet,
-  rowProblems,
-  type SheetLayer,
-  setSheetCell,
-  sheetLayers,
-} from './data-sheet';
-export { decontaminateColors } from './decontaminate';
+  enlarged,
+  type ImageSizePlan,
+  type ImageSizing,
+  imageSizePlan,
+  imageSizing,
+  insertBeforeSizing,
+  RESIZE_TOOL,
+  type SizeSet,
+  setImageSize,
+  UPSCALE_TOOL,
+  withoutSizing,
+} from './canvas/image-size';
 export {
-  BLUR_TOOL,
-  byDepth,
-  depthBlurFlow,
-  depthFocusFlow,
-  depthFocusOf,
-  depthFocusProps,
-  depthJob,
-  type FocusOn,
-  isDepthBlur,
-  isUnfocused,
-} from './depth-focus';
+  drawnPlacement,
+  type LayoutFinding,
+  type LayoutItem,
+  layoutFindings,
+  type PictureAspect,
+  type PlacedItem,
+  placedItems,
+  shownPlacement,
+  showsThrough,
+} from './canvas/layout';
 export {
-  applyDevelopPreset,
-  type DevelopPreset,
-  type DevelopPresetEntry,
-  developPresetAssets,
-  developPresetOf,
-  type KeptDevelopPreset,
-  PRESET_PARTS,
-  type PutOn,
-  putSettings,
-  readDevelopPreset,
-} from './develop-presets';
+  addCountGroup,
+  addCounts,
+  changeCountGroup,
+  clearCounts,
+  measuredInUnits,
+  measureLine,
+  moveCount,
+  removeCount,
+  straightenAlong,
+} from './canvas/measure';
 export {
-  ADJUST_TOOL,
-  type DevelopKey,
-  type DevelopOn,
-  type DevelopValues,
-  heldFor,
-  leftOvers,
-  setDevelopValues,
-  TONE_TOOL,
-  toolOfValue,
-} from './develop-values';
+  addRecords,
+  areaValues,
+  countsMeasured,
+  lineValues,
+  type Measured,
+  measureUnitOf,
+  partValues,
+  recordKeys,
+  recordsCsv,
+  removeRecords,
+  renameRecord,
+  setMeasureScale,
+} from './canvas/measure-records';
+export { type MoveNotice, moveNotice } from './canvas/move-notice';
 export {
-  type DocumentDiff,
-  diffDocuments,
-  type EditedStep,
-} from './diff';
+  attachToPlane,
+  type PerspectiveChange,
+  type PlanePlacement,
+  releasePerspective,
+  setPerspectiveGrid,
+} from './canvas/perspective';
 export {
-  addLiquifyStrokes,
-  bentBox,
-  distortStep,
-  type FlipAxis,
-  flipSteps,
-  isBendable,
-  isLiquifyStep,
-  isTurned,
-  LIQUIFY_TOOL,
-  resetTransform,
-  skewSteps,
-  warpStep,
-} from './distort';
+  aspectText,
+  type Corners,
+  cornersProblem,
+  perspectiveCropOf,
+  removePerspectiveCrop,
+  setPerspectiveCrop,
+  shapeOfCorners,
+  underPerspective,
+  WHOLE_CORNERS,
+} from './canvas/perspective-crop';
+export {
+  type PlaceNumbers,
+  type PlacePoint,
+  placeNumbers,
+  setPlaceNumbers,
+} from './canvas/place-numbers';
+export {
+  cropFrame,
+  hasPlacedLayers,
+  keepLayers,
+  picturesNow,
+  pixelMap,
+  type Reframe,
+  reframeArea,
+  reframeStep,
+  reframeSteps,
+  reframeValue,
+  settleOn,
+} from './canvas/reframe';
+export {
+  assetRender,
+  type LayerBox,
+  layerPart,
+  type SliceFile,
+  sliceFilesOf,
+  sliceLayer,
+  sliceRender,
+  sliceStepsOf,
+} from './canvas/slice-files';
+export {
+  addAssets,
+  addSlice,
+  changeSlice,
+  copySlices,
+  divideSlices,
+  moveSlices,
+  removeSlices,
+  type SliceInput,
+  setSliceScales,
+  sliceScalesOf,
+  slicesFromGuides,
+  slicesOf,
+} from './canvas/slices';
+export {
+  createTrimMarks,
+  type TrimMarks,
+  trimMarksOf,
+  trimMarksPath,
+} from './canvas/trim-marks';
+export {
+  NOT_TURNED,
+  onItsSide,
+  seenPoint,
+  type Turn,
+  type TurnBy,
+  takenPoint,
+  turnedBy,
+  turnOf,
+} from './canvas/turn';
+export { turnPhoto } from './canvas/turns';
+export {
+  type WholeUnder,
+  wholeOf,
+} from './canvas/whole';
 export type {
-  ColorSamples,
   CountGroup,
   DataSet,
   DocumentLayout,
@@ -526,13 +434,10 @@ export type {
   DocumentVariable,
   DocumentVariables,
   FontFile,
-  FromLibrary,
   LayerComp,
   LayerMark,
   MeasureKey,
   MeasureRecord,
-  MeasureScale,
-  NamedStyle,
   PhotoDocument,
   PlacedGuide,
   PlacedSlant,
@@ -542,18 +447,14 @@ export type {
   SliceScale,
   Step,
   StepGroup,
-  Swatch,
   VariableKind,
 } from './document';
 export { HOLDS, type Hold, LAYER_MARKS } from './document';
-export { isLift, isPicture, isThing, takesFringe } from './draws';
 export {
   allKept,
   chained,
   type Edit,
   KEPT,
-  type Kept,
-  type KeptKey,
   keptOf,
   mixValues,
   photoFields,
@@ -574,7 +475,6 @@ export {
   editStepProps,
   groupIntoBoard,
   insertStep,
-  moveGroupTo,
   moveIntoBoard,
   removeGroup,
   removeStep,
@@ -587,50 +487,51 @@ export {
   updateStepValues,
 } from './edits';
 export {
-  type Element,
-  type ElementProblem,
-  elementAlone,
-  elementAssets,
-  elementEdited,
-  elementFile,
-  elementOf,
-  followElement,
-  pasteElement,
-  placeElement,
-  readElement,
-} from './elements';
+  clippedIds,
+  FEATURE_GROUPS,
+  FEATURES,
+  type Feature,
+  type FeatureContext,
+  type FeatureTarget,
+  type FeatureTargets,
+  featuresFor,
+  featureTargets,
+  getFeature,
+  layerHolding,
+  wholeLayerId,
+} from './features';
+export { bitsRender } from './files/bits-render';
 export {
-  eraseStrokes,
-  fillOf,
-  holeKey,
-  takeBackErased,
-  touchedHoles,
-} from './erase';
+  BOOK_LAYOUTS,
+  BOOK_SIZES,
+  type BookPage,
+  type BookSettings,
+  type BookText,
+  bookPages,
+  DEFAULT_BOOK,
+  isCutNear,
+  normalizeBookSettings,
+} from './files/book';
 export {
-  type EraseStrokes,
-  eraseInsteadFlow,
-  eraseStrokesFlow,
-  takeBackFlow,
-} from './erase-flow';
-export { type ExpandFill, expandCanvas } from './expand';
+  type CellProblem,
+  linkColumn,
+  nameRowsBy,
+  putDataSheet,
+  removeSheet,
+  rowProblems,
+  type SheetLayer,
+  setSheetCell,
+  sheetLayers,
+} from './files/data-sheet';
 export {
   type Anchor,
   DEFAULT_EXPORT,
   DEFAULT_WATERMARK,
-  EXPORT_MIME,
   EXPORT_PRESETS,
-  type ExportBits,
   type ExportedShot,
-  type ExportFit,
-  type ExportFormat,
-  type ExportMetadata,
-  type ExportNaming,
   type ExportPreset,
   type ExportSettings,
-  type ExportSize,
-  type ExportSplit,
   type ExportStep,
-  type ExportUnit,
   exportColorSpace,
   exportExtension,
   exportedBoards,
@@ -648,84 +549,122 @@ export {
   normalizeExportSettings,
   SCREEN_SCALE_SETS,
   type ScreenScale,
-  type SharpenAmount,
-  type SharpenFor,
   screenRuns,
   type Watermark,
   watermarkBox,
   withKeptLogo,
-} from './export-settings';
+} from './files/export-settings';
 export {
-  type ExposurePorts,
-  exposureOf,
-  type MatchedExposure,
-  MEASURE_SIDE,
-  matchExposureFlow,
-  photoLight,
-  setExposure,
-} from './exposure';
+  type MetadataPreset,
+  presetChange,
+  readMetadataPreset,
+  withMetadataPreset,
+  withoutMetadataPreset,
+} from './files/metadata-presets';
 export {
-  changedSettings,
-  EYE_SETTINGS,
-  FACE_DEFAULTS,
-  FACE_SETTINGS,
-  FACE_TOOL,
-  type FaceAmount,
-  type FacePorts,
-  type FaceSettings,
-  type FaceSkin,
-  type FoundFace,
-  faceFlow,
-  faceSettingsAfter,
-  faceSettingsOf,
-  faceShapeOf,
-  faceStepFor,
-  facesMove,
-  isFaceStep,
-  needsPerson,
-  orderFaces,
-  RIGHT_EYE_SETTINGS,
-  reshapeFace,
-  SKIN_SETTINGS,
-} from './face';
+  DEFAULT_PRINT,
+  gridOfAll,
+  LEAST_TRACKING,
+  LEAST_TYPE_SIZE,
+  MOST_TRACKING,
+  normalizePrintSettings,
+  onPaper,
+  PAPERS,
+  type PaperName,
+  PRINT_TEMPLATES,
+  type PrintPage,
+  type PrintPhoto,
+  type PrintSettings,
+  type PrintSlot,
+  type PrintUnit,
+  placeInCell,
+  printCells,
+  printPageSize,
+  printPages,
+} from './files/print';
 export {
-  clippedIds,
-  FEATURE_GROUPS,
-  FEATURES,
-  type Feature,
-  type FeatureContext,
-  type FeatureTarget,
-  type FeatureTargets,
-  type FeatureUse,
-  featuresFor,
-  featureTargets,
-  getFeature,
-  layerHolding,
-  wholeLayerId,
-} from './features';
-export { type FillMargin, marginOf, withMargin } from './fill-margin';
+  PAPER_NAMES,
+  type PrintCheck,
+  paperSize,
+  printCheck,
+} from './files/print-check';
 export {
-  fillSteps,
-  fillsAs,
-  onlyFillsChanged,
-  type SaidHole,
-  saidHoles,
-} from './fills-seen';
-export { sourceAsk, sourceAskOf } from './find-source';
+  blendFromPsd,
+  blendToPsd,
+  canvasBlendFromPsd,
+  type PsdFile,
+  type PsdLayer,
+  type PsdLinkedFile,
+  type PsdPixels,
+  type PsdPlaced,
+} from './files/psd';
 export {
-  checkSpelling,
-  type FindOptions,
-  findText,
-  type Misspelling,
-  placesIn,
-  replacePlaces,
-  replaceText,
-  type Speller,
-  type SpellingOptions,
-  type TextPlace,
-  wordsOf,
-} from './find-text';
-export { fitArtboard, revealAll } from './fit-canvas';
+  type PsdExportLayer,
+  type PsdExportSmart,
+  psdExportPlan,
+  smartCorners,
+  smartCrop,
+} from './files/psd-export';
+export { smartFiltersToPsd } from './files/psd-filters';
+export {
+  deepLayerFloats,
+  deepMaskFloats,
+  eightBit,
+  importPsdLayers,
+  maskAlpha,
+  type PsdPicture,
+  pixelsBox,
+  psdFont,
+  psdLayers,
+  psdLutBytes,
+  psdPixelBits,
+  psdPixels,
+} from './files/psd-import';
+export { shapeToPsd } from './files/psd-shape';
+export {
+  type PsdSmart,
+  smartPlacement,
+} from './files/psd-smart';
+export {
+  blendIfFromPsd,
+  blendIfToPsd,
+  styleFromPsd,
+  styleToPsd,
+} from './files/psd-style';
+export {
+  DEFAULT_SLIDESHOW,
+  fittedToMusic,
+  MAX_SLIDE,
+  MIN_SLIDE,
+  normalizeSlideshowSettings,
+  SLIDESHOW_TEMPLATES,
+  type Slide,
+  type SlideshowSettings,
+  type SlideText,
+  slideAt,
+  slideshowLength,
+  slideshowSlides,
+  type TitleSlide,
+} from './files/slideshow';
+export {
+  addDataSet,
+  applyDataSet,
+  changeDataSet,
+  dataSetOf,
+  defineVariable,
+  importDataSets,
+  removeDataSet,
+  removeVariable,
+  renameVariable,
+} from './files/variables';
+export {
+  DEFAULT_WEB_GALLERY,
+  type GalleryPhoto,
+  normalizeWebGallerySettings,
+  type WebGallerySettings,
+  webGalleryExports,
+  webGalleryPages,
+} from './files/web-gallery';
 export {
   type AreaRetouch,
   areaRetouchFlow,
@@ -750,95 +689,44 @@ export {
   toPathFlow,
 } from './flows';
 export {
-  addFontFile,
-  fontFileOf,
-  fontFilesOf,
-  fontFileValue,
-  installedFontValue,
-  removeFontFile,
-  setFontVariations,
-  setInstalledFont,
-} from './font-files';
+  type ActionChange,
+  type ActionCommand,
+  type ActionSummary,
+  type AskedAgain,
+  actionAssets,
+  actionLooks,
+  actionSetsLight,
+  actionSummary,
+  changeActionCommand,
+  changedAction,
+  commandValues,
+  type FindPorts,
+  lostCommands,
+  moveActionCommand,
+  type PhotoAction,
+  type Played,
+  type PlayOn,
+  playAction,
+  playFlow,
+  type RecordedEdit,
+  readActions,
+  recordCommand,
+  recordCommands,
+  removeActionCommand,
+  type SkippedCommand,
+} from './history/actions';
+export { foundBy } from './history/again';
 export {
-  canFrame,
-  type FrameParts,
-  fillFrame,
-  frameOf,
-  makeFrame,
-} from './frames';
+  type BeforeAfterPage,
+  type BeforeAfterSettings,
+  beforeAfterPage,
+  DEFAULT_BEFORE_AFTER,
+  normalizeBeforeAfter,
+} from './history/before-after';
 export {
-  type BlobInput,
-  blobBrushFlow,
-  type CurvatureInput,
-  curvatureFlow,
-  type EraseInput,
-  eraseDrawnFlow,
-  eraseShapesFlow,
-  type Freehand,
-  type PencilInput,
-  pencilFlow,
-  type ShaperInput,
-  shaperFlow,
-} from './freehand';
-export {
-  geotagItems,
-  readTrack,
-  TRACK_GAP,
-  type TrackPoint,
-  trackPlace,
-} from './geotag';
-export {
-  type GlobalLight,
-  globalLightOf,
-  setGlobalLight,
-  withGlobalLight,
-} from './global-light';
-export {
-  type GradientColor,
-  type GradientIn,
-  gradientColors,
-  setGradientColors,
-  turnedGradient,
-  withGradientColor,
-  withoutGradientColor,
-} from './gradient-colors';
-export {
-  addMeshLines,
-  changeMeshPoint,
-  createGradientMesh,
-  GRADIENT_MESH_TOOL,
-  highlightedMesh,
-  type MeshHighlight,
-} from './gradient-mesh';
-export {
-  applyGraphicStyle,
-  changeGraphicStyle,
-  defineGraphicStyle,
-  GRAPHIC_KEYS,
-  graphicLook,
-  graphicStylesOf,
-  strayedFromStyle,
-  takesGraphicStyle,
-  unlinkGraphicStyle,
-} from './graphic-style';
-export {
-  addGuides,
-  addSlants,
-  allGuides,
-  type GuideLayout,
-  guideAngle,
-  guidePlace,
-  guidesFromLayers,
-  layerBounds,
-  layoutGuides,
-  moveGuide,
-  removeGuides,
-  setGrid,
-  setGuide,
-  setMeasure,
-  setRulerZero,
-  snapSceneOf,
-} from './guides';
+  type DocumentDiff,
+  diffDocuments,
+} from './history/diff';
 export {
   asBefore,
   broughtBack,
@@ -853,64 +741,77 @@ export {
   wentTo,
   withEdit,
   withoutEdits,
-} from './history';
-export {
-  historyBrushFlow,
-  historyLayer,
-  historyPicture,
-  type PaintedMoment,
-  paintBack,
-  paintedKey,
-} from './history-brush';
-export type { EditNote, HistoryEntry } from './history-entry';
+} from './history/history';
+export type { EditNote, HistoryEntry } from './history/history-entry';
 export {
   type DrawnWith,
   HistoryLog,
   type KeptHistory,
-} from './history-log';
+} from './history/history-log';
 export {
   changesBy,
-  type Edited,
   historyWords,
   labelWords,
   NAMED_LABELS,
   nameWords,
   type OwnWords,
-} from './history-words';
+} from './history/history-words';
 export {
-  type Hole,
-  holesOf,
-  holeValues,
-  piecesTouch,
-  stepHoles,
-  strokePiece,
-} from './holes';
+  makingAssets,
+  readMaking,
+  savedMaking,
+} from './history/making';
+export { rebaseDraft } from './history/rebase';
+export { replayChange } from './history/replay';
 export {
-  enlarged,
-  type ImageSizePlan,
-  type ImageSizing,
-  imageSizePlan,
-  imageSizing,
-  insertBeforeSizing,
-  RESIZE_TOOL,
-  type SizeSet,
-  setImageSize,
-  UPSCALE_TOOL,
-  withoutSizing,
-} from './image-size';
+  keepOpened,
+  mapSnapshotSteps,
+  namedSnapshots,
+  nextSnapshotName,
+  openedAlone,
+  openedLayers,
+  pictureSnapshot,
+  putBackSnapshot,
+  readSnapshots,
+  removeSnapshot,
+  renameSnapshot,
+  restoreSnapshot,
+  type SavedSnapshot,
+  type Snapshot,
+  savedSnapshots,
+  snapshotAssets,
+  snapshotLayerCounts,
+  snapshotLayers,
+  snapshotNow,
+  snapshotSteps,
+  takeSnapshot,
+} from './history/snapshot';
 export {
-  addInstance,
-  breakInstance,
-  copyLinked,
-  INSTANCE_TOOL,
-  setNineSlice,
-} from './instance';
+  type HistoryState,
+  type NoState,
+  type StateUse,
+  statePicture,
+} from './history/state-picture';
+export {
+  DOCUMENT_VERSION,
+  documentText,
+  isOtherVersion,
+  NEWER_VERSION,
+  OLDER_VERSION,
+  readDocument,
+  type SavedDocument,
+  savedDocument,
+} from './history/version';
+export {
+  modelOver,
+  pictureWithout,
+  type Reset,
+  resetEdit,
+} from './history/without';
 export {
   aloneJobs,
   cutOrFilled,
   drawsVectors,
-  fromBelow,
-  isHeavyJob,
   jobOf,
   jobsOf,
   runsModel,
@@ -921,19 +822,83 @@ export {
   waitsForModel,
 } from './jobs';
 export {
-  broaderKeywords,
-  exportedKeywords,
-  type KeywordChange,
-  type KeywordEntry,
-  keywordEntry,
-  keywordPath,
-  readKeywordList,
-  removeKeyword,
-  renameKeywordIn,
-  setKeyword,
-} from './keywords';
-export { laidBlends } from './laid-blend';
-export { layerCanvas } from './layer-canvas';
+  type Alignment,
+  type AlignOptions,
+  alignSteps,
+  placedBox,
+  spacingOf,
+  thingsOf,
+} from './layers/align';
+export {
+  type Arrangement,
+  type ArrangeOptions,
+  arrangeSteps,
+  readingOrder,
+} from './layers/arrange';
+export { blendSteps, blendValue, MAX_BLEND_STEPS } from './layers/blend';
+export {
+  COLLAGE_LAYOUTS,
+  COLLAGE_SHAPES,
+  type CollageSettings,
+  collagePages,
+  collageRoom,
+  DEFAULT_COLLAGE,
+  normalizeCollage,
+} from './layers/collage';
+export {
+  applyComp,
+  type CompUses,
+  changeComp,
+  compMissing,
+  compNow,
+  moveComp,
+  removeComp,
+  saveComp,
+} from './layers/comps';
+export { artworkBox, originalBox } from './layers/copies';
+export {
+  isLift,
+  isThing,
+  takesFringe,
+} from './layers/draws';
+export {
+  type Element,
+  elementAlone,
+  elementAssets,
+  elementEdited,
+  elementFile,
+  elementOf,
+  followElement,
+  pasteElement,
+  placeElement,
+  readElement,
+} from './layers/elements';
+export {
+  fillFrame,
+  frameOf,
+  makeFrame,
+} from './layers/frames';
+export {
+  type GlobalLight,
+  globalLightOf,
+  setGlobalLight,
+} from './layers/global-light';
+export {
+  applyGraphicStyle,
+  changeGraphicStyle,
+  defineGraphicStyle,
+  graphicStylesOf,
+  strayedFromStyle,
+  unlinkGraphicStyle,
+} from './layers/graphic-style';
+export {
+  addInstance,
+  breakInstance,
+  copyLinked,
+  INSTANCE_TOOL,
+  setNineSlice,
+} from './layers/instance';
+export { layerCanvas } from './layers/layer-canvas';
 export {
   type CopiedEffects,
   changeLayerEffects,
@@ -942,12 +907,10 @@ export {
   type EffectAt,
   hasEffects,
   type LayerEffect,
-  type LayerEffects,
   type LayerEffectsChange,
   layerEffects,
   litEffects,
-  takesLayerEffects,
-} from './layer-effects';
+} from './layers/layer-effects';
 export {
   duplicateLayers,
   holdLayers,
@@ -966,7 +929,7 @@ export {
   shownAs,
   shownNow,
   showOnly,
-} from './layer-list';
+} from './layers/layer-list';
 export {
   dropLayersOn,
   dropsOn,
@@ -974,66 +937,84 @@ export {
   type LayerPlace,
   moveLayers,
   moveLayersBy,
-} from './layer-moves';
-export { layerName } from './layer-name';
+} from './layers/layer-moves';
+export { layerName } from './layers/layer-name';
 export {
-  type Gathers,
   type LayerNode,
   layerTree,
   nodePath,
   startsOpen,
   withFolds,
-} from './layer-tree';
-export { addLayer, nextLayerName, placePicture } from './layers';
+} from './layers/layer-tree';
+export { addLayer, nextLayerName, placePicture } from './layers/layers';
 export {
-  drawnAspect,
-  drawnPlacement,
-  type LayoutFinding,
-  type LayoutItem,
-  layoutFindings,
-  type PictureAspect,
-  type PlacedItem,
-  placedItems,
-  shownPlacement,
-  showsThrough,
-  type TextFit,
-} from './layout';
+  type BlendSpacing,
+  changeLiveBlend,
+  endLiveBlend,
+  type LiveBlend,
+  liveBlendOf,
+  makeLiveBlend,
+} from './layers/live-blend';
+export { isHeld, type Kept as KeptBack, withinLocks } from './layers/locks';
+export { MOCKUP_STRENGTH, makeMockup } from './layers/mockup';
+export { placePath } from './layers/place';
+export { replaceContents } from './layers/replace-contents';
+export { SAME_BY, type SameBy, sameAs } from './layers/same';
 export {
-  type LeaningMask,
-  leaningMask,
-  placeLeaningMask,
-} from './leaning-mask';
+  instanceParts,
+  overrideInstance,
+  overridesOf,
+  resetInstance,
+} from './layers/symbol-overrides';
 export {
-  type LensBy,
-  levelByLens,
-  type StandBy,
-  type StandSaid,
-  type Stood,
-  standByGathered,
-  stoodValues,
-  uprightAsked,
-} from './lens-gathered';
+  applySymbolism,
+  type SprayInput,
+  SYMBOLS_TOOL,
+  type SymbolismInput,
+  sprayLayerSymbols,
+} from './layers/symbols';
+export { isTied, tiedWith, tieLayers, untieLayers } from './layers/ties';
 export {
-  lensProfileOf,
-  type ProfileAmounts,
-  setLensProfile,
-} from './lens-profile';
+  type GroupTransform,
+  placedBounds,
+  transformBox,
+  transformSteps,
+  turnedBounds,
+  unionOf,
+  withLinked,
+} from './layers/transform';
 export {
-  canStand,
-  type Guide,
-  guidesOf,
-  lensLevelDocument,
-  levelBy,
-  levelDocument,
-  MOST_GUIDES,
-  type Perspective,
-  type PerspectiveSliders,
-  seenSliders,
-  setPerspective,
-  standByGuides,
-  takenSliders,
-  wallsDocument,
-} from './lens-stand';
+  type EachTransform,
+  transformAgain,
+  transformEach,
+  transformOf,
+  transformOne,
+} from './layers/transform-each';
+export {
+  type CullReason,
+  type CullRules,
+  type CullVerdict,
+  cullPhotos,
+  cullVerdict,
+  faceReasons,
+} from './library/culling';
+export {
+  geotagItems,
+  readTrack,
+  trackPlace,
+} from './library/geotag';
+export {
+  broaderKeywords,
+  exportedKeywords,
+  type KeywordChange,
+  type KeywordEntry,
+  keywordEntry,
+  keywordPath,
+  readKeywordList,
+  removeKeyword,
+  renameKeywordIn,
+  setKeyword,
+} from './library/keywords';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,
 // finding photos and collections; snapshots; syncing chosen settings.
 export {
@@ -1044,7 +1025,6 @@ export {
   type ColorLabel,
   captureTimes,
   changeInfo,
-  cleanKeyword,
   collectionItems,
   collectWorks,
   distanceKm,
@@ -1058,7 +1038,6 @@ export {
   isEmptyInfo,
   isSmart,
   type LibraryItem,
-  MAX_CAPTION,
   MAX_RATING,
   MAX_TEXT,
   matchesFilter,
@@ -1068,9 +1047,7 @@ export {
   placeOf,
   readCollections,
   readFilter,
-  readGeoPoint,
   readInfo,
-  readTaken,
   removeCollection,
   renameCollection,
   setSmartFilter,
@@ -1080,7 +1057,7 @@ export {
   takenOf,
   uniqueKeywords,
   withoutWorks,
-} from './library';
+} from './library/library';
 export {
   type KeywordRow,
   keywordRows,
@@ -1089,8 +1066,7 @@ export {
   type SharedInfo,
   type SharedText,
   sharedInfo,
-  TOGETHER_HOURS,
-} from './library-info';
+} from './library/library-info';
 export {
   LIBRARY_SORTS,
   type LibraryFacet,
@@ -1101,80 +1077,63 @@ export {
   monthTaken,
   sortItems,
   startsDown,
-} from './library-view';
-export { drawLines, type LineToolInput, linesPath } from './line-tools';
-export { changeList, type ListChange } from './list-change';
+} from './library/library-view';
 export {
-  type BlendSpacing,
-  blendValues,
-  changeLiveBlend,
-  endLiveBlend,
-  type LiveBlend,
-  liveBlendOf,
-  makeLiveBlend,
-} from './live-blend';
+  followLibrary,
+  freeName,
+  LIBRARY_KINDS,
+  type LibraryEntry,
+  type LibraryFiles,
+  type LibraryKind,
+  type LibraryUpdate,
+  leaveLibrary,
+  libraryEntries,
+  libraryMark,
+  libraryPart,
+  libraryUpdates,
+  linkedToLibrary,
+  mergeLibrary,
+  ownCopyOf,
+  readLibrary,
+  removeFromLibrary,
+  type SharedItems,
+  saveToLibrary,
+  takeFromLibrary,
+} from './library/shared-library';
 export {
-  changedEffects,
-  type EffectsChange,
-  editEffects,
-  envelopeDistort,
-  expandAppearance,
-  hasLiveOutline,
-  isBrushed,
-  makeWithTopObject,
-  NO_LIVE_EFFECTS,
-  type PuppetPin,
-  puppetWarp,
-  takesEffects,
-  takesEnvelope,
-  takesPins,
-} from './live-effects';
+  autoStack,
+  expandStack,
+  leaveStacks,
+  MAX_STACK_GAP,
+  moveToTop,
+  type PhotoStack,
+  readStacks,
+  type StackedItem,
+  stackedItems,
+  stackWorks,
+  unstack,
+} from './library/stacks';
+export {
+  clippedBy,
+  clippedLayers,
+  clipSourceId,
+  clipTo,
+  maskStepOf,
+  releaseClip,
+  unitLayer,
+} from './mask/clip';
+export {
+  type LeaningMask,
+  leaningMask,
+  placeLeaningMask,
+} from './mask/leaning-mask';
 export {
   changeMaskPart,
   liveMaskFromSelection,
   liveMaskOf,
   maskShape,
   modifyMask,
-} from './live-mask';
-export {
-  expandLivePaint,
-  type FacePaint,
-  isLivePaintStep,
-  LIVE_PAINT_TOOL,
-  livePaintLines,
-  livePaintOf,
-  losesInLivePaint,
-  makeLivePaint,
-  paintFace,
-  releaseLivePaint,
-  setLivePaintGap,
-  strokeEdge,
-} from './live-paint';
-export { isHeld, type Kept as KeptBack, withinLocks } from './locks';
-export { type LutPlace, lutPlace, putLut, takeLutOff } from './lut';
-export {
-  MAGNETIC_SIDE,
-  type MagneticLassoInput,
-  type MagneticPenInput,
-  magneticLassoFlow,
-  magneticPenFlow,
-} from './magnetic-lasso';
-export {
-  fillWithPattern,
-  makePattern,
-  type PatternFill,
-  patternSurround,
-  patternsMade,
-  showPattern,
-} from './make-pattern';
-export {
-  type Making,
-  type MakingStep,
-  makingAssets,
-  readMaking,
-  type SavedMaking,
-  savedMaking,
-} from './making';
+} from './mask/live-mask';
 export {
   askedOfRow,
   askedOfShort,
@@ -1192,7 +1151,6 @@ export {
   type LookIn,
   looksIn,
   maskAssets,
-  maskDoc,
   maskJob,
   maskPartFlow,
   PART_LABELS,
@@ -1202,34 +1160,27 @@ export {
   refineMaskFlow,
   selectionPartFlow,
   selectMaskFlow,
-  shapeOf,
-  type UnderMask,
   underMask,
-} from './mask-found';
+} from './mask/mask-found';
 export {
   changeMask,
-  hostedMasks,
   layerMaskId,
   type MaskStart,
   maskHost,
   maskTarget,
-  openedMask,
   selectMask,
-  takesMaskTool,
   withoutMask,
-} from './mask-host';
+} from './mask/mask-host';
 export {
   linkMask,
   maskMoved,
   maskShapes,
   maskShapesBox,
   maskStays,
-} from './mask-moved';
+} from './mask/mask-moved';
 export {
   emptied,
-  keepsMask,
   type MaskNow,
-  type MaskPlace,
   type MaskRow,
   type MaskStroke,
   maskArea,
@@ -1243,37 +1194,180 @@ export {
   withPart,
   withRow,
   withStroke,
-} from './mask-parts';
-export { keepsSelected, seesPhoto, sentStep } from './mask-sent';
-export { MATCH_TOOL, setMatchReference } from './match';
-export { addMatting, takesMatting } from './matting';
+} from './mask/mask-parts';
+export { sentStep } from './mask/mask-sent';
 export {
-  addCountGroup,
-  addCounts,
-  changeCountGroup,
-  clearCounts,
-  measuredInUnits,
-  measureLine,
-  moveCount,
-  removeCount,
-  straightenAlong,
-} from './measure';
+  type NotOnlyBelow,
+  type OnlyBelow,
+  type OnlyBelowHow,
+  onlyBelow,
+  setOnlyBelow,
+} from './mask/only-below';
+export { partInFront } from './mask/part-in-front';
 export {
-  addRecords,
-  areaValues,
-  countsMeasured,
-  lineValues,
-  MEASURE_KEYS,
-  type Measured,
-  measuredIn,
-  measureUnitOf,
-  partValues,
-  recordKeys,
-  recordsCsv,
-  removeRecords,
-  renameRecord,
-  setMeasureScale,
-} from './measure-records';
+  AUDIO_TOOL,
+  addMotion,
+  addTransition,
+  audioMix,
+  MOTIONS,
+  type Motion,
+  momentKey,
+  placeAudio,
+  placeVideo,
+  setClipSpeed,
+  setKey,
+  setTimeline,
+  setTrack,
+  type Timeline,
+  TRANSITIONS,
+  type TrackChange,
+  type TransitionChange,
+  timelineDocument,
+  timelineOf,
+  timelinePlan,
+  videoMoments,
+} from './motion/timeline';
+export {
+  AUTO_PARTS,
+  type AutoPart,
+  type AutoValues,
+  autoHeld,
+  autoSettingsFlow,
+  setAutoValues,
+} from './photo/auto-settings';
+export {
+  type Bending,
+  type BendKind,
+  bend,
+  bendingLayer,
+  type PlacedPin,
+  pinStroke,
+  placedPins,
+  roundOfPin,
+  withoutPicture,
+  withoutStayingMask,
+} from './photo/bending';
+export {
+  BODY_DEFAULTS,
+  BODY_SETTINGS,
+  BODY_TOOL,
+  type BodySettings,
+  bodyFlow,
+  bodySettingsAfter,
+  bodyShapeOf,
+  bodyStepFor,
+  changedBody,
+  type FoundBody,
+  headOf,
+  orderBodies,
+  reshapeBody,
+} from './photo/body';
+export {
+  BLUR_TOOL,
+  byDepth,
+  depthBlurFlow,
+  depthFocusFlow,
+  depthFocusOf,
+  depthFocusProps,
+  depthJob,
+  type FocusOn,
+  isDepthBlur,
+  isUnfocused,
+} from './photo/depth-focus';
+export {
+  applyDevelopPreset,
+  type DevelopPreset,
+  type DevelopPresetEntry,
+  developPresetAssets,
+  developPresetOf,
+  type KeptDevelopPreset,
+  PRESET_PARTS,
+  putSettings,
+  readDevelopPreset,
+} from './photo/develop-presets';
+export {
+  ADJUST_TOOL,
+  type DevelopKey,
+  type DevelopOn,
+  heldFor,
+  leftOvers,
+  toolOfValue,
+} from './photo/develop-values';
+export {
+  addLiquifyStrokes,
+  bentBox,
+  distortStep,
+  type FlipAxis,
+  flipSteps,
+  isBendable,
+  isLiquifyStep,
+  isTurned,
+  LIQUIFY_TOOL,
+  resetTransform,
+  skewSteps,
+  warpStep,
+} from './photo/distort';
+export {
+  type ExposurePorts,
+  exposureOf,
+  type MatchedExposure,
+  MEASURE_SIDE,
+  matchExposureFlow,
+  photoLight,
+  setExposure,
+} from './photo/exposure';
+export {
+  changedSettings,
+  EYE_SETTINGS,
+  FACE_DEFAULTS,
+  FACE_SETTINGS,
+  FACE_TOOL,
+  type FaceSettings,
+  type FoundFace,
+  faceFlow,
+  faceSettingsAfter,
+  faceSettingsOf,
+  faceShapeOf,
+  faceStepFor,
+  facesMove,
+  orderFaces,
+  RIGHT_EYE_SETTINGS,
+  reshapeFace,
+  SKIN_SETTINGS,
+} from './photo/face';
+export {
+  type LensBy,
+  levelByLens,
+  type StandBy,
+  type StandSaid,
+  type Stood,
+  standByGathered,
+  stoodValues,
+  uprightAsked,
+} from './photo/lens-gathered';
+export {
+  lensProfileOf,
+  type ProfileAmounts,
+  setLensProfile,
+} from './photo/lens-profile';
+export {
+  canStand,
+  type Guide,
+  guidesOf,
+  lensLevelDocument,
+  levelBy,
+  levelDocument,
+  MOST_GUIDES,
+  type Perspective,
+  type PerspectiveSliders,
+  seenSliders,
+  setPerspective,
+  standByGuides,
+  takenSliders,
+  wallsDocument,
+} from './photo/lens-stand';
+export { type LutPlace, lutPlace, putLut, takeLutOff } from './photo/lut';
+export { MATCH_TOOL, setMatchReference } from './photo/match';
 export {
   DEFAULT_MERGE,
   MERGE_KINDS,
@@ -1286,46 +1380,20 @@ export {
   readMerged,
   referenceOf,
   stopsOf,
-} from './merge';
-export {
-  type MetadataPreset,
-  presetChange,
-  readMetadataPreset,
-  withMetadataPreset,
-  withoutMetadataPreset,
-} from './metadata-presets';
-export { MOCKUP_STRENGTH, makeMockup } from './mockup';
-export { type MoveNotice, moveNotice } from './move-notice';
-export { noiseIsLate } from './noise-first';
-export {
-  changeOnPath,
-  lineAmong,
-  type ObjectsOnPath,
-  type OnPathOptions,
-  objectsOnPathOf,
-  putOnPath,
-  releaseFromPath,
-} from './objects-on-path';
-export {
-  type NotOnlyBelow,
-  type OnlyBelow,
-  type OnlyBelowHow,
-  onlyBelow,
-  setOnlyBelow,
-} from './only-below';
+} from './photo/merge';
+export { noiseIsLate } from './photo/noise-first';
 export {
   type EyesFrom,
   type EyesOpened,
   type OpenEyesPorts,
   openEyesFlow,
   openedEyesStep,
-} from './open-eyes';
+} from './photo/open-eyes';
 export {
   DENOISE_TOOL,
   GRADING_TOOL,
   GRAIN_TOOL,
   GRAY_TOOL,
-  grayStep,
   type HeldOwn,
   heldOwn,
   isGrayedOut,
@@ -1345,94 +1413,20 @@ export {
   ownStepsOf,
   POINT_COLOR_TOOL,
   SHARPEN_TOOL,
-} from './own';
+} from './photo/own';
 export {
   pickPointColor,
   switchGray,
   switchOwn,
   turnOffAll,
-} from './own-color';
+} from './photo/own-color';
 export {
   type OwnValue,
   ownValue,
   releaseOwn,
   resetOwnValues,
   startOver,
-} from './own-values';
-export {
-  brushOnPhoto,
-  PAINT_TOOL,
-  paintedAllOver,
-  paintedOn,
-  paintShowsPlain,
-  paintStroke,
-  strokesOn,
-} from './paint';
-export { partInFront } from './part-in-front';
-export {
-  type By,
-  isFound,
-  layPatch,
-  movePatch,
-  type Patching,
-  type PutDown,
-  patchMarks,
-  putDownAs,
-  shapePatch,
-} from './patching';
-export {
-  type CleanUpParts,
-  cleanUp,
-  divideBelowFlow,
-  type GridSplit,
-  splitIntoGrid,
-} from './path-menu';
-export {
-  frameOutline,
-  isStrokedStep,
-  knifeFlow,
-  type MadePiece,
-  type OffsetSettings,
-  offsetEdit,
-  offsetFlow,
-  outlineStrokeEdit,
-  outlineStrokeFlow,
-  pathfinderFlow,
-  replaceWithPieces,
-  reshapedPath,
-  type SimplifySettings,
-  simplifyFlow,
-  smoothFlow,
-} from './path-ops';
-export {
-  addAnchorPoints,
-  averagePoints,
-  editPathPoints,
-  erasePaths,
-  extendPath,
-  joinAlong,
-  joinPaths,
-  type LiquifyDrag,
-  liquifyPaths,
-  type PathDrag,
-  type PathPointAt,
-  type PathPointEdit,
-  pathOnPicture,
-  pathStepOf,
-  putPathOnPicture,
-  smoothPaths,
-} from './path-points';
-export {
-  convertToPath,
-  isCombinable,
-  isShapeStep,
-  makeCompoundPath,
-  outlineOf,
-  propsOf,
-  releaseCompoundPath,
-  replaceWithPath,
-  shapeOutlines,
-} from './paths';
+} from './photo/own-values';
 export {
   type FaceBox,
   type FaceGroup,
@@ -1453,40 +1447,78 @@ export {
   renamePerson,
   suggestedPerson,
   type TaggedFace,
-  type UnnamedGroup,
   unnamedGroups,
   unnameFaces,
-} from './people';
+} from './photo/people';
 export {
-  findPerson,
   keptPerson,
   type PersonKept,
-  type PersonPorts,
   personOf,
-} from './person';
+} from './photo/person';
 export {
-  attachToPlane,
-  type PerspectiveChange,
-  type PlanePlacement,
-  releasePerspective,
-  setPerspectiveGrid,
-} from './perspective';
-export {
-  aspectText,
-  type Corners,
-  cornersProblem,
-  perspectiveCropOf,
-  removePerspectiveCrop,
-  setPerspectiveCrop,
-  shapeOfCorners,
-  underPerspective,
-  WHOLE_CORNERS,
-} from './perspective-crop';
-export {
-  STRAIGHT,
   type StraightenWay,
   straightenWarp,
-} from './perspective-warp';
+} from './photo/perspective-warp';
+export {
+  ASSIGN_TOOL,
+  CROP_TOOL,
+  isPhotoSideTool,
+  LENS_TOOL,
+  PERSPECTIVE_CROP_TOOL,
+  TURN_TOOL,
+  WIDE_ANGLE_TOOL,
+} from './photo/photo-side';
+export {
+  cameraRawFlow,
+  developRawEdit,
+  type RawSettings,
+  rawStep,
+} from './photo/raw';
+export {
+  type EyePlace,
+  type EyeSettings,
+  type EyesMarked,
+  type EyesOf,
+  eyesOf,
+  RED_EYE_TOOL,
+  type RedEyePorts,
+  redEyeFlow,
+  redEyeStep,
+  unmarkEye,
+} from './photo/red-eye';
+export {
+  replaceSky,
+  type SkyReplacement,
+} from './photo/sky-replacement';
+export {
+  type AutoSync,
+  carriedChanges,
+  carryChanges,
+  copyAll,
+  type LeftBehind,
+  leftBehind,
+  SYNC_PARTS,
+  type SyncPart,
+  syncPartOf,
+  syncPartsOf,
+  syncSettings,
+} from './photo/sync';
+export {
+  type PickedPoint,
+  type PickedWhiteBalance,
+  type WhiteBalancePorts,
+  whiteBalanceFlow,
+} from './photo/white-balance';
+export {
+  setWideLens,
+  setWideLines,
+  WIDE_WAYS,
+  type WideLine,
+  type WideWay,
+  wideAngleStep,
+  wideCurve,
+  wideLines,
+} from './photo/wide-lines';
 export {
   photosRead,
   retargetAssets,
@@ -1494,123 +1526,8 @@ export {
   retargetStep,
 } from './photo-refs';
 export {
-  ASSIGN_TOOL,
-  CROP_TOOL,
-  goesOnPhotoSide,
-  isPhotoSideTool,
-  LENS_TOOL,
-  PERSPECTIVE_CROP_TOOL,
-  TURN_TOOL,
-  WIDE_ANGLE_TOOL,
-} from './photo-side';
-export {
-  changePick,
-  hasPickValues,
-  lastPick,
-  type PickMade,
-  pickFlow,
-  retakeFlow,
-} from './pick';
-export { type PictureOn, pictureOn } from './picture-on';
-export { placePath, turnedPlacement } from './place';
-export {
-  type PlaceNumbers,
-  type PlacePoint,
-  placeNumbers,
-  setPlaceNumbers,
-} from './place-numbers';
-export {
-  DEFAULT_PRINT,
-  gridOfAll,
-  LEAST_TRACKING,
-  LEAST_TYPE_SIZE,
-  MOST_TRACKING,
-  normalizePrintSettings,
-  onPaper,
-  PAPERS,
-  type PaperName,
-  PRINT_TEMPLATES,
-  type PrintCell,
-  type PrintPage,
-  type PrintPhoto,
-  type PrintSettings,
-  type PrintSlot,
-  type PrintTemplate,
-  type PrintText,
-  type PrintUnit,
-  placeInCell,
-  printCells,
-  printPageSize,
-  printPages,
-  type TypeStyle,
-  typeStyleOf,
-} from './print';
-export {
-  PAPER_NAMES,
-  type PrintCheck,
-  paperSize,
-  printCheck,
-} from './print-check';
-export {
-  blendFromPsd,
-  blendToPsd,
-  canvasBlendFromPsd,
-  type PsdEffects,
-  type PsdFile,
-  type PsdLayer,
-  type PsdLinkedFile,
-  type PsdMask,
-  type PsdPixels,
-  type PsdPlaced,
-} from './psd';
-export {
-  type PsdExportLayer,
-  type PsdExportPlan,
-  type PsdExportSmart,
-  psdExportPlan,
-  smartCorners,
-  smartCrop,
-} from './psd-export';
-export { smartFiltersToPsd } from './psd-filters';
-export {
-  deepLayerFloats,
-  deepMaskFloats,
-  eightBit,
-  importPsdLayers,
-  maskAlpha,
-  type PsdBox,
-  type PsdLayers,
-  type PsdLut,
-  type PsdPicture,
-  pixelsBox,
-  psdFont,
-  psdLayers,
-  psdLutBytes,
-  psdPixelBits,
-  psdPixels,
-} from './psd-import';
-export { type PsdShape, shapeToPsd } from './psd-shape';
-export { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
-export {
-  blendIfFromPsd,
-  blendIfToPsd,
-  styleFromPsd,
-  styleToPsd,
-} from './psd-style';
-export {
-  cameraRawFlow,
-  developRawEdit,
-  type RawSettings,
-  rawStep,
-} from './raw';
-export {
   BOARD_TOOL,
   boardOf,
-  boardPath,
-  boardsFirst,
-  boardsTogether,
-  cleanParents,
-  correctedAs,
   correctionsOn,
   groupChain,
   groupDepth,
@@ -1618,66 +1535,21 @@ export {
   groupSteps,
   groupWithin,
   inGroup,
-  insertionIndex,
   inZoneOrder,
   isStepLocked,
   isStepOn,
   keepIndex,
-  layerCount,
-  levelOf,
   listedAs,
   onlyThingOn,
   ownStepOf,
-  parentOf,
   RAW_TOOL,
-  rowKey,
   type StepRow,
-  selectedBoard,
   selectedThing,
   stepOf,
   stepRows,
   stepZone,
   zoneSpans,
 } from './read';
-export { rebaseDraft } from './rebase';
-export {
-  type ColorMap,
-  colorsUsed,
-  type Recolor,
-  recolor,
-  recolorFrom,
-  recolorSteps,
-} from './recolor';
-export {
-  type EyePlace,
-  type EyeSettings,
-  type EyesMarked,
-  type EyesOf,
-  eyesKind,
-  eyesOf,
-  isRedEyeStep,
-  RED_EYE_TOOL,
-  type RedEyePorts,
-  redEyeFlow,
-  redEyeStep,
-  unmarkEye,
-} from './red-eye';
-export {
-  cropFrame,
-  hasPlacedLayers,
-  keepLayers,
-  picturesNow,
-  pixelMap,
-  type Reframe,
-  reframeArea,
-  reframeStep,
-  reframeSteps,
-  reframeValue,
-  settleOn,
-} from './reframe';
-export { REPEAT_TOOL, repeatLayer, repeatOn } from './repeat';
-export { replaceContents } from './replace-contents';
-export { replayChange } from './replay';
 export {
   BOX_STARTS,
   boxResets,
@@ -1692,31 +1564,88 @@ export {
   resetStepValues,
 } from './reset';
 export {
+  type Bake,
+  type Baked,
+  type BakePlan,
+  BITMAP_TOOL,
+  bakeLayers,
+  bakePlan,
+  brushAssets,
+  canBake,
+  documentAssets,
+  libraryAssets,
+  mergeReachesUnder,
+  NotKept,
+  stepAssets,
+} from './retouch/bake';
+export {
+  type BrushArtKey,
+  layBrushArt,
+} from './retouch/brush-art';
+export {
+  type BrushPreset,
+  brushesOf,
+  brushPreset,
+  brushTipRender,
+  removeBrush,
+  saveBrush,
+} from './retouch/brushes';
+export {
+  eraseStrokes,
+  holeKey,
+  takeBackErased,
+} from './retouch/erase';
+export {
+  type EraseStrokes,
+  eraseInsteadFlow,
+  eraseStrokesFlow,
+  takeBackFlow,
+} from './retouch/erase-flow';
+export {
+  historyBrushFlow,
+  historyLayer,
+  historyPicture,
+  paintedKey,
+} from './retouch/history-brush';
+export {
+  brushOnPhoto,
+  paintedAllOver,
+  paintedOn,
+  paintShowsPlain,
+  paintStroke,
+  strokesOn,
+} from './retouch/paint';
+export {
+  isFound,
+  layPatch,
+  movePatch,
+  type Patching,
+  type PutDown,
+  patchMarks,
+  putDownAs,
+  shapePatch,
+} from './retouch/patching';
+export {
   addRetouch,
   addStrokes,
   contentAwareFill,
   FILL_FEATHER,
-  type HandKind,
-  isHandStep,
-  isMovingStep,
   isRetouchStep,
   NEW_FILL,
   type PatchMode,
   patchArea,
   RETOUCH_KINDS,
   type RetouchKind,
-} from './retouch';
-export { copiesElsewhere, strokeMarks } from './retouch-marks';
+} from './retouch/retouch';
+export { copiesElsewhere, strokeMarks } from './retouch/retouch-marks';
 export {
   changeStroke,
   dropStroke,
   type FromPhoto,
   fromPhotoOf,
-  keptWithin,
   markedLayers,
   moveSource,
   type PaintedOn,
-  type Painting,
   type PaintKind,
   paintedArea,
   paintedLayers,
@@ -1726,9 +1655,8 @@ export {
   type StrokeSource,
   strokeGoesOn,
   strokesOf,
-  strokesTouch,
   takeBackPainted,
-} from './retouch-paint';
+} from './retouch/retouch-paint';
 export {
   placeFor,
   type RetouchAim,
@@ -1736,110 +1664,12 @@ export {
   retouchOn,
   strokesPlace,
   thingsOver,
-} from './retouch-place';
+} from './retouch/retouch-place';
 export {
   eraseShape,
-  type PaintedStrokes,
   paintHoles,
   paintStrokesFlow,
-} from './retouch-strokes';
-export { SAME_BY, type SameBy, sameAs } from './same';
-export {
-  followLibrary,
-  freeName,
-  type KeptElement,
-  LIBRARY_KINDS,
-  type LibraryEntry,
-  type LibraryFiles,
-  type LibraryKind,
-  type LibraryNow,
-  type LibraryUpdate,
-  leaveLibrary,
-  libraryEntries,
-  libraryMark,
-  libraryPart,
-  libraryUpdates,
-  linkedToLibrary,
-  mergeLibrary,
-  ownCopyOf,
-  readLibrary,
-  removeFromLibrary,
-  type SharedItems,
-  saveToLibrary,
-  takeFromLibrary,
-} from './shared-library';
-export {
-  replaceSky,
-  SKY_TOOL,
-  type SkyReplacement,
-} from './sky-replacement';
-export {
-  assetRender,
-  type LayerBox,
-  layerPart,
-  type SliceFile,
-  sliceFilesOf,
-  sliceLayer,
-  sliceRender,
-  sliceStepsOf,
-} from './slice-files';
-export {
-  addAssets,
-  addSlice,
-  changeSlice,
-  copySlices,
-  DEFAULT_SLICE_SCALES,
-  divideSlices,
-  moveSlices,
-  removeSlices,
-  type SliceInput,
-  setSliceScales,
-  sliceScalesOf,
-  slicesFromGuides,
-  slicesOf,
-} from './slices';
-export {
-  DEFAULT_SLIDESHOW,
-  fittedToMusic,
-  MAX_SLIDE,
-  MIN_SLIDE,
-  normalizeSlideshowSettings,
-  SLIDESHOW_TEMPLATES,
-  type Slide,
-  type SlideshowSettings,
-  type SlideshowTemplate,
-  type SlideText,
-  slideAt,
-  slideshowLength,
-  slideshowSlides,
-  type TitleSlide,
-} from './slideshow';
-export {
-  keepOpened,
-  type LayersChange,
-  mapSnapshotSteps,
-  namedSnapshots,
-  nextSnapshotName,
-  openedAlone,
-  openedLayers,
-  pictureSnapshot,
-  putBackSnapshot,
-  readSnapshots,
-  removeSnapshot,
-  renameSnapshot,
-  restoreSnapshot,
-  type SavedSnapshot,
-  type Snapshot,
-  type SnapshotLayers,
-  type StepPatch,
-  savedSnapshots,
-  snapshotAssets,
-  snapshotLayerCounts,
-  snapshotLayers,
-  snapshotNow,
-  snapshotSteps,
-  takeSnapshot,
-} from './snapshot';
+} from './retouch/retouch-strokes';
 export {
   mixedKeys,
   type Painting as PaintingOf,
@@ -1848,82 +1678,30 @@ export {
   paintLayers,
   spreadOver,
 } from './spread';
-export {
-  autoStack,
-  expandStack,
-  leaveStacks,
-  MAX_STACK_GAP,
-  moveToTop,
-  type PhotoStack,
-  readStacks,
-  type StackedItem,
-  stackedItems,
-  stackOf,
-  stackWorks,
-  unstack,
-} from './stacks';
-export {
-  type HistoryState,
-  type NoState,
-  type StatePicture,
-  type StateUse,
-  statePicture,
-} from './state-picture';
 export { stepLayers } from './step-layers';
-export { brushMargin, strokeMargin, withStrokeMargin } from './stroke-margin';
 export {
-  pathStrokes,
-  type StrokePathInput,
-  strokePath,
-} from './stroke-path';
+  checkSpelling,
+  type FindOptions,
+  findText,
+  type Misspelling,
+  placesIn,
+  replacePlaces,
+  replaceText,
+  type Speller,
+  type SpellingOptions,
+  type TextPlace,
+  wordsOf,
+} from './text/find-text';
 export {
-  fontForFamily,
-  importSvgLayers,
-  type PointText,
-  pointTextValues,
-  svgPictures,
-} from './svg-import';
-export {
-  addHarmony,
-  addSwatch,
-  addSwatches,
-  applySwatch,
-  applySwatchToText,
-  changeSwatch,
-  colorKeys,
-  removeSwatch,
-} from './swatches';
-export {
-  instanceParts,
-  overriddenSteps,
-  overrideInstance,
-  overridesOf,
-  resetInstance,
-} from './symbol-overrides';
-export {
-  applySymbolism,
-  type SprayInput,
-  SYMBOLS_TOOL,
-  type SymbolBrush,
-  type SymbolismInput,
-  sprayLayerSymbols,
-} from './symbols';
-export {
-  type AutoSync,
-  type CarriedChange,
-  carriedChanges,
-  carryChanges,
-  copyAll,
-  type LeftBehind,
-  leftBehind,
-  SYNC_PART_NAMES,
-  SYNC_PARTS,
-  type SyncOnto,
-  type SyncPart,
-  syncPartOf,
-  syncPartsOf,
-  syncSettings,
-} from './sync';
+  addFontFile,
+  fontFileOf,
+  fontFilesOf,
+  fontFileValue,
+  installedFontValue,
+  removeFontFile,
+  setFontVariations,
+  setInstalledFont,
+} from './text/font-files';
 export {
   type AreaTypeOptions,
   addTextBox,
@@ -1935,21 +1713,20 @@ export {
   textBoxes,
   threadText,
   unthreadText,
-} from './text-flow';
+} from './text/text-flow';
 export {
   setTextLook,
   TEXT_BOX_COLOR,
   TEXT_LOOKS,
   type TextLook,
   textLookOf,
-} from './text-look';
+} from './text/text-look';
 export {
   convertTextToPath,
-  pathFits,
   putTextOnPath,
   takeTextOff,
   textStepProps,
-} from './text-path';
+} from './text/text-path';
 export {
   applyTextStyle,
   atItsSize,
@@ -1964,18 +1741,206 @@ export {
   styleLetters,
   styleParagraphs,
   styleText,
-  type TextSizes,
   type TextStyleKind,
   touchType,
   typeText,
-} from './text-style';
+} from './text/text-style';
 export {
-  type StyleHere,
   textStyleFrom,
   textStyleHere,
-} from './text-style-here';
-export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
-export { isThingStep } from './thing-step';
+} from './text/text-style-here';
+export {
+  setTextWrap,
+  withWraps,
+} from './text/text-wrap';
+export {
+  changeCase,
+  fontsInText,
+  replaceFont,
+  type SmartPunctuation,
+  type SomeLetters,
+  smartPunctuation,
+  type TextCase,
+  type UsedFont,
+} from './text/type-menu';
+export {
+  type AppearanceChange,
+  appearanceOf,
+  appearanceRows,
+  editAppearance,
+  moveAppearanceRow,
+  takesAppearance,
+} from './vector/appearance';
+export {
+  builtFlow,
+  type ShapeParts,
+  shapeBuilderFlow,
+} from './vector/build-shapes';
+export {
+  type ColorChange,
+  colorSettings,
+  setColorSettings,
+} from './vector/color';
+export { colorsOf } from './vector/colors';
+export {
+  type CustomShapePreset,
+  customShape,
+  customShapesOf,
+  defineCustomShape,
+  type PlaceShapeInput,
+  placeCustomShape,
+  removeCustomShape,
+} from './vector/custom-shapes';
+export {
+  type BlobInput,
+  blobBrushFlow,
+  type CurvatureInput,
+  curvatureFlow,
+  type EraseInput,
+  eraseDrawnFlow,
+  eraseShapesFlow,
+  type Freehand,
+  type PencilInput,
+  pencilFlow,
+  type ShaperInput,
+  shaperFlow,
+} from './vector/freehand';
+export {
+  type GradientColor,
+  type GradientIn,
+  gradientColors,
+  setGradientColors,
+  turnedGradient,
+  withGradientColor,
+  withoutGradientColor,
+} from './vector/gradient-colors';
+export {
+  addMeshLines,
+  changeMeshPoint,
+  createGradientMesh,
+  GRADIENT_MESH_TOOL,
+  type MeshHighlight,
+} from './vector/gradient-mesh';
+export { drawLines, type LineToolInput, linesPath } from './vector/line-tools';
+export {
+  changedEffects,
+  type EffectsChange,
+  editEffects,
+  envelopeDistort,
+  expandAppearance,
+  hasLiveOutline,
+  isBrushed,
+  makeWithTopObject,
+  type PuppetPin,
+  puppetWarp,
+  takesEffects,
+  takesEnvelope,
+  takesPins,
+} from './vector/live-effects';
+export {
+  expandLivePaint,
+  isLivePaintStep,
+  LIVE_PAINT_TOOL,
+  livePaintLines,
+  livePaintOf,
+  losesInLivePaint,
+  makeLivePaint,
+  paintFace,
+  releaseLivePaint,
+  setLivePaintGap,
+  strokeEdge,
+} from './vector/live-paint';
+export {
+  fillWithPattern,
+  makePattern,
+  type PatternFill,
+  patternSurround,
+  patternsMade,
+  showPattern,
+} from './vector/make-pattern';
+export {
+  changeOnPath,
+  lineAmong,
+  type ObjectsOnPath,
+  type OnPathOptions,
+  objectsOnPathOf,
+  putOnPath,
+  releaseFromPath,
+} from './vector/objects-on-path';
+export {
+  type CleanUpParts,
+  cleanUp,
+  divideBelowFlow,
+  type GridSplit,
+  splitIntoGrid,
+} from './vector/path-menu';
+export {
+  frameOutline,
+  knifeFlow,
+  type OffsetSettings,
+  offsetFlow,
+  outlineStrokeFlow,
+  pathfinderFlow,
+  type SimplifySettings,
+  simplifyFlow,
+  smoothFlow,
+} from './vector/path-ops';
+export {
+  addAnchorPoints,
+  averagePoints,
+  editPathPoints,
+  erasePaths,
+  extendPath,
+  joinAlong,
+  joinPaths,
+  type LiquifyDrag,
+  liquifyPaths,
+  type PathDrag,
+  type PathPointAt,
+  type PathPointEdit,
+  pathOnPicture,
+  pathStepOf,
+  putPathOnPicture,
+  smoothPaths,
+} from './vector/path-points';
+export {
+  convertToPath,
+  isCombinable,
+  isShapeStep,
+  makeCompoundPath,
+  outlineOf,
+  propsOf,
+  releaseCompoundPath,
+  replaceWithPath,
+  shapeOutlines,
+} from './vector/paths';
+export {
+  colorsUsed,
+  type Recolor,
+  recolor,
+  recolorFrom,
+  recolorSteps,
+} from './vector/recolor';
+export { REPEAT_TOOL, repeatLayer, repeatOn } from './vector/repeat';
+export {
+  pathStrokes,
+  type StrokePathInput,
+  strokePath,
+} from './vector/stroke-path';
+export {
+  fontForFamily,
+  importSvgLayers,
+  svgPictures,
+} from './vector/svg-import';
+export {
+  addHarmony,
+  addSwatch,
+  addSwatches,
+  applySwatch,
+  applySwatchToText,
+  changeSwatch,
+  removeSwatch,
+} from './vector/swatches';
 export {
   type ArtPlace,
   artworkFor,
@@ -1983,40 +1948,7 @@ export {
   setThreeD,
   type ThreeDChange,
   takesThreeD,
-} from './three-d';
-export { isTied, tiedWith, tieLayers, untieLayers } from './ties';
-export {
-  AUDIO_TOOL,
-  type AudioPiece,
-  addMotion,
-  addTransition,
-  audioMix,
-  MOTIONS,
-  type Motion,
-  momentKey,
-  type PlacedAudio,
-  type PlacedVideo,
-  placeAudio,
-  placeVideo,
-  setClipSpeed,
-  setKey,
-  setTimeline,
-  setTrack,
-  TIMELINE_TOOL,
-  type Timeline,
-  type TimelineChange,
-  type TimelineFormat,
-  TRANSITIONS,
-  type TrackChange,
-  type Transition,
-  type TransitionChange,
-  timelineDocument,
-  timelineOf,
-  timelinePlan,
-  VIDEO_TOOL,
-  type VideoMoment,
-  videoMoments,
-} from './timeline';
+} from './vector/three-d';
 export {
   addTrace,
   TRACE_NAME,
@@ -2025,103 +1957,4 @@ export {
   tracedPoints,
   traceFlow,
   traceJob,
-} from './trace';
-export {
-  type GroupTransform,
-  placedBounds,
-  transformBox,
-  transformSteps,
-  turnedBounds,
-  unionOf,
-  withLinked,
-} from './transform';
-export {
-  type EachTransform,
-  type TransformRecipe,
-  transformAgain,
-  transformEach,
-  transformOf,
-  transformOne,
-} from './transform-each';
-export {
-  createTrimMarks,
-  type TrimMarks,
-  trimMarksOf,
-  trimMarksPath,
-} from './trim-marks';
-export {
-  NOT_TURNED,
-  onItsSide,
-  seenPoint,
-  type Turn,
-  type TurnBy,
-  takenPoint,
-  turnedBy,
-  turnOf,
-} from './turn';
-export { turnPhoto } from './turns';
-export {
-  changeCase,
-  fontsInText,
-  punctuated,
-  replaceFont,
-  type SmartPunctuation,
-  type SomeLetters,
-  smartPunctuation,
-  type TextCase,
-  type UsedFont,
-} from './type-menu';
-export {
-  addDataSet,
-  applyDataSet,
-  changeDataSet,
-  dataSetOf,
-  defineVariable,
-  importDataSets,
-  removeDataSet,
-  removeVariable,
-  renameVariable,
-  variableOf,
-} from './variables';
-export {
-  DOCUMENT_VERSION,
-  documentText,
-  isOtherVersion,
-  NEWER_VERSION,
-  OLDER_VERSION,
-  readDocument,
-  type SavedDocument,
-  savedDocument,
-} from './version';
-export {
-  DEFAULT_WEB_GALLERY,
-  type GalleryPage,
-  type GalleryPhoto,
-  normalizeWebGallerySettings,
-  type WebGallerySettings,
-  webGalleryExports,
-  webGalleryPages,
-} from './web-gallery';
-export {
-  type PickedPoint,
-  type PickedWhiteBalance,
-  type WhiteBalancePorts,
-  whiteBalanceFlow,
-} from './white-balance';
-export { type Whole, type WholeUnder, wholeOf } from './whole';
-export {
-  setWideLens,
-  setWideLines,
-  WIDE_WAYS,
-  type WideLine,
-  type WideWay,
-  wideAngleStep,
-  wideCurve,
-  wideLines,
-} from './wide-lines';
-export {
-  modelOver,
-  pictureWithout,
-  type Reset,
-  resetEdit,
-} from './without';
+} from './vector/trace';

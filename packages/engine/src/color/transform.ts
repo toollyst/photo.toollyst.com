@@ -1,4 +1,4 @@
-import { D50, inverse, type Mat3, transform } from '../core/color-space';
+import { D50, inverse, type Mat3, transform } from '../core/color/color-space';
 import type { ColorProfile, Intent } from './icc';
 
 /*

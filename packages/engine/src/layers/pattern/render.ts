@@ -1,4 +1,4 @@
-import type { PatternName } from '../../core/pattern';
+import type { PatternName } from '../../core/paint/pattern';
 import { createCanvas } from '../../render/canvas';
 import { builtInTile, patternPaint } from '../../render/pattern';
 import type { LayerRenderer } from '../define';

@@ -37,8 +37,12 @@ import {
   type WallCorner,
 } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { bendable, bentOf, onPhoto } from '../../../shared/model/bent-box';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import {
+  bendable,
+  bentOf,
+  onPhoto,
+} from '../../../shared/model/tools/bent-box';
 
 /*
  * A perspective grid fitted to the photo's walls, and layers laid on them:

@@ -13,8 +13,8 @@ import type {
   MeasureRecord,
   MeasureScale,
   PhotoDocument,
-} from './document';
-import type { Edit } from './edit';
+} from '../document';
+import type { Edit } from '../edit';
 import { withLayout } from './guides';
 
 /*

@@ -1,6 +1,13 @@
+import { expect, test, ui } from '../fixtures';
+import {
+  drawn,
+  openWall,
+  retouched,
+  setLine,
+  stroke,
+  WALL,
+} from '../retouch/retouch';
 import { chip, keepShown, liveLook, shownApart, takeBrush } from './brush';
-import { expect, test, ui } from './fixtures';
-import { drawn, openWall, retouched, setLine, stroke, WALL } from './retouch';
 
 /* Strokes painted again across an axis, and one that mixes what is there (docs/build/items/S-74.md). */
 

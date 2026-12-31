@@ -3,9 +3,11 @@
 import { ColorButton, usePhotoStore, useT } from '@photo/editor';
 import { Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
-
+import {
+  GradientBar,
+  PickedColor,
+} from '../../../shared/ui/color/gradient-bar';
 import { BarChip } from '../../../shared/ui/glass';
-import { GradientBar, PickedColor } from '../../../shared/ui/gradient-bar';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says } from '../../../shared/ui/ways';
 import { changeMesh, meshIn } from '../model/mesh';

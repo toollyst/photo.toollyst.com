@@ -1,6 +1,6 @@
-import { gradientLine } from '../core/paint-geometry';
+import { gradientLine } from '../core/paint/paint-geometry';
+import type { PathXY } from '../core/path/vector-path';
 import type { Size } from '../core/types';
-import type { PathXY } from '../core/vector-path';
 import { gradientLayerField } from './gradient/field';
 
 /*

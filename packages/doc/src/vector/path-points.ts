@@ -32,13 +32,13 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { type Edit, withoutSteps } from './edit';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, withoutSteps } from '../edit';
+import { MIN_SIDE } from '../layers/place';
+import { isStepLocked, isStepOn, PATH_TOOL, TEXT_TOOL } from '../read';
+import { pathFits } from '../text/text-path';
 import { LIVE_PAINT_TOOL } from './live-paint';
 import { convertToPath, isShapeStep, outlineOf, shapeAsPath } from './paths';
-import { MIN_SIDE } from './place';
-import { isStepLocked, isStepOn, PATH_TOOL, TEXT_TOOL } from './read';
-import { pathFits } from './text-path';
 
 /*
  * Editing a path layer's points, as the pen and direct selection do in

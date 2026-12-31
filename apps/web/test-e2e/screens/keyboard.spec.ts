@@ -1,7 +1,7 @@
+import { expect, openWithPicker, test, ui } from '../fixtures';
+import { expectAllNamed, tabTo } from '../keyboard';
 import { scene, steps, toolIds } from './add-sheet';
 import { boxAt, put } from './column';
-import { expect, openWithPicker, test, ui } from './fixtures';
-import { expectAllNamed, tabTo } from './keyboard';
 
 /*
  * The editor by the keyboard alone (docs/build/items/S-01.md): every part of

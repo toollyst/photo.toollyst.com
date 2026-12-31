@@ -13,7 +13,7 @@ import { LassoSelectIcon } from 'lucide-react';
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
-import { MarginLine } from '../../../shared/ui/margin-line';
+import { MarginLine } from '../../../shared/ui/stage/margin-line';
 
 /** What a patch shows first: its tool, which moves it and changes what it covers, and how far past that it reaches. */
 function PatchPart({ photo, step }: { photo: Photo; step: Step }) {

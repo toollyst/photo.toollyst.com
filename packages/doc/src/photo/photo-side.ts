@@ -1,6 +1,6 @@
 import type { FormValues } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step } from '../document';
 import { maskOf, ownStep } from './own-steps';
 
 /*

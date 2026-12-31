@@ -1,14 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
-import {
-  buildingPhoto,
-  clearEdges,
-  fisheyeSea,
-  leansOf,
-} from './building-photo';
-import { openGroup, pickStep } from './column';
-import { dropper, pickAt, press } from './develop';
+import { dropper, pickAt, press } from '../color/develop';
 import {
   addLayer,
   colorsAt,
@@ -17,8 +8,8 @@ import {
   openImage,
   photoOf,
   start,
-} from './engine/agent';
-import { spread } from './engine/develop';
+} from '../engine/agent';
+import { spread } from '../engine/develop';
 import {
   expect,
   expectNoCutText,
@@ -26,7 +17,15 @@ import {
   settle,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import {
+  buildingPhoto,
+  clearEdges,
+  fisheyeSea,
+  leansOf,
+} from '../retouch/building-photo';
+import { openGroup, pickStep } from '../screens/column';
+import type { XY } from '../selection/area-draw';
 import {
   chooseDistagon,
   DISTAGON,

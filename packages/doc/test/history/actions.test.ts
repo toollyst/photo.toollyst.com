@@ -12,8 +12,8 @@ import {
   readActions,
   recordCommands,
   toggleStep,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /** Edits in a row, each an undo step as the store keeps it. */
 function recording(

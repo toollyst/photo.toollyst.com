@@ -1,8 +1,8 @@
 import { defaultValues, type FormValues, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { Step } from './document';
-import { withinRange } from './prop-range';
+import type { Step } from '../document';
+import { withinRange } from '../prop-range';
 import { blendFromPsd, blendToPsd, type PsdPlaced, type PsdUnits } from './psd';
 
 /*

@@ -5,16 +5,16 @@ import {
   galleryEffect,
   halftoneInk,
 } from '../../filters/gallery';
-import { doubtsOf } from '../../render/gpu/doubts';
-import { f64Names, f64Values } from '../../render/gpu/f64';
 import type { GatherPass } from '../../render/gpu/gather';
+import { doubtsOf } from '../../render/gpu/math/doubts';
+import { f64Names, f64Values } from '../../render/gpu/math/f64';
+import { rankPicture } from '../../render/gpu/math/rank';
 import {
   closePicture,
   floatsOf,
   type Picture,
   pictureOfFloats,
 } from '../../render/gpu/picture';
-import { rankPicture } from '../../render/gpu/rank';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { posterizedPicture } from '../posterize/gpu';
 import {

@@ -17,7 +17,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * What is measured on the photo and how it is written. A dimension is a

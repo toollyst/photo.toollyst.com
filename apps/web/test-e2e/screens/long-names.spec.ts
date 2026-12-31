@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { namesFit } from './long-names';
 
 /* Layers' names in the column on the right, at its usual width and its narrowest. */

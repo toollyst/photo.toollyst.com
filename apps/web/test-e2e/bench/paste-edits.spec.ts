@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
-import { importDrawn, libraryOf } from '../library';
+import { importDrawn, libraryOf } from '../home/library';
 
 /*
  * One photo's edits put on 100 (docs/build/items/S-43.md): how soon a few

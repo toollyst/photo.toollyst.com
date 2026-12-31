@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { photoBox, type XY } from './area-draw';
 import {
   addLayer,
   call,
@@ -8,9 +6,11 @@ import {
   openImage,
   near as sameColor,
   start,
-} from './engine/agent';
-import { expect, pixelPng, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
+} from '../engine/agent';
+import { expect, pixelPng, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched, setLine } from '../retouch/retouch';
+import { photoBox, type XY } from '../selection/area-draw';
 import {
   type Handled,
   MOD,
@@ -21,7 +21,6 @@ import {
   spot,
   undo,
 } from './pen';
-import { retouched, setLine } from './retouch';
 
 /*
  * The pencil's four ways and the path eraser's three, by hand

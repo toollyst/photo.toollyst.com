@@ -1,7 +1,7 @@
-import type { Painted } from '../brush/paint';
-import { type Area, isAreaKept } from '../core/area';
-import type { Size } from '../core/types';
-import { type AreaSources, areaCanvas, liveAreaDraw } from './area';
+import type { Painted } from '../../brush/paint';
+import { type Area, isAreaKept } from '../../core/area/area';
+import type { Size } from '../../core/types';
+import { type AreaSources, areaCanvas, liveAreaDraw } from '../mask/area';
 import { strokeKeys } from './stroke-cache';
 import { keepCanvas, resumedCanvas } from './stroke-canvas';
 

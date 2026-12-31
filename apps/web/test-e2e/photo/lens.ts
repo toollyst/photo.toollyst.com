@@ -6,9 +6,8 @@ import {
   readLensDatabase,
 } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
-import { openGroup } from './column';
-import { expect, ui } from './fixtures';
+import { expect, ui } from '../fixtures';
+import { openGroup } from '../screens/column';
 
 /*
  * The lens of a photo by hand (docs/build/items/S-15.md): lensfun's data

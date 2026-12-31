@@ -1,5 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { levelSink, runTiles, type TileModel } from '../../src/core/tiles';
+import {
+  levelSink,
+  runTiles,
+  type TileModel,
+} from '../../src/core/pixels/tiles';
 import type { LayerRenderer } from '../../src/layers/define';
 import { renderers } from '../../src/layers/renderers';
 import { computeBoard, computeWith, stepWork } from '../../src/render/pipeline';

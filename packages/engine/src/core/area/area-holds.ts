@@ -1,5 +1,5 @@
+import { type PathData, tracePath } from '../path/vector-path';
 import type { Area, AreaShape } from './area';
-import { type PathData, tracePath } from './vector-path';
 
 /*
  * Whether a point is in a selection of outlines, worked out from them, no

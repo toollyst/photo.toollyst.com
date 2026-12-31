@@ -1,6 +1,10 @@
-import type { Stroke } from '../../core/types';
-import { cloneSourceMover } from '../../retouch/clone-source';
-import { clipBox, type LevelPixels, type PixelBox } from '../../retouch/pixels';
+import type { Stroke } from '../../../core/types';
+import { cloneSourceMover } from '../../../retouch/clone-source';
+import {
+  clipBox,
+  type LevelPixels,
+  type PixelBox,
+} from '../../../retouch/pixels';
 import {
   isFlatPlane,
   type PixelPoint,
@@ -8,12 +12,15 @@ import {
   planeSources,
   sourcesBox,
   sourcesIn,
-} from '../../retouch/plane';
-import { strokeBounds, strokeShift } from '../../retouch/strokes';
-import { moved, strokeCoverage } from '../retouch';
-import { pictureKey, settingsKey, strokeKeys } from '../stroke-cache';
-import { keepPicture, resumedPicture } from './kept-strokes';
-import { type PixelPass, runPixelPass } from './pass';
+} from '../../../retouch/plane';
+import { strokeBounds, strokeShift } from '../../../retouch/strokes';
+import { moved, strokeCoverage } from '../../strokes/retouch';
+import {
+  pictureKey,
+  settingsKey,
+  strokeKeys,
+} from '../../strokes/stroke-cache';
+import { type PixelPass, runPixelPass } from '../pass';
 import {
   closePicture,
   copyInto,
@@ -21,8 +28,9 @@ import {
   type Picture,
   pictureOfBitmap,
   pictureOfFloats,
-} from './picture';
-import { remappedPicture } from './remap';
+} from '../picture';
+import { remappedPicture } from '../remap';
+import { keepPicture, resumedPicture } from './kept-strokes';
 
 /*
  * Worker only. How the retouching layers paint on the GPU (`render/
@@ -109,7 +117,7 @@ export function brushOfAlpha(
 
 /**
  * A retouching layer (`kind`, its spec's `schema`) painting `strokes` over
- * `input` on the GPU, as `render/retouch.ts`'s `retouching` on the 8-bit
+ * `input` on the GPU, as `render/strokes/retouch.ts`'s `retouching` on the 8-bit
  * engine: with the longest run of them already painted (`kept-strokes.ts`;
  * every stroke reads the picture, so the picture counts), the strokes left
  * to paint, and `keep` to keep what it holds once they are.

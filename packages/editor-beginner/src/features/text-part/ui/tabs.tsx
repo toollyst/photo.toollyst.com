@@ -13,7 +13,7 @@ import {
   useTabs,
   withStop,
 } from '../../../shared/model/tabs';
-import type { Typing } from '../../../shared/model/typing';
+import type { Typing } from '../../../shared/model/tools/typing';
 
 import { TabMark } from '../../../shared/ui/tab-mark';
 import { Tile } from './tile';

@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from '../agent';
 
 /*
  * Illustrator's Repeat: what is on a layer drawn again in a grid, around a

@@ -25,8 +25,8 @@ import {
   toggleStep,
   WIDE_ANGLE_TOOL,
   zoneSpans,
-} from '../src';
-import { add, after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, tools } from '../fixtures';
 
 const RAW = 'layer:raw';
 const DENOISE = 'layer:denoise';

@@ -12,7 +12,7 @@ import { type Area, renderEngine } from '@photo/engine';
 import { useEffect, useMemo, useState } from 'react';
 
 import { photoKey } from '../../../shared/lib/photo-key';
-import type { Bending } from '../../../shared/model/bending';
+import type { Bending } from '../../../shared/model/tools/bending';
 
 /** The photo without what bends it, and on a picture alone, that one and the photo without it. */
 export type Still = {

@@ -1,5 +1,12 @@
-import { expect, LONG_NAME, openWithPicker, photo, test, ui } from './fixtures';
-import { checker, everyPartOfTheEditor } from './walk';
+import {
+  expect,
+  LONG_NAME,
+  openWithPicker,
+  photo,
+  test,
+  ui,
+} from '../fixtures';
+import { checker, everyPartOfTheEditor } from '../walk';
 
 /*
  * Labels never break onto a second line, at the narrowest window the studio

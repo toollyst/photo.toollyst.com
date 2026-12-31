@@ -1,4 +1,5 @@
 import { layerMaskOf, maskAlphaOf } from '../../render/gpu/mask';
+import { brushOfAlpha, GpuRetouch } from '../../render/gpu/paint/retouch';
 import {
   closePicture,
   floatsOf,
@@ -6,8 +7,7 @@ import {
   pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
-import type { MaskValues } from '../../render/mask';
+import type { MaskValues } from '../../render/mask/mask';
 import { healPatch } from '../../retouch/membrane';
 import {
   alphaIn,

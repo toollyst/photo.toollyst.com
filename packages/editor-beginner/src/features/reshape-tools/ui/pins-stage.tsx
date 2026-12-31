@@ -22,13 +22,17 @@ import {
   useState,
 } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { canPaint, lookUnder, useRetouchOn } from '../../../shared/model/aim';
-import { setBending } from '../../../shared/model/bending';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import {
+  canPaint,
+  lookUnder,
+  useRetouchOn,
+} from '../../../shared/model/stage/aim';
+import { setBending } from '../../../shared/model/tools/bending';
 import { ARROWS } from '../../../shared/ui/key-cross';
-import { overOf, PhotoSurface } from '../../../shared/ui/photo-surface';
+import { overOf, PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { bentBy, bentLayer, putBent } from '../model/bent';
 import {
   type PinsHow,

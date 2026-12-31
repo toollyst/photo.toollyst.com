@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call, paste, setValues } from '../engine/agent';
+import { savedProject } from '../engine/models/kept';
+import { callTool, expect, test, ui } from '../fixtures';
+import { thingsPhoto } from '../things';
 import { take, undoOn } from './area-draw';
 import {
   apart,
@@ -13,12 +16,8 @@ import {
   stepsNow,
   toolsNow,
 } from './area-work';
-import { addLayer, call, paste, setValues } from './engine/agent';
-import { savedProject } from './engine/kept';
 import { openThings, THINGS_SIZE } from './find';
-import { callTool, expect, test, ui } from './fixtures';
 import { edgeThere, selectArea } from './selection';
-import { thingsPhoto } from './things';
 
 /*
  * What is done with a selection comes out the same however it is done and

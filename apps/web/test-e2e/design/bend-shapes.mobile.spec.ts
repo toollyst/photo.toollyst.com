@@ -1,5 +1,5 @@
+import { test } from '../fixtures';
 import { shapesByFinger } from './bend-shapes-finger';
-import { test } from './fixtures';
 
 /* A shape bent, and on a wall, on a phone. */
 

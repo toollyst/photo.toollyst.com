@@ -1,9 +1,8 @@
 import { type Area, anchorShare, type Size } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import { chained, type Edit } from '../edit';
+import { contentAwareFill, FILL_FEATHER } from '../retouch/retouch';
 import { type CanvasSize, canvasSize, resizeCanvas } from './artboards';
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { contentAwareFill, FILL_FEATHER } from './retouch';
 
 /*
  * Photoshop's content-aware Crop and Canvas Size outward (and, with the

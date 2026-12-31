@@ -2,8 +2,8 @@ import type {
   FontAxes,
   FontAxis,
   FontVariations,
-} from '../../core/font-variations';
-import { parseVariations, withinAxes } from '../../core/font-variations';
+} from '../../core/text/font-variations';
+import { parseVariations, withinAxes } from '../../core/text/font-variations';
 import type { OutlineFont, OutlineGlyph } from './outline';
 
 /*

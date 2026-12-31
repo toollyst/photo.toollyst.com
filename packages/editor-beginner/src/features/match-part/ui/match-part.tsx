@@ -13,14 +13,14 @@ import { Button } from '@photo/ui/components/button';
 import { ScanIcon } from 'lucide-react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { finishedStep } from '../../../shared/lib/small-picture';
-import { useSmallPicture } from '../../../shared/lib/use-small-picture';
+import { finishedStep } from '../../../shared/lib/stage/small-picture';
+import { useSmallPicture } from '../../../shared/lib/use/use-small-picture';
 import {
   type LayerValues,
   selectedLayer,
 } from '../../../shared/model/layer-values';
+import { LutTile } from '../../../shared/ui/color/lut-tile';
 import { LayerRow } from '../../../shared/ui/layer-row';
-import { LutTile } from '../../../shared/ui/lut-tile';
 import { PhotoChoices } from '../../../shared/ui/photo-choices';
 
 const VALUES = ['color', 'light', 'keepWhites', 'neutralize'] as const;

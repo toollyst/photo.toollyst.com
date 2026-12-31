@@ -8,7 +8,7 @@ import {
 import { msg, type Photo, type RetouchAt, usePhotoStore } from '@photo/editor';
 import { create } from 'zustand';
 
-import { say } from '../lib/say';
+import { say } from '../../lib/say';
 import { HELD_WORDS } from './aim-words';
 import { isBlankBottom, useBlankBottom } from './counted-picture';
 

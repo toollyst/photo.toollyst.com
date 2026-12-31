@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
 import {
   callTool,
   expect,
@@ -11,6 +9,7 @@ import {
   test,
   ui,
 } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 
 /*
  * The editor's frame, how fast it answers (docs/build/items/S-01.md): what

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { createMemoryWindow, faceAt } from '../testing';
-import { connectAgent } from './connect';
+import { createMemoryWindow, faceAt } from '../../testing';
+import { connectAgent } from '../connect';
 
 const PHOTO = 'beach.jpg';
 const OTHERS = [

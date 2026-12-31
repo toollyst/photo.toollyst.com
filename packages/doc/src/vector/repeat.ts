@@ -1,10 +1,9 @@
 import type { RepeatMode, Size } from '@photo/engine';
-
-import { artworkBox } from './copies';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addLayer } from './layers';
-import { boardOf, groupSteps } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { artworkBox } from '../layers/copies';
+import { addLayer } from '../layers/layers';
+import { boardOf, groupSteps } from '../read';
 
 export const REPEAT_TOOL = 'layer:repeat';
 

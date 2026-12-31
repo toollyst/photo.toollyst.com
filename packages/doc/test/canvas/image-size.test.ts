@@ -18,8 +18,8 @@ import {
   settleOn,
   toggleStep,
   withoutSizing,
-} from '../src';
-import { add, after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered, tools } from '../fixtures';
 
 const PHOTO = { width: 1000, height: 800 };
 

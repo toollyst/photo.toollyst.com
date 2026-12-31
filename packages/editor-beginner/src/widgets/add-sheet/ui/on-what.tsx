@@ -6,7 +6,7 @@ import {
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
 
-import { useUses } from '../../../shared/model/area-work';
+import { useUses } from '../../../shared/model/tools/area-work';
 
 /** What an adjustment of the selection changes there, by its name. */
 function Changes({ photo }: { photo: Photo }) {

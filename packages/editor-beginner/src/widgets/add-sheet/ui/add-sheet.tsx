@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { photoPictures } from '../../../features/add-items';
 import { TilePictures } from '../../../shared/lib/tile-picture';
-import { useBeginner } from '../../../shared/model/beginner';
+import { useBeginner } from '../../../shared/model/stage/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
 import { AddPanel, type ReturnTo } from './add-panel';
 

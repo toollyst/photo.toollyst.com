@@ -9,10 +9,10 @@ import {
   newAreaModify,
   normalizeArea,
   normalizeAreaModify,
-} from '../../src/core/area';
-import { assetRefs, isHeavyLayer, layerReads } from '../../src/layers/refs';
-import { selectColor } from '../../src/render/select-color';
-import { normalizeValue, prop } from '../../src/schema';
+} from '../../../src/core/area/area';
+import { assetRefs, isHeavyLayer, layerReads } from '../../../src/layers/refs';
+import { selectColor } from '../../../src/render/mask/select-color';
+import { normalizeValue, prop } from '../../../src/schema';
 
 /** A width × height picture, each pixel's color from `at(x, y)`. */
 function picture(

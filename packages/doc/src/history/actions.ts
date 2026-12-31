@@ -9,22 +9,27 @@ import {
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import type { Again } from './again';
-import { autoSettingsFlow } from './auto-settings';
-import { type Bake, stepAssets } from './bake';
-import { depthFocusFlow, isUnfocused } from './depth-focus';
-import { ADJUST_TOOL, type DevelopOn } from './develop-values';
+import { settleOn } from '../canvas/reframe';
 import type {
   DocumentLayout,
   PhotoDocument,
   Step,
   StepGroup,
-} from './document';
-import { type Edit, settle } from './edit';
-import { bakeFlow, type Flow, isFlowProblem, type PhotoPorts } from './flows';
-import { levelByLens, type Stood, standByGathered } from './lens-gathered';
-import { setLensProfile } from './lens-profile';
+} from '../document';
+import { type Edit, settle } from '../edit';
+import { bakeFlow, type Flow, isFlowProblem, type PhotoPorts } from '../flows';
+import { mapped } from '../layers/relinked';
+import { isThingStep } from '../layers/thing-step';
+import { ownKeys, sentArea, sentStep } from '../mask/mask-sent';
+import { autoSettingsFlow } from '../photo/auto-settings';
+import { depthFocusFlow, isUnfocused } from '../photo/depth-focus';
+import { ADJUST_TOOL, type DevelopOn } from '../photo/develop-values';
+import {
+  levelByLens,
+  type Stood,
+  standByGathered,
+} from '../photo/lens-gathered';
+import { setLensProfile } from '../photo/lens-profile';
 import {
   canStand,
   lensLevelDocument,
@@ -32,16 +37,19 @@ import {
   levelDocument,
   setPerspective,
   wallsDocument,
-} from './lens-stand';
-import { ownKeys, sentArea, sentStep } from './mask-sent';
-import { ownIndex } from './own';
-import { hasMany, ownStep } from './own-steps';
-import { rawStep } from './raw';
-import { BOARD_TOOL, groupChain, RAW_TOOL, stepZone, zoneSpans } from './read';
-import { settleOn } from './reframe';
-import { mapped } from './relinked';
-import { bothOnAdjust, LIGHT_KEYS, onAdjust, onCamera } from './sync-light';
-import { isThingStep } from './thing-step';
+} from '../photo/lens-stand';
+import { ownIndex } from '../photo/own';
+import { hasMany, ownStep } from '../photo/own-steps';
+import { rawStep } from '../photo/raw';
+import {
+  bothOnAdjust,
+  LIGHT_KEYS,
+  onAdjust,
+  onCamera,
+} from '../photo/sync-light';
+import { BOARD_TOOL, groupChain, RAW_TOOL, stepZone, zoneSpans } from '../read';
+import { type Bake, stepAssets } from '../retouch/bake';
+import type { Again } from './again';
 
 /*
  * Photoshop's Actions: edits a person made, recorded by name and played

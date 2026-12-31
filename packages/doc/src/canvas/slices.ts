@@ -5,9 +5,12 @@ import type {
   PhotoDocument,
   Slice,
   SliceScale,
-} from './document';
-import type { Edit } from './edit';
-import { LEAST_SCREEN_SCALE, MOST_SCREEN_SCALE } from './export-settings';
+} from '../document';
+import type { Edit } from '../edit';
+import {
+  LEAST_SCREEN_SCALE,
+  MOST_SCREEN_SCALE,
+} from '../files/export-settings';
 import { withLayout } from './guides';
 
 /*

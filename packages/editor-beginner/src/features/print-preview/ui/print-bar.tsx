@@ -32,7 +32,7 @@ import {
   selectChanged,
   togglePlate,
   usePrint,
-} from '../../../shared/model/print';
+} from '../../../shared/model/stage/print';
 import {
   BarChip,
   BarSeparator,

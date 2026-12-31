@@ -1,5 +1,5 @@
+import { test } from '../fixtures';
 import { wordsByFinger } from './find-words-finger';
-import { test } from './fixtures';
 
 /* The words of the photo's texts and their styles, on a phone. */
 

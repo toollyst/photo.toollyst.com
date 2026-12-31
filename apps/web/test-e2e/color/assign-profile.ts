@@ -1,7 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { openValues } from './column';
-import { colorsAt, openImage, start } from './engine/agent';
+import { colorsAt, openImage, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -11,9 +9,10 @@ import {
   solidPhoto,
   test,
   wrappedLabels,
-} from './fixtures';
-import { undos } from './mask';
-import { retouched } from './retouch';
+} from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
 
 /*
  * The numbers of a photo's file taken for another space's, for one that

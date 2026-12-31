@@ -1,9 +1,8 @@
 import { RGB_SPACES, withIcc, writeIcc } from '@photo/engine/testing';
-
+import { start } from '../engine/agent';
+import { expect, openWithPicker, settle, test } from '../fixtures';
+import { openValues } from '../screens/column';
 import { drawnColor, FILE, NUMBERS, profileAssigned } from './assign-profile';
-import { openValues } from './column';
-import { start } from './engine/agent';
-import { expect, openWithPicker, settle, test } from './fixtures';
 
 profileAssigned(
   'a photo with no profile is taken for Adobe RGB, in the column, one undo, and back',

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { keepModels, standInLibRaw } from './engine/agent';
+import { keepModels, standInLibRaw } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -7,9 +7,9 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   test,
-} from './fixtures';
+} from '../fixtures';
+import { type Drawn, importDrawn, libraryOf } from '../home/library';
 import { keptFinders, standInFoundModels } from './found-models';
-import { type Drawn, importDrawn, libraryOf } from './library';
 import { dialogOf, grays, keptOf, notice, seenOnHome } from './put-on-photos';
 
 /*

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, notBusy, test } from '../fixtures';
+import { expect, notBusy, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -11,9 +11,9 @@ import {
   photos,
   setValues,
   start,
-} from './agent';
+} from '../agent';
+import { keptOf, keptText, openFromDisk } from '../files/on-disk';
 import { noiseModel, noisyPhoto } from './noise';
-import { keptOf, keptText, openFromDisk } from './on-disk';
 
 /*
  * The noise model looks at the photo as it was taken, whatever is done to

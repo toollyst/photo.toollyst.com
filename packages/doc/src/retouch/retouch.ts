@@ -10,10 +10,10 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { type AreaMask, maskValues } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addLayer } from './layers';
+import { type AreaMask, maskValues } from '../area/area';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addLayer } from '../layers/layers';
 
 /*
  * Retouching as edits: a retouching layer (clone stamp, healing brush,

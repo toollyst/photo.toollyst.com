@@ -14,8 +14,8 @@ import {
   pathStepOf,
   simplifyFlow,
   smoothFlow,
-} from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered, tools } from '../fixtures';
 
 const PATH_TOOL = 'layer:path';
 const FRAME = { width: 1000, height: 500 };

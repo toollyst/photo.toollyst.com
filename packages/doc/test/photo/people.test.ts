@@ -20,7 +20,7 @@ import {
   suggestedPerson,
   unnamedGroups,
   unnameFaces,
-} from '../src';
+} from '../../src';
 
 /** A face's vector: mostly along axis `who`, a little along `tilt`. */
 const face = (who: number, tilt = 0) => {

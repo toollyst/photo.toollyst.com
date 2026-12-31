@@ -15,7 +15,7 @@ import { useId } from 'react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import { openOptions } from '../../../shared/model/column';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';

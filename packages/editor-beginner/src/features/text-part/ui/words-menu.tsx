@@ -21,12 +21,12 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { CaseSensitiveIcon } from 'lucide-react';
 
-import { pickedOf } from '../../../shared/model/letters';
+import { pickedOf } from '../../../shared/model/tools/letters';
 import {
   focusTyping,
   type Typing,
   typingNow,
-} from '../../../shared/model/typing';
+} from '../../../shared/model/tools/typing';
 import { FIND_WORDS, openWords } from '../../../shared/model/words';
 import { Tile } from './tile';
 

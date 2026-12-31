@@ -9,8 +9,8 @@ import {
   removeStep,
   toggleStep,
   updateStepValues,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /** A tool on top by itself (nothing selected, so not joined to the one below). */
 const add = (photo: PhotoDocument, toolId: string) => {

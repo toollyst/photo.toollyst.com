@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, pull, title, undoOn, type XY } from './area-draw';
-import { openAgain } from './area-work';
 import {
   FRUIT,
   fruitPhoto,
@@ -10,9 +7,26 @@ import {
   rubOver,
   rubs,
   takeBrush,
-} from './brushed';
-import { addLayer, call, openImage, start } from './engine/agent';
-import { openFromDisk } from './engine/on-disk';
+} from '../brush/brushed';
+import { addLayer, call, openImage, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { standInDownloads } from '../files/found-downloads';
+import { expect, settle, test, ui } from '../fixtures';
+import { openHistory } from '../layers/history';
+import {
+  addPart,
+  keepHeldMask,
+  keepMask,
+  maskInHand,
+  masksApart,
+  partNames,
+  parts,
+  rested,
+  takeMask,
+} from '../masks/mask';
+import { THINGS } from '../things';
+import { onScreen, pull, title, undoOn, type XY } from './area-draw';
+import { openAgain } from './area-work';
 import {
   areaTool,
   expectTitle,
@@ -24,22 +38,7 @@ import {
   THINGS_SIZE,
   takeFinder,
 } from './find';
-import { expect, settle, test, ui } from './fixtures';
-import { standInDownloads } from './found-downloads';
-import { openHistory } from './history';
-import {
-  addPart,
-  keepHeldMask,
-  keepMask,
-  maskInHand,
-  masksApart,
-  partNames,
-  parts,
-  rested,
-  takeMask,
-} from './mask';
 import { edgeThere, maskOf, selectArea, selectedNow } from './selection';
-import { THINGS } from './things';
 
 /*
  * What the brushes that select go on to (docs/build/items/S-25.md): a

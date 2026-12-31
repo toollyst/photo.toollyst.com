@@ -30,7 +30,7 @@ import { type Ratio, ratioFrom, ratioText } from '../../../shared/lib/ratios';
 import { holdAngle, useFraming } from '../../../shared/model/framing';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { PaperChips, RatioFields } from '../../../shared/ui/ratio-fields';
-import { Ruler } from '../../../shared/ui/ruler';
+import { Ruler } from '../../../shared/ui/stage/ruler';
 import { GUIDES, type Guide, guidePath, leans, wayOf } from '../lib/guides';
 import {
   drawLevel,

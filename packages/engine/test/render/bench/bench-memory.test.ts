@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { meterDevice, textureBytesOf } from '../../src/render/bench-memory';
+import {
+  meterDevice,
+  textureBytesOf,
+} from '../../../src/render/bench/bench-memory';
 
 /*
  * The G5 bench's GPU memory (docs/high-bit-pipeline.md §4): every texture

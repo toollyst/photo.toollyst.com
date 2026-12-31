@@ -9,8 +9,8 @@ import {
   type PhotoDocument,
   partInFront,
   shapeBuilderFlow,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const PATH_TOOL = 'layer:path';
 const FRAME = { width: 1000, height: 500 };

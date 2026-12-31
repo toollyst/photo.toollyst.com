@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MADE_TIPS, madeTip } from '../../src/brush/made-tips';
-import { decodeTip, isTip } from '../../src/core/brush-tip';
+import { decodeTip, isTip } from '../../src/core/brush/brush-tip';
 
 describe('tips made by code', () => {
   it.each(MADE_TIPS)('%s is some paint, all of it on the tip', (name) => {

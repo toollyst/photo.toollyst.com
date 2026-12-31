@@ -13,8 +13,8 @@ import {
   pathStepOf,
   settle,
   smoothPaths,
-} from '../src';
-import { EMPTY, layered } from './fixtures';
+} from '../../src';
+import { EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

@@ -1,6 +1,6 @@
 import { usePhotoStore } from '@photo/editor';
 
-import { endLooks } from './looks';
+import { endLooks } from '../stage/looks';
 
 /*
  * What the grids to pick from (LUTs, profiles) have in common as the tools

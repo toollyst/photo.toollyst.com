@@ -8,7 +8,30 @@ import {
   layerKindOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import type { PhotoDocument } from '../document';
+import { type Edit, toolStep } from '../edit';
+import { insertStep } from '../edits';
+import { type FlowReads, guarded } from '../flow-reads';
+import type { Flow, PhotoPorts, Prepared } from '../flows';
+import { maskStepOf } from '../mask/clip';
+import {
+  foundMaskFor,
+  keptSelection,
+  maskAssets,
+  maskOnLayer,
+  shapeOf,
+} from '../mask/mask-found';
+import {
+  CUTOUT_TOOL,
+  type MaskNow,
+  maskEdit,
+  maskNow,
+  withPart,
+} from '../mask/mask-parts';
+import { WHOLE } from '../mask/mask-pixels';
+import { ownIndex, ownStep } from '../photo/own';
+import { BOARD_TOOL, isStepLocked, stepIndex } from '../read';
+import { isHandStep, NEW_FILL } from '../retouch/retouch';
 import {
   type AreaMask,
   areaAsked,
@@ -19,30 +42,6 @@ import {
 import { areaBox } from './area-box';
 import { widened } from './area-margin';
 import type { UseOn } from './area-uses';
-import { maskStepOf } from './clip';
-import type { PhotoDocument } from './document';
-import { type Edit, toolStep } from './edit';
-import { insertStep } from './edits';
-import { type FlowReads, guarded } from './flow-reads';
-import type { Flow, PhotoPorts, Prepared } from './flows';
-import {
-  foundMaskFor,
-  keptSelection,
-  maskAssets,
-  maskOnLayer,
-  shapeOf,
-} from './mask-found';
-import {
-  CUTOUT_TOOL,
-  type MaskNow,
-  maskEdit,
-  maskNow,
-  withPart,
-} from './mask-parts';
-import { WHOLE } from './mask-pixels';
-import { ownIndex, ownStep } from './own';
-import { BOARD_TOOL, isStepLocked, stepIndex } from './read';
-import { isHandStep, NEW_FILL } from './retouch';
 
 /*
  * What is done with a selection where `areaUses` says: what is there

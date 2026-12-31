@@ -27,7 +27,7 @@ import { useId } from 'react';
 
 import { noBeforeWords } from '../../../shared/lib/no-before-words';
 import { openOptions, showHistory } from '../../../shared/model/column';
-import { momentWords } from '../../../shared/model/moments';
+import { momentWords } from '../../../shared/model/stage/moments';
 import { BrushSize, BrushSlider } from '../../../shared/ui/brush-size';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { MomentItems } from '../../../shared/ui/moment-menu';

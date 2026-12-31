@@ -1,7 +1,19 @@
 import type { Page } from '@playwright/test';
-
-import { steps } from './add-sheet';
-import { hand } from './area-finger';
+import { call } from '../engine/agent';
+import { startWithEveryModel } from '../engine/models/every-model';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  settle,
+  test,
+  ui,
+  wrappedLabels,
+} from '../fixtures';
+import { steps } from '../screens/add-sheet';
+import { closeValues, openValues, pickStep } from '../screens/column';
+import { hand } from '../selection/area-finger';
 import {
   blurred,
   DEPTH_IS_BLUE,
@@ -16,19 +28,6 @@ import {
   photoBox,
   squares,
 } from './blur';
-import { closeValues, openValues, pickStep } from './column';
-import { call } from './engine/agent';
-import { startWithEveryModel } from './engine/every-model';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  openWithPicker,
-  settle,
-  test,
-  ui,
-  wrappedLabels,
-} from './fixtures';
 
 /*
  * A blur under a finger, for the phone's and the tablet's tests

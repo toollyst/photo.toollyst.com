@@ -2,7 +2,7 @@ import { addMeshLines } from '@photo/doc';
 import { usePhotoStore } from '@photo/editor';
 import { type ColorMesh, meshPlaceAt, normalizeColorMesh } from '@photo/engine';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 import { type Graded, gradedNow, setGraded } from './on-photo';
 import { pickedNow, pickPoints } from './picked';
 

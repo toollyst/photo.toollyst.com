@@ -1,4 +1,4 @@
-import { handMoved } from '../render/hand';
+import { handMoved } from '../render/screen/hand';
 import { findBodies } from './bodies';
 import { findFaces } from './faces';
 import { answerModel, connectModels, forgetModel, modelOf } from './files';

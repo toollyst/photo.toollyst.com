@@ -1,4 +1,4 @@
-import type { LivePaintFace, LivePaintGraph } from '../core/live-paint';
+import type { LivePaintFace, LivePaintGraph } from '../core/path/live-paint';
 
 type XY = { x: number; y: number };
 

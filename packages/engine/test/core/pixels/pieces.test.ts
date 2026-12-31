@@ -5,9 +5,9 @@ import {
   artboardsExtent,
   gridPieces,
   piecesOf,
-} from '../../src/core/pieces';
-import { pdfPlacement, pdfSources } from '../../src/render/export/pdf';
-import { normalizeValue, prop } from '../../src/schema';
+} from '../../../src/core/pixels/pieces';
+import { pdfPlacement, pdfSources } from '../../../src/render/export/pdf';
+import { normalizeValue, prop } from '../../../src/schema';
 
 const FRONT = { name: 'Front', x: 0, y: 0, width: 1050, height: 600 };
 const BACK = { name: 'Back', x: 1150, y: 0, width: 1050, height: 600 };

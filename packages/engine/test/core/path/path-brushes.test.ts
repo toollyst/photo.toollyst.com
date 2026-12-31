@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bristleLines } from '../../src/core/bristle';
+import { bristleLines } from '../../../src/core/brush/bristle';
 import {
   artMaps,
   calligraphicStroke,
@@ -8,8 +8,8 @@ import {
   type Nib,
   patternTiles,
   scatterCopies,
-} from '../../src/core/path-brushes';
-import type { PathData, PathXY } from '../../src/core/vector-path';
+} from '../../../src/core/path/path-brushes';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
 
 /** How many times the pieces wind around `point` (nonzero: covered). */
 function winding(pieces: PathData, { x, y }: PathXY): number {

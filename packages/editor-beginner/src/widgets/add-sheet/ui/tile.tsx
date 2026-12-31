@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import { ADD_DRAG_TYPE, type AddItem } from '../../../features/add-items';
 import type { TilePictures } from '../../../shared/lib/tile-picture';
-import { removeShape } from '../../../shared/model/own-shapes';
+import { removeShape } from '../../../shared/model/tools/own-shapes';
 import { TilePicture } from '../../../shared/ui/tile-picture';
 import { KeptLook, KeptMenu } from './kept';
 

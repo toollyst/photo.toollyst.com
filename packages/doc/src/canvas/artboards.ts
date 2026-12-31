@@ -18,16 +18,16 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { reframeComps } from './comps';
 import type {
   DocumentLayout,
   LayerComp,
   PhotoDocument,
   Step,
-} from './document';
-import { type Edit, toolStep } from './edit';
+} from '../document';
+import { type Edit, toolStep } from '../edit';
+import { reframeComps } from '../layers/comps';
+import { isStepOn, zoneSpans } from '../read';
 import { layoutMoved } from './layout-moved';
-import { isStepOn, zoneSpans } from './read';
 import { reframeSelections, reframeSteps } from './reframe';
 
 /** The artboards' step: an export setting holding the pages. */

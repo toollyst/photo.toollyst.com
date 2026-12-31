@@ -5,7 +5,7 @@ import { breath } from '../../render/breath';
 import { keptBriefly } from '../../render/briefly';
 import { reading } from '../../render/cache';
 import { createCanvas } from '../../render/canvas';
-import { scaledSize } from '../../render/copy-sizes';
+import { scaledSize } from '../../render/screen/copy-sizes';
 import type { Desk } from '../define';
 
 /*

@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { openAgain, openKept } from './area-work';
-import { addLayer, colorsAt } from './engine/agent';
-import { THINGS_SIZE } from './find';
-import { expect, test } from './fixtures';
+import { addLayer, colorsAt } from '../engine/agent';
+import { expect, test } from '../fixtures';
+import { openAgain, openKept } from '../selection/area-work';
+import { THINGS_SIZE } from '../selection/find';
+import { edgeThere, selectArea, useSelection } from '../selection/selection';
 import {
   addPart,
   brushShare,
@@ -21,7 +21,6 @@ import {
   way,
 } from './mask';
 import { edgeValue, refineIt, setEdge } from './refined';
-import { edgeThere, selectArea, useSelection } from './selection';
 
 /*
  * The edge of a layer's mask refined (docs/build/items/S-24.md): as that of

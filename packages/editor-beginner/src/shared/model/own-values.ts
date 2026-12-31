@@ -12,7 +12,7 @@ import { usePhotoStore } from '@photo/editor';
 import { defaultValues, sameData } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { triedHeld } from './held';
+import { triedHeld } from './tools/held';
 
 /** Values where a new layer of a kind starts here, those its own defaults aren't. */
 export type Starts = Readonly<Record<string, unknown>>;

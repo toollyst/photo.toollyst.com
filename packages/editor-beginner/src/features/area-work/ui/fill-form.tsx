@@ -4,8 +4,8 @@ import { type Photo, translate, useT } from '@photo/editor';
 
 import { featureForm } from '../../../shared/lib/feature-forms';
 import { fillWays } from '../../../shared/lib/fill-ways';
-import { sayDone } from '../../../shared/model/area-work';
-import { keepFill, lastFill } from '../../../shared/model/last-fill';
+import { sayDone } from '../../../shared/model/tools/area-work';
+import { keepFill, lastFill } from '../../../shared/model/tools/last-fill';
 import { BarChip } from '../../../shared/ui/glass';
 
 /** The way picked, and what each has been set to since Fill opened. */

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubPaper, test } from '../fixtures';
+import { expect, stubPaper, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -11,7 +11,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Illustrator's freehand tools as an agent draws with them: the Pencil,

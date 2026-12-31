@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-
+import { addLayer, call } from '../engine/agent';
+import { standInDownloads } from '../files/found-downloads';
+import { expect, test, ui } from '../fixtures';
 import { blank, onScreen, pull } from './area-draw';
-import { addLayer, call } from './engine/agent';
 import {
   expectTitle,
   finder,
@@ -10,8 +11,6 @@ import {
   THINGS_SIZE,
   takeFinder,
 } from './find';
-import { expect, test, ui } from './fixtures';
-import { standInDownloads } from './found-downloads';
 import {
   edgeOf,
   edgeThere,

@@ -69,7 +69,7 @@ const hex = (h: string) =>
 const mix = (a: number[], b: number[], t: number) =>
   a.map((v, i) => v + (b[i] - v) * t);
 
-/** The bench's photo (`render/bench-pictures.ts`): a sky, a sun, bars and grain. */
+/** The bench's photo (`render/bench/bench-pictures.ts`): a sky, a sun, bars and grain. */
 function benchPhoto(width: number, height: number): Bytes {
   const stops: [number, number[]][] = [
     [0, hex('#1d3b6e')],
@@ -161,7 +161,7 @@ function cases(): Case[] {
   const punched = (name: string, truth: Bytes, hole: Uint8Array) =>
     out.push({ name, picture: truth, truth, hole });
 
-  // The bench's photo and its holes (`render/bench-models.ts`'s HOLE and
+  // The bench's photo and its holes (`render/bench/bench-models.ts`'s HOLE and
   // its third case), and a larger one.
   const photo = benchPhoto(160, 120);
   punched(

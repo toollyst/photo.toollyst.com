@@ -12,7 +12,7 @@ import { ListFilterIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { BarChip } from '../../../shared/ui/glass';
-import { MarkPicker } from '../../../shared/ui/layer-marks';
+import { MarkPicker } from '../../../shared/ui/stage/layer-marks';
 import {
   asksFor,
   type FoundKind,

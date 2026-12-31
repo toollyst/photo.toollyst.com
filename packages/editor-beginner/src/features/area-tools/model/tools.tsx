@@ -24,7 +24,10 @@ import {
   VenetianMaskIcon,
   WandIcon,
 } from 'lucide-react';
-import { REFINE_TOOL, TRANSFORM_TOOL } from '../../../shared/model/edge-look';
+import {
+  REFINE_TOOL,
+  TRANSFORM_TOOL,
+} from '../../../shared/model/tools/edge-look';
 import {
   AreaOptions,
   AreaRow,

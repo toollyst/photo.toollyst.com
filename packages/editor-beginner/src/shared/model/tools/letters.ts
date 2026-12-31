@@ -20,7 +20,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { lettersAt, typedOver } from '../lib/typed-units';
+import { lettersAt, typedOver } from '../../lib/typed-units';
 import {
   lettersHere,
   likeNext,

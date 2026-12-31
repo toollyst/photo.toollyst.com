@@ -19,15 +19,18 @@ import {
 } from '@photo/editor';
 import { type Placement, pathHolds, type Size } from '@photo/engine';
 import { useState } from 'react';
-
-import { crossCursor } from '../../../shared/lib/cross-cursor';
-import { dragOnStage, type XY } from '../../../shared/lib/drag-on-stage';
 import { pathD } from '../../../shared/lib/path-svg';
-import { pressAt } from '../../../shared/lib/reach';
-import { useFrame } from '../../../shared/lib/use-frame';
-import { useTextBox } from '../../../shared/model/text-room';
-import { DrawnLine, LitPart, OnPicture } from '../../../shared/ui/drawn-line';
-import { PhotoSurface } from '../../../shared/ui/photo-surface';
+import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
+import { dragOnStage, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { pressAt } from '../../../shared/lib/stage/reach';
+import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useTextBox } from '../../../shared/model/tools/text-room';
+import {
+  DrawnLine,
+  LitPart,
+  OnPicture,
+} from '../../../shared/ui/stage/drawn-line';
+import { PhotoSurface } from '../../../shared/ui/stage/photo-surface';
 import { Says } from '../../../shared/ui/ways';
 
 const PLUS = 'M20 21h7M23.5 17.5v7';

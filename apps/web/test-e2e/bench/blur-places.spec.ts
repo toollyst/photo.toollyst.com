@@ -1,9 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { largeScene } from '../add-sheet';
-import { blurred, grip, middle } from '../blur';
-import { startWithEveryModel } from '../engine/every-model';
+import { startWithEveryModel } from '../engine/models/every-model';
 import { openWithPicker, test, ui } from '../fixtures';
+import { blurred, grip, middle } from '../photo/blur';
+import { largeScene } from '../screens/add-sheet';
 import { followed, idle } from './followed';
 
 /*

@@ -1,16 +1,21 @@
-import { stableStringify } from '../core/hash';
-import type { Size } from '../core/types';
-import type { EdgeSettings, EdgeWork } from '../selection/edging/edged';
-import type { NoiseTable } from '../selection/edging/noise';
+import { stableStringify } from '../../core/hash';
+import type { Size } from '../../core/types';
+import type { EdgeSettings, EdgeWork } from '../../selection/edging/edged';
+import type { NoiseTable } from '../../selection/edging/noise';
 import {
   copied,
   type LaidBefore,
   PAINTED,
   type PaintedTile,
-} from '../selection/edging/strokes';
-import { type Asker, SELECTED, selecting } from './answering';
-import { taken } from './breath';
-import { hex, letGoOfPicture, pixelsHash, planesKept } from './model-pictures';
+} from '../../selection/edging/strokes';
+import { taken } from '../breath';
+import { type Asker, SELECTED, selecting } from '../models/answering';
+import {
+  hex,
+  letGoOfPicture,
+  pixelsHash,
+  planesKept,
+} from '../models/model-pictures';
 
 /*
  * Worker only. What strokes on an edge found, kept with the photo as what a

@@ -5,7 +5,7 @@ import {
   lightKey,
   nextExposure,
   STOPS_PER_EXPOSURE,
-} from '../../src/core/exposure';
+} from '../../../src/core/color/exposure';
 
 const gray = (value: number, alpha = 255, count = 4) =>
   Uint8ClampedArray.from(

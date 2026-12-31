@@ -20,9 +20,9 @@ import {
   takenSliders,
   turnOf,
   wallsDocument,
-} from '../src';
-import { EMPTY, tools } from './fixtures';
-import { onScreen, PROFILE, SIZE, set, sizeOf } from './on-screen';
+} from '../../src';
+import { onScreen, PROFILE, SIZE, set, sizeOf } from '../canvas/on-screen';
+import { EMPTY, tools } from '../fixtures';
 
 type XY = { x: number; y: number };
 

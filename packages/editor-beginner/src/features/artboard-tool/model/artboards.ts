@@ -33,7 +33,7 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 const NONE: readonly number[] = [];
 

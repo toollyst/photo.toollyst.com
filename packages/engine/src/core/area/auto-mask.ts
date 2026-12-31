@@ -1,5 +1,5 @@
-import { labOf } from './color-space';
-import type { Pixels } from './palette';
+import { labOf } from '../color/color-space';
+import type { Pixels } from '../color/palette';
 
 /*
  * Lightroom's Auto Mask, Photoshop's Background Eraser and Color

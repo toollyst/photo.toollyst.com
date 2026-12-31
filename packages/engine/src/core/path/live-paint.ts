@@ -1,4 +1,4 @@
-import { followsSwatch } from './paint-geometry';
+import { followsSwatch } from '../paint/paint-geometry';
 import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';
 
 /*

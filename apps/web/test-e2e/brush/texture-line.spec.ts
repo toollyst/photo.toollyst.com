@@ -1,12 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { onScreen, type XY } from './area-draw';
-import { apart, doWork, keepPicture } from './area-work';
-import { pickStep } from './column';
-import { openThings } from './find';
-import { expect, pixelPng, test, ui } from './fixtures';
-import { drawn, type Rgb, retouched } from './retouch';
-import { edgeThere, selectArea } from './selection';
+import { expect, pixelPng, test, ui } from '../fixtures';
+import { drawn, type Rgb, retouched } from '../retouch/retouch';
+import { pickStep } from '../screens/column';
+import { onScreen, type XY } from '../selection/area-draw';
+import { apart, doWork, keepPicture } from '../selection/area-work';
+import { openThings } from '../selection/find';
+import { edgeThere, selectArea } from '../selection/selection';
 
 /*
  * How much of the photo's own texture goes over what the model draws, by

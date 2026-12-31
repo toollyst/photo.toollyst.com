@@ -2,13 +2,13 @@ import {
   inkProfileOf,
   inkViewProgram,
   separationProgram,
-} from '../../color/separation';
-import type { ColorSettings } from '../../color/settings';
-import { WGSL_COLOR_PROGRAM } from './color-program';
-import { mattedPicture } from './copies';
-import { type PixelPass, runPixelPass } from './pass';
-import { closePicture, type Picture } from './picture';
-import { ditheredLevelsOf } from './readout';
+} from '../../../color/separation';
+import type { ColorSettings } from '../../../color/settings';
+import { WGSL_COLOR_PROGRAM } from '../color-program';
+import { mattedPicture } from '../copies';
+import { type PixelPass, runPixelPass } from '../pass';
+import { closePicture, type Picture } from '../picture';
+import { ditheredLevelsOf } from '../readout';
 
 /*
  * Worker only. The press's ink on the GPU engine, in floats: the

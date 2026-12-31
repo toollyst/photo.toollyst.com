@@ -46,7 +46,7 @@ import type { FeatureScreen } from '../../../shared/lib/feature-forms';
 import {
   type Shown,
   useVersionPicture,
-} from '../../../shared/lib/use-version-picture';
+} from '../../../shared/lib/use/use-version-picture';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { NameField } from '../../../shared/ui/name-field';
 import { ValueLine } from '../../../shared/ui/px-slider';

@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { type FindTool, openThings, readThere, takeFinder } from './find';
 import {
   expect,
   expectNoCutText,
@@ -9,7 +7,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { type FindTool, openThings, readThere, takeFinder } from './find';
 
 /*
  * The options of the tools that find (docs/build/items/S-21.md) fit where

@@ -1,4 +1,4 @@
-import { LINEAR_OF_BYTE, oklabOf } from '../core/color-space';
+import { LINEAR_OF_BYTE, oklabOf } from '../core/color/color-space';
 import { tracePalette } from './palette';
 
 /*

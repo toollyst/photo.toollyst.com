@@ -1,9 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { onPhoto, openGroup, openValues } from './column';
-import type { Point } from './engine/agent';
-import { valuesOf } from './engine/develop';
-import { expect, openWithPicker, settle, type TestFile, ui } from './fixtures';
+import type { Point } from '../engine/agent';
+import { valuesOf } from '../engine/develop';
+import { expect, openWithPicker, settle, type TestFile, ui } from '../fixtures';
+import { onPhoto, openGroup, openValues } from '../screens/column';
 
 /*
  * The develop panel (docs/build/items/S-10.md) for its tests in any window:

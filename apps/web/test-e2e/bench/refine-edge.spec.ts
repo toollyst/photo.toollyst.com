@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
-import { areaStage, blank, onScreen, type XY } from '../area-draw';
 import { call } from '../engine/agent';
 import { expect, test, ui } from '../fixtures';
 import {
@@ -11,14 +10,15 @@ import {
   refineIt,
   selectDisc,
   viewOf,
-} from '../refined';
+} from '../masks/refined';
+import { areaStage, blank, onScreen, type XY } from '../selection/area-draw';
 import {
   useSelection as changeSelection,
   edgeOf,
   edgeThere,
   maskOf,
   selectArea,
-} from '../selection';
+} from '../selection/selection';
 import { share, tellMoves as tell, traced } from './traced';
 
 /*

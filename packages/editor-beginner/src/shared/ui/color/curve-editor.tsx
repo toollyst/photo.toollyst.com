@@ -35,10 +35,11 @@ import { IconButton, NumberInput } from '@photo/ui-fields';
 import { CrosshairIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import { type Channel, movedBy } from '../lib/histogram';
-import { splitEnds, splitWithin } from '../lib/splits';
-import { useSeen } from '../lib/use-seen';
-import { useLevels } from '../model/counting';
+import { type Channel, movedBy } from '../../lib/histogram';
+import { splitEnds, splitWithin } from '../../lib/splits';
+import { useSeen } from '../../lib/use/use-seen';
+import type { LayerValues } from '../../model/layer-values';
+import { useLevels } from '../../model/stage/counting';
 import {
   CURVE_LAYER,
   CURVE_PICK,
@@ -48,9 +49,8 @@ import {
   showCurve,
   splitsOf,
   useCurveView,
-} from '../model/curve-view';
-import type { LayerValues } from '../model/layer-values';
-import { type Handle, HandleNumbers, HandleTrack } from './handle-track';
+} from '../../model/stage/curve-view';
+import { type Handle, HandleNumbers, HandleTrack } from '../stage/handle-track';
 import { ColorHistogram } from './histogram';
 
 const VIEWS: readonly CurveView[] = [...CURVE_CHANNELS, 'ranges'];

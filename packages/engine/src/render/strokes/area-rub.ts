@@ -1,10 +1,10 @@
-import type { Size } from '../core/types';
-import { SeenPicture } from '../selection/spread/ground';
-import { type Laid, laidOf, layOn } from '../selection/spread/lay';
-import { Spread } from '../selection/spread/spread';
-import type { SpreadStroke } from '../selection/spread/strokes';
-import { breather } from './breath';
-import { holdElsewhere } from './memory-budget';
+import type { Size } from '../../core/types';
+import { SeenPicture } from '../../selection/spread/ground';
+import { type Laid, laidOf, layOn } from '../../selection/spread/lay';
+import { Spread } from '../../selection/spread/spread';
+import type { SpreadStroke } from '../../selection/spread/strokes';
+import { breather } from '../breath';
+import { holdElsewhere } from '../memory-budget';
 import { strokeKeys } from './stroke-cache';
 
 /*

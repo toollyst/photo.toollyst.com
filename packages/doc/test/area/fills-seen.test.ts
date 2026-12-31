@@ -11,8 +11,8 @@ import {
   settle,
   takeBackErased,
   withStrokeMargin,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* Which holes an edit left to be filled, and what was erased as it was before (docs/build/items/S-30.md). */
 

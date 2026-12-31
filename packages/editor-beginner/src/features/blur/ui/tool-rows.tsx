@@ -11,11 +11,11 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 
-import { placedBlur } from '../../../shared/model/blur';
+import { placedBlur } from '../../../shared/model/stage/blur';
 import {
   toggleDepthView,
   useDepthView,
-} from '../../../shared/model/depth-view';
+} from '../../../shared/model/stage/depth-view';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { pickFocus } from '../model/focus';
 import { useBlurTools } from '../model/options';

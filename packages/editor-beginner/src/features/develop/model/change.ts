@@ -9,9 +9,8 @@ import {
 } from '@photo/doc';
 import { usePhotoStore } from '@photo/editor';
 import { sameData } from '@photo/engine';
-
-import { triedHeld } from '../../../shared/model/held';
 import { setOwn } from '../../../shared/model/own-values';
+import { triedHeld } from '../../../shared/model/tools/held';
 import { type DevelopRow, startOf, startsOf, startValues } from '../lib/groups';
 import { takenLens } from '../lib/seen-lens';
 

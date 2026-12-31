@@ -1,5 +1,5 @@
+import { test } from '../fixtures';
 import { buildByFinger } from './build-shapes-finger';
-import { test } from './fixtures';
 
 /* Shapes built on a phone. */
 

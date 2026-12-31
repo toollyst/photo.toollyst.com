@@ -1,8 +1,8 @@
+import { addLayer, call, decode, exported, start } from '../engine/agent';
+import { openFromDisk } from '../engine/files/on-disk';
+import { idle, reopened } from '../engine/models/kept';
+import { expect, pixelPng, settle, test, ui } from '../fixtures';
 import { shownOnCrop } from './crop';
-import { addLayer, call, decode, exported, start } from './engine/agent';
-import { idle, reopened } from './engine/kept';
-import { openFromDisk } from './engine/on-disk';
-import { expect, pixelPng, settle, test, ui } from './fixtures';
 
 /*
  * A cropped, straightened photo opened again the next day

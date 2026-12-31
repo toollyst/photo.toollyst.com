@@ -4,8 +4,8 @@ import { useScreenRatio } from '@photo/editor';
 import type { Cover, Size } from '@photo/engine';
 import { useLayoutEffect, useRef } from 'react';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
-import { useBox } from '../../../shared/lib/use-box';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useBox } from '../../../shared/lib/use/use-box';
 
 /** No line is drawn finer than on so many pixels. */
 const MOST = 4096;

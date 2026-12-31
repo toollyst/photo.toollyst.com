@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { newAreaShape, normalizeAreaShape } from '../../src/core/area';
+import { newAreaShape, normalizeAreaShape } from '../../src/core/area/area';
 import type { Rect } from '../../src/core/types';
-import { colorAt, colorMask, selectColor } from '../../src/render/select-color';
+import {
+  colorAt,
+  colorMask,
+  selectColor,
+} from '../../src/render/mask/select-color';
 import { answerOf, objectAnswers } from '../../src/selection/objects';
 import { personIn } from '../../src/selection/people';
 

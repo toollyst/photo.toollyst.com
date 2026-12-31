@@ -8,36 +8,21 @@ import {
   layerSpecs,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedOf } from './align';
-import { takesAppearance } from './appearance';
-import { maskedStepOf, maskIdOf } from './area-out';
-import { artboardsOf } from './artboards';
-import { BITMAP_TOOL, canBake } from './bake';
-import { clippedBy, maskStepOf } from './clip';
-import { isDepthBlur } from './depth-focus';
-import { isBendable } from './distort';
+import { maskedStepOf, maskIdOf } from './area/area-out';
+import { takesMatting } from './area/matting';
+import { artboardsOf } from './canvas/artboards';
 import type { PhotoDocument } from './document';
 import { photoFields } from './edit';
-import { canFrame, frameOf } from './frames';
-import { usesGlobalLight } from './global-light';
-import { takesGraphicStyle } from './graphic-style';
-import { INSTANCE_TOOL } from './instance';
-import {
-  hasLiveOutline,
-  isBanded,
-  isBrushed,
-  makeWithTopObject,
-  takesEffects,
-  takesEnvelope,
-  takesPins,
-} from './live-effects';
-import { isLivePaintStep } from './live-paint';
-import { takesMatting } from './matting';
-import { onlyBelow } from './only-below';
-import { isStrokedStep } from './path-ops';
-import { pathStepOf } from './path-points';
-import { isCombinable, isShapeStep, outlineOf } from './paths';
+import { placedOf } from './layers/align';
+import { canFrame, frameOf } from './layers/frames';
+import { usesGlobalLight } from './layers/global-light';
+import { takesGraphicStyle } from './layers/graphic-style';
+import { INSTANCE_TOOL } from './layers/instance';
+import { SYMBOLS_TOOL } from './layers/symbols';
+import { clippedBy, maskStepOf } from './mask/clip';
+import { onlyBelow } from './mask/only-below';
+import { isDepthBlur } from './photo/depth-focus';
+import { isBendable } from './photo/distort';
 import {
   BOARD_TOOL,
   boardOf,
@@ -46,11 +31,25 @@ import {
   selectedThing,
   TEXT_TOOL,
 } from './read';
-import { colorsUsed } from './recolor';
-import { repeatOn } from './repeat';
-import { SYMBOLS_TOOL } from './symbols';
-import { textBoxes } from './text-flow';
-import { textStepProps } from './text-path';
+import { BITMAP_TOOL, canBake } from './retouch/bake';
+import { textBoxes } from './text/text-flow';
+import { textStepProps } from './text/text-path';
+import { takesAppearance } from './vector/appearance';
+import {
+  hasLiveOutline,
+  isBanded,
+  isBrushed,
+  makeWithTopObject,
+  takesEffects,
+  takesEnvelope,
+  takesPins,
+} from './vector/live-effects';
+import { isLivePaintStep } from './vector/live-paint';
+import { isStrokedStep } from './vector/path-ops';
+import { pathStepOf } from './vector/path-points';
+import { isCombinable, isShapeStep, outlineOf } from './vector/paths';
+import { colorsUsed } from './vector/recolor';
+import { repeatOn } from './vector/repeat';
 
 /*
  * The features, each attached to what it works on (docs/features-by-

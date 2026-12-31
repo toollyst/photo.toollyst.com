@@ -1,8 +1,13 @@
 import { boxToImage, type Placement } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { liquifyPaths, type PhotoDocument, pathStepOf, settle } from '../src';
-import { EMPTY, layered, tools } from './fixtures';
+import {
+  liquifyPaths,
+  type PhotoDocument,
+  pathStepOf,
+  settle,
+} from '../../src';
+import { EMPTY, layered, tools } from '../fixtures';
 
 const FRAME = { width: 1000, height: 1000 };
 

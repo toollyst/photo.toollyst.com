@@ -16,10 +16,9 @@ import {
 } from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
 import { useEffect } from 'react';
-
-import { isOnArea } from '../../../shared/model/area-work';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { copyHere, cutHere, pasteHere } from '../../../shared/model/copying';
+import { isOnArea } from '../../../shared/model/tools/area-work';
 
 /** Letters of the page selected by hand (a help's, a list's): the browser's to copy. */
 const lettersSelected = () => !!window.getSelection()?.toString();

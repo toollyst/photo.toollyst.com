@@ -1,6 +1,6 @@
-import { largeScene } from '../add-sheet';
 import { addLayer, call, setValues } from '../engine/agent';
 import { openWithPicker, settle, stubPaper, test, ui } from '../fixtures';
+import { largeScene } from '../screens/add-sheet';
 
 /*
  * One layer drawn many times over on 24 MP (docs/build/items/S-56.md): how

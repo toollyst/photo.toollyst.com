@@ -35,10 +35,9 @@ import {
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
-
-import { isBlankBottom } from './counted-picture';
 import { type LayerValues, ownLayer, selectedLayer } from './layer-values';
-import { type Look, type LookedAt, pressLook } from './looks';
+import { isBlankBottom } from './stage/counted-picture';
+import { type Look, type LookedAt, pressLook } from './stage/looks';
 
 /*
  * Picking a LUT for one place: the photo's own LUT, a LUT layer laid over

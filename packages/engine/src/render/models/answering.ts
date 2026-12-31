@@ -1,5 +1,5 @@
-import { stableStringify } from '../core/hash';
-import type { Size } from '../core/types';
+import { stableStringify } from '../../core/hash';
+import type { Size } from '../../core/types';
 import {
   type AnswerLook,
   type KnownAnswers,

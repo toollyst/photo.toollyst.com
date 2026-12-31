@@ -1,4 +1,4 @@
-import type { PathData } from '../core/vector-path';
+import type { PathData } from '../core/path/vector-path';
 import { areaOf, contours } from './contour';
 import { fitLoop } from './fit';
 import { TRACE_SIDE } from './settings';

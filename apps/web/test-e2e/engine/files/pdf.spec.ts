@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, type TestFile, test } from '../fixtures';
+import { callTool, expect, type TestFile, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -18,7 +18,7 @@ import {
   refused,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * PDF files open as drawings, as Illustrator opens them: a photo per page,

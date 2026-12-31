@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
-import { addLayer, box, call, decode, near, newCanvas, start } from './agent';
+import { callTool, expect, test } from '../../fixtures';
+import { addLayer, box, call, decode, near, newCanvas, start } from '../agent';
 
 /*
  * Photoshop's Channels panel as an agent looks at it (render_photo's

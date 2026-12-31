@@ -17,8 +17,6 @@ import { history } from './history';
 import { site } from './site';
 import { tools } from './tools';
 
-export type { Messages } from './messages';
-
 /** The sets by where their texts are said. */
 export const koSets = {
   'editor-shell': editorShell,

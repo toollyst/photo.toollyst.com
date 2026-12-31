@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { strokeBands } from '../../src/core/stroke-gradient';
-import type { PathData, PathXY } from '../../src/core/vector-path';
+import { strokeBands } from '../../../src/core/paint/stroke-gradient';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
 
 const area = (points: readonly PathXY[]) =>
   Math.abs(

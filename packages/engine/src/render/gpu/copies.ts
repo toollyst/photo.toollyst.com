@@ -1,6 +1,10 @@
-import { rgbOfHex } from '../../core/color-space';
+import { rgbOfHex } from '../../core/color/color-space';
 import type { Rect, Size } from '../../core/types';
-import { previewScaleOf, scaledSize, thumbnailSizeOf } from '../copy-sizes';
+import {
+  previewScaleOf,
+  scaledSize,
+  thumbnailSizeOf,
+} from '../screen/copy-sizes';
 import { blendPictures } from './blend';
 import { emptyPicture } from './empty';
 import { closePicture, type Picture } from './picture';

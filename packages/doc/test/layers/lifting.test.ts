@@ -12,9 +12,9 @@ import {
   retouchOn,
   shapePatch,
   takesFringe,
-} from '../src';
-import { landsOn, marksOf } from '../src/retouch-marks';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { landsOn, marksOf } from '../../src/retouch/retouch-marks';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * What is selected lifted off the photo and put down elsewhere

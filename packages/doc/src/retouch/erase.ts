@@ -11,9 +11,7 @@ import {
   textureLooks,
 } from '@photo/engine';
 
-import type { EraseBy, FillBy } from './area-work';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import type { EraseBy, FillBy } from '../area/area-work';
 import {
   type Hole,
   type HoleMask,
@@ -26,8 +24,11 @@ import {
   stepHoles,
   strokePiece,
   unionBox,
-} from './holes';
-import { isStepOn, stepIndex } from './read';
+} from '../area/holes';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isStepOn, stepIndex } from '../read';
+import { stepLayers } from '../step-layers';
 import { isHandStep, isRetouchStep, NEW_FILL } from './retouch';
 import {
   anyMeet,
@@ -48,7 +49,6 @@ import {
   strokesPlace,
   takesMore,
 } from './retouch-place';
-import { stepLayers } from './step-layers';
 
 /*
  * What is painted over taken away and filled from round it, as edits of

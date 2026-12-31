@@ -13,13 +13,14 @@ import {
   type StepJob,
 } from '@photo/engine';
 
-import { layersDrawn } from './area-drawn';
-import { boardMove } from './board-move';
+import { layersDrawn } from './area/area-drawn';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { sameSteps } from './edit';
-import { asLaid, blendLaid, laidBlends } from './laid-blend';
-import { canGrayOut } from './own-steps';
-import { photoSideRank } from './photo-side';
+import { boardMove } from './layers/board-move';
+import { asLaid, blendLaid, laidBlends } from './layers/laid-blend';
+import { overriddenSteps } from './layers/symbol-overrides';
+import { canGrayOut } from './photo/own-steps';
+import { photoSideRank } from './photo/photo-side';
 import {
   BOARD_TOOL,
   boardPath,
@@ -29,8 +30,7 @@ import {
   parentOf,
 } from './read';
 import { stepLayers } from './step-layers';
-import { overriddenSteps } from './symbol-overrides';
-import { withWraps } from './text-wrap';
+import { withWraps } from './text/text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {

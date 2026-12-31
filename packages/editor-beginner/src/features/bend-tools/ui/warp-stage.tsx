@@ -22,18 +22,18 @@ import {
   useRef,
 } from 'react';
 
-import { pictureUnder, type XY } from '../../../shared/lib/drag-on-stage';
-import { useStageFocus } from '../../../shared/lib/stage-places';
-import { useFinger } from '../../../shared/lib/use-finger';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { pictureUnder, type XY } from '../../../shared/lib/stage/drag-on-stage';
+import { useStageFocus } from '../../../shared/lib/stage/stage-places';
+import { useFinger } from '../../../shared/lib/use/use-finger';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   type Bent,
   bendable,
   bentOf,
   onPhoto,
-} from '../../../shared/model/bent-box';
-import { OnPicture } from '../../../shared/ui/drawn-line';
+} from '../../../shared/model/tools/bent-box';
 import { ARROWS } from '../../../shared/ui/key-cross';
+import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { inBox, putWarp, useWarpGrid } from '../model/bend';
 
 /** The picture selected, under its warp's mesh. */

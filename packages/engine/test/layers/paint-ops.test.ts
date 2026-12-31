@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IDENTITY_AFFINE } from '../../src/core/affine';
+import { IDENTITY_AFFINE } from '../../src/core/place/affine';
 import { drawMarks } from '../../src/layers/paint-ops';
 import type { VectorMark, VectorTracer } from '../../src/layers/vector';
 import type { CoverCanvas, DrawSink } from '../../src/render/drawing';

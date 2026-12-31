@@ -1,5 +1,6 @@
 import type { AreaShape } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { PhotoPorts } from '../flows';
 import { areaJob } from './area';
 import {
   areasOf,
@@ -9,8 +10,6 @@ import {
   type Piece,
   piecesOf,
 } from './area-kept';
-import type { PhotoDocument } from './document';
-import type { PhotoPorts } from './flows';
 
 /*
  * The pictures of what is selected (`area-kept.ts`) drawn: those that aren't

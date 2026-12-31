@@ -1,4 +1,4 @@
-import type { PathXY } from '../vector-path';
+import type { PathXY } from '../path/vector-path';
 import type { Outline } from './outline';
 
 /*

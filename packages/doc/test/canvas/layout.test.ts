@@ -10,8 +10,8 @@ import {
   shownPlacement,
   showsThrough,
   toggleStep,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,

@@ -1,5 +1,5 @@
 import { test } from '../fixtures';
-import { importDrawn, libraryOf } from '../library';
+import { importDrawn, libraryOf } from '../home/library';
 
 /*
  * How fast photos of 24 MP are gone through, looked at closely, and laid

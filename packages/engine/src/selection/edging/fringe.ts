@@ -1,4 +1,4 @@
-import { boxMean, boxRadii } from '../../core/box-blur';
+import { boxMean, boxRadii } from '../../core/pixels/box-blur';
 import type { Size } from '../../core/types';
 import {
   FIRST_REACH,

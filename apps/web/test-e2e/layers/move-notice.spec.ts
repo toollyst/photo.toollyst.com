@@ -1,12 +1,11 @@
 import type { Page } from '@playwright/test';
-
-import { addByTyping } from './add-sheet';
-import { openGroup, openValues } from './column';
-import { undoOnce } from './develop';
-import { addLayer, call, openImage, setValues, start } from './engine/agent';
-import { expect, photo, settle, stubCutoutModel, test, ui } from './fixtures';
-import { chooseDistagon, lensProfile, serveLenses } from './lens';
-import { parts, takeMask } from './mask';
+import { undoOnce } from '../color/develop';
+import { addLayer, call, openImage, setValues, start } from '../engine/agent';
+import { expect, photo, settle, stubCutoutModel, test, ui } from '../fixtures';
+import { parts, takeMask } from '../masks/mask';
+import { chooseDistagon, lensProfile, serveLenses } from '../photo/lens';
+import { addByTyping } from '../screens/add-sheet';
+import { openGroup, openValues } from '../screens/column';
 
 /*
  * What is laid over a photo goes with it; where it can't, the person is

@@ -7,12 +7,12 @@ import {
   rotateAffine,
   scaleAffine,
   translateAffine,
-} from '../core/affine';
+} from '../core/place/affine';
 import {
   applyHomography,
   type Homography,
   invertHomography,
-} from '../core/placement';
+} from '../core/place/placement';
 import type { Size, Stroke } from '../core/types';
 import { boxThrough } from './lifted';
 import { clipBox, type PixelBox } from './pixels';

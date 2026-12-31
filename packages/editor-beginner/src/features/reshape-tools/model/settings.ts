@@ -1,7 +1,7 @@
 import type { LiquifyMode } from '@photo/engine';
 import { create } from 'zustand';
-import { beginBrushAt } from '../../../shared/model/px-brush';
-import { PINS } from '../../../shared/model/three-d';
+import { beginBrushAt } from '../../../shared/model/tools/px-brush';
+import { PINS } from '../../../shared/model/tools/three-d';
 
 /*
  * How liquify's brush moves the picture: each way its own softness and

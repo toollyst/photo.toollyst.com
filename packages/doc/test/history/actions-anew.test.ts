@@ -28,8 +28,8 @@ import {
   setLensProfile,
   setPerspective,
   settleOn,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * An action on a photo unlike the one it was recorded on: what goes along

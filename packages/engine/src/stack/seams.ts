@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/box-blur';
+import { boxBlur } from '../core/pixels/box-blur';
 
 /*
  * Where the shots of a panorama meet: along places where they show the

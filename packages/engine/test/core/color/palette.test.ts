@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { palette } from '../../src/core/palette';
+import { palette } from '../../../src/core/color/palette';
 
 /** A picture `width` wide whose left part (a share) is one color, the rest another. */
 function split(

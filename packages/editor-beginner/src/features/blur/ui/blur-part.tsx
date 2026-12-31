@@ -4,7 +4,7 @@ import { BLUR_TOOL, type Step, showsThrough } from '@photo/doc';
 import type { Photo } from '@photo/editor';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
-import { methodOf } from '../../../shared/model/blur';
+import { methodOf } from '../../../shared/model/stage/blur';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { DepthValues } from './depth-values';
 import { MethodPicker } from './method-picker';

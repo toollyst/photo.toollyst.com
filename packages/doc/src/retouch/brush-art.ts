@@ -1,6 +1,6 @@
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { editStepProps, toggleGroup } from './edits';
+import type { PhotoDocument } from '../document';
+import { chained, type Edit } from '../edit';
+import { editStepProps, toggleGroup } from '../edits';
 
 /** What an outline's brush draws layers as: its artwork, and a pattern's other tiles. */
 export const BRUSH_ART = [

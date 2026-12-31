@@ -12,14 +12,18 @@ import {
   pathfinder,
   simplifyPath,
   smoothPath,
-} from '../../src/core/path-ops';
+} from '../../src/core/path/path-ops';
 import {
   atOnce,
   buildShapes,
   regionsOnLines,
   shapeRegions,
-} from '../../src/core/shape-regions';
-import type { PathData, PathPoint, PathXY } from '../../src/core/vector-path';
+} from '../../src/core/path/shape-regions';
+import type {
+  PathData,
+  PathPoint,
+  PathXY,
+} from '../../src/core/path/vector-path';
 import {
   cubicsOf,
   distanceArea,

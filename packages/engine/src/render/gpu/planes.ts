@@ -1,4 +1,4 @@
-import { toLinear } from '../../core/color-space';
+import { toLinear } from '../../core/color/color-space';
 import type { Planes } from '../../filters/planes';
 import { floatsOf, type Picture, pictureOfFloats } from './picture';
 

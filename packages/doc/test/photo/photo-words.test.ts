@@ -11,7 +11,7 @@ import {
   wordsReadOf,
   wordsToText,
   wordsToTextFlow,
-} from '../src';
+} from '../../src';
 
 const FRAME = { width: 1000, height: 500 };
 const EMPTY: PhotoDocument = {

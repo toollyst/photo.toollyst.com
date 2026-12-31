@@ -23,7 +23,7 @@ import {
   lookPlaces,
   lookRows,
   placeOf,
-} from '../lib/look-rows';
+} from '../../lib/look-rows';
 
 export type LookItem = {
   id: string;

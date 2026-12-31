@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { expect, HELD_RUN, stubCutoutModel, test } from '../fixtures';
-import { libraryOf } from '../library';
+import { expect, HELD_RUN, stubCutoutModel, test } from '../../fixtures';
+import { libraryOf } from '../../home/library';
 import {
   addLayer,
   box,
@@ -10,8 +10,8 @@ import {
   launchFile,
   standInLaunchQueue,
   start,
-} from './agent';
-import { scene } from './every-model';
+} from '../agent';
+import { scene } from '../models/every-model';
 import {
   answersSaved,
   drawn,
@@ -20,7 +20,7 @@ import {
   isSaved,
   reopened,
   savedProject,
-} from './kept';
+} from '../models/kept';
 import { keptText, openFromDisk } from './on-disk';
 
 /*

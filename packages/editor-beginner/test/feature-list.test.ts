@@ -14,12 +14,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { registerFeatureForms } from '../src/shared/lib/feature-forms';
 import { featureGroups } from '../src/shared/model/feature-list';
 import { isOn } from '../src/shared/model/feature-state';
-import { lookAt } from '../src/shared/model/looking';
+import { lookAt } from '../src/shared/model/stage/looking';
 import {
   closeView,
   openedView,
   openView,
-} from '../src/shared/model/opened-view';
+} from '../src/shared/model/stage/opened-view';
 
 const ids = (groups: ReturnType<typeof featureGroups>) =>
   groups.flatMap(({ features }) => features.map(({ id }) => id));

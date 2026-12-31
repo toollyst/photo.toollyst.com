@@ -22,10 +22,9 @@ import {
   toggleTool,
   usePhotoStore,
 } from '@photo/editor';
-
-import { useBeginner } from '../model/beginner';
 import { showColumnForLayer } from '../model/column';
-import { giveHandBack, pressHand } from './lent-hand';
+import { useBeginner } from '../model/stage/beginner';
+import { giveHandBack, pressHand } from './stage/lent-hand';
 
 /** The layers the photo's own values and tools work with: they belong to the photo. */
 export const PHOTO_LAYERS = {

@@ -25,17 +25,19 @@ import {
   areaMaskFor,
   areaReads,
   simpleAreaMask,
-} from './area';
-import { areaBox } from './area-box';
-import { drawnArea, drawnAs, isDrawn } from './area-drawn';
-import { covers, extended } from './area-kept';
+} from '../area/area';
+import { areaBox } from '../area/area-box';
+import { drawnArea, drawnAs, isDrawn } from '../area/area-drawn';
+import { covers, extended } from '../area/area-kept';
+import { askedShape } from '../area/found-shape';
+import { foundIn } from '../area/pick';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts, Prepared } from '../flows';
+import { isPicture, isThing, takesFringe } from '../layers/draws';
+import { stepLayers } from '../step-layers';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
-import { isPicture, isThing, takesFringe } from './draws';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts, Prepared } from './flows';
-import { askedShape } from './found-shape';
 import { changeMask, type MaskStart, maskHost, selectMask } from './mask-host';
 import {
   contentOf,
@@ -54,8 +56,6 @@ import {
   withRefined,
   withRow,
 } from './mask-parts';
-import { foundIn } from './pick';
-import { stepLayers } from './step-layers';
 
 /*
  * What is found in the picture for a mask is found once and kept as pixels,

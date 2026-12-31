@@ -1,6 +1,5 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-import { openAdd, toolIds } from './add-sheet';
 import {
   addLayer,
   call,
@@ -9,8 +8,8 @@ import {
   newCanvas,
   openImage,
   photoOf,
-} from './engine/agent';
-import { standInSubjectModel } from './engine/subject-model';
+} from '../engine/agent';
+import { standInSubjectModel } from '../engine/models/subject-model';
 import {
   bringUpscaleModel,
   expect,
@@ -28,7 +27,8 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { openAdd, toolIds } from '../screens/add-sheet';
 import {
   checked,
   modelsAsked,

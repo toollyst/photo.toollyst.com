@@ -51,12 +51,18 @@ import { WrapPart } from '../../../features/text-layout';
 import { omittedOf, ownPartFor } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
 import { toolsIn } from '../../../shared/lib/tool-order';
-import { useLayout } from '../../../shared/lib/use-layout';
+import { useLayout } from '../../../shared/lib/use/use-layout';
 import { useColumn } from '../../../shared/model/column';
-import { useTarget } from '../../../shared/model/looking';
-import { closeView, useOpenedView } from '../../../shared/model/opened-view';
-import { SCOPE_TALL, useScopeLook } from '../../../shared/model/scope-look';
-import { TYPE } from '../../../shared/model/typing';
+import { useTarget } from '../../../shared/model/stage/looking';
+import {
+  closeView,
+  useOpenedView,
+} from '../../../shared/model/stage/opened-view';
+import {
+  SCOPE_TALL,
+  useScopeLook,
+} from '../../../shared/model/stage/scope-look';
+import { TYPE } from '../../../shared/model/tools/typing';
 import { pressedValue } from '../../../shared/model/value-press';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';

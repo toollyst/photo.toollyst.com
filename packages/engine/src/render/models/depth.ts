@@ -1,6 +1,6 @@
-import type { RenderContext } from '../layers/define';
-import { DEPTH_ANYTHING_V2_SMALL } from '../models/catalog';
-import { type DepthMap, normalizeDepth } from '../selection/depth';
+import type { RenderContext } from '../../layers/define';
+import { DEPTH_ANYTHING_V2_SMALL } from '../../models/catalog';
+import { type DepthMap, normalizeDepth } from '../../selection/depth';
 import { type Asker, answered } from './answering';
 import { rememberedOf } from './model-answers';
 import { imagenetPlanes } from './model-input';

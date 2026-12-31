@@ -5,13 +5,18 @@ import {
   type Stroke,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps, removeStep } from './edits';
-import { BOARD_TOOL, boardOf, groupChain, stepIndex } from './read';
-import { editTo, laidAt, markedLayers, withLayer } from './retouch-paint';
-import { placeFor, type RetouchOn, type Seen } from './retouch-place';
-import { stepLayers } from './step-layers';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, removeStep } from '../edits';
+import { BOARD_TOOL, boardOf, groupChain, stepIndex } from '../read';
+import {
+  editTo,
+  laidAt,
+  markedLayers,
+  withLayer,
+} from '../retouch/retouch-paint';
+import { placeFor, type RetouchOn, type Seen } from '../retouch/retouch-place';
+import { stepLayers } from '../step-layers';
 
 /*
  * What moves the photo by places put on it, as edits: a puppet's pins, and

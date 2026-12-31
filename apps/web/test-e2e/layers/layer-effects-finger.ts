@@ -1,13 +1,13 @@
-import { openValues } from './column';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { openValues } from '../screens/column';
 import { openWith } from './layer-list-drags';
-import { expectFingerSized } from './polish';
 
 /** A layer's effects with a finger, in Korean too: put on, dragged on the photo, and nothing cut. `phone`: in the values' sheet. */
 export function effectsWithFinger(phone: boolean) {

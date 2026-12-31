@@ -4,7 +4,7 @@ import {
   channelsAt,
   colorAt,
   gradientStops,
-} from '../../src/core/paint-geometry';
+} from '../../src/core/paint/paint-geometry';
 
 /*
  * The GPU engine reads these tables as floats; the 8-bit engine rounds

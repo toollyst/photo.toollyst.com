@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
+import type { PathData } from '../../src/core/path/vector-path';
 import {
   litColor,
   outlineLoops,
@@ -7,7 +7,6 @@ import {
   threeDFaces,
   threeDScene,
 } from '../../src/core/three-d';
-import type { PathData } from '../../src/core/vector-path';
 
 /** A square 100 across around 0, 0. */
 const SQUARE: PathData = [

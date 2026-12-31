@@ -9,8 +9,8 @@ import {
   type Step,
   syncPartsOf,
   syncSettings,
-} from '../src';
-import { EMPTY } from './fixtures';
+} from '../../src';
+import { EMPTY } from '../fixtures';
 
 /*
  * Local adjustments between photos: each is matched with one of the same

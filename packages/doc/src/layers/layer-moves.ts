@@ -1,12 +1,8 @@
-import { type Unit, unitLevel, unitOf, unitSteps } from './bake';
-import { clippedBy, clipTo, maskStepOf } from './clip';
-import type { PhotoDocument, Step, StepGroup } from './document';
-import { drawsOwn, isThing } from './draws';
-import { chained, type Edit } from './edit';
-import { copiesOf, groupIntoBoard, renamedGroups } from './edits';
-import { nameFor, ofLayers } from './layer-list';
-import { type LayerNode, layerTree, nodePath } from './layer-tree';
-import { type NotOnlyBelow, onlyBelow, setOnlyBelow } from './only-below';
+import type { PhotoDocument, Step, StepGroup } from '../document';
+import { chained, type Edit } from '../edit';
+import { copiesOf, groupIntoBoard, renamedGroups } from '../edits';
+import { clippedBy, clipTo, maskStepOf } from '../mask/clip';
+import { type NotOnlyBelow, onlyBelow, setOnlyBelow } from '../mask/only-below';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -18,7 +14,11 @@ import {
   ownStepOf,
   stepIndex,
   zoneSpans,
-} from './read';
+} from '../read';
+import { type Unit, unitLevel, unitOf, unitSteps } from '../retouch/bake';
+import { drawsOwn, isThing } from './draws';
+import { nameFor, ofLayers } from './layer-list';
+import { type LayerNode, layerTree, nodePath } from './layer-tree';
 
 /*
  * Layers moved as they are dragged in the list: several at once, over or

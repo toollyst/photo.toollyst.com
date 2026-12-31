@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-
-import { blank, type XY } from './area-draw';
-import { addLayer, colorsAt, start } from './engine/agent';
+import { addLayer, colorsAt, start } from '../engine/agent';
+import { blank, type XY } from '../selection/area-draw';
 import { rested } from './mask';
 
 /*

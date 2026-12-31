@@ -5,7 +5,7 @@ import {
   blendIfWeight,
   FULL_RANGE,
   rangeWeight,
-} from '../../src/core/blend-if';
+} from '../../../src/core/color/blend-if';
 
 describe('blend if', () => {
   it('a range lets through between its ends, fading over split halves', () => {

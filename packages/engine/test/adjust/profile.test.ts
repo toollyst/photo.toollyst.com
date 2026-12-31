@@ -12,7 +12,7 @@ import {
   oklabOf,
   toLinear,
   toSrgb,
-} from '../../src/core/color-space';
+} from '../../src/core/color/color-space';
 
 const chromaOf = ([r, g, b]: readonly number[]) => {
   const lab = [0, 0, 0];

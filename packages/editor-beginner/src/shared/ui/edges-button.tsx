@@ -5,7 +5,7 @@ import { Button } from '@photo/ui/components/button';
 import { ScanEyeIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
-import { sameEdges, useEdgesShown } from '../model/edges-view';
+import { sameEdges, useEdgesShown } from '../model/stage/edges-view';
 
 /**
  * Shows which edges Masking keeps the sharpening to, in the photo's place:

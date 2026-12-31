@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -9,7 +9,7 @@ import {
   photoOf,
   setValues,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Patterns, as Photoshop draws them: a pattern fill layer repeating a

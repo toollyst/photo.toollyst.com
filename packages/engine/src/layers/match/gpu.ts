@@ -1,5 +1,5 @@
-import { colorStats } from '../../core/color-match';
-import { FULL_RECT, overlapRect } from '../../core/geometry';
+import { colorStats } from '../../core/color/color-match';
+import { FULL_RECT, overlapRect } from '../../core/place/geometry';
 import {
   countedLevels,
   MATCH_VALUES,

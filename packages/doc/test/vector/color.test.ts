@@ -7,8 +7,8 @@ import {
   readDocument,
   savedDocument,
   setColorSettings,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 describe('color settings', () => {
   test('set, merged, put back to defaults, one undo each', () => {

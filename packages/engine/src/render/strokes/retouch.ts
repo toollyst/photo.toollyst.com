@@ -1,6 +1,6 @@
-import type { Affine } from '../core/affine';
-import type { Size, Stroke } from '../core/types';
-import type { RenderContext } from '../layers/define';
+import type { Affine } from '../../core/place/affine';
+import type { Size, Stroke } from '../../core/types';
+import type { RenderContext } from '../../layers/define';
 import {
   copiedThrough,
   type FromPhoto,
@@ -8,19 +8,24 @@ import {
   type Lay,
   landsFrom,
   layOf,
-} from '../retouch/copied-through';
-import { CLEAR, clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
+} from '../../retouch/copied-through';
+import {
+  CLEAR,
+  clipBox,
+  type PixelBox,
+  type Pixels,
+} from '../../retouch/pixels';
 import {
   isFlatPlane,
   type PlaneEdges,
   planeSources,
   readAt,
   sourcesBox,
-} from '../retouch/plane';
-import { strokeBounds, strokeShift } from '../retouch/strokes';
-import { createCanvas } from './canvas';
-import { paintStrokes } from './mask-shapes';
-import { reachesPast, readPast } from './past-edges';
+} from '../../retouch/plane';
+import { strokeBounds, strokeShift } from '../../retouch/strokes';
+import { createCanvas } from '../canvas';
+import { paintStrokes } from '../mask/mask-shapes';
+import { reachesPast, readPast } from '../screen/past-edges';
 import { pictureKey, settingsKey, strokeKeys } from './stroke-cache';
 import { keepCanvas, resumedCanvas } from './stroke-canvas';
 

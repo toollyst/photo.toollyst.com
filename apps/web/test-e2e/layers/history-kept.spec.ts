@@ -1,16 +1,15 @@
 import type { Page } from '@playwright/test';
-
-import { put } from './column';
-import { call } from './engine/agent';
-import { startWithEveryModel } from './engine/every-model';
+import { call } from '../engine/agent';
+import { startWithEveryModel } from '../engine/models/every-model';
 import {
   answersSaved,
   drawn,
   idle,
   reopened,
   savedProject,
-} from './engine/kept';
-import { expect, openWithPicker, test } from './fixtures';
+} from '../engine/models/kept';
+import { expect, openWithPicker, test } from '../fixtures';
+import { put } from '../screens/column';
 import { historyOf, openHistory } from './history';
 
 /*

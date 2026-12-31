@@ -10,13 +10,13 @@ import {
   type Rect,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { chained, type Edit, settle } from './edit';
-import { editStepProps } from './edits';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { jobOf } from './jobs';
-import { BOARD_TOOL, boardPath, groupSteps } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { chained, type Edit, settle } from '../edit';
+import { editStepProps } from '../edits';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { jobOf } from '../jobs';
+import { BOARD_TOOL, boardPath, groupSteps } from '../read';
 
 /*
  * What a blur by depth has in focus, found in the photo: where a person or

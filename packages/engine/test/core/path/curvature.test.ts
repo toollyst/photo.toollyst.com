@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { curvaturePath } from '../../src/core/curvature';
-import type { PathPoint, PathXY } from '../../src/core/vector-path';
+import { curvaturePath } from '../../../src/core/path/curvature';
+import type { PathPoint, PathXY } from '../../../src/core/path/vector-path';
 
 /** A point along the curve from `a` to `b` at `t`. */
 function along(a: PathPoint, b: PathPoint, t: number): PathXY {

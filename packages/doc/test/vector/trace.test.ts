@@ -9,8 +9,8 @@ import {
   tracedPoints,
   traceFlow,
   traceJob,
-} from '../src';
-import { after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered, tools } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

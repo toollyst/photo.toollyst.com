@@ -21,8 +21,8 @@ import {
   photoLight,
   type Step,
   toolOfValue,
-} from '../src';
-import { after, EMPTY, tools } from './fixtures';
+} from '../../src';
+import { after, EMPTY, tools } from '../fixtures';
 
 /*
  * Auto and matching exposures on a photo opened from a RAW file: exposure,

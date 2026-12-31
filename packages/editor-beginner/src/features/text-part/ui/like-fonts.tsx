@@ -6,13 +6,13 @@ import { ensureFont, type FontMatch, fontFamilyOf } from '@photo/engine';
 import { useEffect, useState } from 'react';
 
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { useFrame } from '../../../shared/lib/use-frame';
+import { useFrame } from '../../../shared/lib/use/use-frame';
 import {
   PHOTO_TEXT,
   putLikeFont,
   useMadeTexts,
-} from '../../../shared/model/photo-text';
-import { wordsOf } from '../../../shared/model/typing';
+} from '../../../shared/model/tools/photo-text';
+import { wordsOf } from '../../../shared/model/tools/typing';
 import { BarChip } from '../../../shared/ui/glass';
 
 /** So many Latin letters show how a font looks, and half as many of others, which are twice as wide. */

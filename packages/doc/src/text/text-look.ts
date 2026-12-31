@@ -1,8 +1,8 @@
 import type { FormValues } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { BOARD_TOOL, boardOf } from './read';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { BOARD_TOOL, boardOf } from '../read';
 
 /*
  * A text's look in one word, as a beginner picks it: plain, with a drop

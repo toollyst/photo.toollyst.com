@@ -1,4 +1,4 @@
-import { test } from './fixtures';
+import { test } from '../fixtures';
 import { playByFinger } from './play-action-finger';
 
 test.use({ diskProfile: true });

@@ -3,7 +3,7 @@ import {
   type Hyphenator,
   type HyphenRules,
   readHyphenation,
-} from '../../core/hyphenate';
+} from '../../core/text/hyphenate';
 import { sha256 } from '../../models/fetch';
 
 /*

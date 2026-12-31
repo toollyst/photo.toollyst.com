@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { onPhoto, openGroup, openValues, put } from './column';
-import { numberOf, open, panelOf, press, undoOnce } from './develop';
 import {
   addLayer,
   call,
@@ -12,8 +9,8 @@ import {
   type Point,
   pasteFile,
   photos,
-} from './engine/agent';
-import { roomPhoto, stepsOf, valuesOf } from './engine/develop';
+} from '../engine/agent';
+import { roomPhoto, stepsOf, valuesOf } from '../engine/develop';
 import {
   expect,
   expectNoCutText,
@@ -24,7 +21,10 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { cutValues, misplaced } from '../home/settings-panels';
+import { onPhoto, openGroup, openValues, put } from '../screens/column';
+import { numberOf, open, panelOf, press, undoOnce } from './develop';
 import { histogramOf, marksOf, rests, shownAt, watchCounts } from './histogram';
 import {
   curveOf,
@@ -41,7 +41,6 @@ import {
   takePicker,
   thresholdOf,
 } from './levels-curves';
-import { cutValues, misplaced } from './settings-panels';
 
 /*
  * Levels, the curve and picking a tone on the photo, over the photo's own

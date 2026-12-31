@@ -1,4 +1,8 @@
 import type { Page } from '@playwright/test';
+import { valuesOf } from '../engine/develop';
+import { expect, settle, test } from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { onPhoto, openGroup } from '../screens/column';
 import {
   FIELDS,
   fields,
@@ -12,11 +16,7 @@ import {
   takePull,
   wheelOf,
 } from './color';
-import { onPhoto, openGroup } from './column';
 import { loupe, open } from './develop';
-import { valuesOf } from './engine/develop';
-import { expect, settle, test } from './fixtures';
-import { expectFingerSized } from './polish';
 
 /*
  * The photo's color under a finger, for the tablet's and the phone's tests

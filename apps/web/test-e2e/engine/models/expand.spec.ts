@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, stubEraseModel, test } from '../fixtures';
+import { expect, stubEraseModel, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -10,7 +10,7 @@ import {
   output,
   start,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * Content-aware expand (Photoshop's Crop with Content-Aware, Canvas Size

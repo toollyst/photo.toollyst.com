@@ -24,8 +24,12 @@ import {
   perspectiveLines,
   putPerspectiveLines,
   without,
-} from '../model/line-tools';
-import { lensNow, straightenBy, useStraightening } from '../model/straighten';
+} from '../model/tools/line-tools';
+import {
+  lensNow,
+  straightenBy,
+  useStraightening,
+} from '../model/tools/straighten';
 import { DrawLinesButton } from './draw-lines-button';
 import { LineList } from './line-list';
 

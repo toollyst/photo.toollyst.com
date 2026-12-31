@@ -5,7 +5,7 @@ import {
   madeOf,
   rememberedOf,
   viewOf,
-} from '../../src/render/model-answers';
+} from '../../../src/render/models/model-answers';
 
 /*
  * A model looks once at what a selection looks at, though it is drawn

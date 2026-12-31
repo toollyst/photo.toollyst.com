@@ -6,13 +6,13 @@
 
 import { normalizePath, type PathData, type Size } from '@photo/engine';
 
-import type { DocumentLibrary, NamedStyle, PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { addLayer } from './layers';
+import type { DocumentLibrary, NamedStyle, PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { addLayer } from '../layers/layers';
+import { placePath } from '../layers/place';
+import { withinRange } from '../prop-range';
+import { PATH_TOOL } from '../read';
 import { shapeOutlines } from './paths';
-import { placePath } from './place';
-import { withinRange } from './prop-range';
-import { PATH_TOOL } from './read';
 
 export type CustomShape = {
   /** The outline in 0–1 units of its box. */

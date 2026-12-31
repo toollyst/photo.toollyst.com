@@ -9,7 +9,10 @@ import {
   sameData,
   strokeAsk,
 } from '@photo/engine';
-
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
 import {
   type AreaChange,
   answerJob,
@@ -20,10 +23,6 @@ import {
   selectArea,
   selectionInside,
 } from './area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
 
 /*
  * Selecting with a brush: over what is selected already, stroke by stroke,

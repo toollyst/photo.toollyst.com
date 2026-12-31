@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { arcCubics, cornerArc } from '../../src/core/arcs';
+import { arcCubics, cornerArc } from '../../../src/core/path/arcs';
 
 describe('arcs as cubic curves', () => {
   it('splits a turn into quarter turns that end on the ellipse', () => {

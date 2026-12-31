@@ -1,4 +1,4 @@
-import { rgbOfLab } from './color-space';
+import { rgbOfLab } from '../color/color-space';
 import type { GradientStop } from './paint-geometry';
 
 /*

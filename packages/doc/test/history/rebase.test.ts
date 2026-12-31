@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { addGuides, type PhotoDocument, rebaseDraft } from '../src';
-import { after, EMPTY, layered } from './fixtures';
+import { addGuides, type PhotoDocument, rebaseDraft } from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * A draft (an agent's proposal) made on a document, brought onto that

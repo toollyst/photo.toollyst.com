@@ -12,8 +12,8 @@ import { RotateCcwIcon, SlidersHorizontalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { openOptions } from '../../../shared/model/column';
-import { RetouchAimLine } from '../../../shared/ui/aim-line';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { RetouchAimLine } from '../../../shared/ui/stage/aim-line';
 import { ToolSwitch } from '../../../shared/ui/tool-switch';
 import { undoAll } from '../model/liquify';
 

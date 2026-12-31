@@ -1,13 +1,12 @@
 import type { Page } from '@playwright/test';
-
-import { largeScene } from './add-sheet';
-import { onScreen, photoBox, type XY } from './area-draw';
-import { apart, keepPicture } from './area-work';
-import { holdFrames, lateFrames } from './color';
-import { addLayer, call } from './engine/agent';
-import { expect, notBusy, openWithPicker, settle, test, ui } from './fixtures';
-import { undos } from './mask';
-import { at100 } from './refined';
+import { holdFrames, lateFrames } from '../color/color';
+import { addLayer, call } from '../engine/agent';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { at100 } from '../masks/refined';
+import { largeScene } from '../screens/add-sheet';
+import { onScreen, photoBox, type XY } from '../selection/area-draw';
+import { apart, keepPicture } from '../selection/area-work';
 import {
   drawn,
   openWall,

@@ -1,4 +1,4 @@
-import { fillPolygon } from '../../core/fill-polygon';
+import { fillPolygon } from '../../core/path/fill-polygon';
 import type { SkinArea } from '../../retouch/skin';
 import { distanceToShape } from '../../style/alpha';
 import { CHIN, type FaceParts, type Point } from './points';

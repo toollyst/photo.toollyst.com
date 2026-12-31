@@ -1,12 +1,12 @@
 import type { Photo, StageLook } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
-import { useBefore } from '../../../shared/model/before';
+import { useBefore } from '../../../shared/model/stage/before';
 import {
   useHeldLook,
   useLooked,
   useWatchedLooks,
-} from '../../../shared/model/looks';
+} from '../../../shared/model/stage/looks';
 
 /**
  * What stands on the stage in the photo's place while it is looked at: the

@@ -1,5 +1,5 @@
-import { hashBits } from '../filters/hash';
-import { hashString } from './hash';
+import { hashBits } from '../../filters/hash';
+import { hashString } from '../hash';
 
 /*
  * How a layer (or a part of one) mixes with what is under it: Photoshop's

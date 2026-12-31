@@ -1,8 +1,8 @@
-import type { XY } from './area-draw';
-import { idle, openAgain, openKept } from './area-work';
-import { exported } from './engine/agent';
-import { THINGS_SIZE } from './find';
-import { expect, openWithPicker, test, ui } from './fixtures';
+import { exported } from '../engine/agent';
+import { expect, openWithPicker, test, ui } from '../fixtures';
+import type { XY } from '../selection/area-draw';
+import { idle, openAgain, openKept } from '../selection/area-work';
+import { THINGS_SIZE } from '../selection/find';
 import { bentDrawn, takeReshape, takeWay } from './reshape';
 import { press, retouched, setLine, stroke } from './retouch';
 

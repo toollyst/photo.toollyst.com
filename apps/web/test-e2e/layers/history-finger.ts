@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { put } from './column';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +8,8 @@ import {
   settle,
   test,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { put } from '../screens/column';
 import { historyOf, openHistory, tabOf } from './history';
 
 /*

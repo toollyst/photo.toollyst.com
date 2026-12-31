@@ -1,6 +1,3 @@
-import { areaStage, photoBox } from './area-draw';
-import { hand, pick } from './area-finger';
-import { openOptions, openThings, paintedOn, paintedThere } from './find';
 import {
   expect,
   expectNoCutText,
@@ -9,10 +6,18 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
-import { edgeThere, maskOf, selectedNow } from './selection';
-import { THINGS } from './things';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { areaStage, photoBox } from '../selection/area-draw';
+import { hand, pick } from '../selection/area-finger';
+import {
+  openOptions,
+  openThings,
+  paintedOn,
+  paintedThere,
+} from '../selection/find';
+import { edgeThere, maskOf, selectedNow } from '../selection/selection';
+import { THINGS } from '../things';
 
 /*
  * The brushes that select under a finger, for the tablet's and the phone's

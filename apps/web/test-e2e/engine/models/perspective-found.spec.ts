@@ -1,6 +1,7 @@
 import { front, room } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
-
+import { expect, test } from '../../fixtures';
+import { DISTAGON, distagon, serveLenses } from '../../photo/lens';
 import {
   buildingPhoto,
   clearEdges,
@@ -9,10 +10,8 @@ import {
   levelsOf,
   type Sliders,
   scenePhoto,
-} from '../building-photo';
-import { expect, test } from '../fixtures';
-import { DISTAGON, distagon, serveLenses } from '../lens';
-import { addLayer, call, openImage, photoOf, setValues, start } from './agent';
+} from '../../retouch/building-photo';
+import { addLayer, call, openImage, photoOf, setValues, start } from '../agent';
 
 /*
  * What straightens a photo's perspective by itself, told by how its edges

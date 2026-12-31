@@ -1,14 +1,14 @@
-import type { Tile } from '../../core/tiles';
+import type { Tile } from '../../core/pixels/tiles';
 import type { Size } from '../../core/types';
 import { AT_ONCE, inBands } from '../../render/bands';
 import { withPixels } from '../../render/canvas';
-import { scaledSize } from '../../render/copy-sizes';
 import {
   isWhole,
   type ModelPicture,
   pieceOf,
   wholeOf,
-} from '../../render/model-pictures';
+} from '../../render/models/model-pictures';
+import { scaledSize } from '../../render/screen/copy-sizes';
 import type { PixelBox } from '../../retouch/pixels';
 import type { LayerRenderer, RenderContext } from '../define';
 import {

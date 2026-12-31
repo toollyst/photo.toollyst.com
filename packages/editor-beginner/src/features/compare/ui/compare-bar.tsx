@@ -27,12 +27,12 @@ import {
   compare,
   endCompare,
   useComparing,
-} from '../../../shared/model/compare';
+} from '../../../shared/model/stage/compare';
 import {
   momentWords,
   pickMoment,
   useMoment,
-} from '../../../shared/model/moments';
+} from '../../../shared/model/stage/moments';
 import {
   BarChip,
   BarSeparator,

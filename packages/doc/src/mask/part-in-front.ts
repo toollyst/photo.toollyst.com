@@ -1,11 +1,11 @@
 import type { PathXY } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { INSTANCE_TOOL } from './instance';
-import { addLayer } from './layers';
-import { isStepLocked } from './read';
+import type { PhotoDocument } from '../document';
+import type { Edit } from '../edit';
+import { INSTANCE_TOOL } from '../layers/instance';
+import { addLayer } from '../layers/layers';
+import { isStepLocked } from '../read';
 
 /*
  * Two things woven through each other (Illustrator's Intertwine), our own

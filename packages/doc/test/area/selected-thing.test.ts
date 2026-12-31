@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { addBoard, addLayer, BOARD_TOOL, selectedThing } from '../src';
-import { after, EMPTY } from './fixtures';
+import { addBoard, addLayer, BOARD_TOOL, selectedThing } from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const withText = after(
   EMPTY,

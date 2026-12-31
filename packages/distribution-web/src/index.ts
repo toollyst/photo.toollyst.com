@@ -6,6 +6,5 @@
 // Next's link, image and script loader (`startWebDistribution`).
 
 export { GoogleAnalytics } from './analytics/google-analytics';
-export type { ScriptProps } from './host';
 export { WebProviders } from './providers';
-export { startWebDistribution, type WebRouter } from './start';
+export { startWebDistribution } from './start';

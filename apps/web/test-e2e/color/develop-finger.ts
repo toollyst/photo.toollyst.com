@@ -1,4 +1,7 @@
-import { onPhoto, openValues } from './column';
+import { colorsAt, type Point } from '../engine/agent';
+import { CARD, roomPhoto, spread, stepsOf, valuesOf } from '../engine/develop';
+import { expect, test } from '../fixtures';
+import { onPhoto, openValues } from '../screens/column';
 import {
   dropper,
   loupe,
@@ -7,9 +10,6 @@ import {
   open,
   takeDropper,
 } from './develop';
-import { colorsAt, type Point } from './engine/agent';
-import { CARD, roomPhoto, spread, stepsOf, valuesOf } from './engine/develop';
-import { expect, test } from './fixtures';
 
 /*
  * The white balance dropper under a finger, for the tablet's and the

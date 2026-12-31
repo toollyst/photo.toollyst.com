@@ -9,8 +9,8 @@ import {
   settle,
   sourceAsk,
   sourceAskOf,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* What a healing stroke's source is looked for on (docs/build/items/S-30.md). */
 

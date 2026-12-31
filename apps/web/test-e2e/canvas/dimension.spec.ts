@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import { start } from './engine/agent';
-import { expect, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
-import { drag, penOn, press, spot, undo } from './pen';
-import { retouched } from './retouch';
+import { drag, penOn, press, spot, undo } from '../design/pen';
+import { start } from '../engine/agent';
+import { expect, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
 
 /*
  * A length, an angle and a radius measured by a drag, moved by their

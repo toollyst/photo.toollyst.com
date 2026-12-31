@@ -49,9 +49,22 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { wholeAreaBox } from './area-box';
-import { drawnAs } from './area-drawn';
-import { drawnOf, type KeptPicture, picturesMoved } from './area-kept';
+import { wholeAreaBox } from '../area/area-box';
+import { drawnAs } from '../area/area-drawn';
+import { drawnOf, type KeptPicture, picturesMoved } from '../area/area-kept';
+import type { PhotoDocument, Step } from '../document';
+import { type Edit, settle } from '../edit';
+import { reframeComps } from '../layers/comps';
+import { withGlobalLight } from '../layers/global-light';
+import { maskPixels, WHOLE } from '../mask/mask-pixels';
+import {
+  BOARD_TOOL,
+  groupChain,
+  isStepOn,
+  RAW_TOOL,
+  stepZone,
+  zoneSpans,
+} from '../read';
 import { canvasChange } from './canvas-change';
 import { onlyScales } from './canvas-map';
 import {
@@ -67,21 +80,8 @@ import {
   turnedPlacement,
   turnLinear,
 } from './canvas-turn';
-import { reframeComps } from './comps';
 import { keepFrame } from './crop-frame';
-import type { PhotoDocument, Step } from './document';
-import { type Edit, settle } from './edit';
-import { withGlobalLight } from './global-light';
 import { layoutMoved } from './layout-moved';
-import { maskPixels, WHOLE } from './mask-pixels';
-import {
-  BOARD_TOOL,
-  groupChain,
-  isStepOn,
-  RAW_TOOL,
-  stepZone,
-  zoneSpans,
-} from './read';
 
 /**
  * The canvas changing size around what is on it (Canvas size, a new

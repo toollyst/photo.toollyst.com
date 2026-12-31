@@ -1,7 +1,7 @@
 import { isTypingTarget, type KeyCommand, msg } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
 
-import { useBrushKeys as useKeysOfBrush } from '../../../shared/lib/use-brush-keys';
+import { useBrushKeys as useKeysOfBrush } from '../../../shared/lib/use/use-brush-keys';
 import {
   type BrushTool,
   isPaintTool,

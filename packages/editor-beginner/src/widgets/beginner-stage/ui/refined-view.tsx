@@ -22,7 +22,7 @@ import {
 } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { coverStyle, useCover } from '../../../shared/model/mask-cover';
+import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
 import { type Over, OverPicture } from '../lib/over-picture';
 
 type Shown = Over & { shown: EdgeShown; as: EdgePaint; fringe: number };

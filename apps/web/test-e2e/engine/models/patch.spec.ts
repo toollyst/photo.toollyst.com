@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, test } from '../fixtures';
+import { expect, pixelPng, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -10,7 +10,7 @@ import {
   newCanvas,
   openImage,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's Patch tool and Content-Aware Move as an agent uses them: a

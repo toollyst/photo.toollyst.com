@@ -3,15 +3,15 @@ import {
   multiplyAffine,
   scaleAffine,
   translateAffine,
-} from './affine';
+} from '../place/affine';
 import {
   FULL_PLACEMENT,
   isDistorted,
   isWholeFrame,
   placementAffine,
   placementFromAffine,
-} from './placement';
-import type { Placement, Rect, Size } from './types';
+} from '../place/placement';
+import type { Placement, Rect, Size } from '../types';
 
 /*
  * Where a copy of a layer is drawn (the `instance` layer): what is in the

@@ -6,7 +6,7 @@ import {
   type StepGroup,
   sawTheSame,
   showTheSame,
-} from '../src';
+} from '../../src';
 
 /*
  * What a model looked at, as the document says it: an answer holds while

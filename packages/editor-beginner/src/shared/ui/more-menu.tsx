@@ -58,7 +58,7 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
 
-import { useManyPicked } from '../lib/use-many';
+import { useManyPicked } from '../lib/use/use-many';
 import {
   type LayerCommand,
   layerCommands,
@@ -68,7 +68,7 @@ import {
   selectSame,
 } from '../model/layer-actions';
 import { BarTile } from './glass';
-import { MarkPicker } from './layer-marks';
+import { MarkPicker } from './stage/layer-marks';
 
 const ALIGN: {
   how: Alignment;

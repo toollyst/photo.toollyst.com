@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { PAPER_NAMES, paperSize, printCheck } from '../src';
+import { PAPER_NAMES, paperSize, printCheck } from '../../src';
 
 describe('paper sizes', () => {
   test('of every paper it lists', () => {

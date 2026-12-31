@@ -5,11 +5,10 @@ import {
   layerKindOf,
   layerSchema,
 } from '@photo/engine';
-
+import type { DocumentLibrary, PhotoDocument, Step, Swatch } from '../document';
+import type { Edit } from '../edit';
+import { styleText } from '../text/text-style';
 import { colorsOf, mapColors } from './colors';
-import type { DocumentLibrary, PhotoDocument, Step, Swatch } from './document';
-import type { Edit } from './edit';
-import { styleText } from './text-style';
 
 /*
  * Swatches, as Illustrator keeps them: colors by name in the document. A

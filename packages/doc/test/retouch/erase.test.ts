@@ -19,8 +19,8 @@ import {
   stepHoles,
   toggleStep,
   withStrokeMargin,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * Which layer what is erased goes on (docs/build/items/S-30.md): a hole

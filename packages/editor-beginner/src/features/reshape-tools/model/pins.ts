@@ -13,7 +13,7 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /*
  * The pins of a puppet warp as a hand has them: put where they are pressed,

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { callTool, expect, openWithPicker, photo, ui } from './fixtures';
+import { callTool, expect, openWithPicker, photo, ui } from '../fixtures';
 
 /** What the layers' list is worked with, for the specs that do. */
 

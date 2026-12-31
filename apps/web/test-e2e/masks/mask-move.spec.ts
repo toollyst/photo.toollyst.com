@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
-
-import { blank, onScreen, pull } from './area-draw';
-import { addLayer, call, colorsAt, setValues, start } from './engine/agent';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, colorsAt, setValues, start } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { blank, onScreen, pull } from '../selection/area-draw';
 import { agentOnMask, documentNow, rested, takeMask, undos } from './mask';
 import {
   comesTo,

@@ -1,6 +1,6 @@
 import { createCanvas } from '../../render/canvas';
-import { type MaskValues, maskOf } from '../../render/mask';
-import { alphaOf, samplePicture } from '../../render/retouch';
+import { type MaskValues, maskOf } from '../../render/mask/mask';
+import { alphaOf, samplePicture } from '../../render/strokes/retouch';
 import type { LayerRenderer } from '../define';
 import { FILLING, fillHoles, rest } from './fill';
 import { FILLED, fillParts } from './parts';

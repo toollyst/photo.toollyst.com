@@ -1,8 +1,16 @@
-import { onScreen, type XY } from './area-draw';
-import { apart, type Box, keepPicture, pixelsOf, stepsNow } from './area-work';
-import { addLayer, call, setValues } from './engine/agent';
-import { openThings, readThere, THINGS_SIZE } from './find';
-import { expect, test, ui } from './fixtures';
+import { addLayer, call, setValues } from '../engine/agent';
+import { expect, test, ui } from '../fixtures';
+import { onScreen, type XY } from '../selection/area-draw';
+import {
+  apart,
+  type Box,
+  keepPicture,
+  pixelsOf,
+  stepsNow,
+} from '../selection/area-work';
+import { openThings, readThere, THINGS_SIZE } from '../selection/find';
+import { edgeThere, selectArea } from '../selection/selection';
+import { THINGS } from '../things';
 import {
   addPart,
   brushShare,
@@ -22,8 +30,6 @@ import {
   way,
 } from './mask';
 import { setEdge } from './refined';
-import { edgeThere, selectArea } from './selection';
-import { THINGS } from './things';
 
 /*
  * What is found for a layer's mask (docs/build/items/S-24.md): put together

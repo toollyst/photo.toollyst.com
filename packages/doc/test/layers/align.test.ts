@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { addBoard, alignSteps, type PhotoDocument, placedBox } from '../src';
-import { after, EMPTY } from './fixtures';
+import { addBoard, alignSteps, type PhotoDocument, placedBox } from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /** A shape on a layer of its own, at x, y with the size given. */
 function shape(photo: PhotoDocument, x: number, y: number, size = 0.1) {

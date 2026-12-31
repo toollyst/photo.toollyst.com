@@ -1,4 +1,3 @@
-import { boxBlur } from '../core/box-blur';
 import {
   type ColorStats,
   colorStats,
@@ -6,8 +5,9 @@ import {
   levelsOfLight,
   lightOfLevels,
   matchColors,
-} from '../core/color-match';
-import { linearOfOklab, oklabOf } from '../core/color-space';
+} from '../core/color/color-match';
+import { linearOfOklab, oklabOf } from '../core/color/color-space';
+import { boxBlur } from '../core/pixels/box-blur';
 
 /*
  * A cut-out made to sit in a new background, no model: light wrap (the

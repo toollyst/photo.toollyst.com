@@ -8,11 +8,10 @@ import {
   normalizeColorMesh,
   rgbOfHex,
 } from '@photo/engine';
-
-import { clipTo } from './clip';
-import type { PhotoDocument } from './document';
-import { chained, type Edit } from './edit';
-import { addBoard, editStepProps } from './edits';
+import type { PhotoDocument } from '../document';
+import { chained, type Edit } from '../edit';
+import { addBoard, editStepProps } from '../edits';
+import { clipTo } from '../mask/clip';
 
 /*
  * Illustrator's gradient mesh as edits: Object › Create Gradient Mesh on a

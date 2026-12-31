@@ -1,5 +1,11 @@
 import { expect, test } from '../fixtures';
-import { pixelsOf, SIDE, someone, startWithPeople, wall } from '../people';
+import {
+  pixelsOf,
+  SIDE,
+  someone,
+  startWithPeople,
+  wall,
+} from '../retouch/people';
 import { addLayer, box, call, exported, openImage } from './agent';
 
 /*

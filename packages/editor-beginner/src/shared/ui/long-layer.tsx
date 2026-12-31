@@ -8,7 +8,7 @@ import {
   type LongLayer,
   stopLongLayer,
   useLongLayer,
-} from '../model/long-layer';
+} from '../model/tools/long-layer';
 
 const MINUTE = 60;
 

@@ -23,8 +23,8 @@ import { ImageIcon, PencilIcon, ShapesIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import type { LayerValues } from '../model/layer-values';
-import { editPattern, patternBounds } from '../model/pattern-edit';
-import { usePatternPictures } from '../model/pattern-pictures';
+import { editPattern, patternBounds } from '../model/tools/pattern-edit';
+import { usePatternPictures } from '../model/tools/pattern-pictures';
 
 /** A built-in pattern as a mask: a few repeats over a tile, in the words' color. */
 const masks = new Map<PatternName, string>();

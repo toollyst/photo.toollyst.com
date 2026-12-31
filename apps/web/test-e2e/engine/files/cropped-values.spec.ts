@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pixelPng, test } from '../fixtures';
+import { expect, pixelPng, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -12,15 +12,15 @@ import {
   setValues,
   standInLaunchQueue,
   start,
-} from './agent';
-import { idle, isSaved, reopened, savedProject } from './kept';
-import { ASIS, apart, keep, looked } from './looked';
+} from '../agent';
+import { ASIS, apart, keep, looked } from '../areas/looked';
+import { idle, isSaved, reopened, savedProject } from '../models/kept';
 import { keptText, openFromDisk } from './on-disk';
 
 /*
  * What is set stays what it was however small the photo is cropped, and is
  * there again when the crop goes (docs/build/items/S-28.md). That every
- * value is, `packages/doc/test/crop-kept.test.ts` says; here the pictures.
+ * value is, `packages/doc/test/canvas/crop-kept.test.ts` says; here the pictures.
  */
 
 const [WIDE, HIGH] = [1200, 800];

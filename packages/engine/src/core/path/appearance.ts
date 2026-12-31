@@ -1,12 +1,12 @@
-import { type CanvasBlend, isCanvasBlend } from './blend-modes';
-import { clamp } from './geometry';
+import { type CanvasBlend, isCanvasBlend } from '../color/blend-modes';
 import {
   type ColorStop,
   type Fill,
   gradientLine,
   gradientStops,
   normalizeStops,
-} from './paint-geometry';
+} from '../paint/paint-geometry';
+import { clamp } from '../place/geometry';
 import {
   LINE_CAPS,
   LINE_JOINS,
@@ -35,7 +35,7 @@ import {
  * opacity and blend mode; a stroke its width, place on the edge, dashes,
  * ends, corners and width profile; and either may be moved off the object
  * (Illustrator's Transform effect) and changed by live effects of its own
- * (`core/vector-effects.ts`: Offset Path on one stroke, Roughen on one
+ * (`core/path/vector-effects.ts`: Offset Path on one stroke, Roughen on one
  * fill), over the object's outline, after the object's own effects. Kept as plain data on the layer (its
  * `appearance` prop), only what differs from the defaults, so a document
  * stays short; `resolveEntry` fills the rest in. Lengths are % of a unit

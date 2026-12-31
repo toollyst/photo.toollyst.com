@@ -6,7 +6,7 @@ import {
   WHOLE_CORNERS,
 } from '@photo/doc';
 
-import type { XY } from '../../../shared/lib/drag-on-stage';
+import type { XY } from '../../../shared/lib/stage/drag-on-stage';
 
 /**
  * Four corners as they are seen on a turned photo, clockwise from the one

@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup } from './column';
+import {
+  dragSlider,
+  open,
+  panelOf,
+  pickAt,
+  takeDropper,
+  undoOnce,
+} from '../color/develop';
+import { call, photos, setValues } from '../engine/agent';
+import { stepsOf, valuesOf } from '../engine/develop';
+import { noiseModel, noisyPhoto } from '../engine/models/noise';
+import { expect, notBusy, test, ui } from '../fixtures';
+import { openGroup } from '../screens/column';
 import {
   add,
   aiNoise,
@@ -11,18 +22,6 @@ import {
   pill,
   shownPart,
 } from './detail';
-import {
-  dragSlider,
-  open,
-  panelOf,
-  pickAt,
-  takeDropper,
-  undoOnce,
-} from './develop';
-import { call, photos, setValues } from './engine/agent';
-import { stepsOf, valuesOf } from './engine/develop';
-import { noiseModel, noisyPhoto } from './engine/noise';
-import { expect, notBusy, test, ui } from './fixtures';
 
 /*
  * AI noise reduction on a photo that is cropped, turned, or has its lens

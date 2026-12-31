@@ -5,8 +5,8 @@ import {
   outputTypeOf,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
-import { zoneSpans } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { zoneSpans } from '../read';
 
 const ENCODE_TOOL = 'layer:encode';
 

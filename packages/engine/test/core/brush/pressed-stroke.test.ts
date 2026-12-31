@@ -1,13 +1,12 @@
 import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
-
-import { cleanOutline, type Paper } from '../../src/core/path-ops';
 import {
   type PressedPoint,
   pressedStroke,
-} from '../../src/core/pressed-stroke';
-import type { PathXY } from '../../src/core/vector-path';
-import { flatten } from './flatten';
+} from '../../../src/core/brush/pressed-stroke';
+import { cleanOutline, type Paper } from '../../../src/core/path/path-ops';
+import type { PathXY } from '../../../src/core/path/vector-path';
+import { flatten } from '../flatten';
 
 /** How often an outline goes round a place, its curves cut in short lines. */
 function winding(lines: PathXY[][], x: number, y: number) {

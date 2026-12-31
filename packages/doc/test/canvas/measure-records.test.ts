@@ -14,8 +14,8 @@ import {
   savedDocument,
   setMeasure,
   setMeasureScale,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 const LINE = { of: 'line', values: { length: 250, angle: 30 } } as const;

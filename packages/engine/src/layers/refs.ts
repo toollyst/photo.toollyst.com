@@ -3,11 +3,11 @@ import {
   areaAssets,
   areaLayerIds,
   areaUsesModel,
-} from '../core/area';
-import { patternArtId } from '../core/pattern-tiling';
+} from '../core/area/area';
+import { patternArtId } from '../core/paint/pattern-tiling';
 import type { LayerData, Stroke } from '../core/types';
-import { tipAssets } from '../render/brush-tips';
 import type { StepJob } from '../render/protocol';
+import { tipAssets } from '../render/strokes/brush-tips';
 import { brushArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';

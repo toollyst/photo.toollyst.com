@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, call, colorsAt, newCanvas, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, call, colorsAt, newCanvas, start } from '../agent';
 
 /*
  * Illustrator's Object › Compound Path, as an agent does it: shapes made

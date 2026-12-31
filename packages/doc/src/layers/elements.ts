@@ -14,32 +14,31 @@ import {
   type Size,
   stableStringify,
 } from '@photo/engine';
-
-import { placedBox } from './align';
-import { stepAssets } from './bake';
-import { originalBox } from './copies';
+import { reframeSteps } from '../canvas/reframe';
 import type {
   FontFile,
   FromLibrary,
   PhotoDocument,
   Step,
   StepGroup,
-} from './document';
-import type { Edit } from './edit';
-import { groupIntoBoard, renamedGroups, ungroup } from './edits';
-import { fontFilesOf } from './font-files';
-import { photosRead } from './photo-refs';
+} from '../document';
+import type { Edit } from '../edit';
+import { groupIntoBoard, renamedGroups, ungroup } from '../edits';
+import { isGroup, isStep } from '../history/version';
+import { photosRead } from '../photo-refs';
 import {
   BOARD_TOOL,
   groupChain,
   groupSpan,
   groupSteps,
   listedAs,
-} from './read';
-import { reframeSteps } from './reframe';
+} from '../read';
+import { stepAssets } from '../retouch/bake';
+import { fontFilesOf } from '../text/font-files';
+import { placedBox } from './align';
+import { originalBox } from './copies';
 import { mapped } from './relinked';
 import { moveAll } from './transform';
-import { isGroup, isStep } from './version';
 
 /*
  * An element of the shared library: a layer with all that is on it (a logo,

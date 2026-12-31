@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
-
-import { openGroup, put } from './column';
+import { fill } from '../color/develop';
+import { pictureFile } from '../color/histogram';
+import { call } from '../engine/agent';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { historyOf, openHistory, tabOf } from '../layers/history';
+import { openGroup, put } from '../screens/column';
 import {
   askedFor,
   beforeOn,
@@ -18,11 +22,6 @@ import {
   watchFrames,
   whileHeld,
 } from './compare';
-import { fill } from './develop';
-import { call } from './engine/agent';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { pictureFile } from './histogram';
-import { historyOf, openHistory, tabOf } from './history';
 
 /*
  * What a comparison does while its picture is on its way, where it lies, and

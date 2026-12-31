@@ -8,8 +8,8 @@ import {
   type PhotoDocument,
   settle,
   transformSteps,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 /* What was retouched on a picture goes with it when it is moved, sized or turned. */
 

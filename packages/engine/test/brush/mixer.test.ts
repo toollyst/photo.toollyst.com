@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { strokeDabs } from '../../src/brush/dabs';
 import { mixDabs, type Pickup } from '../../src/brush/mixer';
-import { normalizeBrush } from '../../src/core/stroke';
+import { normalizeBrush } from '../../src/core/path/stroke';
 import type { Brush, Stroke } from '../../src/core/types';
 
 const S = 100;

@@ -9,9 +9,9 @@ import {
 } from '@photo/editor';
 import { LIVE_PAINT_GAPS } from '@photo/engine';
 import { useId } from 'react';
+import { ColorPicks } from '../../../shared/ui/color/paint-colors';
 import { FillKinds, POUR_KINDS } from '../../../shared/ui/fill-part';
 import { BarChip } from '../../../shared/ui/glass';
-import { ColorPicks } from '../../../shared/ui/paint-colors';
 import {
   isPatternColored,
   PatternTiles,

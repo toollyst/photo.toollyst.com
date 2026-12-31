@@ -9,8 +9,8 @@ import {
   revealAll,
   type Step,
   setArtboards,
-} from '../src';
-import { after, EMPTY, layered } from './fixtures';
+} from '../../src';
+import { after, EMPTY, layered } from '../fixtures';
 
 /*
  * The canvas the layers draw on, from the document: a 24 MP photo cropped,

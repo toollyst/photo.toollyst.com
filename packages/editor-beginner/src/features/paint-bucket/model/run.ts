@@ -17,7 +17,7 @@ import {
   strokedEdges,
 } from '@photo/engine';
 
-import { leaveInk } from '../../../shared/model/ink';
+import { leaveInk } from '../../../shared/model/tools/ink';
 import { type BucketWay, type Fill, useBucket } from './bucket';
 import type { Canvas, Seen } from './canvas';
 

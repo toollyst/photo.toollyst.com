@@ -1,10 +1,10 @@
 import type { FormValues } from '@photo/engine';
 
-import type { PhotoDocument } from './document';
-import { type Edit, toolName } from './edit';
-import { editStepProp, insertStep } from './edits';
+import type { PhotoDocument } from '../document';
+import { type Edit, toolName } from '../edit';
+import { editStepProp, insertStep } from '../edits';
+import { isStepOn } from '../read';
 import { GRAY_TOOL, ownIndex, ownStep, POINT_COLOR_TOOL } from './own';
-import { isStepOn } from './read';
 
 /*
  * The photo's own layers that are more than their values: those turned on

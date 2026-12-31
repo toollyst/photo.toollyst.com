@@ -1,5 +1,5 @@
 import { makePng } from '@photo/test-assets';
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -11,7 +11,7 @@ import {
   photos,
   pngSize,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * G11, a first step (docs/high-bit-pipeline.md §4): a document past the

@@ -16,13 +16,13 @@ import { HelpTip } from '@photo/ui-fields';
 import { EraserIcon, RotateCcwIcon } from 'lucide-react';
 import { useEffect, useId } from 'react';
 
-import { setFillBy, useFillBy } from '../../../shared/model/area-work';
-import { RetouchAimLine } from '../../../shared/ui/aim-line';
+import { setFillBy, useFillBy } from '../../../shared/model/tools/area-work';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { InsideSwitch } from '../../../shared/ui/inside-switch';
 import { PenChips } from '../../../shared/ui/pen-chips';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
+import { RetouchAimLine } from '../../../shared/ui/stage/aim-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { eraseGathered } from '../model/erase';
 import {

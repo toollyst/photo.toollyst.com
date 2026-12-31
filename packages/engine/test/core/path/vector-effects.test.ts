@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-
-import { envelopeMap, envelopePath, meshMap } from '../../src/core/envelope';
-import { identityWarp } from '../../src/core/placement';
 import {
   activeEffects,
   applyVectorEffects,
   normalizeEffects,
   scaleEffects,
   type VectorEffect,
-} from '../../src/core/vector-effects';
-import type { PathData, PathXY } from '../../src/core/vector-path';
-import { flatten } from './flatten';
+} from '../../../src/core/path/vector-effects';
+import type { PathData, PathXY } from '../../../src/core/path/vector-path';
+import {
+  envelopeMap,
+  envelopePath,
+  meshMap,
+} from '../../../src/core/place/envelope';
+import { identityWarp } from '../../../src/core/place/placement';
+import { flatten } from '../flatten';
 
 /** A square `side` units big, its top left at x, y, drawn clockwise on screen. */
 const square = (side: number, x = 0, y = 0): PathData => [

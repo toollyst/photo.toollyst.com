@@ -17,11 +17,20 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { canvasMap } from './canvas-map';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { editStepProps, insertStep, setToolProp } from './edits';
-import { layerCanvas } from './layer-canvas';
+import { canvasMap } from '../canvas/canvas-map';
+import {
+  NOT_TURNED,
+  onItsSide,
+  seenPoint,
+  type Turn,
+  takenPoint,
+  turnOf,
+} from '../canvas/turn';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { editStepProps, insertStep, setToolProp } from '../edits';
+import { layerCanvas } from '../layers/layer-canvas';
+import { boardOf, inGroup, RAW_TOOL, zoneSpans } from '../read';
 import { ownStep } from './own-steps';
 import {
   LENS_TOOL,
@@ -30,15 +39,6 @@ import {
   TURN_TOOL,
   WIDE_ANGLE_TOOL,
 } from './photo-side';
-import { boardOf, inGroup, RAW_TOOL, zoneSpans } from './read';
-import {
-  NOT_TURNED,
-  onItsSide,
-  seenPoint,
-  type Turn,
-  takenPoint,
-  turnOf,
-} from './turn';
 
 /*
  * The perspective of the photo's own Lens correction, set as it is seen:

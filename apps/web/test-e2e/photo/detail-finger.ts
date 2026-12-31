@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test';
-
-import { closeValues, openGroup, openValues } from './column';
+import { open, panelOf } from '../color/develop';
+import { stepsOf } from '../engine/develop';
+import { noiseModel, noisyPhoto, roughPhoto } from '../engine/models/noise';
+import { standInDownloads } from '../files/found-downloads';
+import {
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  test,
+  ui,
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { closeValues, openGroup, openValues } from '../screens/column';
 import {
   aiNoise,
   at100,
@@ -9,18 +20,6 @@ import {
   pill,
   shownPart,
 } from './detail';
-import { open, panelOf } from './develop';
-import { stepsOf } from './engine/develop';
-import { noiseModel, noisyPhoto, roughPhoto } from './engine/noise';
-import {
-  expect,
-  expectNoCutText,
-  expectNoHorizontalOverflow,
-  test,
-  ui,
-} from './fixtures';
-import { standInDownloads } from './found-downloads';
-import { expectFingerSized } from './polish';
 
 /*
  * Sharpness and Noise under a finger (docs/build/items/S-14.md), for the

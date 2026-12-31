@@ -3,8 +3,8 @@ import {
   packRawPixels,
   type RawDevelop,
   type RawPixels,
-} from '../core/raw-develop';
-import { setAsset } from './assets';
+} from '../../core/color/raw-develop';
+import { setAsset } from '../assets';
 
 /*
  * Worker only. What the Camera RAW layer is benched and compared with

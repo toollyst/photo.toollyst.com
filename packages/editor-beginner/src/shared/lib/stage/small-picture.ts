@@ -6,7 +6,7 @@ import {
 } from '@photo/editor';
 import { renderEngine, type Size } from '@photo/engine';
 
-import { coverSide, middleOf } from './tile-picture';
+import { coverSide, middleOf } from '../tile-picture';
 
 /** Whether a photo is being calculated, or was opened again and not calculated yet. */
 export function isCalculating(photoId: string): boolean {

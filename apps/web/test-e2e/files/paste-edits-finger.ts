@@ -5,9 +5,9 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
-} from './fixtures';
-import { importDrawn, libraryOf } from './library';
-import { hold, toPhotos } from './library-finger';
+} from '../fixtures';
+import { importDrawn, libraryOf } from '../home/library';
+import { hold, toPhotos } from '../home/library-finger';
 
 /** One photo's edits put on others by a finger: held to pick, from the menu. */
 export async function pasteByFinger(page: Page) {

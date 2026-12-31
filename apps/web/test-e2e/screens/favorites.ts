@@ -1,16 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { blank } from './area-draw';
-import { openGroup } from './column';
-import { start } from './engine/agent';
+import { start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
   wrappedLabels,
-} from './fixtures';
-import { retouched } from './retouch';
+} from '../fixtures';
+import { retouched } from '../retouch/retouch';
+import { blank } from '../selection/area-draw';
+import { openGroup } from './column';
 
 /*
  * The values a person uses most, starred and kept together over the others

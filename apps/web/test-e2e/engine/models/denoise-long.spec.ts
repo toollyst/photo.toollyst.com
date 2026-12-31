@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, notBusy, test } from '../fixtures';
+import { expect, notBusy, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -8,8 +8,8 @@ import {
   type Point,
   setValues,
   start,
-} from './agent';
-import { LONG_RUNNING } from './gpu-gates';
+} from '../agent';
+import { LONG_RUNNING } from '../gpu-gates';
 import {
   COPY_TILES,
   FULL_TILES,

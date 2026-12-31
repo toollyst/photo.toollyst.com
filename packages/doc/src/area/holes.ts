@@ -7,14 +7,13 @@ import {
   type Size,
   type Stroke,
 } from '@photo/engine';
-
+import type { Step } from '../document';
+import { maskIn } from '../mask/mask-parts';
+import { type Way, wayMeets, wayOf, waysTouch } from '../retouch/stroke-touch';
+import { stepLayers } from '../step-layers';
 import { maskValues } from './area';
 import { areaBox } from './area-box';
-import type { Step } from './document';
-import { maskIn } from './mask-parts';
-import { stepLayers } from './step-layers';
 import { strokeMargin } from './stroke-margin';
-import { type Way, wayMeets, wayOf, waysTouch } from './stroke-touch';
 
 /*
  * The holes a fill or a patch covers, read from its mask, whatever kind it

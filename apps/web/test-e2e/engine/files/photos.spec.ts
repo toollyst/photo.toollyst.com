@@ -5,7 +5,7 @@ import {
   solidPhoto,
   stubCutoutModel,
   test,
-} from '../fixtures';
+} from '../../fixtures';
 import {
   addLayer,
   box,
@@ -20,7 +20,7 @@ import {
   photos,
   standInLaunchQueue,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Photos as the app holds them: blank canvases, files the system or the

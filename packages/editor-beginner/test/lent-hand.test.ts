@@ -17,7 +17,7 @@ import {
   letHandGo,
   pointsGone,
   pressHand,
-} from '../src/shared/lib/lent-hand';
+} from '../src/shared/lib/stage/lent-hand';
 
 /* The hand lent over an outline that isn't closed yet: its tool and points stay. */
 

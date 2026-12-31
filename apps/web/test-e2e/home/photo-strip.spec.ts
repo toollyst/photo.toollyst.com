@@ -1,6 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { steps, toolIds } from './add-sheet';
 import {
   callTool,
   expect,
@@ -11,7 +9,8 @@ import {
   type TestFile,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
+import { steps, toolIds } from '../screens/add-sheet';
 
 /*
  * The open photos along the bottom of the editor (docs/build/items/S-01.md):

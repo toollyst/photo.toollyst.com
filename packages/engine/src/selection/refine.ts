@@ -1,4 +1,4 @@
-import { boxMean } from '../core/box-blur';
+import { boxMean } from '../core/pixels/box-blur';
 import { guidedFilter } from '../retouch/guided-filter';
 import {
   type Alpha,

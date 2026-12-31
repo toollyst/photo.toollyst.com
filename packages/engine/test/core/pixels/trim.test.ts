@@ -7,7 +7,7 @@ import {
   trimBox,
   trimBoxOfFloats,
   trimmedTo,
-} from '../../src/core/trim';
+} from '../../../src/core/pixels/trim';
 
 const ALL = { top: true, bottom: true, left: true, right: true };
 

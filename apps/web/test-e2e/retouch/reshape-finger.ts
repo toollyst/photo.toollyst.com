@@ -1,9 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-
-import { photoBox, type XY } from './area-draw';
-import { hand } from './area-finger';
-import { closeValues, openValues } from './column';
-import { addLayer, box, call } from './engine/agent';
+import { addLayer, box, call } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -13,8 +9,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { closeValues, openValues } from '../screens/column';
+import { photoBox, type XY } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { bandsAt, bentDrawn, type ReshapeTool } from './reshape';
 import { openPixels, retouched, retouchStage } from './retouch';
 

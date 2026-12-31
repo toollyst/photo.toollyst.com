@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
-
-import type { XY } from './area-draw';
+import { addLayer, call, colorsAt, start } from '../engine/agent';
+import { expect, settle, stubPaper, test, ui } from '../fixtures';
+import { undos } from '../masks/mask';
+import { retouched } from '../retouch/retouch';
+import type { XY } from '../selection/area-draw';
 import {
   BLUE,
   GREEN,
@@ -15,11 +18,7 @@ import {
   shapesNow,
   withShapes,
 } from './build-shapes';
-import { addLayer, call, colorsAt, start } from './engine/agent';
-import { expect, settle, stubPaper, test, ui } from './fixtures';
-import { undos } from './mask';
 import { penOn, SIZE, spot, undo } from './pen';
-import { retouched } from './retouch';
 
 /*
  * Overlapping shapes put together, taken away, cut and linked by hand; lines

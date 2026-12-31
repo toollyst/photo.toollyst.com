@@ -12,7 +12,7 @@ import {
 import { ChevronDownIcon, PinOffIcon, RotateCcwIcon } from 'lucide-react';
 import { useId } from 'react';
 
-import { canPaint, useRetouchOn } from '../../../shared/model/aim';
+import { canPaint, useRetouchOn } from '../../../shared/model/stage/aim';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ToolMenu, ToolSwitch } from '../../../shared/ui/tool-switch';

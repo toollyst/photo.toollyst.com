@@ -2,7 +2,7 @@
 // group: to say back only that (docs/desktop-strategy.md §1, C0 item 5),
 // not the whole photo.
 
-import type { PhotoDocument, Step, StepGroup } from './document';
+import type { PhotoDocument, Step, StepGroup } from '../document';
 
 /** A step that stayed, and what about it changed. */
 export type EditedStep = {

@@ -1,4 +1,4 @@
-import { expect, photo, test } from '../fixtures';
+import { expect, photo, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -9,7 +9,7 @@ import {
   start,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * One photo's layers used on all the others. Ported from batch.spec.ts,

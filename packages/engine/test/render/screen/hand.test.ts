@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { handMoved, handStill, handTime } from '../../src/render/hand';
+import {
+  handMoved,
+  handStill,
+  handTime,
+} from '../../../src/render/screen/hand';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());

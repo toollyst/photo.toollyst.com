@@ -1,9 +1,5 @@
 import type { Page } from '@playwright/test';
-
-import { blank } from './area-draw';
-import { hand } from './area-finger';
-import { openValues } from './column';
-import { addLayer, call, start } from './engine/agent';
+import { addLayer, call, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -13,10 +9,13 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { retouched } from '../retouch/retouch';
+import { openValues } from '../screens/column';
+import { blank } from '../selection/area-draw';
+import { hand } from '../selection/area-finger';
 import { own, SIZE, takeOther } from './pen-finger';
-import { expectFingerSized } from './polish';
-import { retouched } from './retouch';
 
 /*
  * A gradient dragged with a finger, and what a fill is made of, for the

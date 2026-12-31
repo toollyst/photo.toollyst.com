@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   box,
@@ -8,7 +8,7 @@ import {
   openImage,
   output,
   start,
-} from './agent';
+} from '../agent';
 
 /*
  * TIFF in and out, as Photoshop and Lightroom hand pictures over: a file

@@ -13,7 +13,7 @@ import {
   retargetAnswers,
   type Step,
   takeSnapshot,
-} from '../src';
+} from '../../src';
 
 const step = (id: string, more: Partial<Step> = {}): Step => ({
   id,

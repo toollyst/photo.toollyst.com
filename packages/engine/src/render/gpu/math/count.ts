@@ -1,5 +1,5 @@
-import { BUFFER, MAP_READ } from './flags';
-import type { Picture, PictureBox } from './picture';
+import { BUFFER, MAP_READ } from '../flags';
+import type { Picture, PictureBox } from '../picture';
 
 /*
  * Worker only. A pass that counts the picture's pixels into bins (a

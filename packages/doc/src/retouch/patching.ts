@@ -8,18 +8,18 @@ import {
   sameData,
 } from '@photo/engine';
 
-import { maskValues } from './area';
-import { areaBox } from './area-box';
-import { USUAL_MARGIN, widened } from './area-margin';
-import type { EraseBy } from './area-work';
-import type { PhotoDocument, Step } from './document';
-import { isLift } from './draws';
-import type { Edit } from './edit';
-import { selectedIn } from './fill-margin';
-import { holeValues, stepHoles } from './holes';
-import { WHOLE } from './mask-pixels';
-import { isStepLocked } from './read';
-import { withWhole } from './reframe';
+import { maskValues } from '../area/area';
+import { areaBox } from '../area/area-box';
+import { USUAL_MARGIN, widened } from '../area/area-margin';
+import type { EraseBy } from '../area/area-work';
+import { selectedIn } from '../area/fill-margin';
+import { holeValues, stepHoles } from '../area/holes';
+import { withWhole } from '../canvas/reframe';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { isLift } from '../layers/draws';
+import { WHOLE } from '../mask/mask-pixels';
+import { isStepLocked } from '../read';
 import type { PatchMode } from './retouch';
 import {
   inPixels,

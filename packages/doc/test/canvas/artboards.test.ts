@@ -19,8 +19,8 @@ import {
   resizeCanvas,
   setArtboards,
   stepZone,
-} from '../src';
-import { add, after, EMPTY, layered, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, layered, tools } from '../fixtures';
 
 const CARD = { width: 1050, height: 600 };
 const FRONT = { name: 'Front', x: 0, y: 0, width: 1050, height: 600 };

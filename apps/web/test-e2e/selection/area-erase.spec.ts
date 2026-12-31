@@ -1,5 +1,16 @@
 import type { Page } from '@playwright/test';
-
+import {
+  addLayer,
+  call,
+  keepModels,
+  modelsKept,
+  openImage,
+  start,
+} from '../engine/agent';
+import { standInDownloads } from '../files/found-downloads';
+import { keptFinders, standInFoundModels } from '../files/found-models';
+import { expect, settle, test, ui } from '../fixtures';
+import { THINGS, thingsPhoto } from '../things';
 import {
   areaStage,
   onScreen,
@@ -26,20 +37,8 @@ import {
   work,
   workButton,
 } from './area-work';
-import {
-  addLayer,
-  call,
-  keepModels,
-  modelsKept,
-  openImage,
-  start,
-} from './engine/agent';
 import { finder, modelsCard, openThings, THINGS_SIZE } from './find';
-import { expect, settle, test, ui } from './fixtures';
-import { standInDownloads } from './found-downloads';
-import { keptFinders, standInFoundModels } from './found-models';
 import { edgeThere, maskOf, selectArea } from './selection';
-import { THINGS, thingsPhoto } from './things';
 
 /*
  * Erasing what is selected, by the button and by Delete

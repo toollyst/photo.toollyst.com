@@ -1,8 +1,5 @@
 import { front } from '@photo/engine/testing';
-
-import { type Sliders, scenePhoto } from './building-photo';
-import { closeValues, openGroup, openValues, pickStep } from './column';
-import { openImage, start } from './engine/agent';
+import { openImage, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,8 +7,15 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { type Sliders, scenePhoto } from '../retouch/building-photo';
+import {
+  closeValues,
+  openGroup,
+  openValues,
+  pickStep,
+} from '../screens/column';
 import {
   lensOf,
   openOldUpright,

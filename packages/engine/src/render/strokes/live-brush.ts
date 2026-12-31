@@ -1,11 +1,11 @@
-import type { Box } from '../brush/paint';
+import type { Box } from '../../brush/paint';
 import type {
   BrushWorkerMessage,
   BrushWorkerRequest,
-} from '../brush-worker/protocol';
-import type { Tip } from '../core/brush-tip';
-import type { Symmetry } from '../core/symmetry';
-import type { Rect, Size, Stroke } from '../core/types';
+} from '../../brush-worker/protocol';
+import type { Tip } from '../../core/brush/brush-tip';
+import type { Symmetry } from '../../core/path/symmetry';
+import type { Rect, Size, Stroke } from '../../core/types';
 
 /*
  * Main thread. Strokes painted while a hand draws them, by a worker of their

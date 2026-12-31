@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -9,7 +9,7 @@ import {
   type Point,
   start,
   watchVideo,
-} from './agent';
+} from '../agent';
 
 /*
  * Photoshop's video timeline, as an agent sets it (the timeline tool): a

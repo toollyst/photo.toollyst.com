@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
-import type { StepJob } from '../../src/render/protocol';
-import { inFull, shortened } from '../../src/render/steps-sent';
+import type { StepJob } from '../../../src/render/protocol';
+import { inFull, shortened } from '../../../src/render/screen/steps-sent';
 
 const job = (id: string): StepJob => ({ id, enabled: true, layers: [] });
 const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(job);

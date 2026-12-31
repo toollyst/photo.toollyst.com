@@ -9,7 +9,7 @@ import {
 import { readAbr } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
-import { type AbrFile, brushesOfAbr, oldAbr, tipsOfAbr } from '../src';
+import { type AbrFile, brushesOfAbr, oldAbr, tipsOfAbr } from '../../src';
 
 const picture = (width: number, height: number) => ({
   width,

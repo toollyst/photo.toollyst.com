@@ -14,13 +14,13 @@ import {
   stubCutoutModel,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import {
   faintTextContrasts,
   homeWithRecent,
   LONG_HANGUL,
   nameReach,
-} from './polish';
+} from '../polish';
 
 /*
  * The editor and Home, held to the UI rules (AGENTS.md › UI/UX 원칙) where a

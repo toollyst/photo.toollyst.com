@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, solidPhoto, test } from '../fixtures';
+import { expect, solidPhoto, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -11,7 +11,7 @@ import {
   setValues,
   textOf,
   undo,
-} from './agent';
+} from '../agent';
 
 /*
  * What a photo's stack holds: layers, and the canvas and export settings

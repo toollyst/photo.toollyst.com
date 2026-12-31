@@ -2,7 +2,11 @@
 
 import { cn, useKeyLabels, useT } from '@photo/editor';
 import { PrinterIcon } from 'lucide-react';
-import { readyPrint, togglePrint, usePrint } from '../../../shared/model/print';
+import {
+  readyPrint,
+  togglePrint,
+  usePrint,
+} from '../../../shared/model/stage/print';
 import { BarTile } from '../../../shared/ui/glass';
 import { PRINT_KEY } from '../model/keys';
 

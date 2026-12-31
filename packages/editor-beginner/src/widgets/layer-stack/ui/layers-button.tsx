@@ -3,7 +3,7 @@
 import { cn, PhoneSheet, type Photo, useT } from '@photo/editor';
 import { Image } from '@photo/editor/host';
 import type { ReactNode } from 'react';
-import { useStillResults } from '../../../shared/lib/use-still';
+import { useStillResults } from '../../../shared/lib/use/use-still';
 import { useColumn } from '../../../shared/model/column';
 import { LayerSheetRows } from '../../../shared/ui/more-menu';
 import {

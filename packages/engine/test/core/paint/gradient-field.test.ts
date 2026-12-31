@@ -3,7 +3,7 @@ import {
   fieldAt,
   type GradientField,
   paintField,
-} from '../../src/core/gradient-field';
+} from '../../../src/core/paint/gradient-field';
 
 const at = (shape: GradientField['shape'], direction = 0): GradientField => ({
   shape,

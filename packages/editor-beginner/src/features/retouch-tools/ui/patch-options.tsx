@@ -2,9 +2,9 @@
 
 import { cn, layerFrame, msg, usePieces, useT } from '@photo/editor';
 import { HelpTip } from '@photo/ui-fields';
-import { RetouchAimLine } from '../../../shared/ui/aim-line';
 import { BarChip } from '../../../shared/ui/glass';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
+import { RetouchAimLine } from '../../../shared/ui/stage/aim-line';
 import { usePatchMode } from '../model/lifted';
 import { areaOfPatch, areaOfPieces, patchIn, usePatches } from '../model/patch';
 import { planeIn, planeNow, setPatchPlane } from '../model/plane';

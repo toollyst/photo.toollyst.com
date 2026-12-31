@@ -11,7 +11,7 @@ import {
 import type { Stroke } from '@photo/engine';
 import { useState } from 'react';
 
-import { BLUR_BRUSH } from '../../../shared/model/blur';
+import { BLUR_BRUSH } from '../../../shared/model/stage/blur';
 import { usePlaced } from '../lib/use-placed';
 import { useBlurTools } from '../model/options';
 

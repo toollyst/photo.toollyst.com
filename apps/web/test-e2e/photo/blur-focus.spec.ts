@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
-
-import { addByTyping, steps } from './add-sheet';
-import { blank } from './area-draw';
+import { call } from '../engine/agent';
+import { detailAt } from '../engine/areas/looked';
+import { openFromDisk } from '../engine/files/on-disk';
+import { startWithEveryModel } from '../engine/models/every-model';
+import { answersSaved } from '../engine/models/kept';
+import { standInDownloads } from '../files/found-downloads';
+import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { addByTyping, steps } from '../screens/add-sheet';
+import { onPhoto } from '../screens/column';
+import { blank } from '../selection/area-draw';
 import {
   blurred,
   centerOf,
@@ -17,14 +24,6 @@ import {
   partButton,
   undo,
 } from './blur';
-import { onPhoto } from './column';
-import { call } from './engine/agent';
-import { startWithEveryModel } from './engine/every-model';
-import { answersSaved } from './engine/kept';
-import { detailAt } from './engine/looked';
-import { openFromDisk } from './engine/on-disk';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
-import { standInDownloads } from './found-downloads';
 
 /*
  * A blur by depth by hand (docs/build/items/S-16.md, criteria 3–5 and 9):

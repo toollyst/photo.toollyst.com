@@ -9,7 +9,7 @@ import {
   photo,
   test,
   ui,
-} from './fixtures';
+} from '../fixtures';
 import { infoOf, libraryOf, withLibrary } from './library';
 
 /*

@@ -1,15 +1,15 @@
 import type { Size } from '../../core/types';
+import { breath, taken } from '../../render/breath';
+import { createCanvas } from '../../render/canvas';
 import {
   type Asker,
   answered,
   digestOf,
   lookingAt,
   NOT_KEPT,
-} from '../../render/answering';
-import { breath, taken } from '../../render/breath';
-import { createCanvas } from '../../render/canvas';
-import { hex, pictureKept } from '../../render/model-pictures';
-import { canvasOf } from '../../render/retouch';
+} from '../../render/models/answering';
+import { hex, pictureKept } from '../../render/models/model-pictures';
+import { canvasOf } from '../../render/strokes/retouch';
 import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
 import { clipBox, type PixelBox, type Pixels } from '../../retouch/pixels';
 import { smoothFill } from '../../retouch/smooth-fill';

@@ -1,29 +1,42 @@
-import { boxBlur } from '../core/box-blur';
-import { resamplePixels } from '../core/resample-filter';
-import { memoryDisk } from '../core/spill-plane';
-import type { LayerKind } from '../layers';
-import { gpuRenderers } from '../layers/gpu-renderers';
-import { panoramaTiles } from '../layers/panorama/gpu';
-import { MATCH_SIDE } from '../layers/panorama/match';
-import { ALIGN_SIDE, scaled } from '../layers/stack/align-size';
-import { alignAffine, IDENTITY, warpLayer } from '../stack/align';
-import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
-import { fillEdges } from '../stack/fill-edges';
+import { boxBlur } from '../../core/pixels/box-blur';
+import { resamplePixels } from '../../core/pixels/resample-filter';
+import { memoryDisk } from '../../core/pixels/spill-plane';
+import type { LayerKind } from '../../layers';
+import { gpuRenderers } from '../../layers/gpu-renderers';
+import { panoramaTiles } from '../../layers/panorama/gpu';
+import { MATCH_SIDE } from '../../layers/panorama/match';
+import { ALIGN_SIDE, scaled } from '../../layers/stack/align-size';
+import { alignAffine, IDENTITY, warpLayer } from '../../stack/align';
+import { boundaryWarp, cropToFilled } from '../../stack/boundary-warp';
+import { fillEdges } from '../../stack/fill-edges';
 import {
   exposureFusion,
   focusStack,
   grayOf as grayOfLayer,
   type StackMode,
   stackPixels,
-} from '../stack/merge';
+} from '../../stack/merge';
 import {
   grayOf,
   type PanoramaLayout,
   planPanorama,
   scalePlan,
   stitch,
-} from '../stack/panorama';
-import type { Layer } from '../stack/pyramid';
+} from '../../stack/panorama';
+import type { Layer } from '../../stack/pyramid';
+import { createCanvas } from '../canvas';
+import { gpuDevice } from '../gpu/device';
+import {
+  closePicture,
+  floatsOf,
+  type Picture,
+  pictureOfFloats,
+} from '../gpu/picture';
+import type { GpuContext } from '../gpu/renderer';
+import { closeTiled, floatsOfTiled } from '../gpu/tiles';
+import { keepMemoryBudget, memoryBudget } from '../memory-budget';
+import { keepScratch, type Scratch, scratchNow } from '../scratch';
+import { NO_SETTINGS } from '../state';
 import { brightPicture } from './bench-bright';
 import {
   type CompositeLayers,
@@ -37,19 +50,6 @@ import {
   pictureOf,
   shownApart,
 } from './bench-pictures';
-import { createCanvas } from './canvas';
-import { gpuDevice } from './gpu/device';
-import {
-  closePicture,
-  floatsOf,
-  type Picture,
-  pictureOfFloats,
-} from './gpu/picture';
-import type { GpuContext } from './gpu/renderer';
-import { closeTiled, floatsOfTiled } from './gpu/tiles';
-import { keepMemoryBudget, memoryBudget } from './memory-budget';
-import { keepScratch, type Scratch, scratchNow } from './scratch';
-import { NO_SETTINGS } from './state';
 
 /*
  * Worker only. The layers that merge shots (Merge photos, Panorama;

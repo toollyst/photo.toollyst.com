@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { carriedAlong } from '../../src/core/carried';
-import type { PathData } from '../../src/core/vector-path';
+import type { PathData } from '../../src/core/path/vector-path';
 
 const line = (...points: [number, number][]) => ({
   closed: false,

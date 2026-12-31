@@ -6,8 +6,8 @@ import {
   gridPath,
   polarGridPath,
   spiralPath,
-} from '../../src/core/line-tools';
-import { pathExtent } from '../../src/core/vector-path';
+} from '../../../src/core/path/line-tools';
+import { pathExtent } from '../../../src/core/path/vector-path';
 
 describe('the arc segment', () => {
   it('leaves along X and arrives along Y, a quarter ellipse at 50', () => {

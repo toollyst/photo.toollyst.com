@@ -17,17 +17,16 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { NumberInput } from '@photo/ui-fields';
 import type { ReactNode } from 'react';
-
+import type { LayerValues } from '../../model/layer-values';
 import {
   GRADES,
   GRADING_TOOL,
   type GradeRange,
   useColorView,
-} from '../model/color-view';
-import type { LayerValues } from '../model/layer-values';
+} from '../../model/stage/color-view';
+import { LayerRow } from '../layer-row';
+import { HandleNumbers } from '../stage/handle-track';
 import { GRADE_COLORS, GradeWheel, tintIn, tintPaint } from './grade-wheel';
-import { HandleNumbers } from './handle-track';
-import { LayerRow } from './layer-row';
 
 /** How the three ranges meet: nothing of the whole picture's own color. */
 const MEET = ['blending', 'balance'] as const;

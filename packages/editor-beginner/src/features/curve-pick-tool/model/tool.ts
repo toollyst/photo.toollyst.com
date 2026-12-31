@@ -8,14 +8,14 @@ import {
 import { CrosshairIcon } from 'lucide-react';
 
 import { showColumnForLayer } from '../../../shared/model/column';
+import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import {
   CURVE_LAYER,
   CURVE_PICK,
   showCurve,
   useCurveView,
-} from '../../../shared/model/curve-view';
-import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
-import { lookAt } from '../../../shared/model/looking';
+} from '../../../shared/model/stage/curve-view';
+import { lookAt } from '../../../shared/model/stage/looking';
 import { CurvePickStage } from '../ui/curve-pick-stage';
 
 const selectedOn = (photoId: string) =>

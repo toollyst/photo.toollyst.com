@@ -1,7 +1,7 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { expect, solidPhoto, stubCutoutModel, test } from '../fixtures';
+import { expect, solidPhoto, stubCutoutModel, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -11,7 +11,7 @@ import {
   openImage,
   output,
   start,
-} from './agent';
+} from '../agent';
 import { standInSubjectModel } from './subject-model';
 
 /*

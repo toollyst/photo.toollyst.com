@@ -2,7 +2,7 @@ import type { Curve, CurveChannel, ParametricCurve } from '@photo/engine';
 import { parametricTable } from '@photo/engine';
 import { create } from 'zustand';
 
-import type { Splits } from '../lib/splits';
+import type { Splits } from '../../lib/splits';
 
 /** Picking a tone of the photo on its curve: the tool's id. Its button is with the curve. */
 export const CURVE_PICK = 'curve-pick';

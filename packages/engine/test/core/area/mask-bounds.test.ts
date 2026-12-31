@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { maskBand } from '../../src/core/mask-bounds';
+import { maskBand } from '../../../src/core/area/mask-bounds';
 
 /** Rows of a mask, RGBA, with some alphas. */
 const rows = (...at: [x: number, y: number, alpha: number][]) => {

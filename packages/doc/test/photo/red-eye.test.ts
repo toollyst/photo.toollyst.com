@@ -13,8 +13,8 @@ import {
   type RedEyePorts,
   redEyeFlow,
   unmarkEye,
-} from '../src';
-import { add, after, EMPTY, faceAt, levelsAt, tools } from './fixtures';
+} from '../../src';
+import { add, after, EMPTY, faceAt, levelsAt, tools } from '../fixtures';
 import { type LitPupil, litPupils } from './pupils';
 
 const FRAME: Size = { width: 1600, height: 1200 };

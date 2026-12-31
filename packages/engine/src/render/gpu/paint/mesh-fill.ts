@@ -1,10 +1,13 @@
-import { type MeshTriangles, meshBins } from '../../core/gradient-mesh';
-import { type GatherPass, runGatherPass } from './gather';
-import { closePicture, type Picture } from './picture';
+import {
+  type MeshTriangles,
+  meshBins,
+} from '../../../core/paint/gradient-mesh';
+import { type GatherPass, runGatherPass } from '../gather';
+import { closePicture, type Picture } from '../picture';
 
 /*
  * Worker only. A gradient mesh's triangles filled on the GPU as
- * `core/gradient-mesh.ts`'s `fillMeshFloats` fills them on the CPU: each
+ * `core/paint/gradient-mesh.ts`'s `fillMeshFloats` fills them on the CPU: each
  * pixel whose middle a triangle covers (the same barycentric weights and
  * the same allowance) takes its color there, mixed premultiplied and
  * straightened, the last triangle that covers it winning where the mesh

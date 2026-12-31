@@ -1,5 +1,5 @@
-import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import { expect, test } from '../../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from '../agent';
 
 /*
  * Select and Mask's Decontaminate Colors: a layer cut out with a soft

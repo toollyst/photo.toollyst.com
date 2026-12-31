@@ -1,8 +1,7 @@
 import { keptItem } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { keepModels } from './engine/agent';
-import { standInRecognition } from './faces';
+import { keepModels } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,7 +9,8 @@ import {
   LONG_NAME,
   stubFaceModel,
   test,
-} from './fixtures';
+} from '../fixtures';
+import { standInRecognition } from '../retouch/faces';
 import { importDrawn, libraryOf } from './library';
 
 /*

@@ -16,10 +16,10 @@ import {
   reframeStep,
   type Step,
   stepLayers,
-} from '../src';
-import { sentStep } from '../src/mask-sent';
-import { withinRange } from '../src/prop-range';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { sentStep } from '../../src/mask/mask-sent';
+import { withinRange } from '../../src/prop-range';
+import { after, EMPTY } from '../fixtures';
 
 /*
  * What a person set is theirs, whatever the crop (docs/build/items/S-28.md):

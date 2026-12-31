@@ -17,19 +17,18 @@ import {
   withWarp,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import { placedBox, placedOf } from './align';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { drawnBounds } from './fit-canvas';
-import { followed } from './followed';
-import { placeBox } from './linked-mask';
-import { BOARD_TOOL, isStepLocked, ownStepOf } from './read';
-import { placedBounds } from './transform';
+import { drawnBounds } from '../canvas/fit-canvas';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { followed } from '../followed';
+import { placedBox, placedOf } from '../layers/align';
+import { placedBounds } from '../layers/transform';
+import { placeBox } from '../mask/linked-mask';
+import { BOARD_TOOL, isStepLocked, ownStepOf } from '../read';
 
 /*
  * Mirror, slant, perspective, warp and liquify as edits. The math is the
- * engine's (`core/placement.ts`, `render/liquify.ts`); these only find the
+ * engine's (`core/place/placement.ts`, `render/strokes/liquify.ts`); these only find the
  * boxes and write them back, one undo each.
  */
 

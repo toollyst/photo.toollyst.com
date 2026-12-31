@@ -1,6 +1,6 @@
 import type { Rect } from '@photo/engine';
 
-import { LINE_OVER, LINE_UNDER } from '../../../shared/ui/drawn-line';
+import { LINE_OVER, LINE_UNDER } from '../../../shared/ui/stage/drawn-line';
 import type { XY } from './box';
 
 const point = ({ x, y }: XY) => `${x} ${y}`;

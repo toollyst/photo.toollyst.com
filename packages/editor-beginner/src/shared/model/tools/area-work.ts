@@ -27,9 +27,9 @@ import {
 import type { FormValues } from '@photo/engine';
 import { create } from 'zustand';
 
-import { showColumnForLayer, showWorks } from './column';
-import { isBlankBottom, useBlankBottom } from './counted-picture';
-import { isAboutArea, lookAt } from './looking';
+import { showColumnForLayer, showWorks } from '../column';
+import { isBlankBottom, useBlankBottom } from '../stage/counted-picture';
+import { isAboutArea, lookAt } from '../stage/looking';
 
 /*
  * What is done with what is selected of the photo, for the buttons and the

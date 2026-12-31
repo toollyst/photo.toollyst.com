@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
+import { callTool, expect, test } from '../../fixtures';
 import {
   addLayer,
   call,
@@ -10,7 +10,7 @@ import {
   photoOf,
   start,
   textOf,
-} from './agent';
+} from '../agent';
 
 /*
  * Image Trace: the render worker draws the picture and the trace worker

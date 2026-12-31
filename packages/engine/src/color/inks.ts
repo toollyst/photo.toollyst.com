@@ -1,5 +1,5 @@
-import { labOf } from '../core/color-space';
-import type { LutTable } from '../core/lut';
+import { labOf } from '../core/color/color-space';
+import type { LutTable } from '../core/color/lut';
 import {
   type ColorSettings,
   colorKey,

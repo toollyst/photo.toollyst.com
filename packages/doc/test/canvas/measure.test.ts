@@ -13,8 +13,8 @@ import {
   savedDocument,
   setMeasure,
   straightenAlong,
-} from '../src';
-import { after, EMPTY } from './fixtures';
+} from '../../src';
+import { after, EMPTY } from '../fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 

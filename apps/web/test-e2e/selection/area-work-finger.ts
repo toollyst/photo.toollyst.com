@@ -1,9 +1,4 @@
 import type { Page } from '@playwright/test';
-
-import { areaStage, photoBox } from './area-draw';
-import { hand } from './area-finger';
-import { idle, selectionAgain, toolsNow, type WorkId } from './area-work';
-import { openThings } from './find';
 import {
   expect,
   expectNoCutText,
@@ -12,8 +7,12 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
-import { expectFingerSized } from './polish';
+} from '../fixtures';
+import { expectFingerSized } from '../polish';
+import { areaStage, photoBox } from './area-draw';
+import { hand } from './area-finger';
+import { idle, selectionAgain, toolsNow, type WorkId } from './area-work';
+import { openThings } from './find';
 import { edgeThere, maskOf } from './selection';
 
 /*

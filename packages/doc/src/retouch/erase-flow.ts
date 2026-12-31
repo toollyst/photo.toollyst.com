@@ -1,9 +1,16 @@
 import type { Area, AreaShape, FormValues, Stroke } from '@photo/engine';
 
-import { areaJob } from './area';
-import type { EraseBy } from './area-work';
-import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import { areaJob } from '../area/area';
+import type { EraseBy } from '../area/area-work';
+import type { FillMargin } from '../area/fill-margin';
+import { holesOf, holeValues, splitHoles, stepHoles } from '../area/holes';
+import { brushMargin, withStrokeMargin } from '../area/stroke-margin';
+import type { PictureAspect } from '../canvas/layout';
+import type { PhotoDocument, Step } from '../document';
+import type { Edit } from '../edit';
+import { guarded } from '../flow-reads';
+import type { Flow, PhotoPorts } from '../flows';
+import { stepLayers } from '../step-layers';
 import {
   type Erasing,
   eraseStrokes,
@@ -11,11 +18,6 @@ import {
   takeBackErased,
   touchedHoles,
 } from './erase';
-import type { FillMargin } from './fill-margin';
-import { guarded } from './flow-reads';
-import type { Flow, PhotoPorts } from './flows';
-import { holesOf, holeValues, splitHoles, stepHoles } from './holes';
-import type { PictureAspect } from './layout';
 import { isRetouchStep } from './retouch';
 import {
   dropStroke,
@@ -27,8 +29,6 @@ import {
   withLayer,
 } from './retouch-paint';
 import type { RetouchOn } from './retouch-place';
-import { stepLayers } from './step-layers';
-import { brushMargin, withStrokeMargin } from './stroke-margin';
 
 /*
  * Erasing with a brush where the window has to look first: how much of a

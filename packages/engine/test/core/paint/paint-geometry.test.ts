@@ -9,9 +9,9 @@ import {
   normalizeStops,
   paintStops,
   stopsAsEnds,
-} from '../../src/core/paint-geometry';
-import { getLayerSpec } from '../../src/layers';
-import { normalizeValue, prop } from '../../src/schema';
+} from '../../../src/core/paint/paint-geometry';
+import { getLayerSpec } from '../../../src/layers';
+import { normalizeValue, prop } from '../../../src/schema';
 
 const FILL = {
   fillStyle: 'solid',

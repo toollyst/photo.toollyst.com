@@ -1,10 +1,14 @@
-import { envelopeMap, meshCorners } from '../../core/envelope';
-import { placementBox } from '../../core/geometry';
-import { walkPath } from '../../core/path-walk';
-import { placementLinear } from '../../core/placement';
+import { walkPath } from '../../core/path/path-walk';
+import type { PathData } from '../../core/path/vector-path';
+import { envelopeMap, meshCorners } from '../../core/place/envelope';
+import { placementBox } from '../../core/place/geometry';
+import { placementLinear } from '../../core/place/placement';
+import {
+  type WarpMap,
+  type WarpStyle,
+  warpMap,
+} from '../../core/place/warp-styles';
 import type { Placement, Rect, Size, WarpMesh } from '../../core/types';
-import type { PathData } from '../../core/vector-path';
-import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import type { WrapObject } from '../../schema';
 import {
   type FlowFrame,

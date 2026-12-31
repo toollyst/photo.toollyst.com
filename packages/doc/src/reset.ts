@@ -20,7 +20,7 @@ import { getTool, settingGroups } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, toolName } from './edit';
 import { updateStepValues } from './edits';
-import { frameOf } from './frames';
+import { frameOf } from './layers/frames';
 import { BOARD_TOOL } from './read';
 
 /*

@@ -15,7 +15,7 @@ import {
   shownOf,
   startPrint,
   usePrint,
-} from '../../../shared/model/print';
+} from '../../../shared/model/stage/print';
 
 /**
  * Shows the photo on the stage as it prints while that is on, by its own

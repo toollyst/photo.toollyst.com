@@ -1,7 +1,7 @@
 import { stepName } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
-import { boardOf, onlyThingOn, ownStepOf } from './read';
+import type { PhotoDocument, Step } from '../document';
+import { boardOf, onlyThingOn, ownStepOf } from '../read';
 
 /**
  * What a step is called in the layers' list: its layer's name, when it is

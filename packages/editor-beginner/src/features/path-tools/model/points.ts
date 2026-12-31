@@ -13,7 +13,7 @@ import {
 import { useMemo } from 'react';
 import { create } from 'zustand';
 
-import { type Line, lineOfPhoto } from '../../../shared/model/photo-line';
+import { type Line, lineOfPhoto } from '../../../shared/model/tools/photo-line';
 import { placesIn, pointIn } from '../lib/hit';
 import { POINTS } from './draw';
 

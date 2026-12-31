@@ -1,5 +1,5 @@
+import type { PhotoDocument } from '../document';
 import type { Again } from './again';
-import type { PhotoDocument } from './document';
 
 export type HistoryEntry = {
   /** Its own, however it is changed by what merges into it. */

@@ -1,8 +1,4 @@
-import { toolIds } from './add-sheet';
-import { fields } from './color';
-import { openGroup, put } from './column';
-import { open } from './develop';
-import { openImage } from './engine/agent';
+import { openImage } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -12,7 +8,11 @@ import {
   test,
   ui,
   wrappedLabels,
-} from './fixtures';
+} from '../fixtures';
+import { toolIds } from '../screens/add-sheet';
+import { openGroup, put } from '../screens/column';
+import { fields } from './color';
+import { open } from './develop';
 import { addLuts, cellOf, gridOf, lutFile, openLuts, tinted } from './lut';
 
 /*

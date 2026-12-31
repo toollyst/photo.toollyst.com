@@ -12,8 +12,8 @@ import {
   pathOnPicture,
   putPathOnPicture,
   settle,
-} from '../src';
-import { EMPTY, layered } from './fixtures';
+} from '../../src';
+import { EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 4000, height: 3000 };
 

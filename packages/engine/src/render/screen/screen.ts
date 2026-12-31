@@ -1,9 +1,9 @@
-import type { PixelBox } from '../retouch/pixels';
+import type { PixelBox } from '../../retouch/pixels';
+import type { SeenPart } from '../protocol';
+import { type PhotoState, screenOf } from '../state';
 import { showPart, showRest, wantsPart } from './part';
 import { sameView } from './part-pieces';
 import { previewAt, previewScale } from './previews';
-import type { SeenPart } from './protocol';
-import { type PhotoState, screenOf } from './state';
 
 /*
  * Worker only. The screen's picture drawn again apart from a run: the view
