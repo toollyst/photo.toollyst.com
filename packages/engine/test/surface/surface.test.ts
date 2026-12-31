@@ -240,7 +240,8 @@ describe('finding the face of a thing by its outline', () => {
     );
     const found = findSurface(blob, FRAME, [860, 560]);
     expect(found?.sure).toBe(0);
-    const [a, , c] = (found?.surface as Surface).corners;
+    const { surface } = found as { surface: Surface };
+    const [a, , c] = surface.corners;
     expect([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]).toEqual([860, 560]);
     expect(findSurface([[0, 0]], FRAME)).toBeNull();
   });

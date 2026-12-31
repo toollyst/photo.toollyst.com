@@ -1270,8 +1270,6 @@ export {
   contourCurve,
 } from './style/contour';
 export {
-  artCorners,
-  artMesh,
   type FoundSurface,
   faceOutline,
   findSurface,

@@ -1,13 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { call } from '../engine/agent';
 import { looked } from '../engine/areas/looked';
-import {
-  notBusy,
-  openWithPicker,
-  pixelPng,
-  settle,
-  ui,
-} from '../fixtures';
+import { notBusy, openWithPicker, pixelPng, settle, ui } from '../fixtures';
 import { put } from '../screens/column';
 
 /*
