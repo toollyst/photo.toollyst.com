@@ -12,9 +12,9 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
-import { editHelpers } from './hand-over';
-import { PhotoId, photoOf } from './target';
+import type { Editing, WindowPorts } from '../deps';
+import { editHelpers } from '../hand-over';
+import { PhotoId, photoOf } from '../target';
 
 export function blemishTools(deps: Editing & WindowPorts): Tool[] {
   const { edit } = editHelpers(deps);

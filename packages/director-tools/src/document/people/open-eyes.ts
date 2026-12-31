@@ -6,9 +6,9 @@ import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { type FoundFace, orderFaces } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing, Library, OpenEyesFound, WindowPorts } from './deps';
-import { editHelpers, preparedOr } from './hand-over';
-import { PhotoId, photoOf } from './target';
+import type { Editing, Library, OpenEyesFound, WindowPorts } from '../deps';
+import { editHelpers, preparedOr } from '../hand-over';
+import { PhotoId, photoOf } from '../target';
 
 const AMISS: Readonly<Record<OpenEyesFound['amiss'][number], string>> = {
   turned: 'their head is turned another way',

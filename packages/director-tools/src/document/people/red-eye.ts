@@ -6,9 +6,9 @@ import { type Tool, tool } from '@photo/director-mcp';
 import { eyesOf, type FlowProblem, redEyeFlow } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
-import { editHelpers, preparedOr } from './hand-over';
-import { PhotoId, photoOf } from './target';
+import type { Editing, WindowPorts } from '../deps';
+import { editHelpers, preparedOr } from '../hand-over';
+import { PhotoId, photoOf } from '../target';
 
 const said = ({ problem }: FlowProblem) =>
   problem === 'no-face'

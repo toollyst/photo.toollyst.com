@@ -32,8 +32,8 @@ import {
   engineLayers,
   MODEL_NOTE,
 } from '../catalogue';
-import { BODY_WORDS } from '../document/body';
-import { FACE_WORDS } from '../document/face';
+import { BODY_WORDS } from '../document/people/body';
+import { FACE_WORDS } from '../document/people/face';
 import { toolFields } from '../schema';
 import { camel, formLines, methodHelp, scriptTools, sdkIndex } from './sdk';
 

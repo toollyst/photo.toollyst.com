@@ -13,10 +13,10 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
+import type { Editing, WindowPorts } from '../deps';
+import { editHelpers, preparedOr } from '../hand-over';
+import { PhotoId, photoOf } from '../target';
 import { Background, BENDS_WITH_THEM, notesOf } from './face';
-import { editHelpers, preparedOr } from './hand-over';
-import { PhotoId, photoOf } from './target';
 
 /** How a person's words about a body become settings: help("bodies"). */
 export const BODY_WORDS = [

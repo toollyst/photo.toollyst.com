@@ -22,9 +22,9 @@ import {
 import { type FaceChange, faceChange } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, WindowPorts } from './deps';
-import { editHelpers, preparedOr } from './hand-over';
-import { PhotoId, photoOf } from './target';
+import type { Editing, WindowPorts } from '../deps';
+import { editHelpers, preparedOr } from '../hand-over';
+import { PhotoId, photoOf } from '../target';
 
 /** How a person's words about a face become settings: help("faces"). */
 export const FACE_WORDS = [

@@ -24,7 +24,7 @@ import {
 } from '@photo/doc';
 import { z } from 'zod';
 
-import type { Library } from './deps';
+import type { Library } from '../deps';
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const boxOut = (box: FaceBox) => [
