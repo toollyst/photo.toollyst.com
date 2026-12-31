@@ -99,8 +99,8 @@ type Pieces = {
   shapes: (Piece | null)[];
   /** The parts up to the last strokes that are found on those before them, and how many they are. */
   strokes: { piece: Piece; count: number } | null;
-  /** All of it up to the last change that looks at the picture, and how many those are. */
-  whole: { piece: Piece; count: number } | null;
+  /** All of it up to the hair found along its edge, and up to the last change that looks at the picture, and how many those are. */
+  wholes: { piece: Piece; count: number }[];
 };
 
 const known = new WeakMap<Area, Pieces>();
@@ -125,16 +125,22 @@ function piecesIn(area: Area): Pieces {
   const strokes =
     over < 0 ? null : pieceOf({ ...from, parts: parts.slice(0, over + 1) });
   const last = modify.findLastIndex(changeLooks);
-  const whole =
-    last < 0
-      ? null
-      : pieceOf({ ...from, parts, modify: modify.slice(0, last + 1) });
+  // What an edge goes on from once hair was found along it is its own: a
+  // model looked for that.
+  const hair = modify.findLastIndex(({ kind }) => kind === 'hair');
+  const wholes = [...new Set([hair, last])].flatMap((at) => {
+    const piece =
+      at < 0
+        ? null
+        : pieceOf({ ...from, parts, modify: modify.slice(0, at + 1) });
+    return piece ? [{ piece, count: at + 1 }] : [];
+  });
   found = {
     shapes: parts.map(({ shape }) =>
       shapeLooks(shape) && !isOver(shape) ? pieceOf(alone(shape)) : null,
     ),
     strokes: strokes && { piece: strokes, count: over + 1 },
-    whole: whole && { piece: whole, count: last + 1 },
+    wholes,
   };
   known.set(area, found);
   return found;
@@ -156,11 +162,11 @@ const inside = (area: Area): Area[] =>
 
 /** Its own pieces, but for those of the selections in it. */
 function ownOf(area: Area): Piece[] {
-  const { shapes, strokes, whole } = piecesIn(area);
+  const { shapes, strokes, wholes } = piecesIn(area);
   return [
     ...shapes.flatMap((piece) => piece ?? []),
     ...(strokes ? [strokes.piece] : []),
-    ...(whole ? [whole.piece] : []),
+    ...wholes.map(({ piece }) => piece),
   ];
 }
 
@@ -268,8 +274,9 @@ export function asKept(area: Area, drawn: readonly KeptPicture[] = []): Area {
   if (!drawn.length) return area;
   const pictureOf = (piece: Piece | null | undefined) =>
     piece && drawn.find(({ of }) => of === piece.name)?.shape;
-  const { shapes, strokes, whole } = piecesIn(area);
+  const { shapes, strokes, wholes } = piecesIn(area);
   const { parts, modify, ...rest } = area;
+  const whole = wholes.findLast(({ piece }) => pictureOf(piece));
   const all = pictureOf(whole?.piece);
   if (whole && all) {
     const { shown: _, ...edge } = rest;
@@ -372,6 +379,7 @@ export function extended(piece: Area, was: AreaShape): Area {
 /** The pictures there are but of the edge itself: what an edge is worked out on, and its values with it. */
 export function underEdge({ area, drawn = [] }: Holding): KeptPicture[] {
   const as = area && drawnArea(area);
-  const whole = as && piecesIn(as).whole?.piece.name;
+  const own = as && as.modify?.findLast(changeLooks)?.kind === 'edge';
+  const whole = own && piecesIn(as).wholes.at(-1)?.piece.name;
   return drawn.filter(({ of }) => of !== whole);
 }

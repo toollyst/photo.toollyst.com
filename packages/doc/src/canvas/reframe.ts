@@ -1037,6 +1037,20 @@ function reframeChange(change: AreaModify, how: Reframe): AreaModify {
       return { ...change, amount: length(change.amount), ...within };
     case 'refine':
       return { ...change, radius: length(change.radius), ...within };
+    case 'hair':
+      return {
+        ...change,
+        reach: length(change.reach),
+        ...(change.strokes
+          ? {
+              strokes: reframeStrokes<EdgeStroke & { from?: undefined }>(
+                change.strokes,
+                how,
+              ),
+            }
+          : {}),
+        ...within,
+      };
     case 'edge': {
       const { corner, ...edge } = change;
       return {

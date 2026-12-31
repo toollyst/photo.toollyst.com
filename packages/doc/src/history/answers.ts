@@ -135,6 +135,8 @@ const THINGS_KEPT = 8;
 const PICTURES_KEPT = 2;
 /** What strokes on an edge found (the engine's `edge-strokes.ts`): one for each edge painted on, so of as many. */
 const STROKES = 'strokes';
+/** The hair along an edge (the engine's `hair.ts`): of an edge's own, found again as strokes say where. */
+const HAIR = 'hair';
 const MANY: ReadonlySet<string> = new Set([
   ...(ASKED_AS.object ?? []),
   STROKES,
@@ -174,6 +176,7 @@ function askedIn(area: Area | null | undefined, kinds: Kinds) {
     ) {
       kinds.set(STROKES, 0);
     }
+    if (change.kind === 'hair') kinds.set(HAIR, kinds.get(HAIR) ?? 0);
   }
 }
 

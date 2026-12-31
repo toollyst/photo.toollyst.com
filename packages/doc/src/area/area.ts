@@ -338,6 +338,7 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
   grow: 'Grow selection',
   similar: 'Select similar',
   refine: 'Refine edge',
+  hair: 'Find hair',
   edge: 'Refine edge',
 };
 
@@ -566,6 +567,7 @@ function modifyJob(photo: Looked, change: AreaModify): AreaModifyJob {
     case 'grow':
     case 'similar':
     case 'refine':
+    case 'hair':
       return lookingJob(photo, change);
     case 'edge': {
       if (changeLooks(change)) return lookingJob(photo, change);

@@ -6,6 +6,8 @@ import {
   type AnswerJob,
   type Area,
   type AreaEdge,
+  type AreaHair,
+  type AreaModify,
   autoEdge,
   EDGE_VALUES,
   type EdgeBrush,
@@ -46,6 +48,19 @@ const NOTHING: AreaEdge = {
 function ownEdge({ modify }: Area): AreaEdge | null {
   const last = modify?.at(-1);
   return last?.kind === 'edge' && !last.within ? last : null;
+}
+
+/** Its changes, and the last of them that is the edge's own, apart. */
+function changesOf(area: Area): { under: AreaModify[]; own: AreaEdge | null } {
+  const own = ownEdge(area);
+  const all = area.modify ?? [];
+  return { under: own ? all.slice(0, -1) : [...all], own };
+}
+
+/** The hair found along its edge by the model, which its edge's own values go on from; null when none is. */
+export function hairNow(area: Area): AreaHair | null {
+  const last = changesOf(area).under.at(-1);
+  return last?.kind === 'hair' && !last.within ? last : null;
 }
 
 const TURNED: Partial<Record<EdgeBrush, EdgeBrush>> = {
@@ -97,13 +112,17 @@ export function edgePicture(photo: PhotoDocument): AnswerJob | null {
 
 /** Whether anything of its edge is refined. */
 export const isEdgeRefined = (area: Area): boolean =>
-  ownEdge(area) !== null || area.feather > 0 || !!area.decontaminate;
+  ownEdge(area) !== null ||
+  hairNow(area) !== null ||
+  area.feather > 0 ||
+  !!area.decontaminate;
 
 /** Whether it is refined otherwise than softened, so what it holds can be another. */
 export const isEdgeReshaped = (area: Area): boolean => {
   const own = ownEdge(area);
   return (
-    !!own && (!!own.strokes?.length || EDGE_VALUES.some((key) => own[key]))
+    hairNow(area) !== null ||
+    (!!own && (!!own.strokes?.length || EDGE_VALUES.some((key) => own[key])))
   );
 };
 
@@ -177,30 +196,105 @@ export function featherArea(
   return edit && { ...edit, label: 'Feather selection', key: 'area:feather' };
 }
 
-/** Paints a stroke on the selection's edge. */
+/**
+ * Paints a stroke on the selection's edge. Where the model found its hair,
+ * finding it again under a brush is the model's to do too, and putting it
+ * back leaves what was there before the hair.
+ */
 export function paintEdge(
   photo: PhotoDocument,
   stroke: EdgeStroke,
 ): Edit<true> | null {
   const { area } = photo;
-  return area
-    ? changeEdge(photo, { strokes: [...edgeNow(area).strokes, stroke] })
+  if (!area) return null;
+  const hair = hairNow(area);
+  const { strokes } = edgeNow(area);
+  if (!hair || (stroke.brush !== 'find' && stroke.brush !== 'back')) {
+    return changeEdge(photo, { strokes: [...strokes, stroke] });
+  }
+  const { under, own } = changesOf(area);
+  const painted = { ...hair, strokes: [...(hair.strokes ?? []), stroke] };
+  const made = normalizeArea({
+    ...area,
+    modify: [...under.slice(0, -1), painted, ...(own ? [own] : [])],
+  });
+  if (!made) return null;
+  // What was painted there before goes: it was of the edge as it was.
+  const over = strokes.length
+    ? changeEdge(
+        { ...photo, area: made },
+        { strokes: [...strokes, { ...stroke, brush: 'back' }] },
+      )
     : null;
+  return areaEdit(photo, 'Refine edge', over?.area ?? made);
+}
+
+/**
+ * How far from a selection's edge its hair is looked for by itself, in % of
+ * the picture's longer side: what an object model leaves out of a head of
+ * hair, and no more, for the farther from it the more there is to take for
+ * hair (docs/build/items/A-06.md). A brush says where it reaches farther.
+ */
+const HAIR_REACH = 3.2;
+
+/**
+ * Has the hair along the selection's edge found by the model, in place of
+ * the radius it was found again in and the specks cleared for that; what is
+ * painted on it and the rest of its values go on from there. Null without a
+ * selection, or when it is already.
+ */
+export function findHair(photo: PhotoDocument, frame: Size): Edit<true> | null {
+  const { area } = photo;
+  if (!area || hairNow(area)) return null;
+  const { under, own } = changesOf(area);
+  const { width, height } = frame;
+  const reach =
+    (HAIR_REACH * Math.max(width, height)) / Math.min(width, height);
+  const hair: AreaHair = { kind: 'hair', reach };
+  const made = normalizeArea({
+    ...area,
+    modify: [
+      ...under,
+      sampledNow(photo, hair) ?? hair,
+      ...(own ? [{ ...own, radius: 0, specks: 0 }] : []),
+    ],
+  });
+  return made && areaEdit(photo, 'Find hair', made);
+}
+
+/** Leaves the selection's edge as it was before its hair was found; the rest of its values stay. */
+export function dropHair(photo: PhotoDocument): Edit<true> | null {
+  const { area } = photo;
+  if (!area || !hairNow(area)) return null;
+  const { under, own } = changesOf(area);
+  const made = normalizeArea({
+    ...area,
+    modify: [...under.slice(0, -1), ...(own ? [own] : [])],
+  });
+  return made && areaEdit(photo, 'Remove found hair', made);
 }
 
 /** The radius and the specks that suit what the selection was made by (Auto), in % of the shorter side. */
 export const autoEdgeOf = (area: Area, frame: Size) => autoEdge(area, frame);
 
-/** The selection as it was before anything of its edge was refined. */
-export function beforeEdge(area: Area): Area {
-  const { decontaminate: _, modify, ...rest } = area;
-  const changes = ownEdge(area) ? (modify ?? []).slice(0, -1) : modify;
+const withChanges = (area: Area, changes: AreaModify[]): Area => {
+  const { decontaminate: _, modify: __, ...rest } = area;
   return {
     ...rest,
     feather: 0,
-    ...(changes?.length ? { modify: changes } : {}),
+    ...(changes.length ? { modify: changes } : {}),
   };
-}
+};
+
+/** What the values of its edge go on from: the selection without them, its hair found. */
+export const edgeGround = (area: Area): Area =>
+  withChanges(area, changesOf(area).under);
+
+/** The selection as it was before anything of its edge was refined. */
+export const beforeEdge = (area: Area): Area => {
+  const { under } = changesOf(area);
+  return withChanges(area, hairNow(area) ? under.slice(0, -1) : under);
+};
 
 /** Puts the selection's edge back as it was before it was refined. */
 export function clearEdge(photo: PhotoDocument): Edit<true> | null {

@@ -231,6 +231,7 @@ const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
   grow: 'Grow mask',
   similar: 'Mask similar',
   refine: 'Refine mask edge',
+  hair: 'Find hair in mask',
   edge: 'Refine mask edge',
 };
 
