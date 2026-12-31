@@ -9,6 +9,7 @@ import { useFrame } from '../../../shared/lib/use/use-frame';
 import { PaintColors } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { InsideSwitch } from '../../../shared/ui/inside-switch';
+import { LikeOptions } from '../../../shared/ui/like-options';
 import { BrushSizeLine, BrushSizeRow } from '../../../shared/ui/px-brush-size';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import {
@@ -120,7 +121,7 @@ function InHand({
 export function BrushOptions({ photoId }: { photoId: string }) {
   const t = useT();
   const frame = useFrame(photoId);
-  const { brush, steady } = useBrushInHand();
+  const { brush, erase, steady } = useBrushInHand();
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const screen = useBrushScreen((s) => s.screen);
   const back = () => show('brush');
@@ -166,6 +167,7 @@ export function BrushOptions({ photoId }: { photoId: string }) {
           onChange={(next) => useBrushInHand.setState({ steady: next })}
         />
       </div>
+      {brush.mixer && !erase ? null : <LikeOptions tool="brush" />}
       <SymmetryOptions />
       {photo ? <InsideSwitch photo={photo} /> : null}
     </div>

@@ -21,6 +21,7 @@ import {
   strokesPlaced,
 } from '../../../shared/model/tools/strokes';
 import { allOver, onAllOver } from './all-over';
+import { beneathIn } from './beneath';
 import { paintableNow } from './clear';
 import { mixes, wetIn } from './wet';
 
@@ -135,7 +136,13 @@ export class LivePaint {
                   : wetIn(this.photoId, part),
             },
           }
-        : {}),
+        : stroke.autoMask === undefined
+          ? {}
+          : {
+              // What the stage shows, for the first strokes.
+              like: (part) =>
+                beneathIn(this.photoId, part) ?? shownPart(this.photoId, part),
+            }),
     });
     return made;
   }

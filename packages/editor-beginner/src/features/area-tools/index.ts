@@ -10,7 +10,7 @@ export {
   touchMask,
 } from './model/mask-tool';
 export { askNamed, openWords } from './model/named';
-export { useReading } from './model/reading';
+export { saysOf, useReading, useReadingOf } from './model/reading';
 export { REFINE_KEYS } from './model/refine';
 export { AREA_TOOLS } from './model/tools';
 export { EdgeGroup } from './ui/edge-group';

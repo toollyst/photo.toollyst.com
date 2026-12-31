@@ -41,6 +41,7 @@ import {
   nextCoverColor,
   OVERLAY_KEYS,
 } from '../../../shared/model/stage/mask-cover';
+import { useLike } from '../../../shared/model/tools/like';
 import {
   brushStep,
   pxBrush,
@@ -50,7 +51,7 @@ import {
 import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import type { XY } from '../lib/box';
 import { KeysHeld } from '../lib/keys';
-import { strokeMask, useMaskStrokes } from '../model/mask-strokes';
+import { likeOfMask, strokeMask, useMaskStrokes } from '../model/mask-strokes';
 import {
   hasBrush,
   maskState,
@@ -60,6 +61,7 @@ import {
   touchMask,
   useMaskBrush,
 } from '../model/mask-tool';
+import { startReading } from '../model/reading';
 import { AreaSurface, type Hover } from './area-surface';
 import { MovedMask } from './mask-move';
 
@@ -149,6 +151,15 @@ function MaskBrush({
       set: (cover) => useMaskBrush.setState({ cover }),
     },
   });
+  // What it is like is read before the first stroke, and stays there for
+  // those just painted when the next is a plain one.
+  const like = useLike((s) => s.mask.on);
+  const [reads, setReads] = useState(like);
+  if (like && !reads) setReads(true);
+  useEffect(
+    () => (reads ? startReading(photoId, 'color') : undefined),
+    [photoId, reads],
+  );
   const ring = useRef<HTMLSpanElement>(null);
   const way = useRef<Way | null>(null);
   const brush = useMaskBrush();
@@ -172,6 +183,7 @@ function MaskBrush({
         points: [],
         ...(soft ? { soft } : {}),
         ...(cover < 100 ? { cover } : {}),
+        ...likeOfMask(photoId),
         hide: strokeHides({ hide, turned: alt }),
       },
     };

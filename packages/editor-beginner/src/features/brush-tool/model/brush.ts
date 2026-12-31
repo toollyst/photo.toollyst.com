@@ -19,6 +19,7 @@ import { type OurBrush, ourBrush } from '@photo/engine-tools';
 import { create } from 'zustand';
 
 import type { Way } from '../../../shared/lib/stage/hand-stroke';
+import { likeNow } from '../../../shared/model/tools/like';
 import { pxBrush, setPxBrush } from '../../../shared/model/tools/px-brush';
 import { symmetryNow } from './symmetry';
 
@@ -181,6 +182,8 @@ export function strokeOfWay(
     ...(leans && brush.tilt
       ? { tilt: leans.flatMap(({ x, y }) => [hundredth(x), hundredth(y)]) }
       : {}),
+    // A mixer brush takes what is there with it, whatever its color.
+    ...(brush.mixer && !erase ? {} : likeNow('brush')),
     brush: brushOnPhoto(brush, short),
   };
 }

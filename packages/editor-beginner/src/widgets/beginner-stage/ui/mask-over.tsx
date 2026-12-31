@@ -16,13 +16,16 @@ import {
   type Paint,
   type PaintSurface,
   renderEngine,
+  type Stroke,
 } from '@photo/engine';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   asPainted,
+  saysOf,
   useMaskCover,
   useMaskStrokes,
+  useReadingOf,
 } from '../../../features/area-tools';
 import { coverStyle, useCover } from '../../../shared/model/stage/mask-cover';
 import { type Over, OverPicture } from '../lib/over-picture';
@@ -43,11 +46,18 @@ function useShown(photo: Photo): Shown | null {
     s.now?.photoId === photo.id ? s.now : null,
   );
   const { live, fresh } = useMaskStrokes();
+  // The pixels strokes that reach only like colors look at.
+  const read = useReadingOf(photo.id, 'color')?.state === 'there';
   const waiting = usePieces<MaskStroke>(photo.id);
   if (!picture) return null;
   const { size, plain, some, current } = picture;
   const onTop = [...waiting, ...(live ? [live] : NONE)];
   const base = { size, by: NOWHERE, current };
+  const lookOf = (strokes: readonly Stroke[]) => {
+    const look = strokes.some(({ autoMask }) => autoMask !== undefined);
+    const id = look && read && saysOf(photo.id, 'color')?.kept?.id;
+    return id ? { look: id } : {};
+  };
   if (!covers && !alone) {
     // Seen as they are painted, until the photo shows what comes of them.
     const strokes = [
@@ -69,6 +79,7 @@ function useShown(photo: Photo): Shown | null {
           ...asPainted(stroke),
           erase: false,
         })),
+        ...lookOf(strokes.map(asPainted)),
       },
     };
   }
@@ -80,12 +91,14 @@ function useShown(photo: Photo): Shown | null {
     : first && !first.hide
       ? plain.nothing
       : plain.all;
+  const strokes = [...(some ? picture.strokes : []), ...onTop.map(asPainted)];
   const what: Paint = {
     kind: 'mask',
     as: alone ? 'mask' : 'cover',
     of: hidden ? 'hidden' : 'shown',
     strength,
-    strokes: [...(some ? picture.strokes : []), ...onTop.map(asPainted)],
+    strokes,
+    ...lookOf(strokes),
   };
   return {
     ...base,

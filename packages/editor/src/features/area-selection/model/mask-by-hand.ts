@@ -12,6 +12,7 @@ import {
   type MaskNow,
   type MaskRow,
   type MaskStroke,
+  maskArea,
   maskMoved,
   maskPartFlow,
   maskRows,
@@ -21,12 +22,18 @@ import {
   rowAt,
   selectionPartFlow,
   selectMask,
+  selectMaskFlow,
   withoutRow,
   withPart,
   withRow,
   withStroke,
 } from '@photo/doc';
-import type { Affine, AreaOp, AreaShape } from '@photo/engine';
+import {
+  type Affine,
+  type AreaOp,
+  type AreaShape,
+  strokesLook,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -600,7 +607,14 @@ export function switchMask(photoId: string, id: string) {
 /** Selects what a layer's mask shows. A model's cutout is drawn first. */
 export async function maskToSelection(photoId: string, id: string) {
   const start = startOf(photoId, id);
+  const photo = usePhotoStore.getState().photos[photoId];
+  const mask = photo && maskOfLayer(photo, id);
+  const area = mask && maskArea(mask);
   await making(msg('Making the mask…'), async () => {
+    if (area && strokesLook(area)) {
+      commitFlow(photoId, await selectMaskFlow(photo, id, photoPorts(photoId)));
+      return null;
+    }
     const from = start && (await start);
     usePhotoStore
       .getState()

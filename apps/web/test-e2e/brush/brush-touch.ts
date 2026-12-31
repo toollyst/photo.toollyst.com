@@ -21,6 +21,7 @@ export function brushByFinger({ phone }: { phone: boolean }) {
         change: 'Change this brush',
         symmetry: 'Symmetry',
         on: 'Mandala',
+        like: 'Only like colors',
       },
     ],
     [
@@ -32,6 +33,7 @@ export function brushByFinger({ phone }: { phone: boolean }) {
         change: '브러시 고치기',
         symmetry: '대칭',
         on: '만다라',
+        like: '비슷한 색만',
       },
     ],
   ] as const) {
@@ -76,6 +78,9 @@ export function brushByFinger({ phone }: { phone: boolean }) {
       }
       await check('editor');
       await page.getByRole('button', { name: words.back }).tap();
+      await page.getByRole('switch', { name: words.like }).tap();
+      await expect(page.locator('[data-like="on"]')).toBeVisible();
+      await check('like');
       await page.getByRole('combobox', { name: words.symmetry }).tap();
       await page.getByRole('option', { name: words.on }).tap();
       await expect(page.locator('[data-symmetry="mandala"]')).toBeVisible();

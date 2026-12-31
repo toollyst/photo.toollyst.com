@@ -89,6 +89,7 @@ import {
 } from '../../../shared/model/tools/px-brush';
 import { pressName } from '../../../shared/model/value-press';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
+import { LikeOptions } from '../../../shared/ui/like-options';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { useMaskCover } from '../lib/use-mask-cover';
@@ -1228,6 +1229,7 @@ export function MaskOptions({ photoId }: { photoId: string }) {
   return (
     <div className="@container/mask grid grid-cols-1 gap-1.5">
       <BrushLine photo={photo} />
+      <LikeOptions tool="mask" />
       <Parts
         photo={photo}
         rows={rows}

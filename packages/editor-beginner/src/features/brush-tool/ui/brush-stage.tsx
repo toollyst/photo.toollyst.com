@@ -24,6 +24,7 @@ import { strokeEnd, strokeEnded } from '../../../shared/lib/stage/stroke-ends';
 import { useBrushKeys } from '../../../shared/lib/use/use-brush-keys';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import { insideFor, watchSelection } from '../../../shared/model/tools/inside';
+import { useLike } from '../../../shared/model/tools/like';
 import { usePaint } from '../../../shared/model/tools/paint';
 import { pxBrush } from '../../../shared/model/tools/px-brush';
 import { paintLive, strokesPlaced } from '../../../shared/model/tools/strokes';
@@ -38,6 +39,7 @@ import {
 } from '../../../shared/ui/stage/photo-surface';
 import { colorShown } from '../lib/color-shown';
 import { allOver, forgetAllOver } from '../model/all-over';
+import { beneathReady, forgetBeneath } from '../model/beneath';
 import {
   BRUSH,
   changeBrush,
@@ -63,6 +65,7 @@ function Painting({ photo }: { photo: Photo }) {
   const short = Math.min(frame.width, frame.height);
   const view = useStageView((s) => s.views[photoId]);
   const { brush, erase } = useBrushInHand();
+  const like = useLike((s) => s.brush.on);
   const color = usePaint((s) => s.color);
   const ring = useRef<RingHandle>(null);
   /** ⌥ is held: a press takes a color of the photo. */
@@ -104,14 +107,27 @@ function Painting({ photo }: { photo: Photo }) {
         return;
       }
       const way: Way = { points: [{ x: 0, y: 0 }], pressed: null };
-      allOver(photoId, strokeOfWay(way, 1, frame, color), long);
+      const stroke = strokeOfWay(way, 1, frame, color);
+      allOver(photoId, stroke, long);
+      if (like) beneathReady(photoId, stroke, long);
+      else forgetBeneath(photoId);
     }, 150);
     return () => clearTimeout(timer);
-  }, [photo.steps, photo.groups, photo.selection, brush, erase, color, view]);
+  }, [
+    photo.steps,
+    photo.groups,
+    photo.selection,
+    brush,
+    erase,
+    color,
+    view,
+    like,
+  ]);
   useEffect(
     () => () => {
       forgetAllOver(photoId);
       forgetWet(photoId);
+      forgetBeneath(photoId);
     },
     [photoId],
   );

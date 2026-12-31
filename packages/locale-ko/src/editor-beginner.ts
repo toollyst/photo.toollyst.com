@@ -1036,6 +1036,10 @@ export const editorBeginner: Messages = {
   'The layer it would go on is locked.': '들어갈 레이어가 잠겨 있습니다.',
   'The layer it would go on is hidden.': '들어갈 레이어가 숨어 있습니다.',
   'Only inside the selection': '선택 안에만',
+  'Only like colors': '비슷한 색만',
+  'Reaches only colors like the one under the middle of the brush, so it stops at edges.':
+    '브러시 한가운데가 지나는 색과 비슷한 곳만 칠합니다. 그래서 경계에서 멈춥니다.',
+  'Only like where it began': '처음 누른 색만',
   'Nothing is painted': '칠하지 않았습니다',
   'That is outside what is selected. Turn off “Only inside the selection” to paint there.':
     '선택 밖입니다. 거기에 칠하려면 ‘선택 안에만’을 끄세요.',

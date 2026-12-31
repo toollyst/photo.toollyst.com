@@ -8,6 +8,7 @@ import {
   type Size,
   type Stroke,
   sameData,
+  strokesLook,
 } from '@photo/engine';
 import { useEffect } from 'react';
 import { create } from 'zustand';
@@ -24,6 +25,7 @@ import { useTools } from '../../../shared/tools';
 import { modelsHere } from './made-of';
 import { maskHeld, maskOfLayer, useMaskHold } from './mask-hold';
 import { startNow } from './mask-start';
+import { askedName } from './picture-says';
 
 /*
  * The mask being changed as a picture of its own, for the stage to show
@@ -65,8 +67,8 @@ const MOST_PAINTED = 24;
 /** How long a mask's longer side is drawn while a hand drags it, in pixels: as large as the photo it sees then. */
 const DRAGGED_SIDE = 2048;
 
-/** A mask drawn, and the area it is of; `small`: while it was dragged, not every pixel of it. */
-type Kept = { area: Area; answer: KeptAnswer; small: boolean };
+/** A mask drawn, the area it is of and the picture that looks at; `small`: while it was dragged, not every pixel of it. */
+type Kept = { area: Area; on: string; answer: KeptAnswer; small: boolean };
 
 /** The area of the mask held, on a model's cutout what its mask is to start from once that is there; null: none, undefined: not there yet. */
 function heldArea(photo: Photo): Area | null | undefined {
@@ -162,16 +164,17 @@ class MaskWatch {
     if (!area || this.asking || this.failed === area) return;
     const { following } = useTools.getState();
     const { kept } = this;
-    if (kept && sameData(kept.area, area) && (!kept.small || following)) {
-      return;
-    }
+    const looks = !isAreaKept(area) || strokesLook(area);
+    const on = looks ? askedName(this.photoId) : '';
+    const same = !!kept && kept.on === on && sameData(kept.area, area);
+    if (same && (!kept.small || following)) return;
     const busy = !!computing[this.photoId];
     // What looks at the picture waits for it, and for the hand on it.
-    if (!isAreaKept(area)) {
+    if (looks) {
       if (busy || following) return;
       if (areaModelItems(area).length && !modelsHere(area)) return;
     } else if (busy && (this.painted || !isShown(photo))) return;
-    void this.ask(photo, area, following && isAreaKept(area));
+    void this.ask(photo, area, on, following && !looks);
   }
 
   /** Says what there is to paint now; whether it is all there by a few strokes on what was drawn. */
@@ -217,7 +220,7 @@ class MaskWatch {
     return false;
   }
 
-  private async ask(photo: Photo, area: Area, small: boolean) {
+  private async ask(photo: Photo, area: Area, on: string, small: boolean) {
     const hold = maskHeld(this.photoId);
     const mask = hold && maskOfLayer(photo, hold.id);
     if (!mask) return;
@@ -241,7 +244,7 @@ class MaskWatch {
         ...bytes,
       });
       const before = this.kept;
-      this.kept = { area, answer, small: by < 1 };
+      this.kept = { area, on, answer, small: by < 1 };
       this.look();
       if (before) renderEngine.selections.letAnswerGo(before.answer);
     } catch (error) {

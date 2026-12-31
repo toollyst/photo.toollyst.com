@@ -4,6 +4,7 @@ import {
   type KeptAnswer,
   type Person,
   renderEngine,
+  stableStringify,
 } from '@photo/engine';
 
 import { areaAnswer, usePhotoStore } from '../../../entities/photo';
@@ -52,15 +53,16 @@ const askJob = (photoId: string, ask: AreaAsk) => {
 };
 
 /** The picture that is asked, by name. */
-function askedName(photoId: string): string {
+export function askedName(photoId: string): string {
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];
   const hold = maskHeld(photoId);
   if (!photo) return '';
   const { key, version } = shownFrameOf(aimedPhoto(photo), results[photoId]);
-  // What a layer draws itself changes with it, not with what is under it.
+  // What a layer draws itself changes with it, not with what is under it, nor with its mask.
   const own = hold && lookInOf(photo, hold.id) === 'layer';
-  return own ? `${key} ${version} ${photo.updatedAt}` : `${key} ${version}`;
+  const look = own && askJob(photoId, { kind: 'pixels' })?.look;
+  return `${key} ${version}${look ? ` ${stableStringify(look)}` : ''}`;
 }
 
 export class PictureSays {
