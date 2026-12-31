@@ -40,7 +40,7 @@ import {
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
 import { type Smaller, sixteenBitCut } from '../../../shared/lib/smaller';
-import { pixelsOf } from './pixels';
+import { pixelsOf } from '../../../entities/photo';
 import { outputSettingsOf } from './save-for';
 
 /*

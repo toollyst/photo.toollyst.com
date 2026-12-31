@@ -1,44 +1,22 @@
-import {
-  AUDIO_TOOL,
-  audioMix,
-  momentKey,
-  type Timeline,
-  timelineOf,
-  timelinePlan,
-  videoMoments,
-} from '@photo/doc';
+import { timelineOf } from '@photo/doc';
 import {
   encodeGif,
   frameCount,
   MAX_CANVAS,
   renderEngine,
   type Size,
-  VIEW_TRACK,
-  viewAt,
 } from '@photo/engine';
 
 import {
-  addAsset,
-  assetBlob,
-  forgetAssets,
   layerFrame,
+  momentPainter,
+  timelineSound,
   usePhotoStore,
 } from '../../../entities/photo';
-import {
-  decodeAudio,
-  encodeAudio,
-  type MixedSound,
-  mixAudio,
-} from '../../../shared/lib/audio';
+import { encodeAudio } from '../../../shared/lib/audio';
 import { stripExtension } from '../../../shared/lib/format';
 import { type Smaller, videoSmaller } from '../../../shared/lib/smaller';
 import { encodeVideo, videoSizeFor } from '../../../shared/lib/video';
-import {
-  framePng,
-  readVideo,
-  type VideoReader,
-} from '../../../shared/lib/video-frames';
-import { pixelsOf } from './pixels';
 
 /*
  * A photo's video timeline as a file, as Photoshop's Render Video: each
@@ -67,132 +45,6 @@ function videoSize(frame: Size, height: number | null): Size {
   const even = (n: number) =>
     Math.min(MAX_CANVAS, Math.max(2, Math.round(n / 2) * 2));
   return { width: even(w), height: even(h) };
-}
-
-/** Draws each moment of `timeline` on a canvas the video's size. */
-function momentPainter(
-  photoId: string,
-  timeline: Timeline,
-  frame: Size,
-  size: Size,
-) {
-  const view = timeline.tracks.find((track) => track.id === VIEW_TRACK);
-  let drawn: { key: string; picture: ImageBitmap } | null = null;
-  const readers = new Map<string, Promise<VideoReader>>();
-  const readerOf = (videoId: string) => {
-    let reader = readers.get(videoId);
-    if (!reader) {
-      const blob = assetBlob(videoId);
-      reader = blob
-        ? readVideo(blob)
-        : Promise.reject(new Error('A video of this photo is missing.'));
-      readers.set(videoId, reader);
-    }
-    return reader;
-  };
-  /** Each video layer's frame at `t`, as assets for this moment. */
-  const stillsAt = async (
-    photo: Parameters<typeof videoMoments>[0],
-    t: number,
-  ) => {
-    const stills = new Map<string, string>();
-    for (const moment of videoMoments(photo, t)) {
-      const reader = await readerOf(moment.video);
-      const still = await reader.frameAt(moment.seconds);
-      stills.set(moment.stepId, addAsset(await framePng(still)));
-      still.close();
-    }
-    return stills;
-  };
-  const pictureAt = async (t: number) => {
-    const photo = usePhotoStore.getState().photos[photoId];
-    if (!photo) throw new Error('This photo is not open.');
-    const key = momentKey(photo, t);
-    if (drawn?.key === key) return drawn.picture;
-    const stills = await stillsAt(photo, t);
-    const report = await renderEngine
-      .bake(photoId, timelinePlan(photo, t, frame, stills))
-      .finally(() => forgetAssets(stills.values()));
-    const pixels = report
-      ? await pixelsOf(report.blob, report.frame ?? frame, report)
-      : new ImageData(frame.width, frame.height);
-    const picture = await createImageBitmap(pixels);
-    drawn?.picture.close();
-    drawn = { key, picture };
-    return picture;
-  };
-  return {
-    async paint(t: number, context: OffscreenCanvasRenderingContext2D) {
-      const picture = await pictureAt(t);
-      const state = viewAt(view, t, timeline.duration);
-      context.fillStyle = '#000000';
-      context.fillRect(0, 0, size.width, size.height);
-      // The view's middle, moved, seen larger and turned, fills the video.
-      const scale = state.scale / 100;
-      context.translate(size.width / 2, size.height / 2);
-      context.rotate((state.rotation * Math.PI) / 180);
-      context.scale(
-        (scale * size.width) / frame.width,
-        (scale * size.height) / frame.height,
-      );
-      context.translate(
-        -(0.5 + state.x) * frame.width,
-        -(0.5 + state.y) * frame.height,
-      );
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(picture, 0, 0);
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      if (state.cover > 0) {
-        context.globalAlpha = Math.min(1, state.cover);
-        context.fillStyle = timeline.fadeColor;
-        context.fillRect(0, 0, size.width, size.height);
-        context.globalAlpha = 1;
-      }
-    },
-    close: () => {
-      drawn?.picture.close();
-      for (const reader of readers.values()) {
-        reader.then((open) => open.close()).catch(() => undefined);
-      }
-    },
-  };
-}
-
-/**
- * The video's sound: each audio layer's and video layer's, decoded and
- * mixed, then encoded; none when nothing sounds. A video file without
- * sound is silent; a sound file that won't decode is an error.
- */
-async function soundtrack(
-  photo: Parameters<typeof audioMix>[0],
-  duration: number,
-) {
-  const pieces = audioMix(photo);
-  if (!pieces.length) return undefined;
-  const decoded = new Map<string, Promise<AudioBuffer | null>>();
-  const sounds: MixedSound[] = [];
-  for (const piece of pieces) {
-    const isAudio =
-      photo.steps.find((step) => step.id === piece.stepId)?.toolId ===
-      AUDIO_TOOL;
-    let sound = decoded.get(piece.asset);
-    if (!sound) {
-      const blob = assetBlob(piece.asset);
-      sound = blob
-        ? decodeAudio(blob).catch((error) => {
-            if (isAudio) throw error;
-            return null;
-          })
-        : isAudio
-          ? Promise.reject(new Error('A sound of this photo is missing.'))
-          : Promise.resolve(null);
-      decoded.set(piece.asset, sound);
-    }
-    const buffer = await sound;
-    if (buffer) sounds.push({ ...piece, sound: buffer });
-  }
-  if (!sounds.length) return undefined;
-  return encodeAudio(await mixAudio(sounds, duration));
 }
 
 /**
@@ -254,7 +106,8 @@ export async function timelineFile(
         name: `${base}.gif`,
       };
     }
-    const audio = await soundtrack(photo, timeline.duration);
+    const sound = await timelineSound(photo, timeline.duration);
+    const audio = sound && (await encodeAudio(sound));
     const blob = await encodeVideo({
       ...size,
       audio,

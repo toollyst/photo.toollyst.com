@@ -20,6 +20,7 @@ export {
   discardPhoto,
 } from './lib/create-photo';
 export { photoDocument } from './lib/document';
+export { pixelsOf } from './lib/drawn-pixels';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { elementFrom, elementPicture, NOTHING_TO_KEEP } from './lib/element';
 export { photoFileSays } from './lib/file-says';
@@ -53,6 +54,11 @@ export {
 export { levelsOf, selectedWithin } from './lib/levels';
 export { liveForm, useLiveForm } from './lib/live-form';
 export { roomForFiles, roomToOpen, SMALL_FILE } from './lib/machine';
+export {
+  momentPainter,
+  throughView,
+  timelineSound,
+} from './lib/moments';
 export {
   computedPhoto,
   failureIn,

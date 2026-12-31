@@ -3,7 +3,7 @@ import { encodeApng, encodeGif, renderEngine } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
 import { stripExtension } from '../../../shared/lib/format';
-import { pixelsOf } from './pixels';
+import { pixelsOf } from '../../../entities/photo';
 
 /*
  * A photo's frame animation as a file: each frame (the document with that
