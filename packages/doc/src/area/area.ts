@@ -32,7 +32,6 @@ import {
   type Size,
   type StepJob,
   type Stroke,
-  sameData,
   shapeLooks,
   shapePath,
   transformArea,
@@ -62,13 +61,7 @@ import {
 import { type Baked, type BakePlan, BITMAP_TOOL } from '../retouch/bake';
 import { areaBox } from './area-box';
 import { drawnArea, drawnAs, WHOLE_AREA } from './area-drawn';
-import {
-  areasOf,
-  asKept,
-  drawnOf,
-  type KeptPicture,
-  piecesOf,
-} from './area-kept';
+import { asKept, piecesOf } from './area-kept';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining

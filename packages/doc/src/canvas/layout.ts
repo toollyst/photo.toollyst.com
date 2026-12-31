@@ -11,17 +11,14 @@ import {
   getLayerSpec,
   isDistorted,
   type LayerData,
-  movesPicture,
   type Placement,
   pathTextFit,
   pictureMap,
   placementOutline,
   type Rect,
   type Size,
-  valuesOf,
   wrappedTextFit,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from '../document';
 import { placedBox } from '../layers/align';
 import { boardMove } from '../layers/board-move';

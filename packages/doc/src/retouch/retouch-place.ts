@@ -15,7 +15,6 @@ import {
   groupChain,
   groupSpan,
   inGroup,
-  isStepLocked,
   isStepOn,
   ownStepOf,
   selectedThing,

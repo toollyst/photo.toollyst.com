@@ -1,5 +1,4 @@
 import {
-  type AbrFile,
   type AbrLeft,
   type BrushGiven,
   type BrushPreset,

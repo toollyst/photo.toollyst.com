@@ -18,12 +18,7 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import type {
-  DocumentLayout,
-  LayerComp,
-  PhotoDocument,
-  Step,
-} from '../document';
+import type { LayerComp, PhotoDocument, Step } from '../document';
 import { type Edit, toolStep } from '../edit';
 import { reframeComps } from '../layers/comps';
 import { isStepOn, zoneSpans } from '../read';

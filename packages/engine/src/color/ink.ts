@@ -1,4 +1,4 @@
-import { D50, labOfXyz, rgbOfLab, xyzOfLab } from '../core/color/color-space';
+import { labOfXyz, rgbOfLab, xyzOfLab } from '../core/color/color-space';
 import {
   type ColorProfile,
   colorProfile,

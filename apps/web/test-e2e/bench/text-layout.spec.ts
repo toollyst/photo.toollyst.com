@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLayer, call } from '../engine/agent';
-import { expect, notBusy, openWithPicker, settle, test } from '../fixtures';
+import { notBusy, openWithPicker, settle, test } from '../fixtures';
 import { largeScene } from '../screens/add-sheet';
 import { photoBox } from '../selection/area-draw';
 import { traced } from './traced';

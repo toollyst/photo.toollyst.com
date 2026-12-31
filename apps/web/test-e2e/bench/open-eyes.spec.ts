@@ -1,4 +1,4 @@
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, openWithPicker, test, ui } from '../fixtures';
 import {
   type Drawn,
   eyeAt,

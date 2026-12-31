@@ -17,7 +17,6 @@ import {
   SlantLines,
   usePhotoStore,
   useStageAids,
-  useStageView,
   useT,
 } from '@photo/editor';
 import { ontoSlant, type Size } from '@photo/engine';

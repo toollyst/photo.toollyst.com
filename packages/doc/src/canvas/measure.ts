@@ -1,13 +1,10 @@
 import {
   type AreaMeasure,
-  DEFAULT_PPI,
-  fromPixels,
   type LineMeasure,
   levelTurn,
   lineMeasure,
   type MeasurePoint,
   type Size,
-  type Unit,
 } from '@photo/engine';
 
 import type { CountGroup, DocumentLayout, PhotoDocument } from '../document';

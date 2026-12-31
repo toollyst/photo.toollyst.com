@@ -18,7 +18,6 @@ import {
   type Collection,
   changedAction,
   changeInfo,
-  type DocumentLibrary,
   developPresetAssets,
   type Edit,
   type Element,

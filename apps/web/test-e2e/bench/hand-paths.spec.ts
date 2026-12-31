@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import { spot } from '../design/pen';
 import { addLayer, call } from '../engine/agent';
 import {
-  expect,
   notBusy,
   openWithPicker,
   settle,

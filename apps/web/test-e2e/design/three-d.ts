@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLayer, call } from '../engine/agent';
-import { expect, notBusy, settle, ui } from '../fixtures';
+import { notBusy, settle, ui } from '../fixtures';
 import { retouched } from '../retouch/retouch';
 import { idle } from '../selection/area-work';
 import { SIZE } from './pen';

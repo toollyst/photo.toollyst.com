@@ -4,7 +4,6 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
-  type photo,
   settle,
   solidPhoto,
   test,

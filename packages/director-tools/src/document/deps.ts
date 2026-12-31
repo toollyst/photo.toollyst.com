@@ -12,7 +12,6 @@ import type {
   Collection,
   DevelopPreset,
   DevelopPresetEntry,
-  DocumentLibrary,
   Edit,
   EyesOpened,
   FileMetadata,
