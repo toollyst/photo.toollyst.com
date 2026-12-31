@@ -1,3 +1,4 @@
+import { asKept } from '@photo/doc';
 import {
   isAreaKept,
   type LevelCounts,
@@ -34,7 +35,7 @@ export async function selectedWithin(
     height: Math.max(1, Math.round(height * by)),
     step: '',
   };
-  return isAreaKept(photo.area) && by < 1
+  return isAreaKept(asKept(photo.area, photo.drawn)) && by < 1
     ? areaBytes(photoId, photo, { of: 'counted', small })
     : areaBytes(photoId, photo, { of: 'counted' });
 }

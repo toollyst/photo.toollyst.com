@@ -183,6 +183,11 @@ export const areasOf = ({ area, channels = [] }: Holding): Area[] => [
   ...channels.map((channel) => channel.area),
 ];
 
+/** Whether something of what is selected was found, and its picture isn't kept yet: it is once the photo is at rest. */
+export const lacksPicture = ({ area, drawn = [] }: Holding): boolean =>
+  !!area &&
+  piecesOf(area).some(({ name }) => !drawn.some(({ of }) => of === name));
+
 /** The pictures of `all` (the first of a name) that what is selected or saved has a piece of. */
 export function drawnOf(
   photo: Holding,

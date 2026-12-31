@@ -195,9 +195,11 @@ export {
 } from './area-edge';
 export { drawPieces, piecesToDraw } from './area-keep';
 export {
+  asKept,
   covers,
   drawnOf,
   type KeptPicture,
+  lacksPicture,
   underEdge,
 } from './area-kept';
 export { USUAL_MARGIN } from './area-margin';
