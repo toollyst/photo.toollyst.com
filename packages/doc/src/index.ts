@@ -1453,7 +1453,6 @@ export {
   CAMERA_RANGE,
   cameraBy,
   EYE_LEVEL,
-  type Ground,
   groundFlow,
   groundOf,
   metersOf,

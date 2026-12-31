@@ -602,6 +602,9 @@ export function qualityOf(
         ));
         d = made;
       } else {
+        // Counted among the block's edges as it was, noise's with them.
+        const there = Math.hypot(wasFaces.across[p], wasFaces.down[p]);
+        edges[block] += soft(strength, EDGE) * soft(there, EDGE / 2);
         const [hx, hy] = facingAt(wasFaces, width, height, x, y);
         before = Math.hypot(hx, hy);
         if (!soft(before, EDGE / 2)) continue;
@@ -621,7 +624,7 @@ export function qualityOf(
       }
       const edge = soft(strength, EDGE) * soft(before, EDGE / 2);
       if (!edge) continue;
-      edges[block] += edge;
+      if (from >= 0) edges[block] += edge;
       const weight = edge * soft(d, OFF) * soft(made, OFF * 0.6);
       if (!weight) continue;
       halos[block] += weight;
