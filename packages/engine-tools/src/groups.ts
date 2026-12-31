@@ -539,8 +539,8 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       { label: msg('Where it was'), keys: ['fill', 'detail', 'spare', 'seed'] },
       { label: msg('Along a plane'), keys: ['planeTop', 'planeBottom'] },
     ],
-    // All of what a crop cut some off: the crop's own.
-    hidden: ['whole', 'wholeOf'],
+    // Another picture's pixels, where the app laid them; all of what a crop cut some off: the crop's own.
+    hidden: ['asset', 'lies', 'whole', 'wholeOf'],
   }),
   // How finely it is drawn is that of the time it was made.
   liquify: () => ({
@@ -576,7 +576,10 @@ export function settingGroups(kind: string): readonly SettingGroup[] {
   const area = keys.filter((key) => regional && key in REGION_PROPS);
   const masks = keys.filter((key) => key in MASK_PROPS);
   const styles = keys.filter((key) => key in STYLE_PROPS);
-  const boxes = keys.filter((key) => spec.props[key]?.type === 'transform');
+  const boxes = keys.filter((key) => {
+    const prop = spec.props[key];
+    return prop?.type === 'transform' && !prop.told;
+  });
   const shared = new Set([
     ...wraps,
     ...blends,

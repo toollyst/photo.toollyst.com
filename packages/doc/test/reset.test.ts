@@ -57,6 +57,7 @@ describe('what is a setting', () => {
       kind: tool.id.slice('layer:'.length),
       key,
       type: fieldSpec(tool, key).type,
+      told: fieldSpec(tool, key).told,
     })),
   );
 
@@ -91,7 +92,7 @@ describe('what is a setting', () => {
 
   it('knows where every kind with a box starts', () => {
     const boxed = props
-      .filter(({ type }) => type === 'transform')
+      .filter(({ type, told }) => type === 'transform' && !told)
       .map(({ kind }) => kind);
     expect([...new Set(boxed)].sort()).toEqual(Object.keys(BOX_STARTS).sort());
   });

@@ -177,8 +177,8 @@ const facesRuntime = (faces: StandInFace[]) =>
       `segment: (image) => { fetch('${RUNS}/people', { mode: 'no-cors' });`,
     )
     .replace(
-      'detect: () => {',
-      `detect: () => { fetch('${RUNS}/faces', { mode: 'no-cors' });`,
+      'detect: (image) => {',
+      `detect: (image) => { fetch('${RUNS}/faces', { mode: 'no-cors' });`,
     )
     .replace(
       'detect: () => ({ landmarks: bodies })',

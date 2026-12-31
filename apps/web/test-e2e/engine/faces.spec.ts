@@ -79,7 +79,7 @@ test('finds the faces and slims one, under the layers, from the model kept on th
 test('finds a face lying on its side, where it lies', async ({ page }) => {
   // As the model: a face not upright is not seen.
   const upright = standInRuntime([{ x: 0.3, y: 0.4, size: 0.3 }]).replace(
-    'detect: () => {',
+    'detect: (image) => {',
     'detect: (image) => { if (image.width >= image.height) return { faceLandmarks: [] };',
   );
   await page.context().route(FACE_RUNTIME_URLS, (route) =>

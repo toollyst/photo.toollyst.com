@@ -214,9 +214,11 @@ export function boxResets(
   const tool = getTool(step.toolId);
   const key =
     tool &&
-    Object.keys(tool.fields).find(
-      (each) => fieldSpec(tool, each).type === 'transform',
-    );
+    Object.keys(tool.fields).find((each) => {
+      const spec = fieldSpec(tool, each);
+      // Where the app laid its pixels is no box of a hand's.
+      return spec.type === 'transform' && !spec.told;
+    });
   if (!tool || !key) return null;
   const { props } = materialize(tool, step)[0];
   return turnsOnly(photo, step, props[key] as Placement, props.source)

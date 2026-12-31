@@ -210,9 +210,10 @@ export const FaceLandmarker = {
     if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
     return {
       // Of a picture's parts, looked at for small faces, it sees none: they
-      // are drawn on a canvas, the picture itself is a bitmap.
+      // are squares drawn on a canvas.
       detect: (image) => {
-        if (image instanceof OffscreenCanvas) return { faceLandmarks: [] };
+        const { width, height } = image;
+        if (image instanceof OffscreenCanvas && width === height) return { faceLandmarks: [] };
         const until = Date.now() + ${hold};
         while (Date.now() < until) {}
         return { faceLandmarks: faces };
