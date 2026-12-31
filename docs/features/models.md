@@ -27,7 +27,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 - **아래를 읽는 레이어**는 spec의 `seesThrough`로 말합니다(리터치의 "모두 보기", 합성 마무리, 변위, 혼합 브러시): 그런 것이 든 그룹의 답은 그룹 아래도 같아야 맞습니다.
 - **모델을 쓰는 새 레이어**는 `answered`에 물음(종류, 항목, 답을 바꾸는 값, 받은 것의 해시)과 두는 법(`pictureKept`·`planesKept`)을 주면 됩니다. 물음에 빠진 값이 있으면 옛 답이 말없이 묶이므로, 답을 바꾸는 값은 모두 적습니다.
 - **메모리**: 픽셀과 같은 예산입니다. 밀려나면 디스크 스크래치, 거기도 자리가 없으면 지금 보이는 레이어가 쓰지 않는 것만 버립니다.
-- 얼굴·몸 레이어는 찾은 점이 문서의 값이라 답을 따로 두지 않습니다. 아직 남지 않는 것은 선택 영역과 저장한 선택의 답입니다(다시 열면 한 번 돕니다).
+- 얼굴·몸 레이어는 찾은 점이 문서의 값이라 답을 따로 두지 않습니다. 선택 영역과 저장한 선택은 나온 그림과 답이 함께 남습니다(S-39).
 - 시험: Vitest `test/render/models/answering.test.ts`·`model-pictures.test.ts`, `doc`의 `answer-seen.test.ts`, 에디터의 `works-answers.test.ts`, E2E `engine/models/answers-kept.spec.ts`·`answers-apart.spec.ts`(모든 모델의 대역 `every-model.ts`)·`answers-room.spec.ts`, desktop `answers.spec.ts`.
 
 ## 제품 사진(오픈마켓)
@@ -57,4 +57,4 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 
 ## colorize 레이어
 
-`colorize` 레이어(포토샵의 뉴럴 필터 Colorize)는 모델 항목 `colorize`(DDColor tiny, 135 MB, WebGPU면 빠름)가 512 × 512 회색 사본의 색(Lab의 a, b)만 주고 사진의 밝기는 원본 크기 그대로 둡니다(`filters/colorize.ts`, 순수 함수; 미리보기와 원본이 같은 색). 자동 색(`auto`, 끄면 사진의 원래 색), 초점(`points`: `prop.colorPoints`의 `whole`이라 그림의 0–1, 근처이고 밝기가 비슷한 곳을 그 색으로; 모델 없이도 손으로 칠함), 채도·시안/빨강·마젠타/초록·노랑/파랑, 색 얼룩 줄이기. 에이전트는 `add_layer`·`set_values`. 사람은 추가 시트의 보정 탭 "색 입히기"(고른 것 바로 위에 얹고 기둥에서 값을 만짐, S-34). 칸은 아이콘만 보여 시트를 여는 것만으로 모델을 받지 않습니다. 초점을 사진 위에서 찍는 도구는 아직.
+`colorize` 레이어(포토샵의 뉴럴 필터 Colorize)는 모델 항목 `colorize`(DDColor tiny, 135 MB, WebGPU면 빠름)가 512 × 512 회색 사본의 색(Lab의 a, b)만 주고 사진의 밝기는 원본 크기 그대로 둡니다(`filters/colorize.ts`, 순수 함수; 미리보기와 원본이 같은 색). 자동 색(`auto`, 끄면 사진의 원래 색), 초점(`points`: `prop.colorPoints`의 `whole`이라 그림의 0–1, 근처이고 밝기가 비슷한 곳을 그 색으로; 모델 없이도 손으로 칠함), 채도·시안/빨강·마젠타/초록·노랑/파랑, 색 얼룩 줄이기. 에이전트는 `add_layer`·`set_values`. 사람은 추가 시트의 보정 탭 "색 입히기"(고른 것 바로 위에 얹고 기둥에서 값을 만짐, S-34). 칸은 아이콘만 보여 시트를 여는 것만으로 모델을 받지 않습니다. 초점을 사진 위에서 찍는 도구는 N-15.
