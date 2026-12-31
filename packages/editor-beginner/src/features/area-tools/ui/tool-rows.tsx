@@ -128,7 +128,7 @@ export function ToolRows({
               data-area-tool={tool.id}
               pressed={tool.id === held}
               onClick={() => take(tool.id)}
-              className="shrink-0 px-1.5 pointer-coarse:min-w-11"
+              className="shrink-0 px-1 pointer-coarse:min-w-11 pointer-coarse:px-1.5"
             >
               {t(tool.name)}
             </BarChip>
