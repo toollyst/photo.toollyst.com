@@ -92,7 +92,9 @@ export const GROUPS: Record<string, Row[]> = {
     ['Green fringe', 'layer:lens-correction', 'green', 15],
     ['Lens vignetting', 'layer:lens-correction', 'vignette', 16],
   ],
+  // What the edges keep comes with it: edge-stretch.spec.ts's.
   Perspective: [
+    ['Edge stretch', 'layer:lens-correction', 'projection', 23],
     ['Rotate', 'layer:lens-correction', 'rotate', 5],
     ['Vertical perspective', 'layer:lens-correction', 'vertical', 17],
     ['Horizontal perspective', 'layer:lens-correction', 'horizontal', 18],

@@ -34,6 +34,7 @@ import {
   lensProfile,
   serveLenses,
 } from './lens';
+import { saidIn } from './straighten';
 
 /*
  * The photo's lens and its perspective by hand (docs/build/items/S-15.md):
@@ -339,7 +340,7 @@ test('a photo with no walls stays as it is, and it says so', async ({
   await openImage(page, fisheyeSea().file);
   const group = await openGroup(page, 'Perspective');
   await group.getByRole('button', { name: 'Upright' }).click();
-  await expect(group.getByRole('status')).toContainText(
+  await expect(saidIn(group)).toContainText(
     'Nothing in the photo is long enough to go by',
     { timeout: 20_000 },
   );

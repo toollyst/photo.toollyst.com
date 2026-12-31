@@ -1,8 +1,8 @@
 import type { StandInFace } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
-import { colorsAt, type Point } from '../engine/agent';
-import { pixelPng, type TestFile } from '../fixtures';
+import { exported } from '../engine/agent';
+import { expect, pixelPng, type TestFile } from '../fixtures';
 import { lensExif, withExif } from '../text/sheet-photo';
 
 /*
@@ -85,25 +85,45 @@ export function groupPhoto({
   };
 }
 
-const GRID = { across: 450, down: 300 };
+/** The finished photo's colors at `across` × `down` places of it, read at once. */
+async function gridOf(
+  page: Page,
+  across: number,
+  down: number,
+): Promise<number[][]> {
+  const { base64, mimeType } = await exported(page);
+  return page.evaluate(
+    async ({ data, type, across, down }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type }));
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      const all = context.getImageData(0, 0, width, height).data;
+      return Array.from({ length: across * down }, (_, i) => {
+        const x = Math.floor((((i % across) + 0.5) / across) * width);
+        const y = Math.floor(((Math.floor(i / across) + 0.5) / down) * height);
+        const at = (y * width + x) * 4;
+        return [all[at], all[at + 1], all[at + 2]];
+      });
+    },
+    { data: base64, type: mimeType, across, down },
+  );
+}
 
-/** What the finished photo shows: how stretched each head is (its longest way over its shortest), and how far the wall's lines stray, in shares of its height. */
+export const GRID = { across: 450, down: 300 };
+
+/** How stretched each head of the finished photo is: its longest way over its shortest. */
 export async function measured(page: Page, heads: number, shape = 3 / 2) {
   const { across, down } = GRID;
-  const points = Array.from(
-    { length: across * down },
-    (_, i): Point => [
-      ((i % across) + 0.5) / across,
-      (Math.floor(i / across) + 0.5) / down,
-    ],
-  );
-  const colors = await colorsAt(page, points);
+  const colors = await gridOf(page, across, down);
   const stretch = COLORS.slice(0, heads).map((color) => {
-    const own = points
-      .filter((_, i) =>
-        color.every((value, k) => Math.abs(colors[i][k] - value) < 30),
-      )
-      .map(([x, y]) => [x * shape, y]);
+    const own = colors.flatMap((at, i) =>
+      color.every((value, k) => Math.abs(at[k] - value) < 30)
+        ? [[((i % across) / across) * shape, Math.floor(i / across) / down]]
+        : [],
+    );
     const mean = [0, 1].map(
       (k) => own.reduce((sum, at) => sum + at[k], 0) / own.length,
     );
@@ -117,39 +137,34 @@ export async function measured(page: Page, heads: number, shape = 3 / 2) {
   return { stretch, colors };
 }
 
-/** How far each upright gap of the wall is, along the photo's height, from where it is at the top: rows of places it is dark at. */
-export async function uprightsStray(page: Page): Promise<number> {
-  const columns = 900;
-  const rows = [0.03, 0.2, 0.93, 0.97];
-  const colors = await colorsAt(
-    page,
-    rows.flatMap((y) =>
-      Array.from(
-        { length: columns },
-        (_, i): Point => [(i + 0.5) / columns, y],
-      ),
-    ),
-  );
-  /** The middles of the dark runs of a row. */
-  const gaps = rows.map((_, row) => {
+/** How far the wall's upright gaps are, along the photo's height, from where they are at its top, in shares of its height. */
+export async function uprightsStray(page: Page, shape = 3 / 2) {
+  const [across, down] = [900, 60];
+  const colors = await gridOf(page, across, down);
+  /** The middles of the dark runs of a row of places. */
+  const gapsIn = (row: number) => {
     const found: number[] = [];
     let from = -1;
-    for (let i = 0; i <= columns; i++) {
+    for (let i = 0; i <= across; i++) {
       const dark =
-        i < columns && colors[row * columns + i].every((value) => value < 130);
+        i < across && colors[row * across + i].every((value) => value < 130);
       if (dark && from < 0) from = i;
       if (!dark && from >= 0) {
-        if (i - from < 40 && from > 0 && i < columns)
-          found.push((from + i) / 2);
+        // One the photo ends in is no gap's middle; a level one is all dark.
+        if (i - from < 40 && from > 0 && i < across) found.push((from + i) / 2);
         from = -1;
       }
     }
     return found;
-  });
-  const [top, ...others] = gaps;
+  };
+  // Clear of the heads and of the level gaps.
+  const rows = [...Array(down).keys()].map(gapsIn);
+  const most = Math.max(...rows.map(({ length }) => length));
+  const [top, ...others] = rows.filter(({ length }) => length === most);
+  expect(others.length).toBeGreaterThan(5);
   return Math.max(
     ...others.flatMap((row) =>
-      top.map((at) => Math.min(...row.map((x) => Math.abs(x - at))) / 600),
+      top.map((at, i) => (Math.abs(row[i] - at) / across) * shape),
     ),
   );
 }

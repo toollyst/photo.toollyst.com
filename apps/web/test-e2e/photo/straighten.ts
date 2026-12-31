@@ -36,8 +36,9 @@ export async function slidersOf(page: Page) {
   };
 }
 
-/** The line under the buttons that says what was found. */
-export const saidIn = (where: Locator) => where.locator('p[role="status"]');
+/** The line under the buttons that says what was found (what its faces said is under theirs). */
+export const saidIn = (where: Locator) =>
+  where.locator('p[role="status"]:not([data-fitted])');
 
 /** Presses one of them; until what it found is said. */
 export async function pressWay(where: Locator, name: string) {

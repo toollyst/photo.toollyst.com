@@ -1,7 +1,13 @@
 import { undo } from '../engine/agent';
 import { expect, expectNoCutText, test, ui } from '../fixtures';
 import { fitted, openStretched, pressFit, projectionOf } from './edge-stretch';
-import { GROUPS, groupPhoto, measured, uprightsStray } from './group-photo';
+import {
+  GRID,
+  GROUPS,
+  groupPhoto,
+  measured,
+  uprightsStray,
+} from './group-photo';
 import { lensOf } from './straighten';
 
 /*
@@ -25,7 +31,9 @@ test('a press fits it to the faces: the ends of the row are round again, the wal
   for (const stretch of after.stretch) expect(stretch).toBeLessThan(1.1);
   expect(await uprightsStray(page)).toBeLessThan(0.004);
   // Filled to its corners.
-  for (const at of [0, 449, 299 * 450, 300 * 450 - 1]) {
+  const { across, down } = GRID;
+  const last = across * down - 1;
+  for (const at of [0, across - 1, last - across + 1, last]) {
     expect(Math.max(...after.colors[at])).toBeGreaterThan(50);
   }
 
