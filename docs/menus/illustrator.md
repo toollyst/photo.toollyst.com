@@ -39,7 +39,7 @@
 | Define Pattern | 있음 | 무늬 만들기 |
 | Edit Colors › Recolor, Adjust Balance, Blend, Convert, Invert, Saturate | 있음 | 색 바꾸기, 보정 레이어 |
 | Edit Colors › Overprint Black | N-21 | |
-| Edit Original | 뺌 | 다른 앱으로 보내지 않음. 원본 파일이 바뀌면 새로 읽음 |
+| Edit Original | N-23 | 다른 앱에서 고친 원본을 새로 읽기 |
 | Transparency Flattener Presets | 뺌 | PDF/X-1a가 저절로 합침 |
 | Tracing Presets, Print Presets, SWF Presets | 있음 | 추적의 셋, 인쇄는 마지막 값을 기억 |
 | Perspective Grid Presets | 있음 | 원근 격자는 문서가 지님 |
@@ -89,7 +89,8 @@
 | Fill with Placeholder Text | N-28 | |
 | Type on a Path, Path Options | 있음 | 글자를 선 위에 |
 | Area Type Options, Threaded Text, Fit Headline | 있음 | 영역 글자, 다음 글상자, 상자 채우기 |
-| Resolve Missing Fonts, Find Font, Retype | 있음 | 없는 글꼴 알림, 글꼴 바꾸기, 비슷한 글꼴 |
+| Find Font, Retype | 있음 | 글꼴 바꾸기, 사진 속 글자와 비슷한 글꼴 |
+| Resolve Missing Fonts | N-28 | |
 | Composite Fonts | N-19 | |
 | Change Case, Smart Punctuation, Create Outlines | 있음 | 글자의 명령 |
 | Optical Margin Alignment, Hyphenation, Justification, Tabs | 있음 | 문단의 칸, 탭 |

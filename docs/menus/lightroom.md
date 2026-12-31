@@ -64,9 +64,11 @@
 | --- | --- | --- |
 | Add to Collection, Open in Loupe | 있음 | 모음에 넣기, 크게 보기 |
 | Edit In › Photoshop, Other Editor, Open as Layers | N-23 | 여러 장을 레이어로. 다른 앱으로 보내기는 PSD로 됨 |
-| Photo Merge › HDR, Panorama, HDR Panorama | 있음 | 사진 합치기 |
+| Photo Merge › HDR, Panorama | 있음 | 사진 합치기 |
+| Photo Merge › HDR Panorama | N-26 | 지금은 HDR로 합친 것들을 다시 파노라마로 |
 | Stacking › Group, Auto-Stack, Top, Up, Down | 있음 | 스택 |
-| Create Virtual Copy, Set Copy as Original | 있음 | 가상 사본 |
+| Create Virtual Copy | 있음 | 가상 사본 |
+| Set Copy as Original | 뺌 | 사본도 저마다 온전한 작업이라 주인이 따로 없음 |
 | Rotate Left, Right, Flip | 있음 | 돌리기 |
 | Set Flag, Rating, Color Label, Auto Advance | 있음 | 깃발, 별, 라벨(P, X, 1–5) |
 | Refine Photos | 있음 | 골라내기 |

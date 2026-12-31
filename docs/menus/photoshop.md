@@ -38,7 +38,7 @@
 | Scripts › Image Processor | 있음 | 여러 장 내보내기 |
 | Scripts › Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks | N-23 | |
 | Scripts › Load Files into Stack | N-23 | 여러 파일을 한 문서의 레이어로 |
-| Scripts › Statistics | N-23 | 사진 더미의 평균, 중간값, 최대 |
+| Scripts › Statistics | 있음 | 사진 합치기의 겹치기: 중간값, 평균, 밝은 쪽, 어두운 쪽 |
 | Scripts › Script Events Manager, Browse | 뺌 | 에이전트의 `run`이 스크립트를 대신함 |
 | Import › Variable Data Sets | 있음 | 표로 여러 장(CSV, 엑셀) |
 | Import › Images from Device, WIA Support | N-27 | |
@@ -122,7 +122,8 @@
 | Duplicate, Delete, Rename | 있음 | ⌘D 자리의 복제, ⌫, 두 번 누르기 |
 | Delete › Hidden Layers | N-23 | |
 | Layer Style › 열 가지, Blending Options | 있음 | 레이어 스타일, 혼합 조건, 녹아웃 |
-| Layer Style › Copy, Paste, Clear, Global Light, Hide All, Scale Effects | 있음 | 스타일 복사와 붙여넣기, 전역 빛 |
+| Layer Style › Clear, Global Light, Hide All | 있음 | 스타일의 칸, 전역 빛 |
+| Layer Style › Copy, Paste, Scale Effects | N-23 | 지금은 그래픽 스타일로 저장해 옮김 |
 | Layer Style › Create Layers | N-23 | 효과를 레이어로 떼기 |
 | Smart Filter, Disable, Delete Filter Mask | 있음 | 판 위의 효과와 그 마스크 |
 | New Fill Layer, New Adjustment Layer | 있음 | 추가 시트 |
@@ -134,9 +135,10 @@
 | Create, Release Clipping Mask | 있음 | 클리핑 마스크 |
 | Mask All Objects | 있음 | 사람과 물체를 골라 저마다 마스크로 |
 | Smart Objects › Convert, New via Copy, Edit Contents, Relink, Replace, Export Contents | 있음 | 판과 이어진 사본, 내용 바꾸기 |
-| Smart Objects › Embed, Convert to Linked, Update | 있음 | 원본을 참조. 파일이 바뀌면 알리고 새로 읽음 |
+| Smart Objects › Embed, Convert to Linked | 있음 | 원본을 늘 참조. 사본은 프로젝트로 내보낼 때만 |
+| Smart Objects › Update Modified Content | N-23 | 다른 앱에서 고친 원본을 알리고 새로 읽기 |
 | Smart Objects › Reset Transform, Convert to Layers, Rasterize | 있음 | 값을 처음으로, 판 풀기, 픽셀로 |
-| Smart Objects › Stack Mode | N-23 | |
+| Smart Objects › Stack Mode | 있음 | 사진 합치기의 겹치기. 다시 열어 방법을 바꿈 |
 | Convert to Mockup | 있음 | 목업 |
 | Video Layers | 있음 | 비디오 클립. 필드 해석은 디인터레이스 |
 | Rasterize | 있음 | 픽셀로 |
@@ -164,7 +166,7 @@
 | Font Preview Size | 뺌 | 글꼴 고르기가 치던 글로 보여 줌 |
 | Language Options › East Asian | 있음 | 한국어 조판(N-07) |
 | Language Options › Middle Eastern, Kashidas | N-28 | 오른쪽에서 쓰는 글 |
-| Manage Missing Fonts, Validate Fonts | 있음 | 없는 글꼴을 알리고 대신할 것을 고름 |
+| Manage Missing Fonts, Validate Fonts | N-28 | 지금은 말없이 비슷한 글꼴로 |
 | Paste Placeholder Text | N-28 | |
 | Release Dynamic Fit | 있음 | 상자 채우기와 정한 크기 바꾸기 |
 | Load, Save Default Type Styles | 있음 | 공유 라이브러리의 글자 스타일 |
