@@ -75,16 +75,20 @@ jobs:
       matrix:
         part:
           # Parts as long as each other, by how long each spec took
-          # (scripts/e2e-part.mjs), not as many tests in each.
-          - { name: screens 1/9, part: 'scripts/e2e-part.mjs 1/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 2/9, part: 'scripts/e2e-part.mjs 2/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 3/9, part: 'scripts/e2e-part.mjs 3/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 4/9, part: 'scripts/e2e-part.mjs 4/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 5/9, part: 'scripts/e2e-part.mjs 5/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 6/9, part: 'scripts/e2e-part.mjs 6/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 7/9, part: 'scripts/e2e-part.mjs 7/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 8/9, part: 'scripts/e2e-part.mjs 8/9 --project=desktop --project=mobile --project=tablet' }
-          - { name: screens 9/9, part: 'scripts/e2e-part.mjs 9/9 --project=desktop --project=mobile --project=tablet' }
+          # (scripts/e2e-part.mjs), not as many tests in each. With the other
+          # jobs they are nineteen, of the twenty GitHub runs at once for free.
+          - { name: screens 1/12, part: 'scripts/e2e-part.mjs 1/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 2/12, part: 'scripts/e2e-part.mjs 2/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 3/12, part: 'scripts/e2e-part.mjs 3/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 4/12, part: 'scripts/e2e-part.mjs 4/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 5/12, part: 'scripts/e2e-part.mjs 5/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 6/12, part: 'scripts/e2e-part.mjs 6/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 7/12, part: 'scripts/e2e-part.mjs 7/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 8/12, part: 'scripts/e2e-part.mjs 8/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 9/12, part: 'scripts/e2e-part.mjs 9/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 10/12, part: 'scripts/e2e-part.mjs 10/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 11/12, part: 'scripts/e2e-part.mjs 11/12 --project=desktop --project=mobile --project=tablet' }
+          - { name: screens 12/12, part: 'scripts/e2e-part.mjs 12/12 --project=desktop --project=mobile --project=tablet' }
           - { name: site, part: 'scripts/e2e-part.mjs 1/1 --project=site --project=site-mobile --project=site-tablet' }
           - { name: engine 1/4, part: 'scripts/e2e-part.mjs 1/4 --project=engine' }
           - { name: engine 2/4, part: 'scripts/e2e-part.mjs 2/4 --project=engine' }
