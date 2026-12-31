@@ -23,6 +23,8 @@ export type TestClient = {
   /** Calls a tool as an agent in `mode` (Propose unless said). */
   callTool(name: string, args: JsonObject, mode?: Mode): Promise<ToolResult>;
   listTools(): Promise<ToolInfo[]>;
+  /** How many photos are open now. */
+  photosOpen(): number;
   /** Every call made in this window so far. */
   calls(): LoggedCall[];
   /** Every engine layer's kind. */
@@ -126,6 +128,7 @@ export function installTestClient() {
     callTool: async (name, args, mode = 'propose') =>
       (await clientFor(mode)).callTool(name, args),
     listTools: async () => (await clientFor('ask')).listTools(),
+    photosOpen: () => usePhotoStore.getState().order.length,
     calls: () => useCallLog.getState().calls,
     layerKinds: () => Object.keys(layerSpecs),
     bench: (kind, width, height, runs, engine) =>

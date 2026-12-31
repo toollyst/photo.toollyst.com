@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { largeScene } from '../add-sheet';
 import type { XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle } from '../fixtures';
 import { moves } from './moves';
 
 /** How closely the photo goes with a hand that bends it, on 24 MP: for the speed tests of the tools that do. */
@@ -11,7 +11,7 @@ import { moves } from './moves';
 export const SIZE: XY = [6000, 4000];
 
 export const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 120_000,
   });
 

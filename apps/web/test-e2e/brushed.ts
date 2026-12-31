@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { onScreen, pull, take, type XY } from './area-draw';
 import { paintedOn, readThere } from './find';
-import { expect, settle, ui } from './fixtures';
+import { expect, notBusy, settle, ui } from './fixtures';
 import { maskOf } from './selection';
 
 /*
@@ -267,7 +267,7 @@ export const digestOf = async (page: Page) => (await maskOf(page))?.digest;
 
 /** What is selected is there, and the photo rests. */
 export async function rests(page: Page) {
-  await expect(page.locator('[data-stage][aria-busy="true"]')).toHaveCount(0);
+  await notBusy(page, {}, '[data-stage][aria-busy="true"]');
   await expect(paintedOn(page)).not.toHaveAttribute('data-painted', 'there');
   await settle(page);
 }

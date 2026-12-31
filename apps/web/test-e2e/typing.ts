@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { blank, onScreen, type XY } from './area-draw';
 import { addLayer, exported } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { expect, notBusy, settle, ui } from './fixtures';
 import { MOD } from './pen';
 import { retouched } from './retouch';
 
@@ -75,7 +75,7 @@ export async function textThere(page: Page, values: object) {
 
 /** Once nothing is being drawn any more. */
 export async function drawn(page: Page) {
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await notBusy(page);
   await settle(page);
 }
 

@@ -15,7 +15,7 @@ import { dragSlider, fill, numberOf, open, panelOf, undoOnce } from './develop';
 import { call, exported } from './engine/agent';
 import { roomPhoto, stepsOf, valuesOf } from './engine/develop';
 import { roughPhoto } from './engine/noise';
-import { expect, settle, test, ui } from './fixtures';
+import { expect, notBusy, settle, test, ui } from './fixtures';
 
 /*
  * Sharpness in the develop panel (docs/build/items/S-14.md): judged at
@@ -24,7 +24,7 @@ import { expect, settle, test, ui } from './fixtures';
  */
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 60_000,
   });
 

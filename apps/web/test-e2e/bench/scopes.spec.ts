@@ -1,5 +1,5 @@
 import { largeScene } from '../add-sheet';
-import { expect, openWithPicker, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, test, ui } from '../fixtures';
 import { boxOf, pickScope } from '../scopes';
 
 /*
@@ -16,7 +16,7 @@ test('a value of 24 MP dragged under each view', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
   const idle = () =>
-    expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    notBusy(page, {
       timeout: 120_000,
     });
   await idle();

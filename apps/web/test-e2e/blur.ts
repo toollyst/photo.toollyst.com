@@ -3,7 +3,14 @@ import type { Locator, Page } from '@playwright/test';
 import { put } from './column';
 import { call } from './engine/agent';
 import { looked } from './engine/looked';
-import { expect, openWithPicker, pixelPng, settle, ui } from './fixtures';
+import {
+  expect,
+  notBusy,
+  openWithPicker,
+  pixelPng,
+  settle,
+  ui,
+} from './fixtures';
 
 /*
  * A blur's places on the photo (docs/build/items/S-16.md), for its tests in
@@ -24,7 +31,7 @@ export const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 
 /** Nothing is being drawn. */
 export const drawn = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 60_000,
   });
 

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { largeScene } from '../add-sheet';
 import { onScreen, type XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
 
@@ -67,7 +67,7 @@ test('a shape of eight fills and outlines on 24 MP', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 120_000,
   });
   await settle(page);

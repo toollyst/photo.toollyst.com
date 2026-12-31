@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { largeScene } from '../add-sheet';
 import { photoBox } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test } from '../fixtures';
 import { traced } from './traced';
 
 /*
@@ -54,7 +54,7 @@ async function open(page: Page, values: object) {
   return String(stepId);
 }
 const still = async (page: Page) => {
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   await page.waitForTimeout(1500);

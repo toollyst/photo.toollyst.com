@@ -1,6 +1,6 @@
 import { onScreen } from './area-draw';
 import { takeBrush } from './brush';
-import { expect, test, ui } from './fixtures';
+import { expect, test, ui, undoSaid } from './fixtures';
 import {
   drawn,
   openWall,
@@ -123,6 +123,6 @@ test('a shape is kept, added again on another photo, and taken away', async ({
   await own.last().hover();
   await page.getByRole('button', { name: 'Remove Star' }).click();
   await expect(own).toHaveCount(1);
-  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await undoSaid(page);
   await expect(own).toHaveCount(2);
 });

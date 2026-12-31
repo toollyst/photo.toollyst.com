@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { crc32, expect, type TestFile, ui } from '../fixtures';
+import { crc32, expect, notBusy, type TestFile, ui } from '../fixtures';
 import { addLayer, call, exported } from './agent';
 import { type EveryModel, scene } from './every-model';
 import { keptOf, keptText, openFromDisk } from './on-disk';
@@ -12,7 +12,7 @@ import { keptOf, keptText, openFromDisk } from './on-disk';
 
 /** Nothing is at work, for whoever looks at the stage. */
 export const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 45_000,
   });
 

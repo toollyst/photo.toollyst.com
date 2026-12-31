@@ -1,6 +1,6 @@
 import { largeScene } from '../add-sheet';
 import { onScreen, type XY } from '../area-draw';
-import { expect, openWithPicker, settle, test } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test } from '../fixtures';
 import { withPath } from '../pen';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
@@ -36,7 +36,7 @@ test('a line of 100 points made wider on 24 MP', async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 120_000,
   });
   await settle(page);

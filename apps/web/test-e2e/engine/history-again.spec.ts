@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, ui } from '../fixtures';
+import { expect, test, ui, undoSaid } from '../fixtures';
 import { historyOf, openHistory } from '../history';
 import {
   addLayer,
@@ -189,7 +189,7 @@ test('let go of, the photo stays and what only its history had leaves the device
     await expect(now).toHaveText('As it is now');
   };
   await clear();
-  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await undoSaid(page);
   await expect(entries.getByRole('listitem')).toHaveCount(4);
   expect(await answers()).toBeGreaterThan(0);
 

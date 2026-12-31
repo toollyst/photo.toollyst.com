@@ -1,7 +1,14 @@
 import { largeScene } from '../add-sheet';
 import type { XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, stubPaper, test } from '../fixtures';
+import {
+  expect,
+  notBusy,
+  openWithPicker,
+  settle,
+  stubPaper,
+  test,
+} from '../fixtures';
 import { spot } from '../pen';
 import { share, traced } from './traced';
 
@@ -20,7 +27,7 @@ test('20 shapes that overlap, on 24 MP', async ({ page, browser }) => {
   await stubPaper(page);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 120_000,
   });
   for (let i = 0; i < 20; i++) {

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, ui } from '../fixtures';
+import { expect, notBusy, ui } from '../fixtures';
 
 /*
  * A handle on the photo dragged: what each move costs the window, whether
@@ -8,7 +8,7 @@ import { expect, ui } from '../fixtures';
  */
 
 export const idle = (page: Page, timeout = 60_000) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout });
+  notBusy(page, { timeout });
 
 const STEPS = 90;
 

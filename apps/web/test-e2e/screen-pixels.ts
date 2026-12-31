@@ -5,7 +5,7 @@ import { beforeOn, compareBar, compareButton, stageOf } from './compare';
 import { at100, photoBox } from './detail';
 import { call } from './engine/agent';
 import { rgbPng } from './engine/noise';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from './fixtures';
 
 /*
  * 100 % is a pixel of the photo on one of the screen's
@@ -32,7 +32,7 @@ export function codedPhoto(width: number, height: number) {
 
 /** Every layer drawn, and nothing on its way. */
 export const idle = async (page: Page) => {
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   await settle(page);

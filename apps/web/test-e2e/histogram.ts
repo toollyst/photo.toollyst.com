@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { call } from './engine/agent';
-import { expect, type TestFile, ui } from './fixtures';
+import { expect, notBusy, type TestFile, ui } from './fixtures';
 
 /*
  * The histogram over the photo's values, what is lost, levels and curves
@@ -159,7 +159,7 @@ export const shapeOf = (within: Locator) =>
 
 /** Resting: nothing is calculated or counted, for a while. */
 export async function rests(page: Page) {
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await notBusy(page);
   let before = -1;
   await expect
     .poll(

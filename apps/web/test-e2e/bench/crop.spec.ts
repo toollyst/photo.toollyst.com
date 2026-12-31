@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { largeScene } from '../add-sheet';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 
 /*
  * The crop's tools on 24 MP (docs/build/items/S-15.md): what a move of its
@@ -16,7 +16,7 @@ import { expect, openWithPicker, settle, test, ui } from '../fixtures';
 test.beforeEach(() => test.setTimeout(170_000));
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 120_000,
   });
 

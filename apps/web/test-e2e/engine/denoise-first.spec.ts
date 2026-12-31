@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, notBusy, test } from '../fixtures';
 import {
   addLayer,
   call,
@@ -24,7 +24,7 @@ import { keptOf, keptText, openFromDisk } from './on-disk';
 test.describe.configure({ timeout: 120_000 });
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 60_000,
   });
 

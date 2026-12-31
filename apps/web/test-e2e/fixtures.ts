@@ -11,12 +11,60 @@ import {
   standInRuntime,
 } from '@photo/engine/testing';
 import {
+  expect as asked,
   type BrowserContext,
   test as base,
-  expect,
   type Locator,
   type Page,
 } from '@playwright/test';
+
+/**
+ * Playwright's `expect`, asking again sooner: `poll` looks after 0.1, 0.25,
+ * 0.5 and then every second, so what was there already was waited for half a
+ * second more, hundreds of times over.
+ */
+const SOON = [20, 50, 50, 100, 100, 100, 200];
+export const expect: typeof asked = new Proxy(asked, {
+  get(target, key, self) {
+    if (key !== 'poll') return Reflect.get(target, key, self);
+    return ((actual, options) =>
+      target.poll(actual, {
+        intervals: SOON,
+        ...(typeof options === 'object' ? options : { message: options }),
+      })) as typeof asked.poll;
+  },
+});
+
+/**
+ * Nothing is at work any more (`aria-busy`), told as soon as it is so: two
+ * frames in a row, since what an edit just made starts is on the screen a
+ * frame after the edit.
+ */
+export async function notBusy(
+  page: Page,
+  options: { timeout?: number } = {},
+  selector = '[aria-busy="true"]',
+) {
+  await page.waitForFunction(
+    ({ selector, calm }) => {
+      calm.frames = document.querySelector(selector) ? 0 : calm.frames + 1;
+      return calm.frames > 2;
+    },
+    await page.evaluateHandle(
+      (selector) => ({ selector, calm: { frames: 0 } }),
+      selector,
+    ),
+    { timeout: 5000, ...options },
+  );
+}
+
+/** What a message about something done offers, pressed: its Undo. */
+export const undoSaid = (page: Page) =>
+  page
+    .locator('[data-slot="toast-action"]')
+    .filter({ hasText: /^(Undo|실행 취소)$/ })
+    .last()
+    .click();
 
 export {
   clearPng,
@@ -775,19 +823,14 @@ type OpenOptions = {
   opens?: number;
 };
 
-/** How many photos are open, as the window's Director lists them. */
+type TestWindow = { __photoE2E: { photosOpen(): number } };
+
+/** How many photos are open. */
 export async function openPhotoCount(page: Page) {
   await page.waitForFunction(() => '__photoE2E' in window);
-  const result = (await page.evaluate(() =>
-    (
-      window as unknown as {
-        __photoE2E: {
-          callTool(n: string, a: unknown, m: string): Promise<unknown>;
-        };
-      }
-    ).__photoE2E.callTool('list_photos', {}, 'ask'),
-  )) as { structuredContent?: { photos?: unknown[] } };
-  return result.structuredContent?.photos?.length ?? 0;
+  return page.evaluate(() =>
+    (window as unknown as TestWindow).__photoE2E.photosOpen(),
+  );
 }
 
 /**
@@ -805,9 +848,14 @@ async function waitForPhotos(
   await open();
   if (!opens) return;
   const timeout = 15_000;
-  await expect
-    .poll(() => openPhotoCount(page), { timeout })
-    .toBe(before + opens);
+  // Told in the frame they are there. A page that opened them elsewhere, or
+  // more than were expected, never says so.
+  await page.waitForFunction(
+    (count) =>
+      (window as unknown as TestWindow).__photoE2E?.photosOpen() === count,
+    before + opens,
+    { timeout },
+  );
   await expect(ui(page).editor).toBeVisible({ timeout });
 }
 
@@ -1163,8 +1211,6 @@ export const test = base.extend<{
     { auto: true },
   ],
 });
-
-export { expect };
 
 /**
  * Fails when any visible text is cut off: ellipsized, spilling out of its box,

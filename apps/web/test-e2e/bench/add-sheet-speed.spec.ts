@@ -8,7 +8,14 @@ import {
   tilesAsked,
   watchTiles,
 } from '../add-sheet';
-import { callTool, expect, openWithPicker, settle, test } from '../fixtures';
+import {
+  callTool,
+  expect,
+  notBusy,
+  openWithPicker,
+  settle,
+  test,
+} from '../fixtures';
 
 /*
  * The Add sheet's speed on a 24 MP photo (docs/build/items/S-02.md): how
@@ -188,7 +195,7 @@ test('the Add sheet on a 24 MP photo', async ({ page }) => {
     'auto',
   );
   const idle = () =>
-    expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    notBusy(page, {
       timeout: 60_000,
     });
   await idle();

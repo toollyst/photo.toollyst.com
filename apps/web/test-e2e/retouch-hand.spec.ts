@@ -5,7 +5,7 @@ import { onScreen, photoBox, type XY } from './area-draw';
 import { apart, keepPicture } from './area-work';
 import { holdFrames, lateFrames } from './color';
 import { addLayer, call } from './engine/agent';
-import { expect, openWithPicker, settle, test, ui } from './fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from './fixtures';
 import { undos } from './mask';
 import { at100 } from './refined';
 import {
@@ -34,7 +34,7 @@ const LARGE: XY = [6000, 4000];
 async function openLarge(page: Page) {
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 30_000,
   });
   await settle(page);

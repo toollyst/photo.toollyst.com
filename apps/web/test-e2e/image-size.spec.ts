@@ -16,6 +16,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  notBusy,
   openWithPicker,
   photo,
   pixelPng,
@@ -404,7 +405,7 @@ test('the product photo frame makes a square with the product 85% of it, once, a
   await expect(bar).toBeVisible();
   await expect(warning).toBeVisible();
   expect((await checked(page)).size).toEqual({ width: 1000, height: 1000 });
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await notBusy(page);
   const { stage } = ui(page);
   const shot = await stage.screenshot();
   const [r, , b] = await page.evaluate(async (data) => {

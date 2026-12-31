@@ -1,6 +1,6 @@
 import { largeScene } from '../add-sheet';
 import { onScreen, type XY } from '../area-draw';
-import { expect, openWithPicker, settle, test } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test } from '../fixtures';
 import { cell, sheet, withGraph } from '../graph';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
@@ -29,7 +29,7 @@ test('5,000 rows', async ({ page, browser }) => {
     graph: 'line',
     data: `\tA\tB\tC\n${rows.join('\n')}`,
   });
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   const scrolled = await traced(browser, page, async () => {
@@ -51,7 +51,7 @@ test('5,000 rows', async ({ page, browser }) => {
   console.log(`S-59 5,000 rows typed in: longest task ${longest(typed)} ms`);
   const start = Date.now();
   await cell(page, 4991, 0).fill('5');
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   console.log(`S-59 5,000 rows: whole again in ${Date.now() - start} ms`);
@@ -61,7 +61,7 @@ test('a dimension', async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   await settle(page);

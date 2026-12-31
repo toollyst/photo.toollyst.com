@@ -4,7 +4,7 @@ import { largeScene, type Row, steps, toolIds } from './add-sheet';
 import { keepStage, offBy, pill } from './detail';
 import { addLayer, box, call, exported, pasteFile } from './engine/agent';
 import { openFromDisk } from './engine/on-disk';
-import { expect, openWithPicker, test, ui } from './fixtures';
+import { expect, notBusy, openWithPicker, test, ui } from './fixtures';
 
 /*
  * A large fill from around takes many seconds: it says how far it is, and
@@ -13,7 +13,7 @@ import { expect, openWithPicker, test, ui } from './fixtures';
  */
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 60_000,
   });
 

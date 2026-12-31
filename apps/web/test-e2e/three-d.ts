@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { idle } from './area-work';
 import { addLayer, call } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { expect, notBusy, settle, ui } from './fixtures';
 import { SIZE } from './pen';
 import { retouched } from './retouch';
 
@@ -64,6 +64,6 @@ export const turnOf = async (page: Page, id?: string) => {
 
 export async function drawnNow(page: Page) {
   await settle(page);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await notBusy(page);
   await idle(page);
 }

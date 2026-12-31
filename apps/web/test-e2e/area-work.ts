@@ -6,7 +6,14 @@ import { exported, keepModels, modelsKept, start } from './engine/agent';
 import { reopened } from './engine/kept';
 import { openFromDisk } from './engine/on-disk';
 import { THINGS_SIZE } from './find';
-import { callTool, expect, settle, type TestFile, ui } from './fixtures';
+import {
+  callTool,
+  expect,
+  notBusy,
+  settle,
+  type TestFile,
+  ui,
+} from './fixtures';
 import { keptFinders, standInFoundModels } from './found-models';
 import { thingsPhoto } from './things';
 
@@ -55,7 +62,7 @@ export async function doWork(page: Page, id: WorkId) {
 
 /** The photo is calculated, and shown. */
 export const idle = (page: Page, timeout = 30_000) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout });
+  notBusy(page, { timeout });
 
 type Kept = { __pictures?: Record<string, ImageData> };
 

@@ -4,6 +4,7 @@ import { largeScene } from '../add-sheet';
 import {
   callTool,
   expect,
+  notBusy,
   openWithPicker,
   settle,
   type TestFile,
@@ -22,8 +23,7 @@ import {
 
 test.beforeEach(() => test.setTimeout(200_000));
 
-const idle = (page: Page, timeout = 120_000) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout });
+const idle = (page: Page, timeout = 120_000) => notBusy(page, { timeout });
 
 const at = (sorted: number[], share: number) =>
   sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];

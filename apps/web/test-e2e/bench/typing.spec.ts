@@ -1,7 +1,7 @@
 import { largeScene } from '../add-sheet';
 import { photoBox } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { caretAt, field } from '../typing';
 import { traced } from './traced';
 
@@ -57,7 +57,7 @@ for (const [name, count, styled] of [
         : {}),
     });
     await call(page, 'select', { photoId: null, id: stepId });
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    await notBusy(page, {
       timeout: 60_000,
     });
     await page.keyboard.press('t');

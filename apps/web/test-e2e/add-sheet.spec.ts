@@ -26,6 +26,7 @@ import {
   expectNoHorizontalOverflow,
   layoutChanges,
   measureLayout,
+  notBusy,
   openWithPicker,
   photo,
   settle,
@@ -74,7 +75,7 @@ type Box = { x: number; y: number; width: number; height: number };
 const search = (sheet: Locator) => sheet.getByRole('combobox');
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 20_000,
   });
 

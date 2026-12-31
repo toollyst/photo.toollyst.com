@@ -3,7 +3,14 @@ import type { Page } from '@playwright/test';
 import { steps } from './add-sheet';
 import { onScreen, type XY } from './area-draw';
 import { call } from './engine/agent';
-import { expect, openWithPicker, pixelPng, settle, ui } from './fixtures';
+import {
+  expect,
+  notBusy,
+  openWithPicker,
+  pixelPng,
+  settle,
+  ui,
+} from './fixtures';
 
 /*
  * A hand that mends the photo (docs/build/items/S-30.md): the photo it
@@ -126,7 +133,7 @@ export const strokesOver = (page: Page) =>
 /** The photo is drawn with all that was painted, and the stage shows it. */
 export async function drawn(page: Page) {
   await expect(strokesOver(page)).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 30_000,
   });
 }

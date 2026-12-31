@@ -1,7 +1,14 @@
 import { largeScene } from '../add-sheet';
 import type { XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, stubPaper, test } from '../fixtures';
+import {
+  expect,
+  notBusy,
+  openWithPicker,
+  settle,
+  stubPaper,
+  test,
+} from '../fixtures';
 import { spaces } from '../paint-bucket';
 import { spot } from '../pen';
 import { share, traced } from './traced';
@@ -22,7 +29,7 @@ test('a drawing of 100 lines, on 24 MP', async ({ page, browser }) => {
   await stubPaper(page);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 120_000,
   });
   // Waves one over another, half of them across and half down: as a pencil leaves them, eight points each.

@@ -18,6 +18,7 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   LONG_NAME,
+  notBusy,
   openWithPicker,
   photo,
   settle,
@@ -475,7 +476,7 @@ test.describe('a phone’s photo of 24 MP, three pixels to one', () => {
           ? await largeScene(page)
           : photo('upright.png', 4000, 6000),
       ]);
-      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+      await notBusy(page, {
         timeout: 60_000,
       });
       const { column, stage } = ui(page);

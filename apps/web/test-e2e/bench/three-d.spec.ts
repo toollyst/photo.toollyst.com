@@ -3,7 +3,7 @@ import type { Browser, Page } from '@playwright/test';
 import { largeScene } from '../add-sheet';
 import { onScreen, type XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { follows } from './follows';
 import { tellMoves, traced } from './traced';
 
@@ -20,7 +20,7 @@ async function open(page: Page) {
   test.setTimeout(240_000);
   await page.goto('/');
   await openWithPicker(page, [await largeScene(page)]);
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 120_000,
   });
   await settle(page);
@@ -43,7 +43,7 @@ async function solid(page: Page, kind: string, values: object = {}) {
   await page.locator('[data-bend="three-d"]').click();
   await ui(page).column.locator(`[data-solid-kind="${kind}"]`).click();
   await expect(page.locator('[data-turn-ring]')).toBeAttached();
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   await settle(page);
@@ -81,7 +81,7 @@ async function dragged(
   );
   await page.mouse.up();
   const start = Date.now();
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 60_000,
   });
   console.log(`S-58 ${what}: whole again in ${Date.now() - start} ms`);
@@ -105,7 +105,7 @@ for (const [what, kind, values] of [
     if (art) {
       await page.locator('[data-art-at="front"]').click();
       await page.getByRole('menuitemradio', { name: 'Text' }).click();
-      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await notBusy(page);
     }
     const from = await onScreen(page, SIZE, [3000, 2000]);
     await dragged(page, browser, `${what} turned`, from);

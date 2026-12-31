@@ -40,6 +40,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  notBusy,
   settle,
   test,
   ui,
@@ -56,7 +57,7 @@ import { longTasks, watchTasks } from './lut';
  */
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 120_000,
   });
 

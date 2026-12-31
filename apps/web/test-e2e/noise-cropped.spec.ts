@@ -22,7 +22,7 @@ import {
 import { call, photos, setValues } from './engine/agent';
 import { stepsOf, valuesOf } from './engine/develop';
 import { noiseModel, noisyPhoto } from './engine/noise';
-import { expect, test, ui } from './fixtures';
+import { expect, notBusy, test, ui } from './fixtures';
 
 /*
  * AI noise reduction on a photo that is cropped, turned, or has its lens
@@ -31,7 +31,7 @@ import { expect, test, ui } from './fixtures';
  */
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 60_000,
   });
 

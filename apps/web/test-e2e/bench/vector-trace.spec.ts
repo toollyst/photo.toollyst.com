@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { largeScene } from '../add-sheet';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { traced } from './traced';
 
 /*
@@ -73,7 +73,7 @@ for (const [name, size] of Object.entries(KINDS)) {
           }
         : await largeScene(page),
     ]);
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    await notBusy(page, {
       timeout: 120_000,
     });
     await settle(page);

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, settle, test, ui } from '../fixtures';
+import { callTool, expect, notBusy, settle, test, ui } from '../fixtures';
 import { moves } from './moves';
 
 /*
@@ -61,9 +61,13 @@ test('a thousand layers', async ({ page }) => {
   await design(page);
   // Drawn once, so a press is on what is seen, and large enough that it is
   // the thing that is dragged, not one of its handles.
-  await expect(page.locator('[data-stage][aria-busy="true"]')).toHaveCount(0, {
-    timeout: 300_000,
-  });
+  await notBusy(
+    page,
+    {
+      timeout: 300_000,
+    },
+    '[data-stage][aria-busy="true"]',
+  );
   const box = await ui(page).stage.boundingBox();
   if (!box) throw new Error('no photo');
   const at = (x: number, y: number): [number, number] => [

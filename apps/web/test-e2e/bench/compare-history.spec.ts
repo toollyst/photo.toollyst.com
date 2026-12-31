@@ -4,7 +4,7 @@ import { largeScene } from '../add-sheet';
 import { nameIn } from '../compare';
 import { fill, sliderOf } from '../develop';
 import { addLayer, call } from '../engine/agent';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { historyOf, openHistory, tabOf } from '../history';
 import { traced } from './traced';
 
@@ -23,7 +23,7 @@ test.beforeEach(() => test.setTimeout(170_000));
 const ROUNDS = Number(process.env.ROUNDS ?? 2);
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 90_000,
   });
 

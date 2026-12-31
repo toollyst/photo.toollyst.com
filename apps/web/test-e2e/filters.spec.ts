@@ -18,6 +18,7 @@ import {
   expect,
   layoutChanges,
   measureLayout,
+  notBusy,
   openWithPicker,
   pixelPng,
   settle,
@@ -34,7 +35,7 @@ import { parts, takeMask } from './mask';
 
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 30_000,
   });
 
@@ -694,7 +695,7 @@ test('on a 24 MP photo, Oil paint goes on with strokes to be seen', async ({
   const sheet = await openFilters(page);
   await sheet.getByRole('button', { name: 'Oil paint', exact: true }).click();
   expect((await steps(page))[0].values).toEqual({ method: 'oil', brush: 30 });
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 150_000,
   });
   const after = await colorsAt(page, places);

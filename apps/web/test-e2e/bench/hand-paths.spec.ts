@@ -5,6 +5,7 @@ import type { XY } from '../area-draw';
 import { addLayer, call } from '../engine/agent';
 import {
   expect,
+  notBusy,
   openWithPicker,
   settle,
   stubPaper,
@@ -82,7 +83,7 @@ for (const over of [true, false]) {
     await stubPaper(page);
     await page.goto('/');
     await openWithPicker(page, [await largeScene(page)]);
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    await notBusy(page, {
       timeout: 120_000,
     });
     let top = '';

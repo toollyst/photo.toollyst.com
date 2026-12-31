@@ -15,6 +15,7 @@ import {
   LONG_NAME,
   layoutChanges,
   measureLayout,
+  notBusy,
   settle,
   stubCutoutModel,
   test,
@@ -676,7 +677,7 @@ test.describe('the profiles', () => {
       values: null,
       layerId: null,
     });
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+    await notBusy(page, {
       timeout: 20_000,
     });
     await call(page, 'select', { photoId: null, id: 'source', same: null });

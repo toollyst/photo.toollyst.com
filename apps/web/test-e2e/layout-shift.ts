@@ -8,6 +8,7 @@ import {
   LONG_NAME,
   layoutChanges,
   measureLayout,
+  notBusy,
   openWithPicker,
   photo,
   settle,
@@ -31,7 +32,7 @@ const ITEMS =
   ':is(li, [role="tab"], [role="toolbar"], nav, header, button):not([data-stage] *)';
 
 const idle = async (page: Page) => {
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 20_000,
   });
   await page.mouse.move(0, 0);

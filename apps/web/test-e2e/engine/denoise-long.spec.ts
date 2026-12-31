@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import { expect, notBusy, test } from '../fixtures';
 import {
   addLayer,
   call,
@@ -65,7 +65,7 @@ async function cleaned(page: Page) {
 }
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 180_000,
   });
 

@@ -2,7 +2,15 @@ import type { Page } from '@playwright/test';
 
 import { addLayer, box, call, openImage } from './engine/agent';
 import { scene, startWithEveryModel } from './engine/every-model';
-import { expect, settle, stubAgPsd, stubPaper, test, ui } from './fixtures';
+import {
+  expect,
+  notBusy,
+  settle,
+  stubAgPsd,
+  stubPaper,
+  test,
+  ui,
+} from './fixtures';
 
 /*
  * Every command there is, done by a hand (docs/build/items/S-92.md): on a
@@ -238,9 +246,13 @@ async function doEach(page: Page, made: Made, all: Command[]) {
     await call(page, 'show', { what: 'photo', photoId });
     await page.keyboard.press('v');
     await call(page, 'history', { photoId, action: 'go', entryId: base });
-    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await notBusy(
+      page,
+      {
+        timeout: 30_000,
+      },
+      'main [aria-busy="true"]',
+    );
     await settle(page);
   }
   return dead;

@@ -9,7 +9,7 @@ import {
   take,
   type XY,
 } from '../area-draw';
-import { expect, openWithPicker, settle, test, ui } from '../fixtures';
+import { expect, notBusy, openWithPicker, settle, test, ui } from '../fixtures';
 import { edgeThere, selectArea } from '../selection';
 import { tellMoves as tell, traced } from './traced';
 
@@ -28,7 +28,7 @@ const tellMoves = (what: string, seen: Awaited<ReturnType<typeof traced>>) =>
 test.beforeEach(() => test.setTimeout(240_000));
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 120_000,
   });
 

@@ -2,7 +2,14 @@ import { type AbrObject, abrFile, prc, pxl } from '@photo/test-assets/abr';
 import type { Page } from '@playwright/test';
 
 import { chip, takeBrush } from './brush';
-import { dragFiles, expect, expectNoCutText, test, ui } from './fixtures';
+import {
+  dragFiles,
+  expect,
+  expectNoCutText,
+  test,
+  ui,
+  undoSaid,
+} from './fixtures';
 import {
   drawn,
   openWall,
@@ -127,7 +134,7 @@ test('a brush is changed, kept by a name, and there for another photo and after 
   await editor.getByRole('button', { name: /^Remove/ }).click();
   await openList(page);
   await expect(own).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await undoSaid(page);
   await expect(own).toHaveCount(1);
 });
 

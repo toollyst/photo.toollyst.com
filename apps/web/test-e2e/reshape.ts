@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import type { XY } from './area-draw';
 import { addLayer, call } from './engine/agent';
-import { expect, settle, ui } from './fixtures';
+import { expect, notBusy, settle, ui } from './fixtures';
 import { openPixels, type Rgb, retouchStage, shownAt } from './retouch';
 
 /*
@@ -51,7 +51,7 @@ export const bentOver = (page: Page) => page.locator('canvas[data-bent-over]');
 /** The photo itself is drawn as a hand left it, and is what the stage shows. */
 export async function bentDrawn(page: Page) {
   await expect(bentOver(page)).toBeHidden({ timeout: 30_000 });
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  await notBusy(page, {
     timeout: 30_000,
   });
 }

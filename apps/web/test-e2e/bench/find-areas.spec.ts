@@ -9,7 +9,7 @@ import {
   paintedThere,
   readThere,
 } from '../find';
-import { expect, test, ui } from '../fixtures';
+import { expect, notBusy, test, ui } from '../fixtures';
 import { edgeOf, edgeThere } from '../selection';
 import { THINGS } from '../things';
 import { share, tellMoves, traced } from './traced';
@@ -33,7 +33,7 @@ const at = (page: Page, [x, y]: readonly [number, number]) =>
 test.beforeEach(() => test.setTimeout(240_000));
 
 const idle = (page: Page) =>
-  expect(page.locator('[aria-busy="true"]')).toHaveCount(0, {
+  notBusy(page, {
     timeout: 120_000,
   });
 

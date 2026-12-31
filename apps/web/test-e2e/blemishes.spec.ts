@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { onScreen, type XY } from './area-draw';
 import { MOLES, openFace, PIMPLES, SIZE } from './blemished';
 import { call } from './engine/agent';
-import { expect, settle, test, ui } from './fixtures';
+import { expect, notBusy, test, ui } from './fixtures';
 import { undos } from './mask';
 import { retouched, setLine, shownAt } from './retouch';
 
@@ -41,7 +41,7 @@ test('pimples are healed as the tool is taken and moles stay; a ring turns one o
   await expect(page.locator('[data-blemishes-healed]')).toHaveText(
     '3 healed, 2 left',
   );
-  await settle(page);
+  await notBusy(page);
   const now = await shownAt(page, SIZE, [...PIMPLES, ...MOLES]);
   for (const i of [0, 1]) {
     // As light as the skin round it.
