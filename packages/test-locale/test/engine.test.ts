@@ -154,8 +154,8 @@ const DRAWN_BY = [
   ...['assets', 'canvas', 'client', 'pipeline', 'sources', 'state']
     .concat(['mask/area', 'mask/mask', 'mask/mask-shapes', 'strokes/retouch'])
     .concat(
-      ['depth', 'model-input', 'named', 'objects', 'people', 'sky'].map((file) =>
-        join('models', file),
+      ['depth', 'model-input', 'named', 'objects', 'people', 'sky'].map(
+        (file) => join('models', file),
       ),
     )
     .map((file) => join('render', `${file}.ts`)),
