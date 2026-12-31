@@ -68,6 +68,7 @@
   - 그동안 옛 엔진에만 더한 값을 GPU 렌더러에도: `patch`의 `maskDecontaminate`, `clone`·`heal`의 다른 사진(`photos`·`photoSize`·`photoLay`)(S-29), `inpaint`·`patch`의 둘레의 결 `detail`(같은 `quilt` 답을 받아 얹음, S-47), `liquify`·`puppet`·`perspective-warp`의 `sharp`(열여섯 픽셀 사이로 읽기, 맞닿은 평면을 잇는 `planesField`, 획마다 고와지는 필드), 판의 것을 옮기는 단계가 그 판의 마스크도 옮기는 것(`bentMask`)(S-31)
   - 옛 엔진에만 더한 채우기 `inpaint`의 `fill: 'smooth'`(A-12, `retouch/smooth-fill.ts`)도 GPU 렌더러에
   - 스코프와 색 읽기(N-03): `render/histogram.ts`의 `scope`·`within`·`colors`를 새 엔진의 `count`에도
+  - 다른 사진의 눈(N-04): `patch`의 `asset`·`lies`를 새 엔진의 `patch`에도(`layers/patch/render.ts`의 `brought`)
   - 휜 그림의 점을 끄는 동안: 옛 엔진은 24 MP에서 0.25초마다 한 장이라 S-31의 기준(50 ms)에 못 미침. 새 엔진의 그물로 다시 잼. 사진 전체를 옮기는 핀과 평면이 24 MP에서 1초 안인지도(옛 엔진은 1.0–1.6초)(`bench/reshape.spec.ts`)
   - G3 골든이 옛 엔진 없이도 도는지 확인
   - AGENTS.md와 `docs/`의 엔진 설명을 새 엔진으로 고침

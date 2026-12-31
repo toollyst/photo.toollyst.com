@@ -458,6 +458,7 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **손잡이**: 엔진이 줍니다(`layers/face/handles.ts`·`layers/body/handles.ts`: 자리, 어느 값이 어느 쪽으로 가는지). 끈 점은 값의 끝까지 손을 따르고(`draggedTo`), 화면에서 22 px(손가락은 44)보다 가까우면 지금 부위의 것을 먼저 남깁니다(`apartOnScreen`). 방향키는 1, ⇧는 10.
 - **레이어**: 얼굴마다, 몸마다 하나이고 이어 고치면 같은 레이어, 끌기마다 Undo 하나입니다. 끄는 동안은 무대가 굽혀 보이고(`setBending`의 `person`이 있으면 그 사람만), 놓으면 사진에 들어갑니다. 피부는 사진이 바로 그립니다.
 - **시험**: `reshape-people`(폰·태블릿 `reshape-people-finger.ts`), `red-eye`(`red-eye-finger.ts`), 엔진의 `engine/apart`·`faces`·`body`·`skin`. 사람을 그리는 대역은 `test-e2e/people.ts`·`red-eyes.ts`.
+- **다른 사진의 눈**(N-04, `ui/open-eyes.tsx`): 감은 얼굴의 단추에는 감은 눈 표시가 있고, 고르면 눈 칸이 열리며 바로 찾습니다. 뜬 눈이면 "사진 찾기"를 눌러야 찾습니다. 두 눈·왼쪽·오른쪽의 고르기가 여기에도 걸립니다. 자세한 것은 [photo.md](photo.md)의 "감은 눈 뜨게 하기".
 
 ## 추가 시트(S-02)
 
