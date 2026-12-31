@@ -42,8 +42,8 @@ const THINGS_PRESSED = FINDS.map(({ thing }) => thing);
 
 /**
  * The tools that select a part of the photo: those that draw it, by their
- * pictures; what a press finds; and those that find what is pressed on the
- * photo. What a model is missing for says so right under it.
+ * pictures; what a press finds; those that find what is pressed on the
+ * photo; and the words to find things by. What a model is missing for says so right under it.
  */
 export function ToolRows({
   photoId,
@@ -93,7 +93,6 @@ export function ToolRows({
             );
           })}
       </div>
-      <NamedFinder photoId={photoId} />
       <div
         role="toolbar"
         aria-label={t('Find and select')}
@@ -133,6 +132,8 @@ export function ToolRows({
             </BarChip>
           ))}
       </div>
+      {/* The others that find have values of their own, right under them. */}
+      {finds && finds !== 'object' ? null : <NamedFinder photoId={photoId} />}
       {finds && !asking ? <ToolCard photoId={photoId} thing={finds} /> : null}
     </div>
   );
