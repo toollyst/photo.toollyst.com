@@ -2,9 +2,10 @@
  * Looking for small faces (pure). A face landmark model finds faces that
  * take up a fair share of what it is shown (MediaPipe's short-range
  * detector): a person by a window, far from the camera, goes unseen in the
- * whole picture. Shown overlapping squares of it, half the shorter side
- * each and half a square apart, every face up to a quarter of the shorter
- * side lies whole inside one of them.
+ * whole picture, and so do most of a row of people in a wide one. Shown
+ * overlapping squares of it, as large as its shorter side and half that,
+ * each half a square apart, every face up to half the shorter side lies
+ * whole inside one of them.
  */
 
 type Point = { x: number; y: number };
@@ -20,9 +21,19 @@ function starts(length: number, side: number, stride: number): number[] {
   return out;
 }
 
-/** The squares to look in, row by row. */
+/** A picture this close to a square is seen as large whole as in a square of it. */
+const NEARLY_SQUARE = 1.15;
+
+/** The squares to look in, the larger ones first, row by row. */
 export function faceTiles(width: number, height: number): FaceTile[] {
-  const side = Math.round(Math.min(width, height) / 2);
+  const [short, long] = [Math.min(width, height), Math.max(width, height)];
+  return [
+    ...(long > short * NEARLY_SQUARE ? tilesOf(width, height, short) : []),
+    ...tilesOf(width, height, Math.round(short / 2)),
+  ];
+}
+
+function tilesOf(width: number, height: number, side: number): FaceTile[] {
   const stride = Math.round(side / 2);
   const tiles: FaceTile[] = [];
   for (const y of starts(height, side, stride)) {
@@ -70,6 +81,28 @@ export function wholeInTile(
     (box.right < 1 - margin || tile.x + tile.side >= width) &&
     (box.bottom < 1 - margin || tile.y + tile.side >= height)
   );
+}
+
+/** Of a square a face found fills more than this, there is no room for another. */
+const FILLED = 0.6;
+
+/** Whether a face found already (0–1 of the picture) fills a square: nothing else is looked for there. */
+export function isFilled(
+  tile: FaceTile,
+  faces: readonly (readonly Point[])[],
+  width: number,
+  height: number,
+): boolean {
+  return faces.some((face) => {
+    const { left, right, top, bottom } = boxOf(face);
+    const across =
+      Math.min(right * width, tile.x + tile.side) -
+      Math.max(left * width, tile.x);
+    const down =
+      Math.min(bottom * height, tile.y + tile.side) -
+      Math.max(top * height, tile.y);
+    return across > 0 && down > 0 && across * down > FILLED * tile.side ** 2;
+  });
 }
 
 /** The faces, each once: a face whose middle is inside one kept is the same face. */

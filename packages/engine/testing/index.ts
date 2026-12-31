@@ -209,7 +209,10 @@ export const FaceLandmarker = {
   async createFromOptions(_fileset, options) {
     if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
     return {
-      detect: () => {
+      // Of a picture's parts, looked at for small faces, it sees none: they
+      // are drawn on a canvas, the picture itself is a bitmap.
+      detect: (image) => {
+        if (image instanceof OffscreenCanvas) return { faceLandmarks: [] };
         const until = Date.now() + ${hold};
         while (Date.now() < until) {}
         return { faceLandmarks: faces };

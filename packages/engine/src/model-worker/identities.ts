@@ -45,7 +45,7 @@ export async function findIdentities(
     });
     const [vector] = Object.values(outputs);
     if (!vector || vector.type === 'int64') continue;
-    found.push({ box, vector: unitVector(vector.data) });
+    found.push({ box, points, vector: unitVector(vector.data) });
   }
   return found;
 }

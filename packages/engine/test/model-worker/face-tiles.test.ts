@@ -4,6 +4,7 @@ import {
   distinctFaces,
   faceTiles,
   fromTile,
+  isFilled,
   wholeInTile,
 } from '../../src/model-worker/face-tiles';
 
@@ -15,8 +16,13 @@ const square = (x: number, y: number, size: number) => [
 ];
 
 describe('looking for small faces in squares', () => {
-  it('covers the picture with squares half its shorter side, half a square apart', () => {
-    const tiles = faceTiles(1200, 1800);
+  it('covers the picture with squares as large as its shorter side, then half that, half a square apart', () => {
+    const all = faceTiles(1200, 1800);
+    expect(all.slice(0, 2)).toEqual([
+      { x: 0, y: 0, side: 1200 },
+      { x: 0, y: 600, side: 1200 },
+    ]);
+    const tiles = all.slice(2);
     expect(tiles[0]).toEqual({ x: 0, y: 0, side: 600 });
     expect(new Set(tiles.map((t) => t.x))).toEqual(new Set([0, 300, 600]));
     expect(new Set(tiles.map((t) => t.y))).toEqual(
@@ -25,10 +31,12 @@ describe('looking for small faces in squares', () => {
     expect(tiles).toHaveLength(15);
   });
 
-  it('puts every face up to a quarter of the shorter side whole in some square', () => {
+  it.each([
+    [350, 700],
+    [175, 350],
+  ])('puts every face up to %i whole in a square of %i', (face, side) => {
     const [width, height] = [1000, 700];
-    const tiles = faceTiles(width, height);
-    const face = 175;
+    const tiles = faceTiles(width, height).filter((t) => t.side === side);
     for (let x = 0; x + face <= width; x += 37) {
       for (let y = 0; y + face <= height; y += 41) {
         const inside = tiles.some(
@@ -41,6 +49,13 @@ describe('looking for small faces in squares', () => {
         expect(inside, `${x},${y}`).toBe(true);
       }
     }
+  });
+
+  it('looks nowhere a face found already fills', () => {
+    const tile = { x: 0, y: 0, side: 600 };
+    expect(isFilled(tile, [square(0, 0, 0.5)], 1200, 1200)).toBe(true);
+    expect(isFilled(tile, [square(0, 0, 0.3)], 1200, 1200)).toBe(false);
+    expect(isFilled(tile, [square(0.5, 0.5, 0.5)], 1200, 1200)).toBe(false);
   });
 
   it('is the whole picture once when it is small', () => {

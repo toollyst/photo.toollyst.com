@@ -1,7 +1,13 @@
 import { importCode } from '../core/import-code';
 import { facePoints } from '../layers/face/points';
 import { type ModelRunner, modelById } from '../models/catalog';
-import { distinctFaces, faceTiles, fromTile, wholeInTile } from './face-tiles';
+import {
+  distinctFaces,
+  faceTiles,
+  fromTile,
+  isFilled,
+  wholeInTile,
+} from './face-tiles';
 import { modelFiles } from './files';
 import { loadedModels, mediapipeFootprint } from './held';
 import type { FaceRuntime } from './protocol';
@@ -174,9 +180,8 @@ export async function faceLandmarks(
       }),
     (model) => {
       const { faceLandmarks } = model.detect(image);
-      if (faceLandmarks.length) return faceLandmarks;
-      const small = smallFaces(model, image);
-      return small.length ? small : turnedFaces(model, image);
+      const all = smallFaces(model, image, faceLandmarks);
+      return all.length ? all : turnedFaces(model, image);
     },
   );
 }
@@ -193,16 +198,19 @@ export async function findFaces(
 }
 
 /**
- * Faces too small for the model to see in the whole picture, found in
- * overlapping squares of it (`face-tiles.ts`); points 0–1 of the picture.
+ * The faces the model saw in the whole picture (`large`), and those too
+ * small for it there, found in overlapping squares of it (`face-tiles.ts`):
+ * of a row of people it sees the nearest at first. Points 0–1 of the picture.
  */
 function smallFaces(
   model: Landmarker,
   image: ImageBitmap | OffscreenCanvas,
+  large: Landmark[][],
 ): Landmark[][] {
   const { width, height } = image;
-  const found: Landmark[][] = [];
+  const found = [...large];
   for (const tile of faceTiles(width, height)) {
+    if (isFilled(tile, large, width, height)) continue;
     const square = new OffscreenCanvas(tile.side, tile.side);
     square
       .getContext('2d')

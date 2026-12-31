@@ -20,6 +20,8 @@ export type TensorData =
 export type FoundFace = {
   /** Its box, 0–1 of the picture. */
   box: { x: number; y: number; width: number; height: number };
+  /** Its kept points (`facePoints`), 0–1 of the picture. */
+  points: number[];
   /** Its direction (`FACE_VECTOR_LENGTH` numbers, length 1). */
   vector: number[];
 };
