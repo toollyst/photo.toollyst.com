@@ -69,6 +69,7 @@
   - 옛 엔진에만 더한 채우기 `inpaint`의 `fill: 'smooth'`(A-12, `retouch/smooth-fill.ts`)도 GPU 렌더러에
   - 스코프와 색 읽기(N-03): `render/histogram.ts`의 `scope`·`within`·`colors`를 새 엔진의 `count`에도
   - 다른 사진의 눈(N-04): `patch`의 `asset`·`lies`를 새 엔진의 `patch`에도(`layers/patch/render.ts`의 `brought`)
+  - 따로 그리는 레이어(PSD, 굽기)가 사진에서 놓인 자리의 아래를 보는 것(N-05): `render/pipeline.ts`의 `thereFor`
   - 휜 그림의 점을 끄는 동안: 옛 엔진은 24 MP에서 0.25초마다 한 장이라 S-31의 기준(50 ms)에 못 미침. 새 엔진의 그물로 다시 잼. 사진 전체를 옮기는 핀과 평면이 24 MP에서 1초 안인지도(옛 엔진은 1.0–1.6초)(`bench/reshape.spec.ts`)
   - G3 골든이 옛 엔진 없이도 도는지 확인
   - AGENTS.md와 `docs/`의 엔진 설명을 새 엔진으로 고침
