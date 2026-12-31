@@ -221,12 +221,7 @@ export function layOn(
   const bent = laid && laidStep(own, laid, frame);
   if (!bent) return null;
   const steps = shown.steps.map((step) => (step.id === own.id ? bent : step));
-  const name = art.photo.groups[art.id].name;
-  const wrapped = groupIntoBoard(
-    { ...shown, steps },
-    [art.id],
-    `${name} mockup`,
-  );
+  const wrapped = groupIntoBoard({ ...shown, steps }, [art.id], 'Mockup');
   const groups = wrapped?.groups;
   const outer = groups?.[art.id]?.parent;
   const displace = getTool(DISPLACE);

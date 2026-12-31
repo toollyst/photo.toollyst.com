@@ -23,6 +23,7 @@ import {
   type Photo,
   photoPorts,
   selectOne,
+  stopFinding,
   toldChanged,
   translate,
   usePhotoStore,
@@ -132,6 +133,7 @@ const select = (photoId: string, groupId: string) =>
 
 /** Lays it on an upright face in the middle of the photo, whose corners a hand puts right. */
 export function layByHand(photoId: string) {
+  stopFinding();
   const photo = photoOf(photoId);
   if (!photo) return;
   const frame = layerFrame(photo);

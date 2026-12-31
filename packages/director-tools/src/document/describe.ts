@@ -23,6 +23,7 @@ import {
   type AnyTool,
   type Artboard,
   fieldSpec,
+  normalizeLaid,
   plainText,
   type Size,
   startValues,
@@ -236,6 +237,23 @@ const groupLine = (photo: PhotoDocument, group: StepGroup): JsonObject => ({
   ...(group.mark ? { mark: group.mark } : {}),
 });
 
+/** Where a mockup's art lies: its face, and its place on that, as `reshape`'s mockup takes them. */
+function laidLine(own: Step): JsonObject {
+  const laid = normalizeLaid(own.values.laid);
+  if (!laid) return {};
+  const { face, u, v, size, turn } = laid;
+  const short = (n: number) => Math.round(n * 1e4) / 1e4;
+  return {
+    laid: {
+      face: face.map(short),
+      u: short(u),
+      v: short(v),
+      size: short(size),
+      turn: short(turn),
+    },
+  };
+}
+
 function describeRow(
   photo: PhotoDocument,
   row: StepRow,
@@ -255,6 +273,7 @@ function describeRow(
   return {
     ...groupLine(photo, group),
     ...(own ? maskLine(photo, own) : {}),
+    ...(own && values !== 'none' ? laidLine(own) : {}),
     ...(own && values === 'all'
       ? { settings: describeStep(photo, own, 'all') }
       : {}),

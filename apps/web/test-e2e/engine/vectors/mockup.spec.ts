@@ -1,10 +1,19 @@
-import { expect, test } from '../../fixtures';
+import { ON, openToLay, SIZE } from '../../design/mockup';
+import { expect, stubAgPsd, test } from '../../fixtures';
 import {
   addLayer,
   box,
   call,
   colorsAt,
+  decode,
+  type Exported,
+  exported,
+  near,
   newCanvas,
+  openImage,
+  pasteFile,
+  photoOf,
+  photos,
   start,
   undo,
 } from '../agent';
@@ -92,4 +101,109 @@ test('a mockup’s folds move the art by how the picture under differs from its 
   expect(leftEdge).toEqual([128, 128, 128]);
   expect(rightEdge).toEqual([255, 255, 255]);
   expect(middle).toEqual([255, 0, 0]);
+});
+
+test('the agent lays it on a thing by a place on it, slides it, and takes it off', async ({
+  page,
+}) => {
+  const { art } = await openToLay(page);
+  const at = ([x, y]: readonly [number, number]) => [x / SIZE[0], y / SIZE[1]];
+  const reshape = (id: string, mockup: object) =>
+    call(page, 'reshape', {
+      photoId: null,
+      ids: [id],
+      flip: null,
+      skew: null,
+      corners: null,
+      warp: null,
+      plane: null,
+      mockup,
+    });
+  const { layerId } = await reshape(art, { at: at(ON.can) });
+  type Laid = { laid: { face: number[]; u: number; size: number } };
+  const laid = async () => ((await photoOf(page, null, art)) as Laid).laid;
+  expect((await laid()).face).toHaveLength(12);
+  const [can] = await colorsAt(page, [at(ON.can) as [number, number]]);
+  expect(near(can, [225, 0, 0], 12)).toBe(true);
+
+  await reshape(String(layerId), { u: 0.7, size: 0.2 });
+  expect(await laid()).toMatchObject({ u: 0.7, size: 0.2 });
+  // Its middle is off it now; to the right, before the can turns away, it is.
+  const [middle, right] = await colorsAt(page, [
+    at(ON.can) as [number, number],
+    [(160 + 80 * Math.sin(0.2 * Math.PI)) / SIZE[0], ON.can[1] / SIZE[1]],
+  ]);
+  expect(near(middle, [225, 215, 200], 2)).toBe(true);
+  expect(near(right, [225, 0, 0], 12)).toBe(true);
+
+  await reshape(art, { off: true });
+  expect(await laid()).toBeUndefined();
+  const [was] = await colorsAt(page, [[0.79, 0.08]]);
+  expect(was).toEqual([255, 0, 0]);
+});
+
+test('a mockup opens again from a project still laid on it, and looks the same in a Photoshop file', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  const { art } = await openToLay(page);
+  const [{ photoId }] = await photos(page);
+  const at = ([x, y]: readonly [number, number]) => [x / SIZE[0], y / SIZE[1]];
+  const made = await call(page, 'reshape', {
+    photoId: null,
+    ids: [art],
+    flip: null,
+    skew: null,
+    corners: null,
+    warp: null,
+    plane: null,
+    mockup: { at: at(ON.can), strength: 10 },
+  });
+  // All over the photo.
+  const places = Array.from({ length: 400 }, (_, i): [number, number] => [
+    ((i % 20) + 0.5) / 20,
+    (Math.floor(i / 20) + 0.5) / 20,
+  ]);
+  const looks = async (file: Exported) =>
+    (await decode(page, file, places)).pixels;
+  const before = await looks(await exported(page, { photoId }));
+  const print = before.filter((color) => near(color, [225, 0, 0], 12));
+  expect(print.length).toBeGreaterThan(5);
+  type Laid = { laid: object; id: string };
+  const { laid } = (await photoOf(page, photoId, art)) as Laid;
+
+  const project = await exported(page, { photoId, format: 'project' });
+  const again = await pasteFile(page, {
+    name: 'mug.toollyst',
+    mimeType: '',
+    buffer: project.bytes,
+  });
+  expect(again).not.toBe(photoId);
+  expect(await looks(await exported(page, { photoId: again }))).toEqual(before);
+  expect(((await photoOf(page, again, art)) as Laid).laid).toEqual(laid);
+  // Still laid: it slides along the can.
+  await call(page, 'reshape', {
+    photoId: again,
+    ids: [String(made.layerId)],
+    flip: null,
+    skew: null,
+    corners: null,
+    warp: null,
+    plane: null,
+    mockup: { u: 0.7 },
+  });
+  expect(await looks(await exported(page, { photoId: again }))).not.toEqual(
+    before,
+  );
+
+  const psd = await exported(page, { photoId, format: 'psd' });
+  const opened = await openImage(page, {
+    name: 'mug.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: psd.bytes,
+  });
+  const after = await looks(await exported(page, { photoId: opened }));
+  const off = after.filter((color, i) => !near(color, before[i], 6));
+  // An edge may be resampled a little otherwise.
+  expect(off.length).toBeLessThan(4);
 });
