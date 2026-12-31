@@ -2,8 +2,15 @@ import { applyAffine } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 import type { PhotoDocument } from '../../src';
 import {
+  addFrame,
+  frameDocument,
+  framePieces,
+  frameStarts,
   pieceAt,
+  pieceInFrame,
+  placedBounds,
   playPieces,
+  setFrame,
   setKey,
   setTrack,
   timelineDocument,
@@ -178,5 +185,105 @@ describe('a piece at a moment', () => {
       alpha: 1,
       cover: { color: '#ffffff', amount: 0.75 },
     });
+  });
+});
+
+describe('layers about to be moved', () => {
+  it('have a picture of their own before anything moves them', () => {
+    const { photo, ids } = stack({}, {}, {});
+    const pieces = playPieces(photo, SIZE, [ids[1]]);
+    expect(pieces?.map(({ moves }) => moves?.id ?? null)).toEqual([
+      null,
+      ids[1],
+      null,
+    ]);
+    // The same pictures as once it is: none is drawn again by the first move.
+    const moved = after(
+      photo,
+      setKey(photo, ids[1], 'x', { t: 0, value: 0.1 }),
+    );
+    expect(playPieces(moved, SIZE)?.map(({ plan }) => plan)).toEqual(
+      pieces?.map(({ plan }) => plan),
+    );
+  });
+});
+
+describe('frames made of the same pictures', () => {
+  function animated() {
+    const { photo, ids } = stack({}, {}, {});
+    let now = after(photo, addFrame(photo));
+    now = after(now, addFrame(now, { delay: 250 }));
+    now = after(
+      now,
+      setFrame(now, 1, { changes: [{ id: ids[1], dx: 0.1, dy: -0.2 }] }),
+    );
+    now = after(
+      now,
+      setFrame(now, 2, {
+        changes: [
+          { id: ids[1], opacity: 40 },
+          { id: ids[2], hidden: true },
+        ],
+      }),
+    );
+    return { photo: now, ids };
+  }
+
+  it('starts each frame when those before it are over', () => {
+    const { photo } = animated();
+    expect(frameStarts(photo)).toEqual([0, 0.5, 1, 1.25]);
+    expect(frameStarts(EMPTY)).toBeNull();
+  });
+
+  it('draws once what no frame changes, and each that one does', () => {
+    const { photo, ids } = animated();
+    expect(
+      framePieces(photo, SIZE)?.map(({ moves }) => moves?.id ?? null),
+    ).toEqual([null, ids[1], ids[2]]);
+  });
+
+  it('has each layer in a frame as the frame itself has it', () => {
+    const { photo, ids } = animated();
+    const pieces = framePieces(photo, SIZE) ?? [];
+    const stateOf = (id: string, index: number) => {
+      const moves = pieces.find((piece) => piece.moves?.id === id)?.moves;
+      if (!moves) throw new Error('not by itself');
+      return { state: pieceInFrame(photo, moves, index, SIZE), box: moves.box };
+    };
+    const { state, box } = stateOf(ids[1], 1);
+    const there = placedBounds(frameDocument(photo, 1), [ids[1]], SIZE);
+    if (!state?.affine || !box || !there) throw new Error('not moved');
+    const [x, y] = applyAffine(
+      state.affine,
+      box.x * SIZE.width,
+      box.y * SIZE.height,
+    );
+    expect(x / SIZE.width).toBeCloseTo(there.x);
+    expect(y / SIZE.height).toBeCloseTo(there.y);
+    expect(stateOf(ids[1], 2).state?.alpha).toBeCloseTo(0.4);
+    expect(stateOf(ids[2], 2).state).toBeNull();
+    expect(stateOf(ids[2], 1).state?.alpha).toBe(1);
+  });
+
+  it('draws a layer only a frame shows', () => {
+    const { photo, ids } = animated();
+    const hidden = {
+      ...photo,
+      groups: {
+        ...photo.groups,
+        [ids[1]]: { ...photo.groups[ids[1]], enabled: false },
+      },
+    };
+    const shown = after(
+      hidden,
+      setFrame(hidden, 0, { changes: [{ id: ids[1], hidden: false }] }),
+    );
+    const piece = framePieces(shown, SIZE)?.find(
+      ({ moves }) => moves?.id === ids[1],
+    );
+    if (!piece?.moves) throw new Error('not drawn');
+    expect(piece.plan.draw.length).toBeGreaterThan(0);
+    expect(pieceInFrame(shown, piece.moves, 0, SIZE)).not.toBeNull();
+    expect(pieceInFrame(shown, piece.moves, 1, SIZE)).toBeNull();
   });
 });

@@ -11,7 +11,10 @@ import { TimelineOver } from './timeline-over';
 export function useMomentShown(photo: Photo): boolean {
   const on = useMotion((s) => s.on);
   const mode = useMotion((s) => s.mode);
-  const isLater = usePlayer((s) => s.photoId === photo.id && s.time > 0);
+  // Tried from the start, or gone to later than that.
+  const isLater = usePlayer(
+    (s) => s.photoId === photo.id && (s.isPlaying || s.time > 0),
+  );
   return (
     on &&
     (!!timelineOf(photo) ||

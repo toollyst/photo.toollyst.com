@@ -344,8 +344,11 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     void prepare(photo).catch(() => {});
     const film = filmOf(photo);
     if (!film) {
-      pauseTimeline();
-      set({ time: 0, waiting: null });
+      // What was on it is gone; with nothing on it yet, a moment is still gone to.
+      if (was && filmOf(was)) {
+        pauseTimeline();
+        set({ time: 0, waiting: null });
+      }
     } else if (now().time > film.startOf(film.total - 1)) {
       set({ time: film.startOf(film.total - 1) });
     }

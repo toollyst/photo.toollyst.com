@@ -205,7 +205,7 @@ export function Movements({
             const isOn = on.enter === entry;
             return tile(
               entry,
-              t(WAYS[entry]),
+              t(WAYS[entry], undefined, 'motion'),
               isOn,
               { enter: isOn ? null : entry },
               'start',
@@ -217,7 +217,7 @@ export function Movements({
             const isOn = on.stay === stay;
             return tile(
               stay,
-              t(STAYING[stay]),
+              t(STAYING[stay], undefined, 'motion'),
               isOn,
               { stay: isOn ? null : stay },
               'start',
@@ -229,7 +229,7 @@ export function Movements({
             const isOn = on.exit === entry;
             return tile(
               entry,
-              t(WAYS[entry]),
+              t(WAYS[entry], undefined, 'motion'),
               isOn,
               { exit: isOn ? null : entry },
               'end',

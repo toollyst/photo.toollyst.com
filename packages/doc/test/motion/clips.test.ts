@@ -107,6 +107,29 @@ describe('keys by hand', () => {
   });
 });
 
+describe('a place keyed one way first', () => {
+  it('stays where it was at the keys it has, the other way too', () => {
+    const { photo, ids } = scene();
+    const across = after(
+      photo,
+      setTrack(photo, ids[1], {
+        keys: {
+          x: [
+            { t: 0, value: -0.1 },
+            { t: 1, value: 0 },
+          ],
+        },
+      }),
+    );
+    const down = after(across, keyAt(across, ids[1], 3, { x: 0, y: 0.2 }));
+    expect(trackOf(down, ids[1])?.keys?.y).toMatchObject([
+      { t: 0, value: 0 },
+      { t: 1, value: 0 },
+      { t: 3, value: 0.2 },
+    ]);
+  });
+});
+
 describe('ready-made movements', () => {
   it.each(ENTRIES)(
     'comes in by %s to where it is, and goes the same way',

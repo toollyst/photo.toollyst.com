@@ -332,6 +332,8 @@ export const history: Messages = {
   'Move frame': '프레임 옮기기',
   'Change frame': '프레임 변경',
   'Tween frames': '사이 프레임 만들기',
+  'Move clip': '클립 옮기기',
+  'Trim clip': '클립 길이 조절',
   'Remove video timeline': '비디오 타임라인 삭제',
   'Remove keyframe': '키프레임 삭제',
   'Add transition': '전환 추가',

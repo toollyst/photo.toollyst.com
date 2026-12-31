@@ -80,7 +80,7 @@ function Near({
         className,
       )}
     >
-      {t('Near')}
+      {t('Zoom')}
       <input
         type="range"
         min={0}

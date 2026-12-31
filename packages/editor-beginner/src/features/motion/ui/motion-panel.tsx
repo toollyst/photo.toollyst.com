@@ -1,6 +1,7 @@
 'use client';
 
-import type { Photo } from '@photo/editor';
+import { type Photo, watchTimeline } from '@photo/editor';
+import { useEffect } from 'react';
 
 import { modeOf, useMotion } from '../model/motion';
 import { Frames } from './frames';
@@ -14,6 +15,9 @@ export function MotionPanel({
   photo: Photo;
   className?: string;
 }) {
+  // Gone to and played before anything moves too.
+  const { id } = photo;
+  useEffect(() => watchTimeline(id, () => {}), [id]);
   const mode = useMotion((s) => modeOf(photo, s.mode));
   const Part = mode === 'timeline' ? Timeline : Frames;
   return <Part photo={photo} className={className} />;

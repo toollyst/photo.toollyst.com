@@ -9,6 +9,7 @@ import { editorFinder } from './editor-finder';
 import { editorForms } from './editor-forms';
 import { editorHome } from './editor-home';
 import { editorMerge } from './editor-merge';
+import { editorMotion } from './editor-motion';
 import { editorPhoto } from './editor-photo';
 import { editorShell } from './editor-shell';
 import { engine } from './engine';
@@ -23,6 +24,7 @@ export const koSets = {
   'editor-photo': editorPhoto,
   'editor-home': editorHome,
   'editor-merge': editorMerge,
+  'editor-motion': editorMotion,
   'editor-finder': editorFinder,
   'editor-forms': editorForms,
   'editor-beginner': editorBeginner,

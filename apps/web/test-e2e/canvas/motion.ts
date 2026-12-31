@@ -28,7 +28,7 @@ const COLORS = ['#e4572e', '#17bebb', '#ffc914', '#2e282a', '#76b041'];
 /** A post of 1080 × 1350 with `count` shapes down it, their ids from the bottom one up. */
 export async function withPost(page: Page, count = 3) {
   await start(page);
-  await newCanvas(page, 1080, 1350, '#f4efe6');
+  await newCanvas(page, 1080, 1350, '#f4efe6', 'Post');
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const { layerId, stepId } = await addLayer(page, 'layer:shape', {
@@ -112,4 +112,69 @@ export const colorAt = (page: Page, x: number, y: number) =>
       return [...data].slice(0, 3);
     },
     [x, y],
+  );
+
+/** Drags from one place to another as a hand does. */
+export async function dragBy(
+  page: Page,
+  from: { x: number; y: number },
+  by: { x: number; y: number },
+) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+export async function middleOf(target: ReturnType<Page['locator']>) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('It is not there.');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, ...{ box } };
+}
+
+/** What Export saves as `format`, by its sheet. */
+export async function savedAs(page: Page, format: RegExp) {
+  await ui(page).topBar.getByRole('button', { name: 'Export' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Export' });
+  await expect(sheet.getByRole('radio', { name: format })).toBeChecked();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    sheet.getByRole('button', { name: 'Save…' }).click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) {
+    chunks.push(chunk as Buffer);
+  }
+  return { name: download.suggestedFilename(), file: Buffer.concat(chunks) };
+}
+
+/** A GIF's frames as they are shown: how long (ms), and the color at each place, 0–1. */
+export const readGif = (page: Page, file: Buffer, places: number[][]) =>
+  page.evaluate(
+    async ({ base64, places }) => {
+      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const decoder = new ImageDecoder({ data, type: 'image/gif' });
+      await decoder.tracks.ready;
+      const count = decoder.tracks.selectedTrack?.frameCount ?? 0;
+      const frames: { ms: number; colors: number[][] }[] = [];
+      for (let frameIndex = 0; frameIndex < count; frameIndex++) {
+        const { image } = await decoder.decode({ frameIndex });
+        const { displayWidth: width, displayHeight: height } = image;
+        const canvas = new OffscreenCanvas(width, height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no canvas');
+        context.drawImage(image, 0, 0);
+        frames.push({
+          ms: (image.duration ?? 0) / 1000,
+          colors: places.map(([x, y]) => [
+            ...context
+              .getImageData(Math.floor(x * width), Math.floor(y * height), 1, 1)
+              .data.slice(0, 3),
+          ]),
+        });
+        image.close();
+      }
+      return frames;
+    },
+    { base64: file.toString('base64'), places },
   );
