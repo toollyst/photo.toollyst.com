@@ -13,7 +13,9 @@ export const renderPath: LayerRenderer<typeof path.props> = async (
   props,
   context,
 ) => {
-  const [canvas, ctx] = createCanvas(input.width, input.height);
+  const [canvas, ctx] = context.onto
+    ? [context.onto.canvas as OffscreenCanvas, context.onto]
+    : createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
   sayIfFreeformSlow(props, context.status);
   const art = await brushArtOf(props, context.art, context.asset);

@@ -25,6 +25,10 @@ import {
  * `svg/vectors.ts`, `pdf/vectors.ts`).
  */
 
+/** Whether it has only its own fill and outline: nothing of an appearance to blend with what is there. */
+export const hasNoAppearance = ({ appearance }: Record<string, unknown>) =>
+  !Array.isArray(appearance) || !appearance.length;
+
 /**
  * The appearance prop: lengths in % of the picture's shorter side
  * (`of: 'short'`, shapes and paths) or of the font size (text).

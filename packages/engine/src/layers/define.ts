@@ -232,6 +232,12 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    */
   seesThrough?: true | ((props: Record<string, unknown>) => boolean);
   /**
+   * What it draws, with some of its values, is only laid over what is
+   * there, stroke by stroke: many of a layer's are drawn on one canvas
+   * (`RenderContext.onto`), not each on its own and that over the last.
+   */
+  laysOver?: (props: Record<string, unknown>) => boolean;
+  /**
    * It changes how what is under it looks (color, light, texture) and
    * leaves every thing where it is: what the photo shows, and how far each
    * of its things is, is still the same. A kind that doesn't say so may
@@ -431,6 +437,11 @@ export type RenderContext = {
     from: ImageBitmap | null;
     once?: boolean;
   };
+  /**
+   * Where a kind that only lays things over what is there (`laysOver`)
+   * draws, among others on one canvas; on one of its own when left out.
+   */
+  onto?: OffscreenCanvasRenderingContext2D;
   /** The open photo it is drawn for, when it is, for a layer whose work goes on past one drawing. */
   desk?: Desk;
   /** Who a layer that asks a model something of its input asks for (`render/models/answering.ts`): what the photo has of it already is found, and what it uses kept. */

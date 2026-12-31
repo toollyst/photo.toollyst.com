@@ -1,6 +1,6 @@
 import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
 import { prop } from '../../schema';
-import { appearanceProp } from '../appearance';
+import { appearanceProp, hasNoAppearance } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { noiseFillProps, solidFill } from '../noise-gradient';
@@ -40,6 +40,7 @@ export const path = defineLayer({
   vector: pathVector,
   outline: pathOutline,
   overlay: true,
+  laysOver: hasNoAppearance,
   handles: { type: 'transform', prop: 'placement' },
   props: {
     path: prop.path({

@@ -25,6 +25,7 @@ import {
   mixedInto,
   withBlendIf,
 } from './blend';
+import { breather } from './breath';
 import {
   forgetSpill,
   letGoOf,
@@ -132,6 +133,7 @@ export async function computeStep(
   under: ImageBitmap | null = null,
   part?: RenderContext['part'],
   looks?: Looks,
+  onto?: RenderContext['onto'],
 ) {
   const { status } = tell;
   const context: RenderContext = {
@@ -155,6 +157,7 @@ export async function computeStep(
     scale,
     part,
     ...looks,
+    onto,
     under,
     layer: sources.clip,
     art: brushArt(step, input, sources),
@@ -171,6 +174,10 @@ export async function computeStep(
         layer.kind as LayerKind
       ] as LayerRenderer<PropSchema>;
       const props = normalizeProps(layerSchema(spec), layer.props);
+      if (onto) {
+        await render(current, props, context);
+        continue;
+      }
       let out = toBitmap(await render(current, props, context));
       if (spec.role === 'pixel' && out !== current) {
         const mask =
@@ -398,6 +405,7 @@ async function drawnWith(
   work: Work,
   scale: number,
   under: ImageBitmap | null,
+  onto?: RenderContext['onto'],
 ) {
   if (!work.live()) throw STALE;
   const isApart = step.layers.every(({ kind }) => getLayerSpec(kind)?.oneByOne);
@@ -441,11 +449,61 @@ async function drawnWith(
         ...looksOf(step, work, scale),
         ...(shots ? { shots, leftOut: work.leftOut } : {}),
       },
+      onto,
     );
   } finally {
     unpin([...others.values()]);
     shots?.end();
   }
+}
+
+/** Whether a step on a layer is only laid over what is there: all of it as it is drawn, nothing masked. */
+function isPlain(job: StepJob, depth: number): boolean {
+  if (boardAt(job, depth) || job.clips) return false;
+  return (
+    !job.enabled ||
+    job.layers.every(({ kind, props }) => {
+      const spec = getLayerSpec(kind);
+      const own = spec && normalizeProps(layerSchema(spec), props);
+      return (
+        !!own &&
+        !!spec?.laysOver?.(own) &&
+        Number(own.opacity) >= 100 &&
+        own.blend === 'source-over' &&
+        own.mask === 'none'
+      );
+    })
+  );
+}
+
+/**
+ * Plain steps (`isPlain`) drawn over `input` on one canvas, a blend's or a
+ * traced picture's hundreds, instead of each on a canvas of its own and
+ * that over the last. Null when one of them can't be drawn: they are drawn
+ * one by one then, and it says why.
+ */
+async function drawnTogether(
+  input: Node,
+  steps: StepJob[],
+  work: Work,
+  scale: number,
+  under: ImageBitmap | null,
+): Promise<Node | null> {
+  const { width, height } = input.bitmap;
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(input.bitmap, 0, 0);
+  const rest = breather();
+  for (const step of steps) {
+    await rest();
+    context.save();
+    const { error } = await drawnWith(input, step, work, scale, under, context);
+    context.restore();
+    if (error) return null;
+  }
+  return {
+    bitmap: canvas.transferToImageBitmap(),
+    settings: input.settings,
+  };
 }
 
 /** A step's photos read while they are wanted (`Shots`); `end` lets go of those still held. */
@@ -851,6 +909,8 @@ export async function computeBoard(
     own?.kind === 'board' ? own.props : {},
   );
   const draw = async (on: StepJob[]) => {
+    // Up to here they are drawn one by one: one of them couldn't be with others.
+    let apart = 0;
     for (let i = 0; i < on.length; ) {
       const job = on[i];
       const inner = boardAt(job, depth + 1);
@@ -864,6 +924,23 @@ export async function computeBoard(
         }
       }
       const input = buffer;
+      if (!inner && i >= apart && isPlain(job, depth + 1)) {
+        let last = end;
+        while (last < on.length && isPlain(on[last], depth + 1)) last++;
+        const together =
+          last > end
+            ? await reading([input.bitmap], () =>
+                drawnTogether(input, on.slice(i, last), inside, scale, under),
+              )
+            : null;
+        if (together) {
+          letGoOf(input.bitmap);
+          buffer = together;
+          i = last;
+          continue;
+        }
+        apart = last;
+      }
       const computed = await reading([input.bitmap], () =>
         inner
           ? computeBoard(
