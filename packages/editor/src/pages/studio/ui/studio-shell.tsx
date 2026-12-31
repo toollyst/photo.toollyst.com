@@ -4,7 +4,11 @@ import type { SwatchEntry } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import { type ComponentType, useEffect, useState } from 'react';
 
-import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
+import {
+  retryWhenOnline,
+  startVideoStills,
+  usePhotoStore,
+} from '../../../entities/photo';
 import {
   selectAllHere,
   startKeepingPictures,
@@ -148,6 +152,8 @@ export function StudioShell({
   useEffect(() => startMoveNotices(), []);
   // What is selected, and a mask's edge, keep what they came to.
   useEffect(() => startKeepingPictures(), []);
+  // A video's picture on the photo is where its clip starts.
+  useEffect(() => startVideoStills(), []);
   // The address follows what shows (Home, a work), and Back and
   // Forward move through it; leaving asks when it would lose something.
   useEffect(() => startStudioPaths(), []);

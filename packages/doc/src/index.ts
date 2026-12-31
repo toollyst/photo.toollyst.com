@@ -1265,6 +1265,18 @@ export {
   trimClip,
 } from './motion/clips';
 export {
+  clipGaps,
+  clipOf,
+  closeGaps,
+  detachSound,
+  type MediaClip,
+  mediaClips,
+  removeClips,
+  setClipSound,
+  setClipSpeed,
+  splitClips,
+} from './motion/media-clips';
+export {
   animateLayers,
   ENTRIES,
   type Entry,
@@ -1277,6 +1289,7 @@ export {
   finePieces,
   framePieces,
   type PieceState,
+  type PlayFilm,
   type PlayPiece,
   pieceAt,
   pieceInFrame,
@@ -1285,27 +1298,29 @@ export {
 export {
   AUDIO_TOOL,
   addMotion,
-  addTransition,
   audioMix,
   MOTIONS,
   type Motion,
   momentKey,
   placeAudio,
   placeVideo,
-  setClipSpeed,
   setKey,
   setTimeline,
   setTrack,
   type Timeline,
-  TRANSITIONS,
   type TrackChange,
-  type Transition,
-  type TransitionChange,
   timelineDocument,
   timelineOf,
   timelinePlan,
+  VIDEO_TOOL,
   videoMoments,
 } from './motion/timeline';
+export {
+  addTransition,
+  TRANSITIONS,
+  type Transition,
+  type TransitionChange,
+} from './motion/transitions';
 export {
   AUTO_PARTS,
   type AutoPart,

@@ -320,6 +320,30 @@ export async function stubPaper(page: Page) {
 }
 
 /**
+ * Serves mediabunny, which the media worker loads from jsDelivr to take
+ * video and sound files apart, from node_modules at the same pinned
+ * version. Returns how many times it was asked for.
+ */
+export async function stubMedia(page: Page) {
+  const source = readFileSync(
+    join(dirname(require.resolve('mediabunny')), 'mediabunny.min.mjs'),
+    'utf8',
+  );
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/mediabunny@*/**', (route) => {
+      asked.count++;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: source,
+      });
+    });
+  return asked;
+}
+
+/**
  * Serves ag-psd, which the editor loads from jsDelivr to read and write
  * Photoshop files, from node_modules at the same pinned version: its
  * browser bundle (with pako) wrapped as the ES module jsDelivr's `+esm`
@@ -1340,14 +1364,30 @@ export async function addText(page: Page, { another = false } = {}) {
 /** Waits for transitions to end; endless ones like spinners are skipped. */
 export async function settle(page: Page) {
   await page.evaluate(async () => {
-    const finite = document
-      .getAnimations()
-      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.race([
-      Promise.all(finite.map((a) => a.finished.catch(() => undefined))),
-      new Promise((resolve) => setTimeout(resolve, 1000)),
-    ]);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const frame = () =>
+      new Promise((resolve) => requestAnimationFrame(resolve));
+    const until = performance.now() + 1000;
+    // One that opens starts to move a frame or two after it is there: it is
+    // still once nothing moved for a few.
+    for (let still = 0; still < 3 && performance.now() < until; still++) {
+      const finite = document
+        .getAnimations()
+        .filter(
+          ({ effect, playState }) =>
+            playState !== 'finished' &&
+            effect?.getComputedTiming().iterations !== Infinity,
+        );
+      if (finite.length) {
+        still = -1;
+        await Promise.race([
+          Promise.all(finite.map((a) => a.finished.catch(() => undefined))),
+          new Promise((resolve) =>
+            setTimeout(resolve, until - performance.now()),
+          ),
+        ]);
+      }
+      await frame();
+    }
   });
 }
 

@@ -443,6 +443,7 @@ export {
   isPhotoFile,
   isPsdFile,
   MAX_CANVAS_SIDE,
+  MEDIA_ACCEPT,
   newCanvas,
   openAudio,
   openBeside,
@@ -460,15 +461,19 @@ export {
   pickPhotoFiles,
   pickPhotoFolder,
   pictureOfFile,
+  placeMedia,
   putSvgOnPhoto,
   svgAssets,
   useNewCanvasStore,
 } from './features/open-photo';
 // The video timeline, played.
 export {
+  ClipPictures,
+  drawClip,
   frameKey,
   loopTimeline,
   momentApart,
+  momentColors,
   paintFrame,
   paintNow,
   playTimeline,

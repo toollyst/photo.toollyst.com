@@ -1,4 +1,5 @@
-export { momentApart } from './lib/apart';
+export { momentApart, momentColors } from './lib/apart';
+export { ClipPictures, type ClipView, drawClip } from './lib/clip-pictures';
 export {
   frameKey,
   loopTimeline,

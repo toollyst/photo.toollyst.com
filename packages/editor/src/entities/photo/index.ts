@@ -56,6 +56,7 @@ export { liveForm, useLiveForm } from './lib/live-form';
 export { roomForFiles, roomToOpen, SMALL_FILE } from './lib/machine';
 export {
   momentPainter,
+  type TimelineSound,
   timelineSound,
 } from './lib/moments';
 export {
@@ -261,3 +262,4 @@ export type {
   PhotoResults,
   Selection,
 } from './model/types';
+export { noteStill, startVideoStills } from './model/video-stills';

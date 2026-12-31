@@ -41,6 +41,7 @@ import { GifMaker } from './gif-maker';
 import { LineSetter } from './line-set';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { Selections } from './mask/selections';
+import { Media } from './media';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import { findFaces } from './models/faces';
 import type { KnownAnswers, StepAnswer } from './models/kept-answer';
@@ -409,6 +410,15 @@ const gifWorker = () =>
     type: 'module',
     name: 'photo-gif',
   });
+
+/** The media worker: video and sound files taken apart. */
+const media = new Media(
+  () =>
+    new Worker(new URL('../media-worker/worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'photo-media',
+    }),
+);
 
 /** The answer worker, one a question (`answer-worker/questions.ts`). */
 const answerWorker = (question: Question) =>
@@ -1527,6 +1537,12 @@ export const renderEngine = {
       [own.buffer],
     );
   },
+
+  /** A video or sound file, its pictures and its sound (`Media.open`). */
+  openMedia: (blob: Blob) => media.open(blob),
+
+  /** What a timeline sounds like (`Media.mix`). */
+  mixMedia: (...given: Parameters<Media['mix']>) => media.mix(...given),
 
   /** An animated GIF to give frames to, written on a thread of its own; close it at the end. */
   makeGif: (plan: GifPlan) => new GifMaker(gifWorker, plan),

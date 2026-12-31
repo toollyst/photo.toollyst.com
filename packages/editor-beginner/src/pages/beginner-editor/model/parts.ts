@@ -15,6 +15,7 @@ import { graphPart } from '../../../features/graph-part';
 import { lensPart } from '../../../features/lens-part';
 import { copyPart } from '../../../features/linked-copy';
 import { matchPart } from '../../../features/match-part';
+import { clipPart } from '../../../features/motion';
 import { livePaintPart } from '../../../features/paint-bucket';
 import { paintPart } from '../../../features/paint-part';
 import { pathPart } from '../../../features/path-tools';
@@ -47,6 +48,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   graphPart,
   dimensionPart,
   livePaintPart,
+  clipPart,
   copyPart,
   symbolsPart,
   repeatPart,

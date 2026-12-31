@@ -83,7 +83,8 @@ export function movedByFinger(widths: readonly number[]) {
         if (phone) await expect(page.getByRole('menu')).toHaveCount(0);
         const box = page.locator('[data-lift]').getByRole('button');
         await expect(box).toBeVisible();
-        expect(await photoBox(page)).toEqual(place);
+        // It glides back as the sheet goes.
+        await expect.poll(() => photoBox(page)).toEqual(place);
 
         await drag([
           [SIZE[0] / 2, SIZE[1] / 2],

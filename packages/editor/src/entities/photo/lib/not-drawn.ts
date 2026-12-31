@@ -21,6 +21,7 @@ import { CameraDataNotRead } from '../model/camera-data';
 import { schedulePipeline, tryAgain } from '../model/pipeline';
 import { usePhotoStore } from '../model/store';
 import type { Photo, PhotoResults } from '../model/types';
+import { mediaSaid } from './media-missing';
 
 /*
  * A layer the render worker couldn't draw (its model didn't load, a file
@@ -311,6 +312,7 @@ export function gatherNotDrawn(photo: Drawn & Pick<Photo, 'id' | 'name'>): {
 /** What the person is told of a failure: its own words, or `otherwise`. */
 export const failureSaid = (error: unknown, otherwise: string): string =>
   notSavedSaid(error) ??
+  mediaSaid(error) ??
   (error instanceof PhotoNotMade ||
   error instanceof LayersNotDrawn ||
   error instanceof CameraDataNotRead

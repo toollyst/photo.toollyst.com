@@ -2,8 +2,11 @@ import {
   addLayer,
   clipTo,
   FEATURES,
+  mediaClips,
   type PhotoDocument,
+  placeVideo,
   settle,
+  trimClip,
 } from '@photo/doc';
 import {
   definePanel,
@@ -184,6 +187,25 @@ describe('finding a command by its name', () => {
     );
     const clip = clipTo(two, { ids: [over.id], by: under.id });
     const clipped = clip ? asPhoto(settle(two, clip)) : two;
+    // A clip of a file, later on the timeline than its start.
+    const film = [
+      (now: PhotoDocument) =>
+        placeVideo(
+          now,
+          {
+            videoId: 'file',
+            stillId: 'still',
+            video: { width: 320, height: 180, duration: 4 },
+            frame: { width: 320, height: 180 },
+            name: 'Clip',
+          },
+          [],
+        ),
+      (now: PhotoDocument) => trimClip(now, mediaClips(now)[0].id, 'start', 1),
+    ].reduce((now, make) => {
+      const edit = make(now);
+      return edit ? settle(now, edit) : now;
+    }, EMPTY);
     const all = commandsFor(asPhoto(EMPTY));
     const done = new Set<string>();
     for (const photo of [
@@ -216,6 +238,7 @@ describe('finding a command by its name', () => {
       ),
       many('layer:shape', 'layer:shape', 'layer:shape'),
       many('layer:bitmap', 'layer:bitmap'),
+      asPhoto(film),
     ]) {
       // Something was done, and something undone.
       const step = { id: 'e' } as HistoryEntry;

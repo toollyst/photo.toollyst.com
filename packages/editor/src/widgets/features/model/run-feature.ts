@@ -50,6 +50,7 @@ import {
   changeSlice,
   clearCounts,
   clippedIds,
+  closeGaps,
   convertToPath,
   copyLinked,
   createGradientMesh,
@@ -58,6 +59,7 @@ import {
   defineCustomShape,
   defineGraphicStyle,
   defineVariable,
+  detachSound,
   distortStep,
   drawLines,
   type EachTransform,
@@ -116,6 +118,7 @@ import {
   makeWithTopObject,
   maskIdOf,
   maskShape,
+  mediaClips,
   modifyArea,
   modifyMask,
   moveGuide,
@@ -186,6 +189,7 @@ import {
   type SyncPart,
   saveComp,
   setAreaTypeOptions,
+  setClipSound,
   setClipSpeed,
   setColorSettings,
   setFontVariations,
@@ -208,6 +212,7 @@ import {
   skewSteps,
   slicesFromGuides,
   sortBlemishes,
+  splitClips,
   stoodValues,
   straightenAlong,
   straightenWarp,
@@ -830,6 +835,12 @@ export type FeatureInputs = {
   transition: TransitionChange;
   /** The video clip's speed, %. */
   'clip-speed': { speed: number };
+  /** How loud, % of as recorded, and as high as it was at a speed. */
+  'clip-sound': { volume?: number; keepsPitch?: boolean };
+  'detach-sound': undefined;
+  /** At `at` seconds: the clips named, or all videos on then. */
+  'split-clip': { at: number; ids?: readonly string[] };
+  'close-gaps': undefined;
   /** A key on the layer's track at `t` seconds; a null value takes the one there away. */
   keyframe: {
     channel: TrackChannel;
@@ -1642,6 +1653,22 @@ const RUNNERS: Runners = {
     ),
   'clip-speed': (context, { speed }) =>
     edit(context.photo.id, (now) => setClipSpeed(now, layerOf(context), speed)),
+  'clip-sound': (context, sound) =>
+    edit(context.photo.id, (now) => setClipSound(now, layerOf(context), sound)),
+  'detach-sound': (context) =>
+    edit(context.photo.id, (now) => detachSound(now, layerOf(context))),
+  'split-clip': (context, { at, ids }) =>
+    edit(context.photo.id, (now) =>
+      splitClips(
+        now,
+        ids ??
+          mediaClips(now).flatMap(({ id, kind }) =>
+            kind === 'video' ? [id] : [],
+          ),
+        at,
+      ),
+    ),
+  'close-gaps': (context) => edit(context.photo.id, closeGaps),
   keyframe: (context, { channel, ...key }) =>
     edit(context.photo.id, (now) =>
       setKey(now, layerOf(context), channel, key),

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../../fixtures';
+import { expect, stubMedia, test } from '../../fixtures';
 import {
   call,
   exported,
@@ -59,6 +59,8 @@ function gifFrames(page: Page, base64: string, points: Point[]) {
 
 const red = ([r, g, b]: number[]) => r > 170 && g < 90 && b < 90;
 const blue = ([r, g, b]: number[]) => r < 90 && g < 90 && b > 170;
+
+test.beforeEach(({ page }) => stubMedia(page));
 
 test('a video opens as a clip on the timeline, and renders its own frames', async ({
   page,

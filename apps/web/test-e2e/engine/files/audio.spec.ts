@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../../fixtures';
+import { expect, stubMedia, test } from '../../fixtures';
 import {
   call,
   exported,
@@ -50,6 +50,8 @@ async function savedVideo(page: Page, photoId: string) {
   expect(file.mimeType).toBe('video/mp4');
   return file;
 }
+
+test.beforeEach(({ page }) => stubMedia(page));
 
 test('a sound plays in the video where its clip is, as loud as its volume', async ({
   page,

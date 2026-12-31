@@ -1,4 +1,10 @@
-import { framePlan, frameStarts, type Timeline, timelineOf } from '@photo/doc';
+import {
+  audioMix,
+  framePlan,
+  frameStarts,
+  type Timeline,
+  timelineOf,
+} from '@photo/doc';
 import { fitSide, frameCount, type Size, stableStringify } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -9,16 +15,19 @@ import {
   type Photo,
   type PieceSet,
   Pieces,
+  type TimelineSound,
   timelineSound,
   usePhotoStore,
 } from '../../../entities/photo';
+import { SoundOut } from '../lib/sound-out';
 
 /*
  * Plays a photo's video timeline, or its frames, on a canvas, at its own
  * pace from the first press: each layer that moves is a picture drawn once (`Pieces`).
  * Where the layers can't be taken apart so, each frame is drawn whole ahead
- * of time, and playing starts once they all are. Time goes by the sound
- * when there is one, so what is seen and heard stay together.
+ * of time, and playing starts once they all are. A video's pictures come a
+ * little before they are seen. Time goes by the sound when there is one,
+ * so what is seen and heard stay together.
  */
 
 type PlayerState = {
@@ -50,17 +59,16 @@ const SIZES = [480, 720, 1080, 1600];
 const PLAYED = 1600;
 /** Bytes frames drawn whole take together at the most: a long video is played smaller. */
 const HELD = 768 * 2 ** 20;
-/** Seconds a sound is started ahead, so it starts when it says. */
-const AHEAD = 0.05;
+/** Seconds of a video's pictures that are got ready ahead. */
+const AHEAD = 0.35;
 
-type Painter = {
-  size: Size;
-  paint: PieceSet['paint'];
-  /** Draws every frame there is ahead, where a moment is drawn whole. */
-  all?: () => Promise<void>;
-  /** The frames of an animation. */
-  frames?: FrameSet;
-};
+type Painter = Pick<PieceSet, 'size' | 'paint'> &
+  Partial<Pick<PieceSet, 'load' | 'has'>> & {
+    /** Draws every frame there is ahead, where a moment is drawn whole. */
+    all?: () => Promise<void>;
+    /** The frames of an animation. */
+    frames?: FrameSet;
+  };
 
 /** What is played: how long it is, and which picture of it shows when. */
 type Film = {
@@ -128,9 +136,12 @@ let apart: readonly string[] = [];
 let played = PLAYED;
 /** What moments drawn whole are held by. */
 let whole: { close: () => void } | null = null;
-let audio: AudioContext | null = null;
-let source: AudioBufferSourceNode | null = null;
-let clock: { from: number; at: number } | null = null;
+/** What the timeline sounds like, by what says so; kept while it is looked at. */
+let heard: { key: string; sound: Promise<TimelineSound | null> } | null = null;
+let out: SoundOut | null = null;
+let clock: { from: number; at: number; lap: number } | null = null;
+/** How many times round it has gone: at the end it goes on with other pictures of its videos, got ready before. */
+let lap = 0;
 let frame = 0;
 let turn = 0;
 /** Called with each moment to be seen. */
@@ -216,6 +227,7 @@ async function wholeFrames(
       last = picture ?? last;
       if (last?.width) to.drawImage(last, 0, 0);
     },
+    has: ({ t }) => own.has(indexAt(t)),
     all: async () => {
       try {
         for (let i = 0; i < total && isStill() && now().isPlaying; i++) {
@@ -256,6 +268,25 @@ async function stills(
   };
 }
 
+/** What the photo's timeline sounds like, its files open while it is the same. */
+function soundOf(photo: Photo): Promise<TimelineSound | null> {
+  const key = soundKey(photo);
+  if (heard?.key === key) return heard.sound;
+  letSoundGo();
+  const sound = audioMix(photo).length
+    ? timelineSound(photo, false).catch(() => null)
+    : Promise.resolve(null);
+  heard = { key, sound };
+  return sound;
+}
+
+const soundKey = (photo: Photo) => stableStringify([photo.id, audioMix(photo)]);
+
+function letSoundGo() {
+  heard?.sound.then((sound) => sound?.close()).catch(() => {});
+  heard = null;
+}
+
 /** Gets the photo's timeline ready to be seen, as it is now. */
 function prepare(photo: Photo): Promise<Painter | null> {
   if (
@@ -275,7 +306,9 @@ function prepare(photo: Photo): Promise<Painter | null> {
     const full = layerFrame(photo);
     const size = fitSide(full, played);
     const held = heldSize(size, film?.total ?? 1);
-    pieces ??= new Pieces();
+    pieces ??= new Pieces(() => {
+      if (!now().isPlaying) for (const see of watching) see();
+    });
     const own = pieces;
     const { id } = photo;
     let made: Painter | null = null;
@@ -298,6 +331,10 @@ function prepare(photo: Photo): Promise<Painter | null> {
       if (!made && film)
         made = await wholeFrames(photo, timeline, held, isStill);
     }
+    void soundOf(photo);
+    // The first time there is something to see of its videos, too.
+    const loading = made?.load?.([{ t: now().time, lap }]).catch(() => {});
+    if (!painter) await loading;
     if (!isStill()) return null;
     painter = made;
     own.sweep();
@@ -331,6 +368,10 @@ export function takeApart(ids: readonly string[]) {
   if (photo) void prepare(photo).catch(() => {});
 }
 
+/** Changed while it plays, it goes on by the change once none came for so long, in ms. */
+const SETTLED = 150;
+let restarting: ReturnType<typeof setTimeout> | undefined;
+
 /** Follows a photo while its timeline is looked at; returns how to stop. */
 export function watchTimeline(photoId: string, see: () => void): () => void {
   if (now().photoId !== photoId) {
@@ -354,10 +395,16 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     } else if (now().time > film.startOf(film.total - 1)) {
       set({ time: film.startOf(film.total - 1) });
     }
-    // Longer or shorter now, it goes on by the new length.
-    const isOther = !!was && filmOf(was)?.duration !== film?.duration;
+    // Longer or shorter now, or sounding otherwise, it goes on as it is.
+    const isOther =
+      !!was &&
+      (filmOf(was)?.duration !== film?.duration ||
+        soundKey(was) !== soundKey(photo));
     if (now().isPlaying && (isOther || painter?.all)) {
-      void start().catch(() => pauseTimeline());
+      clearTimeout(restarting);
+      restarting = setTimeout(() => {
+        if (now().isPlaying) void start().catch(() => pauseTimeline());
+      }, SETTLED);
     }
   };
   follow();
@@ -378,6 +425,7 @@ export function watchTimeline(photoId: string, see: () => void): () => void {
     drop();
     pieces?.close();
     pieces = null;
+    letSoundGo();
     trial = null;
     before = null;
     apart = [];
@@ -424,9 +472,13 @@ export function paintNow(
     | OffscreenCanvasRenderingContext2D
     | null;
   if (!context) return false;
-  painter.paint(context, at);
+  painter.paint(context, at, lap);
   return true;
 }
+
+/** Whether all of the moment it stands at is here to be seen, its videos' very pictures too. */
+export const isAllHere = () =>
+  !!painter && (painter.has?.({ t: now().time, lap }) ?? true);
 
 /** What frame `index` looks like, in a word: another once it is to be drawn again. Undefined while it can't be. */
 export const frameKey = (index: number) => painter?.frames?.keyOf(index);
@@ -451,15 +503,16 @@ export function seekTimeline(time: number) {
   // Before anything is on it, a moment can still be gone to.
   const film = filmOf(photoOf(now().photoId));
   const most = film ? film.startOf(film.total - 1) : time;
-  set({ time: Math.max(0, Math.min(most, time)) });
+  const to = Math.max(0, Math.min(most, time));
+  set({ time: to });
+  if (!now().isPlaying) void painter?.load?.([{ t: to, lap }]).catch(() => {});
   for (const see of watching) see();
   if (now().isPlaying) void start();
 }
 
 function silence() {
-  source?.stop();
-  source?.disconnect();
-  source = null;
+  out?.stop();
+  out = null;
 }
 
 export function pauseTimeline() {
@@ -471,12 +524,9 @@ export function pauseTimeline() {
 
 /** Seconds since it started, by the sound's clock when it sounds. */
 const elapsed = () =>
-  clock
-    ? (audio && source ? audio.currentTime : performance.now() / 1000) -
-      clock.from
-    : 0;
+  clock ? (out?.heard() ?? performance.now() / 1000 - clock.from) : 0;
 
-async function start() {
+async function start(): Promise<void> {
   const { photoId, time, loops } = now();
   const photo = photoOf(photoId);
   const film = filmOf(photo);
@@ -488,47 +538,62 @@ async function start() {
   const preparing = prepare(photo);
   const [ready, sound] = await Promise.all([
     preparing,
-    timelineOf(photo)
-      ? timelineSound(photo, duration).catch(() => undefined)
-      : undefined,
+    timelineOf(photo) ? soundOf(photo) : null,
   ]);
   await ready?.all?.();
   // Called off meanwhile, or another is got ready by now: that is played.
   if (!now().isPlaying) return;
   if (painted?.done !== preparing) return start();
   if (!ready) return pauseTimeline();
-  if (sound) {
-    audio ??= new AudioContext();
-    await audio.resume();
-    source = audio.createBufferSource();
-    source.buffer = sound;
-    source.loop = loops;
-    source.loopEnd = duration;
-    source.connect(audio.destination);
-    source.start(audio.currentTime + AHEAD, at);
+  const from = lap;
+  /** The moments from `gone` seconds on, a frame each, that are got ready together. */
+  const ahead = Math.max(4, Math.ceil((film.total / duration) * AHEAD));
+  const nextFrom = (gone: number) =>
+    Array.from({ length: ahead }, (_, i) => {
+      const t = gone + (i * duration) / film.total;
+      const round = Math.floor(t / duration + 1e-9);
+      return {
+        t: film.startOf(film.indexAt(Math.max(0, t - round * duration))),
+        lap: from + round,
+      };
+    }).filter((each) => now().loops || each.lap === from);
+  const [started] = await Promise.all([
+    sound ? SoundOut.start(sound, duration, at, loops).catch(() => null) : null,
+    ready.load?.(nextFrom(at)).catch(() => {}),
+  ]);
+  if (!now().isPlaying || painted?.done !== preparing) {
+    started?.stop();
+    return now().isPlaying ? start() : undefined;
   }
-  clock = {
-    from: sound && audio ? audio.currentTime + AHEAD : performance.now() / 1000,
-    at,
-  };
+  silence();
+  out = started;
+  clock = { from: performance.now() / 1000, at, lap: from };
   let last = -1;
   const tick = () => {
     if (!clock || !now().isPlaying) return;
     const gone = clock.at + Math.max(0, elapsed());
     if (gone >= duration && !now().loops) {
       pauseTimeline();
-      set({ time: 0 });
+      seekTimeline(0);
     } else {
       const t = gone % duration;
       // A frame at a time, as the video has them.
       const shown = film.indexAt(t);
-      const index = Math.floor(gone / duration) * film.total + shown;
+      const round = Math.floor(gone / duration);
+      const index = round * film.total + shown;
       if (index !== last) {
+        lap = clock.lap + round;
         if (last >= 0 && index > last + 1) {
           set({ missed: now().missed + (index - last - 1) });
         }
         last = index;
-        set({ time: film.startOf(shown) });
+        const time = film.startOf(shown);
+        // Not here in time, its video stands still for this one.
+        if (painter?.has && !painter.has({ t: time, lap })) {
+          set({ missed: now().missed + 1 });
+        }
+        set({ time });
+        void painter?.load?.(nextFrom(round * duration + time)).catch(() => {});
         for (const see of watching) see();
       }
       frame = requestAnimationFrame(tick);

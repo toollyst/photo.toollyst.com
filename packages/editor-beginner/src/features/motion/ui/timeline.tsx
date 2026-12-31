@@ -1,39 +1,26 @@
 'use client';
 
-import {
-  easeKeys,
-  keyMoments,
-  removeKeys,
-  setTimeline,
-  timelineOf,
-} from '@photo/doc';
+import { easeKeys, keyMoments, removeKeys, timelineOf } from '@photo/doc';
 import {
   cn,
+  isAudioFile,
+  isVideoFile,
   type Photo,
-  seekTimeline,
   selectOne,
   usePicked,
   usePlayer,
   useT,
 } from '@photo/editor';
 import { type KeyEase, VIEW_TRACK } from '@photo/engine';
-import { Button } from '@photo/ui/components/button';
 import {
   NativeSelect,
   NativeSelectOption,
 } from '@photo/ui/components/native-select';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@photo/ui/components/popover';
-import { IconButton, NumberInput } from '@photo/ui-fields';
+import { IconButton } from '@photo/ui-fields';
 import { Trash2Icon } from 'lucide-react';
 import {
-  type PointerEvent,
-  type RefObject,
+  type DragEvent,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -41,151 +28,42 @@ import {
 } from 'react';
 
 import { selectedLayers } from '../../../shared/model/layer-actions';
-import { clock, markStep } from '../lib/snap';
+import { mostTimes } from '../lib/snap';
+import { useLanes } from '../lib/use-lanes';
 import { useMomentValues } from '../lib/use-moment-values';
+import { useNearer } from '../lib/use-nearer';
+import { pickClip, putOn, takeOff } from '../model/clips';
 import {
   editMotion,
   lengthOf,
+  type MotionRow,
   motionRows,
-  removeTimeline,
   topIds,
   useMotion,
 } from '../model/motion';
+import type { Seen } from './clip-picture';
+import { ClipTools } from './clip-tools';
+import { LaneLine, NAMES, START } from './lane-line';
 import { MomentValues } from './moment-values';
 import { Movements } from './movements';
 import { MotionFrame } from './panel';
+import { PAST, Playhead, Ruler } from './ruler';
 import { TimelineRow } from './timeline-row';
+import { Near, Settings } from './timeline-settings';
 import { Transitions } from './transitions';
 import { TOUCH, Transport } from './transport';
 
-/** Room past the timeline's end, in px. */
-const PAST = 44;
-/** The layers' names, staying at the side as the rest is moved along. */
-const NAMES = 'sticky left-0 w-40 shrink-0 border-r bg-sidebar max-sm:w-24';
-/** Room before its start, for a mark there. */
-const START = 10;
-const FPS = [12, 15, 24, 25, 30, 60];
+/** The clips' pictures are drawn this far past what is seen, in px. */
+const STEP = 256;
 
-/** How near the timeline is looked at, from all of it. */
-function Near({
-  fit,
-  scale,
-  className,
-}: {
-  fit: number;
-  scale: number;
-  className?: string;
-}) {
-  const t = useT();
-  return (
-    <label
-      className={cn(
-        'shrink-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground',
-        className,
-      )}
-    >
-      {t('Zoom')}
-      <input
-        type="range"
-        min={0}
-        max={100}
-        aria-label={t('How near the timeline is')}
-        value={Math.round((Math.log(scale / fit) / Math.log(20)) * 100)}
-        onChange={(event) =>
-          useMotion.setState({
-            scale: fit * 20 ** (Number(event.target.value) / 100),
-          })
-        }
-        className="w-24 accent-brand"
-      />
-    </label>
+const isMedia = (file: { type: string; name: string }) =>
+  isVideoFile(file) || isAudioFile(file);
+/** Whether what is dragged over may go on the timeline: its name isn't told yet. */
+const isMediaDrag = (event: DragEvent) =>
+  [...event.dataTransfer.items].some(
+    ({ kind, type }) =>
+      kind === 'file' && (!type || /^(video|audio)\//.test(type)),
   );
-}
-
-/** How long it is and how many frames a second, and taking it away. */
-function Settings({
-  photo,
-  fit,
-  scale,
-}: {
-  photo: Photo;
-  fit: number;
-  scale: number;
-}) {
-  const t = useT();
-  const { duration, fps } = lengthOf(photo);
-  const line =
-    'flex items-center justify-between gap-3 whitespace-nowrap text-muted-foreground';
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 font-mono text-2xs tabular-nums pointer-coarse:h-11"
-          />
-        }
-      >
-        <span className="sr-only">{t('Timeline settings')}</span>
-        {t('{seconds} s · {fps} fps', { seconds: duration, fps })}
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        side="top"
-        aria-label={t('Timeline settings')}
-        className="grid w-64 gap-2 p-3 text-xs"
-      >
-        <div className={line}>
-          {t('Length')}
-          <NumberInput
-            label={t('How long it is')}
-            unit="s"
-            min={0.1}
-            max={36_000}
-            step={0.5}
-            value={duration}
-            onChange={(seconds) =>
-              editMotion(photo.id, (now) =>
-                setTimeline(now, { duration: seconds }),
-              )
-            }
-            className="w-24"
-          />
-        </div>
-        <div className={line}>
-          {t('Frames a second')}
-          <NativeSelect
-            size="sm"
-            aria-label={t('Frames a second')}
-            value={String(fps)}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              editMotion(photo.id, (now) => setTimeline(now, { fps: next }));
-            }}
-          >
-            {FPS.map((each) => (
-              <NativeSelectOption key={each} value={String(each)}>
-                {each}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <Near fit={fit} scale={scale} className="flex justify-between" />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!timelineOf(photo)}
-          onClick={() => removeTimeline(photo.id)}
-          className="text-xs pointer-coarse:h-11"
-        >
-          <Trash2Icon aria-hidden />
-          {t('Take the timeline off')}
-        </Button>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 /** What can be done with the keys picked. */
 function KeyTools({ photo }: { photo: Photo }) {
@@ -238,120 +116,6 @@ function KeyTools({ photo }: { photo: Photo }) {
   );
 }
 
-/** The seconds over the rows; pressed or dragged along, the moment shown goes there. */
-function Ruler({
-  scale,
-  duration,
-  fps,
-}: {
-  scale: number;
-  duration: number;
-  fps: number;
-}) {
-  const t = useT();
-  const time = usePlayer((s) => s.time);
-  const ruler = useRef<HTMLDivElement>(null);
-  const step = markStep(scale);
-  const marks = Array.from(
-    { length: Math.floor(duration / step + 1e-6) + 1 },
-    (_, i) => i * step,
-  );
-  const go = (event: { clientX: number }) => {
-    const left = ruler.current?.getBoundingClientRect().left ?? 0;
-    const at = (event.clientX - left) / scale;
-    seekTimeline(Math.round(at * fps) / fps);
-  };
-  const press = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    go(event);
-  };
-  return (
-    <div
-      ref={ruler}
-      role="slider"
-      tabIndex={0}
-      aria-label={t('Moment shown')}
-      aria-valuemin={0}
-      aria-valuemax={duration}
-      aria-valuenow={Math.round(time * 1000) / 1000}
-      aria-valuetext={clock(time)}
-      onPointerDown={press}
-      onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) go(event);
-      }}
-      onKeyDown={(event) => {
-        const by = event.shiftKey ? 10 : 1;
-        const to =
-          event.key === 'ArrowRight'
-            ? time + by / fps
-            : event.key === 'ArrowLeft'
-              ? time - by / fps
-              : event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? duration
-                  : null;
-        if (to === null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        seekTimeline(to);
-      }}
-      className="relative h-6 cursor-ew-resize touch-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-9"
-      style={{ width: duration * scale + PAST }}
-    >
-      {marks.map((mark) => (
-        <span
-          key={mark}
-          aria-hidden="true"
-          className="absolute bottom-0 h-2 border-l border-border pl-1 font-mono text-2xs leading-none text-faint"
-          style={{ left: mark * scale }}
-        >
-          <span className="absolute bottom-1.5 left-1 whitespace-nowrap">
-            {clock(mark)}
-          </span>
-        </span>
-      ))}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 w-px bg-brand before:absolute before:top-0 before:left-1/2 before:size-2.5 before:-translate-x-1/2 before:rounded-b-full before:bg-brand"
-        style={{ transform: `translateX(${time * scale}px)` }}
-      />
-    </div>
-  );
-}
-
-/** Where it stands, over every row; brought back in sight when it leaves it. */
-function Playhead({
-  scale,
-  area,
-}: {
-  scale: number;
-  area: RefObject<HTMLDivElement | null>;
-}) {
-  const time = usePlayer((s) => s.time);
-  const x = time * scale;
-  useEffect(() => {
-    const element = area.current;
-    if (!element) return;
-    const { scrollLeft } = element;
-    const names = element.querySelector('[data-row-name]')?.clientWidth ?? 0;
-    const wide = element.clientWidth - names;
-    const at = START + x;
-    if (at < scrollLeft || at > scrollLeft + wide) {
-      element.scrollLeft = at - wide / 4;
-    }
-  }, [x, area]);
-  return (
-    <span
-      aria-hidden="true"
-      data-playhead
-      className="absolute inset-y-0 w-px bg-brand"
-      style={{ transform: `translateX(${x}px)` }}
-    />
-  );
-}
-
 /**
  * The timeline under the photo: when each layer is there, how it moves, and
  * the moment shown. What isn't on it yet is there all along, and gets a
@@ -388,9 +152,21 @@ export function Timeline({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // What of it is looked at, by steps: the clips' pictures are drawn as far.
+  const [seen, setSeen] = useState<Seen>({ from: 0, to: 2000 });
+  const lookAt = useCallback(() => {
+    const element = area.current;
+    if (!element) return;
+    const from = Math.floor(element.scrollLeft / STEP) * STEP - STEP;
+    const to =
+      Math.ceil((element.scrollLeft + element.clientWidth) / STEP) * STEP;
+    setSeen((was) => (was.from === from && was.to === to ? was : { from, to }));
+  }, []);
   const fit = Math.max(1, width - START - PAST) / duration;
   const near = useMotion((s) => s.scale);
-  const scale = Math.max(fit, near ?? 0);
+  const scale = Math.min(fit * mostTimes(fit), Math.max(fit, near ?? 0));
+  useNearer(area, scale, fit);
+  useLayoutEffect(lookAt);
 
   const stick = useCallback(
     (except: readonly string[]) => [
@@ -419,7 +195,36 @@ export function Timeline({
           : { kind: 'step', stepId: id },
     );
   const isView = useMotion((s) => s.view);
-  const moving = ids.length ? ids : isView ? [VIEW_TRACK] : [];
+  const pickedSounds = useMotion((s) => s.sounds);
+  const sounds =
+    ids.length || photo.selection.kind !== 'output'
+      ? []
+      : rows.map(({ id }) => id).filter((id) => pickedSounds.includes(id));
+  const moving = ids.length
+    ? ids
+    : isView && !sounds.length
+      ? [VIEW_TRACK]
+      : [];
+  const clips = ids.length ? ids : sounds;
+  /** Picks a row, or `adds` it to what is picked, or takes it out of it. */
+  const pick = ({ id, clip }: MotionRow, adds = false) => {
+    if (id === VIEW_TRACK) {
+      select(id);
+      useMotion.setState({ view: true, sounds: [] });
+    } else if (adds && clip?.kind === 'sound') {
+      select(VIEW_TRACK);
+      useMotion.setState({
+        view: false,
+        sounds: sounds.includes(id)
+          ? sounds.filter((each) => each !== id)
+          : [...sounds, id],
+      });
+    } else if (adds) {
+      usePicked.getState().toggle(photo.id, id, ids.at(-1));
+    } else pickClip(photo, id);
+  };
+  const lanes = useLanes(rows);
+  const [isOver, setIsOver] = useState(false);
 
   const values = useMomentValues(photo, moving);
 
@@ -430,7 +235,7 @@ export function Timeline({
       className={className}
       onDelete={() => {
         const { keys } = useMotion.getState();
-        if (!keys.length) return false;
+        if (!keys.length) return takeOff(photo, clips);
         editMotion(photo.id, (now) => removeKeys(now, keys));
         useMotion.setState({ keys: [] });
         return true;
@@ -438,8 +243,9 @@ export function Timeline({
       tools={
         <>
           <Transport duration={duration} />
+          <ClipTools photo={photo} rows={rows} picked={clips} />
           <Movements photo={photo} ids={moving} />
-          <Transitions photo={photo} ids={moving} />
+          <Transitions photo={photo} ids={sounds.length ? sounds : moving} />
           <MomentValues values={values} />
           <KeyTools photo={photo} />
         </>
@@ -451,82 +257,97 @@ export function Timeline({
         </>
       }
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: files are dropped here; the button over it does the same */}
       <div
-        ref={area}
-        className="min-h-0 flex-1 scrollbar-thin overflow-auto scrollbar-thumb-border scrollbar-track-transparent"
-        onPointerDown={(event) => {
-          if (event.target === event.currentTarget) {
-            useMotion.setState({ keys: [] });
+        className="relative flex min-h-0 flex-1 flex-col"
+        {...(isOver ? { 'data-over': '' } : {})}
+        onDragEnter={(event) => {
+          if (!isMediaDrag(event)) return;
+          // The studio's own place to drop files is not this one.
+          event.stopPropagation();
+          event.preventDefault();
+          setIsOver(true);
+        }}
+        onDragOver={(event) => {
+          if (isMediaDrag(event)) event.preventDefault();
+        }}
+        onDragLeave={(event) => {
+          if (!isMediaDrag(event)) return;
+          event.stopPropagation();
+          const to = event.relatedTarget;
+          if (!(to instanceof Node && event.currentTarget.contains(to))) {
+            setIsOver(false);
           }
         }}
+        onDrop={(event) => {
+          setIsOver(false);
+          const files = [...event.dataTransfer.files].filter(isMedia);
+          if (!files.length) return;
+          event.preventDefault();
+          void putOn(photo.id, files);
+        }}
       >
-        <div className="relative w-max min-w-full">
-          <div className="sticky top-0 z-30 flex bg-sidebar">
-            <div className={cn(NAMES, 'z-10')} />
-            <div style={{ paddingLeft: START }}>
-              <Ruler scale={scale} duration={duration} fps={fps} />
+        <div
+          ref={area}
+          onScroll={lookAt}
+          className="min-h-0 flex-1 scrollbar-thin overflow-auto scrollbar-thumb-border scrollbar-track-transparent"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) {
+              useMotion.setState({ keys: [] });
+            }
+          }}
+        >
+          <div className="relative w-max min-w-full">
+            <div className="sticky top-0 z-30 flex bg-sidebar">
+              <div className={cn(NAMES, 'z-10')} />
+              <div style={{ paddingLeft: START }}>
+                <Ruler
+                  scale={scale}
+                  seen={seen}
+                  duration={duration}
+                  fps={fps}
+                />
+              </div>
             </div>
-          </div>
-          {rows.map((row) => {
-            const isOn =
-              row.id === VIEW_TRACK
-                ? isView && !ids.length
-                : selected.includes(row.id);
-            return (
-              <div key={row.id} className="flex border-b border-border/60">
-                {/* Whole, on as many lines as it takes: the row is as tall. */}
-                <button
-                  type="button"
-                  data-row-name
-                  aria-pressed={isOn}
-                  onClick={(event) => {
-                    const adds =
-                      event.shiftKey || event.metaKey || event.ctrlKey;
-                    if (adds && row.id !== VIEW_TRACK) {
-                      usePicked.getState().toggle(photo.id, row.id, ids.at(-1));
-                      return;
-                    }
-                    useMotion.setState({ view: row.id === VIEW_TRACK });
-                    select(row.id);
-                  }}
-                  className={cn(
-                    NAMES,
-                    'z-20 min-h-8 px-2 py-1 text-left text-xs [overflow-wrap:anywhere] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
-                    isOn && 'bg-accent text-accent-foreground hover:bg-accent',
-                  )}
-                >
-                  {nameOf(row)}
-                </button>
-                <div
-                  className={cn('flex-1', isOn && 'bg-accent/40')}
-                  style={{ paddingLeft: START }}
-                >
+            {lanes.map((lane) => (
+              <LaneLine
+                key={lane.key}
+                lane={lane}
+                nameOf={nameOf}
+                picked={isView && !clips.length ? [VIEW_TRACK] : clips}
+                onPick={pick}
+              >
+                {(row, isOn) => (
                   <TimelineRow
+                    key={row.id}
                     photo={photo}
                     row={row}
                     name={nameOf(row)}
-                    ids={ids}
+                    ids={clips}
                     isSelected={isOn}
                     scale={scale}
                     duration={duration}
                     fps={fps}
                     stick={stick}
-                    onSelect={() => {
-                      useMotion.setState({ view: row.id === VIEW_TRACK });
-                      select(row.id);
-                    }}
+                    seen={seen}
+                    onSelect={(adds) => pick(row, adds)}
                   />
-                </div>
-              </div>
-            );
-          })}
-          <div
-            className="pointer-events-none absolute inset-y-0 left-40 z-10 max-sm:left-24"
-            style={{ marginLeft: START }}
-          >
-            <Playhead scale={scale} area={area} />
+                )}
+              </LaneLine>
+            ))}
+            <div
+              className="pointer-events-none absolute inset-y-0 left-40 z-10 max-sm:left-24"
+              style={{ marginLeft: START }}
+            >
+              <Playhead scale={scale} area={area} />
+            </div>
           </div>
         </div>
+        {isOver ? (
+          <div className="pointer-events-none absolute inset-0 z-40 grid place-items-center rounded-lg border-2 border-dashed border-brand bg-sidebar/90 text-sm font-semibold text-brand">
+            {t('Drop to put it on the timeline')}
+          </div>
+        ) : null}
       </div>
     </MotionFrame>
   );

@@ -61,6 +61,13 @@ export const editorPhoto: Messages = {
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
   'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, camera RAW, SVG, PSD, PDF, video or audio files.':
     'JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, 카메라 RAW, SVG, PSD, PDF, 비디오, 오디오 파일을 여세요.',
+  '{name} is silent here': '{name} — 소리가 나지 않습니다',
+  '{device} can’t play its sound ({codec}).':
+    '{device}에서 이 소리({codec})를 재생할 수 없습니다.',
+  '{device} can’t play {codec}. Save it as H.264 (MP4) and try again.':
+    '{device}에서 재생할 수 없는 형식입니다({codec}). H.264(MP4)로 저장한 뒤 다시 시도하세요.',
+  '{device} can’t play {codec}. Save it as MP3 or WAV and try again.':
+    '{device}에서 재생할 수 없는 형식입니다({codec}). MP3나 WAV로 저장한 뒤 다시 시도하세요.',
   '{device} can’t play this video. Try an MP4 or WebM file.':
     '{device}는 이 비디오를 재생할 수 없습니다. MP4나 WebM 파일로 해 보세요.',
   Audio: '오디오',

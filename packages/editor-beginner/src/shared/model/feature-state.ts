@@ -283,8 +283,12 @@ export const FEATURE_STATE = {
   'pan-and-zoom': 'screen',
   transition: 'screen',
 
-  'video-clip': 'N-12',
-  'clip-speed': 'N-12',
+  'video-clip': 'screen',
+  'clip-speed': 'screen',
+  'clip-sound': 'screen',
+  'detach-sound': 'screen',
+  'split-clip': 'screen',
+  'close-gaps': 'screen',
 } as const satisfies Record<NamedFeature, 'on' | OwnScreen | OwnButton | Item>;
 
 /** Layers put on what is on another layer, by a press on that layer: not in the Add sheet, which lays a layer over the photo. */

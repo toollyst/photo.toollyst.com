@@ -15,9 +15,9 @@ import { encodeVideo, videoSizeFor } from '../../../shared/lib/video';
 /*
  * A photo's video timeline as a file, as Photoshop's Render Video: each
  * moment the document as its tracks have it then (doc's `timelinePlan`),
- * each video clip showing its frame of then (read by the window, handed to
- * the worker for that moment only), drawn whole by the render worker (once
- * for a stretch where nothing moves), then seen through the view (panned, zoomed, turned, faded to its
+ * each video clip showing its frame of then (decoded in turn by the media
+ * worker), laid of the pictures it is played by, or drawn whole by the
+ * render worker where it can't be, then seen through the view (panned, zoomed, turned, faded to its
  * color) at the video's size, encoded as an MP4 (with the sound of its
  * audio and video layers, mixed as `audioMix` says) or an animated GIF.
  */
@@ -120,11 +120,15 @@ export async function timelineFile(
         file.close();
       }
     }
-    const sound = await timelineSound(photo, timeline.duration);
-    const audio = sound && (await encodeAudio(sound));
+    const sound = await timelineSound(photo);
+    const audio =
+      sound &&
+      (await encodeAudio(sound, timeline.duration, making.signal).finally(
+        sound.close,
+      ));
     const blob = await encodeVideo({
       ...size,
-      audio,
+      ...(audio ? { audio } : {}),
       fps: timeline.fps,
       quality: timeline.quality,
       count,

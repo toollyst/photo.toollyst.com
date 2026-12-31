@@ -17,7 +17,14 @@ import {
   type PencilWay,
   setHandPaths,
 } from '../../../features/hand-paths';
-import { askMotion } from '../../../features/motion';
+import {
+  askClip,
+  askMotion,
+  closeUp,
+  pickMedia,
+  splitHere,
+  useMotion,
+} from '../../../features/motion';
 import { usePart } from '../../../features/reshape-tools';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
@@ -86,6 +93,13 @@ const motion = (
     askMotion(part, isWhole);
   },
 });
+/** Something done on the timeline, opened for it. */
+const timeline = (does: (photoId: string) => unknown): Where => ({
+  opens: (photoId) => {
+    useMotion.setState({ on: true });
+    void does(photoId);
+  },
+});
 const add = (tab: string): Where => ({
   opens: () => useBeginner.getState().showAdd(tab),
 });
@@ -152,6 +166,12 @@ export const WHERE: Record<Own, Where> = {
   motion: motion('moves'),
   transition: motion('transition'),
   'pan-and-zoom': motion('moves', true),
+  'clip-speed': timeline(askClip),
+  'clip-sound': timeline(askClip),
+  'detach-sound': timeline(askClip),
+  'video-clip': timeline(pickMedia),
+  'split-clip': timeline(splitHere),
+  'close-gaps': timeline(closeUp),
   'vector-puppet-warp': { tool: 'pins' },
   'liquify-tools': { tool: 'liquify' },
   'perspective-grid': { tool: 'perspective-grid' },
@@ -333,6 +353,10 @@ export const LAYER_WHERE: Readonly<Record<string, Where>> = {
   repeat: { does: 'repeat-layer' },
   dimension: { tool: 'dimension' },
   bitmap: { does: 'rasterize' },
+  video: { does: 'video-clip' },
+  audio: { does: 'video-clip' },
+  timeline: { key: 'view.motion' },
+  animation: { key: 'view.motion' },
   canvas: { opens: (id) => openForm(id, 'canvas-size') },
   artboards: { tool: 'artboard' },
   decontaminate: { opens: (id) => openForm(id, 'decontaminate') },
@@ -345,10 +369,6 @@ export const LAYERS_TO_COME: ReadonlySet<string> = new Set([
   'cast-shadow',
   'match-grain',
   'match-focus',
-  'animation',
-  'timeline',
-  'video',
-  'audio',
 ]);
 
 export const whereIs = (id: FeatureId): Where | undefined =>

@@ -17,6 +17,10 @@ import {
   snapped,
   snappedBy,
 } from '../src/features/motion/lib/snap';
+import {
+  type MotionRow,
+  motionLanes,
+} from '../src/features/motion/model/motion';
 
 describe('times on the timeline', () => {
   it('stick to one near, by how near it is on the screen', () => {
@@ -47,6 +51,62 @@ describe('times on the timeline', () => {
       expect(markStep(scale) * scale).toBeGreaterThanOrEqual(56);
     }
     expect(markStep(160)).toBe(0.5);
+  });
+});
+
+describe('the lines of the timeline', () => {
+  const row = (
+    id: string,
+    kind: 'video' | 'sound' | null,
+    start: number,
+    end: number,
+    track: Partial<TimelineTrack> = {},
+  ): MotionRow => ({
+    id,
+    name: id,
+    start,
+    end,
+    track: { id, start, end, ...track },
+    clip: kind ? ({ id, kind, start, end } as MotionRow['clip']) : undefined,
+  });
+  const lanes = (...rows: MotionRow[]) =>
+    motionLanes(rows).map(({ rows: own }) => own.map(({ id }) => id));
+
+  it('have videos that follow each other on one, in turn', () => {
+    expect(
+      lanes(
+        row('view', null, 0, 9),
+        row('c', 'video', 6, 9),
+        row('b', 'video', 2, 6),
+        row('a', 'video', 0, 2),
+        row('words', null, 0, 9),
+      ),
+    ).toEqual([['view'], ['a', 'b', 'c'], ['words']]);
+  });
+
+  it('are apart for videos on at once, unless one fades into the other', () => {
+    const over = (fade: Partial<TimelineTrack>) =>
+      lanes(row('b', 'video', 2, 6, fade), row('a', 'video', 0, 3));
+    expect(over({})).toEqual([['b'], ['a']]);
+    expect(over({ fadeIn: 1 })).toEqual([['a', 'b']]);
+    // Words between them in the layers: one is over them, one under.
+    expect(
+      lanes(
+        row('b', 'video', 2, 4),
+        row('words', null, 0, 4),
+        row('a', 'video', 0, 2),
+      ),
+    ).toEqual([['b'], ['words'], ['a']]);
+  });
+
+  it('have sounds wherever there is room', () => {
+    expect(
+      lanes(
+        row('song', 'sound', 0, 9),
+        row('one', 'sound', 1, 2),
+        row('two', 'sound', 3, 4),
+      ),
+    ).toEqual([['song'], ['one', 'two']]);
   });
 });
 

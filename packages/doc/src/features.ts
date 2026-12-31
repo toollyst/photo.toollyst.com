@@ -21,6 +21,12 @@ import { INSTANCE_TOOL } from './layers/instance';
 import { SYMBOLS_TOOL } from './layers/symbols';
 import { clippedBy, maskStepOf } from './mask/clip';
 import { onlyBelow } from './mask/only-below';
+import {
+  clipGaps,
+  clipOf,
+  detachSound,
+  mediaClips,
+} from './motion/media-clips';
 import { isDepthBlur } from './photo/depth-focus';
 import { isBendable } from './photo/distort';
 import {
@@ -197,6 +203,10 @@ const FRAMED = new Set(['red-eye']);
  * Layers that work on what is on another layer alone, by whether it has
  * what they are for: features of that layer, put on it.
  */
+/** The layer selected is, or holds, a video or a sound. */
+const playsFile: NonNullable<Feature['applies']> = (photo, { layer }) =>
+  !!layer && !!clipOf(photo, layer.id);
+
 const ON_LAYER: Record<string, NonNullable<Feature['applies']>> = {
   matting: (photo, targets) =>
     takesMatting(photo, layerHolding(photo, targets), targets.clear),
@@ -1433,6 +1443,48 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'bar',
+    applies: playsFile,
+  },
+  {
+    id: 'clip-sound',
+    name: 'Clip sound',
+    description:
+      'How loud a video or sound clip is, and whether voices stay as high as they were when it plays faster or slower.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: playsFile,
+  },
+  {
+    id: 'detach-sound',
+    name: 'Detach the sound',
+    description:
+      'Puts a video’s own sound on the timeline by itself, to be moved, cut and set apart from its picture.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, { layer }) =>
+      !!layer && detachSound(photo, layer.id) !== null,
+  },
+  {
+    id: 'split-clip',
+    name: 'Split clip',
+    description:
+      'Cuts clips in two at a moment of the timeline; nothing looks or sounds otherwise until one part is changed.',
+    on: 'photo',
+    group: 'export',
+    use: 'bar',
+    applies: (photo) => mediaClips(photo).length > 0,
+  },
+  {
+    id: 'close-gaps',
+    name: 'Remove the gaps',
+    description:
+      'Closes the gaps between the clips of the timeline, what is laid over them going along.',
+    on: 'photo',
+    group: 'export',
+    use: 'bar',
+    applies: (photo) => clipGaps(photo).length > 0,
   },
   {
     id: 'transition',

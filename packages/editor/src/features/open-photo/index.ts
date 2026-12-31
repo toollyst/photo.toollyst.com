@@ -54,5 +54,6 @@ export {
   showPhoto,
   startOpeningUnseen,
 } from './model/open-work';
+export { MEDIA_ACCEPT, placeMedia } from './model/place-media';
 export { FileDropArea } from './ui/file-drop-area';
 export { PickAgainDialog } from './ui/pick-again-dialog';

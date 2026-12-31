@@ -1,4 +1,5 @@
 import { placeAudio } from '@photo/doc';
+import { renderEngine } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -7,10 +8,9 @@ import {
   setAssetOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
-import { deviceTitle } from '../../../shared/host';
 import { msg, translate } from '../../../shared/i18n';
-import { decodeAudio } from '../../../shared/lib/audio';
 import { shortenMiddle, stripExtension } from '../../../shared/lib/format';
+import { sayUnread } from './unread-media';
 
 /*
  * A sound file put on a photo's video timeline, as Photoshop's Add Audio:
@@ -18,13 +18,17 @@ import { shortenMiddle, stripExtension } from '../../../shared/lib/format';
  * refers to the file, never a copy of it.
  */
 
-/** Puts `file` on photo `photoId`. The audio layer's step id; throws when the browser can't play it. */
+/** Puts `file` on photo `photoId`, from `at` seconds or after the last sound. The audio layer's step id; throws when the device can't play it. */
 export async function openAudio(
   file: Blob,
   name: string,
   photoId: string,
+  at?: number,
 ): Promise<string> {
-  const sound = await decodeAudio(file);
+  const media = await renderEngine.openMedia(file);
+  const { duration, sound } = media.info;
+  media.close();
+  if (!sound || !(duration > 0)) throw new Error('There is no sound in it.');
   const audioId = addAsset(file);
   if (file instanceof File) {
     setAssetOrigin(audioId, { file, part: { kind: 'whole' } });
@@ -34,7 +38,8 @@ export async function openAudio(
       now,
       {
         audioId,
-        duration: Math.round(sound.duration * 1000) / 1000,
+        duration: Math.floor(duration * 1000) / 1000,
+        ...(at === undefined ? {} : { at }),
         name: stripExtension(name) || msg('Audio'),
       },
       others,
@@ -65,15 +70,8 @@ export async function openAudioFiles(files: File[]) {
     }
     try {
       await openAudio(file, file.name, photoId);
-    } catch {
-      toast.add({
-        type: 'error',
-        title: translate("Couldn't open {name}", { name }),
-        description: translate(
-          '{device} can’t play this sound. Try an MP3, M4A or WAV file.',
-          { device: translate(deviceTitle()) },
-        ),
-      });
+    } catch (error) {
+      sayUnread(file.name, error, 'sound');
     }
   }
 }

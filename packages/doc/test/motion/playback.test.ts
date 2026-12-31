@@ -10,6 +10,7 @@ import {
   pieceAt,
   pieceInFrame,
   placedBounds,
+  placeVideo,
   playPieces,
   setFrame,
   setKey,
@@ -344,5 +345,95 @@ describe('pieces for a video that is kept', () => {
       setKey(photo, ids[1], 'x', { t: 0, value: 0.1 }),
     );
     expect(new Set(timesOf(moved))).toEqual(new Set([1]));
+  });
+});
+
+describe('a video on the timeline', () => {
+  const film = () => {
+    const edit = placeVideo(
+      EMPTY,
+      {
+        videoId: 'file',
+        stillId: 'still',
+        video: { width: 320, height: 180, duration: 4 },
+        frame: SIZE,
+        name: 'Clip',
+      },
+      [],
+    );
+    const photo = after(EMPTY, edit);
+    return { photo, stepId: edit?.result as string };
+  };
+  const withValues = (
+    photo: PhotoDocument,
+    stepId: string,
+    values: Record<string, unknown>,
+  ) => ({
+    ...photo,
+    steps: photo.steps.map((step) =>
+      step.id === stepId
+        ? { ...step, values: { ...step.values, ...values } }
+        : step,
+    ),
+  });
+
+  it('is its pictures in a box, what is over it drawn once', () => {
+    const { photo, stepId } = film();
+    const words = layered(photo, 'layer:shape');
+    const pieces = playPieces(words.photo, SIZE);
+    expect(pieces).toHaveLength(3);
+    expect(pieces?.[1]).toMatchObject({
+      film: { stepId, video: 'file', still: 'still', alpha: 1, isPlain: true },
+      moves: { opacity: 100 },
+    });
+    expect(pieces?.[2].plan.draw.length).toBeGreaterThan(0);
+  });
+
+  it('is so turned, half shown and flipped, its own opacity with its layer’s', () => {
+    const { photo, stepId } = film();
+    const own = photo.steps.find((step) => step.id === stepId);
+    const turned = withValues(photo, stepId, {
+      opacity: 50,
+      placement: {
+        ...(own?.values.placement as object),
+        rotation: 30,
+        flipX: true,
+      },
+    });
+    expect(playPieces(turned, SIZE)?.[1]).toMatchObject({
+      film: { alpha: 0.5, placement: { rotation: 30, flipX: true } },
+    });
+  });
+
+  it('has a look with a mask or a style, its layer drawn by the plan', () => {
+    const { photo, stepId } = film();
+    const board = photo.steps.find((step) => step.toolId === 'layer:board');
+    for (const [id, values] of [
+      [stepId, { mask: 'ellipse' }],
+      [board?.id, { styleGlow: true }],
+    ] as const) {
+      const [, piece] =
+        playPieces(withValues(photo, id as string, values), SIZE) ?? [];
+      expect(piece.film).toMatchObject({ stepId, isPlain: false });
+      expect(piece.plan.draw.map((job) => job.id)).toContain(stepId);
+    }
+  });
+
+  it('is drawn whole where it is mixed with what is under it, or bent', () => {
+    const { photo, stepId } = film();
+    const own = photo.steps.find((step) => step.id === stepId);
+    const board = photo.steps.find((step) => step.toolId === 'layer:board');
+    const placement = {
+      ...(own?.values.placement as object),
+      corners: [0.1, 0, 0.9, 0.1, 1, 1, 0, 0.9],
+    };
+    for (const [id, values] of [
+      [board?.id, { blend: 'multiply' }],
+      [stepId, { placement }],
+    ] as const) {
+      expect(
+        playPieces(withValues(photo, id as string, values), SIZE),
+      ).toBeNull();
+    }
   });
 });

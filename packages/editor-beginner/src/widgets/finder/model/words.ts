@@ -93,6 +93,13 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'color-settings': msg('CMYK, ICC, proof, ink, gamut'),
   print: msg('printer, paper, contact sheet'),
 
+  'video-clip': msg('add video, add sound, music, mp4, footage'),
+  'clip-speed': msg('slow motion, fast, time lapse'),
+  'clip-sound': msg('volume, louder, mute, audio'),
+  'split-clip': msg('cut, razor, blade, trim'),
+  'close-gaps': msg('ripple delete, join, snap together'),
+  'detach-sound': msg('extract audio, separate, unlink'),
+
   // The rest.
   'view.motion': msg(
     'animation, video, GIF, keyframes, frames, move, Ken Burns, motion',

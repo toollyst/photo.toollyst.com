@@ -7,6 +7,7 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   openPhotoCount,
+  stubMedia,
   test,
 } from '../fixtures';
 import { hidePhoto, importDrawn, libraryOf } from '../home/library';
@@ -114,6 +115,8 @@ const boxesOf = (pdf: Buffer, name: string) =>
   ].map(([, box]) => box.split(' ').map(Number));
 
 const SHOWN = '[data-pages-stage] canvas';
+
+test.beforeEach(({ page }) => stubMedia(page));
 
 test('a contact sheet: what is shown is the PDF, in the order the hand and the keys put them', async ({
   page,

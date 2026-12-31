@@ -64,6 +64,10 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.m4v': 'video/x-m4v',
   '.mov': 'video/quicktime',
   '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.ts': 'video/mp2t',
+  '.mts': 'video/mp2t',
+  '.m2ts': 'video/mp2t',
   // Sounds, on the video timeline.
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
@@ -75,6 +79,7 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.flac': 'audio/flac',
   '.aif': 'audio/aiff',
   '.aiff': 'audio/aiff',
+  '.aifc': 'audio/aiff',
   // Fonts, for the text of the photo shown.
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',

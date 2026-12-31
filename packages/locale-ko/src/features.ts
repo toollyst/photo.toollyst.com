@@ -126,6 +126,18 @@ export const features: Messages = {
   'Clip speed': '클립 속도',
   'Plays a video clip faster or slower; its clip on the timeline grows or shrinks to play it whole.':
     '비디오 클립을 더 빠르게 또는 느리게 재생합니다. 타임라인의 클립이 그만큼 늘거나 줄어 끝까지 재생됩니다.',
+  'Clip sound': '클립 소리',
+  'How loud a video or sound clip is, and whether voices stay as high as they were when it plays faster or slower.':
+    '비디오나 오디오 클립의 볼륨과, 속도를 바꿔도 목소리 높이를 그대로 둘지 정합니다.',
+  'Detach the sound': '소리 분리',
+  'Puts a video’s own sound on the timeline by itself, to be moved, cut and set apart from its picture.':
+    '비디오의 소리를 타임라인에 따로 놓아 그림과 별개로 옮기고 자르고 조절합니다.',
+  'Split clip': '클립 나누기',
+  'Cuts clips in two at a moment of the timeline; nothing looks or sounds otherwise until one part is changed.':
+    '타임라인의 한 순간에서 클립을 둘로 나눕니다. 한쪽을 바꾸기 전에는 보이고 들리는 것이 그대로입니다.',
+  'Remove the gaps': '빈틈 없애기',
+  'Closes the gaps between the clips of the timeline, what is laid over them going along.':
+    '타임라인의 클립 사이 빈틈을 없앱니다. 클립 위에 얹은 것도 함께 옮겨집니다.',
   Keyframe: '키프레임',
   'Keys the layer’s place, scale, turn or opacity at a moment of the video; between keys it goes smoothly, straight or holds.':
     '비디오의 한 순간에 레이어의 위치, 크기, 회전, 불투명도를 키프레임으로 정합니다. 키 사이는 부드럽게, 곧게 가거나 멈춰 있습니다.',

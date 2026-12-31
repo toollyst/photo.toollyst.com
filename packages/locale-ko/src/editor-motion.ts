@@ -76,4 +76,37 @@ export const editorMotion: Record<string, string> = {
   'Frame {done} of {total}': '프레임 {done}/{total}',
   'animation, video, GIF, keyframes, frames, move, Ken Burns, motion':
     '애니메이션, 비디오, 영상, 움짤, GIF, 키프레임, 프레임, 움직임, 켄 번스',
+  // Clips of files.
+  'Split here': '여기서 나누기',
+  'How it plays': '재생',
+  'How fast the clip plays': '클립의 속도',
+  'Voices as high as they were': '목소리 높이 그대로',
+  'How loud the clip is': '클립의 볼륨',
+  'Seconds it fades in': '페이드 인 시간(초)',
+  'Seconds it fades out': '페이드 아웃 시간(초)',
+  'Put its sound apart': '소리 분리',
+  'Video or sound': '영상·소리 추가',
+  'Take the clip off': '클립 삭제',
+  Sounds: '소리',
+  Videos: '영상',
+  'Drop to put it on the timeline': '놓으면 타임라인에 추가됩니다',
+  'add video, add sound, music, mp4, footage':
+    '영상 추가, 비디오 추가, 소리 추가, 음악, 배경음악, mp4',
+  'slow motion, fast, time lapse': '슬로 모션, 빠르게, 배속, 타임랩스',
+  'volume, louder, mute, audio': '볼륨, 음량, 크게, 음소거, 오디오',
+  'cut, razor, blade, trim': '자르기, 컷, 면도칼, 가위',
+  'ripple delete, join, snap together': '리플 삭제, 붙이기, 이어 붙이기',
+  'extract audio, separate, unlink': '오디오 추출, 소리 떼기, 링크 해제',
+  'A video or a sound on the timeline isn’t where it was. Find its file again, or take it off.':
+    '타임라인의 영상이나 소리 파일이 원래 자리에 없습니다. 파일을 다시 찾거나 클립을 삭제하세요.',
+  '{device} can’t play {codec}, which a video or a sound on the timeline is kept in.':
+    '타임라인의 영상이나 소리({codec})를 {device}에서 재생할 수 없습니다.',
+  'No clip to split here': '여기에는 나눌 클립이 없습니다',
+  'Put the playhead inside a clip, away from its ends.':
+    '재생 자리를 클립의 안쪽으로 옮기세요.',
+  'There are no gaps between the clips': '클립 사이에 빈틈이 없습니다',
+  'No video or sound on the timeline yet':
+    '타임라인에 영상이나 소리가 없습니다',
+  'Put one on with the + over the timeline.':
+    '타임라인 위의 + 단추로 추가하세요.',
 };

@@ -20,6 +20,7 @@ import {
   type MotionRow,
   useMotion,
 } from '../model/motion';
+import { ClipPicture, type Seen } from './clip-picture';
 
 /** An arrow moves by a frame; with ⇧ by ten. */
 const stepOf = (event: KeyboardEvent, fps: number) => {
@@ -45,6 +46,7 @@ export function TimelineRow({
   duration,
   fps,
   stick,
+  seen,
   onSelect,
 }: {
   photo: Photo;
@@ -58,11 +60,13 @@ export function TimelineRow({
   duration: number;
   fps: number;
   stick: Stick;
-  onSelect: () => void;
+  seen: Seen;
+  /** `adds`: to what is selected, ⇧ or ⌘ held. */
+  onSelect: (adds?: boolean) => void;
 }) {
   const t = useT();
   const picked = useMotion((s) => s.keys);
-  const { id, track, start, end } = row;
+  const { id, track, start, end, clip } = row;
   const isView = id === VIEW_TRACK;
   const marks = keyMoments(track);
   const moveClip = (event: PointerEvent) => {
@@ -72,6 +76,7 @@ export function TimelineRow({
     const was = clipSpan(photo, all[0]).start;
     if (event.button !== 0) return;
     event.stopPropagation();
+    const adds = event.shiftKey || event.metaKey || event.ctrlKey;
     follow(event, {
       slop: 3,
       of: [],
@@ -89,7 +94,7 @@ export function TimelineRow({
         );
       },
       end: (_done, wasMoved) => {
-        if (!wasMoved) onSelect();
+        if (!wasMoved) onSelect(adds);
       },
     });
   };
@@ -197,7 +202,7 @@ export function TimelineRow({
   const HANDLE =
     'absolute top-0 h-full w-2 cursor-ew-resize pointer-coarse:w-4';
   return (
-    <div className="relative h-full min-h-8 pointer-coarse:min-h-11">
+    <>
       {/* biome-ignore lint/a11y/useSemanticElements: it holds the marks, which are buttons */}
       <div
         role="button"
@@ -209,8 +214,9 @@ export function TimelineRow({
         })}
         aria-pressed={isSelected}
         data-clip={id}
+        title={clip ? name : undefined}
         onPointerDown={isView ? undefined : moveClip}
-        onClick={isView ? onSelect : undefined}
+        onClick={isView ? () => onSelect() : undefined}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
           if (event.key === 'Enter' || event.key === ' ') onSelect();
@@ -232,10 +238,15 @@ export function TimelineRow({
           isView
             ? 'border-dashed border-border bg-muted'
             : 'cursor-grab border-brand/50 bg-brand/20 active:cursor-grabbing',
-          isSelected && !isView && 'border-brand bg-brand/35',
+          clip && 'bg-muted text-brand',
+          isSelected && !isView && !clip && 'border-brand bg-brand/35',
+          isSelected && clip && 'z-10 border-brand ring-1 ring-brand',
         )}
         style={{ left: start * scale, width: Math.max(4, long) }}
       >
+        {clip ? (
+          <ClipPicture clip={clip} track={track} scale={scale} seen={seen} />
+        ) : null}
         {/* How much of it shows, from end to end. */}
         <svg
           aria-hidden="true"
@@ -321,6 +332,6 @@ export function TimelineRow({
           />
         </button>
       ))}
-    </div>
+    </>
   );
 }

@@ -55,3 +55,9 @@ const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 /** How far apart the ruler's marks are, in seconds, so their words stand clear of each other. */
 export const markStep = (scale: number) =>
   STEPS.find((step) => step * scale >= 56) ?? 600;
+
+/** Pixels a second it is looked at by at the nearest: a frame wide enough to put a finger on. */
+const NEAREST = 400;
+
+/** How many times nearer than all of it a timeline can be looked at. */
+export const mostTimes = (fit: number) => Math.max(20, NEAREST / fit);

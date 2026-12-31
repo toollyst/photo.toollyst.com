@@ -9,6 +9,7 @@ import {
   type SlideshowSettings,
   type WebGallerySettings,
 } from '@photo/doc';
+import { renderEngine } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   ToggleGroup,
@@ -17,7 +18,6 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { msg, translate, useT } from '../../../shared/i18n';
-import { decodeAudio } from '../../../shared/lib/audio';
 import { pickFiles } from '../../../shared/lib/pick-files';
 import { printer } from '../../../shared/platform';
 import { SplitDialog, SplitScreen } from '../../../shared/ui/split-dialog';
@@ -223,7 +223,10 @@ function PagesScreen({
     const [file] = await pickFiles({ accept: 'audio/*', multiple: false });
     if (!file) return;
     try {
-      const { duration } = await decodeAudio(file);
+      const music = await renderEngine.openMedia(file);
+      const { duration, sound } = music.info;
+      music.close();
+      if (!sound) throw new Error('There is no sound in it.');
       setMusic({ file, url: URL.createObjectURL(file), seconds: duration });
     } catch {
       toast.add({

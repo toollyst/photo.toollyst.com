@@ -29,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "ag-psd": "31.0.2",
     "babel-plugin-react-compiler": "1.0.0",
+    "mediabunny": "1.66.8",
     "opentype.js": "2.0.0",
     "paper": "0.16.0",
     "pdfjs-dist": "3.11.174",

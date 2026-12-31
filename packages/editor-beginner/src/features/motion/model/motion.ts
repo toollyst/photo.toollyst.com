@@ -1,10 +1,13 @@
 import {
+  AUDIO_TOOL,
   animationOf,
   clipSpan,
   type Edit,
   groupChain,
   type KeyRef,
   layerName,
+  type MediaClip,
+  mediaClips,
   type PhotoDocument,
   setTimeline,
   stepRows,
@@ -32,13 +35,15 @@ type Motion = {
   mode: MotionMode;
   /** The whole picture is what is moved, no layer. */
   view: boolean;
+  /** Sounds picked, by their steps: they are no layers, so nothing else has them selected. */
+  sounds: readonly string[];
   /** Frames picked, to be timed and taken away together. */
   frames: readonly number[];
   /** What was asked for by its name, and is to open. */
   asked: MotionPart | null;
 };
 
-export type MotionPart = 'moves' | 'transition' | 'values';
+export type MotionPart = 'moves' | 'transition' | 'values' | 'clip';
 
 /** By clips and keys over time, or picture by picture; a photo has one of them. */
 export type MotionMode = 'timeline' | 'frames';
@@ -50,6 +55,7 @@ export const useMotion = create<Motion>(() => ({
   onion: false,
   mode: 'timeline',
   view: false,
+  sounds: [],
   frames: [0],
   asked: null,
 }));
@@ -96,16 +102,20 @@ export type MotionRow = {
   track: TimelineTrack | undefined;
   start: number;
   end: number;
+  /** The file it plays: a video on the layer, or it is a sound. */
+  clip: MediaClip | undefined;
 };
 
-/** The rows of the timeline: the whole picture, then the layers, the top one first. */
+/** The rows of the timeline: the whole picture, the layers, the top one first, and the sounds. */
 export function motionRows(photo: Photo): MotionRow[] {
   const tracks = timelineOf(photo)?.timeline.tracks ?? [];
+  const clips = mediaClips(photo);
   const rowOf = (id: string, name: string): MotionRow => ({
     id,
     name,
     track: tracks.find((track) => track.id === id),
     ...clipSpan(photo, id),
+    clip: clips.find((clip) => clip.id === id),
   });
   const [start, end] = zoneSpans(photo).layer;
   const layers = stepRows(photo, start, end).map((row) =>
@@ -113,7 +123,54 @@ export function motionRows(photo: Photo): MotionRow[] {
       ? rowOf(row.group.id, row.group.name)
       : rowOf(row.step.id, layerName(photo, row.step)),
   );
-  return [rowOf(VIEW_TRACK, ''), ...layers.reverse()];
+  const sounds = photo.steps
+    .filter(({ toolId }) => toolId === AUDIO_TOOL)
+    .map((step) => rowOf(step.id, layerName(photo, step)));
+  return [rowOf(VIEW_TRACK, ''), ...layers.reverse(), ...sounds];
+}
+
+/** A line of the timeline: one layer, or clips of files that follow each other. */
+export type Lane = { key: string; rows: readonly MotionRow[] };
+
+/** Whether two clips are on at once, more than one fades into the other. */
+const collide = (a: MotionRow, b: MotionRow) => {
+  const [first, second] = a.start <= b.start ? [a, b] : [b, a];
+  const over = Math.min(first.end, second.end) - second.start;
+  const fade = Math.max(first.track?.fadeOut ?? 0, second.track?.fadeIn ?? 0);
+  return over > 0.002 && (over > fade + 0.002 || second.end <= first.end);
+};
+
+/**
+ * The rows in lines: videos right over each other in the layers that aren't
+ * on at once share one, and so do sounds.
+ */
+export function motionLanes(rows: readonly MotionRow[]): Lane[] {
+  const lanes: { key: string; rows: MotionRow[] }[] = [];
+  /** The sounds' lines, filled wherever there is room. */
+  const sounds: typeof lanes = [];
+  let films: (typeof lanes)[number] | null = null;
+  for (const row of rows) {
+    const fits = (lane: { rows: MotionRow[] }) =>
+      lane.rows.every((other) => !collide(row, other));
+    const isFilm = row.clip?.kind === 'video';
+    const lane = isFilm
+      ? films && fits(films)
+        ? films
+        : undefined
+      : row.clip
+        ? sounds.find(fits)
+        : undefined;
+    if (lane) {
+      lane.rows.push(row);
+      continue;
+    }
+    const made = { key: row.id, rows: [row] };
+    lanes.push(made);
+    films = isFilm ? made : null;
+    if (row.clip && !isFilm) sounds.push(made);
+  }
+  for (const lane of lanes) lane.rows.sort((a, b) => a.start - b.start);
+  return lanes;
 }
 
 /** Makes an edit of the timeline; `key`: as long as it is the same, one undo. */

@@ -8,6 +8,13 @@ import {
 } from '@photo/engine';
 import type { PhotoDocument } from '../document';
 import type { Edit } from '../edit';
+import {
+  endsWithClips,
+  keepingEnd,
+  LEAST,
+  mediaClips,
+  trimMedia,
+} from './media-clips';
 import { setTimeline, setTrack, timelineOf } from './timeline';
 
 /*
@@ -18,9 +25,6 @@ import { setTimeline, setTrack, timelineOf } from './timeline';
 
 /** A key, by its track, its channel and when it is. */
 export type KeyRef = { id: string; channel: TrackChannel; t: number };
-
-/** Shorter than this a clip isn't, in seconds. */
-const LEAST = 0.05;
 
 const at = (t: number) => Math.round(t * 1000) / 1000;
 const isAt = (a: number, b: number) => Math.abs(a - b) < 1e-3;
@@ -41,7 +45,11 @@ export function clipSpan(photo: PhotoDocument, id: string) {
   };
 }
 
-/** Clips moved by so long, their keys with them, as far as the timeline goes; the first of them says how far. */
+/**
+ * Clips moved by so long, their keys with them, as far as the timeline goes:
+ * a sound may go on past its end, and it goes on with its last video. The
+ * first of them says how far.
+ */
 export function moveClips(
   photo: PhotoDocument,
   ids: readonly string[],
@@ -49,34 +57,45 @@ export function moveClips(
 ): Edit | null {
   const duration = lengthOf(photo);
   const tracks = timelineOf(photo)?.timeline.tracks ?? [];
-  const spans = ids.map((id) => clipSpan(photo, id));
-  if (!spans.length) return null;
+  if (!ids.length) return null;
+  const media = mediaClips(photo);
+  const grows = endsWithClips(photo);
+  const spans = ids.map((id) => {
+    const track = tracks.find((each) => each.id === id);
+    const start = track?.start ?? 0;
+    const end = track?.end ?? duration;
+    const kind = media.find((clip) => clip.id === id)?.kind;
+    const most =
+      kind === 'video' && grows
+        ? Number.POSITIVE_INFINITY
+        : duration - (kind === 'sound' ? start + LEAST : end);
+    return { id, start, end, most: Math.max(0, most) };
+  });
   const least = -Math.min(...spans.map(({ start }) => start));
-  const most = duration - Math.max(...spans.map(({ end }) => end));
+  const most = Math.min(...spans.map((span) => span.most));
   const step = at(Math.max(least, Math.min(most, by)));
   if (!step) return null;
-  const moved = new Map(ids.map((id, i) => [id, spans[i]]));
   const all: TimelineTrack[] = [
     ...tracks,
     ...ids
       .filter((id) => !tracks.some((track) => track.id === id))
       .map((id) => ({ id })),
   ];
-  const edit = setTimeline(photo, {
-    tracks: all.map((track) => {
-      const span = moved.get(track.id);
-      if (!span) return track;
-      return {
-        ...track,
-        start: at(span.start + step),
-        end: at(span.end + step),
-        ...(track.keys
-          ? { keys: eachKey(track, (key) => ({ ...key, t: at(key.t + step) })) }
-          : {}),
-      };
-    }),
+  const moved = all.map((track) => {
+    const span = spans.find(({ id }) => id === track.id);
+    if (!span) return track;
+    return {
+      ...track,
+      start: at(span.start + step),
+      end: at(span.end + step),
+      ...(track.keys
+        ? { keys: eachKey(track, (key) => ({ ...key, t: at(key.t + step) })) }
+        : {}),
+    };
   });
-  return edit && { ...edit, label: 'Move clip' };
+  return keepingEnd(photo, 'Move clip', [
+    (now) => setTimeline(now, { tracks: moved }),
+  ]);
 }
 
 function eachKey(
@@ -101,6 +120,9 @@ export function trimClip(
   t: number,
 ): Edit | null {
   if (id === VIEW_TRACK) return null;
+  if (mediaClips(photo).some((clip) => clip.id === id)) {
+    return trimMedia(photo, id, edge, t);
+  }
   const duration = lengthOf(photo);
   const { start, end } = clipSpan(photo, id);
   const to =

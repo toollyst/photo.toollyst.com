@@ -114,6 +114,83 @@ describe('timeline', () => {
     expect(gone.data).toMatchObject({ tracks: [] });
   });
 
+  test('clips are cut, pulled and closed up, and a video’s sound is put apart', async () => {
+    const window = createMemoryWindow(['beach.jpg']);
+    window.activeId = 'beach.jpg';
+    const { call, attempt } = await connectAgent(window, 'propose');
+    const ask = (action: string, more: Record<string, unknown> = {}) =>
+      call('timeline', {
+        photoId: null,
+        id: null,
+        track: null,
+        key: null,
+        motion: null,
+        transition: null,
+        amount: null,
+        settings: null,
+        action,
+        ...more,
+      });
+    const pulled = (ends: { start?: number; end?: number }) => ({
+      start: ends.start ?? null,
+      end: ends.end ?? null,
+      fadeIn: null,
+      fadeOut: null,
+      fadeInColor: null,
+      fadeOutColor: null,
+      keys: null,
+      clear: null,
+      remove: null,
+    });
+    const added = await call('add_layer', {
+      photoId: null,
+      layerId: null,
+      name: null,
+      toolId: 'layer:video',
+      values: { length: 4 },
+    });
+    const id = added.data.stepId as string;
+    await ask('track', { id, track: pulled({ end: 4 }) });
+    const spans = (result: { data: Record<string, unknown> }) =>
+      (result.data.clips as { start: number; end: number; from: number }[]).map(
+        ({ start, end, from }) => [start, end, from],
+      );
+    const cut = await ask('split', { amount: 2.5 });
+    expect(spans(cut)).toEqual([
+      [0, 2.5, 0],
+      [2.5, 4, 2.5],
+    ]);
+    const trimmed = await ask('trim', {
+      id,
+      track: pulled({ start: 0.5, end: 2 }),
+    });
+    expect(spans(trimmed)[0]).toEqual([0.5, 2, 0.5]);
+    const closed = await ask('close_gaps');
+    expect(spans(closed)).toEqual([
+      [0, 1.5, 0.5],
+      [1.5, 3, 2.5],
+    ]);
+    const apart = await ask('detach_sound', { id });
+    expect(apart.data.clips).toMatchObject([
+      { kind: 'video', volume: 0 },
+      { kind: 'video', volume: 100 },
+      { kind: 'sound', start: 0, end: 1.5, from: 0.5, volume: 100 },
+    ]);
+    await expect(
+      attempt('timeline', {
+        photoId: null,
+        id: null,
+        track: null,
+        key: null,
+        motion: null,
+        transition: null,
+        amount: null,
+        settings: null,
+        action: 'split',
+      }),
+    ).resolves.toMatchObject({ result: { isError: true } });
+  });
+
   test('a video clip’s speed: its track grows to play it whole', async () => {
     const window = createMemoryWindow(['beach.jpg']);
     window.activeId = 'beach.jpg';
@@ -165,7 +242,7 @@ describe('timeline', () => {
       id: 'nobody',
       amount: 50,
     });
-    expect(shape.text).toContain('is not a video layer');
+    expect(shape.text).toContain('is not a video or a sound');
   });
 
   test('transitions: a fade with black, a cross fade with the next clip', async () => {

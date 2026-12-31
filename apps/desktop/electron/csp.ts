@@ -24,6 +24,9 @@ export const SCRIPT_PACKAGES = [
   'opentype.js@2.0.0',
   'hunspell-wasm@0.3.0',
   'maplibre-gl@6.23.1',
+  'mediabunny@1.66.8',
+  '@mediabunny/prores@1.66.8',
+  '@mediabunny/ac3@1.66.8',
 ].map((name) => `${CDN}/npm/${name}/`);
 
 /**

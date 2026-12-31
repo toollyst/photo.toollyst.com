@@ -1,20 +1,31 @@
 import {
   type Affine,
   getLayerSpec,
+  isDistorted,
+  type Placement,
   type Rect,
   type Size,
   type StepJob,
+  stableStringify,
   type TimelineTrack,
   trackAt,
   translateAffine,
   VIEW_TRACK,
 } from '@photo/engine';
-import type { PhotoDocument } from '../document';
+import type { PhotoDocument, Step } from '../document';
 import { seesThrough } from '../history/answer-seen';
 import { aloneJobs, jobOf } from '../jobs';
 import { groupAffine, placedBounds } from '../layers/transform';
-import { groupSteps, isStepOn, ownStepOf, stepRows, zoneSpans } from '../read';
+import {
+  BOARD_TOOL,
+  groupSteps,
+  isStepOn,
+  ownStepOf,
+  stepRows,
+  zoneSpans,
+} from '../read';
 import { type BakePlan, reachesUnder, type Unit } from '../retouch/bake';
+import { stepLayers } from '../step-layers';
 import { animationOf, opacityOf, withOpacity } from './animation';
 import { timelineOf, VIDEO_TOOL } from './timeline';
 
@@ -23,8 +34,26 @@ import { timelineOf, VIDEO_TOOL } from './timeline';
  * once by itself, what doesn't between them once together, and a moment is
  * those pictures laid over each other, moved, turned, enlarged and faded.
  * It can be so where no layer over a moving one reads what is under it (an
- * adjustment, a blend); else a moment has to be drawn whole.
+ * adjustment, a blend); else a moment has to be drawn whole. A video
+ * is its pictures as they come, in its layer's look.
  */
+
+/** A video on the timeline: which step plays which file, and the box its pictures are put in. */
+export type PlayFilm = {
+  stepId: string;
+  /** The file, and the picture that stands for it on the photo. */
+  video: string;
+  still: string;
+  placement: Placement;
+  /** How much of it shows by itself, 0–1, whatever its layer does. */
+  alpha: number;
+  /**
+   * Its layer is those pictures and no more; else it has a look (a mask, a
+   * style, something else on it), drawn by the piece's plan with any
+   * picture for the video's.
+   */
+  isPlain: boolean;
+};
 
 /** A picture of its own on the timeline, over the ones before it. */
 export type PlayPiece = {
@@ -39,6 +68,8 @@ export type PlayPiece = {
     /** Its own opacity, 0–100, where its keys don't say. */
     opacity: number;
   } | null;
+  /** It is a video's pictures, one after another; where they are plain, there is nothing to draw by `plan`. */
+  film?: PlayFilm;
 };
 
 /** A row of the layers as a bake takes it, and its id on the timeline. */
@@ -56,6 +87,70 @@ function unitsOf(photo: PhotoDocument): { id: string; unit: Unit }[] {
         }
       : { id: row.step.id, unit: { kind: 'step', step: row.step } },
   );
+}
+
+/** What a video layer may be told and still be its file's pictures in a box. */
+const OF_FILM = new Set([
+  'video',
+  'asset',
+  'inPoint',
+  'length',
+  'speed',
+  'keepsPitch',
+  'volume',
+  'placement',
+  'opacity',
+]);
+
+/** Whether a step draws as one of its kind starts out, but for `own`. */
+function isPlain(
+  photo: PhotoDocument,
+  step: Step,
+  own: ReadonlySet<string>,
+): boolean {
+  const job = jobOf(photo, step);
+  const [plain] = stepLayers({ ...step, values: {}, overrides: {} }) ?? [];
+  const [layer] = job.layers;
+  return (
+    !job.clips &&
+    job.layers.length === 1 &&
+    Object.entries(layer.props).every(
+      ([key, value]) =>
+        own.has(key) ||
+        stableStringify(value) === stableStringify(plain?.props[key]),
+    )
+  );
+}
+
+const OPACITY = new Set(['opacity']);
+
+/** The one video on a layer, in a box; null where there is none, more, or its shape is bent. */
+function filmIn(photo: PhotoDocument, unit: Unit): PlayFilm | null {
+  const steps = (unit.kind === 'group' ? unit.steps : [unit.step]).filter(
+    (step) => isStepOn(photo, step),
+  );
+  const videos = steps.filter((step) => step.toolId === VIDEO_TOOL);
+  const [step] = videos;
+  if (videos.length !== 1) return null;
+  const isPlayed = steps.every(
+    (each) =>
+      each === step ||
+      (each.toolId === BOARD_TOOL &&
+        each.groupId === step.groupId &&
+        isPlain(photo, each, OPACITY)),
+  );
+  const placement = jobOf(photo, step).layers[0]?.props.placement as
+    | Placement
+    | undefined;
+  if (!placement || isDistorted(placement)) return null;
+  return {
+    stepId: step.id,
+    video: String(step.values.video ?? ''),
+    still: String(step.values.asset ?? ''),
+    placement,
+    alpha: 1,
+    isPlain: isPlayed && isPlain(photo, step, OF_FILM),
+  };
 }
 
 /** Every layer a job draws by: what it clips by, an instance's. */
@@ -120,7 +215,8 @@ export function finePieces(
     Math.floor(MOST_SIDE / Math.max(size.width, size.height)),
   );
   const base = (video.width / size.width) * largestBy(view) * SPARE;
-  const timesOf = ({ plan, moves }: PlayPiece) => {
+  const timesOf = ({ plan, moves, film }: PlayPiece) => {
+    if (film) return 1;
     const wanted = base * largestBy(moves?.track);
     if (wanted <= 1 || most < 2) return 1;
     if ([...plan.under, ...plan.draw].some(countsPixels)) return 1;
@@ -204,15 +300,28 @@ function piecesOf(
     tracks.get(ownStepOf(photo, id)?.id ?? '') ??
     (also.includes(id) ? { id } : undefined);
   const units = unitsOf(photo);
-  const moving = new Set(units.flatMap(({ id }) => (trackOf(id) ? [id] : [])));
+  const plays = timelineOf(photo) !== null;
+  const films = new Map(
+    plays
+      ? units.flatMap(({ id, unit }) => {
+          const film = filmIn(photo, unit);
+          return film ? [[id, film] as const] : [];
+        })
+      : [],
+  );
+  const moving = new Set(
+    units.flatMap(({ id }) => (trackOf(id) || films.has(id) ? [id] : [])),
+  );
   const isMoving = (id: string) => {
     const step = photo.steps.find((each) => each.id === id);
     return moving.has(id) || (!!step?.groupId && moving.has(step.groupId));
   };
-  // Something on a layer moves by itself, or a video plays: not one picture.
+  const filmed = new Set([...films.values()].map(({ stepId }) => stepId));
+  // Something on a layer moves by itself, or a video plays with a look of
+  // its own: not one picture.
   const isWhole = photo.steps.slice(start, end).some((step) => {
     if (!isStepOn(photo, step)) return false;
-    if (step.toolId === VIDEO_TOOL) return true;
+    if (step.toolId === VIDEO_TOOL && plays) return !filmed.has(step.id);
     return (
       tracks.has(step.id) &&
       !units.some(({ id }) => trackOf(id)?.id === step.id)
@@ -257,13 +366,27 @@ function piecesOf(
   for (const { id, unit } of units.slice(first)) {
     const [own] = unit.kind === 'group' ? unit.steps : [unit.step];
     if (!own || !isStepOn(photo, own)) continue;
-    const track = trackOf(id);
+    const film = films.get(id);
+    const track = trackOf(id) ?? (film ? { id } : undefined);
     if (!track) {
       laid.push({ id, unit });
       continue;
     }
     if (!lay()) return null;
     const target = ownStepOf(photo, id)?.id ?? id;
+    const box = placedBounds(photo, [id], size);
+    const opacity = opacityOf(photo, id);
+    if (film?.isPlain) {
+      if (reachesUnder(photo, unit)) return null;
+      const inner =
+        target === film.stepId ? 100 : opacityOf(photo, film.stepId);
+      pieces.push({
+        plan: { under: [], draw: [], clear: true },
+        moves: { id, track, box, opacity },
+        film: { ...film, alpha: inner / 100 },
+      });
+      continue;
+    }
     const full: PhotoDocument = {
       ...photo,
       steps: photo.steps.map((step) =>
@@ -274,12 +397,8 @@ function piecesOf(
     if (!draw) return null;
     pieces.push({
       plan: { under: under(at(unit)), draw, clear: true },
-      moves: {
-        id,
-        track,
-        box: placedBounds(photo, [id], size),
-        opacity: opacityOf(photo, id),
-      },
+      moves: { id, track, box, opacity },
+      ...(film ? { film } : {}),
     });
   }
   return lay() ? pieces : null;

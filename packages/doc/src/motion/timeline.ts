@@ -1,7 +1,6 @@
 import {
   defaultValues,
   getLayerSpec,
-  MAX_DURATION,
   normalizeValue,
   type Size,
   type TimeKey,
@@ -12,7 +11,7 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import type { PhotoDocument, Step } from '../document';
+import type { PhotoDocument, Selection, Step } from '../document';
 import { chained, type Edit, toolStep } from '../edit';
 import { addBoard } from '../edits';
 import { jobOf } from '../jobs';
@@ -520,7 +519,7 @@ export function momentKey(photo: PhotoDocument, t: number): string {
 }
 
 /** The track that times `step`: its own, or that of the nearest layer it is on. */
-function clipTrack(
+export function clipTrack(
   photo: PhotoDocument,
   tracks: readonly TimelineTrack[],
   step: Step,
@@ -532,8 +531,8 @@ function clipTrack(
   return undefined;
 }
 
-/** How fast a video layer plays: 1 as recorded. */
-const speedOf = (step: Step) => (Number(step.values.speed) || 100) / 100;
+/** How fast a video or a sound plays: 1 as recorded. */
+export const speedOf = (step: Step) => (Number(step.values.speed) || 100) / 100;
 
 /** Where a video layer's file is, how far in, at a moment. */
 export type VideoMoment = { stepId: string; video: string; seconds: number };
@@ -541,7 +540,7 @@ export type VideoMoment = { stepId: string; video: string; seconds: number };
 /**
  * The frame each video layer shows at `t`: its in point, and on from there
  * as its clip plays at its speed (held at its last frame past the video's
- * end), to the millisecond. Layers whose clip is off then are left out.
+ * end). Layers whose clip is off then are left out.
  */
 export function videoMoments(photo: PhotoDocument, t: number): VideoMoment[] {
   const found = timelineOf(photo);
@@ -564,17 +563,30 @@ export function videoMoments(photo: PhotoDocument, t: number): VideoMoment[] {
     }
     const last = length > 0 ? Math.max(0, length - 0.001) : Infinity;
     const seconds =
-      Math.round(Math.min(inPoint + into * speedOf(step), last) * 1000) / 1000;
+      Math.round(Math.min(inPoint + into * speedOf(step), last) * 1e6) / 1e6;
     return [{ stepId: step.id, video, seconds }];
   });
 }
+
+/** The frame rate a timeline can have that goes best with a video's. */
+const nearestRate = (fps: number) => {
+  const spec = getLayerSpec('timeline')?.props.fps;
+  const rates =
+    spec && 'options' in spec
+      ? spec.options.map(({ value }) => Number(value))
+      : [30];
+  // Under the slowest or over the fastest, one it divides into evenly.
+  const off = (rate: number) =>
+    Math.min(Math.abs(rate - fps), Math.abs(rate * 2 - fps) + 1e-3);
+  return rates.reduce((best, rate) => (off(rate) < off(best) ? rate : best));
+};
 
 /** What `placeVideo` puts on: the files' ids, the video's size and length. */
 export type PlacedVideo = {
   videoId: string;
   /** Its first frame's pixels. */
   stillId: string;
-  video: Size & { duration: number };
+  video: Size & { duration: number; fps?: number };
   /** The picture the layers draw on, in pixels. */
   frame: Size;
   name: string;
@@ -617,10 +629,17 @@ export function placeVideo(
       }),
   );
   const end = Math.round((start + video.duration) * 1000) / 1000;
+  const last = found
+    ? photo.steps.findLast((step) => step.toolId === VIDEO_TOOL)
+    : undefined;
+  const after: Selection | null = last
+    ? { kind: 'step', stepId: last.id }
+    : null;
   let stepId: string | null = null;
   const edit = chained(photo, [
     (now) => {
-      const added = addBoard(now, {
+      // Right over the last clip, under the words laid over it.
+      const added = addBoard(after ? { ...now, selection: after } : now, {
         name,
         contents: [
           {
@@ -653,7 +672,11 @@ export function placeVideo(
       const length = timelineOf(now)?.timeline.duration ?? 0;
       // A new timeline is as long as its clip; another grows to hold it.
       return !found || end > length
-        ? setTimeline(now, { duration: end })
+        ? setTimeline(now, {
+            duration: end,
+            // A timeline of its own goes by its frames.
+            ...(found || !video.fps ? {} : { fps: nearestRate(video.fps) }),
+          })
         : null;
     },
   ]);
@@ -677,6 +700,8 @@ export type AudioPiece = {
   from: number;
   length: number;
   rate: number;
+  /** As high as it was, however fast. */
+  keepsPitch: boolean;
   volume: number;
   fadeIn: number;
   fadeOut: number;
@@ -692,7 +717,7 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
   const found = timelineOf(photo);
   if (!found) return [];
   const { tracks, duration } = found.timeline;
-  return photo.steps.flatMap((step) => {
+  const pieces = photo.steps.flatMap((step): AudioPiece[] => {
     if (step.toolId !== AUDIO_TOOL && step.toolId !== VIDEO_TOOL) return [];
     if (!isStepOn(photo, step)) return [];
     const asset = String(
@@ -706,7 +731,7 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
     const end = Math.min(track?.end ?? duration, duration);
     const from = Number(step.values.inPoint) || 0;
     const whole = Number(step.values.length) || 0;
-    const rate = step.toolId === VIDEO_TOOL ? speedOf(step) : 1;
+    const rate = speedOf(step);
     const length = Math.min(
       end - at,
       whole > 0 ? (whole - from) / rate : Infinity,
@@ -720,6 +745,7 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
         from,
         length,
         rate,
+        keepsPitch: step.values.keepsPitch !== false,
         volume,
         fadeIn: track?.fadeIn ?? 0,
         fadeOut: track?.fadeOut ?? 0,
@@ -727,10 +753,47 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
       },
     ];
   });
+  // Where one video goes over into another, so does its sound.
+  const isVideo = ({ stepId }: AudioPiece) =>
+    photo.steps.some(
+      (each) => each.id === stepId && each.toolId === VIDEO_TOOL,
+    );
+  const videos = pieces.filter(isVideo);
+  for (const one of videos) {
+    for (const next of videos) {
+      const over = one.end - next.at;
+      const crosses = next.at > one.at && over > 0 && one.end < next.end;
+      if (!crosses || !(one.fadeOut > 0 || next.fadeIn > 0)) continue;
+      one.fadeOut = Math.max(one.fadeOut, over);
+      next.fadeIn = Math.max(next.fadeIn, over);
+    }
+  }
+  return pieces;
 }
 
 /** What `placeAudio` puts on: the file's id, its length and name. */
-export type PlacedAudio = { audioId: string; duration: number; name: string };
+export type PlacedAudio = {
+  audioId: string;
+  duration: number;
+  name: string;
+  /** Where on the timeline it starts; after the last sound when left out. */
+  at?: number;
+};
+
+/** Where the last sound on the timeline ends. */
+function lastSoundEnd(photo: PhotoDocument): number {
+  const timeline = timelineOf(photo)?.timeline;
+  if (!timeline) return 0;
+  const ends = photo.steps.flatMap((step) => {
+    const track =
+      step.toolId === AUDIO_TOOL &&
+      timeline.tracks.find((each) => each.id === step.id);
+    return track
+      ? [Math.min(track.end ?? timeline.duration, timeline.duration)]
+      : [];
+  });
+  return Math.max(0, ...ends);
+}
 
 /**
  * Puts a sound on the video timeline, as Photoshop's Add Audio: an audio
@@ -740,34 +803,18 @@ export type PlacedAudio = { audioId: string; duration: number; name: string };
  */
 export function placeAudio(
   photo: PhotoDocument,
-  { audioId, duration, name }: PlacedAudio,
+  { audioId, duration, name, at }: PlacedAudio,
   others: string[],
 ): Edit<string> | null {
   const tool = getTool(AUDIO_TOOL);
   if (!tool || !audioId || !(duration > 0)) return null;
   const found = timelineOf(photo);
-  const start = Math.max(
-    0,
-    ...photo.steps
-      .filter((step) => step.toolId === AUDIO_TOOL)
-      .map((step) => {
-        const track = found?.timeline.tracks.find(
-          (each) => each.id === step.id,
-        );
-        return track
-          ? Math.min(
-              track.end ?? found?.timeline.duration ?? 0,
-              found?.timeline.duration ?? 0,
-            )
-          : 0;
-      }),
-  );
+  const start = found && at !== undefined ? at : lastSoundEnd(photo);
   const end = Math.round((start + duration) * 1000) / 1000;
-  const step = toolStep(
-    tool,
-    { audio: audioId, inPoint: 0, length: duration },
-    others,
-  );
+  const step = {
+    ...toolStep(tool, { audio: audioId, inPoint: 0, length: duration }, others),
+    name,
+  };
   const edit = chained(photo, [
     (now) => ({
       label: `Add ${name}`,
@@ -779,169 +826,4 @@ export function placeAudio(
     (now) => (found ? null : setTimeline(now, { duration: end })),
   ]);
   return edit ? { ...edit, label: `Add ${name}`, result: step.id } : null;
-}
-
-/**
- * A video clip's speed (%), as Photoshop's clip Speed: it plays faster or
- * slower, and its clip on the timeline grows or shrinks to play it whole
- * from its in point (the timeline too, when the clip was its last). `id`
- * is the video layer, or a layer it is on. One undo.
- */
-export function setClipSpeed(
-  photo: PhotoDocument,
-  id: string,
-  speed: number,
-): Edit | null {
-  const step = photo.steps.find(
-    (each) =>
-      each.toolId === VIDEO_TOOL &&
-      (each.id === id || groupChain(photo.groups, each.groupId).includes(id)),
-  );
-  const spec = getLayerSpec('video')?.props.speed;
-  if (!step || !spec) return null;
-  const next = Number(normalizeValue(spec, speed));
-  if (next === speedOf(step) * 100) return null;
-  const found = timelineOf(photo);
-  const track = found && clipTrack(photo, found.timeline.tracks, step);
-  const whole = Number(step.values.length) || 0;
-  const from = Number(step.values.inPoint) || 0;
-  const edit = chained(photo, [
-    (now) => ({
-      label: 'Clip speed',
-      steps: now.steps.map((each) =>
-        each.id === step.id
-          ? { ...each, values: { ...each.values, speed: next } }
-          : each,
-      ),
-      selection: now.selection,
-      result: undefined,
-    }),
-    (now) => {
-      if (!found || !track || !(whole > from)) return null;
-      const start = track.start ?? 0;
-      const end =
-        Math.round((start + (whole - from) / (next / 100)) * 1000) / 1000;
-      const last =
-        (track.end ?? found.timeline.duration) >= found.timeline.duration;
-      return chained(now, [
-        (at) => setTrack(at, track.id, { end }),
-        (at) => (last ? setTimeline(at, { duration: end }) : null),
-      ]);
-    },
-  ]);
-  return edit ? { ...edit, label: 'Clip speed' } : null;
-}
-
-/** Photoshop's transitions: fade (to what is under), with black, white or a color, or cross fade. */
-export const TRANSITIONS = [
-  'fade',
-  'fade-black',
-  'fade-white',
-  'fade-color',
-  'cross-fade',
-] as const;
-export type Transition = (typeof TRANSITIONS)[number];
-
-export type TransitionChange = {
-  kind: Transition;
-  /** Which end of the clip. */
-  at: 'start' | 'end';
-  seconds: number;
-  /** fade-color: the color (#rrggbb). */
-  color?: string;
-};
-
-/** Where a layer is in the stack: the place of its first step. */
-function stackIndex(photo: PhotoDocument, id: string): number {
-  return photo.steps.findIndex(
-    (step) =>
-      step.id === id || groupChain(photo.groups, step.groupId).includes(id),
-  );
-}
-
-/**
- * A transition at one end of the clip of `id`, as Photoshop's: a fade (to
- * what is under it, or with black, white or a color), or a cross fade with
- * the clip that ends where
- * it starts (or starts where it ends): the two overlap by `seconds` about
- * the cut and the one on top fades across. One undo; null when there is
- * no such clip next to it.
- */
-export function addTransition(
-  photo: PhotoDocument,
-  id: string,
-  { kind, at, seconds, color }: TransitionChange,
-): Edit | null {
-  const length =
-    Math.round(Math.min(MAX_DURATION, Math.max(0, seconds)) * 1000) / 1000;
-  if (!(length > 0)) return null;
-  const done = (edit: Edit | null) =>
-    edit ? { ...edit, label: 'Add transition' } : null;
-  if (kind !== 'cross-fade') {
-    const fadeColor =
-      kind === 'fade-black'
-        ? '#000000'
-        : kind === 'fade-white'
-          ? '#ffffff'
-          : kind === 'fade-color'
-            ? (color ?? '#000000')
-            : null;
-    return done(
-      setTrack(
-        photo,
-        id,
-        at === 'start'
-          ? { fadeIn: length, fadeInColor: fadeColor }
-          : { fadeOut: length, fadeOutColor: fadeColor },
-      ),
-    );
-  }
-  const found = timelineOf(photo);
-  if (!found || id === VIEW_TRACK) return null;
-  const { tracks, duration } = found.timeline;
-  const span = (track: TimelineTrack) => ({
-    track,
-    start: track.start ?? 0,
-    end: Math.min(track.end ?? duration, duration),
-  });
-  const me = tracks.find((track) => track.id === id);
-  if (!me) return null;
-  const mine = span(me);
-  const cut = at === 'start' ? mine.start : mine.end;
-  // The clip on the other side of the cut: the nearest that touches it.
-  const other = tracks
-    .filter(
-      (track) =>
-        track.id !== id &&
-        track.id !== VIEW_TRACK &&
-        stackIndex(photo, track.id) >= 0,
-    )
-    .map(span)
-    .map((each) => ({
-      ...each,
-      gap: Math.abs((at === 'start' ? each.end : each.start) - cut),
-    }))
-    .filter((each) => each.gap < 0.05)
-    .sort((a, b) => a.gap - b.gap)[0];
-  if (!other) return null;
-  const [first, second] = at === 'start' ? [other, mine] : [mine, other];
-  const half = length / 2;
-  const upper =
-    stackIndex(photo, first.track.id) > stackIndex(photo, second.track.id)
-      ? first
-      : second;
-  return done(
-    chained(photo, [
-      (now) =>
-        setTrack(now, first.track.id, {
-          end: Math.round((cut + half) * 1000) / 1000,
-          ...(upper === first ? { fadeOut: length, fadeOutColor: null } : {}),
-        }),
-      (now) =>
-        setTrack(now, second.track.id, {
-          start: Math.max(0, Math.round((cut - half) * 1000) / 1000),
-          ...(upper === second ? { fadeIn: length, fadeInColor: null } : {}),
-        }),
-    ]),
-  );
 }

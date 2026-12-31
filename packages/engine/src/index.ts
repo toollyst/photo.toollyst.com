@@ -769,7 +769,6 @@ export type {
   WarpMade,
   WarpMesh,
 } from './core/types';
-
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,
@@ -1041,6 +1040,8 @@ export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export type { ReadLut } from './lut-worker/protocol';
+export { MIX_RATE } from './media/mix';
+export { PEAKS } from './media/peaks';
 export type { FoundFace, ModelFiles } from './model-worker/protocol';
 export {
   canRun,
@@ -1081,6 +1082,12 @@ export type {
   SelectionMask,
   SelectionSurface,
 } from './render/mask/selections';
+export {
+  MediaCodecError,
+  type MediaFile,
+  type MediaLane,
+  type MediaMix,
+} from './render/media';
 export { MEMORY_PERCENT } from './render/memory-budget';
 export {
   type AnswerLook,

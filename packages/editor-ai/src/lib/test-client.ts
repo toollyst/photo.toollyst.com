@@ -9,6 +9,7 @@ import {
 import {
   areaBytes,
   momentApart,
+  momentColors,
   usePhotoStore,
   usePlayer,
 } from '@photo/editor';
@@ -90,6 +91,11 @@ export type TestClient = {
   } | null>;
   /** How far the timeline's moment `t` as it is played is from the one that is saved, in levels of 255: over the picture, and at most. */
   momentApart(t: number): Promise<{ mean: number; most: number } | null>;
+  /** The colors at points (0–1) of a moment of the timeline, as it is seen while the timeline is open. */
+  momentColors(
+    t: number,
+    points: readonly (readonly [number, number])[],
+  ): Promise<number[][] | null>;
   /** The timeline as it plays: where it is, and the frames that came too late since it started. */
   player(): { time: number; isPlaying: boolean; missed: number };
 };
@@ -180,6 +186,7 @@ export function installTestClient() {
       return found ? { ...found, message: status[photoId] ?? null } : null;
     },
     momentApart,
+    momentColors,
     player: () => {
       const { time, isPlaying, missed } = usePlayer.getState();
       return { time, isPlaying, missed };

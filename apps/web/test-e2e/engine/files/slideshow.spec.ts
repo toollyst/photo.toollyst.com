@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../../fixtures';
+import { callTool, expect, stubMedia, test } from '../../fixtures';
 import { loudness, newCanvas, start, toneWav, watchVideo } from '../agent';
 
 /*
@@ -41,6 +41,8 @@ async function slideshow(
 
 const red = ([r, g, b]: number[]) => r > 190 && g < 70 && b < 70;
 const blue = ([r, g, b]: number[]) => r < 70 && g < 70 && b > 190;
+
+test.beforeEach(({ page }) => stubMedia(page));
 
 test('plays the photos into an MP4 video, a slide each, fading one into the next', async ({
   page,

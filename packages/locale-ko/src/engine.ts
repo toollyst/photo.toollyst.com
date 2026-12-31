@@ -2138,6 +2138,11 @@ export const engine: Messages = {
   Speed: '속도',
   'How fast the clip plays: 200 is twice as fast, 50 half.':
     '클립이 재생되는 빠르기입니다. 200이면 두 배, 50이면 절반입니다.',
+  'How fast it plays: 200 is twice as fast, 50 half.':
+    '재생되는 빠르기입니다. 200이면 두 배, 50이면 절반입니다.',
+  'Keep the pitch': '음높이 유지',
+  'Faster or slower, voices stay as high as they were.':
+    '빠르거나 느려도 목소리의 높이가 그대로입니다.',
   'How loud its own sound plays in the video; 0 is silent.':
     '비디오에서 자기 소리가 나는 크기입니다. 0이면 소리가 없습니다.',
   Audio: '오디오',

@@ -8,6 +8,7 @@ import {
   slideshowLength,
   slideshowSlides,
 } from '@photo/doc';
+import { type MediaFile, renderEngine } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -16,7 +17,7 @@ import {
   notDrawnSaid,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-import { decodeAudio, encodeAudio, mixAudio } from '../../../shared/lib/audio';
+import { encodeAudio } from '../../../shared/lib/audio';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { type Smaller, videoSmaller } from '../../../shared/lib/smaller';
 import {
@@ -145,31 +146,47 @@ function slidesVideo(
   });
 }
 
+/** What `use` makes of the music's file, open until then. Throws when there is no sound in it. */
+async function withMusic<T>(
+  music: Blob,
+  use: (file: MediaFile) => T | Promise<T>,
+): Promise<T> {
+  const file = await renderEngine.openMedia(music);
+  try {
+    if (!file.info.sound) throw new Error('There is no sound in this file.');
+    return await use(file);
+  } finally {
+    file.close();
+  }
+}
+
 /** The music as the video's sound: from its start, faded out where the slideshow (or it) ends. */
-async function musicTrack(
-  music: AudioBuffer,
+const musicTrack = (
+  music: Blob,
   seconds: number,
   volume: number,
-): Promise<VideoPlan['audio']> {
-  const end = Math.min(music.duration, seconds);
-  const mix = await mixAudio(
-    [
-      {
-        sound: music,
-        at: 0,
-        from: 0,
-        length: end,
-        rate: 1,
-        volume: volume / 100,
-        fadeIn: 0,
-        fadeOut: Math.min(MUSIC_FADE, end),
-        end,
-      },
-    ],
-    seconds,
-  );
-  return encodeAudio(mix);
-}
+  signal?: AbortSignal,
+): Promise<VideoPlan['audio']> =>
+  withMusic(music, async (file) => {
+    const end = Math.min(file.info.duration, seconds);
+    const piece = {
+      at: 0,
+      from: 0,
+      length: end,
+      rate: 1,
+      keepsPitch: true,
+      volume: volume / 100,
+      fadeIn: 0,
+      fadeOut: Math.min(MUSIC_FADE, end),
+      end,
+    };
+    const mix = renderEngine.mixMedia([{ file, piece }]);
+    try {
+      return await encodeAudio(mix, seconds, signal);
+    } finally {
+      mix.close();
+    }
+  });
 
 /** What came of a slideshow: its file, and how long it plays. */
 export type MadeSlideshow = MadeFiles & { seconds: number };
@@ -187,12 +204,13 @@ export async function slideshowFiles(
 ): Promise<MadeSlideshow> {
   const asked = normalizeSlideshowSettings(given);
   // A video's music, read first: Fit to Music sets the slides' length.
-  const sound =
-    music && asked.format === 'video' ? await decodeAudio(music) : null;
+  const plays =
+    music && asked.format === 'video'
+      ? await withMusic(music, ({ info }) => info.duration)
+      : null;
   const { slides, photos, often } = await slideshowLayout(photoIds, asked);
-  const settings = sound
-    ? fittedToMusic(asked, slides.length, sound.duration)
-    : asked;
+  const settings =
+    plays === null ? asked : fittedToMusic(asked, slides.length, plays);
   const name = photoIds.length === 1 ? photos[0].facts.name : 'Slideshow';
   const seconds = slideshowLength(settings, slides.length);
   const several = photos.length > 1;
@@ -223,8 +241,8 @@ export async function slideshowFiles(
     settings.quality,
   );
   const audio =
-    sound && settings.musicVolume > 0
-      ? await musicTrack(sound, seconds, settings.musicVolume)
+    music && settings.musicVolume > 0
+      ? await musicTrack(music, seconds, settings.musicVolume, how.signal)
       : undefined;
   const maker = new PageMaker(photos, how.photoOf, false, often);
   const pictures = new SlidePictures(slides, maker, how.signal);

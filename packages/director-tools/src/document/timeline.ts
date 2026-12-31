@@ -13,17 +13,24 @@ import {
   addMotion,
   addTransition,
   animateLayers,
+  chained,
+  clipOf,
+  closeGaps,
+  detachSound,
   ENTRIES,
   MOTIONS,
+  mediaClips,
   type PhotoDocument,
   STAYS,
   setClipSpeed,
   setKey,
   setTimeline,
   setTrack,
+  splitClips,
   TRANSITIONS,
   type TrackChange,
   timelineOf,
+  trimClip,
 } from '@photo/doc';
 import { MAX_DURATION, TRACK_CHANNELS, VIEW_TRACK } from '@photo/engine';
 import { z } from 'zod';
@@ -39,7 +46,12 @@ const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 /** The timeline as an agent reads it. */
 const timelineOut = (photo: PhotoDocument): JsonObject => {
   const found = timelineOf(photo);
-  return (found ? { ...found.timeline } : { tracks: [] }) as JsonObject;
+  if (!found) return { tracks: [] };
+  const clips = mediaClips(photo);
+  return {
+    ...found.timeline,
+    ...(clips.length ? { clips } : {}),
+  } as JsonObject;
 };
 
 /** A change with its nulls as `setTrack` takes them (null takes a field away). */
@@ -70,7 +82,7 @@ export function timelineTools(deps: Editing): Tool[] {
     tool({
       name: 'timeline',
       title: 'Timeline',
-      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "moves" ready-made ways in, while there and out, for several layers one after another; "speed" a video clip’s (amount %); "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
+      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "moves" ready-made ways in, while there and out, for several layers one after another; "speed" a video or sound clip’s (amount %); "trim" pulls a clip’s ends to track.start or track.end, what it plays staying in place; "split" cuts clips in two at amount seconds (id, or every video); "close_gaps"; "detach_sound" a video’s, by itself; "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
       scope: 'propose',
       readOnly: false,
       input: z
@@ -84,6 +96,10 @@ export function timelineTools(deps: Editing): Tool[] {
               'motion',
               'moves',
               'speed',
+              'trim',
+              'split',
+              'close_gaps',
+              'detach_sound',
               'transition',
               'settings',
               'remove',
@@ -93,7 +109,7 @@ export function timelineTools(deps: Editing): Tool[] {
             .string()
             .nullable()
             .describe(
-              `track, key, motion: the layer, or "${VIEW_TRACK}"; speed: the video layer.`,
+              `track, key, motion: the layer, or "${VIEW_TRACK}"; speed, trim, split, detach_sound: the clip.`,
             ),
           track: z
             .object({
@@ -172,7 +188,7 @@ export function timelineTools(deps: Editing): Tool[] {
             .max(1000)
             .nullable()
             .describe(
-              'motion: zoom %, pan % of the picture, turn °. speed: % (25–400).',
+              'motion: zoom %, pan % of the picture, turn °. speed: % (25–400). split: seconds.',
             ),
           settings: z
             .object({
@@ -257,6 +273,31 @@ export function timelineTools(deps: Editing): Tool[] {
             { unchanged: 'No change, or not layers of this photo.' },
           );
         }
+        if (action === 'close_gaps') {
+          return edit(context, photo.id, closeGaps, after, {
+            unchanged: 'There are no gaps between the clips.',
+          });
+        }
+        if (action === 'split') {
+          const at = input.amount;
+          if (at == null) throw new Error('split takes an amount (seconds).');
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              splitClips(
+                now,
+                input.id
+                  ? [clipOf(now, input.id)?.id ?? input.id]
+                  : mediaClips(now).flatMap(({ id, kind }) =>
+                      kind === 'video' ? [id] : [],
+                    ),
+                at,
+              ),
+            after,
+            { unchanged: 'No clip is on then.' },
+          );
+        }
         const id = input.id;
         if (!id) throw new Error(`${action} takes an id.`);
         const unchanged = `No change, or "${id}" is not a layer of this photo.`;
@@ -304,6 +345,27 @@ export function timelineTools(deps: Editing): Tool[] {
             { unchanged },
           );
         }
+        if (action === 'trim') {
+          const { start, end } = input.track ?? {};
+          const clip = clipOf(photo.document, id)?.id ?? id;
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              chained(now, [
+                (at) =>
+                  start == null ? null : trimClip(at, clip, 'start', start),
+                (at) => (end == null ? null : trimClip(at, clip, 'end', end)),
+              ]),
+            after,
+            { unchanged: 'No change: it takes track.start or track.end.' },
+          );
+        }
+        if (action === 'detach_sound') {
+          return edit(context, photo.id, (now) => detachSound(now, id), after, {
+            unchanged: `"${id}" is not a video that sounds.`,
+          });
+        }
         if (action === 'speed') {
           const speed = input.amount;
           if (speed == null) throw new Error('speed takes an amount (%).');
@@ -312,7 +374,7 @@ export function timelineTools(deps: Editing): Tool[] {
             photo.id,
             (now) => setClipSpeed(now, id, speed),
             after,
-            { unchanged: `No change, or "${id}" is not a video layer.` },
+            { unchanged: `No change, or "${id}" is not a video or a sound.` },
           );
         }
         if (action === 'transition') {

@@ -15,7 +15,7 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(190);
+    expect(named).toHaveLength(194);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
@@ -157,6 +157,12 @@ describe('which features the editor offers', () => {
       'motion',
       'pan-and-zoom',
       'transition',
+      'video-clip',
+      'clip-speed',
+      'clip-sound',
+      'detach-sound',
+      'split-clip',
+      'close-gaps',
     ]);
   });
 

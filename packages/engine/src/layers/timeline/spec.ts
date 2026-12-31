@@ -19,7 +19,7 @@ export const timeline = defineLayer({
       default: 5,
       min: 0.1,
       max: MAX_DURATION,
-      step: 0.1,
+      step: 0.001,
       unit: 's',
     }),
     fps: prop.select({

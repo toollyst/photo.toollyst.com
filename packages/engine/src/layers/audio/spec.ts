@@ -22,7 +22,7 @@ export const audio = defineLayer({
       default: 0,
       min: 0,
       max: MAX_VIDEO_LENGTH,
-      step: 0.01,
+      step: 0.001,
       unit: 's',
     }),
     length: prop.number({
@@ -31,8 +31,22 @@ export const audio = defineLayer({
       default: 0,
       min: 0,
       max: MAX_VIDEO_LENGTH,
-      step: 0.01,
+      step: 0.001,
       unit: 's',
+    }),
+    speed: prop.number({
+      label: 'Speed',
+      hint: 'How fast it plays: 200 is twice as fast, 50 half.',
+      default: 100,
+      min: 25,
+      max: 400,
+      step: 1,
+      unit: '%',
+    }),
+    keepsPitch: prop.boolean({
+      label: 'Keep the pitch',
+      hint: 'Faster or slower, voices stay as high as they were.',
+      default: true,
     }),
     volume: prop.number({
       label: 'Volume',
