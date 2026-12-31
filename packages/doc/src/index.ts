@@ -1020,6 +1020,9 @@ export {
   cullVerdict,
   faceReasons,
 } from './library/culling';
+// Lightroom's library: stars, flags, labels, keywords, a file's metadata,
+// finding photos and collections; snapshots; syncing chosen settings.
+export { type FileFocus, type FocusPlace, focusNow } from './library/focus';
 export {
   geotagItems,
   readTrack,
@@ -1037,8 +1040,6 @@ export {
   renameKeywordIn,
   setKeyword,
 } from './library/keywords';
-// Lightroom's library: stars, flags, labels, keywords, a file's metadata,
-// finding photos and collections; snapshots; syncing chosen settings.
 export {
   addCollection,
   type CaptureTimeChange,

@@ -23,6 +23,7 @@ import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
 import { SampleMarks } from '../../../features/color-samples';
 import { useStageCompare, useStageLook } from '../../../features/compare';
+import { FocusOver } from '../../../features/focus-point';
 import {
   Guides,
   grabGuide,
@@ -290,6 +291,7 @@ export function BeginnerStage({
             )}
             {still || away ? null : (
               <>
+                <FocusOver photo={photo} />
                 <CountMarks photo={photo} frame={frame} />
                 <SampleMarks photo={photo} frame={frame} />
                 <Guides photo={photo} frame={frame} />

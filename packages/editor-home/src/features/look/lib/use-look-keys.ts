@@ -9,7 +9,13 @@ import {
 } from '../../../shared/lib/look-set';
 import { changeLook, toggleBeside, useLook } from '../../../shared/model/look';
 import { markOf } from '../../../shared/model/marks';
-import { leaveLook, markLooked, nextFace } from '../model/act';
+import {
+  leaveLook,
+  markLooked,
+  nextFace,
+  nextFocus,
+  toggleFocus,
+} from '../model/act';
 import { LOOK_KEYS } from '../model/keys';
 import { toggleZoom, zoomBy } from '../model/screen';
 
@@ -25,6 +31,8 @@ const RUN: Record<string, () => unknown> = {
   [LOOK_KEYS.out.id]: () => changeLook((set) => toggled(set, set.at)),
   [LOOK_KEYS.face.id]: nextFace,
   [LOOK_KEYS.faces.id]: () => toggleBeside('faces'),
+  [LOOK_KEYS.focus.id]: () => void nextFocus(),
+  [LOOK_KEYS.marks.id]: toggleFocus,
   [LOOK_KEYS.info.id]: () => toggleBeside('info'),
 };
 

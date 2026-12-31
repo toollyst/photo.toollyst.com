@@ -129,7 +129,8 @@ test('another size keeps the photo at the top where it is', async ({
       );
       return first?.getAttribute('data-photo') ?? '';
     });
-  await expect.poll(top).not.toBe('kept-00399');
+  // Its rows are drawn once it has scrolled, and the first is no longer on it.
+  await expect.poll(top).toMatch(/^kept-00(?!399)/);
   const before = await top();
   const slider = page
     .getByRole('group', { name: 'Photo size' })

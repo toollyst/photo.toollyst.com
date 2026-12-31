@@ -9,6 +9,8 @@
   --brand-foreground: oklch(0.985 0 0);
   --success: oklch(0.52 0.14 155);
   --warning: oklch(0.56 0.15 60);
+  /* Where a camera focused, on a photo: green as a camera shows it, in both themes. */
+  --camera-focus: oklch(0.86 0.23 145);
   --checker: oklch(0.93 0.004 264);
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
@@ -546,6 +548,7 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-camera-focus: var(--camera-focus);
   --color-checker: var(--checker);
   --color-histogram-red: var(--histogram-red);
   --color-histogram-green: var(--histogram-green);

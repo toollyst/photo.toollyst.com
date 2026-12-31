@@ -223,7 +223,7 @@ class DrawnSource implements LookSource {
 }
 
 /** The file a work's photo is in, asking the person nothing. */
-async function fileOf({ source }: WorkRecord): Promise<File> {
+export async function fileOf({ source }: WorkRecord): Promise<File> {
   const found =
     source.kind === 'file' && source.ref
       ? await photoSources().open(source.ref)

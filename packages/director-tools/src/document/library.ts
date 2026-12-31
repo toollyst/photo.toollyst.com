@@ -20,6 +20,7 @@ import {
   captureTimes,
   collectionItems,
   collectWorks,
+  type FileFocus,
   type FileMetadata,
   historyBrushFlow,
   INFO_TEXTS,
@@ -214,6 +215,21 @@ const fileOut = (file: FileMetadata): JsonObject => {
     ...(keywords?.length ? { keywords } : {}),
   };
 };
+
+const thousandths = (n: number) => Math.round(n * 1000) / 1000;
+
+const focusOut = ({
+  places,
+  sure,
+}: Pick<FileFocus, 'places' | 'sure'>): JsonObject => ({
+  places: places.map(
+    (place): JsonObject =>
+      Object.fromEntries(
+        Object.entries(place).map(([key, n]) => [key, thousandths(n)]),
+      ),
+  ),
+  sure,
+});
 
 const Ids = z
   .array(
@@ -418,7 +434,7 @@ export function libraryTools(
       name: 'get_metadata',
       title: 'Read photos’ metadata',
       description:
-        'What is said about photos (stars, flag, label, keywords, title, caption, creator, copyright) and what each one’s file says about itself (camera, lens, focal length in mm, ISO, shutter in seconds, aperture, when taken, GPS, and the words written in it). Only what is set is given.',
+        'What is said about photos (stars, flag, label, keywords, title, caption, creator, copyright) and what each one’s file says about itself (camera, lens, focal length in mm, ISO, shutter in seconds, aperture, when taken, GPS, and the words written in it). focus: where the camera focused, each a middle and size 0–1 of the photo as edited; sure: it says it was sharp there. Only what is set is given.',
       scope: 'read',
       readOnly: true,
       input: z
@@ -435,6 +451,7 @@ export function libraryTools(
                   name: found.name,
                   ...infoOut(found.info),
                   ...(found.file ? { file: fileOut(found.file) } : {}),
+                  ...(found.focus ? { focus: focusOut(found.focus) } : {}),
                 }
               : { id, missing: true },
           );

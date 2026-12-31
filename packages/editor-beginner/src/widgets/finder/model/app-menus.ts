@@ -66,7 +66,7 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
       keys('view.zoom-in', 'view.zoom-out', 'view.actual', 'view.fit'),
       keys('view.beside', 'view.print'),
       keys('view.rulers', 'view.guides', 'view.grid', 'view.snap'),
-      keys('view.properties'),
+      keys('view.focus', 'view.properties'),
     ],
   },
 ];

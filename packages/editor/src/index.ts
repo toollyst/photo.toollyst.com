@@ -770,6 +770,7 @@ export {
   ColorSourcesContext,
   ColorSwatchButton,
 } from './shared/ui/color-picker';
+export { FocusMarks } from './shared/ui/focus-marks';
 export { FailedCard, ModelsCard } from './shared/ui/models-card';
 export { PhoneSheet } from './shared/ui/phone-sheet';
 export { SlantLines } from './shared/ui/slant-lines';
@@ -843,7 +844,10 @@ export {
 export {
   type Look,
   type LookPicture,
+  openFocus,
+  type PhotoFocus,
   PhotoLooks,
+  photoFocus,
 } from './widgets/photo-looks';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {

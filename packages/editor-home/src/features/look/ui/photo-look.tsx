@@ -16,6 +16,7 @@ import { IconButton } from '@photo/ui-fields';
 import {
   ArrowLeftIcon,
   Columns2Icon,
+  FocusIcon,
   InfoIcon,
   ListXIcon,
   ScanFaceIcon,
@@ -46,7 +47,7 @@ import {
 import { markPhotos } from '../../../shared/model/marks';
 import { usePhotoLook } from '../lib/use-look';
 import { useLookKeys } from '../lib/use-look-keys';
-import { leaveLook, openLooked } from '../model/act';
+import { leaveLook, openLooked, toggleFocus } from '../model/act';
 import { LOOK_KEYS } from '../model/keys';
 import { toggleZoom } from '../model/screen';
 import { FACE_MODELS, LookFaces, Reasons } from './look-faces';
@@ -74,12 +75,12 @@ function Bar({
   const t = useT();
   const keyOf = useKeyLabels();
   const zoom = useLook((s) => s.zoom);
-  const { faces, info } = useLookLikes();
+  const { faces, focus, info } = useLookLikes();
   const total = set.ids.length;
   const number = set.ids.indexOf(set.at) + 1;
   const level = `${Math.round((zoom?.scale ?? 1) * 100)}%`;
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1.5 px-3 max-sm:px-1.5">
+    <div className="flex h-12 shrink-0 items-center gap-1.5 px-3 max-sm:gap-0 max-sm:px-1">
       <IconButton
         label={t('All photos')}
         shortcut={keyOf(LOOK_KEYS.close.id)}
@@ -93,7 +94,8 @@ function Bar({
       >
         {shortenMiddle(work.name)}
       </span>
-      <span className="grid font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
+      {/* On a phone the row of photos says where it is among them. */}
+      <span className="grid font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">
         <span aria-hidden className="invisible [grid-area:1/1]">
           {total} / {total}
         </span>
@@ -138,6 +140,14 @@ function Bar({
         className={cn('max-sm:hidden', TOUCH)}
       />
       <IconButton
+        label={t('Where it was focused')}
+        shortcut={keyOf(LOOK_KEYS.marks.id)}
+        icon={<FocusIcon />}
+        aria-pressed={focus}
+        onClick={toggleFocus}
+        className={cn(focus && 'bg-accent text-foreground', TOUCH)}
+      />
+      <IconButton
         label={t('Faces')}
         shortcut={keyOf(LOOK_KEYS.faces.id)}
         icon={<ScanFaceIcon />}
@@ -153,7 +163,11 @@ function Bar({
         onClick={() => toggleBeside('info')}
         className={cn(info && 'bg-accent text-foreground', TOUCH)}
       />
-      <Button size="sm" onClick={onOpen} className="ml-1 pointer-coarse:h-11">
+      <Button
+        size="sm"
+        onClick={onOpen}
+        className="ml-1 max-sm:px-2 pointer-coarse:h-11"
+      >
         {t('Open')}
       </Button>
     </div>

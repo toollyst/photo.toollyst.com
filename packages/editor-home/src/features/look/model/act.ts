@@ -8,6 +8,7 @@ import {
 } from '../../../shared/model/look';
 import { markPhotos, type PhotoMark } from '../../../shared/model/marks';
 import { facesOf, middleOf } from '../lib/faces';
+import type { Point } from '../lib/view';
 import { forgetScreen, lookAtShare, placedNow, screen } from './screen';
 
 /** Marks the photo marks are for, and goes on when that is how the person likes it. */
@@ -42,7 +43,7 @@ export async function openLooked(
 
 /** The next face of the photo marks are for in the middle, the largest first. */
 export function nextFace() {
-  const { set, zoom, off } = useLook.getState();
+  const { set } = useLook.getState();
   if (!set || !screen.now) return;
   const look = screen.now.looks.get(set.at);
   if (look.reading === undefined) {
@@ -50,16 +51,54 @@ export function nextFace() {
     likeLook({ faces: true, info: false });
     return;
   }
-  const faces = facesOf(look).map(middleOf);
-  const now = placedNow(set.at);
-  if (!faces.length || !now) return;
+  goAlong(facesOf(look).map(middleOf));
+}
+
+/** Puts the next of a photo's places in the middle: the first, or the one after that in the middle now. */
+function goAlong(places: readonly Point[]) {
+  const { set, zoom, off } = useLook.getState();
+  const now = set && placedNow(set.at);
+  if (!places.length || !now) return;
   const own = off[set.at] ?? { x: 0, y: 0 };
   const at = zoom
-    ? faces.findIndex(
-        (face) =>
-          Math.abs(face.x - zoom.x - own.x) * now.width < 2 &&
-          Math.abs(face.y - zoom.y - own.y) * now.height < 2,
+    ? places.findIndex(
+        (place) =>
+          Math.abs(place.x - zoom.x - own.x) * now.width < 2 &&
+          Math.abs(place.y - zoom.y - own.y) * now.height < 2,
       )
     : -1;
-  lookAtShare(faces[(at + 1) % faces.length], own);
+  lookAtShare(places[(at + 1) % places.length], own);
+}
+
+/** What the camera focused on in the middle, at 100 %: the next place of several. Says so when the photo's file doesn't tell. */
+export async function nextFocus() {
+  const id = useLook.getState().set?.at;
+  if (!id || !screen.now) return;
+  const focus = await screen.now.looks.focusOf(id);
+  // Gone on to another meanwhile.
+  if (useLook.getState().set?.at !== id) return;
+  if (focus) goAlong(focus.places);
+  else sayNone(id);
+}
+
+/** Marks where photos were focused, or no more. */
+export function toggleFocus() {
+  const { focus } = useLookLikes.getState();
+  likeLook({ focus: !focus });
+  const id = useLook.getState().set?.at;
+  if (focus || !id) return;
+  void screen.now?.looks.focusOf(id).then((found) => {
+    if (!found && useLook.getState().set?.at === id) sayNone(id);
+  });
+}
+
+/** How long it is said that a file doesn't tell. */
+const SAID = 3000;
+let saying: ReturnType<typeof setTimeout> | undefined;
+
+/** On the photo itself: what is said beside it would cover its marks. */
+function sayNone(id: string) {
+  clearTimeout(saying);
+  useLook.setState({ unsaid: id });
+  saying = setTimeout(() => useLook.setState({ unsaid: null }), SAID);
 }

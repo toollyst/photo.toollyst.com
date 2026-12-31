@@ -2,6 +2,7 @@ import { setGrid, setMeasure } from '@photo/doc';
 import {
   type KeyCommand,
   msg,
+  openFocus,
   setStageAids,
   usePhotoStore,
   useStageAids,
@@ -10,12 +11,17 @@ import { DEFAULT_PPI, toPixels, type Unit } from '@photo/engine';
 
 import { say } from '../../lib/say';
 
-/** What is shown to line up by, on and off. */
+/** What is shown over the photo, on and off: to line up by, and where it was focused. */
 export const STAGE_AID_KEYS = {
   rulers: { id: 'view.rulers', what: msg('Rulers'), keys: ['shift+r'] },
   guides: { id: 'view.guides', what: msg('Guides'), keys: ['mod+;'] },
   grid: { id: 'view.grid', what: msg('Grid'), keys: ["mod+'"] },
   snap: { id: 'view.snap', what: msg('Snapping'), keys: ['shift+mod+;'] },
+  focus: {
+    id: 'view.focus',
+    what: msg('Show where it was focused'),
+    keys: [],
+  },
 } as const satisfies Record<string, KeyCommand>;
 
 /** A grid no one has set yet, in the document's unit: wide enough to see on most photos. */
@@ -69,6 +75,16 @@ const FLIP: Record<
     const snap = photos[photoId]?.layout?.snap === false;
     edit(photoId, (photo) => setMeasure(photo, { snap }));
     say(snap ? msg('Snapping is on') : msg('Snapping is off'));
+  },
+  'view.focus': (photoId) => {
+    const focus = !useStageAids.getState().focus;
+    setStageAids({ focus });
+    if (!focus) return;
+    void openFocus(photoId).then((found) => {
+      if (!found) {
+        say(msg('This photo’s file doesn’t say where it was focused.'));
+      }
+    });
   },
 };
 

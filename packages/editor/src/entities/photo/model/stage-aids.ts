@@ -20,9 +20,16 @@ export type StageAids = {
   guides: boolean;
   /** Guides stay where they are whatever is dragged. */
   locked: boolean;
+  /** Where the camera focused. */
+  focus: boolean;
 };
 
-const NONE: StageAids = { rulers: false, guides: true, locked: false };
+const NONE: StageAids = {
+  rulers: false,
+  guides: true,
+  locked: false,
+  focus: false,
+};
 
 export const useStageAids = create<StageAids>(() => NONE);
 

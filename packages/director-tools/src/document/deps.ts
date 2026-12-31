@@ -14,6 +14,7 @@ import type {
   DevelopPresetEntry,
   Edit,
   EyesOpened,
+  FileFocus,
   FileMetadata,
   Flow,
   FontFile,
@@ -351,6 +352,8 @@ export type Library = {
     name: string;
     info: PhotoInfo;
     file: FileMetadata | null;
+    /** Where its camera focused, on the photo as it is edited; left out when its file doesn't say. */
+    focus?: Pick<FileFocus, 'places' | 'sure'>;
   } | null>;
   collections(context: ToolContext): Promise<Collection[]>;
   /**

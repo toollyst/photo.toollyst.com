@@ -94,6 +94,10 @@ describe('saying something about photos', () => {
   test('reads what is said and what the file says, only what is set', async () => {
     const window = createMemoryWindow();
     window.files.set('beach.jpg', { camera: 'Apple iPhone 17 Pro', iso: 50 });
+    window.focus.set('beach.jpg', {
+      places: [{ x: 0.33333, y: 0.5, width: 0.05, height: 0.1 }],
+      sure: true,
+    });
     const { call } = await connect(window, 'ask');
     const { data } = await call('get_metadata', {
       ids: ['work-rooftop', 'beach.jpg', 'gone'],
@@ -118,6 +122,10 @@ describe('saying something about photos', () => {
         id: 'beach.jpg',
         name: 'beach.jpg',
         file: { camera: 'Apple iPhone 17 Pro', iso: 50 },
+        focus: {
+          places: [{ x: 0.333, y: 0.5, width: 0.05, height: 0.1 }],
+          sure: true,
+        },
       },
       { id: 'gone', missing: true },
     ]);

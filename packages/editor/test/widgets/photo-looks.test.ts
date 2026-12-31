@@ -32,6 +32,14 @@ vi.mock('../../src/features/works', () => ({
     return { faces: [], blur: 1 };
   },
 }));
+/** Whose file says where it was focused. */
+vi.mock('../../src/widgets/photo-looks/lib/focus', () => ({
+  photoFocus: async (id: string) => {
+    read.push(`${id} focus`);
+    if (id === 'gone') throw new Error('no file');
+    return id === 'a' ? { places: [{ x: 0.5, y: 0.5 }], sure: true } : null;
+  },
+}));
 vi.mock('../../src/widgets/photo-looks/lib/source', () => {
   class LookError extends Error {
     constructor(readonly problem: string) {
@@ -87,6 +95,7 @@ const show = (
     ahead: [],
     own: 'none',
     faces: false,
+    focus: false,
     ...more,
   });
 
@@ -247,5 +256,26 @@ describe('a part of a photo', () => {
       );
       expect(part.x + part.width).toBeLessThanOrEqual(1 + 1e-9);
     }
+  });
+
+  it('reads where photos were focused once each, when asked or when it shows', async () => {
+    const looks = new PhotoLooks();
+    const heard = vi.fn();
+    looks.listen('a', heard);
+    expect(await looks.focusOf('a')).toMatchObject({ sure: true });
+    expect(heard).toHaveBeenCalled();
+    show(looks, ['a', 'b'], { ahead: ['c'], focus: true });
+    await quiet();
+    expect(looks.get('b').focus).toBeNull();
+    expect(await looks.focusOf('b')).toBeNull();
+    // A file that can't be read says nothing.
+    expect(await looks.focusOf('gone')).toBeNull();
+    expect(read.filter((each) => each.endsWith('focus')).toSorted()).toEqual([
+      'a focus',
+      'b focus',
+      'c focus',
+      'gone focus',
+    ]);
+    await looks.close();
   });
 });

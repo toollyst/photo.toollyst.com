@@ -245,6 +245,10 @@ export const editorHome: Messages = {
   'Previous in its place': '이 자리에 이전 사진',
   'Compare without it': '비교에서 빼기',
   'Next face': '다음 얼굴',
+  'Where it was focused': '초점 맞춘 곳',
+  'Show where it was focused': '초점 맞춘 곳 보기',
+  'This photo’s file doesn’t say where it was focused.':
+    '이 사진의 파일에는 초점을 맞춘 곳이 적혀 있지 않습니다.',
   'Show faces': '얼굴 보기',
   'Looking at photos': '사진 크게 보기',
   'Looking closer': '크게 보기',

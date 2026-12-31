@@ -20,11 +20,19 @@ type LookState = {
   zoom: LookZoom | null;
   /** How far each lies off the others, moved by hand. */
   off: Readonly<Record<string, { x: number; y: number }>>;
+  /** One asked where it was focused, whose file doesn't say: it says so for a moment. */
+  unsaid: string | null;
   /** Why each was found, when these are those a search set aside. */
   found: Readonly<Record<string, readonly CullReason[]>> | null;
 };
 
-const NONE: LookState = { set: null, zoom: null, off: {}, found: null };
+const NONE: LookState = {
+  set: null,
+  zoom: null,
+  off: {},
+  unsaid: null,
+  found: null,
+};
 
 export const useLook = create<LookState>()(() => NONE);
 
@@ -36,6 +44,8 @@ export type LookLikes = {
   info: boolean;
   /** How much round a face is shown, of the photo's shorter side: the same for every face, never made to fit one. */
   faceSpan: number;
+  /** Where the camera focused, marked on them. */
+  focus: boolean;
   /** On to the next photo once one is marked. */
   goOn: boolean;
 };
@@ -48,6 +58,7 @@ export const useLookLikes = create<LookLikes>()(() => ({
   faces: false,
   info: false,
   faceSpan: 0.4,
+  focus: false,
   goOn: false,
 }));
 
@@ -60,6 +71,7 @@ export function loadLookLikes() {
       faces: kept.faces === true,
       info: kept.info === true && kept.faces !== true,
       goOn: kept.goOn === true,
+      focus: kept.focus === true,
       ...(kept.faceSpan >= FACE_SPANS.least && kept.faceSpan <= FACE_SPANS.most
         ? { faceSpan: Number(kept.faceSpan) }
         : {}),

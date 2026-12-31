@@ -59,6 +59,14 @@ export async function lookByFinger(page: Page) {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
   }
 
+  // These say nothing of where they were focused, and it is told.
+  await look.root.getByRole('button', { name: 'Where it was focused' }).tap();
+  const none = page.getByText('This photo’s file doesn’t say where it was');
+  await expect(none).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await look.root.getByRole('button', { name: 'Where it was focused' }).tap();
+  await expect(none).toBeHidden();
+
   const place = await look.places.first().boundingBox();
   if (!place) throw new Error('no place');
   const middle = {

@@ -10,6 +10,7 @@ import {
 
 import { cullPicture } from '../../../features/works';
 import { machine } from '../../../shared/platform';
+import { type PhotoFocus, photoFocus } from '../lib/focus';
 import {
   LookError,
   type LookProblem,
@@ -43,6 +44,8 @@ export type Look = {
   own?: LookPicture;
   /** Its faces and focus; null when they can't be read. */
   reading?: CullReading | null;
+  /** Where its camera focused; null when its file doesn't say. */
+  focus?: PhotoFocus | null;
   /** Why only its thumbnail is there. */
   problem?: LookProblem;
 };
@@ -57,6 +60,8 @@ export type LookView = {
   own: 'all' | 'first' | 'none';
   /** Whether their faces are looked for. */
   faces: boolean;
+  /** Whether where they were focused is read. */
+  focus: boolean;
 };
 
 const WHOLE: Rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -109,7 +114,13 @@ export function partRound(seen: Rect, photo: Size, bytes: number): Rect {
 
 export class PhotoLooks {
   private readonly held = new Map<string, Held>();
-  private view: LookView = { shown: [], ahead: [], own: 'none', faces: false };
+  private view: LookView = {
+    shown: [],
+    ahead: [],
+    own: 'none',
+    faces: false,
+    focus: false,
+  };
   private readonly running = new Map<string, Promise<void>>();
   private budget = 1024 * MIB;
   private turn = 0;
@@ -159,6 +170,15 @@ export class PhotoLooks {
     held.source = null;
     this.change(id, { problem: undefined });
     this.next();
+  }
+
+  /** Where a photo's camera focused, read now if it wasn't; null when its file doesn't say. */
+  async focusOf(id: string): Promise<PhotoFocus | null> {
+    const known = this.get(id).focus;
+    if (known !== undefined) return known;
+    const focus = await photoFocus(id).catch(() => null);
+    if (!this.isClosed) this.change(id, { focus });
+    return focus;
   }
 
   /** Lets everything go; done once nothing is being read either. */
@@ -218,7 +238,7 @@ export class PhotoLooks {
 
   /** The next thing to do, what is on the screen first. */
   private want(): Job | null {
-    const { shown, ahead, own, faces } = this.view;
+    const { shown, ahead, own, faces, focus } = this.view;
     const free = (job: Job | null) =>
       job && !this.running.has(job.name) ? job : null;
     const one = <T>(of: readonly T[], make: (each: T) => Job | null) => {
@@ -240,8 +260,10 @@ export class PhotoLooks {
     return (
       one(shown, (each) => this.fits(each)) ??
       one(closely, (each) => this.owns(each)) ??
+      (focus ? one(shown, (each) => this.focuses(each.id)) : null) ??
       (faces ? one(shown.slice(0, 1), (each) => this.reads(each.id)) : null) ??
       one(next, (each) => this.fits(each)) ??
+      (focus ? one(ahead, (id) => this.focuses(id)) : null) ??
       (own === 'none' ? null : one(near, (each) => this.owns(each))) ??
       (faces ? one(near, (each) => this.reads(each.id)) : null)
     );
@@ -302,6 +324,14 @@ export class PhotoLooks {
       }
       this.change(id, { reading: read });
     });
+  }
+
+  private focuses(id: string): Job | null {
+    if (this.get(id).focus !== undefined) return null;
+    return {
+      name: `focus:${id}`,
+      run: async () => void (await this.focusOf(id)),
+    };
   }
 
   private job(
@@ -369,7 +399,11 @@ export class PhotoLooks {
       bytes -= bytesOf(held.look.fit);
       held.box = null;
       this.change(id, { fit: undefined });
-      if (!held.listeners.size && held.look.reading === undefined) {
+      if (
+        !held.listeners.size &&
+        held.look.reading === undefined &&
+        !held.look.focus
+      ) {
         this.held.delete(id);
       }
     }

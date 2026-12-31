@@ -1,5 +1,6 @@
 import {
   cn,
+  FocusMarks,
   type Look,
   type PhotoLooks,
   useDelayed,
@@ -104,6 +105,8 @@ function LookPlace({
   alone: boolean;
 }) {
   const t = useT();
+  const marks = useLookLikes((s) => s.focus);
+  const unsaid = useLook((s) => s.unsaid === work.id);
   const zoom = useLook((s) => s.zoom);
   const look = usePhotoLook(looks, work.id);
   const off = useLook((s) => s.off[work.id]) ?? NO_OFF;
@@ -175,6 +178,19 @@ function LookPlace({
           height: Math.min(box.height, now.height),
         }}
       />
+      {marks && look.focus ? (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            left: now.left,
+            top: now.top,
+            width: now.width,
+            height: now.height,
+          }}
+        >
+          <FocusMarks {...look.focus} />
+        </div>
+      ) : null}
       {isReading ? (
         <p
           role="status"
@@ -182,6 +198,15 @@ function LookPlace({
         >
           <Spinner className="size-3.5" />
           {t('Reading it closely…')}
+        </p>
+      ) : null}
+      {unsaid && !isReading ? (
+        <p
+          role="status"
+          data-focus-unsaid
+          className="absolute inset-x-3 bottom-3 m-0 mx-auto w-fit max-w-full rounded-md bg-black/65 px-2.5 py-1.5 text-center text-xs text-white [overflow-wrap:anywhere]"
+        >
+          {t('This photo’s file doesn’t say where it was focused.')}
         </p>
       ) : null}
       {look.problem && !look.fit ? (
@@ -218,6 +243,7 @@ export function LookStage({
   const off = useLook((s) => s.off);
   const faces = useLookLikes((s) => s.faces);
   const span = useLookLikes((s) => s.faceSpan);
+  const focus = useLookLikes((s) => s.focus);
 
   useLayoutEffect(() => {
     const element = stage.current;
@@ -293,8 +319,22 @@ export function LookStage({
       ahead: aheadOf(set, AHEAD),
       own: zoom ? 'all' : isCloser ? 'first' : 'none',
       faces: reads,
+      focus,
     });
-  }, [places, shown, looks, ratio, set, zoom, off, faces, span, area, reads]);
+  }, [
+    places,
+    shown,
+    looks,
+    ratio,
+    set,
+    zoom,
+    off,
+    faces,
+    span,
+    area,
+    reads,
+    focus,
+  ]);
   // Said again once a photo's own size is known.
   const told = sizes.join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: what `looks` has of them

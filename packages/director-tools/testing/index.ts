@@ -29,6 +29,7 @@ import {
   exportSizing,
   exposureOf,
   type FaceBox,
+  type FileFocus,
   type FileMetadata,
   type FontFile,
   followLibrary,
@@ -478,6 +479,8 @@ export type MemoryWindow = DocumentDeps &
     info: Map<string, PhotoInfo>;
     /** What each open photo's file says, by photo. */
     files: Map<string, FileMetadata>;
+    /** Where each one's camera focused, by photo. */
+    focus: Map<string, Pick<FileFocus, 'places' | 'sure'>>;
     collections_: Collection[];
     stacks_: PhotoStack[];
     keywords_: KeywordEntry[];
@@ -655,6 +658,7 @@ export function createMemoryWindow(
     renamed: {},
     info: new Map(),
     files: new Map(),
+    focus: new Map(),
     collections_: [],
     stacks_: [],
     keywords_: [],
@@ -1058,6 +1062,7 @@ export function createMemoryWindow(
           name: id,
           info: window.info.get(id) ?? work?.info ?? NO_INFO,
           file: window.files.get(id) ?? work?.file ?? null,
+          focus: window.focus.get(id),
         };
       }
       return work

@@ -93,6 +93,7 @@ import {
   peopleByPhoto,
   photoCollections,
   photoDocument,
+  photoFocus,
   photoLensProfile,
   photoMetadata,
   photoPeople,
@@ -579,7 +580,11 @@ const documentDeps: DocumentDeps = {
   developPreset,
   keepDevelopPreset,
   removeDevelopPreset,
-  metadata: (_context, id) => photoMetadata(id),
+  metadata: async (_context, id) => {
+    const said = await photoMetadata(id);
+    const focus = said && (await photoFocus(id).catch(() => null));
+    return said && { ...said, ...(focus ? { focus } : {}) };
+  },
   collections: () => photoCollections(),
   changeCollections: (_context, change) => changePhotoCollections(change),
   stacks: () => photoStacks(),
