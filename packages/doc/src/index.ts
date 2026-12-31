@@ -1273,9 +1273,11 @@ export {
   type Stay,
 } from './motion/moves';
 export {
+  type FinePiece,
+  finePieces,
+  framePieces,
   type PieceState,
   type PlayPiece,
-  framePieces,
   pieceAt,
   pieceInFrame,
   playPieces,

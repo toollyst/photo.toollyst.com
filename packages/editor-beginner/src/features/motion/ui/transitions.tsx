@@ -18,6 +18,7 @@ import { NumberInput } from '@photo/ui-fields';
 import { BlendIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { useAsked } from '../lib/use-asked';
 import { editMotion } from '../model/motion';
 
 const KINDS: Record<Transition, string> = {
@@ -62,6 +63,7 @@ export function Transitions({
   ids: readonly string[];
 }) {
   const t = useT();
+  const [isOpen, setIsOpen] = useAsked('transition');
   const [seconds, setSeconds] = useState(0.5);
   const [color, setColor] = useState('#1d4ed8');
   const [first] = ids;
@@ -100,7 +102,7 @@ export function Transitions({
     </fieldset>
   );
   return (
-    <Popover>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
         render={
           <Button

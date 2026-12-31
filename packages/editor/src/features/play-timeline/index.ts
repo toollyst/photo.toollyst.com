@@ -4,7 +4,6 @@ export {
   loopTimeline,
   paintFrame,
   paintNow,
-  pauseTimeline,
   playTimeline,
   seekTimeline,
   seenAt,

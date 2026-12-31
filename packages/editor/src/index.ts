@@ -464,6 +464,22 @@ export {
   svgAssets,
   useNewCanvasStore,
 } from './features/open-photo';
+// The video timeline, played.
+export {
+  frameKey,
+  loopTimeline,
+  momentApart,
+  paintFrame,
+  paintNow,
+  playTimeline,
+  seekTimeline,
+  seenAt,
+  takeApart,
+  togglePlaying,
+  tryTimeline,
+  usePlayer,
+  watchTimeline,
+} from './features/play-timeline';
 export {
   beforeAfterPhotos,
   bookPhotos,
@@ -883,20 +899,3 @@ export {
   useTogether,
 } from './widgets/put-on-photos';
 export { settingsSections } from './widgets/settings-dialog';
-// The video timeline, played.
-export {
-  frameKey,
-  loopTimeline,
-  momentApart,
-  paintFrame,
-  paintNow,
-  pauseTimeline,
-  playTimeline,
-  seekTimeline,
-  seenAt,
-  takeApart,
-  togglePlaying,
-  tryTimeline,
-  usePlayer,
-  watchTimeline,
-} from './features/play-timeline';

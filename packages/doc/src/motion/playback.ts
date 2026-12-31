@@ -1,5 +1,6 @@
 import {
   type Affine,
+  getLayerSpec,
   type Rect,
   type Size,
   type StepJob,
@@ -76,6 +77,78 @@ export function playPieces(
 ): PlayPiece[] | null {
   const tracks = timelineOf(photo)?.timeline.tracks ?? [];
   return piecesOf(photo, tracks, size, also);
+}
+
+/** A piece drawn larger than the picture is: so many times its pixels a side. */
+export type FinePiece = PlayPiece & { times: number };
+
+/** Twice as many pixels as it is seen by, so what goes along slowly doesn't shimmer. */
+const SPARE = 2;
+const MOST_TIMES = 4;
+/** A side no piece is drawn past, in pixels. */
+const MOST_SIDE = 8192;
+
+/** A layer that counts in pixels would be another in a picture of more of them. */
+const countsPixels = (job: StepJob): boolean =>
+  job.layers.some((layer) =>
+    Object.values(getLayerSpec(layer.kind)?.props ?? {}).some(
+      (spec) => 'unit' in spec && spec.unit === 'px',
+    ),
+  ) || Object.values(job.clips ?? {}).some((clip) => clip.some(countsPixels));
+
+/** The largest a track ever makes what is on it, 1 as it is. */
+const largestBy = (track: TimelineTrack | undefined) =>
+  Math.max(1, ...(track?.keys?.scale ?? []).map(({ value }) => value / 100));
+
+/**
+ * `playPieces` for a video of `video` pixels that is kept: each drawn with
+ * enough pixels for the largest it is ever seen, as it would be drawn there
+ * (letters and shapes stay sharp however near they come).
+ */
+export function finePieces(
+  photo: PhotoDocument,
+  size: Size,
+  video: Size,
+): FinePiece[] | null {
+  const pieces = playPieces(photo, size);
+  if (!pieces) return null;
+  const view = timelineOf(photo)?.timeline.tracks.find(
+    ({ id }) => id === VIEW_TRACK,
+  );
+  const most = Math.min(
+    MOST_TIMES,
+    Math.floor(MOST_SIDE / Math.max(size.width, size.height)),
+  );
+  const base = (video.width / size.width) * largestBy(view) * SPARE;
+  const timesOf = ({ plan, moves }: PlayPiece) => {
+    const wanted = base * largestBy(moves?.track);
+    if (wanted <= 1 || most < 2) return 1;
+    if ([...plan.under, ...plan.draw].some(countsPixels)) return 1;
+    return wanted <= 2 || most < 4 ? 2 : 4;
+  };
+  const larger = new Map<number, PlayPiece[] | null>();
+  return pieces.map((piece, i) => {
+    const times = timesOf(piece);
+    if (times === 1) return { ...piece, times };
+    if (!larger.has(times)) {
+      larger.set(times, playPieces(withPixels(photo, times), size));
+    }
+    const finer = larger.get(times)?.[i];
+    return finer ? { ...finer, times } : { ...piece, times: 1 };
+  });
+}
+
+/** The document on a picture of so many times the pixels a side. */
+function withPixels(photo: PhotoDocument, times: number): PhotoDocument {
+  const [start] = zoneSpans(photo).layer;
+  const steps = [...photo.steps];
+  steps.splice(start, 0, {
+    id: `more-pixels-${times}`,
+    toolId: 'layer:resize',
+    values: { mode: 'scale', scale: times * 100 },
+    enabled: true,
+  });
+  return { ...photo, steps };
 }
 
 /** The pictures an animation's frames are made of, as `playPieces`: what no frame changes is drawn together. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PhotoDocument } from '../../src';
 import {
   addFrame,
+  finePieces,
   frameDocument,
   framePieces,
   frameStarts,
@@ -285,5 +286,61 @@ describe('frames made of the same pictures', () => {
     expect(piece.plan.draw.length).toBeGreaterThan(0);
     expect(pieceInFrame(shown, piece.moves, 0, SIZE)).not.toBeNull();
     expect(pieceInFrame(shown, piece.moves, 1, SIZE)).toBeNull();
+  });
+});
+
+describe('pieces for a video that is kept', () => {
+  const video = SIZE;
+  const timesOf = (photo: PhotoDocument, size = video) =>
+    finePieces(photo, SIZE, size)?.map(({ times }) => times);
+  /** The percentage a piece's picture is enlarged by before its layers are drawn. */
+  const enlargedBy = (jobs: { layers: { kind: string; props: object }[] }[]) =>
+    jobs
+      .flatMap(({ layers }) => layers)
+      .filter(({ kind }) => kind === 'resize')
+      .map(({ props }) => (props as { scale: number }).scale);
+
+  it('have twice the pixels they are seen by, more where they come near', () => {
+    const { photo, ids } = stack({}, {});
+    const moved = after(
+      photo,
+      setKey(photo, ids[0], 'x', { t: 0, value: 0.1 }),
+    );
+    const near = after(
+      moved,
+      setKey(moved, ids[1], 'scale', { t: 1, value: 190 }),
+    );
+    expect(timesOf(near)).toEqual([2, 2, 4]);
+    const pieces = finePieces(near, SIZE, video) ?? [];
+    expect(pieces.map(({ plan }) => enlargedBy(plan.under))).toEqual([
+      [200],
+      [200],
+      [400],
+    ]);
+    // They move as those played do.
+    expect(pieces.map(({ moves }) => moves)).toEqual(
+      playPieces(near, SIZE)?.map(({ moves }) => moves),
+    );
+  });
+
+  it('are the picture’s own where the video is much smaller', () => {
+    const { photo, ids } = stack({}, {});
+    const moved = after(
+      photo,
+      setKey(photo, ids[0], 'x', { t: 0, value: 0.1 }),
+    );
+    expect(timesOf(moved, { width: 500, height: 250 })).toEqual([1, 1, 1]);
+  });
+
+  it('are drawn as they are with a layer that counts in pixels', () => {
+    const { photo, ids } = stack(
+      { toolId: 'layer:sharpen', values: { radius: 3 } },
+      {},
+    );
+    const moved = after(
+      photo,
+      setKey(photo, ids[1], 'x', { t: 0, value: 0.1 }),
+    );
+    expect(new Set(timesOf(moved))).toEqual(new Set([1]));
   });
 });

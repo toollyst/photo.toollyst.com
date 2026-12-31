@@ -1,6 +1,8 @@
 import {
   animationOf,
   type BakePlan,
+  type FinePiece,
+  finePieces,
   framePieces,
   type PhotoDocument,
   type PieceState,
@@ -19,7 +21,7 @@ import {
   viewAt,
 } from '@photo/engine';
 
-import { throughView } from '../../../entities/photo';
+import { throughView } from './through-view';
 
 /*
  * The pictures a timeline is played by (doc's `playPieces`), drawn by the
@@ -104,6 +106,39 @@ export class Pieces {
     };
   }
 
+  /** What a timeline is saved by, on a video of `video` pixels: each piece as sharp as it is ever seen there; null where it can't be. */
+  async video(
+    photoId: string,
+    photo: PhotoDocument,
+    timeline: Timeline,
+    frame: Size,
+    video: Size,
+  ): Promise<PieceSet | null> {
+    const made = finePieces(photo, frame, video);
+    if (!made) return null;
+    const pictures = await Promise.all(
+      made.map(({ plan }) => renderEngine.paint(photoId, plan)),
+    );
+    pictures.forEach((picture, i) => {
+      this.#drawn.set(`video ${i}`, Promise.resolve(picture));
+    });
+    const lay = this.#layer(made, pictures);
+    const view = timeline.tracks.find(({ id }) => id === VIEW_TRACK);
+    return {
+      size: video,
+      paint: (context, t) =>
+        throughView(context, viewAt(view, t, timeline.duration), {
+          frame,
+          size: video,
+          fadeColor: timeline.fadeColor,
+          draw: () =>
+            lay(context, (moves) =>
+              pieceAt(moves, t, timeline.duration, frame),
+            ),
+        }),
+    };
+  }
+
   /** What shows an animation's frames as they are now, each made of the same pictures; null where they can't be. */
   async frames(
     photoId: string,
@@ -140,29 +175,33 @@ export class Pieces {
   }
 
   /** Lays pieces over each other, each as it is then; null: not there. */
-  #layer(made: readonly PlayPiece[], pictures: readonly (Painted | null)[]) {
+  #layer(
+    made: readonly (PlayPiece & Partial<FinePiece>)[],
+    pictures: readonly (Painted | null)[],
+  ) {
     return (
       context: Surface,
       stateOf: (moves: NonNullable<PlayPiece['moves']>) => PieceState | null,
     ) => {
-      made.forEach(({ moves }, i) => {
+      made.forEach(({ moves, times }, i) => {
         const picture = pictures[i];
         if (!picture) return;
-        if (!moves) {
-          context.drawImage(picture.picture, picture.x, picture.y);
-          return;
-        }
-        const state = stateOf(moves);
-        if (!state?.alpha) return;
+        const state = moves && stateOf(moves);
+        if (moves && !state?.alpha) return;
         context.save();
-        if (state.affine) context.transform(...state.affine);
-        context.globalAlpha = Math.min(1, state.alpha);
-        // Half as large and less, more of its pixels count.
-        const { a, b } = context.getTransform();
-        context.imageSmoothingQuality =
-          Math.hypot(a, b) < 0.5 ? 'medium' : 'low';
+        if (state?.affine) context.transform(...state.affine);
+        context.globalAlpha = Math.min(1, state?.alpha ?? 1);
+        if (times) {
+          context.scale(1 / times, 1 / times);
+          context.imageSmoothingQuality = 'high';
+        } else {
+          // Half as large and less, more of its pixels count.
+          const { a, b } = context.getTransform();
+          context.imageSmoothingQuality =
+            Math.hypot(a, b) < 0.5 ? 'medium' : 'low';
+        }
         context.drawImage(
-          state.cover?.amount
+          state?.cover?.amount
             ? this.#tinted(picture.picture, state.cover)
             : picture.picture,
           picture.x,

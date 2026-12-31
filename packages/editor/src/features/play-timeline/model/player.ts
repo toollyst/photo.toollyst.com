@@ -3,13 +3,15 @@ import { fitSide, frameCount, type Size, stableStringify } from '@photo/engine';
 import { create } from 'zustand';
 
 import {
+  type FrameSet,
   layerFrame,
   momentPainter,
   type Photo,
+  type PieceSet,
+  Pieces,
   timelineSound,
   usePhotoStore,
 } from '../../../entities/photo';
-import { type FrameSet, type PieceSet, Pieces } from '../lib/pieces';
 
 /*
  * Plays a photo's video timeline, or its frames, on a canvas, at its own

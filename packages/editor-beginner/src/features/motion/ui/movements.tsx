@@ -28,8 +28,16 @@ import {
 } from '@photo/ui/components/popover';
 import { NumberInput } from '@photo/ui-fields';
 import { WandSparklesIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
+import { useAsked } from '../lib/use-asked';
 import { editMotion } from '../model/motion';
 
 const WAYS: Record<Entry, string> = {
@@ -85,7 +93,7 @@ export function Movements({
   ids: readonly string[];
 }) {
   const t = useT();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useAsked('moves');
   /** How far it is from its button to the panel's side: beside the photo, not over it. */
   const [aside, setAside] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -98,6 +106,15 @@ export function Movements({
 
   // Whatever closes it, the photo is as it is.
   useEffect(() => () => tryTimeline(null), []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    setOn({});
+    const left = (element?: Element | null) =>
+      element?.getBoundingClientRect().left ?? 0;
+    const panel = button.current?.closest('[data-motion-panel]');
+    setAside(left(panel) - left(button.current) + 8);
+  }, [isOpen]);
 
   const seen = (moves: Moves, from: 'start' | 'end') => {
     const now = usePhotoStore.getState().photos[photo.id];
@@ -168,13 +185,7 @@ export function Movements({
       open={isOpen}
       onOpenChange={(open) => {
         setIsOpen(open);
-        if (open) {
-          setOn({});
-          const left = (element?: Element | null) =>
-            element?.getBoundingClientRect().left ?? 0;
-          const panel = button.current?.closest('[data-motion-panel]');
-          setAside(left(panel) - left(button.current) + 8);
-        } else tryTimeline(null);
+        if (!open) tryTimeline(null);
       }}
     >
       <PopoverTrigger

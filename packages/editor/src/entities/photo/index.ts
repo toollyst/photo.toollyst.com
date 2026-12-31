@@ -56,7 +56,6 @@ export { liveForm, useLiveForm } from './lib/live-form';
 export { roomForFiles, roomToOpen, SMALL_FILE } from './lib/machine';
 export {
   momentPainter,
-  throughView,
   timelineSound,
 } from './lib/moments';
 export {
@@ -86,6 +85,7 @@ export {
   pictureWithPart,
   pictureWithSoon,
 } from './lib/picture-with';
+export { type FrameSet, type PieceSet, Pieces } from './lib/pieces';
 export {
   areaAnswer,
   areaBytes,

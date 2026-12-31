@@ -21,57 +21,15 @@ import {
 } from '../../../shared/lib/video-frames';
 import { addAsset, assetBlob, forgetAssets } from '../model/assets';
 import { usePhotoStore } from '../model/store';
+import { type PieceSet, Pieces } from './pieces';
+import { throughView } from './through-view';
 
 /*
  * A moment of a photo's video timeline, drawn whole: the document as its
  * tracks have it then, each video clip showing its frame of then, seen
- * through the view. What a video is saved from, and what is played where a
- * picture for each layer won't do.
+ * through the view; of the same few pictures it is played by (`Pieces`),
+ * where it can be, only finer. What a video is saved from.
  */
-
-type Surface = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
-
-/** Draws a picture of `frame` through the view on a canvas of `size`: panned, zoomed, turned, and covered by the color it fades with. */
-export function throughView(
-  context: Surface,
-  state: ReturnType<typeof viewAt>,
-  {
-    frame,
-    size,
-    fadeColor,
-    draw,
-  }: {
-    frame: Size;
-    size: Size;
-    fadeColor: string;
-    /** Draws the picture, in the frame's own pixels. */
-    draw: () => void;
-  },
-) {
-  context.fillStyle = '#000000';
-  context.fillRect(0, 0, size.width, size.height);
-  // The view's middle, moved, seen larger and turned, fills the video.
-  const scale = state.scale / 100;
-  context.translate(size.width / 2, size.height / 2);
-  context.rotate((state.rotation * Math.PI) / 180);
-  context.scale(
-    (scale * size.width) / frame.width,
-    (scale * size.height) / frame.height,
-  );
-  context.translate(
-    -(0.5 + state.x) * frame.width,
-    -(0.5 + state.y) * frame.height,
-  );
-  context.imageSmoothingQuality = 'high';
-  draw();
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  if (state.cover > 0) {
-    context.globalAlpha = Math.min(1, state.cover);
-    context.fillStyle = fadeColor;
-    context.fillRect(0, 0, size.width, size.height);
-    context.globalAlpha = 1;
-  }
-}
 
 /** Draws each moment of `timeline` on a canvas the video's size. */
 export function momentPainter(
@@ -84,6 +42,9 @@ export function momentPainter(
 ) {
   const view = timeline.tracks.find((track) => track.id === VIEW_TRACK);
   let drawn: { key: string; picture: ImageBitmap } | null = null;
+  const pieces = new Pieces();
+  /** What lays each moment of the same few pictures, where that can be. */
+  let laid: Promise<PieceSet | null> | undefined;
   const readers = new Map<string, Promise<VideoReader>>();
   const readerOf = (videoId: string) => {
     let reader = readers.get(videoId);
@@ -110,9 +71,13 @@ export function momentPainter(
     }
     return stills;
   };
-  const pictureAt = async (t: number) => {
+  const photoNow = () => {
     const photo = trial ?? usePhotoStore.getState().photos[photoId];
     if (!photo) throw new Error('This photo is not open.');
+    return photo;
+  };
+  const pictureAt = async (t: number) => {
+    const photo = photoNow();
     const key = momentKey(photo, t);
     if (drawn?.key === key) return drawn.picture;
     const stills = await stillsAt(photo, t);
@@ -127,6 +92,12 @@ export function momentPainter(
   };
   return {
     async paint(t: number, context: OffscreenCanvasRenderingContext2D) {
+      laid ??= pieces.video(photoId, photoNow(), timeline, frame, size);
+      const set = await laid;
+      if (set) {
+        set.paint(context, t);
+        return;
+      }
       const picture = await pictureAt(t);
       throughView(context, viewAt(view, t, timeline.duration), {
         frame,
@@ -136,6 +107,7 @@ export function momentPainter(
       });
     },
     close: () => {
+      pieces.close();
       drawn?.picture.close();
       for (const reader of readers.values()) {
         reader.then((open) => open.close()).catch(() => undefined);

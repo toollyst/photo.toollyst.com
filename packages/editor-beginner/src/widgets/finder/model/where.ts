@@ -7,6 +7,7 @@ import {
   copyEdits,
   type FeatureId,
   goHome,
+  selectOne,
   usePhotoStore,
 } from '@photo/editor';
 import { pressWork } from '../../../features/area-work';
@@ -16,7 +17,7 @@ import {
   type PencilWay,
   setHandPaths,
 } from '../../../features/hand-paths';
-import { useMotion } from '../../../features/motion';
+import { askMotion } from '../../../features/motion';
 import { usePart } from '../../../features/reshape-tools';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
@@ -75,9 +76,15 @@ const work = (id: Parameters<typeof pressWork>[1]): Where => ({
 const pages = (kind: Parameters<typeof askPages>[1]): Where => ({
   opens: (photoId) => askPages([photoId], kind),
 });
-/** The timeline under the photo; `view`: with the whole picture picked on it. */
-const motion = (view = false): Where => ({
-  opens: () => useMotion.setState({ on: true, view }),
+/** A part of the timeline under the photo; `isWhole`: of the whole picture, no layer. */
+const motion = (
+  part: Parameters<typeof askMotion>[0],
+  isWhole = false,
+): Where => ({
+  opens: (photoId) => {
+    if (isWhole) selectOne(photoId, { kind: 'output' });
+    askMotion(part, isWhole);
+  },
 });
 const add = (tab: string): Where => ({
   opens: () => useBeginner.getState().showAdd(tab),
@@ -141,10 +148,10 @@ export const WHERE: Record<Own, Where> = {
   'three-d': { tool: 'three-d' },
   mockup: { tool: 'mockup' },
 
-  keyframe: motion(),
-  motion: motion(),
-  transition: motion(),
-  'pan-and-zoom': motion(true),
+  keyframe: motion('values'),
+  motion: motion('moves'),
+  transition: motion('transition'),
+  'pan-and-zoom': motion('moves', true),
   'vector-puppet-warp': { tool: 'pins' },
   'liquify-tools': { tool: 'liquify' },
   'perspective-grid': { tool: 'perspective-grid' },

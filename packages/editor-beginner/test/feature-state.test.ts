@@ -153,6 +153,10 @@ describe('which features the editor offers', () => {
       'color-settings',
       'libraries',
       'mockup',
+      'keyframe',
+      'motion',
+      'pan-and-zoom',
+      'transition',
     ]);
   });
 

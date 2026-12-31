@@ -34,7 +34,11 @@ type Motion = {
   view: boolean;
   /** Frames picked, to be timed and taken away together. */
   frames: readonly number[];
+  /** What was asked for by its name, and is to open. */
+  asked: MotionPart | null;
 };
+
+export type MotionPart = 'moves' | 'transition' | 'values';
 
 /** By clips and keys over time, or picture by picture; a photo has one of them. */
 export type MotionMode = 'timeline' | 'frames';
@@ -47,7 +51,12 @@ export const useMotion = create<Motion>(() => ({
   mode: 'timeline',
   view: false,
   frames: [0],
+  asked: null,
 }));
+
+/** Opens a part of the timeline, for the whole picture or what is selected. */
+export const askMotion = (asked: MotionPart, view = false) =>
+  useMotion.setState({ on: true, asked, view });
 
 export const toggleMotion = () =>
   useMotion.setState(({ on }) => ({ on: !on, keys: [] }));

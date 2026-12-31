@@ -11,6 +11,8 @@ import { NumberInput } from '@photo/ui-fields';
 import { SlidersHorizontalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { useAsked } from '../lib/use-asked';
+
 export type MomentValue = {
   name: string;
   unit: string;
@@ -31,8 +33,9 @@ export function MomentValues({
   children?: ReactNode;
 }) {
   const t = useT();
+  const [isOpen, setIsOpen] = useAsked('values');
   return (
-    <Popover>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
         render={
           <Button
