@@ -51,6 +51,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   bodies: msg('slim, legs, waist'),
   pins: msg('puppet warp, bend'),
   planes: msg('perspective warp, building'),
+  mockup: msg('product, cup, mug, box, packaging, sign, shirt, print'),
   crop: msg('trim, straighten, rotate, aspect ratio, cut, horizon'),
   'perspective-crop': msg('scan, document, keystone'),
   artboard: msg('pages, frame, canvas'),

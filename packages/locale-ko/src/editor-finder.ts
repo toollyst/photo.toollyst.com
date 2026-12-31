@@ -190,4 +190,6 @@ export const editorFinder: Messages = {
   'virtual copy, another version': '가상 사본, 다른 버전, 복사본',
   'keyboard, shortcuts, hotkeys': '키보드, 단축키',
   'AI models, download, storage': 'AI 모델, 다운로드, 저장 공간',
+  'product, cup, mug, box, packaging, sign, shirt, print':
+    '제품, 컵, 머그, 상자, 패키지, 간판, 셔츠, 인쇄, 시안',
 };

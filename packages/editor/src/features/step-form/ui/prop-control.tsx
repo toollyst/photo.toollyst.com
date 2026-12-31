@@ -865,6 +865,18 @@ function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   );
 }
 
+/** Where a mockup's art lies: the tool's, not typed. */
+function LaidControl({ id }: { id: string }) {
+  const t = useT();
+  return (
+    <output id={id} className="text-xs text-muted-foreground">
+      <p className="m-0 [overflow-wrap:anywhere]">
+        {t('The Mockup tool moves it.')}
+      </p>
+    </output>
+  );
+}
+
 /** A lens's profile: the lens, found from the photo's file; not typed. */
 function LensControl({ id, lens }: { id: string; lens: string | null }) {
   const t = useT();
@@ -940,6 +952,7 @@ const UNDER = new Set<PropSpec['type']>([
   'runs',
   'asset',
   'landmarks',
+  'laid',
   'lens',
   'area',
   'artboards',
@@ -1245,6 +1258,8 @@ export function PropControl({
             id={id}
             found={Array.isArray(value) && value.length > 0}
           />
+        ) : spec.type === 'laid' ? (
+          <LaidControl id={id} />
         ) : spec.type === 'lens' ? (
           <LensControl
             id={id}

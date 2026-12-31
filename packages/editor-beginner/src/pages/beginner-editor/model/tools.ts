@@ -19,6 +19,7 @@ import { LINE_TOOLS } from '../../../features/line-tools';
 import { lineWidthTool } from '../../../features/line-width';
 import { lutBrowser } from '../../../features/lut-browser';
 import { countTool, measureTool } from '../../../features/measure';
+import { mockupTool } from '../../../features/mockup';
 import { oneLetterTool } from '../../../features/one-letter';
 import { paintBucketTool } from '../../../features/paint-bucket';
 import { PATH_TOOLS } from '../../../features/path-tools';
@@ -81,6 +82,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   ...BLUR_TOOLS,
   ...BEND_TOOLS,
   threeDTool,
+  mockupTool,
   profileBrowser,
   lutBrowser,
 ];

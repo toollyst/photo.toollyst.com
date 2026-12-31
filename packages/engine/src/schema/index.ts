@@ -55,6 +55,7 @@ import type {
   Stroke,
   WarpMesh,
 } from '../core/types';
+import { type Laid, normalizeLaid } from '../surface/laid';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -404,6 +405,13 @@ export type LandmarksProp = Base<number[]> & {
 };
 
 /**
+ * Where a layer's art lies on something in the photo (a mockup): the face of
+ * it, in 0–1 of the picture, and the art's place on that. Set by the mockup's
+ * tool and `doc`'s `layOn`, never typed.
+ */
+export type LaidProp = Base<Laid | null> & { type: 'laid' };
+
+/**
  * A measured lens at the focal length and aperture of the photo (a lens
  * profile, `LensProfile`), or none. Found from the photo's camera and lens
  * in lensfun's database by the editor, never typed.
@@ -491,6 +499,7 @@ export type PropSpec =
   | AssetProp
   | AreaProp
   | LandmarksProp
+  | LaidProp
   | LensProp
   | ArtboardsProp
   | PlacementsProp
@@ -558,15 +567,17 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                           ? Area | null
                                                           : P extends LandmarksProp
                                                             ? number[]
-                                                            : P extends LensProp
-                                                              ? LensProfile | null
-                                                              : P extends ArtboardsProp
-                                                                ? Artboard[]
-                                                                : P extends PlacementsProp
-                                                                  ? Placement[]
-                                                                  : P extends WrapsProp
-                                                                    ? WrapObject[]
-                                                                    : never;
+                                                            : P extends LaidProp
+                                                              ? Laid | null
+                                                              : P extends LensProp
+                                                                ? LensProfile | null
+                                                                : P extends ArtboardsProp
+                                                                  ? Artboard[]
+                                                                  : P extends PlacementsProp
+                                                                    ? Placement[]
+                                                                    : P extends WrapsProp
+                                                                      ? WrapObject[]
+                                                                      : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -688,6 +699,7 @@ export const prop = {
     type: 'landmarks',
     ...spec,
   }),
+  laid: (spec: Omit<LaidProp, 'type'>): LaidProp => ({ type: 'laid', ...spec }),
   lens: (spec: Omit<LensProp, 'type'>): LensProp => ({ type: 'lens', ...spec }),
   artboards: (spec: Omit<ArtboardsProp, 'type'>): ArtboardsProp => ({
     type: 'artboards',
@@ -924,6 +936,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         value.every((n) => Number.isFinite(n))
         ? value.map((n: number) => Math.round(n * 1e6) / 1e6)
         : spec.default;
+    case 'laid':
+      return normalizeLaid(value);
     case 'lens':
       return normalizeLensProfile(value);
     case 'artboards':

@@ -360,9 +360,9 @@ const CAPABILITIES: {
     names: ['straighten', '"vertical"', '"both"'],
   },
   {
-    what: 'a mockup: a layer’s art on something in the photo, shaded and bent by its folds',
+    what: 'a mockup: a layer’s art on something in the photo, shaded and bent by its folds, found by a place on it, slid and taken off',
     tool: 'reshape',
-    names: ['mockup', 'strength'],
+    names: ['mockup', 'strength', 'at', 'face', 'size', '"screen"', 'off'],
   },
   {
     what: 'liquify',
@@ -1529,6 +1529,8 @@ describe('every engine layer', () => {
         }
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
+        // Where a mockup's art lies: reshape's mockup.
+        if (key === 'laid' && each.id === 'layer:board') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }
@@ -1536,7 +1538,9 @@ describe('every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (['asset', 'landmarks', 'wraps', 'lens'].includes(prop.type)) {
+        if (
+          ['asset', 'landmarks', 'laid', 'wraps', 'lens'].includes(prop.type)
+        ) {
           continue;
         }
         if (prop.told) continue;

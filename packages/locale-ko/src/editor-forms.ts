@@ -38,6 +38,7 @@ export const editorForms: Messages = {
     '부분 하나, 아래 사진에서 다시 구합니다.',
   '{count} parts, worked out from the picture under it.':
     '부분 {count}개, 아래 사진에서 다시 구합니다.',
+  'The Mockup tool moves it.': '목업 도구로 옮깁니다.',
   'Found on this device and kept with the layer.':
     '이 기기에서 찾아 레이어에 함께 저장했습니다.',
   'No face found yet.': '아직 찾은 얼굴이 없습니다.',

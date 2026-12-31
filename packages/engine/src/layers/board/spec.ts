@@ -36,6 +36,12 @@ export const board = defineLayer({
       hint: 'The part of this layer that its transform moves into its box, as a smart object’s own canvas. The whole picture when untouched.',
       default: FULL_RECT,
     }),
+    laid: prop.laid({
+      label: 'On something in the photo',
+      hint: 'The face its art lies on, and where on it. The Mockup tool sets it.',
+      default: null,
+      visible: (props) => !!props.laid,
+    }),
     ...STYLE_PROPS,
   },
 });

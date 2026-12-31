@@ -195,7 +195,7 @@ function changes(
     }
     if (key in MASK_PROPS) return [];
     // A face's points are where it is, not a change.
-    if (prop.type === 'landmarks') return [];
+    if (prop.type === 'landmarks' || prop.type === 'laid') return [];
     // A style says which effects are on; their settings are details.
     if (
       key in STYLE_PROPS &&

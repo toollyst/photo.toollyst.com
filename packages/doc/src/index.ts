@@ -956,7 +956,22 @@ export {
   makeLiveBlend,
 } from './layers/live-blend';
 export { isHeld, type Kept as KeptBack, withinLocks } from './layers/locks';
-export { MOCKUP_STRENGTH, makeMockup } from './layers/mockup';
+export {
+  faceAt,
+  type LayWhere,
+  layFlow,
+  layOn,
+  lightOn,
+  MOCKUP_STRENGTH,
+  type Mockup,
+  type MockupBlend,
+  type MockupChange,
+  makeMockup,
+  mockupOf,
+  setLaid,
+  setMockup,
+  takeOffFace,
+} from './layers/mockup';
 export { placePath } from './layers/place';
 export { replaceContents } from './layers/replace-contents';
 export { SAME_BY, type SameBy, sameAs } from './layers/same';

@@ -134,6 +134,7 @@ export const WHERE: Record<Own, Where> = {
   warp: { tool: 'warp' },
   'envelope-distort': { tool: 'warp' },
   'three-d': { tool: 'three-d' },
+  mockup: { tool: 'mockup' },
   'vector-puppet-warp': { tool: 'pins' },
   'liquify-tools': { tool: 'liquify' },
   'perspective-grid': { tool: 'perspective-grid' },

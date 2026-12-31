@@ -10,8 +10,6 @@ import {
   flipSteps,
   hasBlankBottom,
   isBendable,
-  MOCKUP_STRENGTH,
-  makeMockup,
   type PhotoDocument,
   paintStrokesFlow,
   puppetWarp,
@@ -35,6 +33,7 @@ import { z } from 'zod';
 import { strokeInput } from '../schema';
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
+import { layMockup, mockupInput } from './mockup';
 import { aimedAt } from './retouch';
 import { Ids, PhotoId, photoOf } from './target';
 
@@ -163,20 +162,10 @@ export function distortTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'A perspective warp layer (its id alone): its warped edges within 20° of upright or level made so.',
             ),
-          mockup: z
-            .object({
-              strength: z
-                .number()
-                .min(0)
-                .max(100)
-                .nullish()
-                .describe(
-                  `How far its folds move the art; null: ${MOCKUP_STRENGTH}.`,
-                ),
-            })
+          mockup: mockupInput
             .nullish()
             .describe(
-              'With corners and one layer’s id: a mockup. Its art (as drawn) goes onto those corners, multiplied with what is under it and bent by its folds (a Displace over it); returns layerId of the layer holding it.',
+              'Lays the art of ids on something in the photo, multiplied with it and bent by its folds, seen on that face alone; returns layerId of the layer holding it (again with it: slides, turns or moves it to another face). With `corners`, exactly onto those.',
             ),
         })
         .describe('Items and changes.'),
@@ -198,31 +187,7 @@ export function distortTools(deps: Editing & WindowPorts): Tool[] {
         const { photo } = photoOf(deps, context, photoId);
         const frame = photo.frame;
         if (mockup) {
-          if (ids.length !== 1 || corners?.length !== 8) {
-            throw new Error(
-              'A mockup takes one layer’s id and corners: 8 numbers (4 points).',
-            );
-          }
-          return edit(
-            context,
-            photo.id,
-            (document) => {
-              const made = makeMockup(
-                document,
-                ids[0],
-                corners,
-                frame,
-                mockup.strength ?? MOCKUP_STRENGTH,
-              );
-              if (!made) {
-                throw new Error(
-                  'No mockup: it takes a layer (not locked, not moved already) that draws something, and corners that bulge out on every side.',
-                );
-              }
-              return made;
-            },
-            (_, made) => ({ layerId: made.result }),
-          );
+          return layMockup(deps, context, photo, ids, corners, mockup);
         }
         if (straighten) {
           return edit(context, photo.id, (document) => {

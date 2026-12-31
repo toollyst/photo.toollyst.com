@@ -52,6 +52,7 @@ export const KEPT_TYPES: ReadonlySet<PropSpec['type']> = new Set([
   'path',
   'area',
   'landmarks',
+  'laid',
   'pins',
   'paints',
   'mesh',

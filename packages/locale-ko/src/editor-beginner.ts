@@ -2542,4 +2542,51 @@ export const editorBeginner: Messages = {
   'Raise the sensitivity for fainter ones, or press one.':
     '민감도를 올리면 옅은 것도 찾습니다. 직접 눌러도 됩니다.',
   'Heal other skin with Heal.': '다른 곳의 피부는 복구 도구로 고치세요.',
+  'This layer can’t be laid': '이 레이어는 얹을 수 없습니다',
+  'It is locked, or there is nothing on it.':
+    '잠겨 있거나 레이어에 아무것도 없습니다.',
+  'Nothing to lay it on was found there': '얹을 물건을 찾지 못했습니다',
+  'Press the thing in its middle, or place the corners by hand.':
+    '물건의 가운데를 누르거나 모서리를 직접 놓으세요.',
+  'Lay it on something in the photo': '사진 속 물건에 얹기',
+  Cloth: '천',
+  'Flat {{face}}': '평면',
+  'Round {{face}}': '원통',
+  'What is laid': '얹은 것',
+  'The face': '면',
+  'Printed dark': '어둡게 인쇄',
+  'Printed light': '밝게 인쇄',
+  'Lay it on what is selected': '선택한 부분에 얹기',
+  'Place the corners by hand': '모서리 직접 놓기',
+  'Press the thing to lay it on: a cup, a box, a sign, a screen, a shirt.':
+    '얹을 물건을 누르세요. 컵, 상자, 간판, 화면, 셔츠처럼요.',
+  'What it is laid on': '얹은 물건',
+  'What a hand moves': '손으로 옮길 것',
+  'Drag the points onto the corners of the thing.':
+    '점을 물건의 모서리로 끌어 맞추세요.',
+  'Drag it over the face. Press another thing to lay it there.':
+    '면 위에서 끌어 옮기세요. 다른 물건을 누르면 거기에 얹습니다.',
+  'Follows folds': '주름 따르기',
+  'How it is printed': '인쇄 방식',
+  'Take it off': '떼어 내기',
+  'Press the thing to lay it on. Enter puts a cross there, the arrow keys move it, Enter lays.':
+    '얹을 물건을 누르세요. Enter로 십자를 놓고 방향키로 옮긴 다음 Enter로 얹습니다.',
+  'Top left of the face': '면의 왼쪽 위',
+  'Top right of the face': '면의 오른쪽 위',
+  'Bottom right of the face': '면의 오른쪽 아래',
+  'Bottom left of the face': '면의 왼쪽 아래',
+  'Front of its top edge': '위쪽 가장자리의 앞',
+  'Front of its bottom edge': '아래쪽 가장자리의 앞',
+  'Top left of what is laid': '얹은 것의 왼쪽 위',
+  'Top right of what is laid': '얹은 것의 오른쪽 위',
+  'Bottom right of what is laid': '얹은 것의 오른쪽 아래',
+  'Bottom left of what is laid': '얹은 것의 왼쪽 아래',
+  'The face. Arrow keys move it, [ and ] turn what is laid.':
+    '면입니다. 방향키로 옮기고 [ 와 ]로 얹은 것을 돌립니다.',
+  'What is laid. Arrow keys slide it, with Alt make it larger or smaller, [ and ] turn it.':
+    '얹은 것입니다. 방향키로 옮기고 Alt와 함께 누르면 크기가 바뀌며 [ 와 ]로 돌립니다.',
+  movable: '옮길 수 있음',
+  '{name}. Arrow keys make it larger or smaller.':
+    '{name}. 방향키로 크기를 바꿉니다.',
+  'Turn. Arrow keys turn it.': '돌리기. 방향키로 돌립니다.',
 };

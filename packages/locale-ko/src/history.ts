@@ -386,4 +386,5 @@ export const history: Messages = {
   'Count places': '떨어진 곳 세기',
   'Update from library': '라이브러리 따라가기',
   'Keep in the library': '라이브러리에 두기',
+  'Take off mockup': '목업 떼어 내기',
 };

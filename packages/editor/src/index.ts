@@ -184,6 +184,7 @@ export {
   fillFromAround,
   findAgain,
   findArea,
+  findFlow,
   findRowAgain,
   findSeen,
   finishMask,

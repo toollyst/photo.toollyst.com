@@ -276,7 +276,7 @@ export const FEATURE_STATE = {
 
   libraries: 'screen',
 
-  mockup: 'N-05',
+  mockup: 'screen',
 
   keyframe: 'N-11',
   motion: 'N-11',

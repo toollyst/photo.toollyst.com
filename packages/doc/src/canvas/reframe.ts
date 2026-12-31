@@ -14,6 +14,7 @@ import {
   type Heading,
   isAreaKept,
   isDistorted,
+  type Laid,
   type Line,
   type LiquifyMode,
   type LivePaintMark,
@@ -81,6 +82,7 @@ import {
   turnLinear,
 } from './canvas-turn';
 import { keepFrame } from './crop-frame';
+import { laidMoved } from './laid-moved';
 import { layoutMoved } from './layout-moved';
 
 /**
@@ -477,6 +479,21 @@ export function reframeStep(
       const placement = props[key] as Placement;
       const source = props[prop.source] as Rect;
       if (!movesPicture(placement, source)) continue;
+      if (props.laid) {
+        const next = laidMoved(
+          { laid: props.laid as Laid, source },
+          (x, y) => point(outer, x, y),
+          how.turned,
+          { from: outer.from, to: outer.to, within: pixelMap(how) },
+        );
+        if (next.placement) {
+          for (const [name, value] of Object.entries(next)) {
+            kept.add(name);
+            set(`${layer.id}.${name}`, value);
+          }
+          continue;
+        }
+      }
       const made =
         outer.turned &&
         turnedObject({ placement, source }, outer.turned, {

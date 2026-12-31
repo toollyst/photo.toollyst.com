@@ -1556,7 +1556,7 @@ const EDITS: readonly Feature[] = [
     id: 'mockup',
     name: 'Mockup',
     description:
-      'Puts a layer’s art on something in the photo at four corners, taking its shading and bending with its folds; each part stays a layer to change.',
+      'Lays art on something in the photo (a cup, a box, a sign, a shirt), taking its shading and bending with its folds; it slides over it and stays editable.',
     on: 'layer',
     group: 'layer',
     use: 'stage',

@@ -3205,4 +3205,7 @@ export const engine: Messages = {
   Swedish: '스웨덴어',
   Turkish: '터키어',
   Ukrainian: '우크라이나어',
+  'On something in the photo': '사진 속 물건 위',
+  'The face its art lies on, and where on it. The Mockup tool sets it.':
+    '그림이 얹힌 면과 그 위의 자리입니다. 목업 도구가 정합니다.',
 };

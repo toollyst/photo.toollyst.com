@@ -45,6 +45,7 @@ import { Develop, PhotoHistogram } from '../../../features/develop';
 import { LaidTogether } from '../../../features/laid-together';
 import { EffectsOfMany, EffectsPart } from '../../../features/layer-effects';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
+import { MockupButton } from '../../../features/mockup';
 import { OnlyBelow } from '../../../features/only-below';
 import { AlignPart, PLACE_KEY, PlacePart } from '../../../features/place-part';
 import { WrapPart } from '../../../features/text-layout';
@@ -310,7 +311,14 @@ function TargetValues({ photo }: { photo: Photo }) {
       </div>
     );
   }
-  if (target.kind === 'many') return <CombineMany photo={photo} />;
+  if (target.kind === 'many') {
+    return (
+      <>
+        <CombineMany photo={photo} />
+        <MockupButton photo={photo} />
+      </>
+    );
+  }
   if (target.kind !== 'step') return null;
   return (
     <>
@@ -318,6 +326,7 @@ function TargetValues({ photo }: { photo: Photo }) {
       <StepValues photo={photo} step={target.step} />
       <MaskLine photo={photo} step={target.step} />
       <BendButtons photo={photo} />
+      <MockupButton photo={photo} />
       <WrapPart photo={photo} step={target.step} />
       <OnlyBelow photo={photo} step={target.step} />
     </>

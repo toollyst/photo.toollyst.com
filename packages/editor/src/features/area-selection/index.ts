@@ -66,6 +66,7 @@ export {
   changePicked,
   type Finding,
   findAgain,
+  findFlow,
   findSeen,
   getThing,
   runs,

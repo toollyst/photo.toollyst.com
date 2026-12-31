@@ -2,6 +2,7 @@ import type { Artboard, Size } from '@photo/engine';
 import type { PhotoDocument } from '../document';
 import type { Edit } from '../edit';
 import { turnedBounds, unionOf } from '../layers/transform';
+import { inGroup } from '../read';
 import {
   artboardsOf,
   type CanvasSize,
@@ -39,7 +40,8 @@ export function drawnBounds(
       ({ step }) =>
         !ids ||
         ids.includes(step.id) ||
-        (step.groupId !== undefined && ids.includes(step.groupId)),
+        // What is on it, on a layer in it too.
+        ids.some((id) => inGroup(photo, step, id)),
     )
     .map(({ box }) => turnedBounds(box, frame));
   const union = unionOf(rects);

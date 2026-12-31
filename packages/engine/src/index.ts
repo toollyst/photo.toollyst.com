@@ -1269,6 +1269,28 @@ export {
   contourCurve,
 } from './style/contour';
 export {
+  artCorners,
+  artMesh,
+  type FoundSurface,
+  faceOutline,
+  findSurface,
+  firstLaid,
+  isFace,
+  LAID_SIZE,
+  type Laid,
+  laidPlacement,
+  normalizeLaid,
+  type OnFace,
+  offSurface,
+  onLaid,
+  onSurface,
+  type Surface,
+  type SurfaceXY,
+  surfaceAspect,
+  surfaceNumbers,
+  surfaceOf,
+} from './surface';
+export {
   recolorMarkup,
   type SvgFilter,
 } from './svg/import/filter';
