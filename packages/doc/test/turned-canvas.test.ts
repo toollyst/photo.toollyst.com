@@ -330,6 +330,16 @@ describe.each(WAYS)('$name', ({ canvas, level }) => {
     near([by.byX * unit, by.byY * unit], [to[0] - from[0], to[1] - from[1]]);
   });
 
+  it('pixels put on the photo lie where they did', () => {
+    const lies = { x: 0.6, y: 0.1, width: 0.2, height: 0.1, rotation: 0 };
+    const put = turnedUnder(
+      step('layer:patch', { mask: 'rect', maskArea: RIGHT_TOP, lies }),
+      canvas,
+    );
+    const now = valuesIn(put).lies as typeof lies;
+    stay([[0.7, 0.15]], put, [[now.x + now.width / 2, now.y + now.height / 2]]);
+  });
+
   it('a mask stays what it is while its sides are level, and leans as it was otherwise', () => {
     for (const mask of ['rect', 'ellipse'] as const) {
       const maskArea = { x: 0.6, y: 0.1, width: 0.2, height: 0.3 };

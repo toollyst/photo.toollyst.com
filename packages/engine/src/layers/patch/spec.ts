@@ -4,6 +4,8 @@ import { PLANE_PROPS, SAMPLE_PROP, samplesBelow } from '../retouch';
 
 /** Something is put where it lands, moved or copied. */
 const lands = (values: Record<string, unknown>) => values.mode !== 'patch';
+/** Something is brought from elsewhere in the picture, not from another. */
+const within = (values: Record<string, unknown>) => !values.asset;
 /** Something is taken from where it was. */
 const leaves = (values: Record<string, unknown>) => values.mode === 'move';
 
@@ -15,7 +17,8 @@ const leaves = (values: Record<string, unknown>) => values.mode === 'move';
  * healing brush does. Move: what is in the area goes to the offset, met to
  * its new surroundings, larger or turned as it is set, and where it was is
  * filled as Remove fills, whatever is put where. Extend: the same, the
- * original kept.
+ * original kept. A patch may also be pixels of another picture, made ready
+ * for this place (`asset`, where it lies: `lies`): the open eyes of a face.
  */
 export const patch = defineLayer({
   kind: 'patch',
@@ -54,6 +57,7 @@ export const patch = defineLayer({
       step: 0.1,
       unit: '%',
       slider: true,
+      visible: within,
     }),
     byY: prop.number({
       of: 'short',
@@ -67,6 +71,7 @@ export const patch = defineLayer({
       step: 0.1,
       unit: '%',
       slider: true,
+      visible: within,
     }),
     scaleX: prop.number({
       label: 'Width',
@@ -168,6 +173,18 @@ export const patch = defineLayer({
       max: 99,
       step: 1,
       visible: (values) => leaves(values) && values.fill !== 'model',
+    }),
+    asset: prop.asset({
+      label: 'Pixels put there',
+      default: '',
+      visible: () => false,
+      told: true,
+    }),
+    lies: prop.transform({
+      label: 'Where they lie',
+      default: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+      visible: () => false,
+      told: true,
     }),
     // Where a crop cut off what is moved: all of its area, on a sheet of its
     // own (a `moved` shape: where that lies now), and of which mask that is.

@@ -16,6 +16,7 @@ import {
   type PencilWay,
   setHandPaths,
 } from '../../../features/hand-paths';
+import { usePart } from '../../../features/reshape-tools';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
 import { useBeginner } from '../../../shared/model/beginner';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
@@ -100,6 +101,10 @@ export const WHERE: Record<Own, Where> = {
   'history-brush': { tool: 'history-brush' },
   'heal-blemishes': { tool: 'blemishes' },
   'photo-text': { tool: 'photo-text' },
+  'open-eyes': {
+    tool: 'faces',
+    way: () => usePart.setState({ part: 'eyes' }),
+  },
   'visualize-spots': { tool: 'heal' },
 
   'feather-area': { tool: 'refine-edge' },

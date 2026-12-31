@@ -41,6 +41,7 @@ export {
   cropGroundOf,
   frameSettled,
   layerFrame,
+  layerFrameKey,
   originalSize,
   perspectiveGround,
   photoSize,

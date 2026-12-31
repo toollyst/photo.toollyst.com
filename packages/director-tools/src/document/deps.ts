@@ -14,8 +14,11 @@ import type {
   DevelopPresetEntry,
   DocumentLibrary,
   Edit,
+  EyesOpened,
   FileMetadata,
+  Flow,
   FontFile,
+  FoundFace,
   History,
   InfoChange,
   KeptDevelopPreset,
@@ -43,6 +46,8 @@ import type {
 import type {
   AreaMeasured,
   CullReading,
+  EyeSide,
+  EyesAmiss,
   FontAxes,
   LensProfile,
   Lut,
@@ -318,6 +323,14 @@ export type RecentWorks = {
   }>;
 };
 
+/** A photo of someone with their eyes open: their face in it, and what may show of its eyes elsewhere. */
+export type OpenEyesFound = {
+  photo: string;
+  name: string;
+  points: readonly number[];
+  amiss: EyesAmiss[];
+};
+
 /**
  * Lightroom's library over the photos (open ones and kept works, by the same
  * id): what is said about them, their files' metadata, collections,
@@ -374,6 +387,26 @@ export type Library = {
     ids: string[] | null,
     again: boolean,
   ): Promise<{ scanned: string[]; faces: number; failed: string[] }>;
+  /**
+   * Looks for photos of who a face of an open photo is with their eyes
+   * open, by the models on the device: the open photos and those their face
+   * is known in, the rest of the library with `all`, or `ids` alone. The
+   * best first. `unknown`: the face is too small to tell whose it is.
+   */
+  findOpenEyes(
+    context: ToolContext,
+    photoId: string,
+    face: FoundFace,
+    where: { all?: boolean; ids?: string[] },
+  ): Promise<{ found: OpenEyesFound[]; left: number } | { unknown: true }>;
+  /** Those of one made ready for the face, on the photo as this caller has it. */
+  openEyes(
+    context: ToolContext,
+    on: { photoId: string; document: PhotoDocument },
+    face: FoundFace,
+    from: OpenEyesFound,
+    sides?: EyeSide[],
+  ): Promise<Flow<EyesOpened> | { problem: 'lost' }>;
   /**
    * Reads photos (`ids`, all with null) for culling on the device: their
    * faces' eyes (with `faces`, the face model) and focus. The readings by

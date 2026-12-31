@@ -1,5 +1,6 @@
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
+import type { EyesMade, EyesRequest } from '../eyes-worker/protocol';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
@@ -31,6 +32,7 @@ import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { DrawnOn } from './drawn';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
+import { openEyesOf } from './eyes';
 import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { LineSetter } from './line-set';
@@ -421,6 +423,13 @@ const blemishWorker = () =>
   new Worker(new URL('../blemish-worker/worker.ts', import.meta.url), {
     type: 'module',
     name: 'photo-blemishes',
+  });
+
+/** The eyes worker, one a face: another picture's open eyes made ready for it. */
+const eyesWorker = () =>
+  new Worker(new URL('../eyes-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-eyes',
   });
 
 /** The type worker: a line's letters, what is behind them, and its font. */
@@ -932,6 +941,10 @@ export const renderEngine = {
   /** The marks on the skin of some faces, however faint, worked out in a worker of its own. The faces' pixels are handed over. */
   blemishes: (faces: readonly BlemishFace[]): Promise<FaceBlemish[]> =>
     blemishesOf(blemishWorker, faces),
+
+  /** The open eyes of one picture made ready for a face of another (`EyesRequest`), in a worker of its own. Both pictures' pixels are handed over. */
+  openEyes: (request: EyesRequest): Promise<EyesMade> =>
+    openEyesOf(eyesWorker, request),
 
   /** The view of a photo's dust and specks while it is on (`SpotsView`): `shown` has each as it is there. */
   spotsView: (shown: (view: ImageBitmap) => void) =>

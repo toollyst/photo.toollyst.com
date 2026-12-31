@@ -399,6 +399,9 @@ export const features: Messages = {
     '선택 영역의 내용이 아니라 가장자리를 옮기거나 크기를 바꾸거나 돌리거나 기울입니다.',
   'Invert selection': '선택 반전',
   'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
+  'Open closed eyes': '감은 눈 뜨게 하기',
+  'Someone blinked: their open eyes from another photo of them, picked by the person and met with the skin round them. Only the eyes change.':
+    '눈을 감고 찍힌 사람의 뜬 눈을 그 사람의 다른 사진에서 골라 가져와 둘레의 피부에 맞춥니다. 눈만 바뀝니다.',
   'Heal blemishes': '잡티 고치기',
   'Color samples': '색 표본',
   'Places pinned on the photo whose color is read in numbers while values change, never drawn in it.':

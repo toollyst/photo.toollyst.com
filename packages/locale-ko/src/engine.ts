@@ -721,6 +721,9 @@ export const engine: Messages = {
     '사진의 한 곳에서 다른 곳으로 부드러운 브러시 획으로 픽셀을 복사합니다. 잡티를 가리거나 물체를 하나 더 만들 때 씁니다.',
   'Each stroke copies from the point it was sampled at, keeping the same offset.':
     '획마다 샘플을 찍은 곳에서 같은 간격을 유지하며 복사합니다.',
+  'Open eyes': '뜬 눈',
+  'Pixels put there': '놓은 픽셀',
+  'Where they lie': '놓인 자리',
   'Healing brush': '복구 브러시',
   'Brush over blemishes and spots: texture comes from a source, or from nearby, and takes on the color around the stroke so the fix doesn’t show.':
     '잡티와 얼룩 위를 칠하세요. 질감은 원본 위치나 주변에서 가져오고, 색은 획 둘레에 맞춰 고친 자리가 드러나지 않습니다.',
@@ -1706,6 +1709,7 @@ export const engine: Messages = {
   'Pick the photo to take the channel from.': '채널을 가져올 사진을 고르세요.',
   'Pick the photo to displace by.': '변위에 쓸 사진을 고르세요.',
   'This layer has no pixels.': '이 레이어에는 픽셀이 없습니다.',
+  'What was put here is missing.': '여기에 놓은 것이 없어졌습니다.',
   'This layer’s pixels are missing.': '이 레이어의 픽셀이 없어졌습니다.',
   'These pixels are gone.': '이 픽셀은 이제 없습니다.',
   'Lens blur by depth is not on the GPU yet.':

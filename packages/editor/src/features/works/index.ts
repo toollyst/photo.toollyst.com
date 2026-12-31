@@ -12,6 +12,14 @@ export {
   renameDevelopPreset,
   saveDevelopPreset,
 } from './model/develop-presets';
+export {
+  type EyesFound,
+  type EyesLost,
+  type EyesUnknown,
+  eyesReady,
+  findOpenEyes,
+  openEyesFrom,
+} from './model/eyes';
 export { clearHistories, historiesSize } from './model/histories';
 export { clearHistory } from './model/history';
 export {

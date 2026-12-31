@@ -49,6 +49,7 @@ import {
   NO_HISTORY,
   NO_INFO,
   NO_PEOPLE,
+  openEyesFlow,
   type PeopleIndex,
   type PhotoAction,
   type PhotoDocument,
@@ -117,6 +118,7 @@ import type {
   HistoryEdit,
   ModelItemView,
   ModelsDeps,
+  OpenEyesFound,
   PhotoView,
   PixelPart,
   RecentWork,
@@ -436,6 +438,10 @@ export type MemoryWindow = DocumentDeps &
     bodies: Map<string, number[][]>;
     /** The pupils a flash lit on each photo, in its pixels; none if not set. */
     redEyes: Map<string, LitPupil[]>;
+    /** The photos of whoever is on each photo with their eyes open, the best first. */
+    openEyes_: Map<string, OpenEyesFound[]>;
+    /** How far from each other two pictures are along the eyes' edge. */
+    eyesEdge: number;
     /** The marks on the skin of a photo's faces. */
     blemishes: Map<string, FaceBlemish[]>;
     /** What a line of a photo is taken apart into, whatever it says. */
@@ -608,6 +614,8 @@ export function createMemoryWindow(
     faces: new Map(),
     bodies: new Map(),
     redEyes: new Map(),
+    openEyes_: new Map(),
+    eyesEdge: 5,
     blemishes: new Map(),
     lineSet: null,
     people: new Map(),
@@ -1115,6 +1123,31 @@ export function createMemoryWindow(
       }
       return { scanned, faces, failed: [] };
     },
+    async findOpenEyes(_context, photoId, _face, { all, ids }) {
+      const found = window.openEyes_.get(photoId);
+      if (!found) return { unknown: true };
+      return {
+        found: ids ? found.filter(({ photo }) => ids.includes(photo)) : found,
+        left: all || ids ? 0 : 7,
+      };
+    },
+    openEyes: (context, { photoId, document }, face, from, sides) =>
+      openEyesFlow(
+        document,
+        {
+          face,
+          from: {
+            points: from.points,
+            of: { width: 1000, height: 1000 },
+            pixels: async (box) => ({
+              ...box,
+              data: new Uint8ClampedArray(box.width * box.height * 4),
+            }),
+          },
+          sides,
+        },
+        window.ports(context, photoId),
+      ),
     async readForCulling(_context, ids, faces) {
       const readings: Record<string, CullReading> = {};
       const failed: string[] = [];
@@ -1479,6 +1512,7 @@ export function createMemoryWindow(
           );
         },
         blemishes: async () => window.blemishes.get(photoId) ?? [],
+        openEyes: async ({ own }) => ({ pixels: own, edge: window.eyesEdge }),
         lineSet: async () => window.lineSet,
         // The next place to the right, each a brush further.
         findSource: async ({ stroke, place }) => ({

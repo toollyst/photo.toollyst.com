@@ -1694,6 +1694,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'open-eyes',
+    name: 'Open closed eyes',
+    description:
+      'Someone blinked: their open eyes from another photo of them, picked by the person and met with the skin round them. Only the eyes change.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'stage',
+  },
+  {
     id: 'photo-text',
     name: 'Edit text in photo',
     description:

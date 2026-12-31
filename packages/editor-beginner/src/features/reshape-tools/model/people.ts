@@ -29,6 +29,7 @@ import {
 import {
   findSeen,
   forgetAssets,
+  layerFrame,
   msg,
   type Photo,
   photoPorts,
@@ -36,11 +37,13 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import type { Area, FormValues, Person, Rect } from '@photo/engine';
+import { eyesShut } from '@photo/engine';
 import { create } from 'zustand';
 
 import { photoKey } from '../../../shared/lib/photo-key';
 import { say } from '../../../shared/lib/say';
 import { byHand, layBend, liftStrokes } from '../../../shared/model/strokes';
+import { usePart } from './people-parts';
 
 /*
  * The faces and the bodies found on a photo, whom a hand reshapes, and what
@@ -232,6 +235,15 @@ export function pick(photoId: string, kind: PeopleKind, index: number | null) {
     [photoId]: { ...all[photoId], [kind]: index ?? undefined },
   }));
   tellApart(photoId, kind);
+  // Of a face that blinked, what is wrong with it first.
+  const photo = photoOf(photoId);
+  const someone =
+    kind === 'face' && index !== null
+      ? useSeen.getState()[photoId]?.face?.found[index]
+      : null;
+  if (photo && someone && eyesShut(someone.points, layerFrame(photo)).length) {
+    usePart.setState({ part: 'eyes' });
+  }
 }
 
 export function tellApart(photoId: string, kind: PeopleKind) {

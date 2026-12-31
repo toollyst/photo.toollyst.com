@@ -2479,6 +2479,33 @@ export const editorBeginner: Messages = {
     '글자가 뒤의 그림과 뚜렷이 나뉘지 않습니다.',
   'Fonts like the photo’s': '사진의 글꼴과 닮은 글꼴',
   'More text in the photo': '사진의 다른 글자',
+  'Turned away': '다른 각도',
+  'Other light': '다른 조명',
+  'Few pixels': '픽셀이 적음',
+  'Eyes from “{name}”': '“{name}”의 눈',
+  'Their eyes are closed': '눈을 감았습니다',
+  'Eyes from another photo': '다른 사진의 눈',
+  'Their open eyes are taken from another photo of the same person and met with the skin round them. Only the eyes change.':
+    '같은 사람의 다른 사진에서 뜬 눈을 가져와 둘레의 피부에 맞춥니다. 눈만 바뀝니다.',
+  'A photo from the same place, seen the same way, does best.':
+    '같은 자리에서 같은 쪽을 보고 찍은 사진이 가장 잘 맞습니다.',
+  'Their other photos': '이 사람의 다른 사진',
+  'This face is too small to look for in other photos.':
+    '얼굴이 너무 작아 다른 사진에서 찾을 수 없습니다.',
+  'No other photo of them has their eyes open.':
+    '눈을 뜬 다른 사진이 없습니다.',
+  'Find their photos': '이 사람 사진 찾기',
+  'Look through {count} more photos': '사진 {count}장 더 찾아보기',
+  'Their own eyes': '원래 눈으로',
+  '{done} of {total} photos': '사진 {total}장 중 {done}장',
+  'The edge may show': '가장자리가 보일 수 있습니다',
+  'Hair or glasses cross it in one of the photos. Another photo may do better.':
+    '두 사진 중 하나에서 머리카락이나 안경이 걸쳐 있습니다. 다른 사진이 더 잘 맞을 수 있습니다.',
+  'That photo can’t be read now': '지금은 그 사진을 읽을 수 없습니다',
+  'The eyes couldn’t be put there': '눈을 옮기지 못했습니다',
+  'Pick another photo’s eyes': '다른 사진의 눈 고르기',
+  'blink, closed eyes, open eyes, group photo':
+    '눈 깜빡임, 감은 눈, 눈 뜨기, 단체 사진',
   'There is no earlier selection': '앞서 선택한 것이 없습니다',
   Scopes: '스코프',
   Vectorscope: '벡터스코프',

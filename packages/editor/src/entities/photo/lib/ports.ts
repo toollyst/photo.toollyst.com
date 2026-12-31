@@ -352,6 +352,7 @@ export function photoPorts(
     patch: (at, after) => patchOf(photoId, at, after, document),
     around: (places, after) => aroundOf(photoId, places, after, document),
     blemishes: (faces) => renderEngine.blemishes(faces),
+    openEyes: (request) => renderEngine.openEyes(request),
     lineSet: async (line) =>
       renderEngine.lineSet({ ...line, installed: await uprightFaces() }),
     openedLevels: () => openedLevelsOf(photoId),

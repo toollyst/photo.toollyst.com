@@ -12,6 +12,8 @@ import {
   type AreaJob,
   type BlemishFace,
   type Brush,
+  type EyesMade,
+  type EyesRequest,
   encodeTip,
   type FaceBlemish,
   isOutlineProblem,
@@ -197,6 +199,8 @@ export type PhotoPorts = {
    * worked out off the window's thread. The faces' pixels are handed over.
    */
   blemishes(faces: readonly BlemishFace[]): Promise<FaceBlemish[]>;
+  /** The open eyes of another picture made ready for where they go (`EyesRequest`), off the window's thread. The pixels are handed over. */
+  openEyes(request: EyesRequest): Promise<EyesMade>;
   /**
    * A line of the picture (a `strip` answered) taken apart: its letters, what
    * is behind them, and the fonts it may be set in, worked out off the
@@ -251,6 +255,8 @@ export type FlowProblem =
   | { problem: 'no-face'; count: number }
   /** There is no text in the photo, or none of it stands apart from what is behind it. */
   | { problem: 'no-words' }
+  /** The other picture has no eyes to put there. */
+  | { problem: 'no-eyes' }
   /** No pupil a flash lit there; or all of them are marked. */
   | { problem: 'no-red' }
   | { problem: 'already' }

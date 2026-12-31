@@ -38,10 +38,13 @@ import {
   developPresets,
   duplicatePhoto,
   type Edits,
+  type EyesFound,
   editsOf,
   exportPresets,
+  eyesReady,
   findLensProfiles,
   findLevel,
+  findOpenEyes,
   findPeopleInPhotos,
   findPerspective,
   following,
@@ -248,6 +251,15 @@ async function putOnWorks(
   if (done.changed.length) tellPasted(done, said(done.changed.length));
   return { changed: done.changed, missing: done.failed };
 }
+
+/** The editor's ports for a call: its canvas is the one of the document the caller sees. */
+const portsFor = (context: ToolContext, photoId: string) =>
+  photoPorts(photoId, {
+    signal: context.signal,
+    ...(context.caller.scopes.includes('write')
+      ? {}
+      : { document: proposedDocument(photoId)?.document }),
+  });
 
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
@@ -591,6 +603,35 @@ const documentDeps: DocumentDeps = {
     }
     return done;
   },
+  async findOpenEyes(_context, photoId, face, { all, ids }) {
+    const found: EyesFound[] = [];
+    const seen = await findOpenEyes(photoId, face, {
+      all,
+      ids,
+      onFound: (one) => found.push(one),
+    });
+    for (const { look } of found) look.close();
+    if ('unknown' in seen) return seen;
+    return {
+      found: found
+        .sort((a, b) => a.off - b.off)
+        .map(({ photo, name, points, amiss }) => ({
+          photo,
+          name,
+          points,
+          amiss,
+        })),
+      left: seen.left,
+    };
+  },
+  openEyes: (context, { photoId, document }, face, from, sides) =>
+    eyesReady(photoId, face, from, {
+      sides,
+      on: {
+        document,
+        ports: portsFor(context, photoId),
+      },
+    }),
   // Read with the models on this device; the photos never leave it.
   async readForCulling(context, ids, faces) {
     const done = await readForCulling({ ids: ids ?? undefined, faces });
@@ -689,14 +730,7 @@ const documentDeps: DocumentDeps = {
   // edit that uses what they make is applied as any other.
   // The call's signal stops what can be stopped (a trace): the agent
   // canceled it (`notifications/cancelled`); a hang-up is not a cancel.
-  ports: (context, photoId) =>
-    photoPorts(photoId, {
-      signal: context.signal,
-      // Its canvas is the one of the document the caller sees.
-      ...(context.caller.scopes.includes('write')
-        ? {}
-        : { document: proposedDocument(photoId)?.document }),
-    }),
+  ports: portsFor,
   // Auto Sync is the window's setting: the person is told when it changes.
   autoSync: () => autoSync(),
   setAutoSync(context, sync) {

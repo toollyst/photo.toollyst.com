@@ -90,6 +90,8 @@ export const FEATURE_STATE = {
   'history-brush': 'screen',
   // A button of the tools that mend the photo.
   'heal-blemishes': 'screen',
+  // In the face tool, beside the face it is of.
+  'open-eyes': 'screen',
   'visualize-spots': 'screen',
   // A tool of its own: a line pressed becomes a text to edit.
   'photo-text': 'screen',

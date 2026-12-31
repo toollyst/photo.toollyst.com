@@ -1,6 +1,15 @@
 'use client';
 
-import { cn, msg, type Photo, takeTool, useFinding, useT } from '@photo/editor';
+import {
+  cn,
+  layerFrame,
+  msg,
+  type Photo,
+  takeTool,
+  useFinding,
+  useT,
+} from '@photo/editor';
+import { eyesShut } from '@photo/engine';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +19,7 @@ import {
 } from '@photo/ui/components/dropdown-menu';
 import { Switch } from '@photo/ui/components/switch';
 import { HelpTip, IconButton } from '@photo/ui-fields';
-import { ChevronDownIcon, RotateCcwIcon } from 'lucide-react';
+import { ChevronDownIcon, EyeOffIcon, RotateCcwIcon } from 'lucide-react';
 import { useId, useRef } from 'react';
 
 import { BarChip } from '../../../shared/ui/glass';
@@ -26,6 +35,7 @@ import {
   type Picked,
   pick,
   put,
+  type Someone,
   THING,
   tellApart,
   usePeople,
@@ -42,6 +52,7 @@ import {
   withSide,
 } from '../model/people-parts';
 import { BODIES, FACES, LIQUIFY } from '../model/settings';
+import { OpenEyes } from './open-eyes';
 import { RESHAPING, RowMore, TakeAllBack, usePhotoOf } from './parts';
 
 const TOOL: Readonly<Record<PeopleKind, string>> = {
@@ -78,11 +89,12 @@ function Options({ photo, kind }: { photo: Photo; kind: PeopleKind }) {
   const t = useT();
   const { seen, found, picked } = usePeople(photo, kind);
   const part = usePart((s) => s.part);
+  const side = useSide(picked);
   return (
     <div className="grid grid-cols-1 gap-3" data-people-options={kind}>
       <ToolSwitch photoId={photo.id} tool={TOOL[kind]} {...RESHAPING} />
       <div className="flex min-w-0 items-center gap-1.5">
-        <Who photo={photo} kind={kind} count={found.length} picked={picked} />
+        <Who photo={photo} kind={kind} found={found} picked={picked} />
         <HelpTip label={t('How it works')}>
           {ABOUT[kind].map((each) => (
             <p key={each} className="m-0">
@@ -97,7 +109,17 @@ function Options({ photo, kind }: { photo: Photo; kind: PeopleKind }) {
         <>
           {kind === 'face' ? <Parts /> : null}
           {kind === 'face' && part === 'eyes' ? (
-            <Eyes photo={photo} picked={picked} />
+            <>
+              <Eyes photo={photo} picked={picked} />
+              {picked ? (
+                <OpenEyes
+                  key={picked.index}
+                  photo={photo}
+                  face={picked.someone}
+                  side={side}
+                />
+              ) : null}
+            </>
           ) : null}
           <div className="grid grid-cols-1">
             {keysShown(kind, part).map((key) => (
@@ -126,12 +148,12 @@ function Options({ photo, kind }: { photo: Photo; kind: PeopleKind }) {
 function Who({
   photo,
   kind,
-  count,
+  found,
   picked,
 }: {
   photo: Photo;
   kind: PeopleKind;
-  count: number;
+  found: readonly Someone[];
   picked: Picked | null;
 }) {
   const t = useT();
@@ -139,6 +161,11 @@ function Who({
     ({ now }) => now?.photoId === photo.id && now.thing === THING[kind],
   );
   const { one, which, numbered } = WORDS[kind];
+  const frame = layerFrame(photo);
+  const shut = found.map(
+    ({ points }) => kind === 'face' && eyesShut(points, frame).length > 0,
+  );
+  const count = found.length;
   if (count > 1) {
     return (
       <fieldset
@@ -155,6 +182,9 @@ function Who({
             className="px-2"
           >
             {t(numbered, { number: index + 1 })}
+            {shut[index] ? (
+              <EyeOffIcon aria-label={t('Eyes closed')} className="size-3.5" />
+            ) : null}
           </BarChip>
         ))}
       </fieldset>
@@ -223,12 +253,17 @@ const SIDES: { side: Side; name: string }[] = [
   { side: 'right', name: msg('Right') },
 ];
 
+/** Which eye it is about: set each by itself, it is about one of them. */
+function useSide(picked: Picked | null): Side {
+  const side = usePart((s) => s.side);
+  return picked?.settings.eyesApart === true && side === 'both' ? 'left' : side;
+}
+
 /** Both eyes, or one of them by itself. */
 function Eyes({ photo, picked }: { photo: Photo; picked: Picked | null }) {
   const t = useT();
   const apart = picked?.settings.eyesApart === true;
-  const side = usePart((s) => s.side);
-  const now = apart && side === 'both' ? 'left' : side;
+  const now = useSide(picked);
   return (
     <fieldset
       aria-label={t('Which eye')}
@@ -268,9 +303,8 @@ function Setting({
 }) {
   const t = useT();
   const id = useId();
-  const side = usePart((s) => s.side);
   const apart = picked?.settings.eyesApart === true;
-  const eye = apart && side === 'both' ? 'left' : side;
+  const eye = useSide(picked);
   const key = apart ? keyOf(name, eye) : name;
   const held = useRef(false);
   const { least, most, start, ...line } = lineOf(kind, name);

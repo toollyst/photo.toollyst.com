@@ -955,6 +955,7 @@ export {
   withWidthAt,
   withWidthPoint,
 } from './core/width-edit';
+export type { EyesMade, EyesRequest } from './eyes-worker/protocol';
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,
@@ -1089,6 +1090,21 @@ export {
   mapFace,
   PLAIN_FACE,
 } from './layers/face/map';
+export {
+  boxOfEyes,
+  EYE_SIDES,
+  type EyeSide,
+  type EyesAmiss,
+  type EyesLaid,
+  eyesFit,
+  eyesOpen,
+  eyesShut,
+  type FaceIn,
+  layEyes,
+  type PartOf,
+  sideLight,
+  sourceOfEyes,
+} from './layers/face/open-eyes';
 export {
   CHIN,
   FACE_LANDMARKS,

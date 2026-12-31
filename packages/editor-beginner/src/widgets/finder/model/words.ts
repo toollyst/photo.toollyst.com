@@ -39,6 +39,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'refine-edge': msg('select and mask, feather, hair, soften edge'),
   'transform-area': msg('resize selection, turn selection'),
   erase: msg('remove tool, object removal, spot healing, content-aware'),
+  'open-eyes': msg('blink, closed eyes, open eyes, group photo'),
   heal: msg('healing brush, blemish, spot removal, skin'),
   'photo-text': msg(
     'OCR, read text, match font, copy text, convert to text layers',

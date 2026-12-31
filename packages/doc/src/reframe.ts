@@ -490,8 +490,12 @@ export function reframeStep(
     }
     for (const [key, prop] of Object.entries(schema)) {
       if (kept.has(key)) continue;
-      // A length told of the layer is one no form shows.
-      const told = prop.type === 'number' && prop.told;
+      // A length told of the layer, or where its pixels were told to lie, is one no form shows.
+      const told =
+        prop.told &&
+        (prop.type === 'number' ||
+          (prop.type === 'transform' &&
+            stableStringify(props[key]) !== stableStringify(prop.default)));
       if (!told && prop.visible && !prop.visible(props)) continue;
       const next = reframeValue(prop, props[key], how, props);
       if (stableStringify(next) !== stableStringify(props[key])) {

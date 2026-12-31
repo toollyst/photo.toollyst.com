@@ -18,6 +18,7 @@ export type {
   Editing,
   HistoryEdit,
   Library,
+  OpenEyesFound,
   PhotoAccess,
   PhotoHistory,
   PhotoOpening,

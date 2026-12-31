@@ -337,6 +337,8 @@ export const history: Messages = {
   'Add transition': '전환 추가',
   'Remove track': '트랙 삭제',
   'Change track': '트랙 변경',
+  'Open closed eyes': '감은 눈 뜨게 하기',
+  'Own eyes again': '원래 눈으로',
   'Heal blemishes': '잡티 고치기',
   'Photo text to a layer': '사진 글자를 텍스트로',
   'Photo text to layers': '사진 글자를 모두 텍스트로',

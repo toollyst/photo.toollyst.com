@@ -47,6 +47,7 @@ function PatchPart({ photo, step }: { photo: Photo; step: Step }) {
 
 export const patchPart: OwnPart = {
   id: 'patch',
-  when: (step) => step.toolId === 'layer:patch',
+  // Another photo's eyes are gone back to with the face tool.
+  when: (step) => step.toolId === 'layer:patch' && !step.values.asset,
   Part: PatchPart,
 };

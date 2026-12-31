@@ -127,6 +127,7 @@ import {
   normalizeWebGallerySettings,
   type OffsetSettings,
   type OnPathOptions,
+  orderFaces,
   overrideInstance,
   type PatchMode,
   type PathDrag,
@@ -412,12 +413,15 @@ import { transformAgain } from '../../../features/transform-again';
 import {
   applyMetadataPreset,
   cullLibraryPhotos,
+  type EyesFound,
   editCaptureTime,
+  findOpenEyes,
   findPeopleInPhotos,
   forgetPerson,
   linkOf,
   mergePeoplePersons,
   nameFacesAs,
+  openEyesFrom,
   removeDevelopPreset,
   removeLibraryKeyword,
   removeMetadataPreset,
@@ -944,6 +948,8 @@ export type FeatureInputs = {
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
   /** The pimples and sores of every face healed, at a sensitivity 0–100 (65); `own`: moles and freckles too. */
   'heal-blemishes': { sensitivity?: number; own?: boolean } | undefined;
+  /** The open eyes of a face (1 the leftmost) from another photo of the same person, a library photo's id. */
+  'open-eyes': { face: number; from: string };
   /** The lines of text in the photo (from the top, 0 the first; all unless said) as texts to edit. */
   'photo-text':
     | { lines?: readonly number[]; fill?: 'model' | 'texture' }
@@ -1834,6 +1840,21 @@ const RUNNERS: Runners = {
         others,
       ),
     );
+  },
+  'open-eyes': async ({ photo }, { face, from }) => {
+    const found = orderFaces(await photoPorts(photo.id).faces())[face - 1];
+    if (!found) throw new FeatureNeeds(msg('No face was found'));
+    const eyes: EyesFound[] = [];
+    await findOpenEyes(photo.id, found, {
+      ids: [from],
+      onFound: (one) => eyes.push(one),
+    });
+    for (const { look } of eyes) look.close();
+    if (!eyes.length) {
+      throw new FeatureNeeds(msg('No other photo of them has their eyes open'));
+    }
+    const made = await openEyesFrom(photo.id, found, eyes[0]);
+    return made.done ? made.result.stepId : undefined;
   },
   'photo-text': async ({ photo }, input) => {
     const none = () => new FeatureNeeds(msg('There is no text in the photo'));

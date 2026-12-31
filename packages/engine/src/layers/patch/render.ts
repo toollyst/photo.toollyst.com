@@ -1,8 +1,11 @@
 // Worker only.
+import { placementBox } from '../../core/geometry';
+import { isDistorted, placeContext } from '../../core/placement';
 import type { Within } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import { type MaskValues, maskWithin } from '../../render/mask';
 import { reachesPast, readPast } from '../../render/past-edges';
+import { drawPlaced } from '../../render/placed';
 import { canvasOf, landedIn, samplePicture } from '../../render/retouch';
 import { pictureKey, strokeKeys } from '../../render/stroke-cache';
 import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
@@ -174,6 +177,29 @@ function alongPlane(
       };
 }
 
+/** The pixels of another picture brought to `box`, where they lie on this one; clear past them. */
+async function brought(
+  props: Props,
+  box: PixelBox,
+  input: ImageBitmap,
+  context: RenderContext,
+): Promise<Pixels> {
+  const pixels = await context.asset(props.asset);
+  if (!pixels) throw new Error('What was put here is missing.');
+  if (isDistorted(props.lies)) {
+    return read([[drawPlaced(pixels, props.lies, input), 0, 0]], box);
+  }
+  const [canvas, ctx] = createCanvas(box.width, box.height);
+  const { width, height } = placementBox(props.lies, input);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(-box.x, -box.y);
+  placeContext(ctx, props.lies, input);
+  ctx.drawImage(pixels, -width / 2, -height / 2, width, height);
+  const { data } = ctx.getImageData(0, 0, box.width, box.height);
+  canvas.width = 0;
+  return { width: box.width, height: box.height, data };
+}
+
 const fringeOf = (props: Props) =>
   Number((props as unknown as Record<string, unknown>).maskDecontaminate) || 0;
 
@@ -309,11 +335,13 @@ export const renderPatch: LayerRenderer<typeof patch.props> = async (
         )
       : read([[picture, 0, 0]], from);
   const lifted = turning && withSmoothed(area.box, turning);
-  const source = lifted
-    ? landedIn(await seen(lifted), lifted, box, turning)
-    : mover
-      ? alongPlane(picture, box, mover, width, height)
-      : await seen({ ...box, x: box.x + take.dx, y: box.y + take.dy });
+  const source = props.asset
+    ? await brought(props, box, input, context)
+    : lifted
+      ? landedIn(await seen(lifted), lifted, box, turning)
+      : mover
+        ? alongPlane(picture, box, mover, width, height)
+        : await seen({ ...box, x: box.x + take.dx, y: box.y + take.dy });
   // Its soft rim has some of what was behind it: the color inside instead.
   const fringe = props.mode === 'patch' ? 0 : fringeOf(props);
   if (fringe > 0) {

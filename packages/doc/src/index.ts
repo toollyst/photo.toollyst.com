@@ -1314,6 +1314,13 @@ export {
   setOnlyBelow,
 } from './only-below';
 export {
+  type EyesFrom,
+  type EyesOpened,
+  type OpenEyesPorts,
+  openEyesFlow,
+  openedEyesStep,
+} from './open-eyes';
+export {
   DENOISE_TOOL,
   GRADING_TOOL,
   GRAIN_TOOL,

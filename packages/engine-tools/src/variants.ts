@@ -119,6 +119,8 @@ export function stepName(step: {
   if (step.name) return step.name;
   const kind = layerKindOf(step.toolId);
   if (!kind) return undefined;
+  // Its pixels are another photo's: a person's open eyes.
+  if (kind === 'patch' && step.values.asset) return 'Open eyes';
   const variants = named.get(kind);
   const name = variants?.names.get(
     String(step.values[variants.prop] ?? variants.start),

@@ -28,6 +28,8 @@ export type Thing =
   | 'bodies'
   /** The eyes a flash lit, by the faces they are in. */
   | 'eyes'
+  /** The person who blinked, in their other photos. */
+  | 'open-eyes'
   /** The marks on the skin of faces. */
   | 'blemishes'
   /** The text in the photo. */
@@ -149,6 +151,14 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to find red eyes'),
     none: msg('No face was found'),
   },
+  'open-eyes': {
+    finding: msg('Finding their open eyes…'),
+    model: msg(
+      'Models find the same person in your other photos. They download once, {size}. Your photos stay on this device.',
+    ),
+    ready: msg('Ready to find their open eyes'),
+    none: msg('No other photo of them has their eyes open'),
+  },
   blemishes: {
     finding: msg('Finding blemishes…'),
     model: msg(
@@ -183,6 +193,7 @@ const KIND: Record<
     | 'faces'
     | 'bodies'
     | 'eyes'
+    | 'open-eyes'
     | 'blemishes'
     | 'words'
   >,
@@ -214,6 +225,7 @@ const ITEMS = {
   // The people's model reads their faces too, to tell them apart.
   bodies: ['bodies', 'people', 'faces'],
   eyes: ['faces'],
+  'open-eyes': ['faces', 'identity'],
   blemishes: ['faces'],
   words: ['words'],
 } as Partial<Record<Thing, readonly string[]>>;

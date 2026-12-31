@@ -26,6 +26,7 @@ import { libraryTools } from './library';
 import { lutTools } from './luts';
 import { measureTools } from './measure';
 import { mergeTools } from './merge';
+import { openEyesTools } from './open-eyes';
 import { peopleTools } from './people';
 import { photoTextTools } from './photo-text';
 import { photoTools } from './photos';
@@ -74,6 +75,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...faceTools(deps),
         ...redEyeTools(deps),
         ...blemishTools(deps),
+        ...openEyesTools(deps),
         ...photoTextTools(deps),
         ...bodyTools(deps),
         ...skyTools(deps),

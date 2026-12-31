@@ -405,6 +405,11 @@ const CAPABILITIES: {
     tool: 'heal_blemishes',
     names: ['sensitivity', 'own'],
   },
+  {
+    what: 'open closed eyes from another photo of the person',
+    tool: 'open_eyes',
+    names: ['face', 'from', '"left"', '"right"', 'all'],
+  },
   { what: 'read the text in a photo', tool: 'read_text', names: [] },
   {
     what: 'write the text in a photo anew, as text layers',
@@ -1507,8 +1512,9 @@ describe('every engine layer', () => {
         // A mask switched off as a whole, or let go of its layer: the selection tool's mask.
         if (key === 'maskOff' || key === 'maskStays') continue;
         // All of what is moved, where a crop cut some off: the crop's own.
+        // Another photo's pixels, and where they lie: open_eyes puts them.
         if (each.id === 'layer:patch') {
-          expect(key).toMatch(/^whole(Of)?$/);
+          expect(key).toMatch(/^(whole(Of)?|asset|lies)$/);
           continue;
         }
         // How finely what moves a picture is drawn: that of when it was made.

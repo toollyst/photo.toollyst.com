@@ -357,6 +357,11 @@ export const editorShell: Messages = {
   'Finding blemishes…': '잡티를 찾는 중…',
   'A model finds the faces the blemishes are on. It downloads once, {size}. The photo stays on this device.':
     '모델이 잡티가 있는 얼굴을 찾습니다. {size}를 한 번 내려받습니다. 사진은 이 기기에 남습니다.',
+  'Finding their open eyes…': '눈을 뜬 사진을 찾는 중…',
+  'Models find the same person in your other photos. They download once, {size}. Your photos stay on this device.':
+    '모델이 다른 사진에서 같은 사람을 찾습니다. 한 번만 받습니다({size}). 사진은 이 기기를 떠나지 않습니다.',
+  'Ready to find their open eyes': '눈을 뜬 사진을 찾을 준비가 됐습니다',
+  'No other photo of them has their eyes open': '눈을 뜬 다른 사진이 없습니다',
   'Ready to find blemishes': '잡티를 찾을 준비가 됐습니다',
   'Reading the text…': '글자를 읽는 중…',
   'A model reads the text: Korean, English and numbers. It downloads once, {size}. The photo stays on this device.':
