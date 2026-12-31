@@ -5,6 +5,7 @@ import {
   MASK_PROPS,
   photoRefs,
   photoSideOf,
+  readsUnder,
   type StepAnswer,
   type StepJob,
   sameData,
@@ -58,12 +59,10 @@ const boardsOf = ({ board, boardFrom, nested = [] }: StepJob) =>
 const isBoardStep = ({ layers }: StepJob) => layers[0]?.kind === 'board';
 
 /** Whether a layer reads what is under the board it is on. */
-function seesThrough({ kind, props }: LayerData): boolean {
-  if (kind === 'board')
-    return !!props.styleKnockout && props.styleKnockout !== 'none';
-  const through = getLayerSpec(kind)?.seesThrough;
-  return typeof through === 'function' ? through(props) : !!through;
-}
+const seesThrough = (layer: LayerData): boolean =>
+  layer.kind === 'board'
+    ? !!layer.props.styleKnockout && layer.props.styleKnockout !== 'none'
+    : readsUnder(layer);
 
 /** Whether a job may: a layer it draws or clips by reads the photo where that one lies. */
 const readsBelow = ({ layers, clips }: StepJob) =>

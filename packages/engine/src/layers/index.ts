@@ -278,6 +278,15 @@ export const kindsWith = <F extends LayerFlag>(flag: F): KindWith<F>[] =>
 export const layerIs = (kind: string, flag: LayerFlag) =>
   getLayerSpec(kind)?.[flag] === true;
 
+/** Whether a layer, with its values, draws from what is under the board it is on (`LayerSpec.seesThrough`). */
+export function readsUnder({
+  kind,
+  props,
+}: Pick<LayerData, 'kind' | 'props'>): boolean {
+  const through = getLayerSpec(kind)?.seesThrough;
+  return typeof through === 'function' ? through(props) : !!through;
+}
+
 /**
  * The size a layer makes of an `input`-sized picture at full size, from
  * its values alone, before anything is drawn: the input's for every layer

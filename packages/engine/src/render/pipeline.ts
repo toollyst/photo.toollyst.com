@@ -3,7 +3,7 @@ import { notOnCanvas } from '../core/color/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/place/placement';
 import type { Placement, Rect, Size } from '../core/types';
-import { getLayerSpec, type LayerKind, layerIs } from '../layers';
+import { getLayerSpec, type LayerKind, layerIs, readsUnder } from '../layers';
 import type { BrushArt } from '../layers/brushes';
 import type {
   Coloring,
@@ -762,6 +762,14 @@ export function boardStart(jobs: StepJob[], index: number): number {
   return start;
 }
 
+/** What a board drawn alone lies on in the photo (`drawOnClear`), when something on it draws from that; null otherwise. */
+const thereFor = ({ seen }: Work, { bitmap }: Node, jobs: StepJob[]) =>
+  seen?.width === bitmap.width &&
+  seen.height === bitmap.height &&
+  jobs.some(({ layers }) => layers.some(readsUnder))
+    ? seen
+    : null;
+
 /** `top` drawn over `bottom`, as new pixels; both stay open. */
 function stacked(bottom: ImageBitmap, top: ImageBitmap): ImageBitmap {
   const [canvas, context] = createCanvas(bottom.width, bottom.height);
@@ -827,8 +835,10 @@ export async function computeBoard(
   samePixels(buffer.bitmap, below ? pictureKey(base.bitmap) : 'clear');
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's
-  // buffer to what is under it.
-  const seen = below || !around ? null : stacked(around, base.bitmap);
+  // buffer to what is under it. Drawn alone, one that draws from what is
+  // under it still sees what is there.
+  const beneath = around ?? (depth === 0 ? thereFor(work, base, jobs) : null);
+  const seen = below || !beneath ? null : stacked(beneath, base.bitmap);
   const under = below ? around : (seen ?? base.bitmap);
   // What a layer drawn alone sees (`drawOnClear`) stands for the clear
   // picture under it, so it is the board's own masks' alone: those on it

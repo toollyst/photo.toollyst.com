@@ -800,6 +800,7 @@ export {
   layerIs,
   layerSize,
   layerSpecs,
+  readsUnder,
 } from './layers';
 export { type AdjustSliders, adjustNumbers } from './layers/adjust/sliders';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
