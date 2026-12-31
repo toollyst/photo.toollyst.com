@@ -240,7 +240,10 @@ export async function openPhotos(
   await expect(async () => {
     [chooser] = await Promise.all([
       page.waitForEvent('filechooser', { timeout: 2_000 }),
-      page.getByRole('button', { name: /^Open a photo/ }).click(),
+      // Given up with the wait: one that can't be made says why.
+      page
+        .getByRole('button', { name: /^Open a photo/ })
+        .click({ timeout: 1_900 }),
     ]);
   }).toPass({ timeout: 20_000 });
   if (!chooser) throw new Error('The file picker never opened.');
