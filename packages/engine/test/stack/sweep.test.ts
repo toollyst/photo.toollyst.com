@@ -37,35 +37,42 @@ const patches = (() => {
   });
 })();
 const CELL = 0.08;
-const cells = new Map<string, number[]>();
-const cellOf = (v: number[]) => v.map((c) => Math.floor(c / CELL));
-patches.forEach(({ at }, k) => {
-  const key = cellOf(at).join();
-  cells.set(key, [...(cells.get(key) ?? []), k]);
+/** A cell's number, each of its places from −14 to 13. */
+const keyOf = (i: number, j: number, k: number) =>
+  ((i + 14) * 28 + j + 14) * 28 + k + 14;
+const cells = new Map<number, number[]>();
+patches.forEach(({ at }, p) => {
+  // A patch reaches no farther than the next cell; the last ones lie on top.
+  const [x, y, z] = at.map((c) => Math.floor(c / CELL));
+  for (let n = 0; n < 27; n++) {
+    const key = keyOf(
+      x + (n % 3) - 1,
+      y + (Math.floor(n / 3) % 3) - 1,
+      z + Math.floor(n / 9) - 1,
+    );
+    const there = cells.get(key);
+    if (there) there.unshift(p);
+    else cells.set(key, [p]);
+  }
 });
+const GROUND = [120, 130, 140];
 
 function sceneAt(x: number, y: number, z: number, out: number[]) {
   const long = Math.hypot(x, y, z);
-  const v = [x / long, y / long, z / long];
-  const [cx, cy, cz] = cellOf(v);
-  let top = -1;
-  for (let i = -1; i <= 1; i++) {
-    for (let j = -1; j <= 1; j++) {
-      for (let k = -1; k <= 1; k++) {
-        for (const p of cells.get(`${cx + i},${cy + j},${cz + k}`) ?? []) {
-          if (p <= top) continue;
-          const { at, size } = patches[p];
-          const d = Math.max(
-            Math.abs(at[0] - v[0]),
-            Math.abs(at[1] - v[1]),
-            Math.abs(at[2] - v[2]),
-          );
-          if (d < size) top = p;
-        }
-      }
-    }
-  }
-  const color = top < 0 ? [120, 130, 140] : patches[top].color;
+  const [u, v, w] = [x / long, y / long, z / long];
+  const top = cells
+    .get(
+      keyOf(Math.floor(u / CELL), Math.floor(v / CELL), Math.floor(w / CELL)),
+    )
+    ?.find((p) => {
+      const { at, size } = patches[p];
+      return (
+        Math.abs(at[0] - u) < size &&
+        Math.abs(at[1] - v) < size &&
+        Math.abs(at[2] - w) < size
+      );
+    });
+  const color = top === undefined ? GROUND : patches[top].color;
   for (let c = 0; c < 3; c++) out[c] = color[c];
 }
 
@@ -105,10 +112,9 @@ function shotOf(
         );
         for (let c = 0; c < 3; c++) sum[c] += color[c] / 4;
       }
-      data.set(
-        [sum[0] * gain, sum[1] * gain, sum[2] * gain, 255],
-        (y * width + x) * 4,
-      );
+      const o = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) data[o + c] = sum[c] * gain;
+      data[o + 3] = 255;
     }
   }
   return { data, width, height } satisfies Pixels;

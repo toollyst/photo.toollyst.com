@@ -114,8 +114,19 @@ function noise(
   };
 }
 
+/** A scene drawn once for all the tests that read it: none writes on it. */
+function kept<A extends (string | number)[]>(draw: (...of: A) => Scene) {
+  const drawn = new Map<string, Scene>();
+  return (...of: A): Scene => {
+    const key = of.join();
+    const scene = drawn.get(key) ?? draw(...of);
+    drawn.set(key, scene);
+    return scene;
+  };
+}
+
 /** The hair, brown, on a ground. */
-export function hair(ground: Ground): Scene {
+export const hair = kept((ground: Ground): Scene => {
   const { width, height } = HAIR;
   const truth = hairAlpha();
   const next = numbers(11 + GROUNDS.indexOf(ground));
@@ -156,7 +167,7 @@ export function hair(ground: Ground): Scene {
     }
   }
   return { width, height, truth, pixels };
-}
+});
 
 /** Bell-shaped noise whose neighbors are alike, as a camera's is once it is a picture: a spread of 1, one a pixel. */
 export function filmGrain(next: () => number, width: number, height: number) {
@@ -170,11 +181,11 @@ export function filmGrain(next: () => number, width: number, height: number) {
   let from = Float32Array.from({ length: width * height }, () => bell(next));
   for (const step of [1, width]) {
     const to = new Float32Array(from.length);
+    const last = to.length - 1;
     for (let p = 0; p < to.length; p++) {
       let value = 0;
-      for (let k = -3; k <= 3; k++) {
-        const at = Math.min(to.length - 1, Math.max(0, p + k * step));
-        value += weights[k + 3] * from[at];
+      for (let k = -3, at = p - 3 * step; k <= 3; k++, at += step) {
+        value += weights[k + 3] * from[at < 0 ? 0 : at > last ? last : at];
       }
       to[p] = value / sum;
     }
@@ -189,7 +200,7 @@ export function filmGrain(next: () => number, width: number, height: number) {
  * in the dark: `apart` (0–255) between their colors, `grain` the spread of
  * the noise of each color.
  */
-export function faint(apart: number, grain: number): Scene {
+export const faint = kept((apart: number, grain: number): Scene => {
   const [width, height] = [1200, 900];
   const truth = new Float32Array(width * height);
   const pixels = new Uint8ClampedArray(width * height * 4).fill(255);
@@ -211,7 +222,7 @@ export function faint(apart: number, grain: number): Scene {
     }
   }
   return { width, height, truth, pixels };
-}
+});
 
 /** What a model that sees 256 cells along the longer side answers: cells all in or all out, smoothly scaled. */
 export function inCells(

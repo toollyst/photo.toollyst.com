@@ -119,29 +119,43 @@ export const filledAt = (path: PathData, at: XY, rule: Rule = 'nonzero') =>
 
 type Span = [number, number];
 
-/** Where a row at `y` is filled by the polygons, as sorted spans. */
-function rowSpans(rings: XY[][], y: number, rule: Rule): Span[] {
-  const hits: { x: number; dir: number }[] = [];
+/**
+ * Where a row at `y` is filled by the polygons, as sorted spans. Asked from
+ * the top down, so that a row looks at the edges that cross it alone.
+ */
+function rowsOf(rings: XY[][], rule: Rule): (y: number) => Span[] {
+  const edges: { a: XY; b: XY; top: number; bottom: number }[] = [];
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[j];
-      const b = ring[i];
-      if (a.y <= y === b.y <= y) continue;
-      const x = a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y);
-      hits.push({ x, dir: b.y > a.y ? 1 : -1 });
+      const [a, b] = [ring[j], ring[i]];
+      const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+      if (top < bottom) edges.push({ a, b, top, bottom });
     }
   }
-  hits.sort((p, q) => p.x - q.x);
-  const spans: Span[] = [];
-  let winding = 0;
-  for (let i = 0; i < hits.length; i++) {
-    const was = fills(winding, rule);
-    winding += hits[i].dir;
-    const now = fills(winding, rule);
-    if (!was && now) spans.push([hits[i].x, hits[i].x]);
-    if (was && !now) spans[spans.length - 1][1] = hits[i].x;
-  }
-  return spans;
+  edges.sort((p, q) => p.top - q.top);
+  let next = 0;
+  let crossed: typeof edges = [];
+  return (y) => {
+    while (next < edges.length && edges[next].top <= y) {
+      crossed.push(edges[next++]);
+    }
+    crossed = crossed.filter(({ bottom }) => bottom > y);
+    const hits = crossed.map(({ a, b }) => ({
+      x: a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y),
+      dir: b.y > a.y ? 1 : -1,
+    }));
+    hits.sort((p, q) => p.x - q.x);
+    const spans: Span[] = [];
+    let winding = 0;
+    for (const { x, dir } of hits) {
+      const was = fills(winding, rule);
+      winding += dir;
+      const now = fills(winding, rule);
+      if (!was && now) spans.push([x, x]);
+      if (was && !now) spans[spans.length - 1][1] = x;
+    }
+    return spans;
+  };
 }
 
 const spanLength = (spans: Span[]) =>
@@ -169,9 +183,10 @@ export function filledArea(path: PathData, rule: Rule, rows = 4000): number {
   const { top, bottom } = heightOf(rings);
   if (!(bottom > top)) return 0;
   const h = (bottom - top) / rows;
+  const spansAt = rowsOf(rings, rule);
   let sum = 0;
   for (let r = 0; r < rows; r++) {
-    sum += spanLength(rowSpans(rings, top + (r + 0.5) * h, rule));
+    sum += spanLength(spansAt(top + (r + 0.5) * h));
   }
   return sum * h;
 }
@@ -267,6 +282,7 @@ export function distanceArea(
       (_, i) => [points[i], points[(i + 1) % points.length]] as [XY, XY],
     );
   });
+  const insideAt = rowsOf(fill, rule);
   let sum = 0;
   for (let r = 0; r < rows; r++) {
     const y = from + (r + 0.5) * h;
@@ -276,7 +292,7 @@ export function distanceArea(
         return span ? [span] : [];
       }),
     );
-    const inside = fill.length ? rowSpans(fill, y, rule) : [];
+    const inside = fill.length ? insideAt(y) : [];
     const row =
       mode === 'band'
         ? near
