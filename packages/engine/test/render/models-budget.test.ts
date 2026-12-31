@@ -95,6 +95,7 @@ afterEach(() => {
   setMemoryBudget(1024 * 1024 * 1024);
 });
 
+// @vitest-isolate: the memory budget and what it holds are the worker's one.
 describe('models in the memory budget', () => {
   it('keeps the cache and the models within it as models open one after another', async () => {
     const budget = 500 * MB;

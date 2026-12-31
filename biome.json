@@ -1266,6 +1266,12 @@
           }
         }
       }
+    },
+    {
+      "includes": ["**/vitest.config.ts"],
+      "linter": {
+        "rules": { "style": { "noRestrictedImports": "off" } }
+      }
     }
   ],
   "plugins": [

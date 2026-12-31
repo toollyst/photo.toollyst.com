@@ -1,5 +1,3 @@
-import { defineConfig } from 'vitest/config';
+import { unitTests } from '@photo/config/vitest';
 
-export default defineConfig({
-  test: { include: ['test/**/*.test.ts'] },
-});
+export default unitTests();

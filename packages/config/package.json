@@ -1,8 +1,14 @@
 {
   "name": "@photo/config",
   "private": true,
-  "description": "Shared tsconfig. Biome has one config, at the root.",
+  "type": "module",
+  "description": "Shared tsconfig and unit test config. Biome has one config, at the root.",
   "exports": {
-    "./tsconfig.base.json": "./tsconfig.base.json"
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./vitest": "./vitest.mjs",
+    "./vitest-setup": "./vitest-setup.mjs"
+  },
+  "scripts": {
+    "test": "vitest run"
   }
 }
