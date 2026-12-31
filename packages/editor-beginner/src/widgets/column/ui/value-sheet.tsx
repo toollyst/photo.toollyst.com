@@ -11,6 +11,7 @@ import {
 import { Button } from '@photo/ui/components/button';
 import {
   type PointerEvent as ReactPointerEvent,
+  useDeferredValue,
   useLayoutEffect,
   useRef,
   useState,
@@ -81,11 +82,22 @@ function usePull(onGone: () => void) {
   return { by, onPointerDown };
 }
 
-/** Whether a phone's sheet is up. */
+/** Asked as the sheet is: nothing here is drawn on the server. */
+const isCalm = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Whether a phone's sheet is up. On its way up all that is in it is made a
+ * piece at a time, the window free between: it would be held up for as long
+ * as that takes. With less motion asked for it is there in one, and it goes
+ * at once.
+ */
 export function useSheetShown(photoId: string): boolean {
   const held = useHeldTool(photoId);
   const state = useColumn();
-  return sheetShown(state, held);
+  const isUp = sheetShown(state, held);
+  const isMade = useDeferredValue(isUp);
+  return isUp && (isMade || isCalm());
 }
 
 /**
