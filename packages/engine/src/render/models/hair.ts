@@ -3,9 +3,11 @@ import type { Size } from '../../core/types';
 import type { RenderContext } from '../../layers/define';
 import { VITMATTE_SMALL } from '../../models/catalog';
 import { coverOf } from '../../selection/edging/capsules';
+import { noiseTable, type PhotoNoise } from '../../selection/edging/noise';
 import { strokeSwath } from '../../selection/edging/strokes';
 import { type HairAsk, hairFound } from '../../selection/hair/hair';
 import { IN, OUT } from '../../selection/hair/trimap';
+import { taken } from '../breath';
 import { type Asker, answered, digestOf } from './answering';
 import { rememberedOf } from './model-answers';
 import { hex, pixelsHash, planesKept } from './model-pictures';
@@ -118,6 +120,8 @@ export type HairPicture = {
   input: ImageBitmap;
   /** Reads it made `size` large, straight RGBA, a box at a time. */
   read: Parameters<typeof hairFound>[3]['picture'];
+  /** How much of it is only noise. */
+  noise: () => Promise<PhotoNoise>;
 };
 
 /**
@@ -129,7 +133,7 @@ export async function hairIn(
   mask: Uint8Array | Uint8ClampedArray,
   size: Size,
   { reach, strokes }: Pick<AreaHair, 'reach' | 'strokes'>,
-  { input, read }: HairPicture,
+  { input, read, noise }: HairPicture,
   status: RenderContext['status'],
   asker?: Asker,
   at?: (done: number) => void,
@@ -146,7 +150,13 @@ export async function hairIn(
       mask,
       size,
       (reach * short) / 100,
-      { picture: read, ask, at },
+      {
+        picture: read,
+        ask,
+        at,
+        noise: async () => noiseTable(await noise()),
+        take: (steps) => taken(steps),
+      },
       finds.length
         ? (first) => coveredBy(finds, 'find', first) as Uint8Array
         : null,

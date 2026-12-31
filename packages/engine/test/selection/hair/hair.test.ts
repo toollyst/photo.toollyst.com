@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Size } from '../../../src/core/types';
 import type { PixelBox } from '../../../src/retouch/pixels';
 import {
+  cellOf,
   type HairAsk,
   hairFound,
-  looksAt,
   madeSize,
 } from '../../../src/selection/hair/hair';
 import {
@@ -127,16 +127,11 @@ describe('the squares a picture is looked at in', () => {
 });
 
 describe('hair found', () => {
-  it('is looked for in the whole picture small, then larger and larger', () => {
-    expect(looksAt({ width: 500, height: 300 })).toEqual([
-      { width: 500, height: 300 },
-    ]);
-    expect(looksAt({ width: 6000, height: 4500 }).map((s) => s.width)).toEqual([
-      640, 1960, 6000,
-    ]);
-    expect(looksAt({ width: 2000, height: 1000 }).map((s) => s.width)).toEqual([
-      640, 2000,
-    ]);
+  it('is looked at closer in the picture itself, or in cells of a large one', () => {
+    expect(cellOf({ width: 500, height: 300 })).toBe(1);
+    expect(cellOf({ width: 2600, height: 1000 })).toBe(1);
+    expect(cellOf({ width: 2800, height: 1000 })).toBe(2);
+    expect(cellOf({ width: 4000, height: 6000 })).toBe(3);
   });
 
   it('a mask made smaller is the mean of what each cell covers', () => {
@@ -194,6 +189,53 @@ describe('hair found', () => {
     expect(rest.length).toBeLessThanOrEqual(4);
     expect(said).toEqual([...said].sort((a, b) => a - b));
     expect(said.at(-1)).toBeLessThan(1);
+  });
+
+  it('on the pixels of a large picture by their colors, though it is looked at in cells', async () => {
+    // Strands two pixels wide, thinner than a cell of three, leaving a dark head.
+    const large = { width: 4600, height: 600 };
+    const strand = (x: number, y: number) =>
+      x < 2300 || (x < 2420 && y % 40 < 2) ? 255 : 0;
+    const strands = ({ width, height }: Size) => {
+      const [sx, sy] = [large.width / width, large.height / height];
+      return (box: PixelBox) => {
+        const out = new Uint8Array(box.width * box.height * 4).fill(255);
+        for (let j = 0, i = 0; j < box.height; j++) {
+          for (let k = 0; k < box.width; k++, i += 4) {
+            const x = Math.floor((box.x + k) * sx);
+            // The mean of the rows it covers, as a picture made small is.
+            const from = Math.floor((box.y + j) * sy);
+            const end = Math.max(from + 1, Math.floor((box.y + j + 1) * sy));
+            let sum = 0;
+            for (let y = from; y < end; y++) sum += strand(x, y);
+            out.fill(Math.round(sum / (end - from)), i, i + 3);
+          }
+        }
+        return out;
+      };
+    };
+    ask.mockClear();
+    const found = await hairFound(leftOf(2300, large), large, 150, {
+      picture: strands,
+      ask,
+    });
+    let [most, least] = [0, 255];
+    for (let y = 80; y < 520; y++) {
+      for (let x = 2310; x < 2410; x++) {
+        const value = found[y * large.width + x];
+        if (strand(x, y)) least = Math.min(least, value);
+        // Between two strands, and not the pixels at their sides.
+        else if (y % 40 > 6 && y % 40 < 36) most = Math.max(most, value);
+      }
+    }
+    // All of it is told, along the cells that were not asked about too.
+    expect(found.includes(UNSURE)).toBe(false);
+    expect(least).toBeGreaterThan(200);
+    expect(most).toBeLessThan(10);
+    // No look is larger than the cells are.
+    for (const [{ width, height }] of ask.mock.calls) {
+      expect(Math.max(width, height)).toBeLessThanOrEqual(640);
+    }
   });
 
   it('is stopped by whoever hears how far it is', async () => {

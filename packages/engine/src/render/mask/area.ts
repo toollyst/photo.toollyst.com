@@ -853,7 +853,11 @@ async function hairy(
       alpha.data,
       { width, height },
       change,
-      { input: pixels, read: (size) => boxReader(pixels, size) },
+      {
+        input: pixels,
+        read: (size) => boxReader(pixels, size),
+        noise: () => noiseIn(pixels),
+      },
       sources.status,
       asker,
       (done) => {

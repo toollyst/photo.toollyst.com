@@ -1,39 +1,37 @@
 import type { Size } from '../../core/types';
 import type { PixelBox } from '../../retouch/pixels';
-import type { ReadPixels } from '../edging/plane';
+import { Cells, FULL, PER_CELL, SIDE } from '../edging/cells';
+import type { NoiseTable } from '../edging/noise';
+import { PixelBlocks } from '../edging/pixels';
+import { finish, type ReadPixels, type Steps } from '../edging/plane';
+import { ontoPicture } from './onto';
 import { tilesOf } from './tiles';
 import { narrowed, trimapOf, UNSURE } from './trimap';
 
 /*
  * Hair, fur and veils found along a selection's edge by a model that says
  * how much of each pixel is in (a matting model). It is shown the whole
- * picture small first, for what is what; then larger and larger, in squares,
- * only where that wasn't sure: closer up it knows a strand from a line of
- * the wall behind by what it said before. On photos whose answer is known
- * that is nearer than the picture in squares alone, or made small alone
- * (docs/build/items/A-06.md).
+ * picture small first, for what is what; then larger, in squares, only
+ * where that wasn't sure: closer up it knows a strand from a line of
+ * the wall behind by what it said before. A large picture is looked at made
+ * smaller, and what was said is put on its pixels by their colors
+ * (`onto.ts`). On photos whose answer is known that is nearer than the
+ * picture in squares alone, or made small alone, or looked at in its own
+ * size (docs/build/items/A-06.md).
  */
 
 /** The longer side of the whole picture as it is seen first. */
 export const FIRST_SIDE = 640;
-/** How much larger each look is than the one before, at most. */
-const TIMES = 3.2;
+/** The longer side it is looked at closer in, about: larger, a square is a lock of hair with nothing round it to tell it by. */
+const CLOSER_SIDE = 1800;
 /** Cells round what the look before wasn't sure of that the next one looks at too. */
 const ROUND = 3;
+/** The first look's share of how long it all takes. */
+const FIRST = 0.1;
 
-/** The sizes a picture is looked at in: the whole of it small first, its own last. */
-export function looksAt({ width, height }: Size): Size[] {
-  const long = Math.max(width, height);
-  if (long <= FIRST_SIDE) return [{ width, height }];
-  const more = Math.ceil(Math.log(long / FIRST_SIDE) / Math.log(TIMES) - 1e-9);
-  return Array.from({ length: more + 1 }, (_, i) => {
-    const scale = (long / FIRST_SIDE) ** (i / more) * (FIRST_SIDE / long);
-    return {
-      width: Math.max(1, Math.round(width * scale)),
-      height: Math.max(1, Math.round(height * scale)),
-    };
-  });
-}
+/** How many pixels a side of a picture are one of the closer look: the cells it is seen in. */
+export const cellOf = ({ width, height }: Size) =>
+  Math.max(1, Math.round(Math.max(width, height) / CLOSER_SIDE));
 
 /** What the model is asked: straight RGBA, and the trimap, of `size`. */
 export type HairAsk = Size & {
@@ -48,6 +46,10 @@ export type HairSources = {
   ask: (asked: HairAsk) => Promise<Uint8Array>;
   /** Told how far it is, 0–1, before each look at a square; throws to stop it. */
   at?: (done: number) => void;
+  /** How much of the picture is only noise: what its colors say is not to be that. */
+  noise?: () => Promise<NoiseTable | null>;
+  /** Takes the steps of a long computation, with room between them for others. */
+  take?: (steps: Steps<Uint8Array>) => Promise<Uint8Array>;
 };
 
 /** A mask made another size, each cell the mean of what it covers. */
@@ -106,6 +108,24 @@ function trimapIn(
   return out;
 }
 
+/** Reads a picture as its cells: the mean color of each. */
+const colorsOf =
+  (cells: Cells): ReadPixels =>
+  ({ x, y, width, height }) => {
+    const out = new Uint8ClampedArray(width * height * 4);
+    for (let j = 0, p = 0; j < height; j++) {
+      const row = Math.floor((y + j) / SIDE);
+      for (let i = 0; i < width; i++, p += 4) {
+        const column = Math.floor((x + i) / SIDE);
+        const block = cells.block(column, row);
+        const at = (((y + j) % SIDE) * SIDE + ((x + i) % SIDE)) * PER_CELL;
+        for (let c = 0; c < 3; c++) out[p + c] = (block[at + c] * 255) / FULL;
+        out[p + 3] = 255;
+      }
+    }
+    return out;
+  };
+
 /** What the model says, held to what is sure. */
 function held(alpha: Uint8Array, trimap: Uint8Array): Uint8Array {
   return alpha.map((value, p) => (trimap[p] === UNSURE ? value : trimap[p]));
@@ -113,13 +133,13 @@ function held(alpha: Uint8Array, trimap: Uint8Array): Uint8Array {
 
 /** The look at one size, by what the one before says of its cells. */
 async function look(
+  read: ReadPixels,
   size: Size,
   grid: Uint8Array,
   of: Size,
   sources: HairSources,
   at: (share: number) => void,
 ): Promise<Uint8Array> {
-  const read = sources.picture(size);
   const tiles = tilesOf(size, grid, of);
   // A sixteen-bit share of a byte: pieces of four squares add up to it.
   const sum = new Uint16Array(size.width * size.height);
@@ -159,18 +179,19 @@ export async function hairFound(
   sources: HairSources,
   asked: ((size: Size) => Uint8Array) | null = null,
 ): Promise<Uint8Array> {
-  const sizes = looksAt(size);
-  const [first] = sizes;
-  const scale = first.width / size.width;
+  const long = Math.max(size.width, size.height);
+  const small = Math.min(1, FIRST_SIDE / long);
+  const first = {
+    width: Math.max(1, Math.round(size.width * small)),
+    height: Math.max(1, Math.round(size.height * small)),
+  };
   const trimap = trimapOf(
     madeSize(mask, size, first),
     first,
-    Math.max(1, reach * scale),
+    Math.max(1, reach * small),
     asked?.(first),
   );
   if (!trimap.includes(UNSURE)) return new Uint8Array(mask);
-  // The later looks take as long as they have squares: about so many times the first.
-  const share = (step: number) => step / sizes.length;
   sources.at?.(0);
   let alpha = held(
     await sources.ask({
@@ -180,17 +201,23 @@ export async function hairFound(
     }),
     trimap,
   );
-  let grid = trimap;
-  let of = first;
-  for (let step = 1; step < sizes.length; step++) {
-    grid = narrowed(alpha, grid, of, ROUND);
-    alpha = await look(sizes[step], grid, of, sources, (done) =>
-      sources.at?.(share(step) + done / sizes.length),
-    );
-    if (step === sizes.length - 1) break;
-    // The next goes by this one's own cells.
-    grid = trimapIn(grid, of, sizes[step], { x: 0, y: 0, ...sizes[step] });
-    of = sizes[step];
+  if (small < 1) {
+    const grid = narrowed(alpha, trimap, first, ROUND);
+    // About as long as so many squares.
+    const at = (done: number) => sources.at?.(FIRST + done * (1 - FIRST));
+    const read = sources.picture(size);
+    const cell = cellOf(size);
+    if (cell === 1) alpha = await look(read, size, grid, first, sources, at);
+    else {
+      const pixels = new PixelBlocks(size, read);
+      const cells = new Cells(pixels, () => {}, cell);
+      const seen = { width: cells.across, height: cells.down };
+      const said = await look(colorsOf(cells), seen, grid, first, sources, at);
+      const known = trimapIn(grid, first, seen, { x: 0, y: 0, ...seen });
+      const take = sources.take ?? (async (steps) => finish(steps));
+      const noise = (await sources.noise?.()) ?? null;
+      alpha = await take(ontoPicture(said, known, cell, pixels, noise));
+    }
   }
   // Outside the band it is the mask as it was, to the byte.
   const band = trimapIn(trimap, first, size, { x: 0, y: 0, ...size });
