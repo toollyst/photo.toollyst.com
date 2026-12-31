@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { crowded, offered, taken, unowned, without } from './check-tidy.mjs';
+import {
+  crowded,
+  offered,
+  taken,
+  unmarked,
+  unowned,
+  without,
+} from './check-tidy.mjs';
 
 test('a folder is told by the source files right in it', () => {
   const files = [
@@ -69,4 +76,20 @@ test('what a document says is not there yet has the item that will make it', () 
   // What is going on at the moment, not a gap.
   assert.deepEqual(said('답이 아직 없으면 기다립니다.'), []);
   assert.deepEqual(said('아직 채우지 않은 나머지는 보이지 않습니다.'), []);
+});
+
+test('every command of the other programs is here, someone’s to make, or left out for a reason', () => {
+  const items = new Map([
+    ['N-22', '대기'],
+    ['N-15', '끝'],
+  ]);
+  const wrong = (row) =>
+    unmarked(`| 명령 | 표시 | 우리의 답 |\n| --- | --- | --- |\n${row}`, items);
+  assert.deepEqual(wrong('| Crop | 있음 | 자르기(C) |'), []);
+  assert.deepEqual(wrong('| Rotate View | N-22 | |'), []);
+  assert.deepEqual(wrong('| Notes | 뺌 | 글자 레이어로 |'), []);
+  assert.equal(wrong('| Crop | | |').length, 1);
+  assert.equal(wrong('| Crop | 있음 | |').length, 1);
+  assert.equal(wrong('| Crop | N-99 | |').length, 1);
+  assert.equal(wrong('| Crop | N-15 | |').length, 1);
 });

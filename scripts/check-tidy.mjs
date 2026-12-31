@@ -53,6 +53,30 @@ export function unowned(text) {
   );
 }
 
+/**
+ * What is wrong in a table of another program's commands (docs/menus, N-16):
+ * a row with no mark, one left out without a reason, one that says it is
+ * here and not where, or one given to an item that isn't there or is done
+ * (`items`: each item's state, by its number).
+ */
+export function unmarked(text, items) {
+  return text.split('\n').flatMap((row, index) => {
+    if (!row.startsWith('| ') || /^\| (?:명령|---)/.test(row)) return [];
+    const [name, mark, ours] = row
+      .slice(1, -1)
+      .split(' | ')
+      .map((cell) => cell.trim());
+    const wrong =
+      mark === '있음' || mark === '뺌'
+        ? !ours && `${name}: ${mark}, with no word of where or why`
+        : !items.has(mark)
+          ? `${name}: "${mark}" is no mark and no item`
+          : items.get(mark) === '끝' &&
+            `${name}: ${mark} is done, so it is here`;
+    return wrong ? [[index + 1, wrong]] : [];
+  });
+}
+
 /** The roadmap's table of features, whose rows say how far each is (§2). */
 const tableOf = (roadmap) => {
   const from = roadmap.indexOf('\n## 2');
@@ -225,6 +249,19 @@ function main(fix) {
       problems.push(
         `${file}:${line} says "아직" with no item to make it: say it as it is, or name the item (N-15): ${said.slice(0, 120)}`,
       );
+    }
+  }
+  const items = new Map(
+    [
+      ...read(root, 'docs/build/README.md').matchAll(
+        /^\| ([A-Z]-\d+) \|.*\| ([^|]+) \|$/gm,
+      ),
+    ].map(([, id, state]) => [id, state.trim()]),
+  );
+  for (const file of files) {
+    if (!/^docs\/menus\/[a-z]+\.md$/.test(file)) continue;
+    for (const [line, wrong] of unmarked(read(root, file), items)) {
+      problems.push(`${file}:${line} ${wrong}`);
     }
   }
   const agents = read(root, 'AGENTS.md');
