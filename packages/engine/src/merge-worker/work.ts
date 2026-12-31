@@ -1,3 +1,4 @@
+import { handedOver } from '../core/handed-over';
 import type { Box } from '../core/spill-plane';
 import { lineUp } from '../stack/align';
 import { boundaryWarp, cropToFilled } from '../stack/boundary-warp';
@@ -120,18 +121,5 @@ export function mergeWork() {
 }
 
 /** What an answer hands over rather than copies: every buffer in it, once. */
-export function buffersOf(value: unknown): ArrayBuffer[] {
-  const found = new Set<ArrayBuffer>();
-  const look = (each: unknown) => {
-    if (ArrayBuffer.isView(each)) {
-      if (each.buffer instanceof ArrayBuffer) found.add(each.buffer);
-    } else if (Array.isArray(each)) {
-      // A list of plain numbers holds none.
-      if (typeof each[0] === 'object') for (const inner of each) look(inner);
-    } else if (each && typeof each === 'object') {
-      for (const inner of Object.values(each)) look(inner);
-    }
-  };
-  look(value);
-  return [...found];
-}
+export const buffersOf = (value: unknown): ArrayBuffer[] =>
+  handedOver(value).filter((each) => each instanceof ArrayBuffer);

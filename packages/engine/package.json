@@ -4,6 +4,9 @@
   "private": true,
   "description": "The canvas engine: prop specs, layer kinds, the render worker and the tool request-form contract.",
   "type": "module",
+  "sideEffects": [
+    "./src/layers/index.ts"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./translate": "./src/core/translate.ts",

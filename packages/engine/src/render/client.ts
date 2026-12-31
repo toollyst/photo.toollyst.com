@@ -1,6 +1,13 @@
+import type {
+  AreaMeasured,
+  EyesMade,
+  EyesRequest,
+  MeasureRequest,
+  Question,
+  Questions,
+} from '../answer-worker/questions';
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
-import type { EyesMade, EyesRequest } from '../eyes-worker/protocol';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
@@ -8,9 +15,7 @@ import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
-import type { LinesFound, LinesWanted } from '../line-worker/protocol';
 import type { ReadLut } from '../lut-worker/protocol';
-import type { AreaMeasured, MeasureRequest } from '../measure-worker/protocol';
 import type {
   FaceRuntime,
   FoundFace,
@@ -27,20 +32,17 @@ import type { ShotsRead } from '../stack/kind';
 import type { TraceSettings } from '../trace/settings';
 import type { LineSet, TypeRequest } from '../type-worker/protocol';
 import type { WarpWorkerMessage } from '../warp-worker/protocol';
-import { blemishesOf } from './blemishes';
+import { askApart } from './ask-apart';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { DrawnOn } from './drawn';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
-import { openEyesOf } from './eyes';
 import { findFaces } from './faces';
 import type { KnownAnswers, StepAnswer } from './kept-answer';
 import { LineSetter } from './line-set';
-import { findLines } from './lines';
 import { BrushPictures, LiveBrush } from './live-brush';
 import { LiveBending } from './live-warp';
 import { LutReader, type ReadLutOptions } from './lut-reader';
-import { measureArea } from './measuring';
 import { MEMORY_PERCENT, memoryBudgetOf } from './memory-budget';
 import { sameView } from './part-pieces';
 import type {
@@ -397,39 +399,11 @@ const speller = new Speller(
     }),
 );
 
-/** The line worker, one a picture: its straight lines looked for. */
-const lineWorker = () =>
-  new Worker(new URL('../line-worker/worker.ts', import.meta.url), {
+/** The answer worker, one a question (`answer-worker/questions.ts`). */
+const answerWorker = (question: Question) =>
+  new Worker(new URL('../answer-worker/worker.ts', import.meta.url), {
     type: 'module',
-    name: 'photo-lines',
-  });
-
-/** The measure worker, one a selection: its numbers. */
-const measureWorker = () =>
-  new Worker(new URL('../measure-worker/worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'photo-measure',
-  });
-
-/** The faces worker, one a drawing: the faces its lines close off. */
-const facesWorker = () =>
-  new Worker(new URL('../faces-worker/worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'photo-faces',
-  });
-
-/** The blemish worker, one a picture: the marks on the skin of its faces. */
-const blemishWorker = () =>
-  new Worker(new URL('../blemish-worker/worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'photo-blemishes',
-  });
-
-/** The eyes worker, one a face: another picture's open eyes made ready for it. */
-const eyesWorker = () =>
-  new Worker(new URL('../eyes-worker/worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'photo-eyes',
+    name: `photo-${question}`,
   });
 
 /** The type worker: a line's letters, what is behind them, and its font. */
@@ -921,18 +895,19 @@ export const renderEngine = {
    * straightens it, looked for in a worker of its own. It is handed over: the
    * worker closes it.
    */
-  lines: <Want extends LinesWanted>(
+  lines: <Want extends 'lean' | 'gathered'>(
     picture: ImageBitmap,
     want: Want,
-  ): Promise<LinesFound[Want]> => findLines(lineWorker, picture, want),
+  ): Promise<Questions[Want]['answer']> =>
+    askApart(answerWorker, want, picture),
 
   /** A selection's numbers and those of each place it is in, worked out in a worker of its own. What it is given is handed over. */
   measure: (request: MeasureRequest): Promise<AreaMeasured> =>
-    measureArea(measureWorker, request),
+    askApart(answerWorker, 'measure', request),
 
   /** Has the faces of a Live Paint's lines at hand, worked out in a worker of its own: `livePaintLayout` of it is then no wait. */
   faces: (drawing: LivePaintDrawing, signal?: AbortSignal): Promise<void> =>
-    findFaces(facesWorker, drawing, signal),
+    findFaces(answerWorker, drawing, signal),
 
   /** A line of text in a picture taken apart (`TypeRequest`): its letters, what is behind them, and the fonts it may be set in. */
   lineSet: (request: TypeRequest): Promise<LineSet | null> =>
@@ -940,11 +915,11 @@ export const renderEngine = {
 
   /** The marks on the skin of some faces, however faint, worked out in a worker of its own. The faces' pixels are handed over. */
   blemishes: (faces: readonly BlemishFace[]): Promise<FaceBlemish[]> =>
-    blemishesOf(blemishWorker, faces),
+    askApart(answerWorker, 'blemishes', faces),
 
   /** The open eyes of one picture made ready for a face of another (`EyesRequest`), in a worker of its own. Both pictures' pixels are handed over. */
   openEyes: (request: EyesRequest): Promise<EyesMade> =>
-    openEyesOf(eyesWorker, request),
+    askApart(answerWorker, 'eyes', request),
 
   /** The view of a photo's dust and specks while it is on (`SpotsView`): `shown` has each as it is there. */
   spotsView: (shown: (view: ImageBitmap) => void) =>

@@ -18,6 +18,11 @@ export {
 export { tintOffsets } from './adjust/color-grading';
 export { clipRange } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
+export type {
+  AreaMeasured,
+  EyesMade,
+  EyesRequest,
+} from './answer-worker/questions';
 export { MADE_TIPS, type MadeTip } from './brush/made-tips';
 export { encodeApng } from './codecs/apng';
 export { avifHeadLength, avifSaying } from './codecs/avif-file';
@@ -955,7 +960,7 @@ export {
   withWidthAt,
   withWidthPoint,
 } from './core/width-edit';
-export type { EyesMade, EyesRequest } from './eyes-worker/protocol';
+
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,
@@ -1272,9 +1277,7 @@ export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
-export type { LinesWanted } from './line-worker/protocol';
 export type { ReadLut } from './lut-worker/protocol';
-export type { AreaMeasured } from './measure-worker/protocol';
 export type { FoundFace, ModelFiles } from './model-worker/protocol';
 export {
   BIREFNET_LITE,

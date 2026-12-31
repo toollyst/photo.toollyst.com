@@ -1,21 +1,7 @@
-import { gather } from '../filters/gather';
+import { type Gathered, gather } from '../filters/gather';
 import { type Gray, leanOf } from '../filters/straight-lines';
-import type {
-  LinesFound,
-  LinesWanted,
-  LineWorkerMessage,
-  LineWorkerRequest,
-} from './protocol';
 
-/*
- * The line worker: one picture's straight lines, on a thread of its own,
- * which the window ends once it answered (`render/lines.ts`).
- */
-
-const scope = self as unknown as {
-  postMessage(message: LineWorkerMessage): void;
-  onmessage: ((event: MessageEvent<LineWorkerRequest>) => void) | null;
-};
+/* Worker only: a picture's straight lines (`questions.ts`). */
 
 /** A picture in gray; where it is clear, on black, or `clear` when it is given. */
 function grayOf(picture: ImageBitmap, clear?: number): Gray {
@@ -42,19 +28,8 @@ function grayOf(picture: ImageBitmap, clear?: number): Gray {
   return { width, height, data: gray };
 }
 
-const LOOK: {
-  [Want in LinesWanted]: (picture: ImageBitmap) => LinesFound[Want];
-} = {
-  lean: (picture) => leanOf(grayOf(picture)),
-  gathered: (picture) => gather(grayOf(picture, Number.NaN)),
-};
+export const leanIn = (picture: ImageBitmap): number | null =>
+  leanOf(grayOf(picture));
 
-scope.onmessage = ({ data: { picture, want } }) => {
-  try {
-    scope.postMessage({ found: LOOK[want](picture) });
-  } catch (error) {
-    scope.postMessage({
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
+export const gatheredIn = (picture: ImageBitmap): Gathered =>
+  gather(grayOf(picture, Number.NaN));

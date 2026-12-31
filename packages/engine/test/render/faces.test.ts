@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
+import { pack, unpack } from '../../src/answer-worker/packed';
 import { livePaintGraph } from '../../src/core/live-paint';
-import { pack, unpack } from '../../src/faces-worker/packed';
 import {
   hasLivePaintGraph,
   keyOfDrawing,
@@ -37,13 +36,13 @@ class Stub {
   constructor() {
     Stub.all.push(this);
   }
-  postMessage(asked: LivePaintDrawing) {
+  postMessage({ asked }: { asked: LivePaintDrawing }) {
     this.asked = asked;
   }
   answer() {
     const { path = [], gap = 0 } = this.asked ?? {};
     this.onmessage?.({
-      data: { packed: structuredClone(pack(livePaintGraph(path, { gap }))) },
+      data: { answer: structuredClone(pack(livePaintGraph(path, { gap }))) },
     });
   }
 }

@@ -1,14 +1,11 @@
-import { unpack } from '../faces-worker/packed';
-import type {
-  FacesWorkerMessage,
-  FacesWorkerRequest,
-} from '../faces-worker/protocol';
+import { unpack } from '../answer-worker/packed';
 import {
   hasLivePaintGraph,
   keepLivePaintGraph,
   keyOfDrawing,
   type LivePaintDrawing,
 } from '../layers/live-paint/graph';
+import { askApart, type StartAnswer } from './ask-apart';
 
 type Working = {
   /** How many wait for it. */
@@ -20,21 +17,14 @@ type Working = {
 /** The drawings being worked out, each once however many ask. */
 const working = new Map<string, Working>();
 
-function work(start: () => Worker, drawing: LivePaintDrawing): Working {
-  const worker = start();
-  const done = new Promise<void>((resolve, reject) => {
-    worker.onmessage = ({ data }: MessageEvent<FacesWorkerMessage>) => {
-      if ('error' in data) return reject(new Error(data.error));
-      keepLivePaintGraph(drawing, unpack(data.packed));
-      resolve();
-    };
-    worker.onerror = (event) =>
-      reject(new Error(event.message || 'Working out the faces stopped.'));
-    worker.postMessage(drawing satisfies FacesWorkerRequest);
-  }).finally(() => worker.terminate());
+function work(start: StartAnswer, drawing: LivePaintDrawing): Working {
+  const wanted = new AbortController();
+  const done = askApart(start, 'faces', drawing, wanted.signal).then((packed) =>
+    keepLivePaintGraph(drawing, unpack(packed)),
+  );
   // Whoever still waits hears of it; with no one left it is no one's error.
   done.catch(() => {});
-  return { wanted: 0, done, stop: () => worker.terminate() };
+  return { wanted: 0, done, stop: () => wanted.abort() };
 }
 
 /**
@@ -43,7 +33,7 @@ function work(start: () => Worker, drawing: LivePaintDrawing): Working {
  * starts and that ends with its answer, or once no one wants it (`signal`).
  */
 export async function findFaces(
-  start: () => Worker,
+  start: StartAnswer,
   drawing: LivePaintDrawing,
   signal?: AbortSignal,
 ): Promise<void> {
