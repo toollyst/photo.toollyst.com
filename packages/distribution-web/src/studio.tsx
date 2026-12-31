@@ -6,7 +6,6 @@ import {
   registerPanels,
   StudioShell,
 } from '@photo/editor';
-import { installTestClient } from '@photo/editor-ai';
 import { homePanel } from '@photo/editor-home';
 import { Toaster } from '@photo/ui/components/toast';
 import { TooltipProvider } from '@photo/ui/components/tooltip';
@@ -36,7 +35,11 @@ export default function Studio({ children }: { children: React.ReactNode }) {
   // After the shell's own effects, and with the editor's code here: tests
   // wait for the client, and what the studio listens to (a paste, a drop, a
   // key) is heard by then.
-  useEffect(() => void loadPanels().then(installTestClient), []);
+  useEffect(() => {
+    void loadPanels().then(async () =>
+      (await import('@photo/editor-ai')).installTestClient(),
+    );
+  }, []);
   return (
     <TooltipProvider>
       <Toaster>
