@@ -104,7 +104,15 @@ export const keptOf = (page: Page, name: string) =>
     const works = await root.getDirectoryHandle('works');
     const read = async (folder: FileSystemDirectoryHandle, file: string) => {
       const handle = await folder.getFileHandle(file);
-      return JSON.parse(await (await handle.getFile()).text());
+      // Written over as it is read, it is read again as it is now.
+      for (let tries = 0; ; tries++) {
+        try {
+          return JSON.parse(await (await handle.getFile()).text());
+        } catch (error) {
+          if (tries === 20) throw error;
+          await new Promise((next) => setTimeout(next, 50));
+        }
+      }
     };
     for await (const folder of works.values()) {
       if (folder.kind !== 'directory') continue;

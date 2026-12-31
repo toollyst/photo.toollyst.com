@@ -16,6 +16,7 @@ import {
   expectNoHorizontalOverflow,
   LONG_NAME,
   openWithPicker,
+  settle,
   stubFaceModel,
   test,
   ui,
@@ -223,6 +224,9 @@ test('with the keyboard alone: the mask taken, a part put in, switched off, all 
   await tabTo(page, '[data-add="linear"]');
   await page.keyboard.press('Enter');
   await expect(parts(page)).toHaveCount(1);
+  // Gone, the list has given the focus back.
+  await expect(list).toHaveCount(0);
+  await settle(page);
   await tabTo(page, '[aria-label="Turn Linear gradient off"]');
   await page.keyboard.press('Enter');
   const on = parts(page).getByRole('button', {

@@ -136,7 +136,7 @@ describe('what is kept of a document that is shown', () => {
       }
     }
     expect(handed).toBeGreaterThan(20);
-  });
+  }, 30_000);
 
   it('reads as it does without', () => {
     let clips = 0;

@@ -46,7 +46,12 @@ const written = (page: Page): Promise<[string, number, number][]> =>
           ? new Blob([await file.text()], { type: 'image/svg+xml' })
           : file,
       );
-      await image.decode();
+      // One still being written isn't a picture yet.
+      const isWhole = await image.decode().then(
+        () => true,
+        () => false,
+      );
+      if (!isWhole) continue;
       files.push([file.name, image.naturalWidth, image.naturalHeight]);
     }
     return files.sort(([a], [b]) => a.localeCompare(b));
