@@ -8,11 +8,12 @@ import {
   changeEdge,
   changeMaskFlow,
   clearEdge,
+  dropHair,
   type EdgeNow,
   type Edit,
-  edgeNow,
   emptied,
   type Flow,
+  findHair,
   linkMask,
   type MaskNow,
   type MaskRow,
@@ -24,6 +25,7 @@ import {
   modifyMask,
   type PhotoDocument,
   type PhotoPorts,
+  paintEdge,
   type RowChange,
   refindFlow,
   refineDoc,
@@ -42,6 +44,7 @@ import {
   areaModelItems,
   areaTransformMatrix,
   type Rect,
+  type Size,
 } from '@photo/engine';
 
 import type { ModelsDeps } from '../models/provider';
@@ -244,13 +247,36 @@ export function refinedOf(
   return area;
 }
 
+/** What an edge is asked to be: its values, strokes after those on it; back as it was first (`clear`), its hair found or let go of. */
+export type EdgeAsked = Partial<EdgeNow> & { clear?: boolean; hair?: boolean };
+
+/** The edge of what is selected refined as asked, all of it one edit; null when it is that way already. */
+export function edgeAsked(
+  photo: PhotoDocument,
+  { clear, hair, strokes = [], ...values }: EdgeAsked,
+  frame: Size,
+): Edit<true> | null {
+  let made: Edit<true> | null = null;
+  let now = photo;
+  const go = (edit: Edit<true> | null) => {
+    if (!edit) return;
+    made = edit;
+    now = { ...now, area: edit.area ?? undefined };
+  };
+  if (clear) go(clearEdge(now));
+  if (hair) go(findHair(now, frame));
+  else if (hair === false) go(dropHair(now));
+  if (Object.keys(values).length) go(changeEdge(now, values, frame));
+  for (const stroke of strokes) go(paintEdge(now, stroke));
+  return made;
+}
+
 /** Its edge refined, and drawn once: the same row of the list a hand makes. */
 export async function refineLayer(
   working: Working,
   layer: string,
   part: number | null | undefined,
-  { strokes, ...values }: Partial<EdgeNow>,
-  clear: boolean,
+  asked: EdgeAsked,
   said?: Parameters<HandOver>[3],
 ) {
   const { context, photo, ports, edit } = working;
@@ -259,23 +285,7 @@ export async function refineLayer(
     await refineMaskFlow(
       document,
       { id: layer, picked: part ? partOf(document, layer, part) : null },
-      (doc) => {
-        const cleared = clear ? clearEdge(doc) : null;
-        const from = cleared
-          ? { ...doc, area: cleared.area ?? undefined }
-          : doc;
-        const before = from.area ? edgeNow(from.area).strokes : [];
-        return (
-          changeEdge(
-            from,
-            {
-              ...values,
-              ...(strokes ? { strokes: [...before, ...strokes] } : {}),
-            },
-            ports.frame,
-          ) ?? cleared
-        );
-      },
+      (doc) => edgeAsked(doc, asked, ports.frame),
       ports,
     ),
     () => 'Its edge is that way already.',

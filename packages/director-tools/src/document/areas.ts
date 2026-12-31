@@ -21,28 +21,25 @@ import {
   autoEdgeOf,
   BITMAP_TOOL,
   type Brushed,
-  beforeEdge,
   brushArea,
   brushFlow,
   type CalcSource,
   calculations,
-  changeEdge,
   cleanEdgeFlow,
   clearArea,
-  clearEdge,
   clipSourceId,
   clipTo,
   copyFlow,
   cropToSelectionFlow,
   deleteChannel,
-  type EdgeNow,
   type Edit,
-  edgeNow,
+  edgeGround,
   eraseFlow,
   eraseSelectedFlow,
   type FlowProblem,
   featherArea,
   fillFlow,
+  hairNow,
   hasBlankBottom,
   invertArea,
   layHereFlow,
@@ -106,6 +103,8 @@ import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
 import { maskToChange } from './mask-said';
 import {
+  type EdgeAsked,
+  edgeAsked,
   featherMask,
   invertMask,
   MASK_ACTIONS,
@@ -361,6 +360,12 @@ const EdgeInput = z
       .describe('Smaller pieces and holes go.'),
     even: z.number().min(0).optional().describe('Jagged edges evened.'),
     contrast: z.number().min(0).max(100).optional(),
+    hair: z
+      .boolean()
+      .optional()
+      .describe(
+        'A model finds hair, fur, veils along it (in place of radius); find strokes reach farther. Slow.',
+      ),
     move: z.number().optional().describe('Out +, in −.'),
     decontaminate: z
       .number()
@@ -391,14 +396,6 @@ const EdgeInput = z
 
 type EdgeInput = z.infer<typeof EdgeInput>;
 
-/** The photo with its selection's edge back as it was before it was refined. */
-function clearedEdge(photo: PhotoDocument): PhotoDocument {
-  const { area } = photo;
-  return area && clearEdge(photo)
-    ? { ...photo, area: beforeEdge(area) }
-    : photo;
-}
-
 /** What `refine` once took that means something else now. */
 const RENAMED = { smooth: 'even', shift: 'move' } as const;
 
@@ -408,7 +405,7 @@ function refinedBy(
   given: EdgeInput | null,
   area: Area,
   frame: Size,
-): { values: Partial<EdgeNow>; auto: boolean } {
+): { values: EdgeAsked; auto: boolean } {
   for (const [old, now] of Object.entries(RENAMED)) {
     if (given && old in given) {
       throw new Error(
@@ -416,16 +413,25 @@ function refinedBy(
       );
     }
   }
-  const values: Partial<EdgeNow> = {};
+  const values: EdgeAsked = {};
   if (amount !== null) values.radius = amount;
   for (const key of [...EDGE_VALUES, 'decontaminate'] as const) {
     const value = given?.[key];
     if (value !== undefined) values[key] = value;
   }
   if (given?.strokes?.length) values.strokes = given.strokes;
-  return Object.keys(values).length || given?.clear
+  if (given?.clear) values.clear = true;
+  if (given?.hair !== undefined) values.hair = given.hair;
+  return Object.keys(values).length
     ? { values, auto: false }
     : { values: autoEdgeOf(area, frame), auto: true };
+}
+
+/** Hair is found along all of an edge: a box of it alone is refined by its values. */
+function noHairIn({ hair }: EdgeAsked) {
+  if (hair !== undefined) {
+    throw new Error('refine.hair is of the whole edge: leave out box.');
+  }
 }
 
 /** A Pixels step by its id, or the one on a layer given by its group id. */
@@ -1214,6 +1220,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
                 ports.frame,
               );
               if (within) {
+                noHairIn(values);
                 return reshapeMask(working, layer, {
                   kind: 'edge',
                   ...values,
@@ -1225,7 +1232,6 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
                 layer,
                 part,
                 values,
-                refine?.clear === true,
                 auto ? () => ({ auto: values }) : undefined,
               );
             }
@@ -1285,6 +1291,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             );
             const said = auto ? () => ({ auto: values }) : undefined;
             if (within) {
+              noHairIn(values);
               const change = { kind: 'edge', ...values, within } as AreaModify;
               return edit(
                 context,
@@ -1293,27 +1300,17 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
                 said,
               );
             }
+            const refined = edgeAsked(document, values, ports.frame)?.area;
+            // The model looks for it now: an error is this call's.
+            const job =
+              refined && hairNow(refined)
+                ? areaJob(document, edgeGround(refined))
+                : null;
+            if (job) await ports.areaBounds(job);
             return edit(
               context,
               photo.id,
-              (now) => {
-                const from = refine?.clear ? clearedEdge(now) : now;
-                const { strokes, ...rest } = values;
-                const made = changeEdge(
-                  from,
-                  strokes
-                    ? {
-                        ...rest,
-                        strokes: [
-                          ...edgeNow(from.area ?? nothing()).strokes,
-                          ...strokes,
-                        ],
-                      }
-                    : rest,
-                  ports.frame,
-                );
-                return made ?? (from === now ? null : clearEdge(now));
-              },
+              (now) => edgeAsked(now, values, ports.frame),
               said,
             );
           }
