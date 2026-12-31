@@ -14,6 +14,7 @@ import {
   pasteFile,
   photoOf,
   photos,
+  setValues,
   start,
   undo,
 } from '../agent';
@@ -140,6 +141,64 @@ test('the agent lays it on a thing by a place on it, slides it, and takes it off
   expect(await laid()).toBeUndefined();
   const [was] = await colorsAt(page, [[0.79, 0.08]]);
   expect(was).toEqual([255, 0, 0]);
+});
+
+test('a picture and words laid together stay a picture and words, changed where they lie', async ({
+  page,
+}) => {
+  const { art } = await openToLay(page);
+  const [{ photoId: shelf }] = await photos(page);
+  await newCanvas(page, 100, 60, '#00a040', 'green');
+  const green = (await photos(page)).find(({ name }) =>
+    name.startsWith('green'),
+  )?.photoId;
+  await call(page, 'show', { what: 'photo', photoId: shelf });
+  const on = (toolId: string, values: object) =>
+    call(page, 'add_layer', { photoId: shelf, toolId, values, layerId: art });
+  await on('layer:image', {
+    photos: [green],
+    placement: box(0.75, 0.16, 0.08, 0.1),
+  });
+  const words = await on('layer:text', {
+    text: 'MINT',
+    color: '#0000ff',
+    position: 'free',
+    placement: box(0.74, 0.3, 0.1, 0.06),
+  });
+  const { layerId } = await call(page, 'reshape', {
+    photoId: shelf,
+    ids: [art],
+    flip: null,
+    skew: null,
+    corners: null,
+    warp: null,
+    plane: null,
+    mockup: { at: [ON.box[0] / SIZE[0], ON.box[1] / SIZE[1]] },
+  });
+  expect(layerId).toBeTruthy();
+  // Each of its colors, lit up on the dark, on the box and nowhere else.
+  const places = Array.from({ length: 60 * 40 }, (_, i): [number, number] => [
+    ((i % 60) + 0.5) / 60,
+    (Math.floor(i / 60) + 0.5) / 40,
+  ]);
+  const seen = async () => colorsAt(page, places, shelf);
+  const were = await seen();
+  const shows = (colors: number[][], is: (color: number[]) => boolean) =>
+    places.filter((_, i) => is(colors[i]));
+  const onBox = ([x, y]: [number, number]) =>
+    x > 0.59 && x < 0.94 && y > 0.29 && y < 0.71;
+  const red = shows(were, ([r, g, b]) => r > 200 && g < 60 && b < 70);
+  const mint = shows(were, ([r, g, b]) => g > 150 && r < 60 && b < 130);
+  for (const found of [red, mint]) {
+    expect(found.length).toBeGreaterThan(3);
+    expect(found.every(onBox)).toBe(true);
+  }
+  // Other words, there.
+  await setValues(page, String(words.stepId), { text: 'M' }, null, shelf);
+  const now = await seen();
+  const other = places.filter((_, i) => !near(now[i], were[i]));
+  expect(other.length).toBeGreaterThan(3);
+  expect(other.every(onBox)).toBe(true);
 });
 
 test('a mockup opens again from a project still laid on it, and looks the same in a Photoshop file', async ({
