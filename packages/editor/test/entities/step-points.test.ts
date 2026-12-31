@@ -98,6 +98,7 @@ describe('the places a layer lets be dragged on the photo', () => {
       'layer:lens-flare',
       'layer:lighting',
       'layer:repeat',
+      'layer:shape',
     ]);
   });
 });

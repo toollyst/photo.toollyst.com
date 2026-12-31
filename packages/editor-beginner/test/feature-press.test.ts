@@ -1,12 +1,17 @@
 import { expect, test } from 'vitest';
 
 type Sources = Record<string, string>;
-/** Every source of the package, by its path. */
-const sources = (
-  import.meta as unknown as {
+declare global {
+  interface ImportMeta {
     glob: (pattern: string, options: object) => Sources;
   }
-).glob('../src/**/*.{ts,tsx}', {
+}
+/**
+ * Every source of the package, by its path. Said just so (no cast before
+ * `.glob`), Vitest sees that it is of other files and doesn't keep it as it
+ * was before one of them moved.
+ */
+const sources = import.meta.glob('../src/**/*.{ts,tsx}', {
   query: '?raw',
   import: 'default',
   eager: true,

@@ -224,6 +224,7 @@ describe('finding a command by its name', () => {
         'blur',
         'gradient-mesh',
         'wide-angle',
+        'colorize',
       ].map((kind) => holding(`layer:${kind}`)),
       many('layer:shape', 'layer:text'),
       many(['layer:text', { position: 'free', fit: 'wrap' }], 'layer:shape'),
