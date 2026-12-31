@@ -2,6 +2,7 @@
   "name": "@photo/ui-scene",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "The AI's look, pictures only: the dotted orb, the dot water that rises along the bottom and the words over it. Knows no editor, agent or Director, so the web can replay a sample with it without loading them.",
   "exports": {
     ".": "./src/index.ts"

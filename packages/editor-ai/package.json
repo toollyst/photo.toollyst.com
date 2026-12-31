@@ -2,6 +2,7 @@
   "name": "@photo/editor-ai",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "The window's Director: the MCP server of this editor, its providers bound to the open photos, the proposal state and the render worker; who may call it and the record of every call; the outside agents' sessions and Connections, where they are paired. Loaded only by distributions that connect an agent.",
   "exports": {
     ".": "./src/index.ts"

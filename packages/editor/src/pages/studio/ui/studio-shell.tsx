@@ -2,7 +2,7 @@
 
 import type { SwatchEntry } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
-import { useEffect } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 
 import { retryWhenOnline, usePhotoStore } from '../../../entities/photo';
 import {
@@ -40,17 +40,19 @@ import { translate, useT } from '../../../shared/i18n';
 import { startKeymap } from '../../../shared/keymap';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
-import { Place, panels } from '../../../shared/panels';
+import { whenQuiet } from '../../../shared/lib/when-quiet';
+import {
+  loadPanels,
+  Place,
+  usePanels,
+  usePlaceComing,
+} from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
 import { openBrushFiles } from '../../../widgets/brushes';
-import { ExportDialog, PagesDialog } from '../../../widgets/export-photos';
 import { askToImport } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { openLutFiles } from '../../../widgets/luts';
-import { MergeDialog } from '../../../widgets/merge-photos';
-import { PasteDialog, PlayDialog } from '../../../widgets/put-on-photos';
-import { SettingsDialog } from '../../../widgets/settings-dialog';
 import { useHistoryKeys } from '../lib/history-keys';
 import { useOpeningKeys } from '../lib/opening-keys';
 import { startStudioPaths } from '../model/navigation';
@@ -159,7 +161,24 @@ export function StudioShell({
   // Layers that waited on the network are drawn once it is back.
   useEffect(() => retryWhenOnline(), []);
 
-  const activeId = usePhotoStore((s) => s.activeId);
+  // The editor and the dialogs come once Home is on the screen, or at once
+  // for a photo; Home stays till they are here.
+  const openId = usePhotoStore((s) => s.activeId);
+  const activeId = usePlaceComing('editor') ? null : openId;
+  const [Dialogs, setDialogs] = useState<ComponentType | null>(null);
+  const asked = !!openId;
+  useEffect(() => {
+    const bring = async () => {
+      const [{ StudioDialogs }] = await Promise.all([
+        import('./studio-dialogs'),
+        loadPanels(),
+      ]);
+      setDialogs(() => StudioDialogs);
+    };
+    if (!asked) return whenQuiet(() => void bring());
+    void bring();
+  }, [asked]);
+  const panels = usePanels();
 
   return (
     <div
@@ -169,7 +188,7 @@ export function StudioShell({
         className,
       )}
     >
-      {panels().map((panel) =>
+      {panels.map((panel) =>
         panel.boot ? <panel.boot key={panel.id} /> : null,
       )}
       <FileDropArea
@@ -185,17 +204,12 @@ export function StudioShell({
           <Place name="home" content={children} />
         )}
       </FileDropArea>
-      {panels().map((panel) =>
+      {panels.map((panel) =>
         panel.overlay ? <panel.overlay key={panel.id} /> : null,
       )}
       <FeedbackDialog />
-      <SettingsDialog />
-      <PasteDialog />
-      <PlayDialog />
-      <ExportDialog />
-      <PagesDialog />
-      <MergeDialog />
       <LeaveDialog />
+      {Dialogs ? <Dialogs /> : null}
     </div>
   );
 }

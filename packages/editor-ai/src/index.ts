@@ -8,7 +8,6 @@
 import { agentHost } from '@photo/editor/platform';
 
 import { serveAgents } from './model/agents';
-import { agentCredential, windowDirector } from './model/director';
 
 export { installTestClient, type TestClient } from './lib/test-client';
 export { type AiState, aiStateOf, useAiState } from './model/agent-state';
@@ -31,7 +30,11 @@ export { agentsPanel } from './panel';
 export function startAgents(): () => void {
   const host = agentHost();
   if (!host) return () => {};
-  return serveAgents(host, (agentId, notify) =>
-    windowDirector().connect(agentCredential(agentId), notify),
-  );
+  return serveAgents(host, async (agentId, notify) => {
+    // The Director and its tools come with the first agent.
+    const { agentCredential, windowDirector } = await import(
+      './model/director'
+    );
+    return windowDirector().connect(agentCredential(agentId), notify);
+  });
 }

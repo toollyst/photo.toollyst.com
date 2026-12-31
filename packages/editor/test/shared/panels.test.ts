@@ -1,9 +1,18 @@
 import { ImageIcon } from 'lucide-react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { definePanel, Place, registerPanels } from '../../src/shared/panels';
+import {
+  definePanel,
+  laterPanel,
+  loadPanels,
+  Place,
+  panels,
+  registerPanels,
+  usePlaceComing,
+  whenPanelsChange,
+} from '../../src/shared/panels';
 
 const panel = (
   id: string,
@@ -23,5 +32,34 @@ describe('the panel registry', () => {
       renderToStaticMarkup(createElement(Place, { name: place, photoId: 'p' }));
     expect(shown('overlay')).toBe('<i>ai</i><i>replay</i>');
     expect(shown('editor')).toBe('<i>one</i>');
+  });
+
+  it('waits for a panel that comes later, asks for it once, and puts it where it was registered', async () => {
+    const says = (word: string) => () => createElement('i', null, word);
+    const load = vi.fn(async () => panel('editor', { editor: says('it') }));
+    registerPanels([
+      panel('home', { overlay: says('home') }),
+      laterPanel({ fills: ['editor'], load }),
+      panel('agents', { overlay: says('ai') }),
+    ]);
+    const shown = () =>
+      renderToStaticMarkup(
+        createElement(() =>
+          usePlaceComing('editor')
+            ? 'coming'
+            : createElement(Place, { name: 'editor', photoId: 'p' }),
+        ),
+      );
+    expect(shown()).toBe('coming');
+    expect(panels().map(({ id }) => id)).toEqual(['home', 'agents']);
+    const told = vi.fn();
+    const stop = whenPanelsChange(told);
+    await Promise.all([loadPanels(), loadPanels()]);
+    await loadPanels();
+    stop();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(shown()).toBe('<i>it</i>');
+    expect(panels().map(({ id }) => id)).toEqual(['home', 'editor', 'agents']);
   });
 });

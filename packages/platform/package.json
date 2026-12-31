@@ -2,6 +2,7 @@
   "name": "@photo/platform",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "Platform interfaces the editor and the distributions use, implemented per distribution: Settings, FileStore, FileSaver, Clipboard, OpenedFiles, DocumentFiles, PhotoSources, LocalFonts, Machine, AgentHost. The contracts every implementation passes are under ./contract.",
   "exports": {
     ".": "./src/index.ts",

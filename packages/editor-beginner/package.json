@@ -2,6 +2,9 @@
   "name": "@photo/editor-beginner",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "./src/pages/beginner-editor/model/*.ts"
+  ],
   "description": "The Beginner editor: the photo on a dot grid, a layer stack, a dock, a bar beside what is selected, and sheets to add things, give the photo a look and export it.",
   "exports": {
     ".": "./src/index.ts"

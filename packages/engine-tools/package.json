@@ -4,6 +4,7 @@
   "private": true,
   "description": "The engine layers as steps people and agents add: their names, icons, summaries and the add menu.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

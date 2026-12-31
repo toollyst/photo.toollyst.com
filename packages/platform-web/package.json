@@ -2,6 +2,7 @@
   "name": "@photo/platform-web",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "The browser implementations of the platform interfaces: localStorage settings, the origin private file system, link downloads, the share sheet and the clipboard.",
   "exports": {
     ".": "./src/index.ts"

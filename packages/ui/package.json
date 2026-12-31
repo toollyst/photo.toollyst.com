@@ -2,6 +2,9 @@
   "name": "@photo/ui",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "description": "Shared UI: shadcn/ui (Base UI, base-luma) components, design tokens and styles. Files under src/components and src/styles/globals.css are the shadcn CLI's: add or update them only with the CLI, never by hand.",
   "exports": {
     "./globals.css": "./src/styles/globals.css",

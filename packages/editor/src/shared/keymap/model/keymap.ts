@@ -2,7 +2,7 @@ import type { MenuItemWithKey } from '@photo/platform';
 import { create } from 'zustand';
 
 import { msg } from '../../i18n';
-import { panels } from '../../panels';
+import { panels, whenPanelsChange } from '../../panels';
 import { appMenu, settings } from '../../platform';
 import { toolKeys } from '../../tools/model/registry';
 import {
@@ -297,7 +297,14 @@ function showMenuKeys() {
 export function startKeymap(): () => void {
   useKeymap.setState({ changed: readKept(), apple: isApple() });
   showMenuKeys();
-  return useKeymap.subscribe((now, before) => {
-    if (now.changed !== before.changed) showMenuKeys();
-  });
+  const stops = [
+    useKeymap.subscribe((now, before) => {
+      if (now.changed !== before.changed) showMenuKeys();
+    }),
+    // A panel's keys come with its code.
+    whenPanelsChange(showMenuKeys),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

@@ -865,6 +865,9 @@ export {
 } from './shared/models';
 export {
   definePanel,
+  type LaterPanel,
+  laterPanel,
+  loadPanels,
   type PanelDefinition,
   Place,
   placeFilled,

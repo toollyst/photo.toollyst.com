@@ -2,6 +2,7 @@
   "name": "@photo/platform-memory",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "The platform interfaces kept in memory, for tests and for running without a platform. They pass the same contracts as the web implementations.",
   "exports": {
     ".": "./src/index.ts"
