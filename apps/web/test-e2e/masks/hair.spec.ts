@@ -70,11 +70,18 @@ test('the hair along the edge is found strand by strand, one undo; a value after
   expect(runs.hair).toBe(asked);
 });
 
-test('one undo takes the finding back', async ({ page }) => {
+test('by the keyboard alone, and one undo takes the finding back', async ({
+  page,
+}) => {
   await openHairy(page);
   const before = await hairNow(page);
   await refineIt(page);
-  await hairButton(page).click();
+  // On from Auto, over what helps with the brushes.
+  await ui(page).column.getByRole('button', { name: 'Auto' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(hairButton(page)).toBeFocused();
+  await page.keyboard.press('Space');
   await expectHair(page);
   await page.keyboard.press(`${MOD}+z`);
   await expect
