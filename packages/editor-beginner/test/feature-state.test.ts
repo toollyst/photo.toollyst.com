@@ -152,6 +152,7 @@ describe('which features the editor offers', () => {
       'slices',
       'color-settings',
       'libraries',
+      'mockup',
     ]);
   });
 
