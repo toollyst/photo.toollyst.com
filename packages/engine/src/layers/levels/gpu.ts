@@ -1,6 +1,6 @@
 import { isNeutralLevels, levelsBounds } from '../../adjust/levels';
-import { type CountPass, runCountPass } from '../../render/gpu/math/count';
-import type { GpuPoint } from '../../render/gpu/math/fused';
+import { type CountPass, runCountPass } from '../../render/gpu/count';
+import type { GpuPoint } from '../../render/gpu/fused';
 import { type PixelPass, type PointOp, runPoint } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { levels } from './spec';

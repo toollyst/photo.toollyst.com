@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PathXY } from '../../src/core/path/vector-path';
+import type { PathXY } from '../../src/core/vector-path';
 import {
   type ShapeOutlineProps,
   traceShape,

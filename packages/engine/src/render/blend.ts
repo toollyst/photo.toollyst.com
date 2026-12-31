@@ -1,5 +1,5 @@
-import { type BlendIf, blendIfMask } from '../core/color/blend-if';
-import { canvasBlend } from '../core/color/blend-modes';
+import { type BlendIf, blendIfMask } from '../core/blend-if';
+import { canvasBlend } from '../core/blend-modes';
 import { decontaminate } from '../selection/decontaminate';
 import { createCanvas, toBitmap, withPixels } from './canvas';
 

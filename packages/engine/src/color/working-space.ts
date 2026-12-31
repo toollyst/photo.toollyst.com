@@ -1,10 +1,5 @@
 import type { FloatPicture } from '../codecs/float-picture';
-import {
-  inverse,
-  type Mat3,
-  multiply,
-  transform,
-} from '../core/color/color-space';
+import { inverse, type Mat3, multiply, transform } from '../core/color-space';
 import { finiteSample } from '../core/finite';
 import {
   type Curve,

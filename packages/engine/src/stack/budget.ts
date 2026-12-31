@@ -1,4 +1,4 @@
-import { halvesFirst } from '../core/pixels/resample-filter';
+import { halvesFirst } from '../core/resample-filter';
 import { matchBytes } from '../retouch/fill-match';
 import { PILE_BYTES, ROW_FLOATS } from './band-rows';
 import { stretchTableBytes } from './boundary-warp';

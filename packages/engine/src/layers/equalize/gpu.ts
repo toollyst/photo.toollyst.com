@@ -1,5 +1,5 @@
 import { equalizeLevels } from '../../adjust/tones';
-import { type CountPass, runCountPass } from '../../render/gpu/math/count';
+import { type CountPass, runCountPass } from '../../render/gpu/count';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { equalize } from './spec';

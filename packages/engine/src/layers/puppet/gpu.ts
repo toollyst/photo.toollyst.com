@@ -8,7 +8,7 @@ import type { puppet } from './spec';
 /*
  * Worker only. Puppet Warp on the GPU (`render.ts`): the pins' field
  * worked out a cell at a time by the same moving least squares as
- * `filters/puppet.ts`'s `puppetField` (`core/place/mls.ts`'s `pinnedPoint`),
+ * `filters/puppet.ts`'s `puppetField` (`core/mls.ts`'s `pinnedPoint`),
  * then the picture read through it as `displacePixels` reads it
  * (`field.ts`), in floats. Each cell works from the pins' places less its
  * own, so its move comes out of small numbers rather than as the

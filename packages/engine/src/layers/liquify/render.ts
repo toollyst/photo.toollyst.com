@@ -1,5 +1,5 @@
 import { createCanvas } from '../../render/canvas';
-import { displacePixels, liquifyField } from '../../render/strokes/liquify';
+import { displacePixels, liquifyField } from '../../render/liquify';
 import type { LayerRenderer } from '../define';
 import type { liquify } from './spec';
 

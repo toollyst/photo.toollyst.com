@@ -16,8 +16,8 @@ import {
   TIP_SIDE,
   type Tip,
   tipFromPixels,
-} from '../../src/core/brush/brush-tip';
-import { normalizeStroke } from '../../src/core/path/stroke';
+} from '../../src/core/brush-tip';
+import { normalizeStroke } from '../../src/core/stroke';
 import type { Brush, Stroke } from '../../src/core/types';
 
 const S = 100;

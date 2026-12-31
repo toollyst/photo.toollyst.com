@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { blendColors } from '../../src/core/color/blend-modes';
-import { paintAt, paintStopValues } from '../../src/core/paint/paint-geometry';
+import { blendColors } from '../../src/core/blend-modes';
+import { paintAt, paintStopValues } from '../../src/core/paint-geometry';
 import { layerStyle } from '../../src/layers/style';
 import { exactStyled, over, type Surface } from '../../src/render/style-exact';
 import { patternPlace, styleGradientField } from '../../src/style/paint';

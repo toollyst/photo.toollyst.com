@@ -3,11 +3,11 @@ import type { BevelStyle, SatinStyle } from '../../style/bevel';
 import { CONTOURS, type ContourName, contourCurve } from '../../style/contour';
 import { lightOffset } from '../../style/effects';
 import { blurPicture } from './blur';
+import { distancePicture } from './distance';
 import { type GatherPass, runGatherPass } from './gather';
-import { distancePicture } from './math/distance';
-import { WGSL_TRIG } from './math/trig';
 import { type PixelPass, runPixelPass } from './pass';
 import type { Picture } from './picture';
+import { WGSL_TRIG } from './trig';
 
 /*
  * Worker only. Where each layer style effect shows, on the GPU: the same

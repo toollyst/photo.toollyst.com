@@ -1,4 +1,4 @@
-import { colorStats, matchColors } from '../../core/color/color-match';
+import { colorStats, matchColors } from '../../core/color-match';
 import type { Rect } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';

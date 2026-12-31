@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pathExtent } from '../../src/core/path/vector-path';
+import { pathExtent } from '../../src/core/vector-path';
 import { getLayerSpec } from '../../src/layers';
 import { layerSchema } from '../../src/layers/define';
 import { graphVector, layoutOf } from '../../src/layers/graph/vector';

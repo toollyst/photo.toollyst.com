@@ -3,14 +3,14 @@ import {
   type Cubic,
   cornerArc,
   traceRoundRect,
-} from '../../core/path/arcs';
+} from '../../core/arcs';
 import {
   type PathData,
   type PathPoint,
   type PathXY,
   pathInto,
   type Subpath,
-} from '../../core/path/vector-path';
+} from '../../core/vector-path';
 import {
   type ShapeOutlineProps,
   type ShapeTracer,

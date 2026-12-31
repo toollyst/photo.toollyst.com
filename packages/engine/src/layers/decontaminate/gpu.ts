@@ -2,7 +2,7 @@ import { decontaminatedPicture } from '../../render/gpu/decontaminate';
 import { layerMaskOf } from '../../render/gpu/mask';
 import { closePicture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import type { MaskValues } from '../../render/mask/mask';
+import type { MaskValues } from '../../render/mask';
 import type { decontaminate } from './spec';
 
 /*

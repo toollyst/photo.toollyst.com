@@ -1,4 +1,4 @@
-import { placementLinear } from '../../core/place/placement';
+import { placementLinear } from '../../core/placement';
 import type { Placement } from '../../core/types';
 import type { PropsOf } from '../../schema';
 import { setFont } from './layout';

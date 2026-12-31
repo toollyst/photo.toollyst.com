@@ -12,13 +12,13 @@ import {
   parseGraphData,
   parseTable,
   stepDecimals,
-} from '../../src/core/graph/graph-data';
+} from '../../src/core/graph-data';
 import {
   type GraphItem,
   type GraphOptions,
   graphLayout,
-} from '../../src/core/graph/graph-layout';
-import type { PathData } from '../../src/core/path/vector-path';
+} from '../../src/core/graph-layout';
+import type { PathData } from '../../src/core/vector-path';
 
 const OPTIONS: GraphOptions = {
   type: 'column',

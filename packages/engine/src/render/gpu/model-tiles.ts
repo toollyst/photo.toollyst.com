@@ -1,4 +1,4 @@
-import type { LevelTileSink } from '../../core/pixels/tiles';
+import type { LevelTileSink } from '../../core/tiles';
 import type { LevelPixels } from '../../retouch/pixels';
 import { type PixelPass, runPixelPass } from './pass';
 import {
@@ -10,7 +10,7 @@ import {
 } from './picture';
 
 /*
- * Worker only. Where a model's tiles go on the GPU engine (`core/pixels/tiles.ts`'s
+ * Worker only. Where a model's tiles go on the GPU engine (`core/tiles.ts`'s
  * `runTiles`): each tile up as it was drawn, unrounded, faded in over the
  * tiles before it across their overlap as `blendTile` fades, on the GPU.
  * Only the tile's part of the picture is worked on, then copied in.

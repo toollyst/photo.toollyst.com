@@ -5,13 +5,13 @@ import {
   MISSING_LAYER,
   MISSING_PIXELS,
   maskShape,
-} from '../mask/mask';
-import { valueKey } from '../strokes/stroke-cache';
+} from '../mask';
+import { valueKey } from '../stroke-cache';
 import { blurPicture } from './blur';
 import { drawnBoxOf } from './bounds';
-import { type PackedPass, packedIn } from './math/packed';
+import { keepDrawing, keptDrawing } from './kept-drawings';
 import { modelViewOf, subjectMaskOf } from './model-input';
-import { keepDrawing, keptDrawing } from './paint/kept-drawings';
+import { type PackedPass, packedIn } from './packed';
 import { type PixelPass, runPixelPass } from './pass';
 import {
   bitmapOf,
@@ -24,7 +24,7 @@ import type { GpuContext } from './renderer';
 import { stretchedPicture } from './resample';
 
 /*
- * Worker only. A layer's mask on the GPU (`render/mask/mask.ts`'s `maskOf`
+ * Worker only. A layer's mask on the GPU (`render/mask.ts`'s `maskOf`
  * makes it in 8 bits): a picture the size of the layer's input whose
  * alpha, in floats, is where the layer shows. Shapes (a box, an ellipse,
  * a path, brush strokes, the subject, an area) are drawn by the same

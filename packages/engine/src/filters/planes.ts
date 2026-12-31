@@ -4,7 +4,7 @@
  * it is mixed with), read anywhere with clamped bilinear sampling. Pure.
  */
 
-import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color/color-space';
+import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
 import type { Levels } from './levels';
 
 /** RGBA floats, 0–255, color premultiplied by alpha; `width` × `height`. */

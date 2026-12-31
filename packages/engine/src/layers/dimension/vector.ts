@@ -4,11 +4,11 @@ import {
   type DimensionSettings,
   dimensionLayout,
   formatDimension,
-} from '../../core/graph/dimension';
-import { estimateWidth } from '../../core/graph/graph-layout';
-import type { Unit } from '../../core/graph/units';
-import { mapPath, type PathData, tracePath } from '../../core/path/vector-path';
+} from '../../core/dimension';
+import { estimateWidth } from '../../core/graph-layout';
 import type { Line, Size } from '../../core/types';
+import type { Unit } from '../../core/units';
+import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import { isDeviceFont } from '../text/device-faces';
 import { readableFont } from '../text/fonts';
 import { outlineWords } from '../text/labels';

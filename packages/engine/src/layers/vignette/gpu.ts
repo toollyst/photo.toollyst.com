@@ -1,5 +1,5 @@
 import { vignetteRing } from '../../adjust/vignette';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import type { vignette } from './spec';
 

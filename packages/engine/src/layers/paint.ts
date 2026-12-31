@@ -1,16 +1,16 @@
-import { FREEFORM_SIDE, freeformField } from '../core/paint/freeform-gradient';
+import { FREEFORM_SIDE, freeformField } from '../core/freeform-gradient';
 import {
   type Fill,
   type GradientStop,
   type PatternArtwork,
   paintStops,
-} from '../core/paint/paint-geometry';
-import { type PatternTiling, tilingRepeat } from '../core/paint/pattern-tiling';
-import { MITER_LIMIT } from '../core/path/stroke-style';
-import { type PathData, tracePath } from '../core/path/vector-path';
+} from '../core/paint-geometry';
+import { type PatternTiling, tilingRepeat } from '../core/pattern-tiling';
+import { MITER_LIMIT } from '../core/stroke-style';
+import { type PathData, tracePath } from '../core/vector-path';
+import { paintBrush } from '../render/brush-paint';
 import { createCanvas } from '../render/canvas';
 import { builtInTile, patternPaint } from '../render/pattern';
-import { paintBrush } from '../render/strokes/brush-paint';
 import type { EntryPaint } from './appearance';
 import {
   isPlainMix,
@@ -140,7 +140,7 @@ export function fillFreeform(
 /**
  * The repeat of a pattern of artwork, `side` pixels the artwork's width,
  * over `background`: the artwork (its outlines, or its picture) at each
- * place the tiling puts it (`core/paint/pattern-tiling.ts`).
+ * place the tiling puts it (`core/pattern-tiling.ts`).
  */
 export function artTile(
   artwork: PatternArtwork,

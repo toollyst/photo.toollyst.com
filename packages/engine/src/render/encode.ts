@@ -14,12 +14,12 @@ import type { OutputSettings, Size } from '../core/types';
 import { EXR, outputBitsOf, outputTypeOf } from '../layers/encode/spec';
 import { askAvif } from './avif-asks';
 import { canvasOfLevels, createCanvas } from './canvas';
+import { scaledSize, thumbnailSizeOf } from './copy-sizes';
 import { deflateOnFiles, filesDeflater } from './files';
 import { mattedPicture, scaledPicture } from './gpu/copies';
 import { gainPicture, lightCounts, sdrPicture } from './gpu/gain-map';
 import { closePicture, floatsOf, type Picture } from './gpu/picture';
 import { ditheredLevelsOf } from './gpu/readout';
-import { scaledSize, thumbnailSizeOf } from './screen/copy-sizes';
 
 const AVIF = 'image/avif';
 const LOSSY = ['image/jpeg', 'image/webp', AVIF];

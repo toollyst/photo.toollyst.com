@@ -1,4 +1,4 @@
-import { parseAspect } from '../../core/place/geometry';
+import { parseAspect } from '../../core/geometry';
 import type { Size } from '../../core/types';
 import {
   quadOf,

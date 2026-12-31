@@ -1,10 +1,5 @@
-import { rgbOfHex } from '../core/color/color-space';
-import {
-  type Fill,
-  type FillProps,
-  fillOf,
-} from '../core/paint/paint-geometry';
-import { mapPath, type PathData, pathInto } from '../core/path/vector-path';
+import { rgbOfHex } from '../core/color-space';
+import { type Fill, type FillProps, fillOf } from '../core/paint-geometry';
 import {
   type BevelShape,
   litColor,
@@ -14,6 +9,7 @@ import {
   threeDScene,
 } from '../core/three-d';
 import type { Size } from '../core/types';
+import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { prop } from '../schema';
 import { artMarks, type BrushArtLookup, threeDArtId } from './brushes';
 import { liveOutline } from './live-effects';

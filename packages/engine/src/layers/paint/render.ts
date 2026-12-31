@@ -6,14 +6,14 @@ import {
   layStroke,
   paintedStroke,
 } from '../../brush/paint';
-import type { Pixels } from '../../core/color/palette';
-import { type SymmetryKind, symmetricStrokes } from '../../core/path/symmetry';
+import type { Pixels } from '../../core/palette';
+import { type SymmetryKind, symmetricStrokes } from '../../core/symmetry';
 import type { Stroke } from '../../core/types';
+import { paintAutoStroke, weighPainted } from '../../render/auto-mask';
 import { createCanvas } from '../../render/canvas';
-import { paintStrokes } from '../../render/mask/mask-shapes';
-import { paintAutoStroke, weighPainted } from '../../render/models/auto-mask';
-import { samplePicture } from '../../render/strokes/retouch';
-import { keepCanvas, resumedCanvas } from '../../render/strokes/stroke-canvas';
+import { paintStrokes } from '../../render/mask-shapes';
+import { samplePicture } from '../../render/retouch';
+import { keepCanvas, resumedCanvas } from '../../render/stroke-canvas';
 import type { LayerRenderer } from '../define';
 import { paintKeys } from './keys';
 import type { paint } from './spec';
@@ -21,7 +21,7 @@ import type { paint } from './spec';
 /*
  * Worker only. Brush strokes in 8 bits, stroke by stroke over what the
  * strokes before drew: the longest run of them already drawn is kept
- * (`render/strokes/stroke-canvas.ts`), so a new stroke draws only itself.
+ * (`render/stroke-canvas.ts`), so a new stroke draws only itself.
  */
 
 export const renderPaint: LayerRenderer<typeof paint.props> = async (

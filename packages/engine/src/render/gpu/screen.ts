@@ -1,5 +1,5 @@
 import { WGSL_SDR_LIGHT } from '../../core/sdr-curve';
-import { fitSide } from '../screen/copy-sizes';
+import { fitSide } from '../copy-sizes';
 import { scaledPicture } from './copies';
 import { isSoftwareDevice } from './device';
 import { BUFFER, MAP_READ, TEXTURE } from './flags';

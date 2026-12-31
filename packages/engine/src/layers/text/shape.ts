@@ -1,7 +1,7 @@
 import {
   type FontVariations,
   parseVariations,
-} from '../../core/text/font-variations';
+} from '../../core/font-variations';
 import type { OutlineFace, OutlineFont, OutlineGlyph } from './outline';
 import { textAxes, variedGlyph } from './variable';
 

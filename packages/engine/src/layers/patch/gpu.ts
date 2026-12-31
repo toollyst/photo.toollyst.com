@@ -7,11 +7,11 @@ import {
   shiftedMask,
 } from '../../render/gpu/mask';
 import { healedPicture } from '../../render/gpu/membrane';
-import { brushOfAlpha, GpuRetouch } from '../../render/gpu/paint/retouch';
 import { gpuFill } from '../../render/gpu/patch-match';
 import { closePicture, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import type { MaskValues } from '../../render/mask/mask';
+import { brushOfAlpha, GpuRetouch } from '../../render/gpu/retouch';
+import type { MaskValues } from '../../render/mask';
 import {
   alongPlane,
   aroundHole,

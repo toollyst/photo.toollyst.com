@@ -1,5 +1,5 @@
-import { noiseRamp } from '../../core/paint/noise-gradient';
-import { channelsAt, gradientStops } from '../../core/paint/paint-geometry';
+import { noiseRamp } from '../../core/noise-gradient';
+import { channelsAt, gradientStops } from '../../core/paint-geometry';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { CURVE_SAMPLES, joinCurves } from '../../render/gpu/tables';

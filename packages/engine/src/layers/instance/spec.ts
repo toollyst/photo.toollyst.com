@@ -1,5 +1,5 @@
-import { NINE_SLICE_GUIDES } from '../../core/place/nine-slice';
-import { FULL_PLACEMENT } from '../../core/place/placement';
+import { NINE_SLICE_GUIDES } from '../../core/nine-slice';
+import { FULL_PLACEMENT } from '../../core/placement';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

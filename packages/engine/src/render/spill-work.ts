@@ -1,4 +1,4 @@
-import { OutOfDisk, SpillPool } from '../core/pixels/spill-plane';
+import { OutOfDisk, SpillPool } from '../core/spill-plane';
 import { outOfDiskText, type Spill } from '../stack/budget';
 import { holdWorking } from './memory-budget';
 import { scratchNow } from './scratch';

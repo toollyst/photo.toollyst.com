@@ -1,6 +1,6 @@
 import { type PuppetMode, pinsOf, puppetField } from '../../filters/puppet';
 import { createCanvas } from '../../render/canvas';
-import { displacePixels } from '../../render/strokes/liquify';
+import { displacePixels } from '../../render/liquify';
 import type { LayerRenderer } from '../define';
 import type { puppet } from './spec';
 

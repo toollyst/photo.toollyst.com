@@ -1,5 +1,5 @@
 import { colorViewProgram, WARNING_GRAY } from '../../color/view';
-import type { LutTable } from '../../core/color/lut';
+import type { LutTable } from '../../core/lut';
 import { assetTable } from '../../render/gpu/asset-tables';
 import {
   PROGRAM_PASS,
@@ -11,7 +11,7 @@ import type { lut } from './spec';
 import { lutSourceOf } from './table';
 
 /*
- * Worker only. A LUT on the GPU (`core/color/lut.ts`'s `sampleLut`, as the
+ * Worker only. A LUT on the GPU (`core/lut.ts`'s `sampleLut`, as the
  * 8-bit `applyLut` reads it): the file's own table in floats, read between
  * its points, the color taken in the table's range (DOMAIN_MIN/MAX); past
  * it, the table's edge. Nothing rounded or clipped on the way out. A

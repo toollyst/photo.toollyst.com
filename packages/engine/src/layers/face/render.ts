@@ -1,5 +1,5 @@
 import { createCanvas } from '../../render/canvas';
-import { displacePixels } from '../../render/strokes/liquify';
+import { displacePixels } from '../../render/liquify';
 import { smoothSkin } from '../../retouch/skin';
 import type { LayerRenderer } from '../define';
 import { faceField } from './field';

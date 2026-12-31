@@ -8,7 +8,7 @@
  * premultiplied float planes.
  */
 
-import { boxMean } from '../core/pixels/box-blur';
+import { boxMean } from '../core/box-blur';
 import { guidedFilter } from '../retouch/guided-filter';
 import { apertureBlur, type Iris, SIX_BLADES } from './aperture';
 import { meanOfTwo, type Planes } from './planes';

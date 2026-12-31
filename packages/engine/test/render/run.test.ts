@@ -45,8 +45,8 @@ vi.mock('../../src/render/gpu/device', async (actual) => ({
   ...(await actual<typeof import('../../src/render/gpu/device')>()),
   gpuDevice: async () => gpu.device,
 }));
-vi.mock('../../src/render/gpu/math/fused', async (actual) => ({
-  ...(await actual<typeof import('../../src/render/gpu/math/fused')>()),
+vi.mock('../../src/render/gpu/fused', async (actual) => ({
+  ...(await actual<typeof import('../../src/render/gpu/fused')>()),
   fusedPicture: (_: GPUDevice, on: Picture) =>
     standPicture(
       new Float32Array(on.width * on.height * 4),

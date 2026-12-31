@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { pictureMap, squareToQuad } from '../../src/core/place/placement';
+import { pictureMap, squareToQuad } from '../../src/core/placement';
 import type { Stroke } from '../../src/core/types';
+import { displacePixels, liquifyField } from '../../src/render/liquify';
 import {
   drawMesh,
   mipLevels,
   type Pixels,
   premultiply,
 } from '../../src/render/resample';
-import { displacePixels, liquifyField } from '../../src/render/strokes/liquify';
 
 /** An opaque picture whose pixels come from `color(x, y)`. */
 function picture(

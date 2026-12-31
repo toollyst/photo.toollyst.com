@@ -1,8 +1,5 @@
-import {
-  fillMeshTriangles,
-  meshTriangles,
-} from '../../core/paint/gradient-mesh';
-import { placementBox } from '../../core/place/geometry';
+import { placementBox } from '../../core/geometry';
+import { fillMeshTriangles, meshTriangles } from '../../core/gradient-mesh';
 import { createCanvas } from '../../render/canvas';
 import { drawPlaced } from '../../render/placed';
 import type { LayerRenderer } from '../define';

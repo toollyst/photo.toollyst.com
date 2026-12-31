@@ -4,9 +4,9 @@ import {
   wideAngleBend,
   wideAngleLens,
 } from '../../filters/wide-angle';
-import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type MapPass, remappedByPass } from '../../render/gpu/remap';
 import type { GpuRenderer } from '../../render/gpu/renderer';
+import { WGSL_TRIG } from '../../render/gpu/trig';
 import { type wideAngle, wideAngleSettings } from './spec';
 
 /*

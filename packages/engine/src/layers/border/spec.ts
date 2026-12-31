@@ -1,4 +1,4 @@
-import { MAX_CANVAS, parseAspect } from '../../core/place/geometry';
+import { MAX_CANVAS, parseAspect } from '../../core/geometry';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';

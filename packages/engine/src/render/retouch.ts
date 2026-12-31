@@ -1,0 +1,207 @@
+import type { Stroke } from '../core/types';
+import type { RenderContext } from '../layers/define';
+import { cloneSourceMover } from '../retouch/clone-source';
+import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
+import {
+  isFlatPlane,
+  type PlaneEdges,
+  planeSources,
+  readAt,
+  sourcesBox,
+  sourcesIn,
+} from '../retouch/plane';
+import { strokeBounds, strokeShift } from '../retouch/strokes';
+import { createCanvas } from './canvas';
+import { paintStrokes } from './mask-shapes';
+import { pictureKey, settingsKey, strokeKeys } from './stroke-cache';
+import { keepCanvas, resumedCanvas } from './stroke-canvas';
+
+/*
+ * Worker only. How the retouching layers paint: stroke by stroke onto a
+ * clear canvas the engine puts over the layer's input. Each stroke reads
+ * the picture as the strokes before it left it (what it reads, then what
+ * was painted so far), so strokes build on each other as on paper, and
+ * paints its result through its own soft brush. What the earlier strokes
+ * painted is kept (`retouching`): a new stroke paints only itself.
+ */
+
+/** What retouching reads: the input, or on a layer with `all`, everything under it too. */
+export function samplePicture(
+  input: ImageBitmap,
+  sample: string,
+  context: RenderContext,
+): CanvasImageSource {
+  if (sample !== 'all' || !context.under) return input;
+  const [canvas, ctx] = createCanvas(input.width, input.height);
+  ctx.drawImage(context.under, 0, 0);
+  ctx.drawImage(input, 0, 0);
+  return canvas;
+}
+
+/** `pixels` drawn into a new canvas. */
+export function canvasOf(pixels: Pixels): OffscreenCanvas {
+  const [canvas, ctx] = createCanvas(pixels.width, pixels.height);
+  const image = ctx.createImageData(pixels.width, pixels.height);
+  image.data.set(pixels.data);
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Where a canvas is not clear, as 1s. */
+export function alphaOf(canvas: OffscreenCanvas, threshold = 0): Uint8Array {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas is not available.');
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const inside = new Uint8Array(canvas.width * canvas.height);
+  for (let i = 0; i < inside.length; i++) {
+    inside[i] = data[i * 4 + 3] > threshold ? 1 : 0;
+  }
+  return inside;
+}
+
+/**
+ * A stroke's brush over a `width` × `height` picture, in `box` of it, as
+ * the alpha of a canvas the box's size. Both engines paint through it.
+ */
+export function strokeCoverage(
+  stroke: Stroke,
+  box: PixelBox,
+  width: number,
+  height: number,
+): OffscreenCanvas {
+  const [canvas, ctx] = createCanvas(box.width, box.height);
+  ctx.translate(-box.x, -box.y);
+  paintStrokes(
+    ctx,
+    [{ ...stroke, erase: false, color: '#000' }],
+    width,
+    height,
+  );
+  return canvas;
+}
+
+export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
+  ...box,
+  x: box.x + by.dx,
+  y: box.y + by.dy,
+});
+
+/**
+ * A retouching layer (`kind`, its spec's `schema`) painting `strokes`
+ * over `input`: its canvas with the longest run of them already painted
+ * on it (`stroke-canvas.ts`; every stroke reads the picture, so the
+ * picture counts), the strokes left to paint, and `keep` to keep what it
+ * holds once they are.
+ */
+export function retouching(
+  kind: string,
+  schema: Record<string, unknown>,
+  props: Record<string, unknown> & { strokes: Stroke[]; sample: string },
+  input: ImageBitmap,
+  context: RenderContext,
+) {
+  const { width, height } = input;
+  const reads = `${pictureKey(input)} ${
+    props.sample === 'all' ? pictureKey(context.under) : ''
+  }`;
+  const keys = strokeKeys(
+    `${kind} ${width}x${height} ${settingsKey(schema, props, 'strokes')} ${reads}`,
+    props.strokes,
+  );
+  const start = resumedCanvas<null>(keys, width, height);
+  const retouch = new Retouch(
+    samplePicture(input, props.sample, context),
+    width,
+    height,
+    start,
+  );
+  return {
+    retouch,
+    strokes: props.strokes.slice(start.done),
+    keep: () => keepCanvas(keys, start.from, retouch.out, null),
+  };
+}
+
+/** The canvas retouching paints on, and the picture it reads. */
+export class Retouch {
+  readonly out: OffscreenCanvas;
+  private readonly ctx: OffscreenCanvasRenderingContext2D;
+
+  /** With `on`, it paints on that canvas (the strokes so far on it). */
+  constructor(
+    private readonly picture: CanvasImageSource,
+    readonly width: number,
+    readonly height: number,
+    on?: {
+      canvas: OffscreenCanvas;
+      context: OffscreenCanvasRenderingContext2D;
+    },
+  ) {
+    [this.out, this.ctx] = on
+      ? [on.canvas, on.context]
+      : createCanvas(width, height);
+  }
+
+  /** The pixels a stroke can touch, `margin` more each way, inside the picture. */
+  boxOf(stroke: Stroke, margin = 0): PixelBox | null {
+    return clipBox(
+      strokeBounds(stroke, this.width, this.height, margin),
+      this.width,
+      this.height,
+    );
+  }
+
+  /** The picture as retouched so far, in `box`; clear past its edges. */
+  read(box: PixelBox): Pixels {
+    const [canvas, ctx] = createCanvas(box.width, box.height);
+    ctx.drawImage(this.picture, -box.x, -box.y);
+    ctx.drawImage(this.out, -box.x, -box.y);
+    const { data } = ctx.getImageData(0, 0, box.width, box.height);
+    canvas.width = 0;
+    return { width: box.width, height: box.height, data };
+  }
+
+  /**
+   * What a copying stroke brings to `box`: the picture shifted by its
+   * source's offset, or on a plane (Vanishing Point) read along it. Null
+   * for a stroke without a source.
+   */
+  copied(stroke: Stroke, box: PixelBox, plane: PlaneEdges): Pixels | null {
+    const turned = isFlatPlane(plane)
+      ? cloneSourceMover(stroke, this.width, this.height)
+      : null;
+    if (isFlatPlane(plane) && !turned) {
+      const shift = strokeShift(stroke, this.width, this.height);
+      return shift ? this.read(moved(box, shift)) : null;
+    }
+    const sources = turned
+      ? sourcesIn(box, turned)
+      : planeSources(stroke, plane, box, this.width, this.height);
+    if (!sources) return null;
+    const from = sourcesBox(sources, this.width, this.height);
+    if (!from) return null;
+    return readAt(this.read(from), from, sources, box);
+  }
+
+  /** The stroke's brush in `box`, as the alpha of a canvas the box's size. */
+  coverage(stroke: Stroke, box: PixelBox): OffscreenCanvas {
+    return strokeCoverage(stroke, box, this.width, this.height);
+  }
+
+  /** Paints `pixels` (the box's size) through the brush. */
+  paint(box: PixelBox, pixels: Pixels, coverage: OffscreenCanvas) {
+    const patch = canvasOf(pixels);
+    const ctx = patch.getContext('2d');
+    if (!ctx) throw new Error('Canvas is not available.');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(coverage, 0, 0);
+    this.ctx.drawImage(patch, box.x, box.y);
+  }
+
+  /** Takes back what was painted under the brush. */
+  erase(box: PixelBox, coverage: OffscreenCanvas) {
+    this.ctx.globalCompositeOperation = 'destination-out';
+    this.ctx.drawImage(coverage, box.x, box.y);
+    this.ctx.globalCompositeOperation = 'source-over';
+  }
+}

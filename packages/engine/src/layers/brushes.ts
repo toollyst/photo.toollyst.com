@@ -2,20 +2,9 @@ import {
   BRISTLE_SHAPES,
   type BristleShape,
   bristleLines,
-} from '../core/brush/bristle';
-import {
-  normalizePenSamples,
-  PEN_INPUTS,
-  type PenInput,
-  penReading,
-} from '../core/brush/pen-data';
-import { rgbOfHex } from '../core/color/color-space';
-import type { Fill } from '../core/paint/paint-geometry';
-import {
-  patternArtId,
-  patternPictureId,
-  pictureArt,
-} from '../core/paint/pattern-tiling';
+} from '../core/bristle';
+import { rgbOfHex } from '../core/color-space';
+import type { Fill } from '../core/paint-geometry';
 import {
   type AlongMap,
   ART_BRUSHES,
@@ -32,14 +21,25 @@ import {
   type PlacedTile,
   patternTiles,
   scatterCopies,
-} from '../core/path/path-brushes';
+} from '../core/path-brushes';
+import {
+  patternArtId,
+  patternPictureId,
+  pictureArt,
+} from '../core/pattern-tiling';
+import {
+  normalizePenSamples,
+  PEN_INPUTS,
+  type PenInput,
+  penReading,
+} from '../core/pen-data';
+import type { Rect } from '../core/types';
 import {
   bendPath,
   mapPath,
   type PathData,
   tracePath,
-} from '../core/path/vector-path';
-import type { Rect } from '../core/types';
+} from '../core/vector-path';
 import { prop } from '../schema';
 import type { BrushPainting, VectorMark, VectorStroke } from './vector';
 

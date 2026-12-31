@@ -1,6 +1,6 @@
-import { rgbOfHex } from '../../core/color/color-space';
+import { rgbOfHex } from '../../core/color-space';
+import { WGSL_HASH } from '../../render/gpu/hash';
 import { kuwaharaPicture } from '../../render/gpu/kuwahara';
-import { WGSL_HASH } from '../../render/gpu/math/hash';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, type Picture } from '../../render/gpu/picture';
 import { regionPicture } from '../../render/gpu/region';

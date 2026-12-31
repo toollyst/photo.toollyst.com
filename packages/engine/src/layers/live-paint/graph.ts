@@ -1,15 +1,11 @@
+import { placementBox } from '../../core/geometry';
 import {
   type LivePaintGraph,
   type LivePaintMark,
   livePaintGraph,
-} from '../../core/path/live-paint';
-import {
-  mapPath,
-  type PathData,
-  type PathXY,
-} from '../../core/path/vector-path';
-import { placementBox } from '../../core/place/geometry';
+} from '../../core/live-paint';
 import type { Placement, Size } from '../../core/types';
+import { mapPath, type PathData, type PathXY } from '../../core/vector-path';
 
 /*
  * A Live Paint layer's faces and edges, worked out the same way wherever

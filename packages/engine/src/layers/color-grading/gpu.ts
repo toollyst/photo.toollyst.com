@@ -4,7 +4,7 @@ import {
   gradeShape,
   isNeutralGrading,
 } from '../../adjust/color-grading';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import type { colorGrading, GRADE_RANGES } from './spec';
 

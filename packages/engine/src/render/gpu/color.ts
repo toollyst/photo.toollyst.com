@@ -1,4 +1,4 @@
-import { type Mat3, rgbOfHex } from '../../core/color/color-space';
+import { type Mat3, rgbOfHex } from '../../core/color-space';
 import type { PixelPass } from './pass';
 
 /*
@@ -77,7 +77,7 @@ fn chroma_at(d: f32, l: f32, to: f32, rest: f32) -> f32 {
 `;
 
 /**
- * Oklab both ways, on linear sRGB (`core/color/color-space.ts`'s `oklabOf` and
+ * Oklab both ways, on linear sRGB (`core/color-space.ts`'s `oklabOf` and
  * `linearOfOklab`); the cube root is odd, so colors outside sRGB go and
  * come back.
  */
@@ -141,7 +141,7 @@ fn times_matrix(c: vec3f) -> vec3f {
 
 /**
  * A 3×3 matrix on the light itself (linear sRGB), as white balance and
- * lens filters work (`core/color/white-balance.ts`'s `applyLinearMatrix`).
+ * lens filters work (`core/white-balance.ts`'s `applyLinearMatrix`).
  */
 export const LINEAR_MATRIX: PixelPass = {
   name: 'linear matrix',

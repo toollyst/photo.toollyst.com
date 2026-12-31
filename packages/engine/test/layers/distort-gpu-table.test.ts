@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { distortPassInputs } from '../../src/layers/distort/gpu';
-import { FIXED_LIMBS, fixedPhase } from '../../src/render/gpu/math/phase';
+import { FIXED_LIMBS, fixedPhase } from '../../src/render/gpu/phase';
 
 /*
  * The GPU Distort's waves, phased in whole numbers: for every row and

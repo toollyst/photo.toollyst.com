@@ -1,16 +1,17 @@
-import { freeformSources } from '../core/paint/freeform-gradient';
-import { type Fill, paintStopValues } from '../core/paint/paint-geometry';
-import { patternSize } from '../core/paint/pattern';
-import { gradientPlane } from '../core/paint/vector-gradient';
 import {
   type Affine,
   affineStretch,
   invertAffine,
   multiplyAffine,
   translateAffine,
-} from '../core/place/affine';
-import { placementLinear } from '../core/place/placement';
+} from '../core/affine';
+import { freeformSources } from '../core/freeform-gradient';
+import { type Fill, paintStopValues } from '../core/paint-geometry';
+import { patternSize } from '../core/pattern';
+import { placementLinear } from '../core/placement';
 import type { Placement, Size } from '../core/types';
+import { gradientPlane } from '../core/vector-gradient';
+import { paintBrush } from '../render/brush-paint';
 import { BENT_LEAST } from '../render/distort';
 import {
   boxAround,
@@ -21,7 +22,6 @@ import {
   rgbaOfColor,
 } from '../render/drawing';
 import type { Face } from '../render/face-pages';
-import { paintBrush } from '../render/strokes/brush-paint';
 import { patternPlace } from '../style/paint';
 import { artTile, strokeStyle } from './paint';
 import { PathRecorder } from './shape/to-path';

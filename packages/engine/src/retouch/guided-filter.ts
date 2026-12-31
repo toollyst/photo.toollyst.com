@@ -1,4 +1,4 @@
-import { boxMean } from '../core/pixels/box-blur';
+import { boxMean } from '../core/box-blur';
 
 /*
  * The guided filter (He, Sun and Tang): an edge-keeping smoothing that

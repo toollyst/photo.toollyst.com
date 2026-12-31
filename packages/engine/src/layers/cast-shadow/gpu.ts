@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color/color-space';
+import { rgbOfHex } from '../../core/color-space';
 import { type CastShadow, shadowFall } from '../../filters/composite';
 import { boxBlurPicture } from '../../render/gpu/blur';
 import { type GatherPass, runGatherPass } from '../../render/gpu/gather';

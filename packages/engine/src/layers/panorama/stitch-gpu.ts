@@ -1,5 +1,5 @@
-import { type TileBox, tileBoxes } from '../../core/pixels/picture-tiles';
-import type { Plane, SpillPool } from '../../core/pixels/spill-plane';
+import { type TileBox, tileBoxes } from '../../core/picture-tiles';
+import type { Plane, SpillPool } from '../../core/spill-plane';
 import { BUFFER, MAP_READ } from '../../render/gpu/flags';
 import { computePipeline } from '../../render/gpu/pass';
 import {

@@ -13,12 +13,8 @@ import {
   shapeBuilder,
   simplifyPath,
   smoothPath,
-} from '../../src/core/path/path-ops';
-import type {
-  PathData,
-  PathPoint,
-  PathXY,
-} from '../../src/core/path/vector-path';
+} from '../../src/core/path-ops';
+import type { PathData, PathPoint, PathXY } from '../../src/core/vector-path';
 import {
   cubicsOf,
   distanceArea,

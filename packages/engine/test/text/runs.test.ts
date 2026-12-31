@@ -5,7 +5,7 @@ import {
   spliceRuns,
   styleAt,
   styleRuns,
-} from '../../src/core/text/text-runs';
+} from '../../src/core/text-runs';
 import { type Measurer, planText } from '../../src/layers/text/plan';
 import { fontsOf, isRich, richText } from '../../src/layers/text/rich';
 

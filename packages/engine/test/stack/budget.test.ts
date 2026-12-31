@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tileBoxes } from '../../src/core/pixels/picture-tiles';
+import { tileBoxes } from '../../src/core/picture-tiles';
 import { memoryBudgetOf } from '../../src/render/memory-budget';
 import { ROW_FLOATS } from '../../src/stack/band-rows';
 import {

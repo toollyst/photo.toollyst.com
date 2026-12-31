@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boxSizesFor } from '../../src/core/pixels/box-blur';
+import { boxSizesFor } from '../../src/core/box-blur';
 import { type LayerKind, layerSpecs } from '../../src/layers';
 import { gpuReach } from '../../src/layers/gpu-reach';
 import { gaussianReach } from '../../src/render/gpu/blur';

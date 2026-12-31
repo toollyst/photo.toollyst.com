@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IDENTITY_AFFINE } from '../../src/core/place/affine';
+import { IDENTITY_AFFINE } from '../../src/core/affine';
 import { drawMarks } from '../../src/layers/paint-ops';
 import type { VectorMark, VectorTracer } from '../../src/layers/vector';
 import type {

@@ -8,7 +8,7 @@ import type { Picture } from './picture';
  * so a see-through edge doesn't darken or tint what it is mixed with. The
  * map is worked out on the CPU by the same pure function the 8-bit engine
  * reads through (`filters/wide-angle.ts`'s `remapPixels`, `filters/distort.ts`,
- * `render/strokes/liquify.ts`'s `displacePixels`, `filters/displace.ts`); only the
+ * `render/liquify.ts`'s `displacePixels`, `filters/displace.ts`); only the
  * reading is here. Where the map would be the most of the work, a pass
  * works it out on the GPU instead and is read the same way
  * (`remappedByPass`). Layers that bend their pixels by a map share it, as

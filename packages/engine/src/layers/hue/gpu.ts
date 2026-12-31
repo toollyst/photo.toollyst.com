@@ -1,5 +1,5 @@
 import { WGSL_HSL } from '../../render/gpu/color';
-import { type GpuPoint, pointRenderer } from '../../render/gpu/math/fused';
+import { type GpuPoint, pointRenderer } from '../../render/gpu/fused';
 import type { PixelPass } from '../../render/gpu/pass';
 import type { hue } from './spec';
 

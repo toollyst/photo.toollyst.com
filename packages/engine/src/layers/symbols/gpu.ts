@@ -1,6 +1,6 @@
 import type { Size } from '../../core/types';
 import type { Drawing } from '../../render/drawing';
-import { drawnPicture } from '../../render/gpu/paint/drawing';
+import { drawnPicture } from '../../render/gpu/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { type ArtSources, brushArtOf } from '../brushes';

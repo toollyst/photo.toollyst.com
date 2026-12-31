@@ -1,5 +1,5 @@
-import { FULL_RECT } from '../../core/place/geometry';
-import { FULL_PLACEMENT } from '../../core/place/placement';
+import { FULL_RECT } from '../../core/geometry';
+import { FULL_PLACEMENT } from '../../core/placement';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { STYLE_PROPS } from '../style';

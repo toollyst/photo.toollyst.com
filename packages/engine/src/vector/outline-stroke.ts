@@ -1,13 +1,13 @@
-import type { Fill } from '../core/paint/paint-geometry';
+import type { Fill } from '../core/paint-geometry';
 import {
   cleanOutline,
   combinePaths,
   type Outline,
   outlineStroke,
   type Paper,
-} from '../core/path/path-ops';
-import type { PathData } from '../core/path/vector-path';
+} from '../core/path-ops';
 import type { Size } from '../core/types';
+import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import type { BrushArtLookup } from '../layers/brushes';
 import { layerSchema } from '../layers/define';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getLayerSpec, MAX_CANVAS } from '../../src';
-import { boxBlur, boxMean } from '../../src/core/pixels/box-blur';
+import { boxBlur, boxMean } from '../../src/core/box-blur';
 import { apertureBlur } from '../../src/filters/aperture';
 import {
   boxBlurPlanes,

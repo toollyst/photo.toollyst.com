@@ -1,4 +1,4 @@
-import type { TileBox } from '../core/pixels/picture-tiles';
+import type { TileBox } from '../core/picture-tiles';
 import {
   cellsOf,
   isMarked,

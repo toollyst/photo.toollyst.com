@@ -1,4 +1,4 @@
-import { rgbOfHex, rgbOfLab } from '../core/color/color-space';
+import { rgbOfHex, rgbOfLab } from '../core/color-space';
 
 /*
  * Swatch files, as Adobe's apps trade them: Adobe Swatch Exchange (.ase:

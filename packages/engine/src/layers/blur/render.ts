@@ -21,8 +21,8 @@ import { pathBlur } from '../../filters/path-blur';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas, withPixels } from '../../render/canvas';
-import { withinRegion } from '../../render/mask/region';
-import { cachedDepth } from '../../render/models/depth';
+import { cachedDepth } from '../../render/depth';
+import { withinRegion } from '../../render/region';
 import type { LayerRenderer, RenderContext } from '../define';
 import type { blur } from './spec';
 

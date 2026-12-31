@@ -1,48 +1,33 @@
-import { type Area, normalizeArea } from '../core/area/area';
-import { normalizePenSamples, type PenSample } from '../core/brush/pen-data';
-import { CURVE_CHANNELS, normalizeCurve } from '../core/color/curve';
-import type { RawDevelop } from '../core/color/raw-develop';
+import { normalizeAppearance, type StoredEntry } from '../core/appearance';
+import { type Area, normalizeArea } from '../core/area';
+import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
-import {
-  type InstanceOverride,
-  normalizeInstanceOverrides,
-} from '../core/instance-overrides';
-import { type LensProfile, normalizeLensProfile } from '../core/lens-profile';
 import {
   type FreeformPoint,
   normalizeFreeformPoints,
-} from '../core/paint/freeform-gradient';
-import {
-  type ColorMesh,
-  normalizeColorMesh,
-} from '../core/paint/gradient-mesh';
-import { type ColorStop, normalizeStops } from '../core/paint/paint-geometry';
-import { normalizeAppearance, type StoredEntry } from '../core/path/appearance';
-import {
-  type LivePaintMark,
-  normalizeLivePaints,
-} from '../core/path/live-paint';
-import { normalizeStroke } from '../core/path/stroke';
-import { normalizeSymbols, type SymbolInstance } from '../core/path/symbols';
-import {
-  normalizeWidthPoints,
-  type WidthPoint,
-} from '../core/path/variable-stroke';
-import {
-  normalizeEffects,
-  type VectorEffect,
-} from '../core/path/vector-effects';
-import { normalizePath, type PathData } from '../core/path/vector-path';
+} from '../core/freeform-gradient';
 import {
   clamp,
   clampFreeRect,
   clampPlacement,
   clampRect,
   FULL_RECT,
-} from '../core/place/geometry';
-import { type FieldPin, normalizePins } from '../core/place/pins';
-import { normalizeWarp } from '../core/place/placement';
-import { normalizeRuns, type TextRun } from '../core/text/text-runs';
+} from '../core/geometry';
+import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
+import {
+  type InstanceOverride,
+  normalizeInstanceOverrides,
+} from '../core/instance-overrides';
+import { type LensProfile, normalizeLensProfile } from '../core/lens-profile';
+import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
+import { type ColorStop, normalizeStops } from '../core/paint-geometry';
+import { normalizePenSamples, type PenSample } from '../core/pen-data';
+import { type FieldPin, normalizePins } from '../core/pins';
+import { normalizeWarp } from '../core/placement';
+import type { RawDevelop } from '../core/raw-develop';
+import { normalizeStroke } from '../core/stroke';
+import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
+import { normalizeRuns, type TextRun } from '../core/text-runs';
 import { normalizeTracks, type TimelineTrack } from '../core/timeline';
 import type {
   Artboard,
@@ -54,6 +39,9 @@ import type {
   Stroke,
   WarpMesh,
 } from '../core/types';
+import { normalizeWidthPoints, type WidthPoint } from '../core/variable-stroke';
+import { normalizeEffects, type VectorEffect } from '../core/vector-effects';
+import { normalizePath, type PathData } from '../core/vector-path';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -206,7 +194,7 @@ export type WidthsProp = Base<WidthPoint[]> & { type: 'widths' };
 
 /**
  * More fills and strokes on an object, over or under its own (Illustrator's
- * Appearance, `core/path/appearance.ts`), the top one first. Lengths are % of
+ * Appearance, `core/appearance.ts`), the top one first. Lengths are % of
  * the picture's shorter side with `of`, else of the object's own unit (a
  * text's font size).
  */
@@ -217,7 +205,7 @@ export type AppearanceProp = Base<StoredEntry[]> & {
 
 /**
  * Live effects on a vector outline, in order (Illustrator's Effect menu,
- * `core/path/vector-effects.ts`): each changes the outline the one before made.
+ * `core/vector-effects.ts`): each changes the outline the one before made.
  * Lengths are % of the picture's shorter side.
  */
 export type EffectsProp = Base<VectorEffect[]> & { type: 'effects' };

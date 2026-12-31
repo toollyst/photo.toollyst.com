@@ -1,12 +1,12 @@
-import { blendColors } from '../core/color/blend-modes';
-import { fieldAt, type GradientField } from '../core/paint/gradient-field';
-import { type NoiseGradient, noiseRamp } from '../core/paint/noise-gradient';
+import { blendColors } from '../core/blend-modes';
+import { fieldAt, type GradientField } from '../core/gradient-field';
+import { type NoiseGradient, noiseRamp } from '../core/noise-gradient';
 import {
   type GradientStop,
   paintAt,
   paintStopValues,
-} from '../core/paint/paint-geometry';
-import { type PatternName, patternTile } from '../core/paint/pattern';
+} from '../core/paint-geometry';
+import { type PatternName, patternTile } from '../core/pattern';
 import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
@@ -23,7 +23,7 @@ import {
   within,
 } from '../style/effects';
 import { patternPlace, styleGradientField } from '../style/paint';
-import { drawnBox } from './screen/drawn';
+import { drawnBox } from './drawn';
 
 /*
  * A layer's style worked out exactly, in floats on the CPU: the same

@@ -2,7 +2,7 @@ import { isFloatTiff, rgbaBytesOf } from '../codecs/float-tiff';
 import { retire, scheduleSweep } from './cache';
 import { type PixelBand, readPixelFile, readPixelFileBands } from './files';
 import { forgetAssetTable } from './gpu/asset-tables';
-import { finitePicture } from './gpu/math/finite';
+import { finitePicture } from './gpu/finite';
 import {
   closePicture,
   newPicture,

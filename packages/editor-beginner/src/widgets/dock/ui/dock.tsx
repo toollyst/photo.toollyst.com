@@ -46,10 +46,7 @@ import {
   openPop,
   togglePop,
 } from '../../../shared/lib/photo-layers';
-import {
-  type DockPop,
-  useBeginner,
-} from '../../../shared/model/stage/beginner';
+import { type DockPop, useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 type DockAction = {

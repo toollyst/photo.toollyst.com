@@ -34,7 +34,7 @@ import {
   type TilePictures,
   useDeveloping,
 } from '../../../features/add-items';
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { useKeyboardRoom } from '../lib/use-keyboard-room';
 import { Tile } from './tile';
 

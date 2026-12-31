@@ -1,12 +1,12 @@
-import type { Plane } from '../../core/pixels/spill-plane';
+import type { Plane } from '../../core/spill-plane';
 import {
   gridOfPicture,
   gridOfPlane,
   rowsInMemory,
   rowsSpilled,
 } from '../../render/gpu/bands';
+import { WGSL_F64, WGSL_GRAY601_D } from '../../render/gpu/f64';
 import { BUFFER, MAP_READ } from '../../render/gpu/flags';
-import { WGSL_F64, WGSL_GRAY601_D } from '../../render/gpu/math/f64';
 import { gridOfPhoto, type OtherPhoto } from '../../render/gpu/other-photo';
 import { computePipeline } from '../../render/gpu/pass';
 import {

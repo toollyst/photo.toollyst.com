@@ -1,5 +1,5 @@
-import type { PersonPart } from '../core/area/area';
-import { fillPolygon } from '../core/path/fill-polygon';
+import type { PersonPart } from '../core/area';
+import { fillPolygon } from '../core/fill-polygon';
 import type { Rect } from '../core/types';
 import {
   BROW_A,

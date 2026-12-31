@@ -3,7 +3,7 @@
 import { type Photo, useIsPhone } from '@photo/editor';
 import { useRef } from 'react';
 
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
 import { type Place, usePlace } from '../lib/use-place';
 import { useSettingsForm } from './settings-form';

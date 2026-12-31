@@ -2,7 +2,7 @@
 // a picture) repeated from an origin, turned and scaled. The pattern fill
 // layer and the pattern overlay style both paint with it.
 
-import { type PatternName, patternTile } from '../core/paint/pattern';
+import { type PatternName, patternTile } from '../core/pattern';
 import { createCanvas } from './canvas';
 
 export type PatternPaint = {

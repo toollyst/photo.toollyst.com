@@ -1,7 +1,7 @@
 import {
   RESAMPLE_METHODS,
   type ResampleMethod,
-} from '../../core/pixels/resample-filter';
+} from '../../core/resample-filter';
 import type { Size } from '../../core/types';
 import { type PropsOf, prop } from '../../schema';
 import { defineLayer } from '../define';

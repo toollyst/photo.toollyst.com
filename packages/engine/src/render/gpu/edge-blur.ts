@@ -10,9 +10,9 @@ import {
   strongEdge,
 } from '../../filters/composite';
 import { boxMeanPicture } from './blur';
-import { valueAtPlaceOf } from './math/value-at';
 import { type PixelPass, runPixelPass } from './pass';
 import { closePicture, type Picture, type PictureBox } from './picture';
+import { valueAtPlaceOf } from './value-at';
 
 /*
  * Worker only. How blurred a picture's edges are, on the GPU

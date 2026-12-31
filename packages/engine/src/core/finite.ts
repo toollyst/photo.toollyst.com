@@ -7,7 +7,7 @@
  * once, where it comes in, as the file's own values: before a conversion
  * into the working space on this thread (`color/working-space.ts`, as a
  * curve makes something of NaN), else as it goes up to the GPU
- * (`render/gpu/math/finite.ts`). So a blur, a resample or a merge never
+ * (`render/gpu/finite.ts`). So a blur, a resample or a merge never
  * spreads a NaN or makes one of ∞ − ∞.
  */
 

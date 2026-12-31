@@ -1,11 +1,8 @@
-import {
-  type AppearanceEntry,
-  appearanceStack,
-} from '../../core/path/appearance';
-import { activeEffects } from '../../core/path/vector-effects';
-import { pathExtent, tracePath } from '../../core/path/vector-path';
-import { placeContext } from '../../core/place/placement';
+import { type AppearanceEntry, appearanceStack } from '../../core/appearance';
+import { placeContext } from '../../core/placement';
 import type { Rect, Size } from '../../core/types';
+import { activeEffects } from '../../core/vector-effects';
+import { pathExtent, tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import { drawMapped } from '../../render/distort';
 import {

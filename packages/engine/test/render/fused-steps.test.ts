@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { gpuRenderers } from '../../src/layers/gpu-renderers';
-import type { FusedLayer } from '../../src/render/gpu/math/fused';
+import type { FusedLayer } from '../../src/render/gpu/fused';
 import type { Picture } from '../../src/render/gpu/picture';
 import { chainsOf, pixelsAt } from '../../src/render/pipeline';
 import type { StepJob, StepReport } from '../../src/render/protocol';
@@ -38,8 +38,8 @@ vi.mock('../../src/render/gpu/device', async (actual) => ({
   ...(await actual<typeof import('../../src/render/gpu/device')>()),
   gpuDevice: async () => gpu.device,
 }));
-vi.mock('../../src/render/gpu/math/fused', async (actual) => ({
-  ...(await actual<typeof import('../../src/render/gpu/math/fused')>()),
+vi.mock('../../src/render/gpu/fused', async (actual) => ({
+  ...(await actual<typeof import('../../src/render/gpu/fused')>()),
   fusedPicture: (_: GPUDevice, on: Picture, layers: FusedLayer[]) => {
     gpu.fused.push({ on, layers });
     const made = standPicture(

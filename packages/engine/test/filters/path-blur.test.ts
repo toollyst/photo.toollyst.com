@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PathData, Subpath } from '../../src/core/path/vector-path';
+import type { PathData, Subpath } from '../../src/core/vector-path';
 import { flowField, pathBlur } from '../../src/filters/path-blur';
 import { flowBefore, pathBefore } from './path-blur-before';
 

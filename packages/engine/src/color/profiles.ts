@@ -7,7 +7,7 @@ import {
   type Mat3,
   multiply,
   transform,
-} from '../core/color/color-space';
+} from '../core/color-space';
 import {
   type ColorProfile,
   type Curve,

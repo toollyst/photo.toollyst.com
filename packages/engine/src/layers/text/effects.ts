@@ -1,5 +1,5 @@
-import { activeEffects } from '../../core/path/vector-effects';
 import type { Size } from '../../core/types';
+import { activeEffects } from '../../core/vector-effects';
 import { effectOutline } from '../live-effects';
 import type { TextOutline } from './outline';
 

@@ -6,7 +6,7 @@ import {
   type RawPixels,
   rawDevelopPlan,
   rawGain,
-} from '../../src/core/color/raw-develop';
+} from '../../src/core/raw-develop';
 import { gpuRaw } from '../../src/layers/raw/gpu';
 import { setAsset } from '../../src/render/assets';
 import { BUFFER } from '../../src/render/gpu/flags';

@@ -5,7 +5,7 @@ import { closePicture, type Picture } from './picture';
 
 /*
  * Worker only. A layer kept to part of the picture on the GPU
- * (`render/mask/region.ts` does it in 8 bits): the frame's rectangle or ellipse
+ * (`render/region.ts` does it in 8 bits): the frame's rectangle or ellipse
  * as how much of each pixel it covers, softened by the soft edge (the
  * canvas draws it as a shadow, a Gaussian of half the blur), and the
  * layer's picture over the input only there (or only outside it).

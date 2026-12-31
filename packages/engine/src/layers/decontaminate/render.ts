@@ -1,6 +1,6 @@
 // Worker only.
 import { withPixels } from '../../render/canvas';
-import { type MaskValues, maskOf } from '../../render/mask/mask';
+import { type MaskValues, maskOf } from '../../render/mask';
 import { decontaminate as clean } from '../../selection/decontaminate';
 import type { LayerRenderer } from '../define';
 import type { decontaminate } from './spec';

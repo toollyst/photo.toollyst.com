@@ -7,7 +7,6 @@ import {
 import { holdingForStroke } from '../spill-work';
 import { isSoftwareDevice } from './device';
 import { BUFFER } from './flags';
-import { bitsTexture } from './paint/retouch';
 import { computePipeline, WORKGROUP } from './pass';
 import {
   closePicture,
@@ -18,6 +17,7 @@ import {
   type Picture,
   pictureOfFloats,
 } from './picture';
+import { bitsTexture } from './retouch';
 
 /*
  * Worker only. A copy bent to meet the picture round it on the GPU

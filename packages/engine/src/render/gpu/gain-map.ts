@@ -7,10 +7,10 @@ import {
 } from '../../codecs/gain-map';
 import type { GainPlace } from '../../codecs/gain-map-place';
 import type { RgbSpaceId } from '../../color/profiles';
-import { inverse, type Mat3 } from '../../core/color/color-space';
+import { inverse, type Mat3 } from '../../core/color-space';
 import { HDR_CEILING, WGSL_SDR_LIGHT } from '../../core/sdr-curve';
 import { rgbConversion } from '../../layers/convert-profile/linear';
-import { type CountPass, runCountPass } from './math/count';
+import { type CountPass, runCountPass } from './count';
 import { type PixelPass, runPixelPass, WGSL_COLOR } from './pass';
 import type { Picture } from './picture';
 

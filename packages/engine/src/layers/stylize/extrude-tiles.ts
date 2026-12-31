@@ -1,7 +1,7 @@
 import type { ExtrudeSettings } from '../../filters/extrude';
+import { WGSL_F64, wgslDouble } from '../../render/gpu/f64';
 import { BUFFER } from '../../render/gpu/flags';
-import { WGSL_F64, wgslDouble } from '../../render/gpu/math/f64';
-import { WGSL_HASH } from '../../render/gpu/math/hash';
+import { WGSL_HASH } from '../../render/gpu/hash';
 import { newPicture, type Picture } from '../../render/gpu/picture';
 import type { ExtrudeTileBuffer } from './extrude-map';
 

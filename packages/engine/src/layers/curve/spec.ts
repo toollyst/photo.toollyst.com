@@ -1,4 +1,4 @@
-import { LINEAR_CURVE } from '../../core/color/curve';
+import { LINEAR_CURVE } from '../../core/curve';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

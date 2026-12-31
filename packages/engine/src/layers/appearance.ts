@@ -1,11 +1,11 @@
-import type { Fill } from '../core/paint/paint-geometry';
 import {
   type AppearanceEntry,
   appearanceFill,
   appearanceStack,
-} from '../core/path/appearance';
-import { activeEffects, applyVectorEffects } from '../core/path/vector-effects';
-import { mapPath, type PathData, tracePath } from '../core/path/vector-path';
+} from '../core/appearance';
+import type { Fill } from '../core/paint-geometry';
+import { activeEffects, applyVectorEffects } from '../core/vector-effects';
+import { mapPath, type PathData, tracePath } from '../core/vector-path';
 import { prop } from '../schema';
 import { DASH_KEYS, strokedMarks, strokeOf } from './stroke';
 import {
@@ -17,7 +17,7 @@ import {
 } from './vector';
 
 /*
- * An object's appearance (`core/path/appearance.ts`) as what it draws: each
+ * An object's appearance (`core/appearance.ts`) as what it draws: each
  * entry a mark or a few (a stroke with a width that changes is its filled
  * outline), sharing one mix, under or over the object's own fill and
  * outline. Shapes, paths and text take the prop from here; the canvas,

@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/pixels/box-blur';
+import { boxBlur } from '../core/box-blur';
 
 /*
  * Photoshop's Red Eye tool and Lightroom's Pet Eye: the red a flash leaves

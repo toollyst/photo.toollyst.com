@@ -1,15 +1,15 @@
-import { composeParagraph } from '../../core/brush/compose';
+import { composeParagraph } from '../../core/compose';
 import {
   type Hyphenator,
   type HyphenRules,
   hyphenPoints,
-} from '../../core/text/hyphenate';
+} from '../../core/hyphenate';
 import {
   parseTabStops,
   TAB_INTERVAL,
   type TabStop,
   tabPlace,
-} from '../../core/text/tab-stops';
+} from '../../core/tab-stops';
 import {
   LINK_KEYS,
   PARAGRAPH_DEFAULTS,
@@ -20,7 +20,7 @@ import {
   styleAt,
   type TextAlign,
   type TextRun,
-} from '../../core/text/text-runs';
+} from '../../core/text-runs';
 import { drawsItalics, slanted } from './fonts';
 import { heldHyphenator, hyphenates } from './hyphenation';
 import {

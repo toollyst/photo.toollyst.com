@@ -6,7 +6,7 @@
  * in place.
  */
 
-import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color/color-space';
+import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
 
 type Rgb = readonly [number, number, number];
 

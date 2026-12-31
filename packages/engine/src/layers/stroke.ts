@@ -1,3 +1,5 @@
+import { alignedDashes } from '../core/dash-align';
+import { MAX_OUTLINE_WIDTH } from '../core/geometry';
 import {
   type ColorStop,
   colorAt,
@@ -5,21 +7,20 @@ import {
   type Fill,
   gradientLine,
   gradientStops,
-} from '../core/paint/paint-geometry';
+} from '../core/paint-geometry';
 import {
   STROKE_GRADIENTS,
   type StrokeGradient,
   strokeBands,
-} from '../core/paint/stroke-gradient';
-import { alignedDashes } from '../core/path/dash-align';
-import { strokeLoops } from '../core/path/stroke-outline';
+} from '../core/stroke-gradient';
+import { strokeLoops } from '../core/stroke-outline';
 import {
   type Arrowhead,
   arrowheads,
   customDashes,
   hasDots,
   MITER_LIMIT,
-} from '../core/path/stroke-style';
+} from '../core/stroke-style';
 import {
   isVariableWidth,
   variableStroke,
@@ -27,9 +28,8 @@ import {
   type WidthPoint,
   type WidthProfile,
   widthAt,
-} from '../core/path/variable-stroke';
-import { type PathData, tracePath } from '../core/path/vector-path';
-import { MAX_OUTLINE_WIDTH } from '../core/place/geometry';
+} from '../core/variable-stroke';
+import { type PathData, tracePath } from '../core/vector-path';
 import { prop } from '../schema';
 import { type BrushArtLookup, brushMarks, brushProps } from './brushes';
 import type { VectorMark, VectorStroke, VectorTracer } from './vector';
@@ -40,7 +40,7 @@ import type { VectorMark, VectorStroke, VectorTracer } from './vector';
  * its ends, its corners and their limit, where it sits on a closed edge,
  * arrowheads on an open line, and a width that changes along it (a width
  * profile, or width points as the Width tool sets them), a gradient
- * within it, along it or across it (`core/paint/stroke-gradient.ts`), and a brush
+ * within it, along it or across it (`core/stroke-gradient.ts`), and a brush
  * (`layers/brushes.ts`). Defined once (`outlineProps`) and drawn
  * once (`strokedMarks`): the canvas, SVG and PDF all draw the marks these
  * give, and Outline stroke turns the same into filled outlines.

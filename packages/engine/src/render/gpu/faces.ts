@@ -1,6 +1,6 @@
+import type { Affine } from '../../core/affine';
 import { CELL_NUMBERS } from '../../core/cell-pages';
-import { rowBands } from '../../core/pixels/picture-tiles';
-import type { Affine } from '../../core/place/affine';
+import { rowBands } from '../../core/picture-tiles';
 import {
   drawFacePages,
   type Face,

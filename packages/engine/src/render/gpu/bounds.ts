@@ -3,7 +3,7 @@ import type { Picture, PictureBox } from './picture';
 
 /*
  * Worker only. The box around the pixels of a picture a test picks
- * (`render/screen/drawn.ts`'s `drawnBox` on 8 bits: those not fully clear): each
+ * (`render/drawn.ts`'s `drawnBox` on 8 bits: those not fully clear): each
  * workgroup finds its share's box in its own memory, then widens the
  * whole once. A test may also say a pixel only might count (a float too
  * near a threshold to decide on the GPU): those get a box of their own,

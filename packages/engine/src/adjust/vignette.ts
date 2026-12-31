@@ -1,4 +1,4 @@
-import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color/color-space';
+import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color-space';
 
 /*
  * Lightroom's post-crop vignette, past its Paint Overlay (the layer draws

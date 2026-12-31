@@ -1,8 +1,8 @@
-import { IDENTITY_AFFINE } from '../../core/place/affine';
+import { IDENTITY_AFFINE } from '../../core/affine';
 import type { Size } from '../../core/types';
 import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
-import { drawnPicture } from '../../render/gpu/paint/drawing';
-import { drawnFromValues } from '../../render/gpu/paint/kept-drawings';
+import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { drawMarks } from '../paint-ops';

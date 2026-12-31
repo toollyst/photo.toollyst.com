@@ -1,4 +1,4 @@
-import { traceRoundRect } from '../core/path/arcs';
+import { traceRoundRect } from '../core/arcs';
 import type { ShapeTracer } from '../layers/shape/geometry';
 
 const n = (value: number) => Number(value.toFixed(2));

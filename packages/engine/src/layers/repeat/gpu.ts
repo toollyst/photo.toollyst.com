@@ -1,5 +1,5 @@
-import { type RepeatSettings, repeatMaps } from '../../core/path/repeat';
-import { applyAffine } from '../../core/place/affine';
+import { applyAffine } from '../../core/affine';
+import { type RepeatSettings, repeatMaps } from '../../core/repeat';
 import { blendPictures } from '../../render/gpu/blend';
 import { drawnBoxOf, isOpaque } from '../../render/gpu/bounds';
 import { emptyPicture } from '../../render/gpu/empty';

@@ -1,7 +1,7 @@
-import { type Polyline, polylineOf } from '../../core/path/path-walk';
-import type { PathData } from '../../core/path/vector-path';
-import { placementBox } from '../../core/place/geometry';
+import { placementBox } from '../../core/geometry';
+import { type Polyline, polylineOf } from '../../core/path-walk';
 import type { Placement, Size } from '../../core/types';
+import type { PathData } from '../../core/vector-path';
 import { isOnPath } from './layout';
 import { inFrame, type WrapShape } from './wrap';
 

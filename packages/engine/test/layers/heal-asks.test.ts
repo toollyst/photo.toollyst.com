@@ -10,7 +10,7 @@ import {
   pooledPictureBytes,
 } from '../../src/render/gpu/picture';
 import { workingBytes } from '../../src/render/memory-budget';
-import { forgetStrokeDrawings } from '../../src/render/strokes/stroke-cache';
+import { forgetStrokeDrawings } from '../../src/render/stroke-cache';
 import { defaultsOf } from '../../src/schema';
 
 /*

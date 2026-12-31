@@ -1,10 +1,4 @@
 import {
-  type ColorStop,
-  type GradientStop,
-  stopsAsEnds,
-} from '../../core/paint/paint-geometry';
-import type { PathData, PathXY } from '../../core/path/vector-path';
-import {
   type Affine,
   affinePoint,
   affineScale,
@@ -12,7 +6,13 @@ import {
   IDENTITY_AFFINE,
   multiplyAffine,
   translateAffine,
-} from '../../core/place/affine';
+} from '../../core/affine';
+import {
+  type ColorStop,
+  type GradientStop,
+  stopsAsEnds,
+} from '../../core/paint-geometry';
+import type { PathData, PathXY } from '../../core/vector-path';
 import {
   cssFilter,
   type ReadFilter,

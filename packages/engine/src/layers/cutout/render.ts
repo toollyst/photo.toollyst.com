@@ -1,8 +1,4 @@
-import {
-  contactShadow,
-  type ShadowPart,
-  subjectBox,
-} from '../../core/area/subject';
+import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
 import { defringe } from '../../filters/matting';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';

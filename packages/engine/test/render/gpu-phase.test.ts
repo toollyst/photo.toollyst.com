@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { fixedLimbs, fixedPhase } from '../../src/render/gpu/math/phase';
+import { fixedLimbs, fixedPhase } from '../../src/render/gpu/phase';
 
 /*
  * A shader works out n × k + c (a pixel's place along a wave, a noise's
  * lattice) in whole numbers, so a float's 24 bits don't lose the
- * fraction far from 0 (`render/gpu/math/phase.ts`): the CPU mirror of it
+ * fraction far from 0 (`render/gpu/phase.ts`): the CPU mirror of it
  * against the same in doubles.
  */
 

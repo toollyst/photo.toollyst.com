@@ -13,11 +13,7 @@ import {
 import { colorTransform, pcsMapping } from '../../src/color/transform';
 import { colorViewProgram, viewedColor } from '../../src/color/view';
 import { extendedCurve } from '../../src/color/working-space';
-import {
-  labOfXyz,
-  type Mat3,
-  transform,
-} from '../../src/core/color/color-space';
+import { labOfXyz, type Mat3, transform } from '../../src/core/color-space';
 
 /*
  * The proof and the gamut warning as the GPU engine shows them, against

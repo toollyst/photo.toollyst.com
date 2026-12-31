@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strokeDabs } from '../../src/brush/dabs';
-import { normalizeStroke, STROKE_SIZE } from '../../src/core/path/stroke';
+import { normalizeStroke, STROKE_SIZE } from '../../src/core/stroke';
 import { brushPixels } from '../../src/retouch/strokes';
 
 /** The largest picture Photoshop keeps (PSB): 300,000 px a side. */

@@ -1,5 +1,5 @@
-import type { TileBox } from '../../core/pixels/picture-tiles';
-import type { Plane, SpillPool } from '../../core/pixels/spill-plane';
+import type { TileBox } from '../../core/picture-tiles';
+import type { Plane, SpillPool } from '../../core/spill-plane';
 import {
   type BandKernel,
   type Grid,
@@ -10,8 +10,8 @@ import {
   rowsSpilled,
 } from '../../render/gpu/bands';
 import { type PixelTest, testedBoxesOf } from '../../render/gpu/bounds';
+import { type CountPass, runCountPass } from '../../render/gpu/count';
 import { BUFFER, MAP_READ, TEXTURE } from '../../render/gpu/flags';
-import { type CountPass, runCountPass } from '../../render/gpu/math/count';
 import { computePipeline } from '../../render/gpu/pass';
 import { gpuFill, holeOnGpu, matchOnGpu } from '../../render/gpu/patch-match';
 import {

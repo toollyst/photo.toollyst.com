@@ -3,7 +3,7 @@ import {
   colorViewTable,
   readColorView,
 } from '../../color/view';
-import { type LutTable, readLutFile } from '../../core/color/lut';
+import { type LutTable, readLutFile } from '../../core/lut';
 import { assetBytes } from '../../render/assets';
 
 /*

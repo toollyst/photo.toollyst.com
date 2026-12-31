@@ -1,4 +1,4 @@
-import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
+import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';

@@ -1,5 +1,5 @@
-import type { Fill, PatternArtwork } from '../core/paint/paint-geometry';
-import { PATTERN_TILINGS } from '../core/paint/pattern-tiling';
+import type { Fill, PatternArtwork } from '../core/paint-geometry';
+import { PATTERN_TILINGS } from '../core/pattern-tiling';
 import { prop } from '../schema';
 import { PATTERN_OPTIONS } from './pattern/spec';
 
@@ -10,7 +10,7 @@ import { PATTERN_OPTIONS } from './pattern/spec';
  * moves and turns with the artwork. Shapes and paths both take these. Or
  * a pattern of artwork (Object › Pattern › Make): another layer, drawn as
  * it is (usually hidden, the swatch's art), repeated by a tile type
- * (`core/paint/pattern-tiling.ts`); change that layer and every fill with it
+ * (`core/pattern-tiling.ts`); change that layer and every fill with it
  * changes. Or a picture (an asset), repeated the same ways.
  */
 

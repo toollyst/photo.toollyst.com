@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WGSL_TRIG } from '../../src/render/gpu/math/trig';
+import { WGSL_TRIG } from '../../src/render/gpu/trig';
 import { SRC, shaders, sources } from './wgsl-sources';
 
 /*

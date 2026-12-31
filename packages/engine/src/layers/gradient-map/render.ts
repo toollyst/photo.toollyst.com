@@ -1,6 +1,6 @@
 import { gradientMap as mapPixels } from '../../adjust/tones';
-import { noiseRamp } from '../../core/paint/noise-gradient';
-import { colorAt, gradientStops } from '../../core/paint/paint-geometry';
+import { noiseRamp } from '../../core/noise-gradient';
+import { colorAt, gradientStops } from '../../core/paint-geometry';
 import { withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import { noiseGradientOf } from '../noise-gradient';

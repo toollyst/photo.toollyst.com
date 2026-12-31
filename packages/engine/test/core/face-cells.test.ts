@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { Affine } from '../../src/core/affine';
 import {
   type FaceCells,
   type FlatFaces,
   isConvex,
   shownCells,
 } from '../../src/core/face-cells';
-import type { Affine } from '../../src/core/place/affine';
 import { layerSchema } from '../../src/layers/define';
 import { placeTransform } from '../../src/layers/paint-ops';
 import { shape } from '../../src/layers/shape/spec';

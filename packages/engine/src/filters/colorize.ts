@@ -1,11 +1,11 @@
+import { boxBlur } from '../core/box-blur';
 import {
   byteOfLinear,
   LINEAR_OF_BYTE,
   rgbOfHex,
   toLinear,
-} from '../core/color/color-space';
-import type { FreeformPoint } from '../core/paint/freeform-gradient';
-import { boxBlur } from '../core/pixels/box-blur';
+} from '../core/color-space';
+import type { FreeformPoint } from '../core/freeform-gradient';
 import type { Pixels } from '../retouch/pixels';
 
 /*

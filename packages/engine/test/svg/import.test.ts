@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type PathData, pathExtent } from '../../src/core/path/vector-path';
+import { type PathData, pathExtent } from '../../src/core/vector-path';
 import { svgFilterFloats } from '../../src/filters/svg-filter';
 import { recolorFunction, recolorMarkup } from '../../src/svg/import/filter';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';

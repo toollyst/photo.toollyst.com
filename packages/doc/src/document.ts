@@ -11,10 +11,11 @@ import type {
   ToolRequest,
   Unit,
 } from '@photo/engine';
-import type { ScreenScale } from './files/export-settings';
-import type { LiveBlend } from './layers/live-blend';
-import type { CustomShape } from './vector/custom-shapes';
-import type { ObjectsOnPath } from './vector/objects-on-path';
+
+import type { CustomShape } from './custom-shapes';
+import type { ScreenScale } from './export-settings';
+import type { LiveBlend } from './live-blend';
+import type { ObjectsOnPath } from './objects-on-path';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {

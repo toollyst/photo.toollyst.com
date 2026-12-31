@@ -1,4 +1,4 @@
-import type { Piece } from '../../core/pixels/pieces';
+import type { Piece } from '../../core/pieces';
 import type { OutputSettings } from '../../core/types';
 import { createCanvas } from '../canvas';
 import {

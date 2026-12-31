@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/pixels/box-blur';
+import { boxBlur } from '../core/box-blur';
 
 /*
  * Points two photos of one scene share (the first step of a panorama):

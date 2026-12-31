@@ -1,5 +1,5 @@
-import { polylineOf } from '../core/path/path-walk';
-import type { PathData } from '../core/path/vector-path';
+import { polylineOf } from '../core/path-walk';
+import type { PathData } from '../core/vector-path';
 import type { Planes } from './planes';
 
 /*

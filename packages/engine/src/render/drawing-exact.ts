@@ -1,14 +1,14 @@
 import { layStrokeOnFloats, type Painted, paintedStroke } from '../brush/paint';
+import type { Affine } from '../core/affine';
+import type { BlendMode } from '../core/blend-modes';
+import { boxBlur } from '../core/box-blur';
 import { CELL_NUMBERS } from '../core/cell-pages';
-import type { BlendMode } from '../core/color/blend-modes';
-import type { Pixels } from '../core/color/palette';
-import { freeformAt } from '../core/paint/freeform-gradient';
-import { paintAt } from '../core/paint/paint-geometry';
-import { patternTile } from '../core/paint/pattern';
-import { planeAt } from '../core/paint/vector-gradient';
-import { boxBlur } from '../core/pixels/box-blur';
-import type { Affine } from '../core/place/affine';
+import { freeformAt } from '../core/freeform-gradient';
+import { paintAt } from '../core/paint-geometry';
+import type { Pixels } from '../core/palette';
+import { patternTile } from '../core/pattern';
 import type { BrushBlend, Stroke } from '../core/types';
+import { planeAt } from '../core/vector-gradient';
 import {
   type Box,
   type Coverage,
@@ -29,7 +29,7 @@ import { exactPattern, over } from './style-exact';
  * CPU (`drawing.ts`): the same coverage the canvas draws, its paint worked
  * out by the same pure functions (`planeAt` and `paintAt`, `freeformAt`, a canvas
  * pattern's reading, three box blurs, `layStrokeOnFloats`), laid on
- * straight, source-over. What the GPU's drawing (`gpu/paint/drawing.ts`) must
+ * straight, source-over. What the GPU's drawing (`gpu/drawing.ts`) must
  * give; the parity checks measure it against this. Slow; for checks only.
  */
 

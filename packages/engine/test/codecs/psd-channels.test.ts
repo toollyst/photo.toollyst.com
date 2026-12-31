@@ -6,7 +6,7 @@ import {
   readPsdPlanes,
   withPsdChannels,
 } from '../../src/codecs/psd-channels';
-import { toLinear } from '../../src/core/color/color-space';
+import { toLinear } from '../../src/core/color-space';
 
 const W = 5;
 const H = 3;

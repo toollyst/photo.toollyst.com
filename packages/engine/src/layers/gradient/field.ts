@@ -1,8 +1,8 @@
-import type { GradientField } from '../../core/paint/gradient-field';
+import type { GradientField } from '../../core/gradient-field';
 
 /*
  * Where the gradient layer's colors fall over a `width` × `height`
- * picture: its field (`core/paint/gradient-field.ts`). Both engines paint from
+ * picture: its field (`core/gradient-field.ts`). Both engines paint from
  * it. Pure.
  */
 

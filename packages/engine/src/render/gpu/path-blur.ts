@@ -1,10 +1,10 @@
-import type { PathData } from '../../core/path/vector-path';
+import type { PathData } from '../../core/vector-path';
 import { FLOW_GRID, flowField, pathSteps } from '../../filters/path-blur';
 import { holding } from '../spill-work';
-import { valueKey } from '../strokes/stroke-cache';
+import { valueKey } from '../stroke-cache';
 import { runByWork, type WorkPass } from './by-work';
 import { BUFFER } from './flags';
-import { keepDrawing, keptDrawing } from './paint/kept-drawings';
+import { keepDrawing, keptDrawing } from './kept-drawings';
 import { WORKGROUP } from './pass';
 import {
   closePicture,

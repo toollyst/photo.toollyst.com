@@ -1,7 +1,7 @@
 import { gpuDevice } from './gpu/device';
 import { type ScreenTone, screenFrame } from './gpu/screen';
 import { pixelsAt } from './pipeline';
-import { previewAt, previewScale } from './screen/previews';
+import { previewAt, previewScale } from './previews';
 import { sourceOf } from './sources';
 import { type PhotoState, tick } from './state';
 import { isGone, onDevice, pictureOf, type Surface } from './surface';

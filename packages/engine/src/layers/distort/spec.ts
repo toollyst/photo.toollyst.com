@@ -1,4 +1,4 @@
-import { MAX_CANVAS } from '../../core/place/geometry';
+import { MAX_CANVAS } from '../../core/geometry';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 

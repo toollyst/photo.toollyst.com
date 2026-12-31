@@ -1,4 +1,4 @@
-import { colorStats } from '../../core/color/color-match';
+import { colorStats } from '../../core/color-match';
 import {
   countedLevels,
   MATCH_VALUES,

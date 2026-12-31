@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color/color-space';
+import { rgbOfHex } from '../../core/color-space';
 import {
   crystallize,
   facet,
@@ -8,7 +8,7 @@ import {
   pointillize,
 } from '../../filters/pixelate';
 import { createCanvas, withPixels } from '../../render/canvas';
-import { withinRegion } from '../../render/mask/region';
+import { withinRegion } from '../../render/region';
 import type { LayerRenderer } from '../define';
 import type { pixelate } from './spec';
 

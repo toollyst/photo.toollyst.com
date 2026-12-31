@@ -1,9 +1,4 @@
 import { holeOfMask, layerMaskOf } from '../../render/gpu/mask';
-import {
-  brushOfAlpha,
-  brushOfBits,
-  GpuRetouch,
-} from '../../render/gpu/paint/retouch';
 import { gpuFill } from '../../render/gpu/patch-match';
 import {
   boxOfPicture,
@@ -14,7 +9,12 @@ import {
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
-import type { MaskValues } from '../../render/mask/mask';
+import {
+  brushOfAlpha,
+  brushOfBits,
+  GpuRetouch,
+} from '../../render/gpu/retouch';
+import type { MaskValues } from '../../render/mask';
 import { holeIn, sampledBox } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
 import type { RenderContext } from '../define';

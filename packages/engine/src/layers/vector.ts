@@ -1,10 +1,10 @@
-import type { Bristle } from '../core/brush/bristle';
-import type { CanvasBlend } from '../core/color/blend-modes';
-import type { Fill } from '../core/paint/paint-geometry';
-import type { AlongMap, BrushColorize } from '../core/path/path-brushes';
-import { MITER_LIMIT } from '../core/path/stroke-style';
-import type { PathData } from '../core/path/vector-path';
+import type { CanvasBlend } from '../core/blend-modes';
+import type { Bristle } from '../core/bristle';
+import type { Fill } from '../core/paint-geometry';
+import type { AlongMap, BrushColorize } from '../core/path-brushes';
+import { MITER_LIMIT } from '../core/stroke-style';
 import type { Placement, Size } from '../core/types';
+import type { PathData } from '../core/vector-path';
 import type { BrushArtLookup } from './brushes';
 import type { ShapeTracer } from './shape/geometry';
 

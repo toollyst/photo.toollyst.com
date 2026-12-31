@@ -1,6 +1,6 @@
 import { fieldRemappedPicture } from '../../render/gpu/field';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { liquifyField } from '../../render/strokes/liquify';
+import { liquifyField } from '../../render/liquify';
 import type { liquify } from './spec';
 
 /*

@@ -7,7 +7,7 @@
  * floats in the same 0–255 units, to work it out exactly).
  */
 
-import { boxBlur } from '../core/pixels/box-blur';
+import { boxBlur } from '../core/box-blur';
 import { guidedFilter } from '../retouch/guided-filter';
 
 /** −100–100 each. */

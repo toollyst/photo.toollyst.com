@@ -18,7 +18,7 @@ import type { Stroke } from '@photo/engine';
 import { Spinner } from '@photo/ui/components/spinner';
 
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { SelectionBar } from './selection-bar';
 
 const selectPhoto = (photoId: string) => {

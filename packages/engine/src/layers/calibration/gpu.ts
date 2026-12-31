@@ -2,7 +2,7 @@ import {
   calibrationMatrix,
   isNeutralCalibration,
   shadowsTintOf,
-} from '../../core/color/calibration';
+} from '../../core/calibration';
 import {
   MATRIX_VALUES,
   matrixValues,
@@ -13,7 +13,7 @@ import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { calibration } from './spec';
 
 /*
- * Worker only. Calibration on the GPU (`core/color/calibration.ts`'s
+ * Worker only. Calibration on the GPU (`core/calibration.ts`'s
  * `calibratedLight`): the primaries' matrix in linear light, then the
  * green–magenta tint, most in the darkest shadows and none from white on.
  */

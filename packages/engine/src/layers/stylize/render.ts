@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../../core/color/color-space';
+import { rgbOfHex } from '../../core/color-space';
 import { type ExtrudeSettings, extrude } from '../../filters/extrude';
 import {
   type DiffuseMode,

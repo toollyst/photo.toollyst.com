@@ -1,4 +1,4 @@
-import { whiteBalance } from '../../core/color/white-balance';
+import { whiteBalance } from '../../core/white-balance';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { balance } from './spec';

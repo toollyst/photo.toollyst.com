@@ -4,7 +4,7 @@ import { cn, type Photo, useIsPhone } from '@photo/editor';
 
 import { SettingsBeside } from '../../../features/all-settings';
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 
 /**
  * The selection's bar when it rises over the dock (a tool, which works on

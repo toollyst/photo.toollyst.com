@@ -9,7 +9,7 @@ import {
 import {
   forgetKeptDrawings,
   keptDrawingBytes,
-} from '../../src/render/gpu/paint/kept-drawings';
+} from '../../src/render/gpu/kept-drawings';
 import { flowsWorked, pathBlurPicture } from '../../src/render/gpu/path-blur';
 import {
   closePicture,

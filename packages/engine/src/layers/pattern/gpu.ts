@@ -1,15 +1,12 @@
-import { type PatternName, patternSize } from '../../core/paint/pattern';
-import {
-  builtInPatternPicture,
-  patternPicture,
-} from '../../render/gpu/paint/paint';
+import { type PatternName, patternSize } from '../../core/pattern';
+import { builtInPatternPicture, patternPicture } from '../../render/gpu/paint';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { patternPlace } from '../../style/paint';
 import type { pattern } from './spec';
 
 /*
  * Worker only. A pattern fill on the GPU (`render.ts`): the same tile (a
- * built-in one, `core/paint/pattern.ts`, or the picture), each pixel read
+ * built-in one, `core/pattern.ts`, or the picture), each pixel read
  * from its place on it as the canvas pattern's transform puts it (turned
  * about the shifted origin, `side` pixels a repeat), between texels, in
  * floats. The engine lays it over the picture as an overlay.

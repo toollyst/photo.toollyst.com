@@ -1,7 +1,6 @@
 import type { Stroke } from '../../core/types';
 import { createCanvas } from '../../render/canvas';
 import { healedPicture } from '../../render/gpu/membrane';
-import { type GpuRetouch, gpuRetouching } from '../../render/gpu/paint/retouch';
 import {
   boxesBytes,
   boxesOfPicture,
@@ -10,8 +9,9 @@ import {
   pictureOfBitmap,
 } from '../../render/gpu/picture';
 import type { GpuContext, GpuRenderer } from '../../render/gpu/renderer';
+import { type GpuRetouch, gpuRetouching } from '../../render/gpu/retouch';
 import { holdWorking } from '../../render/memory-budget';
-import { alphaOf, moved, strokeCoverage } from '../../render/strokes/retouch';
+import { alphaOf, moved, strokeCoverage } from '../../render/retouch';
 import { type PixelBox, valuesIn } from '../../retouch/pixels';
 import type { PlaneEdges } from '../../retouch/plane';
 import { type SpotPlace, SpotSearch } from '../../retouch/spot';

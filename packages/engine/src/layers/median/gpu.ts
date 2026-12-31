@@ -1,7 +1,7 @@
 import { SPECKLE_EDGE } from '../../filters/stylize';
-import { rankPicture } from '../../render/gpu/math/rank';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture } from '../../render/gpu/picture';
+import { rankPicture } from '../../render/gpu/rank';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { median } from './spec';
 

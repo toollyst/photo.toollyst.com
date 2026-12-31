@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PathData } from '../../src/core/path/vector-path';
-import { envelopeMap, outlineMap } from '../../src/core/place/envelope';
+
+import { envelopeMap, outlineMap } from '../../src/core/envelope';
+import type { PathData } from '../../src/core/vector-path';
 
 const square: PathData = [
   {

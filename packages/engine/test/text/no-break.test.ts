@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { readHyphenation } from '../../src/core/text/hyphenate';
-import { runStyle } from '../../src/core/text/text-runs';
+import { readHyphenation } from '../../src/core/hyphenate';
+import { runStyle } from '../../src/core/text-runs';
 import {
   layoutRich,
   type RichLayout,

@@ -6,7 +6,7 @@ import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { PHOTO_LAYERS, setTurnProp } from '../../../shared/lib/photo-layers';
-import { Ruler } from '../../../shared/ui/stage/ruler';
+import { Ruler } from '../../../shared/ui/ruler';
 
 /** A photo layer's values, its defaults where it has none. */
 function toolValues(step: Step | undefined) {

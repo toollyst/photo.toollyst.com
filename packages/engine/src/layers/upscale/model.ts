@@ -3,10 +3,10 @@ import {
   runTiles,
   type TilePlan,
   type TileSink,
-} from '../../core/pixels/tiles';
+} from '../../core/tiles';
 import { REAL_ESRGAN_PLUS, REALESR_GENERAL } from '../../models/catalog';
 import { fitScale } from '../../render/canvas';
-import { modelOf, onnxSession } from '../../render/models/onnx';
+import { modelOf, onnxSession } from '../../render/onnx';
 import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 

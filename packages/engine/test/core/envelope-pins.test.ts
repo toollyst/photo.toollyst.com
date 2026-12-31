@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { envelopeMap, pinsMap } from '../../src/core/place/envelope';
+import { envelopeMap, pinsMap } from '../../src/core/envelope';
 import { normalizeValue, prop } from '../../src/schema';
 
 describe('Puppet Warp pins as an envelope', () => {

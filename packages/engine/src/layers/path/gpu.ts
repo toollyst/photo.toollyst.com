@@ -1,8 +1,8 @@
 import type { Size } from '../../core/types';
 import type { Drawing } from '../../render/drawing';
 import { assetBitmaps } from '../../render/gpu/asset-pictures';
-import { drawnPicture } from '../../render/gpu/paint/drawing';
-import { drawnFromValues } from '../../render/gpu/paint/kept-drawings';
+import { drawnPicture } from '../../render/gpu/drawing';
+import { drawnFromValues } from '../../render/gpu/kept-drawings';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
 import { type ArtSources, brushArtOf } from '../brushes';

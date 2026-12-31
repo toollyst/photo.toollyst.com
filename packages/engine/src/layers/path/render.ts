@@ -1,4 +1,4 @@
-import { placeContext } from '../../core/place/placement';
+import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import { brushArtOf } from '../brushes';
 import type { LayerRenderer } from '../define';

@@ -14,7 +14,7 @@ import {
   readGainMapXmp,
   readIsoMetadata,
 } from '../../src/codecs/gain-map';
-import { toLinearSigned, toSrgbSigned } from '../../src/core/color/color-space';
+import { toLinearSigned, toSrgbSigned } from '../../src/core/color-space';
 import { HDR_CEILING, sdrLight } from '../../src/core/sdr-curve';
 
 /** The numbers of a picture of these lights, counted as the GPU does. */

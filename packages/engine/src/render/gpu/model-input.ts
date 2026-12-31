@@ -4,9 +4,9 @@ import {
   type SubjectMask,
 } from '../../layers/cutout/segment';
 import type { RenderContext } from '../../layers/define';
-import { cachedDepth, type DepthMap, keptDepth } from '../models/depth';
-import { viewOf } from '../models/model-answers';
-import { pictureKey, samePixels } from '../strokes/stroke-cache';
+import { cachedDepth, type DepthMap, keptDepth } from '../depth';
+import { viewOf } from '../model-answers';
+import { pictureKey, samePixels } from '../stroke-cache';
 import { bitmapOf, type Picture } from './picture';
 
 /*

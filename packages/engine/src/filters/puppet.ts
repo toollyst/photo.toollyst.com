@@ -1,6 +1,6 @@
-import { type PuppetMode, pinnedPoint } from '../core/place/mls';
+import { type PuppetMode, pinnedPoint } from '../core/mls';
 import type { Stroke } from '../core/types';
-import { fieldSize, type LiquifyField } from '../render/strokes/liquify';
+import { fieldSize, type LiquifyField } from '../render/liquify';
 
 /*
  * Photoshop's Puppet Warp: pins on the picture, some moved, the picture

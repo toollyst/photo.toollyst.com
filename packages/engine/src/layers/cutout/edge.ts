@@ -1,4 +1,4 @@
-import type { ShadowPart } from '../../core/area/subject';
+import type { ShadowPart } from '../../core/subject';
 import { createCanvas } from '../../render/canvas';
 
 /*

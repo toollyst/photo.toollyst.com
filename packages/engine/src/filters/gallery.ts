@@ -1,4 +1,4 @@
-import { boxBlur } from '../core/pixels/box-blur';
+import { boxBlur } from '../core/box-blur';
 import { motionBlur } from './blurs';
 import { displace } from './displace';
 import { hash } from './hash';

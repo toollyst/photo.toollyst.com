@@ -29,13 +29,9 @@ import {
 } from './gpu/device';
 import { measured } from './measure';
 import { bandedMerges, holdMerge, releaseMerge } from './merge-hold';
-import {
-  connectModels,
-  forgetSessions,
-  modelPort,
-  modelsLost,
-} from './models/onnx';
+import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import { openedPictureBytes, separatedFile } from './opened';
+import { previewScale, proxyOf } from './previews';
 import type {
   EngineConfig,
   MeasuredPixels,
@@ -45,7 +41,6 @@ import type {
 } from './protocol';
 import { run } from './run';
 import { openScratch, type Scratch } from './scratch';
-import { previewScale, proxyOf } from './screen/previews';
 import { drop, openPhoto } from './sources';
 import {
   assets,
@@ -65,8 +60,8 @@ import { onDevice, pictureOf } from './surface';
 import { tracePicture } from './trace';
 
 /** The bench and parity checks, loaded only when a test or the bench asks. */
-const bench = () => import('./bench/bench');
-const gates = () => import('./bench/bench-gates');
+const bench = () => import('./bench');
+const gates = () => import('./bench-gates');
 
 /*
  * The render worker. It owns every photo's pixels on the GPU, in 32-bit

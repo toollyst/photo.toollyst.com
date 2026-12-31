@@ -1,9 +1,4 @@
-import {
-  arcCubics,
-  type Cubic,
-  cornerArc,
-  traceRoundRect,
-} from '../core/path/arcs';
+import { arcCubics, type Cubic, cornerArc, traceRoundRect } from '../core/arcs';
 import type { VectorTracer } from '../layers/vector';
 import { pdfNumber } from '../render/export/pdf-file';
 
@@ -13,7 +8,7 @@ const n = (value: number) => pdfNumber(value);
  * Writes PDF path operators (`m`, `l`, `c`, `h`) from the calls a canvas
  * path takes, so a layer's outline is traced once for drawing, once for
  * SVG and once for PDF. PDF has no arcs: round corners and ellipses become
- * cubic curves (`core/path/arcs.ts`). Keeps the box around every point and
+ * cubic curves (`core/arcs.ts`). Keeps the box around every point and
  * handle, for what is painted inside the path only (a gradient's mask).
  */
 export class PdfPathWriter implements VectorTracer {

@@ -5,7 +5,7 @@ import {
   type TrimBy,
   trimBoxOfFloats,
   trimmedTo,
-} from '../../core/pixels/trim';
+} from '../../core/trim';
 import {
   drawnBoxOf,
   type PixelTest,

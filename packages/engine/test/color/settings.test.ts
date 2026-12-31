@@ -8,7 +8,7 @@ import {
   proofLut,
   resolveColor,
 } from '../../src/color/settings';
-import type { LutTable } from '../../src/core/color/lut';
+import type { LutTable } from '../../src/core/lut';
 
 /** A table's color at a grid point (17 per axis, red fastest), in levels. */
 const at = (lut: LutTable, r: number, g: number, b: number) => {

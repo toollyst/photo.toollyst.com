@@ -1,7 +1,7 @@
-import { type Polyline, polylineOf } from '../../core/path/path-walk';
-import type { PathData } from '../../core/path/vector-path';
-import { pictureMap } from '../../core/place/placement';
+import { type Polyline, polylineOf } from '../../core/path-walk';
+import { pictureMap } from '../../core/placement';
 import type { Placement, Size } from '../../core/types';
+import type { PathData } from '../../core/vector-path';
 import { normalizeProps, type WrapObject } from '../../schema';
 import { type LayerSpec, layerSchema } from '../define';
 import type { FlowFrame } from './flow';

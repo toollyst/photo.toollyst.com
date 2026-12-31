@@ -1,11 +1,11 @@
-import { type ColorStats, stretchOf } from '../../core/color/color-match';
+import { type ColorStats, stretchOf } from '../../core/color-match';
 import type { Rect } from '../../core/types';
 import { WGSL_OKLAB } from './color';
 import { closePicture, floatsOf, type Picture } from './picture';
 import { shrinkPicture } from './resample';
 
 /*
- * Worker only. Match Color's transfer on the GPU (`core/color/color-match.ts`),
+ * Worker only. Match Color's transfer on the GPU (`core/color-match.ts`),
  * for the layers that move a picture's colors to another's numbers
  * (Match Color, Harmonize): the numbers counted on the CPU from a small
  * copy's unrounded floats, each pixel moved in Oklab in a pass, unclipped.

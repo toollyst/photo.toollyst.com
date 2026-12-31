@@ -1,4 +1,4 @@
-import { toLinearSigned, toSrgbSigned } from '../core/color/color-space';
+import { toLinearSigned, toSrgbSigned } from '../core/color-space';
 import type { Size } from '../core/types';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
@@ -16,7 +16,7 @@ import {
   exactLinear,
   exactLuminance,
 } from './exact';
-import { type MaskValues, maskShape } from './mask/mask';
+import { type MaskValues, maskShape } from './mask';
 import type { StepJob } from './protocol';
 import { exactStyled, over } from './style-exact';
 

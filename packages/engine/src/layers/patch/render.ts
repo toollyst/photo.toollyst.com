@@ -1,7 +1,7 @@
 // Worker only.
 import { createCanvas } from '../../render/canvas';
-import { type MaskValues, maskOf } from '../../render/mask/mask';
-import { canvasOf, samplePicture } from '../../render/strokes/retouch';
+import { type MaskValues, maskOf } from '../../render/mask';
+import { canvasOf, samplePicture } from '../../render/retouch';
 import { healPatch } from '../../retouch/membrane';
 import {
   cropOf,

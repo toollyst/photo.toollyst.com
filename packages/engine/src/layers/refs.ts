@@ -3,8 +3,8 @@ import {
   areaAssets,
   areaLayerIds,
   areaUsesModel,
-} from '../core/area/area';
-import { patternArtId } from '../core/paint/pattern-tiling';
+} from '../core/area';
+import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
 import type { CameraShot } from '../schema';
 import { brushArtIds, threeDArtId } from './brushes';

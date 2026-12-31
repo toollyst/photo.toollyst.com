@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
 import type { StackRow } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';

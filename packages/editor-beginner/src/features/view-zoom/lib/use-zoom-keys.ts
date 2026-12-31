@@ -10,7 +10,7 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { useBeginner } from '../../../shared/model/stage/beginner';
+import { useBeginner } from '../../../shared/model/beginner';
 import { VIEW_KEYS } from '../model/keys';
 
 /** What each view command does to the view. */

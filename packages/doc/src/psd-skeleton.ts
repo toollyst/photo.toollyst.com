@@ -1,7 +1,7 @@
 import type { Size } from '@photo/engine';
 
-import type { PsdLayer, PsdPixels } from './files/psd';
-import type { PsdShape } from './files/psd-shape';
+import type { PsdLayer, PsdPixels } from './psd';
+import type { PsdShape } from './psd-shape';
 
 /*
  * A deep Photoshop file is written in two: ag-psd writes everything the

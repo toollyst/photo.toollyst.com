@@ -8,20 +8,18 @@ import {
   layerSpecs,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { artboardsOf } from './canvas/artboards';
+
+import { placedOf } from './align';
+import { takesAppearance } from './appearance';
+import { artboardsOf } from './artboards';
+import { BITMAP_TOOL, canBake } from './bake';
+import { clippedBy, maskStepOf } from './clip';
+import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
-import { placedOf } from './layers/align';
-import { canFrame, frameOf } from './layers/frames';
-import { takesGraphicStyle } from './layers/graphic-style';
-import { INSTANCE_TOOL } from './layers/instance';
-import { SYMBOLS_TOOL } from './layers/symbols';
-import { clippedBy, maskStepOf } from './mask/clip';
-import { isBendable } from './photo/distort';
-import { BOARD_TOOL } from './read';
-import { BITMAP_TOOL, canBake } from './retouch/bake';
-import { textStepProps } from './text/text-path';
-import { takesAppearance } from './vector/appearance';
+import { canFrame, frameOf } from './frames';
+import { takesGraphicStyle } from './graphic-style';
+import { INSTANCE_TOOL } from './instance';
 import {
   hasLiveOutline,
   isBanded,
@@ -30,11 +28,14 @@ import {
   takesEffects,
   takesEnvelope,
   takesPins,
-} from './vector/live-effects';
-import { isLivePaintStep } from './vector/live-paint';
-import { isStrokedStep } from './vector/path-ops';
-import { pathStepOf } from './vector/path-points';
-import { isCombinable, isShapeStep, outlineOf } from './vector/paths';
+} from './live-effects';
+import { isLivePaintStep } from './live-paint';
+import { isStrokedStep } from './path-ops';
+import { pathStepOf } from './path-points';
+import { isCombinable, isShapeStep, outlineOf } from './paths';
+import { BOARD_TOOL } from './read';
+import { SYMBOLS_TOOL } from './symbols';
+import { textStepProps } from './text-path';
 
 /*
  * The features, each attached to what it works on (docs/features-by-

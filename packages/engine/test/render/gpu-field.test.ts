@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { Stroke } from '../../src/core/types';
 import { bodyField } from '../../src/layers/body/field';
-import { MODEL_GIVEN } from '../../src/render/bench/bench-models';
+import { MODEL_GIVEN } from '../../src/render/bench-models';
 import {
   fieldBounds,
   fieldMap,
   type LiquifyField,
   liquifyField,
-} from '../../src/render/strokes/liquify';
+} from '../../src/render/liquify';
 
 /*
  * The GPU reads a displacement field itself (`render/gpu/field.ts`, which

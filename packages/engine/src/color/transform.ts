@@ -1,4 +1,4 @@
-import { D50 } from '../core/color/color-space';
+import { D50 } from '../core/color-space';
 import type { ColorProfile, Intent } from './icc';
 
 /*

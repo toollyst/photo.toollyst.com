@@ -1,8 +1,4 @@
-import {
-  byteOfLinear,
-  LINEAR_OF_BYTE,
-  oklabOf,
-} from '../core/color/color-space';
+import { byteOfLinear, LINEAR_OF_BYTE, oklabOf } from '../core/color-space';
 import { seededRandom } from '../render/random';
 import {
   type TraceSettings,

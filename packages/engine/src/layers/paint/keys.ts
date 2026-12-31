@@ -1,15 +1,11 @@
 import type { Stroke } from '../../core/types';
-import {
-  pictureKey,
-  settingsKey,
-  strokeKeys,
-} from '../../render/strokes/stroke-cache';
+import { pictureKey, settingsKey, strokeKeys } from '../../render/stroke-cache';
 import type { PropsOf } from '../../schema';
 import { paint } from './spec';
 
 /*
  * Worker only. The keys a paint layer's drawings are kept by
- * (`render/strokes/stroke-cache.ts`), the same for both engines' strokes: the
+ * (`render/stroke-cache.ts`), the same for both engines' strokes: the
  * picture's size and the symmetry make every stroke's copies, and a
  * stroke that reads the picture under the layer (a mixer brush sampling
  * all layers, an auto mask) reads `input` and `under` too.

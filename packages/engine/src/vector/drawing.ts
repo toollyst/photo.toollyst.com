@@ -1,6 +1,6 @@
-import { mapPath, type PathData, pathExtent } from '../core/path/vector-path';
-import { placementLinear } from '../core/place/placement';
+import { placementLinear } from '../core/placement';
 import type { LayerData, Size } from '../core/types';
+import { mapPath, type PathData, pathExtent } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import type { ArtMark, BrushArt, BrushArtLookup } from '../layers/brushes';
 import { layerSchema } from '../layers/define';

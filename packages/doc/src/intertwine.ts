@@ -14,9 +14,9 @@ import { type Edit, withoutSteps } from './edit';
 import { insertStep } from './edits';
 import { guarded } from './flow-reads';
 import type { Flow, PhotoPorts } from './flows';
-import { INSTANCE_TOOL } from './layers/instance';
+import { INSTANCE_TOOL } from './instance';
+import { propsOf } from './paths';
 import { isStepLocked, isStepOn } from './read';
-import { propsOf } from './vector/paths';
 
 /*
  * Illustrator's Intertwine: where two shapes or paths cross, the one under

@@ -1,9 +1,9 @@
-import { identityWarp } from '../../core/place/placement';
-import { WARP_STYLES } from '../../core/place/warp-styles';
+import { identityWarp } from '../../core/placement';
 import {
   PARAGRAPH_DEFAULTS as P,
   PARAGRAPH_RANGES,
-} from '../../core/text/text-runs';
+} from '../../core/text-runs';
+import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';

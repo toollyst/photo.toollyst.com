@@ -78,7 +78,7 @@ const hex = (h: string) =>
 const mix = (a: number[], b: number[], t: number) =>
   a.map((v, i) => v + (b[i] - v) * t);
 
-/** The bench's photo (`render/bench/bench-pictures.ts`): a sky, a sun, bars and grain. */
+/** The bench's photo (`render/bench-pictures.ts`): a sky, a sun, bars and grain. */
 function benchPhoto(width: number, height: number): Bytes {
   const stops: [number, number[]][] = [
     [0, hex('#1d3b6e')],
@@ -170,7 +170,7 @@ function cases(): Case[] {
   const punched = (name: string, truth: Bytes, hole: Uint8Array) =>
     out.push({ name, picture: truth, truth, hole });
 
-  // The bench's photo and its holes (`render/bench/bench-models.ts`'s HOLE and
+  // The bench's photo and its holes (`render/bench-models.ts`'s HOLE and
   // its third case), and a larger one.
   const photo = benchPhoto(160, 120);
   punched(
@@ -408,71 +408,71 @@ function nearHole(hole: Uint8Array, width: number, height: number) {
 /**
  * Mean over the patches touching the hole (wholly inside the picture) of
  * the squared difference a pixel (RGB, levels²) to the nearest patch
- * wholly outside it. Every such patch is tried, all those as far from their
- * own as each other at once: a patch's difference is a sum over a square,
- * which the next one along shares but for a column and a row.
+ * wholly outside it.
  */
 function energyOf({ width, height, data }: Bytes, hole: Uint8Array): number {
   const near = nearHole(hole, width, height);
   const targets: number[] = [];
-  let [x0, y0, x1, y1] = [width, height, 0, 0];
+  const sources: number[] = [];
   for (let y = R; y < height - R; y++) {
     for (let x = R; x < width - R; x++) {
-      if (!near[y * width + x]) continue;
-      targets.push(y * width + x);
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
+      (near[y * width + x] ? targets : sources).push(y * width + x);
     }
   }
-  const nearest = new Int32Array(width * height).fill(0x7fffffff);
-  const rgb = Int32Array.from(data);
-  const side = 2 * R + 1;
-  const wide = x1 - x0 + side;
-  // The squared differences of the rows a patch is high, and of each column of them.
-  const rows = Array.from({ length: side }, () => new Int32Array(wide));
-  const columns = new Int32Array(wide);
-  for (let dy = R - y1; dy <= height - R - 1 - y0; dy++) {
-    for (let dx = R - x1; dx <= width - R - 1 - x0; dx++) {
-      // Only where both patches are in the picture is there anything to say.
-      const left = Math.max(0, R - x0 - dx);
-      const right = Math.min(x1 - x0, width - R - 1 - x0 - dx);
-      const top = Math.max(y0, R - dy);
-      const bottom = Math.min(y1, height - R - 1 - dy);
-      if (left > right || top > bottom) continue;
-      const to = (dy * width + dx) * 4;
-      const end = right + side;
-      columns.fill(0);
-      for (const row of rows) row.fill(0);
-      for (let y = top - R; y <= bottom + R; y++) {
-        const row = rows[(y + side) % side];
-        let a = (y * width + x0 - R + left) * 4;
-        for (let i = left; i < end; i++, a += 4) {
-          const d0 = rgb[a] - rgb[a + to];
-          const d1 = rgb[a + 1] - rgb[a + to + 1];
-          const d2 = rgb[a + 2] - rgb[a + to + 2];
-          const d = d0 * d0 + d1 * d1 + d2 * d2;
-          columns[i] += d - row[i];
-          row[i] = d;
-        }
-        if (y < top + R) continue;
-        let sum = 0;
-        for (let i = left; i < left + side - 1; i++) sum += columns[i];
-        let p = (y - R) * width + x0 + left;
-        for (let i = left; i <= right; i++, p++) {
-          sum += columns[i + side - 1];
-          if (sum < nearest[p] && !near[p + dy * width + dx]) nearest[p] = sum;
-          sum -= columns[i];
-        }
+  const offsets = new Int32Array(49);
+  let k = 0;
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -R; dx <= R; dx++) offsets[k++] = (dy * width + dx) * 3;
+  }
+  const rgb = new Int32Array(width * height * 3);
+  for (let p = 0; p < width * height; p++) {
+    for (let c = 0; c < 3; c++) rgb[p * 3 + c] = data[p * 4 + c];
+  }
+  const isSource = new Uint8Array(width * height);
+  for (const s of sources) isSource[s] = 1;
+  const distance = (t: number, s: number, bound: number) => {
+    let sum = 0;
+    for (let i = 0; i < 49 && sum < bound; i++) {
+      const a = t * 3 + offsets[i];
+      const b = s * 3 + offsets[i];
+      const d0 = rgb[a] - rgb[b];
+      const d1 = rgb[a + 1] - rgb[b + 1];
+      const d2 = rgb[a + 2] - rgb[b + 2];
+      sum += d0 * d0 + d1 * d1 + d2 * d2;
+    }
+    return sum;
+  };
+  // Each target's nearest, to start the next ones from.
+  const nearest = new Int32Array(width * height).fill(-1);
+  let total = 0;
+  for (const t of targets) {
+    // From the left and upper targets' nearest moved along (often near the
+    // nearest again): a low bound early ends most tries at once.
+    let best = Number.POSITIVE_INFINITY;
+    let at = -1;
+    for (const [from, step] of [
+      [t - 1, 1],
+      [t - width, width],
+    ]) {
+      const s = nearest[from] >= 0 ? nearest[from] + step : -1;
+      if (s < 0 || !isSource[s]) continue;
+      const sum = distance(t, s, best);
+      if (sum < best) {
+        best = sum;
+        at = s;
       }
     }
+    for (const s of sources) {
+      const sum = distance(t, s, best);
+      if (sum < best) {
+        best = sum;
+        at = s;
+      }
+    }
+    nearest[t] = at;
+    total += best / (49 * 3);
   }
-  return (
-    targets.reduce((sum, t) => sum + nearest[t], 0) /
-    (side * side * 3) /
-    targets.length
-  );
+  return total / targets.length;
 }
 
 function errorOf(filled: Bytes, truth: Bytes, hole: Uint8Array): number {

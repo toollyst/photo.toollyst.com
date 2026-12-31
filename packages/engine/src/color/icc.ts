@@ -5,7 +5,7 @@ import {
   type Mat3,
   transform,
   xyzOfLab,
-} from '../core/color/color-space';
+} from '../core/color-space';
 
 /*
  * Color profiles as ICC describes them, in the form the reader, the writer

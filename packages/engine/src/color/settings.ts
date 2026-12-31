@@ -1,5 +1,5 @@
-import { labOfXyz } from '../core/color/color-space';
-import { type LutTable, lutFromFunction } from '../core/color/lut';
+import { labOfXyz } from '../core/color-space';
+import { type LutTable, lutFromFunction } from '../core/lut';
 import { type ColorProfile, INTENTS, type Intent } from './icc';
 import {
   type BlackGeneration,

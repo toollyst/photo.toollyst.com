@@ -4,8 +4,8 @@ import {
   type ExtrudeSettings,
   type ExtrudeTiles,
 } from '../../filters/extrude';
+import { WGSL_F64, wgslDouble } from '../../render/gpu/f64';
 import { BUFFER } from '../../render/gpu/flags';
-import { WGSL_F64, wgslDouble } from '../../render/gpu/math/f64';
 
 /*
  * Worker only. Extrude's map (`filters/extrude.ts`) worked out on the GPU,

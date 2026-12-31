@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readHyphenation } from '../../src/core/text/hyphenate';
+import { readHyphenation } from '../../src/core/hyphenate';
 import {
   justifiedSpacing,
   layoutRich,

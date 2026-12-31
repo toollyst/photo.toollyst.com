@@ -1,6 +1,6 @@
-import { fillOf } from '../../core/paint/paint-geometry';
-import { mapPath, type PathData, tracePath } from '../../core/path/vector-path';
-import { placementBox } from '../../core/place/geometry';
+import { placementBox } from '../../core/geometry';
+import { fillOf } from '../../core/paint-geometry';
+import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
 import { brushIsVector } from '../brushes';

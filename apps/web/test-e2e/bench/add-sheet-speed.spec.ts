@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { callTool, expect, openWithPicker, settle, test } from '../fixtures';
+
 import {
   openAdd,
   scene,
@@ -7,7 +7,8 @@ import {
   tilePictures,
   tilesAsked,
   watchTiles,
-} from '../screens/add-sheet';
+} from '../add-sheet';
+import { callTool, expect, openWithPicker, settle, test } from '../fixtures';
 
 /*
  * The Add sheet's speed on a 24 MP photo (docs/build/items/S-02.md): how

@@ -1,4 +1,4 @@
-import type { Mat3 } from '../../core/color/color-space';
+import type { Mat3 } from '../../core/color-space';
 import {
   MATRIX_VALUES,
   matrixValues,

@@ -1,11 +1,4 @@
 import {
-  mapPath,
-  type PathData,
-  type PathPoint,
-  type PathXY,
-  type Subpath,
-} from '../../core/path/vector-path';
-import {
   type Affine,
   affinePoint,
   IDENTITY_AFFINE,
@@ -15,7 +8,14 @@ import {
   skewXAffine,
   skewYAffine,
   translateAffine,
-} from '../../core/place/affine';
+} from '../../core/affine';
+import {
+  mapPath,
+  type PathData,
+  type PathPoint,
+  type PathXY,
+  type Subpath,
+} from '../../core/vector-path';
 
 /*
  * SVG geometry for reading files: transforms as affine maps, and path data

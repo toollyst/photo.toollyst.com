@@ -22,11 +22,7 @@ import {
 } from '../../src/color/settings';
 import { colorTransform, pcsMapping } from '../../src/color/transform';
 import { extendedCurve } from '../../src/color/working-space';
-import {
-  inverse,
-  type Mat3,
-  transform,
-} from '../../src/core/color/color-space';
+import { inverse, type Mat3, transform } from '../../src/core/color-space';
 
 /*
  * The press's ink on the GPU engine, as the CPU mirrors its program: the

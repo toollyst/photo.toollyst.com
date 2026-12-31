@@ -1,19 +1,19 @@
-import { IDENTITY } from '../../core/color/color-space';
+import { IDENTITY } from '../../core/color-space';
+import { pixelRect } from '../../core/geometry';
 import {
   BLOWN,
   lightestFrom,
   meanOfCounts,
   whiteBalanceMatrix,
-} from '../../core/color/white-balance';
-import { pixelRect } from '../../core/place/geometry';
+} from '../../core/white-balance';
 import { LINEAR_MATRIX, matrixValues } from '../../render/gpu/color';
-import { type CountPass, runCountPass } from '../../render/gpu/math/count';
+import { type CountPass, runCountPass } from '../../render/gpu/count';
 import { runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { balance } from './spec';
 
 /*
- * Worker only. White balance on the GPU (`core/color/white-balance.ts`): the
+ * Worker only. White balance on the GPU (`core/white-balance.ts`): the
  * neutral area's white found as `areaColor` finds it, from its 8-bit
  * levels counted on the GPU (lightness first, for where the lightest
  * tenth starts, then each channel of those), so only the counts leave the

@@ -1,6 +1,6 @@
-import { MAX_LIVE_PAINT_GAP } from '../../core/path/live-paint';
-import type { Subpath } from '../../core/path/vector-path';
-import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
+import { MAX_OUTLINE_WIDTH } from '../../core/geometry';
+import { MAX_LIVE_PAINT_GAP } from '../../core/live-paint';
+import type { Subpath } from '../../core/vector-path';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { livePaintVector } from './vector';

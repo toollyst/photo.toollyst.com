@@ -1,4 +1,4 @@
-import { type TrimBy, trimBox } from '../../core/pixels/trim';
+import { type TrimBy, trimBox } from '../../core/trim';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { trim } from './spec';

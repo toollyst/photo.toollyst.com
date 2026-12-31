@@ -1,4 +1,4 @@
-import { rgbOfHex } from '../core/color/color-space';
+import { rgbOfHex } from '../core/color-space';
 import type { Brush, Stroke } from '../core/types';
 
 /*

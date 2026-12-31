@@ -1,7 +1,7 @@
-import { isFullRange } from '../core/color/blend-if';
-import type { PathData } from '../core/path/vector-path';
-import { movesPicture } from '../core/place/placement';
+import { isFullRange } from '../core/blend-if';
+import { movesPicture } from '../core/placement';
 import type { LayerData, Placement, Rect } from '../core/types';
+import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { PICTURE_MASKS } from '../layers/mask';

@@ -1,5 +1,5 @@
+import { FULL_RECT } from '../core/geometry';
 import { gridOverPicture, modelView } from '../core/model-view';
-import { FULL_RECT } from '../core/place/geometry';
 import { type PeopleFound, personPoints } from '../selection/people';
 import { faceLandmarks, type Segmenter, withTask } from './faces';
 import type { FaceRuntime } from './protocol';

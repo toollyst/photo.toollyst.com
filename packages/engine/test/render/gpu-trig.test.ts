@@ -4,10 +4,10 @@ import {
   ATAN_COEFFICIENTS,
   COS_COEFFICIENTS,
   SIN_COEFFICIENTS,
-} from '../../src/render/gpu/math/trig';
+} from '../../src/render/gpu/trig';
 
 /*
- * The shaders' sine, cosine and arctangent (`render/gpu/math/trig.ts`) worked
+ * The shaders' sine, cosine and arctangent (`render/gpu/trig.ts`) worked
  * out here as a GPU does, each step rounded to a float: a few floats'
  * rounding from the exact values, as the pixels they place need.
  */

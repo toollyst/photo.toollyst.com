@@ -16,7 +16,7 @@ import { type Cicp, cicpSpace } from '../color/cicp';
 import type { ProfileSpec } from '../color/icc';
 import { readIcc } from '../color/icc-file';
 import { linearToSpace } from '../color/working-space';
-import { IDENTITY, type Mat3 } from '../core/color/color-space';
+import { IDENTITY, type Mat3 } from '../core/color-space';
 import { gainedPicture } from './gpu/gain-map';
 import {
   closePicture,

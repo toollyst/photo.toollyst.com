@@ -1,4 +1,4 @@
-import { noiseKey } from '../core/paint/noise-gradient';
+import { noiseKey } from '../core/noise-gradient';
 import { prop } from '../schema';
 
 /*
@@ -151,4 +151,4 @@ export const solidFill = (values: Values) =>
 export {
   noiseGradientOf,
   noiseGradientValues,
-} from '../core/paint/noise-gradient';
+} from '../core/noise-gradient';

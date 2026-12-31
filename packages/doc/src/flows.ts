@@ -42,27 +42,27 @@ import {
   planReads,
   type StrokeLocation,
   strokeBand,
-} from './area/area';
-import type { PhotoDocument } from './document';
-import type { Edit } from './edit';
-import { guarded } from './flow-reads';
-import { aloneJobs } from './jobs';
+} from './area';
 import {
   type Bake,
   type Baked,
   type BakePlan,
   bakeLayers,
   bakePlan,
-} from './retouch/bake';
-import { brushTipRender, saveBrush } from './retouch/brushes';
-import { contentAwareFill, type PatchMode, patchArea } from './retouch/retouch';
-import { convertTextToPath, pathFits, textStepProps } from './text/text-path';
+} from './bake';
+import { brushTipRender, saveBrush } from './brushes';
+import type { PhotoDocument } from './document';
+import type { Edit } from './edit';
+import { guarded } from './flow-reads';
+import { aloneJobs } from './jobs';
 import {
   convertToPath,
   isShapeStep,
   replaceWithPath,
   shapeOutlines,
-} from './vector/paths';
+} from './paths';
+import { contentAwareFill, type PatchMode, patchArea } from './retouch';
+import { convertTextToPath, pathFits, textStepProps } from './text-path';
 
 /** What the window does for an edit of one photo: the work outside a pure function. */
 export type PhotoPorts = {

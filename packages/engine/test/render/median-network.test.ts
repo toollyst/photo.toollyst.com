@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { medianNetwork } from '../../src/render/gpu/math/median-network';
+import { medianNetwork } from '../../src/render/gpu/median-network';
 
 /*
- * The small windows' median by comparisons (`gpu/math/median-network.ts`): the
+ * The small windows' median by comparisons (`gpu/median-network.ts`): the
  * steps, run as the shader runs them, leave the middle one of the values
  * put in order, whatever their order and however many are the same.
  */

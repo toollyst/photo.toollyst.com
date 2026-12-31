@@ -7,14 +7,14 @@ import {
   keptDrawing,
   keptDrawingBytes,
   letGoKeptDrawings,
-} from '../../src/render/gpu/paint/kept-drawings';
+} from '../../src/render/gpu/kept-drawings';
 import type { Picture } from '../../src/render/gpu/picture';
 import type { GpuContext } from '../../src/render/gpu/renderer';
 import { prop } from '../../src/schema';
 
 /*
  * What is drawn from values alone is kept on the GPU by those values and
- * the picture's size (`gpu/paint/kept-drawings.ts`): drawn once, laid on again
+ * the picture's size (`gpu/kept-drawings.ts`): drawn once, laid on again
  * while they stay; never kept when the drawing read something else; only
  * the box it covers kept, handed back whole; let go oldest first under the
  * memory budget, all of it when the device is lost.

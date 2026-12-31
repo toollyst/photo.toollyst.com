@@ -1,0 +1,975 @@
+import {
+  type Area,
+  type AreaDraw,
+  type AreaJob,
+  type AreaModify,
+  type AreaModifyJob,
+  type AreaOp,
+  type AreaShape,
+  type AreaShapeJob,
+  type AreaTransform,
+  type FormValues,
+  isVectorArea,
+  mapPath,
+  normalizeArea,
+  normalizeAreaModify,
+  normalizeAreaShape,
+  type Outline,
+  type PathData,
+  type PathOp,
+  type Rect,
+  type Size,
+  type StepJob,
+  type Stroke,
+  shapePath,
+  transformArea,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
+import { maskStepOf } from './clip';
+import type { PhotoDocument } from './document';
+import { type Edit, toolStep } from './edit';
+import type { PhotoPorts } from './flows';
+import { aloneJobs, jobOf } from './jobs';
+import { addLayer, nextLayerName } from './layers';
+import { placePath } from './place';
+import {
+  BOARD_TOOL,
+  boardOf,
+  groupSpan,
+  inGroup,
+  parentOf,
+  stepIndex,
+  zoneSpans,
+} from './read';
+
+/*
+ * Area selections (the model is the engine's `Area`): making and combining
+ * them, softening and inverting, and using them, as pure edits around the
+ * render worker. The area lives in the photo's document, apart from the
+ * output, and undo takes it back like any change.
+ *
+ * Using one goes the way of its shapes. Outlines only (rectangles,
+ * ellipses, lassos) become one vector path through paper.js (`areaPath`,
+ * the caller hands in the combining): a vector mask, a filled path layer.
+ * Anything else (subject, color, a layer's shape, a soft edge) is drawn by
+ * the worker as pixels: a mask kept as an asset (`areaJob` → the worker's
+ * `area`), or baked (`erasePlan`, `copyPlan` → the worker's `bake`).
+ */
+
+/** In place of the selection, or added to, taken from or intersected with it. */
+export type AreaChange = 'replace' | AreaOp;
+
+const CHANGE_LABELS: Record<AreaChange, string> = {
+  replace: 'Select',
+  add: 'Add to selection',
+  subtract: 'Subtract from selection',
+  intersect: 'Intersect with selection',
+};
+
+/** An edit of the area alone: the steps stay as they are. Its result is true. */
+const areaEdit = (
+  photo: PhotoDocument,
+  label: string,
+  area: Area | null,
+): Edit<true> => ({
+  label,
+  steps: photo.steps,
+  selection: photo.selection,
+  area,
+  result: true,
+});
+
+/** Shapes and changes that look at the picture (`Sampled`). */
+const LOOKING = new Set([
+  'subject',
+  'sky',
+  'people',
+  'object',
+  'depth',
+  'color',
+  'range',
+  'focus',
+  'quick',
+  'channel',
+  'grow',
+  'similar',
+  'refine',
+]);
+
+/**
+ * A shape or change that looks at the picture (Subject, Color, Color Range,
+ * Focus Area, Quick Selection, Grow, Similar, Refine) looking at it as it
+ * shows now: up to the top step on it, so layers added later (a fill of
+ * the selection) leave it be.
+ */
+export function sampledNow<T extends AreaShape | AreaModify>(
+  photo: PhotoDocument,
+  shape: T | null,
+): T | null {
+  if (!shape || !LOOKING.has(shape.kind)) return shape;
+  const looking = shape as T & { from?: string; upTo?: string };
+  if (looking.from || looking.upTo) return shape;
+  const top = photo.steps[zoneSpans(photo).layer[1] - 1];
+  return top ? { ...shape, upTo: top.id } : shape;
+}
+
+/**
+ * Selects a shape: in place of the selection, or combined with it. A
+ * selection that was softened or inverted is kept whole inside the new one,
+ * so the shape is added to what showed. Null when nothing changes (taking
+ * from or intersecting with no selection).
+ */
+export function selectArea(
+  photo: PhotoDocument,
+  shape: AreaShape,
+  change: AreaChange = 'replace',
+): Edit<true> | null {
+  const normal = sampledNow(photo, normalizeAreaShape(shape));
+  if (!normal) return null;
+  const now = photo.area;
+  if (!now && change !== 'replace' && change !== 'add') return null;
+  let parts: Area['parts'];
+  if (!now || change === 'replace') parts = [{ op: 'add', shape: normal }];
+  else if (now.feather > 0 || now.invert || now.modify?.length) {
+    parts = [
+      { op: 'add', shape: { kind: 'area', area: now } },
+      { op: change, shape: normal },
+    ];
+  } else parts = [...now.parts, { op: change, shape: normal }];
+  const area = normalizeArea({ parts, feather: 0, invert: false });
+  return area ? areaEdit(photo, CHANGE_LABELS[change], area) : null;
+}
+
+/** Sets the selection's soft edge, in % of the picture's shorter side (0–50). */
+export function featherArea(
+  photo: PhotoDocument,
+  feather: number,
+): Edit<true> | null {
+  const now = photo.area;
+  if (!now) return null;
+  const area = normalizeArea({ ...now, feather });
+  if (!area || area.feather === now.feather) return null;
+  return { ...areaEdit(photo, 'Feather selection', area), key: 'area:feather' };
+}
+
+const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
+  expand: 'Expand selection',
+  contract: 'Contract selection',
+  border: 'Border selection',
+  smooth: 'Smooth selection',
+  grow: 'Grow selection',
+  similar: 'Select similar',
+  refine: 'Refine edge',
+};
+
+/**
+ * Changes the selection as a whole (Select › Modify, Grow, Similar, Select
+ * and Mask), after what changed it before. A selection already softened or
+ * inverted is kept whole inside the changed one, so the change works on
+ * what showed. Null without a selection.
+ */
+export function modifyArea(
+  photo: PhotoDocument,
+  change: AreaModify,
+): Edit<true> | null {
+  const now = photo.area;
+  const normal = sampledNow(photo, normalizeAreaModify(change));
+  if (!now || !normal) return null;
+  const whole = now.feather > 0 || now.invert;
+  const area = normalizeArea(
+    whole
+      ? {
+          parts: [{ op: 'add', shape: { kind: 'area', area: now } }],
+          feather: 0,
+          invert: false,
+          modify: [normal],
+        }
+      : { ...now, modify: [...(now.modify ?? []), normal] },
+  );
+  return area ? areaEdit(photo, MODIFY_LABELS[normal.kind], area) : null;
+}
+
+/** Where Edit › Stroke draws: inside the selection's edge, across it, or outside. */
+export type StrokeLocation = 'inside' | 'center' | 'outside';
+
+/**
+ * The band Photoshop's Edit › Stroke paints along a selection's edge,
+ * `width` (% of the picture's shorter side) wide: inside it, centered on
+ * it, or outside it. A selection of its own (made of the one given, grown
+ * and shrunk), for the fill to paint.
+ */
+export function strokeBand(
+  area: Area,
+  width: number,
+  location: StrokeLocation = 'center',
+): Area {
+  const changed = (kind: 'expand' | 'contract', amount: number): Area =>
+    amount > 0
+      ? {
+          parts: [{ op: 'add', shape: { kind: 'area', area } }],
+          feather: 0,
+          invert: false,
+          modify: [{ kind, amount }],
+        }
+      : area;
+  const [outer, inner] =
+    location === 'inside'
+      ? [area, changed('contract', width)]
+      : location === 'outside'
+        ? [changed('expand', width), area]
+        : [changed('expand', width / 2), changed('contract', width / 2)];
+  return {
+    parts: [
+      { op: 'add', shape: { kind: 'area', area: outer } },
+      { op: 'subtract', shape: { kind: 'area', area: inner } },
+    ],
+    feather: 0,
+    invert: false,
+  };
+}
+
+/** Selects everything but the selection (with none, nothing changes). */
+export function invertArea(photo: PhotoDocument): Edit<true> | null {
+  const now = photo.area;
+  return now
+    ? areaEdit(photo, 'Invert selection', { ...now, invert: !now.invert })
+    : null;
+}
+
+/**
+ * Moves, scales, turns or slants the selection's edge (Select › Transform
+ * Selection), not the pixels in it, on a picture `frame` big. Outlines stay
+ * outlines; anything else moves as a whole. Null without a selection or
+ * when nothing changes.
+ */
+export function transformSelection(
+  photo: PhotoDocument,
+  transform: AreaTransform,
+  frame: Size,
+): Edit<true> | null {
+  const now = photo.area;
+  const area = now ? transformArea(now, transform, frame) : null;
+  return area ? areaEdit(photo, 'Transform selection', area) : null;
+}
+
+/** Selects nothing. */
+export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
+  photo.area ? areaEdit(photo, 'Deselect', null) : null;
+
+/* ---------- drawing it ---------- */
+
+/** A shape or change with what it looks at as steps (`SampledJob`). */
+type Looking<T> = T extends unknown
+  ? Omit<T, 'from' | 'upTo'> & { jobs?: StepJob[]; under?: StepJob[] }
+  : never;
+
+/** What a shape or change looks at, as steps for the worker. */
+function lookingJob<T extends { from?: string; upTo?: string }>(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  shape: T,
+): Looking<T> {
+  const { from, upTo, ...rest } = shape;
+  if (from) return { ...rest, jobs: aloneJobs(photo, from) } as Looking<T>;
+  // The picture as it showed when selected, while layers came since.
+  const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
+  const end = zoneSpans(photo).layer[1];
+  return (
+    at >= 0 && at < end - 1
+      ? {
+          ...rest,
+          under: photo.steps.slice(0, at + 1).map((step) => jobOf(photo, step)),
+        }
+      : rest
+  ) as Looking<T>;
+}
+
+function shapeJob(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  shape: AreaShape,
+): AreaShapeJob {
+  switch (shape.kind) {
+    case 'layer':
+      return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
+    case 'subject':
+    case 'sky':
+    case 'people':
+    case 'object':
+    case 'depth':
+    case 'color':
+    case 'range':
+    case 'focus':
+    case 'quick':
+    case 'channel':
+      return lookingJob(photo, shape);
+    case 'area':
+      return { kind: 'area', area: drawOf(photo, shape.area) };
+    case 'moved':
+      return { ...shape, area: drawOf(photo, shape.area) };
+    case 'calc':
+      return {
+        ...shape,
+        source: drawOf(photo, shape.source),
+        onto: drawOf(photo, shape.onto),
+      };
+    case 'rect':
+    case 'ellipse':
+    case 'lasso':
+    case 'linear':
+    case 'radial':
+    case 'paint':
+    case 'pixels':
+      return shape;
+  }
+}
+
+function modifyJob(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  change: AreaModify,
+): AreaModifyJob {
+  switch (change.kind) {
+    case 'grow':
+    case 'similar':
+    case 'refine':
+      return lookingJob(photo, change);
+    default:
+      return change;
+  }
+}
+
+const drawOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  area: Area,
+): AreaDraw => ({
+  parts: area.parts.map(({ op, shape }) => ({
+    op,
+    shape: shapeJob(photo, shape),
+  })),
+  feather: area.feather,
+  invert: area.invert,
+  ...(area.modify?.length
+    ? { modify: area.modify.map((change) => modifyJob(photo, change)) }
+    : {}),
+});
+
+/**
+ * The steps whose result is the picture as it shows, before export
+ * settings: what an area sits on, and what a trace looks at.
+ */
+export const visibleJobs = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
+  photo.steps
+    .slice(0, zoneSpans(photo).layer[1])
+    .map((step) => jobOf(photo, step));
+
+/**
+ * The area as the render worker draws it (its `area` request, or a bake's
+ * `area`): on the picture as it shows, layers and all, before export
+ * settings. Null without an area.
+ */
+export function areaJob(
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  area: Area | undefined = photo.area,
+): AreaJob | null {
+  return area ? { ...drawOf(photo, area), under: visibleJobs(photo) } : null;
+}
+
+/*
+ * What a flow that uses an area read, for its guard (`guarded`): the
+ * selection, and what the area's shapes look at (a layer alone, the
+ * picture as it showed when they were selected). Not what shows under it
+ * now: as for Image Trace, that may change meanwhile.
+ */
+
+/** What using `area` (the selection's when not given) reads of `photo`. */
+export const areaReads = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  area: Area | undefined = photo.area,
+) => ({
+  selection: photo.area ?? null,
+  drawn: area ? drawOf(photo, area) : null,
+});
+
+/** What a bake of `plan` reads: all of it but what its area sits on (`areaReads`). */
+export const planReads = (plan: BakePlan | null) =>
+  plan?.area ? { ...plan, area: { ...plan.area, under: [] } } : plan;
+
+/* ---------- as a vector path ---------- */
+
+/** Outlines combined by paper.js (the window loads it; tests use node's). */
+export type Combine = (
+  op: PathOp,
+  outlines: Outline[],
+) => PathData | Promise<PathData>;
+
+const box = ({ x, y, width, height }: Rect): PathData => [
+  {
+    closed: true,
+    points: [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ],
+  },
+];
+
+/** An outline shape in pixels of `frame`. */
+function outlinePixels(shape: AreaShape, frame: Size): PathData {
+  const { width: W, height: H } = frame;
+  if (shape.kind === 'lasso') {
+    return mapPath(shape.path, ({ x, y }) => ({ x: x * W, y: y * H }));
+  }
+  if (shape.kind !== 'rect' && shape.kind !== 'ellipse') return [];
+  const rect = {
+    x: shape.rect.x * W,
+    y: shape.rect.y * H,
+    width: shape.rect.width * W,
+    height: shape.rect.height * H,
+  };
+  if (shape.kind === 'rect') return box(rect);
+  const round = shapePath(
+    { shape: 'ellipse', points: 5, depth: 50, radius: 0 },
+    rect,
+  );
+  return mapPath(round, ({ x, y }) => ({
+    x: rect.x + x * rect.width,
+    y: rect.y + y * rect.height,
+  }));
+}
+
+const filled = (path: PathData): Outline => ({ path, fillRule: 'nonzero' });
+
+/** The area's outline in pixels, its earlier selections' inversion folded in. */
+async function foldPixels(
+  area: Area,
+  frame: Size,
+  combine: Combine,
+  inverted: boolean,
+): Promise<PathData> {
+  let acc: PathData = [];
+  for (const { op, shape } of area.parts) {
+    const outline =
+      shape.kind === 'area'
+        ? await foldPixels(shape.area, frame, combine, true)
+        : outlinePixels(shape, frame);
+    if (!acc.length) {
+      // From nothing, only adding gives something.
+      if (op === 'add') acc = outline;
+      continue;
+    }
+    acc = await combine(op === 'add' ? 'unite' : op, [
+      filled(acc),
+      filled(outline),
+    ]);
+  }
+  if (inverted && area.invert) {
+    acc = await combine('subtract', [
+      filled(box({ x: 0, y: 0, ...frame })),
+      filled(acc),
+    ]);
+  }
+  return acc;
+}
+
+/**
+ * The area as one vector path, in 0–1 units of the picture, filled nonzero:
+ * its outlines combined in order by `combine` (paper.js). With `inverted`,
+ * the area's own inversion too (a filled path then covers the rest); a
+ * mask keeps it as its own Invert instead. The soft edge is the caller's.
+ * Null when a shape isn't an outline (subject, color, a layer); empty when
+ * nothing is left.
+ */
+export async function areaPath(
+  area: Area,
+  frame: Size,
+  combine: Combine,
+  { inverted = false }: { inverted?: boolean } = {},
+): Promise<PathData | null> {
+  if (!isVectorArea(area)) return null;
+  const pixels = await foldPixels(area, frame, combine, inverted);
+  return mapPath(
+    pixels.filter((subpath) => subpath.points.length > 1),
+    ({ x, y }) => ({ x: x / frame.width, y: y / frame.height }),
+  );
+}
+
+/* ---------- using it ---------- */
+
+/**
+ * A region of the picture as a mask takes it, the one way every edit that
+ * uses a region gets it (a selection made a mask, filled, or removed by
+ * content-aware fill): a shape a mask has, a vector path, brush strokes,
+ * what a model finds, or pixels. `feather` is the soft edge (% of the
+ * shorter side) and `invert` takes everything else.
+ */
+export type AreaMask =
+  | { kind: 'rect' | 'ellipse'; rect: Rect; feather: number; invert: boolean }
+  /** In 0–1 units of the picture, without the area's own inversion. */
+  | { kind: 'path'; path: PathData; feather: number; invert: boolean }
+  /** Strokes painted in 0–1 units of the picture. */
+  | { kind: 'brush'; strokes: Stroke[]; feather: number; invert: boolean }
+  /** The subject or the background, as the model finds them. */
+  | {
+      kind: 'subject' | 'background';
+      feather: number;
+      invert: boolean;
+    }
+  /** The area drawn by the worker (an asset over the whole picture), soft edge and all. */
+  | { kind: 'pixels'; assetId: string };
+
+/** The mask an area of one rectangle or ellipse is, needing nothing else. */
+export function simpleAreaMask(area: Area): AreaMask | null {
+  if (area.parts.length !== 1 || area.modify?.length) return null;
+  const [{ op, shape }] = area.parts;
+  if (op !== 'add') return null;
+  const { feather, invert } = area;
+  if (shape.kind === 'rect' || shape.kind === 'ellipse') {
+    return { kind: shape.kind, rect: shape.rect, feather, invert };
+  }
+  // A selection painted by hand is a brush mask.
+  if (shape.kind === 'paint') {
+    return { kind: 'brush', strokes: shape.strokes, feather, invert };
+  }
+  return null;
+}
+
+/** What using an area needs from whoever holds the photo. */
+type AreaPorts = Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>;
+
+/**
+ * The selection as a mask: one rectangle or ellipse as itself, outlines as
+ * a vector path, anything else as pixels the worker draws. Null when
+ * nothing is selected, or nothing is left of it.
+ */
+export async function areaMaskFor(
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  tools: AreaPorts,
+): Promise<AreaMask | null> {
+  const { area } = photo;
+  if (!area) return null;
+  const simple = simpleAreaMask(area);
+  if (simple) return simple;
+  const path = await areaPath(area, tools.frame, tools.combine);
+  if (path) {
+    return path.length
+      ? { kind: 'path', path, feather: area.feather, invert: area.invert }
+      : area.invert
+        ? { kind: 'rect', rect: FULL, feather: 0, invert: false }
+        : null;
+  }
+  const job = areaJob(photo, area);
+  const assetId = job ? await tools.maskAsset(job) : null;
+  return assetId ? { kind: 'pixels', assetId } : null;
+}
+
+const FULL = { x: 0, y: 0, width: 1, height: 1 };
+
+/** The picture in its own 0–1 units: what a path in them is placed on. */
+const PICTURE = { width: 1, height: 1 };
+
+/**
+ * What fills the selection: a vector path (its inversion folded in) when
+ * it is hard-edged outlines, else pixels the worker draws. Null when
+ * nothing is selected or left.
+ */
+export async function areaFillFor(
+  photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
+  tools: AreaPorts,
+): Promise<AreaMask | null> {
+  const { area } = photo;
+  if (!area) return null;
+  if (area.feather === 0) {
+    const path = await areaPath(area, tools.frame, tools.combine, {
+      inverted: true,
+    });
+    if (path) {
+      return path.length
+        ? { kind: 'path', path, feather: 0, invert: false }
+        : null;
+    }
+  }
+  const job = areaJob(photo, area);
+  const assetId = job ? await tools.maskAsset(job) : null;
+  return assetId ? { kind: 'pixels', assetId } : null;
+}
+
+/** A region as the mask props every maskable layer has (`MASK_PROPS`). */
+export function maskValues(mask: AreaMask): FormValues {
+  switch (mask.kind) {
+    case 'rect':
+    case 'ellipse':
+      return {
+        mask: mask.kind,
+        maskArea: mask.rect,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'path':
+      return {
+        mask: 'path',
+        maskPath: mask.path,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'brush':
+      return {
+        mask: 'brush',
+        maskStrokes: mask.strokes,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'subject':
+    case 'background':
+      return {
+        mask: mask.kind,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'pixels':
+      return {
+        mask: 'pixels',
+        maskImage: mask.assetId,
+        maskFeather: 0,
+        maskInvert: false,
+      };
+  }
+}
+
+/**
+ * Gives layers `ids` (manual layers, or layers by group id) the selection
+ * as their mask, in place of the one they had. One undo; the result is the
+ * ids of the steps masked. Null when none can hold a mask.
+ */
+export function maskWithArea(
+  photo: PhotoDocument,
+  { ids, mask }: { ids: string[]; mask: AreaMask },
+): Edit<string[]> | null {
+  const targets = new Set(ids.flatMap((id) => maskStepOf(photo, id)?.id ?? []));
+  if (!targets.size) return null;
+  const values = maskValues(mask);
+  return {
+    label: 'Mask from selection',
+    steps: photo.steps.map((step) =>
+      targets.has(step.id)
+        ? { ...step, values: { ...step.values, ...values } }
+        : step,
+    ),
+    selection: photo.selection,
+    result: [...targets],
+  };
+}
+
+/** The pattern fill layer. */
+const PATTERN_TOOL = 'layer:pattern';
+
+/**
+ * What Photoshop's Edit › Fill puts in the selection: a color, or a
+ * pattern (a pattern fill layer's values), mixed with `opacity` (0–100)
+ * and `blend` as its mode.
+ */
+export type AreaFill = {
+  color?: string;
+  pattern?: FormValues;
+  opacity?: number;
+  blend?: string;
+};
+
+/**
+ * Fills a region (`areaFillFor` gives the selection's) with `color` on a
+ * new layer on top: a filled path when it is a hard-edged path
+ * (Illustrator's side: its points stay editable), else a color fill
+ * masked by it. One undo; the result is the new step's id. Null when
+ * there is nothing to fill.
+ */
+export function fillArea(
+  photo: PhotoDocument,
+  {
+    color = '#000000',
+    mask,
+    pattern,
+    opacity,
+    blend,
+  }: AreaFill & { mask: AreaMask },
+  others: string[] = [],
+): Edit<string> | null {
+  const top: PhotoDocument = { ...photo, selection: { kind: 'output' } };
+  const name = nextLayerName(photo);
+  // How it mixes, as the Fill dialog's mode and opacity.
+  const mix = {
+    ...(opacity === undefined ? {} : { opacity }),
+    ...(blend ? { blend } : {}),
+  };
+  let made: Edit<string> | null;
+  if (pattern) {
+    made = addLayer(
+      top,
+      {
+        toolId: PATTERN_TOOL,
+        values: { ...pattern, ...maskValues(mask), ...mix },
+        name,
+      },
+      others,
+    );
+  } else if (mask.kind === 'path' && !mask.feather && !mask.invert) {
+    const drawn = mask.path.filter((subpath) => subpath.points.length > 1);
+    if (!drawn.length) return null;
+    made = addLayer(
+      top,
+      {
+        toolId: 'layer:path',
+        values: {
+          ...placePath(drawn, PICTURE),
+          fillStyle: 'solid',
+          fill: color,
+          strokeWidth: 0,
+          fillRule: 'nonzero',
+          ...mix,
+        },
+        name,
+      },
+      others,
+    );
+  } else {
+    made = addLayer(
+      top,
+      {
+        toolId: 'layer:fill',
+        values: { color, ...maskValues(mask), ...mix },
+        name,
+      },
+      others,
+    );
+  }
+  return made && { ...made, label: 'Fill selection' };
+}
+
+/**
+ * What the worker bakes to delete the selection from a Pixels layer: its
+ * pixels alone, keeping only what is outside the area. Null without an
+ * area, or when `stepId` is not a Pixels layer (rasterize it first).
+ */
+export function erasePlan(
+  photo: PhotoDocument,
+  stepId: string,
+): BakePlan | null {
+  const at = stepIndex(photo, stepId);
+  const step = photo.steps[at];
+  if (!photo.area || step?.toolId !== BITMAP_TOOL) return null;
+  const outside = { ...photo.area, invert: !photo.area.invert };
+  return {
+    under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
+    draw: aloneJobs(photo, stepId, { unmixed: true }),
+    clear: true,
+    area: areaJob(photo, outside) ?? undefined,
+  };
+}
+
+/**
+ * Deletes the selection from a Pixels layer: its pixels become what the
+ * worker baked from `erasePlan` (`baked`), moved and mixed as they were;
+ * with nothing left (`baked` null) the layer's pixels go. One undo; the
+ * result is the Pixels step's id, or null when it went. Of the photo the
+ * plan was made of (`eraseFlow` guards it).
+ */
+export function eraseInArea(
+  photo: PhotoDocument,
+  { stepId, baked }: { stepId: string; baked: Baked | null },
+): Edit<string | null> | null {
+  const label = 'Delete in selection';
+  if (!baked) {
+    return {
+      label,
+      steps: photo.steps.filter((step) => step.id !== stepId),
+      selection: photo.selection,
+      result: null,
+    };
+  }
+  return {
+    label,
+    steps: photo.steps.map((step) =>
+      step.id === stepId
+        ? {
+            ...step,
+            values: {
+              ...step.values,
+              asset: baked.assetId,
+              placement: baked.placement,
+            },
+          }
+        : step,
+    ),
+    selection: photo.selection,
+    result: stepId,
+  };
+}
+
+/**
+ * What the worker bakes to copy the selection to a new layer: what shows
+ * (as Copy Merged does), or one layer alone (`from`, a step or a layer's
+ * group id), kept only inside the area. Null without an area or `from`.
+ */
+export function copyPlan(photo: PhotoDocument, from?: string): BakePlan | null {
+  const area = areaJob(photo);
+  return area ? shownOrAlone(photo, from, area) : null;
+}
+
+/**
+ * What shows (cut by `area`, when there is one), or the layer `from` alone
+ * on a clear picture. Null when `from` draws nothing.
+ */
+function shownOrAlone(
+  photo: PhotoDocument,
+  from: string | undefined,
+  area: AreaJob | null,
+): BakePlan | null {
+  const cut = area ? { area } : {};
+  if (!from) {
+    return {
+      under: area?.under ?? visibleJobs(photo),
+      draw: [],
+      clear: false,
+      ...cut,
+    };
+  }
+  const draw = aloneJobs(photo, from, { unmixed: true });
+  if (!draw.length) return null;
+  // Under the step, or under the layer's own step (its first).
+  const at = photo.steps.findIndex(
+    (each) => each.id === from || inGroup(photo, each, from),
+  );
+  return {
+    under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
+    draw,
+    clear: true,
+    ...cut,
+  };
+}
+
+/**
+ * What the worker bakes for Define Pattern: the selection, or the whole
+ * picture, as it shows; or one layer alone (`from`) within it. Cut to what
+ * is drawn, that is the tile.
+ */
+export const patternPlan = (photo: PhotoDocument, from?: string) =>
+  shownOrAlone(photo, from, areaJob(photo));
+
+/**
+ * Where a new layer goes above `id`'s layer: the step it goes after, and
+ * the layer it is in (that layer's, when it is in one).
+ */
+function after(
+  photo: PhotoDocument,
+  id: string | undefined,
+): { at: number; parent?: string } {
+  const top = { at: zoneSpans(photo).layer[1] - 1 };
+  if (!id) return top;
+  const step = photo.steps.find((each) => each.id === id);
+  // A layer, or a layer's own step, or a thing on a layer: that layer.
+  const layer = photo.groups[id]
+    ? id
+    : step?.toolId === BOARD_TOOL || boardOf(photo, step)
+      ? step?.groupId
+      : undefined;
+  if (!step && !layer) return top;
+  const span = layer ? groupSpan(photo, layer) : null;
+  if (!span) return step ? { at: stepIndex(photo, step.id) } : top;
+  const parent = parentOf(photo.groups, layer);
+  return { at: span.end, ...(parent ? { parent } : {}) };
+}
+
+/**
+ * Puts the copied selection (`baked` from `copyPlan(photo, from)`) on a new
+ * layer of its own: above `from`'s layer, or on top of the layers. One
+ * undo; the result is the new Pixels step's id. Of the photo the plan was
+ * made of (`copyFlow` guards it).
+ */
+export function copyArea(
+  photo: PhotoDocument,
+  { from, baked }: { from?: string; baked: Baked },
+): Edit<string> | null {
+  const board = getTool(BOARD_TOOL);
+  const bitmap = getTool(BITMAP_TOOL);
+  if (!board || !bitmap) return null;
+  const groupId = crypto.randomUUID();
+  const own = toolStep(board, undefined, [], groupId);
+  const pixels = toolStep(
+    bitmap,
+    { asset: baked.assetId, placement: baked.placement },
+    [],
+    groupId,
+  );
+  const { at, parent } = after(photo, from);
+  const steps = [...photo.steps];
+  steps.splice(at + 1, 0, own, pixels);
+  return {
+    label: 'Copy selection to new layer',
+    steps,
+    groups: {
+      ...photo.groups,
+      [groupId]: {
+        id: groupId,
+        name: nextLayerName(photo),
+        enabled: true,
+        board: true,
+        ...(parent ? { parent } : {}),
+      },
+    },
+    selection: { kind: 'step', stepId: pixels.id },
+    result: pixels.id,
+  };
+}
+
+/**
+ * Makes the pixels `baked` from `patternPlan(photo, from)` a pattern
+ * (Photoshop's Define Pattern): the picture of the pattern fill `into`, or
+ * of a new pattern fill layer above `from`'s layer (on top of the layers
+ * without). One undo; the result is the pattern fill's step id. Null when
+ * `into` is no pattern fill. Of the photo the plan was made of
+ * (`patternFlow` guards it).
+ */
+export function definePattern(
+  photo: PhotoDocument,
+  { from, baked, into }: { from?: string; baked: Baked; into?: string },
+): Edit<string> | null {
+  const picture = { pattern: 'image', image: baked.assetId };
+  if (into) {
+    const step = photo.steps.find((each) => each.id === into);
+    if (step?.toolId !== PATTERN_TOOL) return null;
+    return {
+      label: 'Define pattern',
+      steps: photo.steps.map((each) =>
+        each.id === into
+          ? { ...each, values: { ...each.values, ...picture } }
+          : each,
+      ),
+      selection: photo.selection,
+      result: into,
+    };
+  }
+  const board = getTool(BOARD_TOOL);
+  const fill = getTool(PATTERN_TOOL);
+  if (!board || !fill) return null;
+  const groupId = crypto.randomUUID();
+  const own = toolStep(board, undefined, [], groupId);
+  const step = toolStep(fill, picture, [], groupId);
+  const { at, parent } = after(photo, from);
+  const steps = [...photo.steps];
+  steps.splice(at + 1, 0, own, step);
+  return {
+    label: 'Define pattern',
+    steps,
+    groups: {
+      ...photo.groups,
+      [groupId]: {
+        id: groupId,
+        name: nextLayerName(photo),
+        enabled: true,
+        board: true,
+        ...(parent ? { parent } : {}),
+      },
+    },
+    selection: { kind: 'step', stepId: step.id },
+    result: step.id,
+  };
+}

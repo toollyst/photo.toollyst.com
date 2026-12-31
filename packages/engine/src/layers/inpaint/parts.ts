@@ -1,5 +1,5 @@
 import { createCanvas } from '../../render/canvas';
-import { paintStrokes } from '../../render/mask/mask-shapes';
+import { paintStrokes } from '../../render/mask-shapes';
 import {
   boundsOf,
   clipBox,

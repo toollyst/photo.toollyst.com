@@ -1,6 +1,6 @@
-import { isFieldShape } from '../../core/paint/gradient-field';
-import { noiseRamp } from '../../core/paint/noise-gradient';
-import { gradientStops } from '../../core/paint/paint-geometry';
+import { isFieldShape } from '../../core/gradient-field';
+import { noiseRamp } from '../../core/noise-gradient';
+import { gradientStops } from '../../core/paint-geometry';
 import { createCanvas } from '../../render/canvas';
 import { fieldCanvas, rampCanvas } from '../../render/gradient-field';
 import type { LayerRenderer } from '../define';
