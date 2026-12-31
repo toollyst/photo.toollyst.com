@@ -20,6 +20,7 @@ import {
 import { Spinner } from '@photo/ui/components/spinner';
 import type { CSSProperties } from 'react';
 import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
+import { NamedOver } from '../../../features/area-tools';
 import { DepthOver } from '../../../features/blur';
 import { SampleMarks } from '../../../features/color-samples';
 import { useStageCompare, useStageLook } from '../../../features/compare';
@@ -336,6 +337,9 @@ export function BeginnerStage({
                 <HorizonOver photo={photo} />
                 <PaceOver photo={photo} />
               </div>
+            )}
+            {still || away || (Tool && !selecting) ? null : (
+              <NamedOver photo={photo} />
             )}
             {still || away || (Tool && !typing) ? null : (
               <TextRoomOver photo={photo} />

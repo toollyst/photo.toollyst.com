@@ -575,4 +575,7 @@ export const features: Messages = {
     '사진에 올린 그림이 땅에 서면 몇 미터인지 보고, 적은 키대로 크기를 맞춥니다. 사진의 지평선은 찾아 주거나 손으로 정합니다.',
   'Makes a picture put on the photo belong there: its colors, light and grain as what is behind it, and that light round its edge; its focus and a shadow on the ground too, when asked.':
     '올린 그림을 그 자리에 있던 것처럼 만듭니다. 색과 빛, 그레인을 뒤의 사진에 맞추고 뒤의 빛이 가장자리에 번지게 합니다. 원하면 초점도 맞추고 바닥에 그림자도 드리웁니다.',
+  'Find by name': '이름으로 찾기',
+  'Selects things by what they are called, in Korean or English: every chair, a red umbrella. Each can be left out or put back.':
+    '이름이 같은 것을 한국어나 영어로 찾아 고릅니다: 모든 의자, 빨간 우산. 하나씩 빼거나 다시 넣을 수 있습니다.',
 };

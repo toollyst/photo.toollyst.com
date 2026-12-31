@@ -28,6 +28,7 @@ import { toolsIn } from '../../../shared/lib/tool-order';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
 import { pressFind } from '../model/find';
+import { NamedFinder } from './named';
 
 /** What a press alone finds. */
 export const FINDS = [
@@ -58,6 +59,13 @@ export function ToolRows({
   const busy = useFinding(({ now }) =>
     now?.photoId === photoId ? now.thing : null,
   );
+  // What the words need holds what the tool does.
+  const asking = useFinding(
+    ({ now }) =>
+      now?.photoId === photoId &&
+      now.thing === 'named' &&
+      (now.stage === 'models' || now.stage === 'failed'),
+  );
   const all = toolsIn('area').filter((tool) => !tool.onArea);
   const take = (id: string) => id !== held && pressTool(photoId, id);
   return (
@@ -85,6 +93,7 @@ export function ToolRows({
             );
           })}
       </div>
+      <NamedFinder photoId={photoId} />
       <div
         role="toolbar"
         aria-label={t('Find and select')}
@@ -124,7 +133,7 @@ export function ToolRows({
             </BarChip>
           ))}
       </div>
-      {finds ? <ToolCard photoId={photoId} thing={finds} /> : null}
+      {finds && !asking ? <ToolCard photoId={photoId} thing={finds} /> : null}
     </div>
   );
 }

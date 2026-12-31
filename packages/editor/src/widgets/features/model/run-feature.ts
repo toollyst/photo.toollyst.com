@@ -311,6 +311,7 @@ import {
   eraseSelected,
   featherSelection,
   fillSelection,
+  findArea,
   findGround,
   focusByHand,
   invertByHand,
@@ -672,6 +673,8 @@ export type FeatureInputs = {
     from?: string;
     change?: AreaChange;
   };
+  /** Things by what they are called; `none` when there are none. */
+  'select-named': { words: string; change?: AreaChange };
   /** Depths 0 (the nearest) to 100 (the farthest), fading out over `feather`. */
   'depth-range': {
     near: number;
@@ -1371,6 +1374,8 @@ const RUNNERS: Runners = {
       throw new Error('Draw a box round the thing, or brush over it.');
     return selectArea(photo.id, object, change);
   },
+  'select-named': ({ photo }, { words, change = 'replace' }) =>
+    findArea(photo.id, 'named', { kind: 'named', words, boxes: [] }, change),
   'depth-range': ({ photo }, { near, far, feather = 10, from, change }) =>
     selectArea(photo.id, { kind: 'depth', near, far, feather, from }, change),
   'select-focus': ({ photo }, input) =>

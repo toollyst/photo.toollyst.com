@@ -15,7 +15,7 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(196);
+    expect(named).toHaveLength(197);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
@@ -40,6 +40,7 @@ describe('which features the editor offers', () => {
       'quick-selection',
       'select-people',
       'select-object',
+      'select-named',
       'select-color',
       'depth-range',
       'history-brush',

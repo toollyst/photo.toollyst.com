@@ -30,7 +30,13 @@ import { FIND_ANY_KEY } from '../../../shared/model/find-key';
 import { useBeginner } from '../../../shared/model/stage/beginner';
 import { stopTyping, typingNow } from '../../../shared/model/tools/typing';
 import { FloatingSheet } from '../../../shared/ui/floating-sheet';
-import { type Command, commandsNow, KIND_NAMES } from '../model/commands';
+import {
+  type Command,
+  commandsNow,
+  FIND_IN_PHOTO,
+  findInPhoto,
+  KIND_NAMES,
+} from '../model/commands';
 import { noteFound, recentlyFound } from '../model/recent';
 
 const close = () => useBeginner.getState().setSheet(null);
@@ -180,7 +186,16 @@ function FinderPanel({
   }, [all, t]);
 
   const finding = typed.trim() !== '';
-  const groups = finding ? foundGroups(all, typed, t) : everyGroup(all, recent);
+  const found = finding ? foundGroups(all, typed, t) : everyGroup(all, recent);
+  // No command is called so: a thing in the photo may be.
+  const groups: Group[] = found.length
+    ? found
+    : [
+        {
+          name: msg('Nothing by that name.'),
+          commands: [findInPhoto(photoId, typed)],
+        },
+      ];
   const commands = groups.flatMap((group) => group.commands);
   const optionId = (index: number) => `${listId}-${index}`;
 
@@ -197,7 +212,7 @@ function FinderPanel({
 
   const pick = (command: Command) => {
     if (command.why) return;
-    noteFound(command.id);
+    if (command.id !== FIND_IN_PHOTO) noteFound(command.id);
     close();
     whenUncovered(() => void command.run());
   };
@@ -243,9 +258,9 @@ function FinderPanel({
           role="combobox"
           aria-label={t('Find a command')}
           aria-autocomplete="list"
-          aria-expanded={commands.length > 0}
+          aria-expanded
           aria-controls={listId}
-          aria-activedescendant={commands.length ? optionId(active) : undefined}
+          aria-activedescendant={optionId(active)}
           placeholder={t('A tool, a value, what to do …')}
           autoComplete="off"
           autoCorrect="off"
@@ -297,17 +312,14 @@ function FinderPanel({
             </Fragment>
           );
         })}
-        {commands.length ? null : (
-          <p className="m-0 py-8 text-center text-sm text-muted-foreground">
-            {t('Nothing by that name.')}
-          </p>
-        )}
       </div>
       <p aria-live="polite" className="sr-only">
         {finding
           ? commands[active]?.why
             ? t(commands[active].why)
-            : t('{count} found', { count: commands.length })
+            : t('{count} found', {
+                count: found.length ? commands.length : 0,
+              })
           : ''}
       </p>
     </div>

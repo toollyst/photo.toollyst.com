@@ -60,6 +60,7 @@ import {
   type LucideIcon,
   MessageSquareIcon,
   PlusIcon,
+  ScanSearchIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
   WandSparklesIcon,
@@ -72,6 +73,7 @@ import {
   addItem,
   type Findable,
 } from '../../../features/add-items';
+import { askNamed } from '../../../features/area-tools';
 import { COMBINE_WAYS } from '../../../features/combine-part';
 import { photoValues } from '../../../features/develop';
 import { LOOK_KEYS } from '../../../features/look-part';
@@ -300,6 +302,20 @@ function toolCommands(
     ];
   });
 }
+
+export const FIND_IN_PHOTO = 'find-in-photo';
+
+/** The words typed looked for in the photo, and selected there. */
+export const findInPhoto = (photoId: string, typed: string): Command => ({
+  id: FIND_IN_PHOTO,
+  kind: 'do',
+  name: msg('Find it in the photo and select it'),
+  icon: ScanSearchIcon,
+  run: () => {
+    take(photoId, 'select-object');
+    askNamed(photoId, typed);
+  },
+});
 
 /** The values of the photo itself. */
 const ownValues = (photo: Photo): Command[] =>

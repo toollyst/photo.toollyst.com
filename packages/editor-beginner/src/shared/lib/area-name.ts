@@ -12,6 +12,7 @@ const SHAPES: Partial<Record<AreaShape['kind'], string>> = {
   sky: msg('Sky'),
   people: msg('People'),
   object: msg('Object'),
+  named: msg('By name'),
   color: msg('Color'),
   range: msg('Color'),
   depth: msg('Depth'),
@@ -38,9 +39,19 @@ export function areaShape({ parts, invert }: Area): string | null {
   return SHAPES[shape.kind] ?? null;
 }
 
+/** What was asked for by its name, when that is all there is of a selection: a person's own words. */
+function namedAs({ parts, invert }: Area): string | null {
+  const [part, more] = parts;
+  return part?.shape.kind === 'named' && !more && !invert
+    ? part.shape.words
+    : null;
+}
+
 /** What is selected of the picture, as the column's title says it. */
 export function areaName(area: Area, t: Translate): string {
   const shape = areaShape(area);
+  const words = namedAs(area);
+  if (words) return t('Selection · {shape}', { shape: words });
   return shape
     ? t('Selection · {shape}', { shape: t(shape) })
     : t('Selection', undefined, 'title');

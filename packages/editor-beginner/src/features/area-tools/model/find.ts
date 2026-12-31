@@ -226,3 +226,12 @@ export const pickReady = (photoId: string, select: RangePreset, keys: Held) => {
     changeOf(photoId, changeByKeys(keys) ?? useAreaTools.getState().change),
   );
 };
+
+/** Finds the things called so, combined with what is selected as is set. */
+export const findNamed = (photoId: string, words: string) =>
+  findArea(
+    photoId,
+    'named',
+    { kind: 'named', words, boxes: [] },
+    changeOf(photoId, useAreaTools.getState().change),
+  );

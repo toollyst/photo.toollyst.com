@@ -456,4 +456,11 @@ export const editorShell: Messages = {
   'The rest did not come in.': '나머지는 가져오지 않았습니다.',
   '{device} may be out of space. The rest did not come in.':
     '{device}의 공간이 부족한 것 같습니다. 나머지는 가져오지 않았습니다.',
+  'Finding it by its name…': '이름으로 찾는 중…',
+  'Models find things by their name, in Korean or English. They download once, {size}. The photo stays on this device.':
+    '모델이 한국어나 영어 이름으로 물건을 찾습니다. 한 번만 내려받고({size}), 사진은 이 기기를 떠나지 않습니다.',
+  'Ready to find things by name': '이름으로 찾을 준비가 됨',
+  'Nothing called that was found': '그런 이름의 것을 찾지 못했습니다',
+  'Try another word for it, or press it with Object.':
+    '다른 말로 찾거나, 물체 도구로 누르세요.',
 };

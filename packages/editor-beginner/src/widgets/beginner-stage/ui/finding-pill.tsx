@@ -50,7 +50,9 @@ export function FindingPill({
         {finding
           ? finding.stage === 'waiting'
             ? t('Waiting for the last search to finish…')
-            : t(THINGS[finding.thing].finding)
+            : finding.count && finding.count.all > 1
+              ? t('Finding their edges… {done} of {all}', finding.count)
+              : t(THINGS[finding.thing].finding)
           : t('Reading the photo…')}
       </span>
       <Button

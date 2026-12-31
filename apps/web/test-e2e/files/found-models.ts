@@ -16,6 +16,8 @@ import type { Page } from '@playwright/test';
  *   empty place is nothing; else its part is the pixels of that color
  *   joined to it, its whole all that isn't white joined to it, and the
  *   middle what of the whole is near the part;
+ * - a thing by its name is of its color: of all that is joined in one color,
+ *   those of the colors (red, green, blue) the words say; a "thing" is any;
  * - what is erased is filled with the mean of what is round it.
  *
  * The graphs must be given what the real ones take: their weights
@@ -31,7 +33,9 @@ export type FoundModel =
   | 'depth'
   | 'encoder'
   | 'decoder'
-  | 'erase';
+  | 'erase'
+  | 'look'
+  | 'words';
 
 const runtime = (
   hold: Partial<Record<FoundModel, number>>,
@@ -177,6 +181,54 @@ const decoder = (feeds) => {
     pred_masks: { data, dims: [1, 1, 3, S, S] },
   };
 };
+// The places of a picture: each piece of one color, what it is of its color alone.
+const COLORS = ['red', 'green', 'blue'];
+const look = ({ pixel_values }) => {
+  const [, , side] = pixel_values.dims;
+  if (side !== 960) throw new Error('not 960');
+  const mean = [0.48145466, 0.4578275, 0.40821073];
+  const std = [0.26862954, 0.26130258, 0.27577711];
+  const of = new Int8Array(S * S).fill(-1);
+  for (let i = 0; i < S * S; i++) {
+    const at = Math.floor(((Math.floor(i / S) + 0.5) / S) * side) * side + Math.floor((((i % S) + 0.5) / S) * side);
+    const rgb = [0, 1, 2].map((c) => pixel_values.data[c * side * side + at] * std[c] + mean[c]);
+    const most = rgb.indexOf(Math.max(...rgb));
+    if (rgb.every((v, c) => c === most || rgb[most] - v > 0.2)) of[i] = most;
+  }
+  const places = [];
+  const seen = new Uint8Array(S * S);
+  for (let i = 0; i < S * S; i++) {
+    if (seen[i] || of[i] < 0) continue;
+    let [left, top, right, bottom, count] = [S, S, 0, 0, 0];
+    joined(i, (at) => of[at] === of[i]).forEach((is, at) => {
+      if (!is) return;
+      seen[at] = 1;
+      count++;
+      left = Math.min(left, at % S); right = Math.max(right, at % S + 1);
+      top = Math.min(top, Math.floor(at / S)); bottom = Math.max(bottom, Math.floor(at / S) + 1);
+    });
+    if (count > 60) places.push({ color: of[i], box: [(left + right) / 2, (top + bottom) / 2, right - left, bottom - top].map((v) => v / S) });
+  }
+  // One of nothing at the least, as the model always has.
+  if (!places.length) places.push({ color: 3, box: [0.5, 0.5, 1, 1] });
+  const n = places.length;
+  const flat = (each) => Float32Array.from(places.flatMap(each));
+  return {
+    pred_boxes: { data: flat(({ box }) => box), dims: [1, n, 4] },
+    image_class_embeds: { data: flat(({ color }) => [0, 1, 2, 3].map((c) => (c === color ? 1 : 0))), dims: [1, n, 4] },
+    logit_shift: { data: flat(() => [-0.4]), dims: [1, n, 1] },
+    logit_scale: { data: flat(() => [40]), dims: [1, n, 1] },
+    objectness_logits: { data: flat(() => [1]), dims: [1, n] },
+  };
+};
+// With no merges to go by, a letter is a piece.
+const words = ({ input_ids, attention_mask }) => {
+  if (!(input_ids.data instanceof BigInt64Array) || input_ids.data.length !== attention_mask.data.length) throw new Error('not ids');
+  const said = Array.from(input_ids.data, Number).filter((id) => id < 512).map((id) => String.fromCharCode((id % 256) + 33) + (id < 256 ? '' : ' ')).join('');
+  const any = said.includes('thing');
+  const data = Float32Array.from([...COLORS.map((color) => (any || said.includes(color) ? 1 : 0)), 0]);
+  return { text_embeds: { data, dims: [1, 4] } };
+};
 const MODELS = {
   'lama-512-f32-1': { name: 'erase', inputNames: ['image', 'mask'], outputNames: ['output'], answer: erase },
   'birefnet-lite-1024-f16-1': { name: 'subject', inputNames: ['input'], outputNames: ['mask'], answer: subject },
@@ -197,6 +249,8 @@ const MODELS = {
     answer: decoder,
     weights: 'prompt_encoder_mask_decoder.onnx_data',
   },
+  'owlv2-base-16-languages-i8-1#0': { name: 'look', inputNames: ['pixel_values'], outputNames: ['pred_boxes', 'image_class_embeds', 'logit_shift', 'logit_scale', 'objectness_logits'], answer: look },
+  'owlv2-base-16-languages-i8-1#1': { name: 'words', inputNames: ['input_ids', 'attention_mask'], outputNames: ['text_embeds'], answer: words },
 };
 export const InferenceSession = {
   async create(model, options) {
@@ -255,6 +309,8 @@ export async function standInFoundModels(
     encoder: 0,
     decoder: 0,
     erase: 0,
+    look: 0,
+    words: 0,
   });
   const runs: Record<FoundModel, number> = none();
   const ended: Record<FoundModel, number> = none();

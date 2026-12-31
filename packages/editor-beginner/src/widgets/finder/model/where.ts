@@ -32,6 +32,7 @@ import type { FEATURE_STATE } from '../../../shared/model/feature-state';
 import { openImageSize } from '../../../shared/model/image-size';
 import { useBeginner } from '../../../shared/model/stage/beginner';
 import { openForm } from '../../../shared/model/stage/opened-view';
+import { reveal } from '../lib/reveal';
 
 /*
  * Where each feature with a screen or a button of its own is, for finding
@@ -127,6 +128,11 @@ export const WHERE: Record<Own, Where> = {
   'select-people': { tool: 'select-people' },
   'select-object': { tool: 'select-object' },
   'select-color': { tool: 'select-color' },
+  // The words are asked for with every tool that selects.
+  'select-named': {
+    tool: 'select-object',
+    way: () => reveal(() => document.querySelector('[data-named]')),
+  },
   'depth-range': { tool: 'depth-range' },
 
   'history-brush': { tool: 'history-brush' },

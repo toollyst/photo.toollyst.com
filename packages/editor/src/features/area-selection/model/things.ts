@@ -14,6 +14,8 @@ export type Thing =
   | 'people'
   | 'object'
   | 'color'
+  /** What is called by a name. */
+  | 'named'
   /** What is sharp. */
   | 'focus'
   | 'depth'
@@ -91,6 +93,15 @@ export const THINGS: Record<Thing, Words> = {
     ready: msg('Ready to find objects'),
     none: msg('Nothing was found there'),
     instead: msg('Press on the thing itself, or drag a box round it.'),
+  },
+  named: {
+    finding: msg('Finding it by its name…'),
+    model: msg(
+      'Models find things by their name, in Korean or English. They download once, {size}. The photo stays on this device.',
+    ),
+    ready: msg('Ready to find things by name'),
+    none: msg('Nothing called that was found'),
+    instead: msg('Try another word for it, or press it with Object.'),
   },
   color: {
     finding: COLOR,
@@ -216,6 +227,7 @@ const KIND: Record<
   sky: 'sky',
   people: 'people',
   object: 'object',
+  named: 'named',
   depth: 'depth',
   'blur-depth': 'depth',
   ground: 'depth',

@@ -108,8 +108,10 @@ import {
   touchMask,
   useMaskBrush,
 } from '../model/mask-tool';
+import { toggled } from '../model/named';
 import { QUICK_TOOL, rubFor } from '../model/rub';
 import { MaskPlace } from './mask-move';
+import { NamedThings } from './named';
 import { FINDS } from './tool-rows';
 
 const TILE = 'shrink-0 pointer-coarse:size-11';
@@ -763,6 +765,9 @@ function PersonParts({ photo, row }: { photo: Photo; row: MaskRow }) {
   );
 }
 
+/** What is found by values that can be changed. */
+const FOUND_BY = ['color', 'range', 'depth', 'focus', 'people', 'named'];
+
 /** What a found part goes by: how near its color, how far it is, which parts of a person. */
 function FoundValues({ photo, row }: { photo: Photo; row: MaskRow }) {
   const t = useT();
@@ -832,6 +837,17 @@ function FoundValues({ photo, row }: { photo: Photo; row: MaskRow }) {
       );
     case 'people':
       return <PersonParts photo={photo} row={row} />;
+    case 'named':
+      return (
+        <NamedThings
+          named={asked}
+          onToggle={(at) =>
+            void findRowAgain(photo.id, 'named', atOf(row), {
+              values: { boxes: toggled(asked.boxes, at) },
+            })
+          }
+        />
+      );
     default:
       return null;
   }
@@ -888,9 +904,7 @@ function PickedLine({
   }
   const found = rowThing(row);
   const at = atOf(row);
-  const values =
-    found &&
-    ['color', 'range', 'depth', 'focus', 'people'].includes(found.asked.kind);
+  const values = found && FOUND_BY.includes(found.asked.kind);
   const { shape } = row;
   return (
     <div className="flex items-center gap-1">

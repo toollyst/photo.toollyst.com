@@ -86,6 +86,7 @@ export const FEATURE_STATE = {
   // Those that find what is pressed.
   'select-people': 'screen',
   'select-object': 'screen',
+  'select-named': 'screen',
   'select-color': 'screen',
   'depth-range': 'screen',
 

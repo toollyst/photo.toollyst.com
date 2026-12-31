@@ -18,6 +18,7 @@ import {
   SparklesIcon,
   SquareDashedIcon,
   SquareUserIcon,
+  TextSearchIcon,
   UsersIcon,
 } from 'lucide-react';
 
@@ -47,6 +48,7 @@ const ICONS: Partial<Record<AreaShape['kind'], LucideIcon>> = {
   sky: CloudSunIcon,
   people: UsersIcon,
   object: BoxIcon,
+  named: TextSearchIcon,
   color: PipetteIcon,
   range: PipetteIcon,
   depth: MountainIcon,
@@ -82,6 +84,11 @@ export function rowName(photo: Photo, row: MaskRow, t: Translate): string {
     return step
       ? t('Shape of {name}', { name: t(layerName(photo, step)) })
       : t('Shape of a layer');
+  }
+  // In a person's own words.
+  if (own.kind === 'named') {
+    const { words } = own;
+    return outside ? t('All but {name}', { name: words }) : words;
   }
   const name = areaShape({
     parts: [{ op: 'add', shape: own }],
@@ -119,6 +126,7 @@ export function rowThing(
     sky: 'sky',
     people: 'people',
     object: 'object',
+    named: 'named',
     color: 'color',
     // From the photo's colors too: no model finds its edges.
     quick: 'color',

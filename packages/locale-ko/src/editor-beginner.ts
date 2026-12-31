@@ -2653,4 +2653,14 @@ export const editorBeginner: Messages = {
   'Horizon line': '지평선',
   'how tall, meters, horizon, perspective scale, person':
     '키, 미터, 지평선, 원근에 맞는 크기, 사람 크기',
+  'What to select, in words': '고를 것을 말로',
+  'In words: red umbrella': '말로 찾기: 빨간 우산',
+  'Things found: {words}': '찾은 것: {words}',
+  'Thing {number}': '{number}번째',
+  'By name': '이름으로',
+  'Find it in the photo and select it': '사진에서 찾아 고르기',
+  'text search, find by words, detect':
+    '이름으로 찾기, 말로 고르기, 검색, 감지',
+  'Finding their edges… {done} of {all}':
+    '가장자리 찾는 중… {all}개 중 {done}개',
 };

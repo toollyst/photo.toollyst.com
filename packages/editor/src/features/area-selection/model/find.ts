@@ -1,5 +1,6 @@
 import {
   type AreaChange,
+  answerJob,
   askNow,
   type Flow,
   isFlowProblem,
@@ -58,6 +59,8 @@ export type Finding = {
     | 'finding'
     /** A model could not do it here. */
     | 'failed';
+  /** Of many things found, how many have their edges. */
+  count?: { done: number; all: number };
 };
 
 export const useFinding = create<{ now: Finding | null }>(() => ({
@@ -83,18 +86,21 @@ const running = new Map<Promise<unknown>, string>();
 const photoOf = (photoId: string): Photo | undefined =>
   usePhotoStore.getState().photos[photoId];
 
-const say = (now: Job, stage: Finding['stage']) => {
+const say = (now: Job, stage: Finding['stage'], count?: Finding['count']) => {
   if (!now.live) return;
   const { photoId, thing } = now;
   const before = useFinding.getState().now;
   if (
     before?.photoId === photoId &&
     before.thing === thing &&
-    before.stage === stage
+    before.stage === stage &&
+    !count
   ) {
     return;
   }
-  useFinding.setState({ now: { photoId, thing, stage } });
+  useFinding.setState({
+    now: { photoId, thing, stage, ...(count ? { count } : {}) },
+  });
 };
 
 type Store = Parameters<typeof historyOf>[0];
@@ -311,6 +317,22 @@ async function keepParts(photoId: string, key: string) {
 /** What is looked for: a shape, or what makes one of what the photo says by then; null when nothing is there. */
 type Wanted = AreaShape | (() => Promise<AreaShape | null>);
 
+/** Finds the edges of things one after another, saying how many have them: let go of, it is at most one more that a model still works out. */
+async function outline(
+  now: Job,
+  photo: Photo,
+  shape: Extract<AreaShape, { kind: 'named' }>,
+) {
+  const { boxes } = shape;
+  for (const [at, { off }] of boxes.entries()) {
+    if (off) continue;
+    say(now, 'finding', { done: at, all: boxes.length });
+    const ask = { kind: 'outline' as const, boxes, at };
+    await areaAnswer(photo.id, answerJob(photo, ask, shape));
+    if (!now.live) return;
+  }
+}
+
 /** One look at the photo as it is: what it made, `again` when the photo changed meanwhile, null for nothing. */
 async function look(
   now: Job,
@@ -336,6 +358,10 @@ async function look(
     now.drop();
     if (made.problem === 'empty') sayNone(thing, part);
     return null;
+  }
+  if (made.shape.kind === 'named') {
+    await outline(now, photo, made.shape);
+    if (!now.live) return null;
   }
   // A color has the pixel it was picked at: only what a model finds may be nowhere.
   const found = alone(made.shape);
