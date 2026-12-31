@@ -20,6 +20,12 @@ import {
 
 import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import {
+  alongLine,
+  inEighths,
+  lerp,
+  nearest,
+} from '../../../shared/lib/stage/places';
 import { LANDS, pressAt } from '../../../shared/lib/stage/reach';
 import {
   addColorAt,
@@ -29,6 +35,7 @@ import {
   usePickedColor,
 } from '../../../shared/model/tools/gradient';
 import { ARROWS } from '../../../shared/ui/key-cross';
+import { ColorDots } from '../../../shared/ui/stage/color-dots';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import { Dots, Line } from '../../../shared/ui/stage/path-dots';
@@ -36,10 +43,8 @@ import {
   type Over,
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
-import { alongLine, inEighths, lerp, nearest } from '../lib/places';
 import { lineOf, putLine } from '../model/line';
 import type { Graded } from '../model/on-photo';
-import { ColorDots } from './dots';
 
 const OWN_ARROWS =
   '[role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]';

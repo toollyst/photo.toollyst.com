@@ -1,7 +1,6 @@
 import type { Size } from '@photo/engine';
-
-import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { shownPart } from '../../../shared/model/tools/strokes';
+import { shownPart } from '../../model/tools/strokes';
+import type { XY } from './drag-on-stage';
 
 const hex = (value: number) => value.toString(16).padStart(2, '0');
 

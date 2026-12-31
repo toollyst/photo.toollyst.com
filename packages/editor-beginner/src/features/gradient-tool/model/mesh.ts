@@ -3,8 +3,11 @@ import { usePhotoStore } from '@photo/editor';
 import { type ColorMesh, meshPlaceAt, normalizeColorMesh } from '@photo/engine';
 
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import {
+  pickedNow,
+  pickPoints,
+} from '../../../shared/model/tools/picked-points';
 import { type Graded, gradedNow, setGraded } from './on-photo';
-import { pickedNow, pickPoints } from './picked';
 
 /* The points of a gradient mesh, each a color at a place of its box (0–1). */
 

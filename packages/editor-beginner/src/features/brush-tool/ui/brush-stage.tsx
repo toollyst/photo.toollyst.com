@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
-
+import { colorShown } from '../../../shared/lib/stage/color-shown';
 import { dragOnStage, type XY } from '../../../shared/lib/stage/drag-on-stage';
 import { followStroke } from '../../../shared/lib/stage/follow-stroke';
 import type { Way } from '../../../shared/lib/stage/hand-stroke';
@@ -37,7 +37,6 @@ import {
   overOf,
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
-import { colorShown } from '../lib/color-shown';
 import { allOver, forgetAllOver } from '../model/all-over';
 import { beneathReady, forgetBeneath } from '../model/beneath';
 import {

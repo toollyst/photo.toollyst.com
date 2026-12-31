@@ -6,41 +6,26 @@ import {
   msg,
   type Photo,
   setGroupsOpen,
-  toolOf,
   useT,
 } from '@photo/editor';
-import { Button } from '@photo/ui/components/button';
 import { type CSSProperties, useId } from 'react';
 
 import { FILLS, fillIn, paintOf } from '../lib/fills';
-import { pressTool } from '../lib/photo-layers';
 import { useSteady } from '../lib/use/use-steady';
 import { selectedLayer } from '../model/layer-values';
 import { GradientBar } from './color/gradient-bar';
 import { BarTile, Swatch } from './glass';
 import { PATTERN_KEYS, PatternPicker } from './pattern-picker';
 import { ValueLine } from './px-slider';
+import { ToolButton } from './tool-button';
 
 /** The tool that drags a gradient on the photo. */
 export const GRADIENT_TOOL = 'gradient';
 
-/** Takes that tool for the layer selected. */
-export function GradientButton({ photoId }: { photoId: string }) {
-  const t = useT();
-  const tool = toolOf(GRADIENT_TOOL);
-  if (!tool) return null;
-  return (
-    <Button
-      variant="outline"
-      data-gradient-tool
-      onClick={() => pressTool(photoId, GRADIENT_TOOL)}
-      className="h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-(length:--text-ui) font-normal pointer-coarse:h-11"
-    >
-      <tool.icon className="size-4 text-muted-foreground" />
-      {t(tool.name)}
-    </Button>
-  );
-}
+/** Takes the gradient tool in hand. */
+export const GradientButton = ({ photoId }: { photoId: string }) => (
+  <ToolButton photoId={photoId} id={GRADIENT_TOOL} />
+);
 
 /** What the part shows of a fill's values: the form leaves them out. */
 export const FILL_KEYS = [

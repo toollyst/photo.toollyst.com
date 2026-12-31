@@ -1,6 +1,6 @@
 'use client';
 
-import { useT } from '@photo/editor';
+import { useFinger, useT } from '@photo/editor';
 import { type Size, symmetryLines } from '@photo/engine';
 import type {
   CSSProperties,
@@ -13,7 +13,6 @@ import {
   pictureUnder,
   type XY,
 } from '../../../shared/lib/stage/drag-on-stage';
-import { useFinger } from '../../../shared/lib/use/use-finger';
 import { DrawnLine, OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { turned, useSymmetry } from '../model/symmetry';
 

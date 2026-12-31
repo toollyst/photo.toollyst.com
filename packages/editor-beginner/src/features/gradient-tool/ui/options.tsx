@@ -3,6 +3,7 @@
 import { ColorButton, usePhotoStore, useT } from '@photo/editor';
 import { Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
+import { usePickedPoints } from '../../../shared/model/tools/picked-points';
 import {
   GradientBar,
   PickedColor,
@@ -12,7 +13,6 @@ import { ValueLine } from '../../../shared/ui/px-slider';
 import { Says } from '../../../shared/ui/ways';
 import { changeMesh, meshIn } from '../model/mesh';
 import { type Graded, pointsOf, useGraded } from '../model/on-photo';
-import { usePickedPoints } from '../model/picked';
 import { changePoints, removePoints } from '../model/points';
 
 type Props = { photoId: string; graded: Graded };

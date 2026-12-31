@@ -1,6 +1,6 @@
-import { dotsD } from '../../../shared/lib/path-svg';
-import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { FIXED } from '../../../shared/ui/stage/path-dots';
+import { dotsD } from '../../lib/path-svg';
+import type { XY } from '../../lib/stage/drag-on-stage';
+import { FIXED } from './path-dots';
 
 const ROUND = `${FIXED} [stroke-linecap:round]`;
 

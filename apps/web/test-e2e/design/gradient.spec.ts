@@ -195,7 +195,7 @@ test('the colors of a freeform gradient are put by a press, moved, spread by the
 }) => {
   const id = await withBox(page);
   await column(page).getByRole('button', { name: 'Freeform gradient' }).click();
-  await column(page).locator('[data-gradient-tool]').click();
+  await column(page).locator('[data-take-tool="gradient"]').click();
   const points = async () =>
     (
       ((await valuesOf(page, id)).fillPoints ?? []) as {

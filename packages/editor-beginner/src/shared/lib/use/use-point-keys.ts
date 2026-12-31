@@ -1,9 +1,8 @@
 import { isModKey, isTypingTarget } from '@photo/editor';
 import { useEffect, useEffectEvent } from 'react';
-
-import type { XY } from '../../../shared/lib/stage/drag-on-stage';
-import { ARROWS } from '../../../shared/ui/key-cross';
-import { pickPoints } from '../model/picked';
+import { pickPoints } from '../../model/tools/picked-points';
+import { ARROWS } from '../../ui/key-cross';
+import type { XY } from '../stage/drag-on-stage';
 
 const OWN_ARROWS =
   '[role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]';

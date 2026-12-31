@@ -1,10 +1,9 @@
 'use client';
 
-import { useT } from '@photo/editor';
+import { useFinger, useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 
-import { useFinger } from '../../lib/use/use-finger';
 import { ARROWS } from '../key-cross';
 
 /** A point on the photo taken by a hand or the arrow keys (⇧ by ten), as large as either needs. */

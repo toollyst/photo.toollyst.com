@@ -11,7 +11,15 @@ import {
 
 import { crossCursor } from '../../../shared/lib/stage/cross-cursor';
 import type { XY } from '../../../shared/lib/stage/drag-on-stage';
+import { nearest } from '../../../shared/lib/stage/places';
 import { LANDS, pressAt } from '../../../shared/lib/stage/reach';
+import { usePointKeys } from '../../../shared/lib/use/use-point-keys';
+import {
+  letPointsGo,
+  pickPoints,
+  usePickedPoints,
+} from '../../../shared/model/tools/picked-points';
+import { ColorDots } from '../../../shared/ui/stage/color-dots';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
 import { Line } from '../../../shared/ui/stage/path-dots';
@@ -19,13 +27,9 @@ import {
   type Over,
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
-import { nearest } from '../lib/places';
 import { addLinesAt, changeMesh, meshIn, meshPlaces } from '../model/mesh';
 import { type Graded, gradedNow } from '../model/on-photo';
-import { letPointsGo, pickPoints, usePickedPoints } from '../model/picked';
 import { inBox, ofBox } from '../model/points';
-import { ColorDots } from './dots';
-import { usePointKeys } from './use-point-keys';
 
 const lineD = (places: readonly XY[]) =>
   `M${places

@@ -7,6 +7,7 @@ import { BLUR_TOOLS } from '../../../features/blur';
 import { brushTool } from '../../../features/brush-tool';
 import { colorPullTool } from '../../../features/color-pull-tool';
 import { colorSamplesTool } from '../../../features/color-samples';
+import { colorSpotsTool } from '../../../features/color-spots';
 import { cropTool } from '../../../features/crop-tool';
 import { curvePickTool } from '../../../features/curve-pick-tool';
 import { dimensionTool } from '../../../features/dimension-tool';
@@ -80,6 +81,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   curvePickTool,
   colorPullTool,
   pointColorTool,
+  colorSpotsTool,
   ...LINE_TOOLS,
   ...BLUR_TOOLS,
   ...BEND_TOOLS,

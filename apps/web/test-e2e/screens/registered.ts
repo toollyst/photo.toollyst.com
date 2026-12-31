@@ -155,6 +155,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'curve-pick',
       'color-pull',
       'point-pick',
+      'color-spots',
       'perspective-lines',
       'profiles',
       'luts',
