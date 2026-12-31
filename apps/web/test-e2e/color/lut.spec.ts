@@ -605,9 +605,9 @@ test('many LUTs, a large one among them, are read, scrolled, looked over and put
   await dropMade(page, { small: 60, large: 1, side: 128 });
   // Making them is the test's own.
   await longTasks(page);
-  await expect(page.getByText('61 LUTs added')).toBeVisible({
-    timeout: 40_000,
-  });
+  // Waited for without a look at the page or its document meanwhile, whose
+  // work would be told as the window's.
+  await page.getByText('61 LUTs added').waitFor({ timeout: 40_000 });
   await noNotice(page);
   const grid = await gridOf(page).boundingBox();
   if (!grid) throw new Error('not laid out');
@@ -622,10 +622,11 @@ test('many LUTs, a large one among them, are read, scrolled, looked over and put
   }
   await ui(page).column.getByRole('searchbox').fill('Large');
   await cellOf(page, 'Large 0').click();
-  await expect.poll(() => lutOn(page)).toBe('Large 0');
+  await page.locator('[data-look-item][aria-selected="true"]').waitFor();
   // The photo drawn with its own table, and its work kept.
   await page.waitForTimeout(2000);
   expect(await longTasks(page)).toEqual([]);
+  expect(await lutOn(page)).toBe('Large 0');
 });
 
 test.describe('the profiles', () => {
