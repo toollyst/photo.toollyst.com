@@ -1,4 +1,4 @@
-import { LENS_TOOL, lensProfileOf } from '@photo/doc';
+import { keptLensOf, LENS_TOOL } from '@photo/doc';
 import {
   type FoundProfile,
   findLensProfiles,
@@ -30,18 +30,21 @@ export const useLensFinding = create<{ now: Finding | null }>(() => ({
 
 const say = (now: Finding | null) => useLensFinding.setState({ now });
 
-const put = (photoId: string, profile: FoundProfile['profile'] | null) =>
+const put = (photoId: string, profile: FoundProfile['profile']) =>
   setOwn(photoId, LENS_TOOL, { profile }, { starts: startsOf(LENS_TOOL) });
 
-/** What each photo's profile was when it was turned off here, to turn it on again: the lens may have been picked by hand. */
-const turnedOff = new Map<string, FoundProfile['profile']>();
+const keptBy = (photoId: string) => {
+  const photo = usePhotoStore.getState().photos[photoId];
+  return photo ? keptLensOf(photo) : null;
+};
 
 /** Turns the photo's lens profile on: the one it had, or by what its file says, or by the lens named; asks for the name when it isn't found. */
 export async function findLens(photoId: string, lens?: string) {
-  const had = lens === undefined ? turnedOff.get(photoId) : undefined;
-  if (had) {
+  const kept = lens === undefined ? keptBy(photoId) : null;
+  if (kept) {
     say(null);
-    put(photoId, had);
+    const { off, ...profile } = kept;
+    put(photoId, profile);
     return;
   }
   const mine: Finding = { photoId, stage: 'finding', why: null };
@@ -56,13 +59,11 @@ export async function findLens(photoId: string, lens?: string) {
   say(null);
 }
 
-/** Its switch, off: the lens is as it was. */
+/** Its switch, off: the lens is as it was, and which it was is kept with the photo, as it may have been picked by hand. */
 export function dropLens(photoId: string) {
   say(null);
-  const photo = usePhotoStore.getState().photos[photoId];
-  const profile = photo && lensProfileOf(photo);
-  if (profile) turnedOff.set(photoId, profile);
-  put(photoId, null);
+  const kept = keptBy(photoId);
+  if (kept) put(photoId, { ...kept, off: true });
 }
 
 /** Another lens is to be picked by its name. */

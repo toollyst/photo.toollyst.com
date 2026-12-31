@@ -12,6 +12,7 @@ import {
   defaultValues,
   fieldSpec,
   type LensProfile,
+  lensOn,
   type PropSpec,
   sameData,
 } from '@photo/engine';
@@ -391,7 +392,9 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
         key: 'profileVignetting',
         // Over half of the lenses were never measured for it.
         does: ({ profile }) =>
-          !!(profile as LensProfile | null)?.vignetting.some((n) => n !== 0),
+          !!lensOn(profile as LensProfile | null)?.vignetting.some(
+            (n) => n !== 0,
+          ),
         more: {
           id: 'lens-details',
           label: msg('Lens details'),

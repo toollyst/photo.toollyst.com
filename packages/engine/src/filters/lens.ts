@@ -10,6 +10,7 @@
 
 import {
   type LensProfile,
+  lensOn,
   profileFringes,
   profileLift,
   profileStretch,
@@ -406,7 +407,7 @@ export function lensPlan(
     offX: (settings.offsetX / 100) * half.x,
     offY: (settings.offsetY / 100) * half.y,
     barrel: (settings.distortion / 100) * BARREL,
-    profile: settings.profile ?? null,
+    profile: lensOn(settings.profile),
     bend: (settings.profileDistortion ?? 100) / 100,
     wide: projectionPlan(
       settings.projection ?? 0,

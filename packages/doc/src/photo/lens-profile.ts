@@ -1,4 +1,4 @@
-import type { LensProfile } from '@photo/engine';
+import { type LensProfile, lensOn } from '@photo/engine';
 
 import type { PhotoDocument } from '../document';
 import type { Edit } from '../edit';
@@ -20,11 +20,16 @@ export type ProfileAmounts = { distortion?: number; vignetting?: number };
 /** The photo's lens profile, null when it has none on. */
 export const lensProfileOf = (
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+): LensProfile | null => lensOn(keptLensOf(photo)) ?? null;
+
+/** The photo's lens profile, on or turned off. */
+export const keptLensOf = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): LensProfile | null =>
   (ownStep(photo, LENS_TOOL)?.values.profile as LensProfile | null) ?? null;
 
 /**
- * The photo's own Lens correction with `profile` (null takes it off) and
+ * The photo's own Lens correction with `profile` (null turns off the one it has, which is kept) and
  * the amounts given, as one edit; added under its layers when it has none.
  * Null when nothing changes.
  */
@@ -35,8 +40,9 @@ export function setLensProfile(
   others: string[] = [],
 ): Edit<string> | null {
   if (!profile && !ownStep(photo, LENS_TOOL)) return null;
+  const kept = keptLensOf(photo);
   const values: [string, unknown][] = [
-    ['profile', profile],
+    ['profile', profile ?? (kept && { ...kept, off: true })],
     ...(amounts.distortion !== undefined
       ? [['profileDistortion', amounts.distortion] as [string, unknown]]
       : []),

@@ -1479,6 +1479,7 @@ export {
   uprightAsked,
 } from './photo/lens-gathered';
 export {
+  keptLensOf,
   lensProfileOf,
   type ProfileAmounts,
   setLensProfile,

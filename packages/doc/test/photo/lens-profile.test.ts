@@ -5,6 +5,7 @@ import {
   carriedChanges,
   carryChanges,
   editStepProp,
+  keptLensOf,
   LENS_TOOL,
   lensProfileOf,
   type PhotoDocument,
@@ -41,6 +42,10 @@ describe('lens profile', () => {
     expect(setLensProfile(done, WIDE, { vignetting: 50 })).toBeNull();
     const off = after(done, setLensProfile(done, null));
     expect(lensProfileOf(off)).toBeNull();
+    // Which it was is kept, and one turned on again is as it was.
+    expect(keptLensOf(off)).toEqual({ ...WIDE, off: true });
+    expect(setLensProfile(off, null)).toBeNull();
+    expect(lensProfileOf(after(off, setLensProfile(off, WIDE)))).toEqual(WIDE);
     // Off where there is none: nothing.
     expect(setLensProfile(EMPTY, null)).toBeNull();
   });

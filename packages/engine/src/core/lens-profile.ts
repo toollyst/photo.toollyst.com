@@ -21,7 +21,13 @@ export type LensProfile = {
   blue: [number, number, number];
   /** Vignetting: the light at radius ρ was 1 + k1·ρ² + k2·ρ⁴ + k3·ρ⁶ of what it should be. */
   vignetting: [number, number, number];
+  /** Turned off, and kept: the lens may have been picked by hand. */
+  off?: true;
 };
+
+/** A profile that is on; null for none, or one turned off. */
+export const lensOn = (profile: LensProfile | null | undefined) =>
+  profile && !profile.off ? profile : null;
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -49,6 +55,7 @@ export function normalizeLensProfile(value: unknown): LensProfile | null {
     red: red as LensProfile['red'],
     blue: blue as LensProfile['blue'],
     vignetting: vignetting as LensProfile['vignetting'],
+    ...(object.off === true ? { off: true } : {}),
   };
 }
 

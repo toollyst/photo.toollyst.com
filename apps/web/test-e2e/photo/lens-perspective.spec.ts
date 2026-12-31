@@ -10,6 +10,8 @@ import {
   start,
 } from '../engine/agent';
 import { spread } from '../engine/develop';
+import { openFromDisk } from '../engine/files/on-disk';
+import { isSaved, reopened } from '../engine/models/kept';
 import {
   expect,
   expectNoCutText,
@@ -66,7 +68,7 @@ test('a photo that doesn’t say its lens: it is chosen right there by a part of
   let online = false;
   await serveLenses(page, () => online);
   await start(page);
-  await openImage(page, buildingPhoto({ width: 600, height: 450 }));
+  await openFromDisk(page, buildingPhoto({ width: 600, height: 450 }));
   const group = await openGroup(page, 'Lens');
   const before = await colorsAt(page, GRID);
   await lensProfile(page).click();
@@ -97,11 +99,15 @@ test('a photo that doesn’t say its lens: it is chosen right there by a part of
   // Off, the photo is as it was.
   await lensProfile(page).click();
   await expect
-    .poll(async () => (await lensOf(page))?.profile ?? null)
-    .toBeNull();
+    .poll(async () => (await lensOf(page))?.profile)
+    .toBe(`${DISTAGON} (off)`);
   expect(await colorsAt(page, GRID)).toEqual(before);
 
-  // On again, it is the lens that was chosen: no need to look for it anew.
+  // On again, days later too, it is the lens that was chosen: no need to look for it anew.
+  await expect.poll(() => isSaved(page)).toBe(true);
+  await reopened(page);
+  await openGroup(page, 'Lens');
+  await expect(lensProfile(page)).not.toBeChecked();
   await lensProfile(page).click();
   await expect.poll(async () => (await lensOf(page))?.profile).toBe(DISTAGON);
   await expect(lensProfile(page)).toBeChecked();

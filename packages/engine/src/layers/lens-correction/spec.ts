@@ -1,4 +1,4 @@
-import type { LensProfile } from '../../core/lens-profile';
+import { type LensProfile, lensOn } from '../../core/lens-profile';
 import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -24,6 +24,9 @@ const BENDS = [
   'offsetY',
 ] as const;
 
+const on = (values: Record<string, unknown>) =>
+  lensOn(values.profile as LensProfile | null);
+
 export const lensCorrection = defineLayer({
   kind: 'lens-correction',
   label: 'Lens correction',
@@ -35,9 +38,7 @@ export const lensCorrection = defineLayer({
     props.scale !== 100 ||
     props.upright !== 'off' ||
     !!props.projection ||
-    (!!props.profile &&
-      !!props.profileDistortion &&
-      (props.profile as LensProfile).distortion.some((n) => !!n)),
+    (!!props.profileDistortion && !!on(props)?.distortion.some((n) => !!n)),
   props: {
     profile: prop.lens({
       label: 'Lens profile',
@@ -51,7 +52,7 @@ export const lensCorrection = defineLayer({
       min: 0,
       max: 200,
       slider: true,
-      visible: (values) => !!values.profile,
+      visible: (values) => !!on(values),
     }),
     profileVignetting: prop.number({
       label: 'Profile vignetting',
@@ -60,7 +61,7 @@ export const lensCorrection = defineLayer({
       min: 0,
       max: 200,
       slider: true,
-      visible: (values) => !!values.profile,
+      visible: (values) => !!on(values),
     }),
     upright: prop.select({
       label: 'Upright',

@@ -52,7 +52,17 @@ describe('lens profile', () => {
     });
     expect(JSON.stringify(read.data)).toContain('"profile":"Test 24mm f/2.8"');
     await call('copy_to_all_photos', lens('lens_off'));
-    expect(lensStep(window)?.values.profile).toBeNull();
+    expect(lensStep(window)?.values.profile).toMatchObject({
+      name: 'Test 24mm f/2.8',
+      off: true,
+    });
+    const off = await call('get_photo', {
+      photoId: null,
+      detail: lensStep(window)?.id ?? null,
+    });
+    expect(JSON.stringify(off.data)).toContain(
+      '"profile":"Test 24mm f/2.8 (off)"',
+    );
   });
 
   test('says when there is no profile for a lens', async () => {

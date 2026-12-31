@@ -108,7 +108,8 @@ function readable(
   }
   // A lens's profile is its numbers: the lens says what it is.
   if (type === 'lens') {
-    return (value as { name?: string } | null)?.name ?? null;
+    const lens = value as { name?: string; off?: boolean } | null;
+    return lens?.name ? `${lens.name}${lens.off ? ' (off)' : ''}` : null;
   }
   // A face's points are the model's, not for reading.
   if (type === 'landmarks') {

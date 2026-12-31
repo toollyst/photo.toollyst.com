@@ -359,7 +359,7 @@ export {
   type LensDatabase,
   lensProfileFor,
 } from './core/lens-database';
-export type { LensProfile } from './core/lens-profile';
+export { type LensProfile, lensOn } from './core/lens-profile';
 export {
   type FreeformPoint,
   freeformAt,
@@ -850,6 +850,7 @@ export {
   isWrapping,
   type LayerSpec,
   layerSchema,
+  type RoundedCorner,
   type StagePlace,
 } from './layers/define';
 export { dimensionAmount, dimensionOf } from './layers/dimension/vector';
