@@ -56,7 +56,7 @@ export type ModelPortRequest =
    */
   | { id: number; type: 'make-room'; bytes: number }
   /** A hand moves a value on the screen now: said as it does, not answered. */
-  | { type: 'hand' };
+  | { type: 'hand'; drawn?: boolean };
 
 /** The model worker answers, over the same port. */
 export type ModelPortReply = { id: number; value?: unknown; error?: string };

@@ -67,9 +67,10 @@ describe('a model’s work on the GPU', () => {
     });
     await vi.advanceTimersByTimeAsync(300);
     expect(said).toEqual(['work a', 'read']);
-    // Two seconds of a hand on a slider.
+    // Two seconds of a hand on a slider, each picture drawn at once.
     for (let i = 0; i < 20; i++) {
       handMoved();
+      handMoved(true);
       await vi.advanceTimersByTimeAsync(100);
     }
     expect(said).toEqual(['work a', 'read']);

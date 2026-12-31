@@ -81,7 +81,8 @@ export function modelPort(given: MessagePort) {
 }
 
 /** A hand moves a value now (`hand.ts`): what may wait for it there does. */
-export const handMovedToModels = () => models.tell({ type: 'hand' });
+export const handMovedToModels = (drawn?: boolean) =>
+  models.tell({ type: 'hand', drawn });
 
 /** The model worker stopped: what was asked of it fails, the next use starts it again. */
 export function modelsLost() {

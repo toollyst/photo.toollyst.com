@@ -84,10 +84,17 @@ export async function run(
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
   photo.used = tick();
-  if (settleMs > 0) {
-    handMoved();
-    handMovedToModels();
-  }
+  const moved = (drawn?: boolean) => {
+    if (settleMs <= 0) return;
+    handMoved(drawn);
+    handMovedToModels(drawn);
+  };
+  moved();
+  /** Its picture is drawn: the rest once the edits settle. */
+  const settled = () => {
+    if (live()) moved(true);
+    return settle(photo, settleMs);
+  };
 
   const { chains, grounds } = linksOf(steps);
   noteGrounds(photo);
@@ -191,7 +198,7 @@ export async function run(
       return;
     }
     if (seen) {
-      await settle(photo, settleMs);
+      await settled();
       if (!live()) return;
       try {
         await unlessReplaced(photo, live, showRest(photo, live));
@@ -210,7 +217,7 @@ export async function run(
       if (error === STALE) return;
     }
     if (!seen) {
-      await (settleMs > 0 ? settle(photo, settleMs) : untilTaken(photo));
+      await (settleMs > 0 ? settled() : untilTaken(photo));
     }
     if (!live()) return;
     // The view moved meanwhile, or this picture is the first the stage has
@@ -234,7 +241,7 @@ export async function run(
   post({ type: 'undrawn', photoId, revision, failed });
   // Without a preview the steps above were quick; the encoding waits instead.
   if (node && preview && previewScale(photo) >= 1) {
-    await settle(photo, settleMs);
+    await settled();
     if (!live()) return;
   }
   if (node) {

@@ -67,7 +67,7 @@ function serve(port: MessagePort) {
   told = port;
   tell(port);
   port.onmessage = async ({ data }: MessageEvent<ModelPortRequest>) => {
-    if (data.type === 'hand') return handMoved();
+    if (data.type === 'hand') return handMoved(data.drawn);
     try {
       if (data.type === 'open') {
         reply({ id: data.id, value: await openModel(data.item, data.file) });
