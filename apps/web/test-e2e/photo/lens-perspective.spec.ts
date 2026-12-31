@@ -68,7 +68,7 @@ test('a photo that doesn’t say its lens: it is chosen right there by a part of
   let online = false;
   await serveLenses(page, () => online);
   await start(page);
-  await openFromDisk(page, buildingPhoto({ width: 600, height: 450 }));
+  await openImage(page, buildingPhoto({ width: 600, height: 450 }));
   const group = await openGroup(page, 'Lens');
   const before = await colorsAt(page, GRID);
   await lensProfile(page).click();
@@ -103,15 +103,35 @@ test('a photo that doesn’t say its lens: it is chosen right there by a part of
     .toBe(`${DISTAGON} (off)`);
   expect(await colorsAt(page, GRID)).toEqual(before);
 
-  // On again, days later too, it is the lens that was chosen: no need to look for it anew.
-  await expect.poll(() => isSaved(page)).toBe(true);
-  await reopened(page);
-  await openGroup(page, 'Lens');
-  await expect(lensProfile(page)).not.toBeChecked();
+  // On again, it is the lens that was chosen: no need to look for it anew.
   await lensProfile(page).click();
   await expect.poll(async () => (await lensOf(page))?.profile).toBe(DISTAGON);
   await expect(lensProfile(page)).toBeChecked();
   await expect(lensFinder(page)).toHaveCount(0);
+});
+
+test.describe('its work opened again', () => {
+  test.use({ diskProfile: true });
+
+  test('a lens turned off is turned on as the one that was chosen', async ({
+    page,
+  }) => {
+    await serveLenses(page);
+    await start(page);
+    await openFromDisk(page, buildingPhoto({ width: 600, height: 450 }));
+    await chooseDistagon(page);
+    await lensProfile(page).click();
+    await expect
+      .poll(async () => (await lensOf(page))?.profile)
+      .toBe(`${DISTAGON} (off)`);
+    await expect.poll(() => isSaved(page)).toBe(true);
+    await reopened(page);
+    await openGroup(page, 'Lens');
+    await expect(lensProfile(page)).not.toBeChecked();
+    await lensProfile(page).click();
+    await expect.poll(async () => (await lensOf(page))?.profile).toBe(DISTAGON);
+    await expect(lensFinder(page)).toHaveCount(0);
+  });
 });
 
 test('at the edges of a photo its lens bent far, the dropper reads what is pressed', async ({
