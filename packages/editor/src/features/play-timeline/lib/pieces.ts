@@ -11,6 +11,7 @@ import {
   type Timeline,
 } from '@photo/doc';
 import {
+  type Painted,
   renderEngine,
   type Size,
   stableStringify,
@@ -18,7 +19,7 @@ import {
   viewAt,
 } from '@photo/engine';
 
-import { pixelsOf, throughView } from '../../../entities/photo';
+import { throughView } from '../../../entities/photo';
 
 /*
  * The pictures a timeline is played by (doc's `playPieces`), drawn by the
@@ -44,54 +45,36 @@ export type FrameSet = {
 
 export class Pieces {
   /** Pictures drawn, by what they are drawn by and how large. */
-  #drawn = new Map<string, Promise<ImageBitmap | null>>();
+  #drawn = new Map<string, Promise<Painted | null>>();
+  /** Pictures no longer drawn by, but maybe still shown: let go by `sweep`. */
+  #gone: Promise<Painted | null>[] = [];
   /** The pictures the frames were last made of, and how many times those were others. */
-  #laid: readonly (ImageBitmap | null)[] = [];
+  #laid: readonly (Painted | null)[] = [];
   #times = 0;
   /** What a layer is tinted on. */
   #tint: OffscreenCanvas | null = null;
 
-  async #draw(
-    photoId: string,
-    plan: BakePlan,
-    frame: Size,
-    size: Size,
-  ): Promise<ImageBitmap | null> {
-    const report = await renderEngine.bake(photoId, plan);
-    if (!report) return null;
-    const pixels = await pixelsOf(report.blob, report.frame ?? frame, report);
-    return createImageBitmap(pixels, {
-      resizeWidth: size.width,
-      resizeHeight: size.height,
-      resizeQuality: 'high',
-    });
-  }
-
-  /** The pictures of these plans at `size`, those that are the same as before as they were; the rest are let go. */
+  /** The pictures of these plans at `size`, those that are the same as before as they were. */
   draw(
     photoId: string,
     plans: readonly BakePlan[],
-    frame: Size,
     size: Size,
-  ): Promise<ImageBitmap | null>[] {
+  ): Promise<Painted | null>[] {
     const before = this.#drawn;
-    const now = new Map<string, Promise<ImageBitmap | null>>();
+    const now = new Map<string, Promise<Painted | null>>();
     this.#drawn = now;
     const made = plans.map((plan) => {
       const key = stableStringify([photoId, size, plan]);
       const picture =
         now.get(key) ??
         before.get(key) ??
-        this.#draw(photoId, plan, frame, size);
+        renderEngine.paint(photoId, plan, size);
       // One that failed is drawn again the next time.
       picture.catch(() => now.delete(key));
       now.set(key, picture);
       return picture;
     });
-    for (const [key, gone] of before) {
-      if (now.has(key)) continue;
-      gone.then((picture) => picture?.close()).catch(() => {});
-    }
+    for (const [key, gone] of before) if (!now.has(key)) this.#gone.push(gone);
     return made;
   }
 
@@ -106,7 +89,7 @@ export class Pieces {
   ): Promise<PieceSet | null> {
     const made = playPieces(photo, frame, apart) ?? playPieces(photo, frame);
     if (!made) return null;
-    const lay = this.#layer(made, await this.#all(photoId, made, frame, size));
+    const lay = this.#layer(made, await this.#all(photoId, made, size));
     const view = timeline.tracks.find(({ id }) => id === VIEW_TRACK);
     return {
       size,
@@ -131,7 +114,7 @@ export class Pieces {
   ): Promise<FrameSet | null> {
     const made = framePieces(photo, frame, apart) ?? framePieces(photo, frame);
     if (!made) return null;
-    const pictures = await this.#all(photoId, made, frame, size);
+    const pictures = await this.#all(photoId, made, size);
     const lay = this.#layer(made, pictures);
     const frames = animationOf(photo)?.animation.frames ?? [];
     // Another number once anything is drawn otherwise.
@@ -151,16 +134,13 @@ export class Pieces {
     };
   }
 
-  #all(photoId: string, made: readonly PlayPiece[], frame: Size, size: Size) {
+  #all(photoId: string, made: readonly PlayPiece[], size: Size) {
     const plans = made.map(({ plan }) => plan);
-    return Promise.all(this.draw(photoId, plans, frame, size));
+    return Promise.all(this.draw(photoId, plans, size));
   }
 
   /** Lays pieces over each other, each as it is then; null: not there. */
-  #layer(
-    made: readonly PlayPiece[],
-    pictures: readonly (ImageBitmap | null)[],
-  ) {
+  #layer(made: readonly PlayPiece[], pictures: readonly (Painted | null)[]) {
     return (
       context: Surface,
       stateOf: (moves: NonNullable<PlayPiece['moves']>) => PieceState | null,
@@ -169,7 +149,7 @@ export class Pieces {
         const picture = pictures[i];
         if (!picture) return;
         if (!moves) {
-          context.drawImage(picture, 0, 0);
+          context.drawImage(picture.picture, picture.x, picture.y);
           return;
         }
         const state = stateOf(moves);
@@ -177,10 +157,16 @@ export class Pieces {
         context.save();
         if (state.affine) context.transform(...state.affine);
         context.globalAlpha = Math.min(1, state.alpha);
+        // Half as large and less, more of its pixels count.
+        const { a, b } = context.getTransform();
+        context.imageSmoothingQuality =
+          Math.hypot(a, b) < 0.5 ? 'medium' : 'low';
         context.drawImage(
-          state.cover?.amount ? this.#tinted(picture, state.cover) : picture,
-          0,
-          0,
+          state.cover?.amount
+            ? this.#tinted(picture.picture, state.cover)
+            : picture.picture,
+          picture.x,
+          picture.y,
         );
         context.restore();
       });
@@ -208,9 +194,17 @@ export class Pieces {
     return this.#tint;
   }
 
+  /** What is shown is made of the last pictures asked for: those before them go. */
+  sweep() {
+    for (const gone of this.#gone.splice(0)) {
+      gone.then((drawn) => drawn?.picture.close()).catch(() => {});
+    }
+  }
+
   close() {
+    this.sweep();
     for (const each of this.#drawn.values()) {
-      each.then((picture) => picture?.close()).catch(() => {});
+      each.then((drawn) => drawn?.picture.close()).catch(() => {});
     }
     this.#drawn.clear();
   }

@@ -1,9 +1,9 @@
 import { animationOf, framePlan } from '@photo/doc';
-import { encodeApng, encodeGif, renderEngine } from '@photo/engine';
+import { encodeApng, renderEngine } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
 import { stripExtension } from '../../../shared/lib/format';
-import { pixelsOf } from '../../../entities/photo';
+import type { Making } from './timeline';
 
 /*
  * A photo's frame animation as a file: each frame (the document with that
@@ -16,6 +16,7 @@ import { pixelsOf } from '../../../entities/photo';
 export async function animationFile(
   photoId: string,
   format?: 'gif' | 'apng',
+  making: Making = {},
 ): Promise<{ blob: Blob; name: string }> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
@@ -27,30 +28,43 @@ export async function animationFile(
   void renderEngine.open(photoId, photo.source.blob);
   const frames: { pixels: ImageData; delay: number }[] = [];
   for (let index = 0; index < animation.frames.length; index++) {
-    const report = await renderEngine.bake(photoId, framePlan(photo, index));
-    const size = report?.frame ?? layerFrame(photo);
+    making.signal?.throwIfAborted();
+    const painted = await renderEngine.paint(photoId, framePlan(photo, index));
+    const size = layerFrame(photo);
+    const canvas = new OffscreenCanvas(size.width, size.height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('This device can’t draw a canvas.');
+    if (painted) context.drawImage(painted.picture, painted.x, painted.y);
+    painted?.picture.close();
     frames.push({
-      pixels: report
-        ? await pixelsOf(report.blob, size, { x: report.x, y: report.y })
-        : new ImageData(size.width, size.height),
+      pixels: context.getImageData(0, 0, size.width, size.height),
       delay: animation.frames[index].delay,
     });
+    making.onFrame?.(index + 1, animation.frames.length);
   }
   const base = stripExtension(photo.name);
   if ((format ?? animation.format) === 'gif') {
-    const bytes = encodeGif(
-      frames.map(({ pixels, delay }) => ({
-        data: pixels.data,
-        width: pixels.width,
-        height: pixels.height,
-        delay,
-      })),
-      { loop: animation.loop, dither: animation.dither },
-    );
-    return {
-      blob: new Blob([new Uint8Array(bytes)], { type: 'image/gif' }),
-      name: `${base}.gif`,
-    };
+    const { width, height } = frames[0].pixels;
+    const count = frames.length;
+    const file = renderEngine.makeGif({
+      width,
+      height,
+      loop: animation.loop,
+      dither: animation.dither,
+      count,
+      looks: count,
+    });
+    try {
+      for (const { pixels } of frames) await file.look(pixels.data.slice());
+      for (const { pixels, delay } of frames)
+        await file.add(pixels.data, delay);
+      return {
+        blob: new Blob([await file.done()], { type: 'image/gif' }),
+        name: `${base}.gif`,
+      };
+    } finally {
+      file.close();
+    }
   }
   const pngs = [];
   for (const { pixels, delay } of frames) {

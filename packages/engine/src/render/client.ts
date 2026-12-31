@@ -6,6 +6,7 @@ import type {
   Question,
   Questions,
 } from '../answer-worker/questions';
+import type { GifPlan } from '../codecs/gif';
 import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
@@ -36,6 +37,7 @@ import { askApart } from './ask-apart';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
+import { GifMaker } from './gif-maker';
 import { LineSetter } from './line-set';
 import { LutReader, type ReadLutOptions } from './lut-reader';
 import { Selections } from './mask/selections';
@@ -62,7 +64,9 @@ import type {
   MaskBytes,
   OnPress,
   OutputReport,
+  Painted,
   PaintedEdge,
+  PaintJob,
   ParityResult,
   PartPicture,
   PartReport,
@@ -398,6 +402,13 @@ const speller = new Speller(
       name: 'photo-spelling',
     }),
 );
+
+/** The GIF worker, one a GIF. */
+const gifWorker = () =>
+  new Worker(new URL('../gif-worker/worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photo-gif',
+  });
 
 /** The answer worker, one a question (`answer-worker/questions.ts`). */
 const answerWorker = (question: Question) =>
@@ -1326,6 +1337,26 @@ export const renderEngine = {
     }),
 
   /**
+   * `bake`'s pixels as a picture, no file made of them: for what is only
+   * seen, or goes in a video. `to`: how large the whole picture is wanted.
+   * The caller closes it.
+   */
+  paint: (
+    photoId: string,
+    { under, draw, clear }: PaintJob,
+    to?: Size,
+  ): Promise<Painted | null> =>
+    ask<Painted | null>((id) => ({
+      type: 'paint',
+      id,
+      photoId,
+      under,
+      draw,
+      clear,
+      ...(to ? { to } : {}),
+    })),
+
+  /**
    * Draws an area selection as a mask over its whole picture (a float
    * TIFF, opaque where the area is), after the run in progress. Null when
    * it is empty. `keep`: the file is kept as an asset next (`asset`).
@@ -1496,6 +1527,9 @@ export const renderEngine = {
       [own.buffer],
     );
   },
+
+  /** An animated GIF to give frames to, written on a thread of its own; close it at the end. */
+  makeGif: (plan: GifPlan) => new GifMaker(gifWorker, plan),
 
   /**
    * A Deflate stream (a ZIP's file: raw Deflate when `raw`) inflated by a

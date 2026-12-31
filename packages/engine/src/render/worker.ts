@@ -1,7 +1,7 @@
 import { readFontFilesWith, readLocalFontsWith } from '../layers/text/fonts';
 import type { AreaAnswer } from '../selection/answers';
 import { assetFile, setAsset } from './assets';
-import { areaFile, areaMeasured, areaRubbed, bake } from './bake';
+import { areaFile, areaMeasured, areaRubbed, bake, paint } from './bake';
 import { reading, scheduleSweep, setMemoryBudget, useScratch } from './cache';
 import { setCanvasLimit } from './canvas';
 import { brought, connectElsewhere, noteElsewhere } from './elsewhere';
@@ -44,6 +44,7 @@ import type {
   CountReport,
   EngineConfig,
   MaskBytes,
+  Painted,
   PartPicture,
   Separated,
   StepJob,
@@ -335,6 +336,17 @@ scope.onmessage = ({ data }) => {
         const { under, draw, clear, area, known } = data;
         return bake(photo, under, draw, clear, area, known);
       });
+      break;
+    case 'paint':
+      void reply(
+        data.id,
+        async () => {
+          const photo = photoFor(data.photoId);
+          await photo.queue;
+          return paint(photo, data, data.to);
+        },
+        (made) => (made ? [(made as Painted).picture] : []),
+      );
       break;
     case 'area':
       void reply(data.id, async () => {

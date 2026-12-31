@@ -39,7 +39,7 @@ import {
 import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
-import { timelineFile } from './timeline';
+import { type Making, timelineFile } from './timeline';
 import { versionFiles } from './versions';
 
 /** A JPEG, PNG or TIFF saying it is `ppi` pixels an inch; the file as it was otherwise. */
@@ -240,13 +240,15 @@ export async function exportedFile(
     place = true,
     several = false,
     answers = true,
+    signal,
+    onFrame,
   }: {
     place?: boolean;
     /** What models drew for the layers goes into a project file (`projectFile`). */
     answers?: boolean;
     /** One of several photos' files: what is said names the photo. */
     several?: boolean;
-  } = {},
+  } & Making = {},
 ): Promise<ExportedFile> {
   if (bits !== undefined && format && format !== 'psd') {
     throw new Error(
@@ -258,7 +260,10 @@ export async function exportedFile(
   if (format === 'project') {
     return projectFile(photoId, { place, answers });
   }
-  const made = await madeFile(photoId, saveFor, format, bits);
+  const made = await madeFile(photoId, saveFor, format, bits, {
+    signal,
+    onFrame,
+  });
   // Layer comps, data sets and slices draw their own; swatches draw nothing.
   const smaller = ['comps', 'sets', 'slices', 'ase'].includes(format ?? '')
     ? made.smaller
@@ -301,6 +306,7 @@ async function madeFile(
   saveFor: SaveFor,
   format: Exclude<ExportFormat, 'project'> | null,
   bits: FileBits | undefined,
+  making: Making,
 ): Promise<ExportedFile> {
   if (format === 'svg' || format === 'pdf' || format === 'pdfx') {
     const file = await vectorFileOf(photoId, format);
@@ -312,14 +318,14 @@ async function madeFile(
   if (format === 'slices') return sliceFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId, bits);
-  if (format === 'mp4') return timelineFile(photoId, 'mp4');
+  if (format === 'mp4') return timelineFile(photoId, 'mp4', making);
   if (format === 'gif' || format === 'apng') {
     const photo = usePhotoStore.getState().photos[photoId];
     // A GIF of the video, when the photo has a timeline and no frames.
     if (format === 'gif' && photo && !animationOf(photo) && timelineOf(photo)) {
-      return timelineFile(photoId, 'gif');
+      return timelineFile(photoId, 'gif', making);
     }
-    return animationFile(photoId, format);
+    return animationFile(photoId, format, making);
   }
   const latest = await computedPhoto(photoId);
   if (bits !== undefined) {
@@ -327,8 +333,12 @@ async function madeFile(
   }
   // A photo with a video timeline saves its video, and one with frames its
   // animation, as Photoshop's does.
-  if (!format && timelineOf(latest.photo)) return timelineFile(photoId);
-  if (!format && animationOf(latest.photo)) return animationFile(photoId);
+  if (!format && timelineOf(latest.photo)) {
+    return timelineFile(photoId, undefined, making);
+  }
+  if (!format && animationOf(latest.photo)) {
+    return animationFile(photoId, undefined, making);
+  }
   const base = stripExtension(latest.photo.name);
   if (format === 'cmyk') {
     const output = outputOf(latest.photo, latest.results).blob;

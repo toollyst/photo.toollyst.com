@@ -37,7 +37,6 @@ export {
   readFloatTiff,
   writeFloatTiff,
 } from './codecs/float-tiff';
-export { encodeGif } from './codecs/gif';
 export {
   embeddedIcc,
   spaceOfProfile,
@@ -1114,6 +1113,7 @@ export type {
   NoiseJob,
   OnPress,
   OutputReport,
+  Painted,
   PaintedEdge,
   ParityResult,
   PartPicture,

@@ -19,8 +19,12 @@ function decodeGif(bytes: Uint8Array) {
   const size = 1 << ((flags & 7) + 1);
   const palette: number[][] = [];
   for (let i = 0; i < size; i++) palette.push([byte(), byte(), byte()]);
-  const frames: { indices: number[]; delay: number; clear: number | null }[] =
-    [];
+  const frames: {
+    indices: number[];
+    delay: number;
+    clear: number | null;
+    box: number[];
+  }[] = [];
   let loop: number | null = null;
   let delay = 0;
   let clear: number | null = null;
@@ -53,11 +57,11 @@ function decodeGif(bytes: Uint8Array) {
       continue;
     }
     expect(kind).toBe(0x2c);
-    at += 8;
+    const box = [word(), word(), word(), word()];
     byte();
     const minimum = byte();
     const data = blocks();
-    frames.push({ indices: unLzw(data, minimum), delay, clear });
+    frames.push({ indices: unLzw(data, minimum), delay, clear, box });
   }
   return { width, height, palette, loop, frames };
 }
@@ -147,6 +151,64 @@ describe('GIF', () => {
     expect(colorAt(1, 0)).toEqual([0, 0, 255]);
     expect(colorAt(1, 4)).toEqual([0, 255, 0]);
     expect(gif.frames[0].clear).toBeNull();
+  });
+
+  it('writes of a frame only what is other than before, and shows the same one on', () => {
+    const dot = (at: number) =>
+      frame(40, 20, (x, y) =>
+        x >= at && x < at + 3 && y > 4 && y < 8
+          ? [255, 0, 0, 255]
+          : [x * 6, 100, y * 9, 255],
+      );
+    const drawn = [dot(5), dot(8), dot(8), dot(20)];
+    const gif = decodeGif(encodeGif(drawn, { loop: 0, dither: false }));
+    expect(gif.frames.map(({ delay }) => delay)).toEqual([100, 200, 100]);
+    expect(gif.frames.map(({ box }) => box)).toEqual([
+      [0, 0, 40, 20],
+      [5, 5, 6, 3],
+      [8, 5, 15, 3],
+    ]);
+    // Laid over each other, as they are shown, they are what was drawn.
+    const shown: number[][] = [];
+    gif.frames.forEach(({ indices, clear, box: [x, y, wide] }, f) => {
+      indices.forEach((index, i) => {
+        if (index === clear) return;
+        const row = y + Math.floor(i / wide);
+        shown[row * 40 + x + (i % wide)] = gif.palette[index];
+      });
+      const { data } = drawn[[0, 1, 3][f]];
+      const off = shown.reduce(
+        (all, [r, g, b], p) =>
+          all +
+          Math.abs(r - data[p * 4]) +
+          Math.abs(g - data[p * 4 + 1]) +
+          Math.abs(b - data[p * 4 + 2]),
+        0,
+      );
+      expect(off / (40 * 20 * 3)).toBeLessThan(6);
+      // The dot is where it is now, and nowhere it was.
+      const reds = shown.filter(([r, g]) => r > 200 && g < 60).length;
+      expect(reds).toBe(9);
+    });
+  });
+
+  it('writes frames whole where one is see-through', () => {
+    const half = (from: number) =>
+      frame(4, 2, (x) => (x < from ? [0, 0, 0, 0] : [255, 255, 255, 255]));
+    const gif = decodeGif(
+      encodeGif([half(1), half(3)], { loop: 0, dither: false }),
+    );
+    expect(gif.frames.map(({ box }) => box)).toEqual([
+      [0, 0, 4, 2],
+      [0, 0, 4, 2],
+    ]);
+    const [, { indices, clear }] = gif.frames;
+    expect(indices.slice(0, 4).map((index) => index === clear)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 
   it('keeps see-through pixels see-through', () => {

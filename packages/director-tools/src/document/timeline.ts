@@ -12,8 +12,11 @@ import {
 import {
   addMotion,
   addTransition,
+  animateLayers,
+  ENTRIES,
   MOTIONS,
   type PhotoDocument,
+  STAYS,
   setClipSpeed,
   setKey,
   setTimeline,
@@ -67,7 +70,7 @@ export function timelineTools(deps: Editing): Tool[] {
     tool({
       name: 'timeline',
       title: 'Timeline',
-      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "speed" a video clip’s (amount %); "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
+      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "moves" ready-made ways in, while there and out, for several layers one after another; "speed" a video clip’s (amount %); "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
       scope: 'propose',
       readOnly: false,
       input: z
@@ -79,6 +82,7 @@ export function timelineTools(deps: Editing): Tool[] {
               'track',
               'key',
               'motion',
+              'moves',
               'speed',
               'transition',
               'settings',
@@ -149,6 +153,19 @@ export function timelineTools(deps: Editing): Tool[] {
             .enum(MOTIONS)
             .nullable()
             .describe('motion: from the clip’s start to its end.'),
+          moves: z
+            .object({
+              ids: z.array(z.string()).min(1).describe('The layers, in turn.'),
+              enter: z.enum(ENTRIES).nullable().describe('How they come in.'),
+              stay: z.enum(STAYS).nullable().describe('While they are there.'),
+              exit: z.enum(ENTRIES).nullable().describe('How they go.'),
+              seconds: Seconds.nullable().describe('In and out take (0.6).'),
+              apart: Seconds.nullable().describe(
+                'Each starts so long after the one before (0).',
+              ),
+            })
+            .nullable()
+            .describe('moves: null parts stay as they are.'),
           amount: z
             .number()
             .min(0)
@@ -219,6 +236,25 @@ export function timelineTools(deps: Editing): Tool[] {
                 ...(given.quality != null ? { quality: given.quality } : {}),
               }),
             after,
+          );
+        }
+        if (action === 'moves') {
+          const { moves } = input;
+          if (!moves) throw new Error('moves takes the moves.');
+          const { ids, ...ways } = moves;
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              animateLayers(now, ids, {
+                enter: ways.enter ?? undefined,
+                stay: ways.stay ?? undefined,
+                exit: ways.exit ?? undefined,
+                seconds: ways.seconds ?? undefined,
+                apart: ways.apart ?? undefined,
+              }),
+            after,
+            { unchanged: 'No change, or not layers of this photo.' },
           );
         }
         const id = input.id;

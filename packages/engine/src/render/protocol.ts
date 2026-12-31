@@ -391,6 +391,12 @@ export type BakeReport = {
   frame: Size;
 };
 
+/** Steps to draw as a picture: over the result of `under`, or on a clear picture as large. */
+export type PaintJob = { under: StepJob[]; draw: StepJob[]; clear: boolean };
+
+/** What a `paint` replies with: a picture, and where it lies on one of the size asked for. */
+export type Painted = PixelBox & { picture: ImageBitmap };
+
 /** What a `bake` replies with. */
 export type BakeReply = {
   /** Null when the steps draw nothing. */
@@ -629,6 +635,11 @@ export type WorkerRequest =
        */
       known?: KnownAnswers;
     }
+  /**
+   * The same as a picture, no file made (`Painted`, null when nothing was
+   * drawn): for what is only seen, or goes in a video. `to`: as large.
+   */
+  | ({ type: 'paint'; id: number; photoId: string; to?: Size } & PaintJob)
   /**
    * Draws an area selection over its whole picture, as a mask, and
    * replies with an AreaReport, or null when the area is empty. `keep`: its

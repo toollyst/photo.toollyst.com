@@ -1,7 +1,20 @@
 'use client';
 
-import { cn, paintNow, useT, watchTimeline } from '@photo/editor';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  cn,
+  paintNow,
+  seenAt,
+  useScreenRatio,
+  useT,
+  watchTimeline,
+} from '@photo/editor';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /**
  * The photo at the moment shown, and seen through it, fainter the further
@@ -38,6 +51,17 @@ export function MomentCanvas({
       context.drawImage(each, 0, 0);
     });
   });
+  const ratio = useScreenRatio();
+  useLayoutEffect(() => {
+    const canvas = now.current;
+    if (!canvas) return;
+    const read = () =>
+      seenAt(Math.max(canvas.clientWidth, canvas.clientHeight) * ratio);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [ratio]);
   useEffect(() => watchTimeline(photoId, () => see()), [photoId]);
   // Other moments round it are drawn as soon as they are asked for.
   useEffect(() => see());

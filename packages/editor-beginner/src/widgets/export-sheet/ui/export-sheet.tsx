@@ -1,5 +1,6 @@
 'use client';
 
+import { animationOf, timelineOf } from '@photo/doc';
 import {
   askExport,
   cn,
@@ -48,9 +49,19 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-type Format = ImageFormat | 'pdf' | 'cmyk' | 'psd' | 'project';
+type Format = ImageFormat | 'mp4' | 'gif' | 'pdf' | 'cmyk' | 'psd' | 'project';
 
 const FORMATS: { id: Format; name: string; hint: string }[] = [
+  {
+    id: 'mp4',
+    name: 'MP4',
+    hint: msg('The timeline as a video, with its sound.'),
+  },
+  {
+    id: 'gif',
+    name: 'GIF',
+    hint: msg('Moves by itself anywhere, without sound.'),
+  },
   { id: 'image/jpeg', name: 'JPEG', hint: msg('For sharing and posting.') },
   {
     id: 'image/png',
@@ -198,7 +209,23 @@ function ExportPanel({
   onDone: () => void;
 }) {
   const t = useT();
-  const [format, setFormat] = useState<Format>('image/jpeg');
+  // What moves goes out moving, until something else is chosen.
+  const moves = usePhotoStore(({ photos: { [photoId]: photo } }) =>
+    !photo
+      ? null
+      : timelineOf(photo)
+        ? 'mp4'
+        : animationOf(photo)
+          ? 'gif'
+          : null,
+  );
+  const [chosen, setFormat] = useState<Format | null>(null);
+  const format: Format = chosen ?? moves ?? 'image/jpeg';
+  /** Frames made of all there are. */
+  const [frames, setFrames] = useState<{ done: number; total: number } | null>(
+    null,
+  );
+  const making = useRef<AbortController>(null);
   const [size, setSize] = useState<SaveFor>('original');
   // What is being made: the copy or the saved file.
   const [busy, setBusy] = useState<'copy' | 'save' | null>(null);
@@ -212,7 +239,9 @@ function ExportPanel({
   const wanted = useRef(0);
   const cancel = () => {
     wanted.current++;
+    making.current?.abort();
     setBusy(null);
+    setFrames(null);
   };
   const weight = useWeight(photoId, format, size, open);
   const sized = isImage(format);
@@ -232,6 +261,7 @@ function ExportPanel({
     setBusy('save');
     const mine = ++wanted.current;
     const isCanceled = () => mine !== wanted.current;
+    making.current = new AbortController();
     try {
       if (format === 'project') {
         const saved = await holdingLeave('export', () =>
@@ -241,7 +271,12 @@ function ExportPanel({
         return;
       }
       const { blob, name, smaller } = await holdingLeave('export', () =>
-        exportedFile(photoId, sized ? size : 'original', format),
+        exportedFile(photoId, sized ? size : 'original', format, undefined, {
+          signal: making.current?.signal,
+          onFrame: (done, total) => {
+            if (!isCanceled()) setFrames({ done, total });
+          },
+        }),
       );
       if (isCanceled()) return;
       // No place chosen: the sheet stays, with what was chosen in it.
@@ -264,7 +299,10 @@ function ExportPanel({
         description: failureSaid(error, translate('Try again.')),
       });
     } finally {
-      if (!isCanceled()) setBusy(null);
+      if (!isCanceled()) {
+        setBusy(null);
+        setFrames(null);
+      }
     }
   };
 
@@ -308,28 +346,32 @@ function ExportPanel({
         onValueChange={(value) => setFormat(value as Format)}
         className="gap-0.5"
       >
-        {FORMATS.filter(({ id }) => id !== 'cmyk' || inks).map(
-          ({ id, name, hint }) => (
-            // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is its control.
-            <label
-              key={id}
-              className={cn(
-                'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-accent',
-                format === id && 'bg-accent',
-              )}
-            >
-              <RadioGroupItem value={id} />
-              <span className="grid min-w-0 flex-1 grid-cols-1">
-                <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
-                  {t(name)}
-                </span>
-                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {t(hint)}
-                </span>
+        {FORMATS.filter(({ id }) =>
+          id === 'cmyk'
+            ? inks
+            : id === 'mp4'
+              ? moves === 'mp4'
+              : id !== 'gif' || !!moves,
+        ).map(({ id, name, hint }) => (
+          // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is its control.
+          <label
+            key={id}
+            className={cn(
+              'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-accent',
+              format === id && 'bg-accent',
+            )}
+          >
+            <RadioGroupItem value={id} />
+            <span className="grid min-w-0 flex-1 grid-cols-1">
+              <span className="text-(length:--text-ui) font-medium whitespace-nowrap">
+                {t(name)}
               </span>
-            </label>
-          ),
-        )}
+              <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {t(hint)}
+              </span>
+            </span>
+          </label>
+        ))}
       </RadioGroup>
       <div className="grid grid-cols-1 gap-2">
         <span className="text-xs font-medium text-muted-foreground">
@@ -404,7 +446,11 @@ function ExportPanel({
               role="status"
               className="m-0 min-w-0 flex-1 px-2.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"
             >
-              {status ? t(status) : t('Making the file…')}
+              {frames
+                ? t('Frame {done} of {total}', frames)
+                : status
+                  ? t(status)
+                  : t('Making the file…')}
             </p>
             <Button
               variant="ghost"

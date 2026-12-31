@@ -6,6 +6,7 @@ import type { PixelBox } from '../retouch/pixels';
 import type { Laid } from '../selection/spread/lay';
 import { holdDrawn, holdPicture } from './assets';
 import { reading } from './cache';
+import { createCanvas } from './canvas';
 import { writePixelFile } from './files';
 import { drawnBoxOf } from './gpu/bounds';
 import { keepInsidePicture, maskAlphaIn } from './gpu/mask';
@@ -34,6 +35,8 @@ import type {
   BakeReply,
   BakeReport,
   KnownEdge,
+  Painted,
+  PaintJob,
   StepJob,
 } from './protocol';
 import { photoSideOf } from './scene';
@@ -487,7 +490,7 @@ export async function bake(
         }
       : {}),
   };
-  const report = await bakeWith(photo, under, draw, clear, area, work);
+  const report = await bakeWith(photo, under, draw, clear, area, work, cutOut);
   return {
     report,
     failed: [...failures].map(([stepId, why]) => ({ stepId, why })),
@@ -495,14 +498,16 @@ export async function bake(
   };
 }
 
-async function bakeWith(
+async function bakeWith<T>(
   photo: PhotoState,
   under: StepJob[],
   draw: StepJob[],
   clear: boolean,
   area: AreaJob | undefined,
   work: Work,
-): Promise<BakeReport | null> {
+  /** What is wanted of the pixels, which are let go after. */
+  take: (drawn: ImageBitmap) => Promise<T>,
+): Promise<T> {
   // On a clear picture, what is under only gives its size.
   const base = await underOf(
     photo,
@@ -521,13 +526,13 @@ async function bakeWith(
             )
           ).bitmap;
       try {
-        if (!area) return await cutOut(drawn);
+        if (!area) return await take(drawn);
         // What the selection looks at isn't in the pixels.
         const quiet: Work = { ...work, failed: undefined };
         const mask = await reading([drawn], () => areaMask(photo, area, quiet));
         const inside = keepInside(drawn, mask);
         try {
-          return await cutOut(inside);
+          return await take(inside);
         } finally {
           inside.close();
         }
@@ -539,3 +544,41 @@ async function bakeWith(
     if (base.owned) base.node.bitmap.close();
   }
 }
+
+/**
+ * Steps drawn as a picture for the screen, a video or a page, no file made
+ * (the `paint` request): cut to what is drawn when they are on a clear
+ * picture, and as large as it is wanted.
+ */
+export function paint(
+  photo: PhotoState,
+  { under, draw, clear }: Pick<PaintJob, 'under' | 'draw' | 'clear'>,
+  to?: Size,
+): Promise<Painted | null> {
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  return bakeWith(photo, under, draw, clear, undefined, work, async (drawn) => {
+    const size = to ?? { width: drawn.width, height: drawn.height };
+    const across = size.width / drawn.width;
+    const down = size.height / drawn.height;
+    const cut = clear ? cutToDrawn(drawn) : null;
+    if (clear && !cut) return null;
+    const box = cut?.box ?? { x: 0, y: 0, ...drawnSize(drawn) };
+    // Whole pixels of the size it is wanted at, so it is as sharp there.
+    const x = Math.floor(box.x * across);
+    const y = Math.floor(box.y * down);
+    const width = Math.max(1, Math.ceil((box.x + box.width) * across) - x);
+    const height = Math.max(1, Math.ceil((box.y + box.height) * down) - y);
+    const [canvas, context] = createCanvas(width, height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(
+      cut?.canvas ?? drawn,
+      box.x * across - x,
+      box.y * down - y,
+      box.width * across,
+      box.height * down,
+    );
+    return { picture: canvas.transferToImageBitmap(), x, y, width, height };
+  });
+}
+
+const drawnSize = ({ width, height }: Size): Size => ({ width, height });

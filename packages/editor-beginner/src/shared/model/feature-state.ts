@@ -278,10 +278,10 @@ export const FEATURE_STATE = {
 
   mockup: 'screen',
 
-  keyframe: 'N-11',
-  motion: 'N-11',
-  'pan-and-zoom': 'N-11',
-  transition: 'N-11',
+  keyframe: 'screen',
+  motion: 'screen',
+  'pan-and-zoom': 'screen',
+  transition: 'screen',
 
   'video-clip': 'N-12',
   'clip-speed': 'N-12',

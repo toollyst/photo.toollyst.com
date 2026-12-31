@@ -43,7 +43,8 @@ export const usePlayer = create<PlayerState>()(() => ({
 
 const { getState: now, setState: set } = usePlayer;
 
-/** As large as a stage is looked at while it plays, on its long side. */
+/** How large it is played, on its long side: the first that is as large as it is seen. */
+const SIZES = [480, 720, 1080, 1600];
 const PLAYED = 1600;
 /** Bytes frames drawn whole take together at the most: a long video is played smaller. */
 const HELD = 768 * 2 ** 20;
@@ -93,11 +94,10 @@ function filmOf(photo: Photo | undefined): Film | null {
 }
 
 /** As large as it is played: the stage's size, less where every picture of it is held. */
-const heldSize = (full: Size, total: number): Size => {
-  const size = fitSide(full, PLAYED);
+const heldSize = (size: Size, total: number): Size => {
   const most = Math.sqrt(HELD / 4 / total / (size.width * size.height));
   return most < 1
-    ? fitSide(full, Math.max(size.width, size.height) * most)
+    ? fitSide(size, Math.max(size.width, size.height) * most)
     : size;
 };
 
@@ -118,10 +118,12 @@ let painter: Painter | null = null;
 let painted: {
   photo: Photo;
   apart: readonly string[];
+  played: number;
   done: Promise<Painter | null>;
 } | null = null;
 /** Layers with a picture of their own, though nothing moves them yet. */
 let apart: readonly string[] = [];
+let played = PLAYED;
 /** What moments drawn whole are held by. */
 let whole: { close: () => void } | null = null;
 let audio: AudioContext | null = null;
@@ -229,14 +231,13 @@ async function wholeFrames(
 async function stills(
   photo: Photo,
   own: Pieces,
-  full: Size,
   size: Size,
   total: number,
 ): Promise<FrameSet> {
   const plans = Array.from({ length: total }, (_, i) => framePlan(photo, i));
   let done = 0;
   const pictures = await Promise.all(
-    own.draw(photo.id, plans, full, size).map(async (drawing) => {
+    own.draw(photo.id, plans, size).map(async (drawing) => {
       const picture = await drawing;
       done += 1;
       if (total > 1) set({ waiting: done < total ? { done, total } : null });
@@ -248,7 +249,7 @@ async function stills(
     keyOf: (index) => stableStringify(plans[index]),
     paint: (to, index) => {
       const picture = pictures[index];
-      if (picture) to.drawImage(picture, 0, 0);
+      if (picture) to.drawImage(picture.picture, picture.x, picture.y);
     },
   };
 }
@@ -259,7 +260,8 @@ function prepare(photo: Photo): Promise<Painter | null> {
     painted?.photo.id === photo.id &&
     painted.photo.steps === photo.steps &&
     painted.photo.groups === photo.groups &&
-    painted.apart === apart
+    painted.apart === apart &&
+    painted.played === played
   ) {
     return painted.done;
   }
@@ -269,8 +271,8 @@ function prepare(photo: Photo): Promise<Painter | null> {
   const make = async (): Promise<Painter | null> => {
     const film = filmOf(photo);
     const full = layerFrame(photo);
-    const size = fitSide(full, PLAYED);
-    const held = heldSize(full, film?.total ?? 1);
+    const size = fitSide(full, played);
+    const held = heldSize(size, film?.total ?? 1);
     pieces ??= new Pieces();
     const own = pieces;
     const { id } = photo;
@@ -278,7 +280,7 @@ function prepare(photo: Photo): Promise<Painter | null> {
     if (film && !timelineOf(photo)) {
       const frames =
         (await own.frames(id, photo, full, size, apart)) ??
-        (await stills(photo, own, full, held, film.total));
+        (await stills(photo, own, held, film.total));
       made = {
         size: frames.size,
         frames,
@@ -296,6 +298,7 @@ function prepare(photo: Photo): Promise<Painter | null> {
     }
     if (!isStill()) return null;
     painter = made;
+    own.sweep();
     for (const see of watching) see();
     return made;
   };
@@ -303,8 +306,17 @@ function prepare(photo: Photo): Promise<Painter | null> {
   done.catch(() => {
     if (isStill()) painted = null;
   });
-  painted = { photo, apart, done };
+  painted = { photo, apart, played, done };
   return done;
+}
+
+/** How large it is seen, in pixels of the screen on its long side: it is drawn no larger than needs be. */
+export function seenAt(side: number) {
+  const next = SIZES.find((size) => size >= side) ?? PLAYED;
+  if (next === played) return;
+  played = next;
+  const photo = photoOf(now().photoId);
+  if (photo) void prepare(photo).catch(() => {});
 }
 
 /** These layers are about to be moved: they follow the hand from the first. */

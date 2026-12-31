@@ -179,6 +179,10 @@ class Bytes {
     this.byte(value & 255);
     this.byte((value >> 8) & 255);
   }
+  wordAt(at: number, value: number) {
+    this.data[at] = value & 255;
+    this.data[at + 1] = (value >> 8) & 255;
+  }
   text(value: string) {
     for (const char of value) this.byte(char.charCodeAt(0));
   }
@@ -297,16 +301,10 @@ export function indexColors(
       taken++;
     }
   }
-  // A median split can fall inside one color, leaving it twice: once is enough.
-  const palette = [
-    ...new Map(
-      medianCut(
-        samples.subarray(0, taken * 3),
-        clearSeen ? count - 1 : count,
-      ).map((color) => [color.join(), color]),
-    ).values(),
-  ];
-  if (!palette.length) palette.push([0, 0, 0]);
+  const palette = paletteOf(
+    samples.subarray(0, taken * 3),
+    clearSeen ? count - 1 : count,
+  );
   const clear = clearSeen ? palette.length : -1;
   const nearest = nearestOf(palette);
   return {
@@ -330,53 +328,211 @@ export function indexColors(
 export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
   if (!frames.length) throw new Error('An animation needs a frame.');
   const { width, height } = frames[0];
-  const {
-    palette,
-    clear,
-    frames: indexed,
-  } = indexColors(frames, options.colors ?? 256, options.dither);
-  const colors = palette.length + (clear >= 0 ? 1 : 0);
-  // The table holds 2^(bits) colors.
-  const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, colors))));
+  const writer = new GifWriter({
+    width,
+    height,
+    ...options,
+    count: frames.length,
+    looks: frames.length,
+  });
+  const own = frames.map((frame) =>
+    frame.width === width && frame.height === height
+      ? frame
+      : fit(frame, width, height),
+  );
+  for (const { data } of own) writer.look(data);
+  for (const { data, delay } of own) writer.add(data, delay);
+  return writer.done();
+}
 
-  const out = new Bytes();
-  out.text('GIF89a');
-  out.word(width);
-  out.word(height);
-  out.byte(0x80 | ((bits - 1) << 4) | (bits - 1));
-  out.byte(0);
-  out.byte(0);
-  for (let i = 0; i < 1 << bits; i++) {
-    const [r, g, b] = palette[i] ?? [0, 0, 0];
-    out.byte(r);
-    out.byte(g);
-    out.byte(b);
+export type GifPlan = GifOptions & {
+  width: number;
+  height: number;
+  /** How many frames it will have. */
+  count: number;
+  /** How many of its pictures are looked at for the colors. */
+  looks: number;
+};
+
+/**
+ * An animated GIF written a frame at a time, none of them held but the one
+ * before: first `look` at pictures of it, evenly along it, for the colors
+ * all its frames share; then `add` each frame; then `done`. A frame is only
+ * what is other than in the one before (its rectangle, and in it the pixels
+ * that stay left see-through), unless a picture looked at is see-through
+ * itself: those are whole, each in place of the last.
+ */
+export class GifWriter {
+  private readonly out = new Bytes();
+  private samples: Uint8Array;
+  private taken = 0;
+  private hasClear = false;
+  private colors: {
+    palette: Rgb[];
+    clear: number;
+    bits: number;
+    nearest: (r: number, g: number, b: number) => number;
+  } | null = null;
+  private before: Uint32Array | null = null;
+  /** The delays of frames that were the same as the last one, still to be said. */
+  private last: { at: number; delay: number } | null = null;
+
+  constructor(private readonly plan: GifPlan) {
+    this.samples = new Uint8Array((SAMPLES + plan.looks) * 3);
   }
-  if (frames.length > 1) {
-    // How many times it plays (NETSCAPE2.0).
-    out.bytes([0x21, 0xff, 11]);
-    out.text('NETSCAPE2.0');
-    out.bytes([3, 1]);
-    out.word(Math.max(0, Math.min(65535, Math.round(options.loop))));
-    out.byte(0);
+
+  /** Takes colors from a picture of it. */
+  look(data: Uint8ClampedArray) {
+    let opaque = 0;
+    for (let p = 3; p < data.length; p += 4) {
+      if (data[p] >= SEE_THROUGH) opaque++;
+      else this.hasClear = true;
+    }
+    const most = SAMPLES / this.plan.looks;
+    const stride = Math.max(1, Math.ceil(opaque / most));
+    let seen = 0;
+    for (let p = 0; p < data.length; p += 4) {
+      if (data[p + 3] < SEE_THROUGH || seen++ % stride) continue;
+      if (this.taken * 3 + 2 >= this.samples.length) break;
+      this.samples.set(data.subarray(p, p + 3), this.taken * 3);
+      this.taken++;
+    }
   }
-  for (const [index, frame] of frames.entries()) {
-    // Each frame shows whole: it replaces the last, see-through parts too.
-    out.bytes([0x21, 0xf9, 4]);
-    out.byte((2 << 2) | (clear >= 0 ? 1 : 0));
-    out.word(Math.max(1, Math.round(frame.delay / 10)));
-    out.byte(clear >= 0 ? clear : 0);
-    out.byte(0);
-    out.byte(0x2c);
-    out.word(0);
-    out.word(0);
+
+  private begin() {
+    const { width, height, count, loop, colors = 256 } = this.plan;
+    const most = Math.round(Math.min(256, Math.max(2, colors)));
+    // What stays from the frame before is see-through too.
+    const isSpare = this.hasClear || count > 1;
+    const palette = paletteOf(
+      this.samples.subarray(0, this.taken * 3),
+      isSpare ? most - 1 : most,
+    );
+    this.samples = new Uint8Array(0);
+    const clear = isSpare ? palette.length : -1;
+    const shades = palette.length + (isSpare ? 1 : 0);
+    // The table holds 2^(bits) colors.
+    const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, shades))));
+    const { out } = this;
+    out.text('GIF89a');
     out.word(width);
     out.word(height);
+    out.byte(0x80 | ((bits - 1) << 4) | (bits - 1));
     out.byte(0);
-    lzw(out, indexed[index], Math.max(2, bits));
+    out.byte(0);
+    for (let i = 0; i < 1 << bits; i++) out.bytes(palette[i] ?? [0, 0, 0]);
+    if (count > 1) {
+      // How many times it plays (NETSCAPE2.0).
+      out.bytes([0x21, 0xff, 11]);
+      out.text('NETSCAPE2.0');
+      out.bytes([3, 1]);
+      out.word(Math.max(0, Math.min(65535, Math.round(loop))));
+      out.byte(0);
+    }
+    this.colors = { palette, clear, bits, nearest: nearestOf(palette) };
+    return this.colors;
   }
-  out.byte(0x3b);
-  return out.done();
+
+  /** The next frame, shown `delay` milliseconds. */
+  add(data: Uint8ClampedArray, delay: number) {
+    const { palette, clear, bits, nearest } = this.colors ?? this.begin();
+    const { width, height, dither } = this.plan;
+    const pixels = new Uint32Array(data.length / 4);
+    new Uint8Array(pixels.buffer).set(data);
+    const { before, last, out, hasClear } = this;
+    const part = before
+      ? changedPart(before, pixels, width, height)
+      : { x: 0, y: 0, width, height };
+    if (!part && last) {
+      // The same picture: the last one shows on.
+      last.delay += delay;
+      out.wordAt(last.at, hundredths(last.delay));
+      return;
+    }
+    this.before = pixels;
+    const {
+      x,
+      y,
+      width: wide,
+      height: tall,
+    } = part && !hasClear ? part : { x: 0, y: 0, width, height };
+    const cut = new Uint8ClampedArray(wide * tall * 4);
+    const own = new Uint32Array(cut.buffer);
+    for (let row = 0; row < tall; row++) {
+      const from = (y + row) * width + x;
+      own.set(pixels.subarray(from, from + wide), row * wide);
+      if (!before || hasClear) continue;
+      for (let i = 0; i < wide; i++) {
+        if (pixels[from + i] === before[from + i]) own[row * wide + i] = 0;
+      }
+    }
+    const isPart = hasClear || !!before;
+    // A whole one goes before the next is drawn; else the next lies over it.
+    out.bytes([0x21, 0xf9, 4]);
+    out.byte(((hasClear ? 2 : 1) << 2) | (isPart && clear >= 0 ? 1 : 0));
+    this.last = { at: out.length, delay };
+    out.word(hundredths(delay));
+    out.byte(isPart && clear >= 0 ? clear : 0);
+    out.byte(0);
+    out.byte(0x2c);
+    for (const side of [x, y, wide, tall]) out.word(side);
+    out.byte(0);
+    const indexed = indexFrame(
+      { data: cut, width: wide, height: tall, delay },
+      palette,
+      nearest,
+      clear,
+      dither,
+    );
+    lzw(out, indexed, Math.max(2, bits));
+  }
+
+  done(): Uint8Array {
+    this.out.byte(0x3b);
+    return this.out.done();
+  }
+}
+
+const hundredths = (delay: number) =>
+  Math.min(65535, Math.max(1, Math.round(delay / 10)));
+
+/** The rectangle round every pixel that is another; null when none is. */
+function changedPart(
+  before: Uint32Array,
+  after: Uint32Array,
+  width: number,
+  height: number,
+) {
+  let left = width;
+  let right = -1;
+  let top = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let from = 0;
+    while (from < width && before[row + from] === after[row + from]) from++;
+    if (from === width) continue;
+    let to = width - 1;
+    while (before[row + to] === after[row + to]) to--;
+    left = Math.min(left, from);
+    right = Math.max(right, to);
+    if (top < 0) top = y;
+    bottom = y;
+  }
+  return top < 0
+    ? null
+    : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/** Up to `count` colors for these pixels, each once. */
+function paletteOf(samples: Uint8Array, count: number): Rgb[] {
+  // A median split can fall inside one color, leaving it twice: once is enough.
+  const palette = [
+    ...new Map(
+      medianCut(samples, count).map((color) => [color.join(), color]),
+    ).values(),
+  ];
+  return palette.length ? palette : [[0, 0, 0]];
 }
 
 /** A frame cut or padded (see-through) to `width` × `height`. */

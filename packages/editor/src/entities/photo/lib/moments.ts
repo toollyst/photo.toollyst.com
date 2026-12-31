@@ -21,7 +21,6 @@ import {
 } from '../../../shared/lib/video-frames';
 import { addAsset, assetBlob, forgetAssets } from '../model/assets';
 import { usePhotoStore } from '../model/store';
-import { pixelsOf } from './drawn-pixels';
 
 /*
  * A moment of a photo's video timeline, drawn whole: the document as its
@@ -117,13 +116,11 @@ export function momentPainter(
     const key = momentKey(photo, t);
     if (drawn?.key === key) return drawn.picture;
     const stills = await stillsAt(photo, t);
-    const report = await renderEngine
-      .bake(photoId, timelinePlan(photo, t, frame, stills))
+    const painted = await renderEngine
+      .paint(photoId, timelinePlan(photo, t, frame, stills))
       .finally(() => forgetAssets(stills.values()));
-    const pixels = report
-      ? await pixelsOf(report.blob, report.frame ?? frame, report)
-      : new ImageData(frame.width, frame.height);
-    const picture = await createImageBitmap(pixels);
+    if (!painted) throw new Error('This photo could not be drawn.');
+    const { picture } = painted;
     drawn?.picture.close();
     drawn = { key, picture };
     return picture;

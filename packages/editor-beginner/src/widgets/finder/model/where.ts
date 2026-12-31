@@ -16,6 +16,7 @@ import {
   type PencilWay,
   setHandPaths,
 } from '../../../features/hand-paths';
+import { useMotion } from '../../../features/motion';
 import { usePart } from '../../../features/reshape-tools';
 import { type BuildWay, useBuildWay } from '../../../features/shape-builder';
 import type { FEATURE_STATE } from '../../../shared/model/feature-state';
@@ -73,6 +74,10 @@ const work = (id: Parameters<typeof pressWork>[1]): Where => ({
 });
 const pages = (kind: Parameters<typeof askPages>[1]): Where => ({
   opens: (photoId) => askPages([photoId], kind),
+});
+/** The timeline under the photo; `view`: with the whole picture picked on it. */
+const motion = (view = false): Where => ({
+  opens: () => useMotion.setState({ on: true, view }),
 });
 const add = (tab: string): Where => ({
   opens: () => useBeginner.getState().showAdd(tab),
@@ -135,6 +140,11 @@ export const WHERE: Record<Own, Where> = {
   'envelope-distort': { tool: 'warp' },
   'three-d': { tool: 'three-d' },
   mockup: { tool: 'mockup' },
+
+  keyframe: motion(),
+  motion: motion(),
+  transition: motion(),
+  'pan-and-zoom': motion(true),
   'vector-puppet-warp': { tool: 'pins' },
   'liquify-tools': { tool: 'liquify' },
   'perspective-grid': { tool: 'perspective-grid' },

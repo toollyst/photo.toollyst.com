@@ -6,7 +6,12 @@ import {
   type ToolInfo,
   type ToolResult,
 } from '@photo/director-mcp';
-import { areaBytes, usePhotoStore } from '@photo/editor';
+import {
+  areaBytes,
+  momentApart,
+  usePhotoStore,
+  usePlayer,
+} from '@photo/editor';
 import {
   type BenchEngine,
   type BenchResult,
@@ -83,6 +88,10 @@ export type TestClient = {
     height: number;
     data: Uint8Array;
   } | null>;
+  /** How far the timeline's moment `t` as it is played is from the one that is saved, in levels of 255: over the picture, and at most. */
+  momentApart(t: number): Promise<{ mean: number; most: number } | null>;
+  /** The timeline as it plays: where it is, and the frames that came too late since it started. */
+  player(): { time: number; isPlaying: boolean; missed: number };
 };
 
 /** One progress notification of a call. */
@@ -169,6 +178,11 @@ export function installTestClient() {
       const { progress, status } = usePhotoStore.getState();
       const found = progress[photoId];
       return found ? { ...found, message: status[photoId] ?? null } : null;
+    },
+    momentApart,
+    player: () => {
+      const { time, isPlaying, missed } = usePlayer.getState();
+      return { time, isPlaying, missed };
     },
     selectionMask: async (photoId) => {
       const store = usePhotoStore.getState();

@@ -887,11 +887,13 @@ export { settingsSections } from './widgets/settings-dialog';
 export {
   frameKey,
   loopTimeline,
+  momentApart,
   paintFrame,
   paintNow,
   pauseTimeline,
   playTimeline,
   seekTimeline,
+  seenAt,
   takeApart,
   togglePlaying,
   tryTimeline,

@@ -94,6 +94,9 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   print: msg('printer, paper, contact sheet'),
 
   // The rest.
+  'view.motion': msg(
+    'animation, video, GIF, keyframes, frames, move, Ken Burns, motion',
+  ),
   'view.print': msg('soft proof, CMYK, ink, gamut warning'),
   'view.beside': msg('compare, original'),
   'app:export': msg('download, save as, JPEG, PNG, PDF, PSD'),

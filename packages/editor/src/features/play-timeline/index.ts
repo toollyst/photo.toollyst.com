@@ -1,3 +1,4 @@
+export { momentApart } from './lib/apart';
 export {
   frameKey,
   loopTimeline,
@@ -6,6 +7,7 @@ export {
   pauseTimeline,
   playTimeline,
   seekTimeline,
+  seenAt,
   takeApart,
   togglePlaying,
   tryTimeline,

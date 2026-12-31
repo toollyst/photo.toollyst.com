@@ -1,11 +1,5 @@
 import { timelineOf } from '@photo/doc';
-import {
-  encodeGif,
-  frameCount,
-  MAX_CANVAS,
-  renderEngine,
-  type Size,
-} from '@photo/engine';
+import { frameCount, MAX_CANVAS, renderEngine, type Size } from '@photo/engine';
 
 import {
   layerFrame,
@@ -47,6 +41,15 @@ function videoSize(frame: Size, height: number | null): Size {
   return { width: even(w), height: even(h) };
 }
 
+/** Moments of a video its GIF takes its colors from. */
+const LOOKS = 24;
+
+/** How a file made a frame at a time goes on, and how it is called off. */
+export type Making = {
+  signal?: AbortSignal;
+  onFrame?: (done: number, total: number) => void;
+};
+
 /**
  * The photo's video, full size or its timeline's, as `format` (its own
  * setting by default); `smaller` when the device's encoder made it smaller
@@ -55,6 +58,7 @@ function videoSize(frame: Size, height: number | null): Size {
 export async function timelineFile(
   photoId: string,
   format?: 'mp4' | 'gif',
+  making: Making = {},
 ): Promise<{ blob: Blob; name: string; smaller?: Smaller }> {
   await usePhotoStore.getState().computePhoto(photoId);
   const photo = usePhotoStore.getState().photos[photoId];
@@ -83,28 +87,38 @@ export async function timelineFile(
       const canvas = new OffscreenCanvas(size.width, size.height);
       const context = canvas.getContext('2d', { willReadFrequently: true });
       if (!context) throw new Error('This device can’t draw a canvas.');
-      const frames: {
-        data: Uint8ClampedArray;
-        width: number;
-        height: number;
-        delay: number;
-      }[] = [];
-      for (let f = 0; f < count; f++) {
+      const pictureAt = async (f: number) => {
+        making.signal?.throwIfAborted();
         await painter.paint(f / timeline.fps, context);
-        const { data } = context.getImageData(0, 0, size.width, size.height);
-        // GIF counts in hundredths: each frame ends where its time says.
-        const delay =
-          Math.round((f + 1) * (100 / timeline.fps)) * 10 -
-          Math.round(f * (100 / timeline.fps)) * 10;
-        const last = frames.at(-1);
-        if (last && sameBytes(last.data, data)) last.delay += delay;
-        else frames.push({ data, ...size, delay });
-      }
-      const bytes = encodeGif(frames, { loop: 0, dither: true });
-      return {
-        blob: new Blob([new Uint8Array(bytes)], { type: 'image/gif' }),
-        name: `${base}.gif`,
+        return context.getImageData(0, 0, size.width, size.height).data;
       };
+      const looks = Math.min(count, LOOKS);
+      const file = renderEngine.makeGif({
+        ...size,
+        loop: 0,
+        dither: true,
+        count,
+        looks,
+      });
+      try {
+        for (let i = 0; i < looks; i++) {
+          await file.look(await pictureAt(Math.floor((i * count) / looks)));
+        }
+        for (let f = 0; f < count; f++) {
+          // GIF counts in hundredths: each frame ends where its time says.
+          const delay =
+            Math.round((f + 1) * (100 / timeline.fps)) * 10 -
+            Math.round(f * (100 / timeline.fps)) * 10;
+          await file.add(await pictureAt(f), delay);
+          making.onFrame?.(f + 1, count);
+        }
+        return {
+          blob: new Blob([await file.done()], { type: 'image/gif' }),
+          name: `${base}.gif`,
+        };
+      } finally {
+        file.close();
+      }
     }
     const sound = await timelineSound(photo, timeline.duration);
     const audio = sound && (await encodeAudio(sound));
@@ -114,16 +128,14 @@ export async function timelineFile(
       fps: timeline.fps,
       quality: timeline.quality,
       count,
-      draw: (f, context) => painter.paint(f / timeline.fps, context),
+      draw: async (f, context) => {
+        making.signal?.throwIfAborted();
+        await painter.paint(f / timeline.fps, context);
+        making.onFrame?.(f + 1, count);
+      },
     });
     return { blob, name: `${base}.mp4`, ...smaller };
   } finally {
     painter.close();
   }
-}
-
-function sameBytes(a: Uint8ClampedArray, b: Uint8ClampedArray) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
