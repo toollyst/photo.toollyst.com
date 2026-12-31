@@ -27,7 +27,7 @@ function WebHomeHero() {
           aria-hidden
           className="home-dim pointer-events-none absolute bottom-[calc(100%+4.5vh)] left-1/2 -translate-x-1/2"
         >
-          <DotOrb state="off" />
+          <DotOrb state="off" still />
         </div>
         <div className="home-fade flex flex-col items-center gap-5">
           <p className="m-0 text-center text-(length:--text-display) font-light tracking-[-0.02em] [overflow-wrap:anywhere]">

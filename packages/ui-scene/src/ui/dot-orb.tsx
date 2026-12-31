@@ -28,10 +28,12 @@ const SMALL_SPIN = 0.04 / 0.033;
 function LargeOrb({
   state,
   size,
+  still,
   className,
 }: {
   state: OrbState;
   size: number | string;
+  still: boolean;
   className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,7 +52,7 @@ function LargeOrb({
         palette: scenePalette(),
       });
     },
-    { animate: true },
+    { animate: !still },
   );
   return (
     <span
@@ -122,6 +124,7 @@ export function DotOrb({
   state,
   variant = 'large',
   size,
+  still = false,
   className,
 }: {
   state: OrbState;
@@ -131,6 +134,8 @@ export function DotOrb({
    * `min(320px, 40vmin)`). Small: px (default 32).
    */
   size?: number | string;
+  /** Large: a picture of it, not moving. */
+  still?: boolean;
   className?: string;
 }) {
   return variant === 'small' ? (
@@ -143,6 +148,7 @@ export function DotOrb({
     <LargeOrb
       state={state}
       size={size ?? 'min(320px, 40vmin)'}
+      still={still}
       className={className}
     />
   );
