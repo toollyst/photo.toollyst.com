@@ -1,8 +1,13 @@
-import { harmonySliders, harmonyStats } from '../../filters/composite';
+import {
+  harmonyGains,
+  harmonySliders,
+  harmonyStats,
+} from '../../filters/composite';
 import {
   countedLevels,
   MATCH_VALUES,
   matchValues,
+  WGSL_LIT,
   WGSL_MATCH,
 } from '../../render/gpu/color-match';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
@@ -27,13 +32,26 @@ const HARMONIZE: PixelPass = {
     'scale',
     'moveA',
     'moveB',
+    'lighting',
+    'red',
+    'green',
+    'blue',
   ],
   code: /* wgsl */ `
 ${WGSL_MATCH}
+${WGSL_LIT}
 fn pixel(color: vec4f) -> vec4f {
   let slid = values.sliding == 1.0 && color.a != 0.0;
-  if (values.matching == 0.0 && !slid) { return color; }
-  var lab = oklab_of(vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b)));
+  if (values.matching == 0.0 && values.lighting == 0.0 && !slid) { return color; }
+  var light = vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b));
+  if (values.lighting == 1.0) {
+    light = vec3f(
+      lit(light.r, values.red),
+      lit(light.g, values.green),
+      lit(light.b, values.blue),
+    );
+  }
+  var lab = oklab_of(light);
   // Matched and slid in Oklab, not back through RGB between them.
   if (values.matching == 1.0) { lab = matched_lab(lab, 1.0); }
   if (slid) {
@@ -60,8 +78,19 @@ export const gpuHarmonize: GpuRenderer<typeof harmonize.props> = async (
   const sliders = harmonySliders(props);
   const subject = await countedLevels(device, input);
   const background = await countedLevels(device, under, undefined, subject);
+  const isLight = props.how === 'light';
+  const gains =
+    isLight && strength > 0
+      ? harmonyGains(
+          subject.data,
+          background.data,
+          subject.width,
+          subject.height,
+          strength,
+        )
+      : null;
   const stats =
-    strength > 0
+    !isLight && strength > 0
       ? harmonyStats(
           subject.data,
           background.data,
@@ -69,7 +98,7 @@ export const gpuHarmonize: GpuRenderer<typeof harmonize.props> = async (
           subject.height,
         )
       : null;
-  if (!stats && !sliders) return input;
+  if (!stats && !gains && !sliders) return input;
   const match = stats
     ? matchValues(stats.own, stats.reference, strength, strength, false)
     : matchValues(NO_STATS, NO_STATS, 0, 0, false);
@@ -81,6 +110,10 @@ export const gpuHarmonize: GpuRenderer<typeof harmonize.props> = async (
     scale: sliders?.scale ?? 1,
     moveA: sliders?.moveA ?? 0,
     moveB: sliders?.moveB ?? 0,
+    lighting: gains ? 1 : 0,
+    red: gains?.[0] ?? 1,
+    green: gains?.[1] ?? 1,
+    blue: gains?.[2] ?? 1,
   });
 };
 

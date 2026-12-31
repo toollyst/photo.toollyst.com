@@ -1,4 +1,8 @@
-import { harmonize as harmonized, harmonyStats } from '../../filters/composite';
+import {
+  harmonize as harmonized,
+  harmonyGains,
+  harmonyStats,
+} from '../../filters/composite';
 import { createCanvas, withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { harmonize } from './spec';
@@ -25,20 +29,37 @@ export const renderHarmonize: LayerRenderer<typeof harmonize.props> = (
   if (!under) return input;
   const subject = small(input, input.width, input.height);
   const background = small(under, input.width, input.height);
+  const isLight = props.how === 'light';
   const stats = harmonyStats(
     subject.data,
     background.data,
     subject.w,
     subject.h,
   );
+  const strength = props.strength / 100;
+  const gains =
+    isLight && strength > 0
+      ? harmonyGains(
+          subject.data,
+          background.data,
+          subject.w,
+          subject.h,
+          strength,
+        )
+      : null;
   return withPixels(input, (data) =>
-    harmonized(data, stats, {
-      strength: props.strength / 100,
-      brightness: props.brightness,
-      saturation: props.saturation,
-      cyanRed: props.cyanRed,
-      magentaGreen: props.magentaGreen,
-      yellowBlue: props.yellowBlue,
-    }),
+    harmonized(
+      data,
+      isLight ? null : stats,
+      {
+        strength,
+        brightness: props.brightness,
+        saturation: props.saturation,
+        cyanRed: props.cyanRed,
+        magentaGreen: props.magentaGreen,
+        yellowBlue: props.yellowBlue,
+      },
+      gains,
+    ),
   );
 };

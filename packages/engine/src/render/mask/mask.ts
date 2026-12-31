@@ -15,7 +15,13 @@ import { lazyPixels, paintMaskStrokes } from '../models/auto-mask';
 import type { AreaDraw } from '../protocol';
 import { pictureKey, strokeKeys } from '../strokes/stroke-cache';
 import { keepCanvas, resumedCanvas } from '../strokes/stroke-canvas';
-import { areaCanvas, keysOfKept, liveAreaDraw } from './area';
+import {
+  areaCanvas,
+  askedAgain,
+  keysOfFound,
+  keysOfKept,
+  liveAreaDraw,
+} from './area';
 import {
   fillBox,
   fillLinear,
@@ -209,6 +215,13 @@ export async function maskShape(
         break;
       }
       const seen = sources.seen ?? (await pixels());
+      const found = keysOfFound(live as AreaDraw, seen);
+      const again = found && resumedCanvas<null>(found, width, height);
+      if (again?.done) {
+        await askedAgain(live as AreaDraw, seen, { status, asker });
+        canvas = again.canvas;
+        break;
+      }
       canvas = await areaCanvas(live as AreaDraw, seen, {
         layer: async () => null,
         under: (_jobs, use) => use(seen),
@@ -217,7 +230,8 @@ export async function maskShape(
         asker,
         status,
       });
-      if (keys) await keepCanvas(keys, null, canvas, null);
+      const own = keys ?? found;
+      if (own) await keepCanvas(own, null, canvas, null);
       break;
     }
     case 'brush': {

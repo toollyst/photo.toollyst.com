@@ -2611,4 +2611,30 @@ export const editorBeginner: Messages = {
   '{name}. Arrow keys make it larger or smaller.':
     '{name}. 방향키로 크기를 바꿉니다.',
   'Turn. Arrow keys turn it.': '돌리기. 방향키로 돌립니다.',
+  // The sky.
+  'The new sky': '새 하늘',
+  'Its edge': '가장자리',
+  'Above 0 the sky goes over what stands before it; below 0 it draws back.':
+    '0보다 크면 하늘이 앞에 있는 것 위로 넘어오고, 작으면 물러납니다.',
+  'Old sky’s color out': '옛 하늘색 빼기',
+  'Takes the color of the sky that was there off leaves, hair and roofs.':
+    '나뭇잎, 머리카락, 지붕에 묻은 옛 하늘의 색을 뺍니다.',
+  'The light under it': '하늘 아래의 빛',
+  'Brightness of the light': '빛의 밝기',
+  'How far the rest is lit as it would be under the new sky: darker at dusk, brighter at noon.':
+    '나머지를 새 하늘 아래에 있는 것처럼 얼마나 비출지입니다. 해 질 녘이면 어둡게, 한낮이면 밝게 됩니다.',
+  'Color of the light': '빛의 색',
+  'Another sky': '다른 하늘',
+  'Its horizon back on the photo’s':
+    '새 하늘의 지평선을 사진의 지평선에 맞추기',
+  'To the horizon': '지평선에 맞추기',
+  'Take it out': '빼기',
+  'Pick a photo with the sky you want. It goes where this photo’s sky is, and what is under it is lit to fit.':
+    '원하는 하늘이 있는 사진을 고르세요. 이 사진의 하늘 자리에 들어가고, 그 아래는 어울리게 비춰집니다.',
+  'Fit to the background': '배경에 맞추기',
+  'All at once': '한 번에',
+  'Colors and light': '색과 빛',
+  'Light round the edge': '가장자리의 빛',
+  'Shadow on the ground': '바닥의 그림자',
+  'Where the shadow ends': '그림자의 끝',
 };

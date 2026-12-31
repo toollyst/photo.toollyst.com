@@ -157,3 +157,119 @@ export function matchColors(
     data[i + 2] = level(rgb[2]);
   }
 }
+
+/** What is believed of a light: at the most so many times as strong as another, and one of its colors so many times as strong to the rest. */
+type Believed = { light: number; tint: number };
+/** Of a photo's sky, which may be day or night. */
+const OF_SKIES: Believed = { light: 6, tint: 3 };
+
+/** How bright linear light is seen. */
+const seenLight = ([r, g, b]: readonly number[]) =>
+  0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+const heldTo = (value: number, most: number) =>
+  Math.min(most, Math.max(1 / most, value));
+
+/**
+ * How much stronger each of red, green and blue shines on a scene lit by
+ * the linear light `to` than on it lit by `from`. As far as `light` (how
+ * bright) and `color` (of what color) say, 0–1 each; a white thing turns as
+ * bright with one as with the other.
+ */
+export function lightGains(
+  from: readonly number[],
+  to: readonly number[],
+  { light, color }: Pick<MatchOptions, 'light' | 'color'>,
+  most: Believed,
+): [number, number, number] {
+  const [own, other] = [from, to].map((rgb) =>
+    rgb.map((v) => Math.max(1e-3, v)),
+  );
+  const [before, after] = [seenLight(own), seenLight(other)];
+  const strength = heldTo(after / before, most.light) ** light;
+  const tint = other.map(
+    (v, c) => heldTo(v / after / (own[c] / before), most.tint) ** color,
+  );
+  const white = seenLight(tint);
+  return tint.map((v) => (strength * v) / white) as [number, number, number];
+}
+
+/** `lightGains` between what has `own`'s colors and what has `reference`'s: a photo's old sky and its new one. */
+export function relightGains(
+  own: ColorStats,
+  reference: ColorStats,
+  amounts: Pick<MatchOptions, 'light' | 'color'>,
+): [number, number, number] {
+  const [from, to] = [own, reference].map(({ mean }) => {
+    const rgb = [0, 0, 0];
+    linearOfOklab(mean[0], mean[1], mean[2], rgb);
+    return rgb;
+  });
+  return lightGains(from, to, amounts, OF_SKIES);
+}
+
+/** The more, the more the light a scene is in is told by the brightest things in it: 1 is their mean. */
+const SHADES = 6;
+
+/**
+ * The light a picture seems to be in, linear red, green and blue: the mean
+ * of its pixels with the bright ones counting for most (Shades of Gray,
+ * Finlayson and Trezzi), so a dark thing is not taken for a dark place.
+ * `cover`: how much each pixel counts, over its own alpha. Null when
+ * hardly anything does.
+ */
+export function lightIn(
+  { width, height, data }: { width: number; height: number; data: Levels },
+  cover?: ArrayLike<number>,
+): [number, number, number] | null {
+  const linear = lightOfLevels(data);
+  const sums = [0, 0, 0];
+  let count = 0;
+  for (let i = 0; i < width * height; i++) {
+    const weight = (data[i * 4 + 3] / 255) * (cover ? cover[i] : 1);
+    if (weight <= 0) continue;
+    count += weight;
+    for (let c = 0; c < 3; c++) {
+      sums[c] += weight * Math.max(0, linear(data[i * 4 + c])) ** SHADES;
+    }
+  }
+  if (count < 8) return null;
+  return sums.map((sum) => (sum / count) ** (1 / SHADES)) as [
+    number,
+    number,
+    number,
+  ];
+}
+
+/**
+ * Light `gain` times as strong. Stronger, it nears white and never passes
+ * it, so what is bright keeps its shapes; weaker, white is dimmed as well.
+ */
+export const lit = (light: number, gain: number) =>
+  gain > 1 && light > 0
+    ? (gain * light) / (1 + (gain - 1) * light)
+    : gain * light;
+
+/** Lights RGBA pixels so (`lightGains`), in place: bytes rounded and clipped, floats (levels) neither. */
+export function relight(data: Levels, gains: readonly number[]) {
+  const linear = lightOfLevels(data);
+  const level = levelsOfLight(data);
+  const turned = gains.map(
+    (gain) => (v: number) => level(lit(linear(v), gain)),
+  );
+  if (data instanceof Float32Array) {
+    for (let i = 0; i < data.length; i += 4) {
+      for (let c = 0; c < 3; c++) data[i + c] = turned[c](data[i + c]);
+    }
+    return;
+  }
+  // Every byte there is, worked out once.
+  const [red, green, blue] = turned.map((turn) =>
+    Uint8ClampedArray.from({ length: 256 }, (_, v) => turn(v)),
+  );
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = red[data[i]];
+    data[i + 1] = green[data[i + 1]];
+    data[i + 2] = blue[data[i + 2]];
+  }
+}

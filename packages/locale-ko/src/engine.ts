@@ -1737,6 +1737,7 @@ export const engine: Messages = {
   'The area to fill is too large. Fill at most half the picture.':
     '채울 영역이 너무 큽니다. 그림의 절반까지만 채울 수 있습니다.',
   'This instance draws no layer.': '이 인스턴스가 그릴 레이어가 없습니다.',
+  'The layer this is matched to is gone.': '기준 레이어가 없어졌습니다.',
   'The layer this instance draws is gone.':
     '이 인스턴스가 그리던 레이어가 없어졌습니다.',
   'This symbol set copies no layer.':
@@ -3234,4 +3235,18 @@ export const engine: Messages = {
   'On something in the photo': '사진 속 물건 위',
   'The face its art lies on, and where on it. The Mockup tool sets it.':
     '그림이 얹힌 면과 그 위의 자리입니다. 목업 도구가 정합니다.',
+  // Match color by a layer, and by its light.
+  'Reference layer': '기준 레이어',
+  'A layer of this photo (its id) whose colors it takes instead, where it shows: the new sky.':
+    '사진 대신 색을 가져올 이 사진의 레이어(id)입니다. 새 하늘이 그렇습니다.',
+  'Measured layer': '재는 레이어',
+  'A layer of this photo (its id): only the colors where it shows count for this photo, as the old sky under the sky’s mask.':
+    '이 사진의 레이어(id)입니다. 이 사진의 색은 그것이 보이는 곳만 잽니다. 하늘 마스크 아래의 옛 하늘이 그렇습니다.',
+  Way: '방식',
+  'Its colors gives the photo the reference’s average and spread of them. Its light lights the photo by how much lighter, and of what color, the reference is than what is measured: a scene as it would be under another sky.':
+    '색은 기준의 평균과 퍼짐을 사진에 줍니다. 빛은 기준이 잰 곳보다 얼마나 밝고 어떤 색인지로 사진을 비춥니다. 다른 하늘 아래에 있는 것처럼 됩니다.',
+  'Its colors': '색',
+  'Its light': '빛',
+  'Its colors gives it the average and spread of the background’s. Its light lights it as the place does: what is dark or red stays dark or red.':
+    '색은 배경의 평균 색과 퍼진 정도를 줍니다. 빛은 그 자리의 빛으로 비춥니다. 어둡거나 붉은 것은 그대로 어둡고 붉습니다.',
 };

@@ -3,8 +3,11 @@ import {
   colorStats,
   type Levels,
   levelsOfLight,
+  lightGains,
+  lightIn,
   lightOfLevels,
   matchColors,
+  relight,
 } from '../core/color/color-match';
 import { linearOfOklab, oklabOf } from '../core/color/color-space';
 import { boxBlur } from '../core/pixels/box-blur';
@@ -95,15 +98,25 @@ export function lightWrap(
 
 /** The 25th percentile of |N(0, 1)|: a white noise's σ from a low share of its sizes. */
 const QUARTER = 0.318639;
+/** A square of so many of the mask's sizes a side is told of together, when this many of them count. */
+const PATCH = 8;
+const ENOUGH = 48;
+/** With fewer squares than this, all their sizes are told of at once. */
+const FEW = 16;
+/** The evenest squares' share: what is even there is noise, not what the picture is of. */
+const EVENEST = 0.1;
+/** What the evenest tenth of squares of nothing but noise fall short of it by. */
+const SHORT = 1.12;
+
+/** Whether noise can be read at a level: at white and black it is cut off. */
+const UNCUT = [1.5, 253.5] as const;
 
 /**
  * The white noise in one channel (0 red, 1 green, 2 blue) of RGBA `data`:
  * its σ in levels, from Immerkær's mask (a Laplacian blind to slopes, its
- * weights' squares summing to 36), by its lower quarter so edges and
- * texture count little. Only where `solid` (the 3 × 3 round each pixel
- * fully opaque), every other pixel each way. 0 with too few. Bytes are
- * counted into whole levels; floats (levels, unrounded) are sorted for
- * the same quarter (`noiseOfSizes`).
+ * weights' squares summing to 36) at every other pixel each way, only
+ * where `solid` (the 3 × 3 round each pixel fully opaque) and not at white
+ * or black (`noiseOfSizes`).
  */
 export function noiseLevel(
   data: Levels,
@@ -111,9 +124,9 @@ export function noiseLevel(
   height: number,
   channel: number,
 ): number {
-  const counts = data instanceof Float32Array ? null : new Uint32Array(4081);
-  const floats: number[] = [];
-  let total = 0;
+  const across = Math.max(0, Math.floor((width - 1) / 2));
+  const down = Math.max(0, Math.floor((height - 1) / 2));
+  const sizes = new Float32Array(across * down).fill(-1);
   const at = (x: number, y: number) => data[(y * width + x) * 4 + channel];
   const solid = (x: number, y: number) => {
     for (let dy = -1; dy <= 1; dy++) {
@@ -123,41 +136,58 @@ export function noiseLevel(
     }
     return true;
   };
-  for (let y = 1; y < height - 1; y += 2) {
-    for (let x = 1; x < width - 1; x += 2) {
-      if (!solid(x, y)) continue;
-      const size = Math.abs(
+  for (let j = 0; j < down; j++) {
+    for (let i = 0; i < across; i++) {
+      const [x, y] = [2 * i + 1, 2 * j + 1];
+      const own = at(x, y);
+      if (own < UNCUT[0] || own > UNCUT[1] || !solid(x, y)) continue;
+      sizes[j * across + i] = Math.abs(
         at(x - 1, y - 1) +
           at(x + 1, y - 1) +
           at(x - 1, y + 1) +
           at(x + 1, y + 1) -
           2 * (at(x, y - 1) + at(x - 1, y) + at(x + 1, y) + at(x, y + 1)) +
-          4 * at(x, y),
+          4 * own,
       );
-      if (counts) counts[size]++;
-      else floats.push(size);
-      total++;
     }
   }
-  if (!counts) return noiseOfSizes(Float64Array.from(floats));
-  if (total < 64) return 0;
-  let seen = 0;
-  for (let size = 0; size < counts.length; size++) {
-    seen += counts[size];
-    if (seen >= total / 4) return size / 6 / QUARTER;
-  }
-  return 0;
+  return noiseOfSizes(sizes, across);
 }
 
 /**
- * `noiseLevel` from its mask's sizes (levels) at the pixels it reads: the
- * smallest size a quarter of them reach, as a σ. 0 with too few. Sorts
- * `sizes` in place.
+ * `noiseLevel` from its mask's sizes (levels), in rows of `across`, less
+ * than 0 where none was read: told by the evenest squares of the picture,
+ * so grass and stone are not taken for noise; with few squares, by the
+ * size a quarter of all are under. 0 with too few to tell.
  */
-export function noiseOfSizes(sizes: Float64Array | Float32Array): number {
-  if (sizes.length < 64) return 0;
-  sizes.sort();
-  return sizes[Math.ceil(sizes.length / 4) - 1] / 6 / QUARTER;
+export function noiseOfSizes(
+  sizes: Float64Array | Float32Array,
+  across: number,
+): number {
+  const down = across ? Math.floor(sizes.length / across) : 0;
+  const patches: number[] = [];
+  for (let top = 0; top + PATCH <= down; top += PATCH) {
+    for (let left = 0; left + PATCH <= across; left += PATCH) {
+      let [count, squares] = [0, 0];
+      for (let y = top; y < top + PATCH; y++) {
+        for (let x = left; x < left + PATCH; x++) {
+          const size = sizes[y * across + x];
+          if (size < 0) continue;
+          count++;
+          squares += size * size;
+        }
+      }
+      if (count >= ENOUGH) patches.push(Math.sqrt(squares / count) / 6);
+    }
+  }
+  if (patches.length >= FEW) {
+    patches.sort((a, b) => a - b);
+    return patches[Math.floor((patches.length - 1) * EVENEST)] * SHORT;
+  }
+  const read = sizes.filter((size) => size >= 0);
+  if (read.length < 64) return 0;
+  read.sort();
+  return read[Math.ceil(read.length / 4) - 1] / 6 / QUARTER;
 }
 
 /**
@@ -204,15 +234,28 @@ function gaussian(x: number, y: number, salt: number): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-/** What grain matching does to a channel: adds grain of a σ (levels), or mixes in its 3 × 3 mean. */
-export type GrainMove = { add: number } | { soften: number } | null;
+/** What grain matching does to a channel: adds grain of a σ (levels), or mixes in its 3 × 3 mean where a pixel is off it by no more than noise of a σ is. */
+export type GrainMove =
+  | { add: number }
+  | { soften: number; noise: number }
+  | null;
+
+/** Off by no more σs than the first, a pixel is noise; by the second, it is all the picture's. */
+export const NOISY = [2.5, 5] as const;
+
+/** How much of the way to its mean a pixel `off` it goes, 0–1. */
+const noisy = (off: number, noise: number) => {
+  const [all, none] = NOISY;
+  const t = (none - Math.abs(off) / noise) / (none - all);
+  return t >= 1 ? 1 : t <= 0 ? 0 : t * t * (3 - 2 * t);
+};
 
 /**
  * What grain matching does to each channel (red, green, blue), from the
  * subject's σs and the background's (`noiseLevel`), `amount` 0–1 of the
  * way: where it is cleaner, grain added to the background's σ; where it
  * is noisier, enough of the mean round each pixel to bring it down, as
- * `noiseLevel` reads it. Null where it does nothing.
+ * `noiseLevel` reads it, its edges and texture kept. Null where it does nothing.
  */
 export function grainMoves(
   own: readonly number[],
@@ -229,7 +272,7 @@ export function grainMoves(
     }
     if (!(mine > 0)) return null;
     const soften = softening(target / mine) * amount;
-    return soften < 1e-3 ? null : { soften };
+    return soften < 1e-3 ? null : { soften, noise: mine };
   });
 }
 
@@ -282,8 +325,9 @@ export function matchGrain(
           }
         }
         const mean = sum / weight;
+        const off = mean - source[i + c];
         subject[i + c] = put(
-          source[i + c] + (mean - source[i + c]) * move.soften,
+          source[i + c] + off * move.soften * noisy(off, move.noise),
         );
       }
     }
@@ -456,9 +500,10 @@ function gaussianPlane(
 
 /**
  * The median blur at the strong edges of `light` where `use(i, reach)` is
- * true (`reach`: how far round the pixel the reading looks), as a
- * Gaussian's σ in pixels, read by blurring once more by `sigma0`: at an
- * edge blurred by σ its slope falls by √(σ² + σ0²) / σ (Zhuo and Sim).
+ * true (`reach`: how far round the pixel the reading looks), those less
+ * steep than `least` left out, as a Gaussian's σ in pixels, read by
+ * blurring once more by `sigma0`: at an edge blurred by σ its slope falls
+ * by √(σ² + σ0²) / σ (Zhuo and Sim).
  */
 function blurAt(
   light: Float32Array,
@@ -466,47 +511,43 @@ function blurAt(
   height: number,
   use: (i: number, reach: number) => boolean,
   sigma0: number,
+  least: number,
 ): number | null {
   const soft = gaussianPlane(light, width, height, sigma0);
   const reach = Math.ceil(sigma0 * 3) + 1;
-  const slope = (plane: Float32Array, x: number, y: number) => {
-    const i = y * width + x;
-    const gx = (plane[i + 1] - plane[i - 1]) / 2;
-    const gy = (plane[i + width] - plane[i - width]) / 2;
-    return [gx, gy] as const;
+  /** How steep a plane is at a pixel inside its edge. */
+  const steep = (plane: Float32Array, i: number) => {
+    const across = plane[i + 1] - plane[i - 1];
+    const down = plane[i + width] - plane[i - width];
+    return Math.sqrt(across * across + down * down) / 2;
   };
   // Every slope that might be an edge, for the threshold.
-  const slopes: number[] = [];
+  const slopes = new Float32Array(width * height);
+  let count = 0;
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x;
-      if (!use(i, reach)) continue;
-      const [gx, gy] = slope(light, x, y);
-      const size = Math.hypot(gx, gy);
-      if (size >= 3) slopes.push(size);
+      const size = steep(light, i);
+      if (size >= least && use(i, reach)) slopes[count++] = size;
     }
   }
-  if (slopes.length < MIN_EDGES) return null;
-  slopes.sort((a, b) => a - b);
-  const strong = Math.max(
-    3,
-    0.3 * slopes[Math.floor((slopes.length - 1) * 0.995)],
-  );
+  if (count < MIN_EDGES) return null;
+  const sorted = slopes.subarray(0, count).sort();
+  const strong = Math.max(least, 0.3 * sorted[Math.floor((count - 1) * 0.995)]);
   const blurs: number[] = [];
   for (let y = 2; y < height - 2; y++) {
     for (let x = 2; x < width - 2; x++) {
       const i = y * width + x;
-      if (!use(i, reach)) continue;
-      const [gx, gy] = slope(light, x, y);
-      const size = Math.hypot(gx, gy);
-      if (size < strong) continue;
+      const size = steep(light, i);
+      if (size < strong || !use(i, reach)) continue;
       // Only the middle of an edge: no steeper along its slope.
-      const [dx, dy] = Math.abs(gx) >= Math.abs(gy) ? [1, 0] : [0, 1];
-      const before = Math.hypot(...slope(light, x - dx, y - dy));
-      const after = Math.hypot(...slope(light, x + dx, y + dy));
-      if (size < before || size < after) continue;
-      const softer = Math.hypot(...slope(soft, x, y));
-      const ratio = size / Math.max(softer, 1e-6);
+      const across = Math.abs(light[i + 1] - light[i - 1]);
+      const down = Math.abs(light[i + width] - light[i - width]);
+      const next = across >= down ? 1 : width;
+      if (size < steep(light, i - next) || size < steep(light, i + next)) {
+        continue;
+      }
+      const ratio = size / Math.max(steep(soft, i), 1e-6);
       blurs.push(
         ratio <= 1.0001
           ? MOST_BLUR
@@ -531,14 +572,125 @@ export function edgeBlur(
   height: number,
   use: (i: number, reach: number) => boolean = () => true,
 ): number | null {
-  const light = new Float32Array(width * height);
-  for (let i = 0; i < light.length; i++) {
+  return blurTwice(lightOf(data, width * height), width, height, use);
+}
+
+/** How light each pixel is, in levels. */
+function lightOf(data: Levels, count: number): Float32Array {
+  const light = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
     light[i] =
       0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
   }
-  const first = blurAt(light, width, height, use, 1.5);
+  return light;
+}
+
+/** Less steep than this, in levels a pixel, is no edge where noise isn't known. */
+const LEAST_STEEP = 3;
+
+function blurTwice(
+  light: Float32Array,
+  width: number,
+  height: number,
+  use: (i: number, reach: number) => boolean,
+  least = LEAST_STEEP,
+): number | null {
+  const first = blurAt(light, width, height, use, 1.5, least);
   if (first === null) return null;
-  return blurAt(light, width, height, use, Math.min(16, Math.max(1.5, first)));
+  const again = Math.min(16, Math.max(1.5, first));
+  return blurAt(light, width, height, use, again, least);
+}
+
+/** Blurs (σ) that quiet noise before edges are read in it: the least that does is taken, else the last. */
+const QUIETING = [0, 1, 2, 4, 8];
+/** Noise is quiet when an edge is this many times as steep as it. */
+const QUIET = 20;
+/** No more pixels than this are looked at for that. */
+const LOOKED_AT = 200_000;
+
+/**
+ * The noise in `light` (its standard deviation), whatever straight edges
+ * and even slopes there are: half of what is left of each pixel by a
+ * kernel that takes both away (Immerkær's), of pixels `step` apart: as far
+ * as grain of some size or blurred noise needs to differ.
+ */
+function noiseIn(
+  light: Float32Array,
+  width: number,
+  height: number,
+  step: number,
+): number {
+  const left: number[] = [];
+  const skip = Math.max(1, Math.ceil((width * height) / LOOKED_AT));
+  for (let i = step * width; i < width * (height - step); i += skip) {
+    const x = i % width;
+    if (x < step || x >= width - step) continue;
+    const row = (at: number, own: number) =>
+      own * light[at] - (own / 2) * (light[at - step] + light[at + step]);
+    left.push(
+      Math.abs(row(i, 4) - row(i - step * width, 2) - row(i + step * width, 2)),
+    );
+  }
+  if (!left.length) return 0;
+  left.sort((a, b) => a - b);
+  // The kernel makes 6 of 1, and half of what is normal is within 0.6745 of it.
+  return left[Math.floor(left.length / 2)] / (6 * 0.6745);
+}
+
+/** How steep the steepest edges are, all but a few of them. */
+function steepest(
+  light: Float32Array,
+  width: number,
+  height: number,
+  use: (i: number, reach: number) => boolean,
+): number {
+  const skip = Math.max(1, Math.ceil((width * height) / LOOKED_AT));
+  const slopes = new Float32Array(Math.ceil((width * height) / skip));
+  let count = 0;
+  for (let i = width + 1; i < width * (height - 1) - 1; i += skip) {
+    const x = i % width;
+    if (x === 0 || x === width - 1 || !use(i, 1)) continue;
+    const across = light[i + 1] - light[i - 1];
+    const down = light[i + width] - light[i - width];
+    slopes[count++] = Math.sqrt(across * across + down * down) / 2;
+  }
+  const sorted = slopes.subarray(0, count).sort();
+  return count ? sorted[Math.floor((count - 1) * 0.995)] : 0;
+}
+
+/**
+ * `edgeBlur` of a picture that may be noisy: noise has an edge at every
+ * pixel, as sharp as can be, and what is out of focus behind it would be
+ * read as sharp. It is blurred until its edges stand out, and that blur is
+ * taken off what is read.
+ */
+export function edgeBlurInNoise(
+  data: Levels,
+  width: number,
+  height: number,
+  use: (i: number, reach: number) => boolean = () => true,
+): number | null {
+  const light = lightOf(data, width * height);
+  for (const quieting of QUIETING) {
+    const plane = quieting
+      ? gaussianPlane(light, width, height, quieting)
+      : light;
+    // How steep its noise is: from a pixel to the next, or as blurred.
+    const noise = noiseIn(plane, width, height, Math.max(2, 2 * quieting));
+    const steep = noise / (Math.SQRT2 * Math.max(1, quieting));
+    const isLast = quieting === QUIETING.at(-1);
+    // A blurred plane's pixel is of what is round it too.
+    const far = Math.ceil(quieting * 3);
+    const within = (i: number, reach: number) => use(i, reach + far);
+    if (!isLast && steepest(plane, width, height, within) < QUIET * steep) {
+      continue;
+    }
+    // So far out of focus, an edge is a gentle slope: any over the noise is one.
+    const least = Math.max(1, 6 * steep);
+    const read = blurTwice(plane, width, height, within, least);
+    return read && Math.sqrt(Math.max(0, read ** 2 - quieting ** 2));
+  }
+  return null;
 }
 
 /** A box in whole pixels: its first and last column and row. */
@@ -566,6 +718,71 @@ export function focusArea(drawn: DrawnBox, width: number, height: number) {
   };
 }
 
+/** Whether all is opaque so far round a pixel: by a running count of opaque pixels to ask boxes of. */
+function solidRound(data: Levels, w: number, h: number) {
+  const solid = new Uint32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += data[(y * w + x) * 4 + 3] >= SOLID ? 1 : 0;
+      solid[(y + 1) * (w + 1) + x + 1] = solid[y * (w + 1) + x + 1] + row;
+    }
+  }
+  return (i: number, reach: number) => {
+    const x = i % w;
+    const y = (i - x) / w;
+    const x0 = Math.max(0, x - reach);
+    const y0 = Math.max(0, y - reach);
+    const x1 = Math.min(w, x + reach + 1);
+    const y1 = Math.min(h, y + reach + 1);
+    const count =
+      solid[y1 * (w + 1) + x1] -
+      solid[y0 * (w + 1) + x1] -
+      solid[y1 * (w + 1) + x0] +
+      solid[y0 * (w + 1) + x0];
+    return count === (x1 - x0) * (y1 - y0);
+  };
+}
+
+/** Tiles a side a large picture's edges are read in, and how many pixels a side each is: plenty for a median. */
+const TILES = 3;
+const TILE = 320;
+
+/**
+ * A few tiles of a picture larger than they are together, laid side by
+ * side, spread evenly over it, so reading its edges takes no longer on more
+ * pixels; and whether a pixel of them is so far (`reach`) from a tile's
+ * edge. A picture no larger is itself.
+ */
+function tilesOf(data: Levels, w: number, h: number) {
+  const side = TILES * TILE;
+  if (w * h <= side * side || w < side || h < side) {
+    return { data, w, h, within: () => true };
+  }
+  const tiles = sameKind(data, side * side * 4);
+  const from = (tile: number, length: number) =>
+    Math.round((tile * (length - TILE)) / (TILES - 1));
+  for (let y = 0; y < side; y++) {
+    const row = from(Math.floor(y / TILE), h) + (y % TILE);
+    for (let tile = 0; tile < TILES; tile++) {
+      const start = (row * w + from(tile, w)) * 4;
+      tiles.set(
+        data.subarray(start, start + TILE * 4),
+        (y * side + tile * TILE) * 4,
+      );
+    }
+  }
+  const clear = (at: number, reach: number) =>
+    at % TILE >= reach && at % TILE < TILE - reach;
+  return {
+    data: tiles,
+    w: side,
+    h: side,
+    within: (i: number, reach: number) =>
+      clear(i % side, reach) && clear(Math.floor(i / side), reach),
+  };
+}
+
 /**
  * How much focus matching blurs the subject, σ in pixels, from both
  * pictures' pixels in its `focusArea` (`w` × `h`): the blur of the
@@ -581,31 +798,16 @@ export function focusBlur(
   amount: number,
 ): number {
   if (amount <= 0) return 0;
-  // Opaque all round: a running count of opaque pixels to ask boxes of.
-  const solid = new Uint32Array((w + 1) * (h + 1));
-  for (let y = 0; y < h; y++) {
-    let row = 0;
-    for (let x = 0; x < w; x++) {
-      row += own[(y * w + x) * 4 + 3] >= SOLID ? 1 : 0;
-      solid[(y + 1) * (w + 1) + x + 1] = solid[y * (w + 1) + x + 1] + row;
-    }
-  }
-  const inside = (i: number, reach: number) => {
-    const x = i % w;
-    const y = (i - x) / w;
-    const x0 = Math.max(0, x - reach);
-    const y0 = Math.max(0, y - reach);
-    const x1 = Math.min(w, x + reach + 1);
-    const y1 = Math.min(h, y + reach + 1);
-    const count =
-      solid[y1 * (w + 1) + x1] -
-      solid[y0 * (w + 1) + x1] -
-      solid[y1 * (w + 1) + x0] +
-      solid[y0 * (w + 1) + x0];
-    return count === (x1 - x0) * (y1 - y0);
-  };
-  const theirs = edgeBlur(background, w, h);
-  const mine = edgeBlur(own, w, h, inside);
+  const there = tilesOf(background, w, h);
+  const here = tilesOf(own, w, h);
+  const solid = solidRound(here.data, here.w, here.h);
+  const theirs = edgeBlurInNoise(there.data, there.w, there.h, there.within);
+  const mine = edgeBlur(
+    here.data,
+    here.w,
+    here.h,
+    (i, reach) => here.within(i, reach) && solid(i, reach),
+  );
   if (theirs === null || mine === null || theirs <= mine) return 0;
   const sigma = Math.sqrt(theirs * theirs - mine * mine) * amount;
   return sigma < 0.3 ? 0 : sigma;
@@ -734,6 +936,54 @@ export function harmonyStats(
   return own && reference ? { own, reference } : null;
 }
 
+/** Of a place and a thing put there: no more than these, or a black cat would be a gray one. */
+const OF_PLACES = { light: 2.5, tint: 1.6 };
+
+/**
+ * How much stronger each of red, green and blue shines where a subject is
+ * put than where it was taken, by `strength` (0–1): the light the
+ * background round it is in (a box round it, as far again each way) to the
+ * light the subject is in. Dark things stay dark in it. Null when either
+ * has too little to tell.
+ */
+export function harmonyGains(
+  subject: Levels,
+  background: Levels,
+  width: number,
+  height: number,
+  strength: number,
+): [number, number, number] | null {
+  const own = lightIn({ width, height, data: subject });
+  if (!own) return null;
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let i = 0; i < width * height; i++) {
+    if (subject[i * 4 + 3] < SOLID / 2) continue;
+    const x = i % width;
+    const y = (i - x) / width;
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  const far = Math.max(right - left, bottom - top) + 1;
+  const round = Float32Array.from({ length: width * height }, (_, i) => {
+    const x = i % width;
+    const y = (i - x) / width;
+    return x >= left - far &&
+      x <= right + far &&
+      y >= top - far &&
+      y <= bottom + far
+      ? 1 - subject[i * 4 + 3] / 255
+      : 0;
+  });
+  const there =
+    lightIn({ width, height, data: background }, round) ??
+    lightIn({ width, height, data: background });
+  if (!there) return null;
+  const amounts = { light: strength, color: strength };
+  return lightGains(own, there, amounts, OF_PLACES);
+}
+
 /** Each slider's second color, as a direction in Oklab's a and b. */
 const TOWARD = (() => {
   const unit = (r: number, g: number, b: number) => {
@@ -784,16 +1034,18 @@ export function harmonySliders(settings: Harmonize): HarmonySliders | null {
 
 /**
  * Harmonization on `subject` in place: its colors and light moved toward
- * the background's numbers by `strength` (Match Color's transfer), then
- * the sliders (`harmonySliders`). Its coverage stays as it is. Bytes are
+ * the background's numbers by `strength` (Match Color's transfer), or lit
+ * by `gains` (`harmonyGains`), then the sliders (`harmonySliders`). Its coverage stays as it is. Bytes are
  * rounded and clipped after each; floats (levels) never.
  */
 export function harmonize(
   subject: Levels,
   stats: { own: ColorStats; reference: ColorStats } | null,
   settings: Harmonize,
+  gains?: readonly number[] | null,
 ) {
-  if (stats && settings.strength > 0) {
+  if (gains) relight(subject, gains);
+  else if (stats && settings.strength > 0) {
     matchColors(subject, stats.own, stats.reference, {
       light: settings.strength,
       color: settings.strength,

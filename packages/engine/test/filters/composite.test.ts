@@ -4,8 +4,10 @@ import { boxBlur } from '../../src/core/pixels/box-blur';
 import {
   castShadow,
   edgeBlur,
+  focusBlur,
   grainMoves,
   harmonize,
+  harmonyGains,
   harmonyStats,
   lightWrap,
   matchFocus,
@@ -89,6 +91,41 @@ describe('grain matching', () => {
     matchGrain(again, noisy(10, 3), W, H, { amount: 1, seed: 7 });
     matchGrain(twice, noisy(10, 3), W, H, { amount: 1, seed: 7 });
     expect(again).toEqual(twice);
+  });
+
+  /** Coarse stone all over but for an even corner, and noise of `sigma` on it. */
+  const stone = (sigma: number) => {
+    const data = noisy(sigma, 5);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (x < 40 && y < 40) continue;
+        const i = (y * W + x) * 4;
+        const bump = ((x * 7 + y * 13) % 11) * 8 - 40;
+        for (let c = 0; c < 3; c++) data[i + c] += bump;
+      }
+    }
+    return data;
+  };
+
+  it('takes what a picture is of for no noise, and keeps it when it is softened', () => {
+    for (let c = 0; c < 3; c++) {
+      expect(noiseLevel(stone(3), W, H, c)).toBeLessThan(4.5);
+    }
+    const subject = stone(3);
+    const before = subject.slice();
+    matchGrain(subject, noisy(0, 1), W, H, { amount: 1, seed: 1 });
+    // Its bumps are as high as they were.
+    const spread = (data: Uint8ClampedArray) => {
+      let sum = 0;
+      for (let y = 50; y < H - 1; y++) {
+        for (let x = 50; x < W - 1; x++) {
+          const i = (y * W + x) * 4;
+          sum += Math.abs(data[i] - data[i + 4]);
+        }
+      }
+      return sum;
+    };
+    expect(spread(subject)).toBeGreaterThan(spread(before) * 0.85);
   });
 
   it('leaves a see-through pixel as it is', () => {
@@ -261,6 +298,72 @@ describe('focus matching', () => {
     expect(edge).toBeLessThan(255);
   });
 
+  /** Grain over it all, up to `levels` either way, each grain `size` px across. */
+  const grainy = (data: Uint8ClampedArray, levels: number, size = 1) => {
+    let seed = 7;
+    const grain = Array.from({ length: S * S }, () => {
+      seed = (seed * 48271) % 2147483647;
+      return Math.round((seed / 2147483647) * 2 * levels - levels);
+    });
+    for (let i = 0; i < data.length; i += 4) {
+      const x = Math.floor(((i / 4) % S) / size);
+      const y = Math.floor(Math.floor(i / 4 / S) / size);
+      for (let c = 0; c < 3; c++) data[i + c] += grain[y * S + x];
+    }
+    return data;
+  };
+
+  it('finds a grainy background as blurred as it is under its grain', () => {
+    for (const [sigma, levels, size] of [
+      [2, 20, 1],
+      [4, 8, 1],
+      [4, 20, 1],
+      [4, 12, 2],
+      [6, 12, 1],
+    ] as const) {
+      const found = matchFocus(
+        pasted(),
+        grainy(stripes(48, sigma), levels, size),
+        S,
+        S,
+        1,
+      );
+      const of = `${sigma} under ${levels}, ${size} px`;
+      expect(found, of).toBeGreaterThan(sigma * 0.7);
+      expect(found, of).toBeLessThan(sigma * 1.3);
+    }
+    // Grain alone blurs nothing.
+    expect(matchFocus(pasted(), grainy(stripes(48, 0), 12), S, S, 1)).toBe(0);
+  });
+
+  it('reads a large picture by tiles of it, the same and as fast', () => {
+    const [w, h] = [2400, 1600];
+    const bars = (sigma: number, solid: (x: number, y: number) => boolean) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const shade = Math.floor(x / 60) % 2 ? 200 : 60;
+          data.set(
+            [shade, shade, shade, solid(x, y) ? 255 : 0],
+            (y * w + x) * 4,
+          );
+        }
+      }
+      boxBlur(data, w, h, sigma);
+      return data;
+    };
+    const own = bars(0, (x, y) => x > 400 && x < 2000 && y > 200 && y < 1400);
+    const found = focusBlur(
+      own,
+      bars(6, () => true),
+      w,
+      h,
+      1,
+    );
+    expect(found).toBeGreaterThan(4.8);
+    expect(found).toBeLessThan(7.5);
+  });
+
   it('leaves a subject as soft as the background, or at no amount', () => {
     const soft = pasted(4);
     const before = soft.slice();
@@ -359,11 +462,12 @@ describe('on the GPU engine’s floats (levels)', () => {
     }
   });
 
-  it('takes a quarter of the sizes, none from too few', () => {
+  it('takes a quarter of a few sizes, none from too few or where none was read', () => {
     const sizes = Float64Array.from({ length: 100 }, (_, i) => 99 - i);
     // The 25th smallest of 0–99.
-    expect(noiseOfSizes(sizes) * 6 * 0.318639).toBeCloseTo(24, 9);
-    expect(noiseOfSizes(new Float64Array(63).fill(5))).toBe(0);
+    expect(noiseOfSizes(sizes, 10) * 6 * 0.318639).toBeCloseTo(24, 9);
+    expect(noiseOfSizes(new Float64Array(63).fill(5), 9)).toBe(0);
+    expect(noiseOfSizes(new Float64Array(6400).fill(-1), 80)).toBe(0);
   });
 
   it('says what grain matching does to each channel', () => {
@@ -450,5 +554,71 @@ describe('on the GPU engine’s floats (levels)', () => {
     const white = new Float32Array(W * H * 4).fill(255);
     harmonize(white, null, { ...settings, strength: 0, brightness: 50 });
     expect(white[0]).toBeGreaterThan(256);
+  });
+});
+
+describe('harmonization by the light of a place', () => {
+  const [W, H] = [60, 40];
+  const NONE = {
+    strength: 1,
+    brightness: 0,
+    saturation: 0,
+    cyanRed: 0,
+    magentaGreen: 0,
+    yellowBlue: 0,
+  };
+  /** A box of one color over nothing, a tenth of it a highlight. */
+  const thing = (rgb: number[], highlight: number[]) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 12; y < 28; y++) {
+      for (let x = 20; x < 40; x++) {
+        const own = y === 12 && x < 24 ? highlight : rgb;
+        data.set([...own, 255], (y * W + x) * 4);
+      }
+    }
+    return data;
+  };
+  const place = (rgb: number[]) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([...rgb, 255], i * 4);
+    return data;
+  };
+  const lit = (subject: Uint8ClampedArray, there: number[]) => {
+    const gains = harmonyGains(subject, place(there), W, H, 1);
+    harmonize(subject, null, NONE, gains);
+    return [...subject.slice((20 * W + 30) * 4, (20 * W + 30) * 4 + 3)];
+  };
+
+  it('leaves a dark thing dark where all round it is bright', () => {
+    const bronze = thing([40, 34, 26], [200, 190, 170]);
+    const [r] = lit(bronze, [225, 225, 225]);
+    expect(r).toBeGreaterThan(40);
+    expect(r).toBeLessThan(75);
+  });
+
+  it('darkens a bright thing in a dark place, and gives it the color of its light', () => {
+    const [r, g, b] = lit(
+      thing([200, 200, 200], [240, 240, 240]),
+      [150, 100, 50],
+    );
+    expect(g).toBeLessThan(180);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+
+  it('is as it was in the light it was taken in', () => {
+    const [r, g, b] = lit(
+      thing([120, 80, 60], [180, 180, 180]),
+      [128, 128, 128],
+    );
+    const same = thing([120, 80, 60], [120, 80, 60]);
+    expect(r / g).toBeCloseTo(120 / 80, 0);
+    expect(g).toBeGreaterThan(b);
+    expect(lit(same, [120, 80, 60])).toEqual([120, 80, 60]);
+  });
+
+  it('has nothing to say of a layer that is empty', () => {
+    const empty = new Uint8ClampedArray(W * H * 4);
+    expect(harmonyGains(empty, place([9, 9, 9]), W, H, 1)).toBeNull();
   });
 });

@@ -51,6 +51,8 @@ export const FEATURE_STATE = {
   'release-compound-path': 'on',
   'merge-down': 'on',
   rasterize: 'on',
+  // With the values of a picture on the photo.
+  'fit-background': 'button',
   'transform-again': 'on',
   'make-with-top-object': 'on',
   'make-live-paint': 'on',
@@ -151,7 +153,8 @@ export const FEATURE_STATE = {
   'auto-sync': 'screen',
   'develop-presets': 'screen',
 
-  'sky-replacement': 'S-33',
+  // The photos to take one from; put in, its picture’s own values.
+  'sky-replacement': 'screen',
 
   actions: 'screen',
 

@@ -42,6 +42,7 @@ import { BendButtons } from '../../../features/bend-tools';
 import { CombinePart } from '../../../features/combine-part';
 import { CutOut } from '../../../features/cut-out';
 import { Develop, PhotoHistogram } from '../../../features/develop';
+import { FitPart } from '../../../features/fit-background';
 import { LaidTogether } from '../../../features/laid-together';
 import { EffectsOfMany, EffectsPart } from '../../../features/layer-effects';
 import { LOOK_KEYS, LookPart } from '../../../features/look-part';
@@ -391,6 +392,7 @@ function StepValues({ photo, step }: { photo: Photo; step: Step }) {
         <LookPart key={step.id} photo={photo} step={step} />
       </div>
       <EffectsPart key={`${step.id} effects`} photo={photo} id={step.id} />
+      <FitPart photo={photo} id={step.id} />
       <ToolForm
         key={step.id}
         photo={photo}

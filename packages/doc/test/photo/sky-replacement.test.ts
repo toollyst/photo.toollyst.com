@@ -3,20 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_TOOL, groupSteps, jobsOf, replaceSky } from '../../src';
 import { after, EMPTY, layered } from '../fixtures';
 
+const FRAME = { width: 3000, height: 2000 };
+
 describe('sky replacement', () => {
   const photo = layered(EMPTY, 'layer:levels').photo;
 
   it('puts the sky in a group that passes through, all its parts cut by one sky mask', () => {
-    const edit = replaceSky(photo, {
-      sky: 'clouds.jpg',
-      shift: 2,
-      fade: 3,
-      temperature: 20,
-      color: 60,
-      lighting: 40,
-      mode: 'screen',
-      edge: 80,
-    });
+    const edit = replaceSky(
+      photo,
+      {
+        sky: 'clouds.jpg',
+        shift: 2,
+        fade: 3,
+        temperature: 20,
+        color: 60,
+        lighting: 40,
+        mode: 'screen',
+        edge: 80,
+      },
+      FRAME,
+    );
     if (!edit) throw new Error('no edit');
     const done = after(photo, edit);
     const { groupId, skyId, maskId } = edit.result;
@@ -24,8 +30,8 @@ describe('sky replacement', () => {
       name: 'Sky replacement',
       passThrough: true,
     });
-    // The mask: a hidden layer the sky model draws, its edge moved and as
-    // soft as `fade` says, no softer.
+    // The mask: a hidden layer the sky model draws, its edge found again
+    // from the photo, moved, and softer by what `fade` says.
     expect(done.groups[maskId]).toMatchObject({
       name: 'Sky mask',
       parent: groupId,
@@ -37,7 +43,7 @@ describe('sky replacement', () => {
       maskSelection: {
         parts: [{ op: 'add', shape: { kind: 'sky' } }],
         feather: 3,
-        modify: [{ kind: 'expand', amount: 2 }],
+        modify: [{ kind: 'edge', move: 2, radius: 0.9375, soft: true }],
       },
     });
     const byMask = { mask: 'layer', maskLayer: maskId, maskFeather: 0 };
@@ -109,7 +115,7 @@ describe('sky replacement', () => {
   it('scales and flips the sky photo about the middle', () => {
     const done = after(
       photo,
-      replaceSky(photo, { sky: 'clouds.jpg', scale: 200, flip: true }),
+      replaceSky(photo, { sky: 'clouds.jpg', scale: 200, flip: true }, FRAME),
     );
     const image = done.steps.find((step) => step.toolId === 'layer:image');
     expect(image?.values.placement).toMatchObject({
@@ -122,12 +128,16 @@ describe('sky replacement', () => {
   });
 
   it('leaves out the parts that do nothing, and needs a sky', () => {
-    const plain = replaceSky(photo, {
-      sky: 'clouds.jpg',
-      color: 0,
-      lighting: 0,
-      edge: 0,
-    });
+    const plain = replaceSky(
+      photo,
+      {
+        sky: 'clouds.jpg',
+        color: 0,
+        lighting: 0,
+        edge: 0,
+      },
+      FRAME,
+    );
     const done = after(photo, plain);
     expect(done.steps.map((step) => step.toolId)).toEqual([
       'layer:levels',
@@ -137,9 +147,6 @@ describe('sky replacement', () => {
       BOARD_TOOL,
       'layer:image',
     ]);
-    expect(
-      (done.steps[2].values.maskSelection as { modify?: unknown }).modify,
-    ).toBeUndefined();
-    expect(replaceSky(photo, { sky: '' })).toBeNull();
+    expect(replaceSky(photo, { sky: '' }, FRAME)).toBeNull();
   });
 });

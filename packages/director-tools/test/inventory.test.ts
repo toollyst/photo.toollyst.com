@@ -1284,6 +1284,11 @@ const CAPABILITIES: {
     names: ['"find"', '"name"', '"merge"', 'personIds', 'faces'],
   },
   {
+    what: 'a picture put on the photo fitted to what is behind it at once',
+    tool: 'layer',
+    names: ['"fit_background"'],
+  },
+  {
     what: 'replace the sky with another photo’s, as layers',
     tool: 'replace_sky',
     names: [

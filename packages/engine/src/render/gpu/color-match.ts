@@ -51,6 +51,16 @@ export async function countedLevels(
   return { width, height, data };
 }
 
+/** `lit` (`core/color/color-match.ts`): light `gain` times as strong. */
+export const WGSL_LIT = /* wgsl */ `
+fn lit(light: f32, gain: f32) -> f32 {
+  if (gain > 1.0 && light > 0.0) {
+    return gain * light / (1.0 + (gain - 1.0) * light);
+  }
+  return gain * light;
+}
+`;
+
 /**
  * `fn matched(color: vec4f) -> vec4f`: `matchColors` on one pixel, in
  * floats, whites and blacks kept as `values.extremes` says; and

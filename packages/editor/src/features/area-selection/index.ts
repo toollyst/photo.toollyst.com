@@ -154,6 +154,7 @@ export {
   type TurnedBox,
 } from './model/shaped';
 export { useShownPicture } from './model/shown-picture';
+export { putSky, type SkyPut } from './model/sky';
 export { itemsOf, THINGS, type Thing } from './model/things';
 export { type AimedAt, areaUsesOf, useAreaUses } from './model/uses';
 export {

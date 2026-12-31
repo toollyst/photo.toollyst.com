@@ -686,6 +686,7 @@ export {
   type PixelsAround,
   type Prepared,
   patternFlow,
+  type SkyPicture,
   strokeSelectionFlow,
   thenEdit,
   toPathFlow,
@@ -883,6 +884,16 @@ export {
   placeElement,
   readElement,
 } from './layers/elements';
+export {
+  FIT_KINDS,
+  type FitKind,
+  fitLayerOf,
+  fitsOf,
+  fitToBackground,
+  isFitted,
+  layerToFit,
+  setFit,
+} from './layers/fit-background';
 export {
   fillFrame,
   frameOf,
@@ -1588,7 +1599,24 @@ export {
   unmarkEye,
 } from './photo/red-eye';
 export {
+  ALL_SKY,
+  changeSky,
+  isSkyHeld,
+  removeSky,
+  SKY_LINES,
+  type SkyChange,
+  type SkyIn,
+  type SkyValues,
+  skyFlow,
+  skyIn,
+  skyOf,
+  skyPicture,
+  skyPlace,
+  skyReach,
+} from './photo/sky-in';
+export {
   replaceSky,
+  type SkyPixels,
   type SkyReplacement,
 } from './photo/sky-replacement';
 export {

@@ -23,6 +23,7 @@ import { ADD_DRAG_TYPE, addItemById } from '../../../features/add-items';
 import { DepthOver } from '../../../features/blur';
 import { SampleMarks } from '../../../features/color-samples';
 import { useStageCompare, useStageLook } from '../../../features/compare';
+import { ShadowOver } from '../../../features/fit-background';
 import { FocusOver } from '../../../features/focus-point';
 import {
   Guides,
@@ -331,6 +332,7 @@ export function BeginnerStage({
                   grabEmpty={(event) => grabGuide(photo, event)}
                 />
                 <EffectOver photo={photo} />
+                <ShadowOver photo={photo} />
                 <PaceOver photo={photo} />
               </div>
             )}

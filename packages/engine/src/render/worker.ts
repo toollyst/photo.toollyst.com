@@ -360,7 +360,7 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
         await photo.queue;
-        return areaMeasured(photo, data.area);
+        return areaMeasured(photo, data.area, data.lines);
       });
       break;
     case 'area-mask':

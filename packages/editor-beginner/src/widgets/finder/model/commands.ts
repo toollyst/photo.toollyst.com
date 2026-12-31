@@ -100,13 +100,7 @@ import { lookAt } from '../../../shared/model/stage/looking';
 import { leaveViews, openForm } from '../../../shared/model/stage/opened-view';
 import { isOnArea } from '../../../shared/model/tools/area-work';
 import { controlEnding, type Find, reveal } from '../lib/reveal';
-import {
-  LAYER_WHERE,
-  LAYERS_TO_COME,
-  TOOL_GROUPS,
-  type Where,
-  whereIs,
-} from './where';
+import { LAYER_WHERE, TOOL_GROUPS, type Where, whereIs } from './where';
 import { FOUND_WORDS } from './words';
 
 /*
@@ -729,9 +723,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
 
 /** The features that nothing finds yet, their screens to be made. */
 export const waits = (id: string): boolean =>
-  id.startsWith('layer:')
-    ? LAYERS_TO_COME.has(id.slice('layer:'.length))
-    : /^[SAN]-\d+$/.test((FEATURE_STATE as Record<string, string>)[id] ?? '');
+  /^[SAN]-\d+$/.test((FEATURE_STATE as Record<string, string>)[id] ?? '');
 
 /** The commands of a photo as it stands now; `without`: those there are with no photo, none of them to be done. */
 export function commandsNow(

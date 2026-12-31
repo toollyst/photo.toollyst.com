@@ -403,16 +403,35 @@ function measuring({ width, height }: Size, stride: 1 | 4 = 4) {
   };
 }
 
-/** Where an area is and how much of its picture it covers, no file made of it (the `area-measure` request). */
+/** Where an area is and how much of its picture it covers, and of each of `lines` across it, no file made of it (the `area-measure` request). */
 export async function areaMeasured(
   photo: PhotoState,
   area: AreaJob,
+  lines = 0,
 ): Promise<AreaExtent | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
   const mask = await areaMask(photo, area, work);
   const { read, told } = measuring(mask);
-  readBands(mask, (data, top, rows) => read(data, top, rows));
-  return told();
+  const { width, height } = mask;
+  const covered = new Float64Array(lines);
+  const counted = new Float64Array(lines);
+  readBands(mask, (data, top, rows) => {
+    read(data, top, rows);
+    for (let y = 0; lines && y < rows; y++) {
+      const line = Math.floor(((top + y) * lines) / height);
+      counted[line] += width * 255;
+      for (let i = y * width * 4 + 3; i < (y + 1) * width * 4; i += 4) {
+        covered[line] += data[i];
+      }
+    }
+  });
+  const extent = told();
+  return extent && lines
+    ? {
+        ...extent,
+        lines: Array.from(covered, (sum, i) => sum / (counted[i] || 1)),
+      }
+    : extent;
 }
 
 /** An area's mask drawn over its whole picture as an asset's file; null when it is empty. */

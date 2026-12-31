@@ -82,6 +82,8 @@ import {
   findBlemishesFlow,
   findWordsFlow,
   fitArtboard,
+  fitLayerOf,
+  fitToBackground,
   flipSteps,
   frameOf,
   type GridSplit,
@@ -169,7 +171,6 @@ import {
   removeVariable,
   renameVariable,
   repeatLayer,
-  replaceSky,
   resetInstance,
   resizeCanvas,
   revealAll,
@@ -314,6 +315,7 @@ import {
   loadSelection,
   magneticLasso,
   maskFromSelection,
+  putSky,
   recordSelection,
   releaseClips,
   renameChannel,
@@ -816,6 +818,7 @@ export type FeatureInputs = {
   'release-live-paint': undefined;
   'release-compound-path': undefined;
   rasterize: undefined;
+  'fit-background': undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
   /**
@@ -1606,6 +1609,12 @@ const RUNNERS: Runners = {
       kind: 'merge',
       ids: [wholeLayerOf(context)],
     }),
+  'fit-background': ({ photo, targets }) => {
+    const layer = targets.layer;
+    const id = layer && fitLayerOf(photo, layer.groupId ?? layer.id);
+    if (!id) throw new FeatureNeeds(msg('Select a picture first.'));
+    return edit(photo.id, (now) => fitToBackground(now, id));
+  },
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
   'three-d': (context, change) => {
@@ -1808,8 +1817,7 @@ const RUNNERS: Runners = {
   'fill-area': ({ photo }, input) => fillSelection(photo.id, input),
   'stroke-area': ({ photo }, input) => strokeSelection(photo.id, input),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
-  'sky-replacement': ({ photo }, input) =>
-    edit(photo.id, (now) => replaceSky(now, input)),
+  'sky-replacement': ({ photo }, input) => putSky(photo.id, input),
   // As the Erase button does it, told by itself what it is on.
   'delete-area': async ({ photo }) =>
     eraseSelected(

@@ -14,6 +14,7 @@ import { artboardsOf } from './canvas/artboards';
 import type { PhotoDocument } from './document';
 import { photoFields } from './edit';
 import { placedOf } from './layers/align';
+import { fitLayerOf } from './layers/fit-background';
 import { canFrame, frameOf } from './layers/frames';
 import { usesGlobalLight } from './layers/global-light';
 import { takesGraphicStyle } from './layers/graphic-style';
@@ -2022,14 +2023,24 @@ const EDITS: readonly Feature[] = [
       canBake(photo, { kind: 'merge', ids: [...several] }),
   },
   {
+    id: 'fit-background',
+    name: 'Fit to the background',
+    description:
+      'Makes a picture put on the photo belong there: its colors, light and grain as what is behind it, and that light round its edge; its focus and a shadow on the ground too, when asked.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer && fitLayerOf(photo, layer.groupId ?? layer.id) !== null,
+  },
+  {
     id: 'sky-replacement',
     name: 'Sky replacement',
     description:
-      'Another open photo’s sky in place of this one’s: one sky mask, its edge moved and softened; the old sky’s color off the rest’s edge; the new sky’s brightness, warmth, size and side; and the rest colored and lit by it.',
+      'Another photo’s sky in place of this one’s, its horizon on this one’s: to move, size and mirror, its edge moved and softened, and the rest lit as it would be under it.',
     on: 'photo',
     group: 'adjust',
     use: 'bar',
-    applies: (_photo, { photos }) => !!photos,
   },
   // Several open photos.
   {

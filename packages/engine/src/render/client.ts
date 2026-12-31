@@ -1380,13 +1380,14 @@ export const renderEngine = {
       keep,
     })),
 
-  /** Where an area is and how much of its picture it covers, no file made of it; null when it is empty. */
-  areaMeasure: (photoId: string, area: AreaJob) =>
+  /** Where an area is and how much of its picture it covers, and of each of `lines` across it, no file made of it; null when it is empty. */
+  areaMeasure: (photoId: string, area: AreaJob, lines?: number) =>
     ask<AreaExtent | null>((id) => ({
       type: 'area-measure',
       id,
       photoId,
       area,
+      lines,
     })),
 
   /**

@@ -1,9 +1,15 @@
-import { colorStats, matchColors } from '../../core/color/color-match';
+import {
+  colorStats,
+  matchColors,
+  relight,
+  relightGains,
+} from '../../core/color/color-match';
 import { boxBlur } from '../../core/pixels/box-blur';
 import { resamplePixels } from '../../core/pixels/resample-filter';
 import type { Rect } from '../../core/types';
 import {
   harmonize,
+  harmonyGains,
   harmonyStats,
   matchFocus,
   matchGrain,
@@ -185,7 +191,8 @@ const applyImage: Exact = (props, from) => {
 
 /** Match Color: the numbers of the areas' mean copies, the transfer in levels. */
 const match: Exact = (props, from) => {
-  const keep = Boolean(props.keepWhites);
+  const isLight = props.how === 'light';
+  const keep = !isLight && Boolean(props.keepWhites);
   const out = from.input.data.slice();
   const reference = Boolean((props.photos as string[])[0]);
   const own = colorStats(exactCounted(from.input, props.area as Rect), keep);
@@ -196,11 +203,12 @@ const match: Exact = (props, from) => {
   const target = props.neutralize
     ? { ...taken, mean: [taken.mean[0], 0, 0] as typeof taken.mean }
     : taken;
-  matchColors(out, own, target, {
+  const amounts = {
     light: n(props, 'light') / 100,
     color: n(props, 'color') / 100,
-    ignoreExtremes: keep,
-  });
+  };
+  if (isLight) relight(out, relightGains(own, target, amounts));
+  else matchColors(out, own, target, { ...amounts, ignoreExtremes: keep });
   return unit(out);
 };
 
@@ -209,8 +217,18 @@ const harmonized: Exact = (props, from) => {
   const subject = exactCounted(from.input);
   const background = exactCounted(from.under, undefined, subject);
   const strength = n(props, 'strength') / 100;
+  const isLight = props.how === 'light';
+  const gains = isLight
+    ? harmonyGains(
+        subject.data,
+        background.data,
+        subject.width,
+        subject.height,
+        strength,
+      )
+    : null;
   const stats =
-    strength > 0
+    !isLight && strength > 0
       ? harmonyStats(
           subject.data,
           background.data,
@@ -218,14 +236,19 @@ const harmonized: Exact = (props, from) => {
           subject.height,
         )
       : null;
-  harmonize(out, stats, {
-    strength,
-    brightness: n(props, 'brightness'),
-    saturation: n(props, 'saturation'),
-    cyanRed: n(props, 'cyanRed'),
-    magentaGreen: n(props, 'magentaGreen'),
-    yellowBlue: n(props, 'yellowBlue'),
-  });
+  harmonize(
+    out,
+    stats,
+    {
+      strength,
+      brightness: n(props, 'brightness'),
+      saturation: n(props, 'saturation'),
+      cyanRed: n(props, 'cyanRed'),
+      magentaGreen: n(props, 'magentaGreen'),
+      yellowBlue: n(props, 'yellowBlue'),
+    },
+    gains,
+  );
   return unit(out);
 };
 
@@ -283,12 +306,28 @@ const COMPOSITES: Record<string, { exact: Exact; cases: Case[] }> = {
         },
       },
       { input: 'photo', given: { neutralize: true } },
+      {
+        input: 'photo',
+        given: {
+          photos: [OTHER_PHOTO],
+          how: 'light',
+          light: 80,
+          color: 100,
+          referenceArea: { x: 0, y: 0, width: 1, height: 0.4 },
+          area: { x: 0, y: 0.5, width: 1, height: 0.5 },
+        },
+      },
     ],
   },
   harmonize: {
     exact: harmonized,
     cases: [
       { input: 'subject', under: 'clean', given: {} },
+      {
+        input: 'subject',
+        under: 'clean',
+        given: { how: 'light', strength: 100, saturation: 10 },
+      },
       {
         input: 'subject',
         under: 'clean',

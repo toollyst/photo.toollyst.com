@@ -93,6 +93,8 @@ export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'instance.source',
   'instance.aspect',
   'maskLayer',
+  'match.layer',
+  'match.within',
   'brushArt',
   'fillPatternArt',
   'threeDArt',

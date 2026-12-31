@@ -148,8 +148,8 @@ export const features: Messages = {
   'Pans, zooms or turns the whole picture over the video, and fades it from and to a color.':
     '비디오 동안 그림 전체를 패닝하거나 확대하거나 돌리고, 색에서 페이드 인·아웃합니다.',
   'Sky replacement': '하늘 바꾸기',
-  'Another open photo’s sky in place of this one’s: one sky mask, its edge moved and softened; the old sky’s color off the rest’s edge; the new sky’s brightness, warmth, size and side; and the rest colored and lit by it.':
-    '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘 마스크 하나(가장자리 옮기기·부드럽게), 나머지의 가장자리에서 예전 하늘 색 빼기, 새 하늘의 밝기·색온도·크기·뒤집기, 그 하늘에 맞춘 나머지의 색과 빛.',
+  'Another photo’s sky in place of this one’s, its horizon on this one’s: to move, size and mirror, its edge moved and softened, and the rest lit as it would be under it.':
+    '다른 사진의 하늘을 지평선에 맞춰 넣습니다. 옮기고 키우고 뒤집을 수 있고, 가장자리를 다듬고, 그 하늘 아래에 있는 것처럼 나머지를 비춥니다.',
   'An instance into a copy of what it draws, which no longer follows the original.':
     '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',
   'Layer comps': '레이어 구성',
@@ -569,4 +569,7 @@ export const features: Messages = {
     '이름을 붙여 문서에 둔 색입니다. 묶음으로 두거나 파일(.ase, .aco)에서 가져올 수 있습니다. 레이어에 씌우고, 따라 바뀌게 한 색을 고치면 쓰인 곳이 모두 바뀝니다.',
   'Each color the design uses changed into another wherever it is, or every hue turned and all of them made more or less vivid and light.':
     '디자인에 쓰인 색을 하나씩 다른 색으로 바꾸면 그 색이 있는 곳이 모두 바뀝니다. 모든 색의 색상, 채도, 명도를 함께 옮길 수도 있습니다.',
+  'Fit to the background': '배경에 맞추기',
+  'Makes a picture put on the photo belong there: its colors, light and grain as what is behind it, and that light round its edge; its focus and a shadow on the ground too, when asked.':
+    '올린 그림을 그 자리에 있던 것처럼 만듭니다. 색과 빛, 그레인을 뒤의 사진에 맞추고 뒤의 빛이 가장자리에 번지게 합니다. 원하면 초점도 맞추고 바닥에 그림자도 드리웁니다.',
 };

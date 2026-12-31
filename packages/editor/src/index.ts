@@ -227,6 +227,7 @@ export {
   placeSelection,
   pushBetween,
   pushSelection,
+  putSky,
   type ReadThing,
   type RowAt,
   recordSelection,

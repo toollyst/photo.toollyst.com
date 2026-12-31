@@ -12,6 +12,7 @@ import {
 } from '@photo/editor';
 import { pressWork } from '../../../features/area-work';
 import { openSheet } from '../../../features/data-sheet';
+import { showFits } from '../../../features/fit-background';
 import {
   type EraserWay,
   type PencilWay,
@@ -106,6 +107,10 @@ const add = (tab: string): Where => ({
 /** Over many photos: with those on Home. */
 const HOME: Where = { opens: () => goHome() };
 const EFFECTS: Where = { beside: '[data-effects]' };
+/** One of what fits a picture to what is under it, turned on. */
+const fit = (kind: Parameters<typeof showFits>[1]): Where => ({
+  opens: (photoId) => showFits(photoId, kind),
+});
 
 export const WHERE: Record<Own, Where> = {
   'camera-raw': { group: 'light' },
@@ -137,6 +142,7 @@ export const WHERE: Record<Own, Where> = {
   'transform-selection': { tool: 'transform-area' },
   'modify-selection': 'form',
   decontaminate: 'form',
+  'sky-replacement': 'form',
   'fill-area': work('fill'),
   'stroke-area': work('stroke'),
   'retouch-area': work('move'),
@@ -147,6 +153,7 @@ export const WHERE: Record<Own, Where> = {
 
   'live-mask': { tool: 'mask' },
   clip: { beside: '[data-only-below]' },
+  'fit-background': { beside: '[data-fit]', one: true },
   'release-clip': { beside: '[data-only-below]' },
   'opacity-mask': { beside: '[data-only-below]' },
 
@@ -360,16 +367,12 @@ export const LAYER_WHERE: Readonly<Record<string, Where>> = {
   canvas: { opens: (id) => openForm(id, 'canvas-size') },
   artboards: { tool: 'artboard' },
   decontaminate: { opens: (id) => openForm(id, 'decontaminate') },
+  harmonize: fit('harmonize'),
+  'match-focus': fit('match-focus'),
+  'match-grain': fit('match-grain'),
+  'light-wrap': fit('light-wrap'),
+  'cast-shadow': fit('cast-shadow'),
 };
-
-/** The layers whose screens are still to be made (docs/build). */
-export const LAYERS_TO_COME: ReadonlySet<string> = new Set([
-  'light-wrap',
-  'harmonize',
-  'cast-shadow',
-  'match-grain',
-  'match-focus',
-]);
 
 export const whereIs = (id: FeatureId): Where | undefined =>
   (WHERE as Partial<Record<FeatureId, Where>>)[id];

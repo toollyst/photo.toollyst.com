@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  * asks (a tool on the stage, an agent), and every run of them counted.
  *
  * - the subject is what is red;
- * - the sky is the top half;
+ * - the sky is the top half, or (`skies`) all that isn't green;
  * - depth is nearer down the picture (its bottom the nearest);
  * - a thing, asked for in a box, is what isn't white in it (in a box over
  *   nothing, the ellipse in the box). Asked for at a point, a white or
@@ -31,7 +31,7 @@ export type FoundModel =
   | 'decoder'
   | 'erase';
 
-const runtime = (hold: Partial<Record<FoundModel, number>>) => `
+const runtime = (hold: Partial<Record<FoundModel, number>>, skies: boolean) => `
 export const env = { wasm: {} };
 export class Tensor {
   constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
@@ -53,7 +53,12 @@ const subject = ({ input }) => {
 const sky = (feeds) => {
   const [, , h, w] = feeds['input.1'].dims;
   const data = new Float32Array(w * h);
-  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) < h / 2 ? 1 : 0;
+  const { data: seen } = feeds['input.1'];
+  const level = (i, c) => seen[c * w * h + i] * STD[c] + MEAN[c];
+  const isGreen = (i) => level(i, 1) > level(i, 0) && level(i, 1) > level(i, 2);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (${skies} ? !isGreen(i) : Math.floor(i / w) < h / 2) ? 1 : 0;
+  }
   return { 1959: { data, dims: [1, 1, h, w] } };
 };
 const depth = ({ pixel_values }) => {
@@ -226,9 +231,12 @@ export async function standInFoundModels(
   {
     hold = {},
     fail = [],
+    skies = false,
   }: {
     hold?: Partial<Record<FoundModel, number>>;
     fail?: readonly FoundModel[];
+    /** The sky is what isn't green, wherever it is. */
+    skies?: boolean;
   } = {},
 ) {
   const none = () => ({
@@ -261,7 +269,7 @@ export async function standInFoundModels(
       route.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: runtime(hold),
+        body: runtime(hold, skies),
       }),
   );
   return {

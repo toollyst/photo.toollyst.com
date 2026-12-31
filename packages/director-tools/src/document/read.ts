@@ -237,6 +237,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'pan-and-zoom': 'timeline',
   'merge-down': 'layer',
   rasterize: 'layer',
+  'fit-background': 'layer',
   clip: 'clip',
   'opacity-mask': 'clip',
   frame: 'layer',

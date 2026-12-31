@@ -1,4 +1,5 @@
 import {
+  ALL_SKY,
   areaJob,
   type Baked,
   type BakePlan,
@@ -7,6 +8,9 @@ import {
   isFlowProblem,
   type PhotoDocument,
   type PhotoPorts,
+  SKY_LINES,
+  type SkyPicture,
+  type SkyPixels,
   stepRefs,
   underEdge,
   withNoise,
@@ -42,7 +46,7 @@ import { pixelFileOf } from '../../../shared/lib/pixel-file';
 import { findBodies, findFaces, findPeople } from '../../../shared/models';
 import { localFonts } from '../../../shared/platform';
 import { answersKnown } from '../model/answers';
-import { addAsset, forgetAssets } from '../model/assets';
+import { addAsset, assetBlob, forgetAssets } from '../model/assets';
 import { cameraData, cameraGain } from '../model/camera-data';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey, photoSize } from './frame';
@@ -201,6 +205,35 @@ function areaAsked(
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
   return withNoise({ ...photo, ...document }, job, photoSize(photo));
+}
+
+/** Pictures looked at for their sky, each under a name of its own in the engine. */
+let skies = 0;
+
+/** A new sky's picture: an open photo as it shows, or an asset's pixels, opened beside them while it is looked at. */
+async function skyPictureOf(of: string | SkyPixels): Promise<SkyPicture> {
+  const linesOf = async (id: string, job: AreaJob | null) =>
+    (job && (await renderEngine.areaMeasure(id, job, SKY_LINES))?.lines) ?? [0];
+  if (typeof of === 'string') {
+    await usePhotoStore.getState().computePhoto(of);
+    const photo = usePhotoStore.getState().photos[of];
+    if (!photo) throw new Error(`There is no photo ${of}.`);
+    const job = areaJob(photo, ALL_SKY);
+    return {
+      size: layerFrame(photo),
+      lines: await linesOf(of, job && areaAsked(of, job)),
+    };
+  }
+  const blob = assetBlob(of.asset);
+  if (!blob) throw new Error('The sky’s picture is gone.');
+  const key = `sky:${++skies}`;
+  void renderEngine.open(key, blob);
+  try {
+    const job = areaJob({ steps: [], groups: {} }, ALL_SKY);
+    return { size: of, lines: await linesOf(key, job) };
+  } finally {
+    renderEngine.close(key);
+  }
 }
 
 /** An area of a photo (of `document`, when not its own) drawn as a mask over its picture (a float TIFF) in the render worker; `keep`: the file is kept as an asset next. */
@@ -393,6 +426,7 @@ export function photoPorts(
       const at = await measured(job);
       return at && sharesOf(at);
     },
+    skyPicture: skyPictureOf,
     async faces(on) {
       await computed();
       const now = usePhotoStore.getState().photos[photoId] ?? photo;

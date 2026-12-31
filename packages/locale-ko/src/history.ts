@@ -394,4 +394,7 @@ export const history: Messages = {
   'Update from library': '라이브러리 따라가기',
   'Keep in the library': '라이브러리에 두기',
   'Take off mockup': '목업 떼어 내기',
+  'Remove the sky': '하늘 빼기',
+  'Fit to the background': '배경에 맞추기',
+  'Not fitted': '배경에 맞추기 끄기',
 };

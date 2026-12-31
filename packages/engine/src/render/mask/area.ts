@@ -1071,6 +1071,59 @@ export function keysOfKept(
     : null;
 }
 
+/** The models that find a thing in a picture with nothing said of where: asked again, they answer at once. */
+const ASKED: Partial<
+  Record<
+    AreaShapeJob['kind'],
+    (
+      picture: ImageBitmap,
+      status: RenderContext['status'],
+      asker?: Asker,
+    ) => Promise<unknown>
+  >
+> = {
+  sky: cachedSkyMask,
+  depth: cachedDepth,
+  people: cachedPeople,
+};
+
+const looksElsewhere = (sampled: SampledJob) =>
+  !!(sampled.own || sampled.clip || sampled.under || sampled.jobs);
+
+/**
+ * What a live area of nothing but what models find in the picture under it,
+ * its edge found again there, is kept by: every layer cut by one mask
+ * draws it, and once is enough. Null for any other.
+ */
+export function keysOfFound(
+  { parts, modify = [], feather, invert }: AreaDraw,
+  picture: ImageBitmap,
+): string[] | null {
+  const isFound =
+    parts.every(
+      ({ shape }) =>
+        shape.kind in ASKED && !looksElsewhere(shape as SampledJob),
+    ) &&
+    modify.every((change) => change.kind === 'edge' && !looksElsewhere(change));
+  return isFound
+    ? strokeKeys(
+        `found mask ${picture.width}x${picture.height} ${pictureKey(picture)}`,
+        [{ parts, modify, feather, invert }],
+      )
+    : null;
+}
+
+/** Asks what found an area again, for whoever draws it from what is kept: its answers are theirs to keep too. */
+export async function askedAgain(
+  { parts }: AreaDraw,
+  picture: ImageBitmap,
+  { status, asker }: Pick<AreaSources, 'status' | 'asker'>,
+) {
+  for (const { shape } of parts) {
+    await ASKED[shape.kind]?.(picture, status, asker);
+  }
+}
+
 /** An area that was drawn for a mask and is kept (`keysOfKept`), on a canvas of its own. */
 function keptCanvas(
   area: AreaDraw,

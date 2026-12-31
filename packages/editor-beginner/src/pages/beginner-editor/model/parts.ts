@@ -24,6 +24,7 @@ import { reshapePart } from '../../../features/reshape-tools';
 import { blemishPart, redEyePart } from '../../../features/retouch-tools';
 import { shapePart } from '../../../features/shape-part';
 import { sharpenPart } from '../../../features/sharpen-part';
+import { skyPart } from '../../../features/sky';
 import { symbolsPart } from '../../../features/symbol-sprayer';
 import { textPart } from '../../../features/text-part';
 import {
@@ -53,6 +54,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   symbolsPart,
   repeatPart,
   paintPart,
+  skyPart,
   boardPart,
   borderPart,
   levelsPart,

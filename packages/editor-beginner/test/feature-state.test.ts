@@ -15,7 +15,7 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(194);
+    expect(named).toHaveLength(195);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
@@ -77,6 +77,7 @@ describe('which features the editor offers', () => {
       'sync-settings',
       'auto-sync',
       'develop-presets',
+      'sky-replacement',
       'actions',
       'export-photos',
       'export-all',
@@ -198,6 +199,8 @@ describe('which features the editor offers', () => {
 
   test('those that use an area have their buttons, and are in no list too', () => {
     expect(Object.keys(FEATURE_STATE).filter(hasButton)).toEqual([
+      // Beside the values of what is selected.
+      'fit-background',
       'fill-area',
       'stroke-area',
       'retouch-area',

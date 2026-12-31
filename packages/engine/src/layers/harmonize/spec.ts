@@ -15,8 +15,9 @@ const slider = (label: string, hint: string) =>
  * Photoshop's Harmonization (a Neural Filter), no model: on a layer over a
  * new background, what the layer holds takes the background's colors and
  * light (Match Color's transfer, the background counted where the layer
- * doesn't cover it), as far as `strength`, then brightness, saturation and
- * three color balance sliders.
+ * doesn't cover it), or as if it were lit by the light that is there, as
+ * far as `strength`, then brightness, saturation and three color balance
+ * sliders.
  */
 export const harmonize = defineLayer({
   kind: 'harmonize',
@@ -34,6 +35,15 @@ export const harmonize = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
+    }),
+    how: prop.select({
+      label: 'Way',
+      hint: 'Its colors gives it the average and spread of the background’s. Its light lights it as the place does: what is dark or red stays dark or red.',
+      default: 'colors',
+      options: [
+        { value: 'colors', label: 'Its colors' },
+        { value: 'light', label: 'Its light' },
+      ],
     }),
     brightness: slider('Brightness', 'Darker or lighter.'),
     saturation: slider(

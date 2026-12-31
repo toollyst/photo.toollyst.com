@@ -72,6 +72,7 @@ import { aloneJobs } from './jobs';
 import { foundMaskFor, maskAssets, maskOnLayer } from './mask/mask-found';
 import { hostedMasks } from './mask/mask-host';
 import type { HeldOwn } from './photo/own';
+import type { SkyPixels } from './photo/sky-replacement';
 import {
   type Bake,
   type Baked,
@@ -100,6 +101,9 @@ export type PixelsAround = {
   of: Size;
 };
 
+/** A picture for its sky: its size, and how much of each line across it is sky, 0–1, from its top, the lines all as tall (`SKY_LINES`). */
+export type SkyPicture = { size: Size; lines: readonly number[] };
+
 export type PhotoPorts = {
   /** The picture the layers draw on, in pixels. */
   frame: Size;
@@ -123,6 +127,12 @@ export type PhotoPorts = {
   areaShare(job: AreaJob): Promise<number>;
   /** The box (0–1 of the picture) round all an area (`areaJob`) covers; null when it covers nothing. */
   areaBounds(job: AreaJob): Promise<Rect | null>;
+  /**
+   * The picture a new sky is of (an open photo as it shows, or pixels), its
+   * size, and what share of it is sky within its top `height` (0–1), as the
+   * sky model finds it. `close` once it is no longer asked.
+   */
+  skyPicture(of: string | SkyPixels): Promise<SkyPicture>;
   /**
    * The faces on the picture the layers draw on (under every layer), found by
    * the face model on the device: each face's kept points (`facePoints`, 0–1).
@@ -277,6 +287,8 @@ export type FlowProblem =
   | { problem: 'no-state'; why: NoState | 'unkept' }
   /** There is no photo under the layers, whose color it would set. */
   | { problem: 'blank' }
+  /** The photo has no sky to put another in place of. */
+  | { problem: 'no-sky' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

@@ -4,6 +4,7 @@ import type { PhotoDocument, Step } from '../document';
 import type { Edit } from '../edit';
 import { runsModel } from '../jobs';
 import { type OwnValue, resetOwnValues, startOver } from '../photo/own-values';
+import { changeSky, type SkyValues } from '../photo/sky-in';
 import { groupChain, ownStepOf } from '../read';
 import { resetStepValues } from '../reset';
 
@@ -20,7 +21,9 @@ export type Reset =
   /** Values of the photo's own layers; `over`: their layers go with them (`startOver`). */
   | { values: readonly OwnValue[]; over?: boolean }
   /** Settings of one layer (`resetStepValues`). */
-  | { stepId: string; what: Parameters<typeof resetStepValues>[2] };
+  | { stepId: string; what: Parameters<typeof resetStepValues>[2] }
+  /** Values of a sky that was put in, by its group: where each starts. */
+  | { sky: string; values: Partial<SkyValues> };
 
 /** The edit a reset button makes; null when all of it is where it starts. */
 export function resetEdit(
@@ -31,6 +34,7 @@ export function resetEdit(
   if ('stepId' in reset) {
     return resetStepValues(photo, reset.stepId, reset.what, frame);
   }
+  if ('sky' in reset) return changeSky(photo, reset.sky, reset.values);
   return (reset.over ? startOver : resetOwnValues)(photo, reset.values);
 }
 

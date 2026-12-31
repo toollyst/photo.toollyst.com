@@ -17,6 +17,29 @@ export const match = defineLayer({
       max: 1,
       selfFirst: false,
     }),
+    layer: prop.text({
+      label: 'Reference layer',
+      hint: 'A layer of this photo (its id) whose colors it takes instead, where it shows: the new sky.',
+      default: '',
+      maxLength: 64,
+      visible: () => false,
+    }),
+    within: prop.text({
+      label: 'Measured layer',
+      hint: 'A layer of this photo (its id): only the colors where it shows count for this photo, as the old sky under the sky’s mask.',
+      default: '',
+      maxLength: 64,
+      visible: () => false,
+    }),
+    how: prop.select({
+      label: 'Way',
+      hint: 'Its colors gives the photo the reference’s average and spread of them. Its light lights the photo by how much lighter, and of what color, the reference is than what is measured: a scene as it would be under another sky.',
+      default: 'colors',
+      options: [
+        { value: 'colors', label: 'Its colors' },
+        { value: 'light', label: 'Its light' },
+      ],
+    }),
     referenceArea: prop.rect({
       elsewhere: true,
       label: 'Reference area',

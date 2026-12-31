@@ -2,7 +2,8 @@ import type { Step } from '../document';
 
 /*
  * Copies of steps made together: a mask that names one of them (what it is
- * clipped by, a layer's shape, a layer it looks at) names its copy, as the
+ * clipped by, a layer's shape, a layer it looks at) or a color matched to one
+ * names its copy, as the
  * original named the original.
  */
 
@@ -23,8 +24,8 @@ export function mapped<T>(value: T, ids: ReadonlyMap<string, string>): T {
   return value;
 }
 
-/** What of a step's values a mask names layers in. */
-const NAMING = ['maskLayer', 'maskSelection', 'keep'];
+/** What of a step's values a mask names layers in, or what it is matched to and measured within. */
+const NAMING = ['maskLayer', 'maskSelection', 'keep', 'layer', 'within'];
 
 /** A copied step whose mask names the copies `ids` gives, by the ids they were copied from. */
 export function relinked(step: Step, ids: ReadonlyMap<string, string>): Step {

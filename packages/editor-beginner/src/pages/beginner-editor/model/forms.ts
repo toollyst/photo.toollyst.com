@@ -28,6 +28,7 @@ import {
 } from '../../../features/path-forms';
 import { arrangeScreen, eachScreen } from '../../../features/place-part';
 import { recolorScreen } from '../../../features/recolor-screen';
+import { skyScreen } from '../../../features/sky';
 import { swatchesScreen } from '../../../features/swatches-screen';
 import { traceForm, tracePictureForm } from '../../../features/vector-trace';
 import {
@@ -65,6 +66,7 @@ export const EDITOR_FORMS = [
   gridScreen,
   documentScreen,
   recordScreen,
+  skyScreen,
 ];
 
 // These, unless the distribution registered its own first.

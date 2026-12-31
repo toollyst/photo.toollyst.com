@@ -1,6 +1,7 @@
 import {
   type GrainMove,
   grainMoves,
+  NOISY,
   noiseOfSizes,
 } from '../../filters/composite';
 import { WGSL_TRIG } from '../../render/gpu/math/trig';
@@ -14,7 +15,7 @@ import type { matchGrain } from './spec';
  * Worker only. Match Grain on the GPU (`render.ts`, `filters/composite.ts`):
  * each picture's noise read as `noiseLevel` reads it (Immerkær's mask at
  * every other pixel each way, where the 3 × 3 round it is opaque), its
- * sizes worked out in a pass and their lower quarter found on the CPU,
+ * sizes worked out in a pass and the evenest of them found on the CPU,
  * unrounded; then the same grain (the same hash for a seed and a place)
  * added, or the 3 × 3 mean mixed in, in floats.
  */
@@ -22,7 +23,8 @@ import type { matchGrain } from './spec';
 /**
  * Immerkær's mask's size in levels for each channel at every other pixel
  * each way (x = 2i + 1, y = 2j + 1, inside the edge), in red, green and
- * blue; alpha 1 where the 3 × 3 round it is opaque (as a byte rounds it).
+ * blue; less than 0 where the 3 × 3 round it isn't opaque (as a byte rounds
+ * it) or it is cut off at white or black.
  */
 const SIZES: PixelPass = {
   name: 'grain sizes',
@@ -43,8 +45,10 @@ fn pixel(color: vec4f) -> vec4f {
     level_at(at + vec2i(-1, 1)) + level_at(at + vec2i(1, 1));
   let sides = level_at(at + vec2i(0, -1)) + level_at(at + vec2i(-1, 0)) +
     level_at(at + vec2i(1, 0)) + level_at(at + vec2i(0, 1));
-  let size = abs(corners - 2.0 * sides + 4.0 * level_at(at));
-  return vec4f(size.rgb, solid);
+  let own = level_at(at).rgb;
+  let size = abs(corners.rgb - 2.0 * sides.rgb + 4.0 * own);
+  let uncut = (own >= vec3f(1.5)) & (own <= vec3f(253.5)) & vec3<bool>(solid == 1.0);
+  return vec4f(select(vec3f(-1.0), size, uncut), 1.0);
 }
 `,
 };
@@ -63,16 +67,12 @@ async function noiseOf(device: GPUDevice, picture: Picture) {
   );
   const data = await floatsOf(device, sizes);
   closePicture(device, sizes);
-  let count = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i] === 1) count++;
-  return [0, 1, 2].map((c) => {
-    const read = new Float64Array(count);
-    let k = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] === 1) read[k++] = data[i + c];
-    }
-    return noiseOfSizes(read);
-  });
+  return [0, 1, 2].map((c) =>
+    noiseOfSizes(
+      Float32Array.from({ length: across * down }, (_, i) => data[i * 4 + c]),
+      across,
+    ),
+  );
 }
 
 /**
@@ -93,6 +93,9 @@ const GRAIN: PixelPass = {
     'salt0',
     'salt1',
     'salt2',
+    'noise0',
+    'noise1',
+    'noise2',
   ],
   code: /* wgsl */ `
 ${WGSL_TRIG}
@@ -130,26 +133,33 @@ fn mean_at(c: u32) -> f32 {
   }
   return sum / weight;
 }
-fn moved(v: f32, c: u32, mode: f32, k: f32, salt: f32) -> f32 {
+fn moved(v: f32, c: u32, mode: f32, k: f32, salt: f32, noise: f32) -> f32 {
   if (mode == 1.0) { return v + k * normal_at(here.x, here.y, salt); }
-  if (mode == 2.0) { return v + (mean_at(c) - v) * k; }
+  if (mode == 2.0) {
+    let off = mean_at(c) - v;
+    return v + off * k * (1.0 - smoothstep(${NOISY[0]}, ${NOISY[1]}.0, abs(off) / noise));
+  }
   return v;
 }
 fn pixel(color: vec4f) -> vec4f {
   if (color.a == 0.0) { return color; }
   return vec4f(
-    moved(color.r, 0u, values.mode0, values.k0, values.salt0),
-    moved(color.g, 1u, values.mode1, values.k1, values.salt1),
-    moved(color.b, 2u, values.mode2, values.k2, values.salt2),
+    moved(color.r, 0u, values.mode0, values.k0, values.salt0, values.noise0),
+    moved(color.g, 1u, values.mode1, values.k1, values.salt1, values.noise1),
+    moved(color.b, 2u, values.mode2, values.k2, values.salt2, values.noise2),
     color.a,
   );
 }
 `,
 };
 
-/** A move as `GRAIN`'s mode and amount (σ from levels to 0–1). */
+/** A move as `GRAIN`'s mode, amount and noise (σs from levels to 0–1). */
 const modeOf = (move: GrainMove) =>
-  !move ? [0, 0] : 'add' in move ? [1, move.add / 255] : [2, move.soften];
+  !move
+    ? [0, 0, 1]
+    : 'add' in move
+      ? [1, move.add / 255, 1]
+      : [2, move.soften, move.noise / 255];
 
 /** Off a layer there is no background to match: the input as it is. */
 export const gpuMatchGrain: GpuRenderer<typeof matchGrain.props> = async (
@@ -167,9 +177,10 @@ export const gpuMatchGrain: GpuRenderer<typeof matchGrain.props> = async (
   if (!moves.some(Boolean)) return input;
   const values: Record<string, number> = {};
   moves.forEach((move, c) => {
-    const [mode, k] = modeOf(move);
+    const [mode, k, noise] = modeOf(move);
     values[`mode${c}`] = mode;
     values[`k${c}`] = k;
+    values[`noise${c}`] = noise;
     // `gaussian`'s salt for its first number, made whole as `mixed` makes it.
     values[`salt${c}`] = ((props.seed * 31 + c) * 2) >>> 0;
   });

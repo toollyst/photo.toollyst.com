@@ -12,3 +12,21 @@ export function referenceOf<Picture>(
   if (!picture) throw new Error('The reference photo can’t be found.');
   return picture;
 }
+
+/** The layer of this photo a Match color step names, drawn alone; gone, it is the step's error. Null for none. */
+export async function referenceLayer<Picture>(
+  id: string,
+  layer: ((id: string) => Promise<Picture | null>) | undefined,
+): Promise<Picture | null> {
+  if (!id) return null;
+  const drawn = (await layer?.(id)) ?? null;
+  if (!drawn) throw new Error('The layer this is matched to is gone.');
+  return drawn;
+}
+
+/** How much each pixel is covered, 0–1, of RGBA levels. */
+export const coverageOf = (data: ArrayLike<number>): Float32Array =>
+  Float32Array.from(
+    { length: data.length / 4 },
+    (_, i) => data[i * 4 + 3] / 255,
+  );

@@ -1486,6 +1486,11 @@ export function createMemoryWindow(
           window.kept += 1;
           return `kept-${window.kept}`;
         },
+        // Its upper half, whichever photo.
+        skyPicture: async () => ({
+          size: { width: 1600, height: 1200 },
+          lines: Array.from({ length: 100 }, (_, i) => (i < 50 ? 1 : 0)),
+        }),
         faces: async () => window.faces.get(photoId) ?? [],
         bodies: async () => window.bodies.get(photoId) ?? [],
         people: async () => window.people.get(photoId) ?? [],

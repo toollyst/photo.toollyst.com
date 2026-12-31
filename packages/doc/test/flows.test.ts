@@ -38,6 +38,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
     asked,
     frame: FRAME,
     lineSet: async () => null,
+    skyPicture: async () => ({
+      size: { width: 10, height: 10 },
+      lines: [1],
+    }),
     blemishes: async () => [],
     openEyes: async ({ own }) => ({ pixels: own, edge: 0 }),
     combine: async (op, outlines) => {

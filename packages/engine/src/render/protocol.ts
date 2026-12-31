@@ -228,6 +228,8 @@ export type AreaExtent = {
   bounds: PixelBox | null;
   /** How much of the frame it covers where a fill would draw (alpha over `FILLED`), 0–1. */
   share: number;
+  /** Where they were asked for: how much of each of so many lines across it, from its top, it covers, however softly, 0–1. */
+  lines?: number[];
 };
 
 /** A mask in memory, no file of it: a byte a pixel, 0 none of it, 255 all of it. */
@@ -653,7 +655,13 @@ export type WorkerRequest =
       keep?: boolean;
     }
   /** Only measures it, no file made (`AreaExtent`); null when the area is empty. */
-  | { type: 'area-measure'; id: number; photoId: string; area: AreaJob }
+  | {
+      type: 'area-measure';
+      id: number;
+      photoId: string;
+      area: AreaJob;
+      lines?: number;
+    }
   /**
    * The same as bytes, no file made (`MaskBytes`, handed over): what the
    * line round it is drawn from. `of`: by whom it is asked again and again

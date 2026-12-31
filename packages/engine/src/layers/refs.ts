@@ -154,6 +154,7 @@ export function layerReads(layer: LayerData): string[] {
             ? [patternArtId(props)]
             : []),
           ...(layer.kind === 'live-paint' ? faceArtIds(props) : []),
+          ...(layer.kind === 'match' ? [props.layer, props.within] : []),
           ...(getLayerSpec(layer.kind)?.props.threeDArt
             ? threeDArtIds(props)
             : []),
