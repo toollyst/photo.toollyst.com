@@ -9,6 +9,7 @@ import {
   stubCutoutModel,
   stubUpscaleModel,
   test,
+  ui,
   wrappedLabels,
 } from '../fixtures';
 import { openAdd, toolIds } from '../screens/add-sheet';
@@ -107,14 +108,17 @@ test('Colorize and the product photo frame go on from the sheet', async ({
   page,
 }) => {
   await stubColorizeModel(page);
+  // Kept before the page is there: it is never asked of the network.
+  await stubCutoutModel(page);
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   let sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: 'Adjustments' }).click();
   await sheet.getByRole('button', { name: 'Colorize', exact: true }).click();
   await expect.poll(() => toolIds(page)).toEqual(['layer:colorize']);
+  // Its values come up once they are made.
+  await expect(ui(page).column).toBeVisible();
   await closeValues(page);
-  await stubCutoutModel(page);
   sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: 'Images' }).click();
   await sheet.getByRole('button', { name: 'Product photo frame' }).click();

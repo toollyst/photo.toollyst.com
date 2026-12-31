@@ -294,7 +294,9 @@ describe('pieces for a video that is kept', () => {
   const timesOf = (photo: PhotoDocument, size = video) =>
     finePieces(photo, SIZE, size)?.map(({ times }) => times);
   /** The percentage a piece's picture is enlarged by before its layers are drawn. */
-  const enlargedBy = (jobs: { layers: { kind: string; props: object }[] }[]) =>
+  const enlargedBy = (
+    jobs: readonly { layers: readonly { kind: string; props: object }[] }[],
+  ) =>
     jobs
       .flatMap(({ layers }) => layers)
       .filter(({ kind }) => kind === 'resize')

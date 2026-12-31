@@ -30,7 +30,7 @@ for (const [path, theme, tab, kinds, name] of [
   test(`every heading fits a phone, for a finger: ${path}, ${theme}`, async ({
     page,
   }) => {
-    const { stage } = ui(page);
+    const { column, stage } = ui(page);
     await page.emulateMedia({ colorScheme: theme });
     await page.goto(path);
     await openWithPicker(page, [scene()]);
@@ -69,6 +69,9 @@ for (const [path, theme, tab, kinds, name] of [
     await expect(sheet).toBeHidden();
     const point = pointsOn(page);
     await expect(point).toHaveCount(1);
+    // The photo is where it stays once the values are up.
+    await expect(column).toBeVisible();
+    await settle(page);
     const box = await point.boundingBox();
     const photo = await stage.boundingBox();
     if (!box || !photo) throw new Error('not laid out');

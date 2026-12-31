@@ -65,13 +65,14 @@ test('Colorize and the product photo frame go on from the sheet', async ({
   page,
 }) => {
   await stubColorizeModel(page);
+  // Kept before the page is there: it is never asked of the network.
+  await stubCutoutModel(page);
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 640, 400)]);
   let sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: 'Adjustments' }).click();
   await sheet.getByRole('button', { name: 'Colorize', exact: true }).click();
   await expect.poll(() => toolIds(page)).toEqual(['layer:colorize']);
-  await stubCutoutModel(page);
   sheet = await openAdd(page);
   await sheet.getByRole('tab', { name: 'Images' }).click();
   await sheet.getByRole('button', { name: 'Product photo frame' }).click();

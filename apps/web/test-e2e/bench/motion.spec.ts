@@ -1,4 +1,14 @@
-import { goTo, openMotion, panel, poseBox, withPost } from '../canvas/motion';
+import type { Locator } from '@playwright/test';
+
+import {
+  clips,
+  goTo,
+  marks,
+  openMotion,
+  panel,
+  poseBox,
+  withPost,
+} from '../canvas/motion';
 import { call, exported } from '../engine/agent';
 import { expect, test } from '../fixtures';
 
@@ -106,41 +116,53 @@ test('a post of eight layers, ten seconds', async ({ page }) => {
   await goTo(page, 3);
   await call(page, 'select', { photoId: null, id: ids[2], same: null });
   await page.waitForTimeout(500);
-  const box = await poseBox(page).boundingBox();
-  if (!box) throw new Error('no box');
-  await page.evaluate(() => {
-    const took: number[] = [];
-    Object.assign(window, { took });
-    new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) took.push(e.duration);
-    }).observe({ type: 'longtask' });
-    let last = performance.now();
-    const frames: number[] = [];
-    Object.assign(window, { frames });
-    const tick = (now: number) => {
-      frames.push(now - last);
-      last = now;
+  const watched = async (what: string, target: Locator) => {
+    const box = await target.boundingBox();
+    if (!box) throw new Error(`no ${what}`);
+    await page.evaluate(() => {
+      const took: number[] = [];
+      const frames: number[] = [];
+      Object.assign(window, { took, frames, isOver: false });
+      new PerformanceObserver((list) => {
+        for (const { duration } of list.getEntries()) took.push(duration);
+      }).observe({ type: 'longtask' });
+      let last = performance.now();
+      const tick = (now: number) => {
+        frames.push(now - last);
+        last = now;
+        if (!(window as unknown as { isOver: boolean }).isOver) {
+          requestAnimationFrame(tick);
+        }
+      };
       requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  for (let i = 0; i < 60; i++) {
-    await page.mouse.move(
-      box.x + box.width / 2 + i,
-      box.y + box.height / 2 + i / 2,
+    });
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let i = 0; i < 60; i++) {
+      await page.mouse.move(from.x + i, from.y + i / 2);
+      await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+    const { took, frames } = await page.evaluate(() => {
+      const w = window as unknown as {
+        took: number[];
+        frames: number[];
+        isOver: boolean;
+      };
+      w.isOver = true;
+      return { took: w.took, frames: w.frames.sort((a, b) => a - b) };
+    });
+    const at = (share: number) =>
+      frames[Math.floor((frames.length - 1) * share)].toFixed(1);
+    console.log(
+      `${what} dragged: long tasks ${took.join() || 'none'}; frames middle ${at(0.5)}, 95% ${at(0.95)}, longest ${at(1)}`,
     );
-    await page.waitForTimeout(16);
-  }
-  await page.mouse.up();
-  const { took, frames } = await page.evaluate(() => {
-    const w = window as unknown as { took: number[]; frames: number[] };
-    return { took: w.took, frames: w.frames.sort((a, b) => a - b) };
-  });
-  console.log(
-    `dragged: long tasks ${took.join()}; frames middle ${frames[frames.length >> 1].toFixed(1)}, 95% ${frames[Math.floor(frames.length * 0.95)].toFixed(1)}, longest ${frames.at(-1)?.toFixed(1)}`,
-  );
+  };
+  await watched('the layer', poseBox(page));
+  const top = clips(page).nth(1);
+  await watched('its keyframe', marks(page).nth(1));
+  await watched('its clip', top);
   const at = Date.now();
   const file = await exported(page, { format: 'mp4' });
   console.log(
