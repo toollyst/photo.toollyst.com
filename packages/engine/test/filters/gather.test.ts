@@ -19,8 +19,17 @@ const slider = (rotate: number, vertical: number, horizontal = 0) => ({
   kh: (horizontal / 100) * KEYSTONE,
 });
 
-const photo = (scene: Scene, by: Straightening) =>
-  sceneAt(scene, by, { width: WIDTH, height: HEIGHT });
+/** A scene as it is taken so, drawn once: several tests look at the same. */
+const drawn = new Map<Scene, Map<string, ReturnType<typeof sceneAt>>>();
+const photo = (scene: Scene, by: Straightening) => {
+  const takes = drawn.get(scene) ?? new Map();
+  drawn.set(scene, takes);
+  const key = `${by.turn} ${by.kv} ${by.kh}`;
+  const made =
+    takes.get(key) ?? sceneAt(scene, by, { width: WIDTH, height: HEIGHT });
+  takes.set(key, made);
+  return made;
+};
 
 /** The most a line of the picture leans still, uprights or levels, in degrees. */
 function left(made: Straightening, by: Straightening, level = false): number {
