@@ -112,6 +112,21 @@ async function pullRuler(page: Page, degrees: number, { up = true } = {}) {
   if (up) await page.mouse.up();
 }
 
+/** Drags round the frame's middle, from right of the frame, clockwise. */
+async function turnBeside(page: Page, degrees: number, { up = true } = {}) {
+  const frame = await page.locator('[data-crop-frame]').boundingBox();
+  if (!frame) throw new Error('no frame');
+  const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
+  const far = frame.width / 2 + 24;
+  await page.mouse.move(x + far, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) {
+    const at = ((degrees * i) / 6) * (Math.PI / 180);
+    await page.mouse.move(x + far * Math.cos(at), y + far * Math.sin(at));
+  }
+  if (up) await page.mouse.up();
+}
+
 const apart = (a: number[], b: readonly number[]) =>
   Math.max(...a.map((value, i) => Math.abs(value - b[i])));
 
@@ -428,6 +443,35 @@ const sea = (degrees: number) =>
   });
 const angleOf = async (page: Page) =>
   Number((await valuesOf(page, 'layer:transform'))?.angle ?? 0);
+
+test('dragged beside its frame the photo turns with the hand, one undo; Escape leaves it as it was', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, sea(3));
+  await take(page);
+  // Against the way the horizon leans: level again.
+  await turnBeside(page, -3);
+  await expect.poll(() => angleOf(page)).not.toBe(0);
+  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.3);
+  await turnBeside(page, 5);
+  await expect
+    .poll(async () => Math.abs((await angleOf(page)) - 2))
+    .toBeLessThan(0.4);
+  await undoOnce(page);
+  await expect
+    .poll(async () => Math.abs((await angleOf(page)) + 3))
+    .toBeLessThan(0.3);
+  await turnBeside(page, 20, { up: false });
+  await expect(page.locator('[data-guide="grid"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(Math.abs((await angleOf(page)) + 3)).toBeLessThan(0.3);
+  await expect(page.locator('[data-crop-stage]')).toBeVisible();
+  // As far as it turns, however far the hand goes round.
+  await turnBeside(page, 170);
+  await expect.poll(() => angleOf(page)).toBe(45);
+});
 
 test('it is leveled by its own horizon, by a line drawn, or by the ruler, one undo each', async ({
   page,

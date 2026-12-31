@@ -1,5 +1,6 @@
 'use client';
 
+import { turnOf } from '@photo/doc';
 import {
   BRUSH_KEYS,
   cn,
@@ -16,9 +17,10 @@ import {
 import type { Rect, Size } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
+import { TURN_CURSOR } from '../../../shared/lib/stage/cross-cursor';
 import { handleRoom, type Spot } from '../../../shared/lib/stage/handle-room';
 import { useBox } from '../../../shared/lib/use/use-box';
-import { useFraming } from '../../../shared/model/framing';
+import { holdAngle, useFraming } from '../../../shared/model/framing';
 import { useSeen } from '../../../shared/model/stage/seen';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { LineStage } from '../../../shared/ui/stage/line-stage';
@@ -35,6 +37,7 @@ import {
 import { guidePath, wayOf } from '../lib/guides';
 import {
   levelAlong,
+  putAngle,
   putFrame,
   turnShape,
   useCropHand,
@@ -74,8 +77,8 @@ const pathOf = (frame: Rect, { width, height }: Size) =>
 /**
  * The crop's frame on the photo: dragged whole or by its sides and corners,
  * or one of them picked by a press and put where the next one is, or moved
- * by the arrows. A line drawn on it instead levels the photo. A finger has
- * what it hides shown large.
+ * by the arrows. Dragged beside it, the photo turns, and a line drawn on it
+ * levels the photo. A finger has what it hides shown large.
  */
 export function CropStage({ photoId, image }: ToolStageProps) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
@@ -132,6 +135,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
   const box = useBox(root);
   const finger = useFinger();
   const { shown: put, ratio, size } = useCropped(photo);
+  const { angle } = turnOf(photo);
   /** Where a drag has it; nothing is put there until it ends. */
   const [dragged, setDragged] = useState<Rect | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -224,6 +228,41 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
     setPicked(null);
   };
 
+  /** Beside the frame: a drag turns the photo about the frame's middle, a press puts there what is picked. */
+  const onBeside = (event: React.PointerEvent) => {
+    const bounds = root.current?.getBoundingClientRect();
+    if (event.button !== 0 || !bounds) return;
+    const press = placeAt(event);
+    const middle = {
+      x: bounds.left + (frame.x + frame.width / 2) * bounds.width,
+      y: bounds.top + (frame.y + frame.height / 2) * bounds.height,
+    };
+    const wayTo = (at: { clientX: number; clientY: number }) =>
+      (Math.atan2(at.clientY - middle.y, at.clientX - middle.x) * 180) /
+      Math.PI;
+    let last = wayTo(event);
+    /** How far round the pointer has gone, past half a turn too. */
+    let gone = 0;
+    let to = angle;
+    follow(event, {
+      of: [],
+      slop: SLOP,
+      move: (e) => {
+        const now = wayTo(e);
+        gone += ((now - last + 540) % 360) - 180;
+        last = now;
+        to = Math.min(45, Math.max(-45, Math.round((angle + gone) * 10) / 10));
+        holdAngle(to);
+      },
+      end: (finished, went) => {
+        holdAngle(null);
+        if (!finished) return;
+        if (went) putAngle(photoId, to);
+        else onPlace(press);
+      },
+    });
+  };
+
   const onArrow = (at: Picked['at']) => (event: React.KeyboardEvent) => {
     const way = ARROWS[event.key];
     if (!way || !box) return;
@@ -278,11 +317,11 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
     >
       <div
         aria-hidden="true"
-        // Past the photo's edge too: a side goes as far as the photo does.
-        className="absolute -inset-10"
-        onPointerDown={(event) => {
-          if (event.button === 0) onPlace(placeAt(event));
-        }}
+        data-crop-beside=""
+        // Past the photo's edge too, as far as there is room to turn it by.
+        className="absolute -inset-[100vmax] touch-none"
+        style={{ cursor: TURN_CURSOR }}
+        onPointerDown={onBeside}
       />
       <OnPicture frame={image}>
         <path

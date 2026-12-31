@@ -191,3 +191,39 @@ test('a small crop of a photo with layers opens whole again under a finger', asy
   await drag(page, 0, [0.02, 0.02]);
   await expect.poll(async () => (await cropOf(page)).area.x).toBeLessThan(0.06);
 });
+
+test('dragged beside the frame by a finger the photo turns', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, photo('photo.png', 900, 600));
+  await take(page);
+  // Room beside the frame to press.
+  await drag(page, 4, [0.6, 0.6]);
+  const frame = await page.locator('[data-crop-frame]').boundingBox();
+  if (!frame) throw new Error('no frame');
+  const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
+  const far = frame.width / 2 + 50;
+  const at = (degrees: number) => ({
+    x: x + far * Math.cos((degrees * Math.PI) / 180),
+    y: y + far * Math.sin((degrees * Math.PI) / 180),
+  });
+  const device = await page.context().newCDPSession(page);
+  const touch = (type: string, touchPoints: { x: number; y: number }[]) =>
+    device.send('Input.dispatchTouchEvent', {
+      type: type as 'touchStart',
+      touchPoints,
+    });
+  await touch('touchStart', [at(0)]);
+  for (const degrees of [3, 6, 9, 12]) await touch('touchMove', [at(degrees)]);
+  await touch('touchEnd', []);
+  await expect
+    .poll(async () => {
+      const { canvas = [] } = (await photoOf(page, null, 'layers')) as {
+        canvas?: { toolId: string; values: { angle?: number } }[];
+      };
+      const turned = canvas.find(({ toolId }) => toolId === 'layer:transform');
+      return Math.abs(Number(turned?.values.angle ?? 0) - 12);
+    })
+    .toBeLessThan(1);
+});
