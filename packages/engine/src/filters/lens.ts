@@ -15,6 +15,11 @@ import {
   profileStretch,
 } from '../core/lens-profile';
 import { type Planes, sampleInto } from './planes';
+import {
+  type ProjectionKeeps,
+  projectionBack,
+  projectionPlan,
+} from './projection';
 
 export type Upright = 'off' | 'auto' | 'level' | 'vertical' | 'full' | 'guided';
 
@@ -37,6 +42,10 @@ export type LensSettings = {
   vertical: number;
   /** −100–100: above 0 widens the right. */
   horizontal: number;
+  /** 0–100: how much of what a wide lens stretches near the edges is taken back. */
+  projection?: number;
+  /** What stays as it is meanwhile: `lines` when left out. */
+  projectionKeeps?: ProjectionKeeps;
   /** Degrees, the picture turned clockwise. */
   rotate: number;
   /** −100–100: above 0 wider, below 0 taller. */
@@ -399,6 +408,11 @@ export function lensPlan(
     barrel: (settings.distortion / 100) * BARREL,
     profile: settings.profile ?? null,
     bend: (settings.profileDistortion ?? 100) / 100,
+    wide: projectionPlan(
+      settings.projection ?? 0,
+      settings.projectionKeeps ?? 'lines',
+      half,
+    ),
   };
   let zoom = settings.scale / 100;
   if (settings.constrain) {
@@ -444,30 +458,34 @@ export function lensPlan(
   };
 }
 
+type Laid = Pick<LensPlan, 'stretch' | 'offX' | 'offY' | 'wide' | 'zoom'>;
+type Taken = Pick<
+  LensPlan,
+  'kv' | 'kh' | 'cos' | 'sin' | 'barrel' | 'profile' | 'bend'
+>;
+
 /** From a result's point, in half-diagonal units, to the picture's. */
-export function lensInverse(
-  plan: Pick<
-    LensPlan,
-    | 'kv'
-    | 'kh'
-    | 'cos'
-    | 'sin'
-    | 'stretch'
-    | 'offX'
-    | 'offY'
-    | 'barrel'
-    | 'profile'
-    | 'bend'
-    | 'zoom'
-  >,
+export const lensInverse = (
+  plan: Laid & Taken,
   u: number,
   v: number,
-): [number, number] {
+): [number, number] => taken(plan, ...laid(plan, u, v));
+
+/**
+ * From a result's point to one of the picture turned and stood up: how it
+ * was laid, sized, moved and freed of its edges' stretch undone. But for
+ * round faces, across says nothing of down, nor down of across.
+ */
+const laid = (plan: Laid, u: number, v: number): [number, number] =>
+  projectionBack(
+    plan.wide,
+    (u - plan.offX) / plan.zoom / plan.stretch,
+    ((v - plan.offY) / plan.zoom) * plan.stretch,
+  );
+
+/** From there to the picture as the lens took it. */
+function taken(plan: Taken, x: number, y: number): [number, number] {
   const { cos, sin, profile, bend } = plan;
-  let x = (u - plan.offX) / plan.zoom;
-  let y = (v - plan.offY) / plan.zoom;
-  x /= plan.stretch;
-  y *= plan.stretch;
   const rx = x * cos - y * sin;
   const ry = x * sin + y * cos;
   const w = 1 + plan.kv * ry + plan.kh * rx;
@@ -500,9 +518,17 @@ export function lensCorrect(
   const { shade, lift, start } = plan;
   const out = new Float32Array(planes.data.length);
   const pixel = new Float32Array(4);
+  const across = Float64Array.from(
+    { length: width },
+    (_, x) => laid(plan, (x - cx) / radius, 0)[0],
+  );
   for (let y = 0; y < height; y++) {
+    const v = (y - cy) / radius;
+    const down = laid(plan, 0, v)[1];
     for (let x = 0; x < width; x++) {
-      const [sx, sy] = lensInverse(plan, (x - cx) / radius, (y - cy) / radius);
+      const [sx, sy] = plan.wide.round
+        ? lensInverse(plan, (x - cx) / radius, v)
+        : taken(plan, across[x], down);
       if (!insideLens(half, [sx, sy])) continue;
       const o = (y * width + x) * 4;
       sampleInto(planes, cx + sx * radius, cy + sy * radius, out, o);

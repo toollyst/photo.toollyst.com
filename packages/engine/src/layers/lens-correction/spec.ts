@@ -34,6 +34,7 @@ export const lensCorrection = defineLayer({
     BENDS.some((key) => !!props[key]) ||
     props.scale !== 100 ||
     props.upright !== 'off' ||
+    !!props.projection ||
     (!!props.profile &&
       !!props.profileDistortion &&
       (props.profile as LensProfile).distortion.some((n) => !!n)),
@@ -92,6 +93,24 @@ export const lensCorrection = defineLayer({
       'Horizontal perspective',
       'Above 0 widens the right side; below 0 the left.',
     ),
+    projection: prop.number({
+      label: 'Edge stretch',
+      hint: 'Takes back how a wide lens stretches what is near the edges, faces most of all: 50 is all that 24 mm does, 75 all of 16 mm (35 mm equivalent). The photo stays filled.',
+      default: 0,
+      min: 0,
+      max: 100,
+      slider: true,
+    }),
+    projectionKeeps: prop.select({
+      label: 'Keeps',
+      hint: 'Straight lines keeps walls and floors straight and faces in the corners a little stretched; Round faces makes every face as it is and bends lines near the edges a little.',
+      default: 'lines',
+      options: [
+        { value: 'lines', label: 'Straight lines' },
+        { value: 'faces', label: 'Round faces' },
+      ],
+      visible: (values) => Number(values.projection ?? 0) !== 0,
+    }),
     rotate: prop.number({
       label: 'Rotate',
       hint: 'Turns the photo clockwise.',

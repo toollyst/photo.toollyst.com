@@ -189,7 +189,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // and Fit with padding, Upright measured, corners filled, a collage and
   // a Displace of two photos.
   expect.soft(settings.get('resize') ?? 0).toBeGreaterThanOrEqual(10);
-  expect.soft(settings.get('lens-correction') ?? 0).toBeGreaterThanOrEqual(7);
+  expect.soft(settings.get('lens-correction') ?? 0).toBeGreaterThanOrEqual(9);
   expect.soft(settings.get('transform') ?? 0).toBeGreaterThanOrEqual(6);
   expect.soft(settings.get('collage') ?? 0).toBeGreaterThanOrEqual(4);
   expect.soft(settings.get('displace') ?? 0).toBeGreaterThanOrEqual(4);

@@ -24,6 +24,7 @@ import {
   EXPORT_PRESETS,
   type ExportPreset,
   type ExportSettings,
+  edgesKeep,
   elementFile,
   elementOf,
   exportSizing,
@@ -32,6 +33,7 @@ import {
   type FileFocus,
   type FileMetadata,
   type FontFile,
+  findEdges,
   followLibrary,
   goneTo,
   type History,
@@ -860,6 +862,15 @@ export function createMemoryWindow(
           : standByGathered(document, { upright, full }, by, source, at?.lens);
       return found ? { found } : { problem: 'moved' };
     },
+    edges: async (_context, photoId) =>
+      findEdges(
+        canvases.get(photoId) ?? { width: 1600, height: 1200 },
+        edgesKeep(drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY),
+        {
+          faces: async () => window.faces.get(photoId) ?? [],
+          focal35: async () => 16,
+        },
+      ),
     // One lens the stand-in database has: a wide angle that bulges.
     lensProfile: async (_photoId, lens) =>
       lens && !'test 24mm f/2.8'.includes(lens.toLowerCase())

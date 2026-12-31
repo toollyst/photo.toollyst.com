@@ -24,6 +24,7 @@ import { ownKeys, sentArea, sentStep } from '../mask/mask-sent';
 import { autoSettingsFlow } from '../photo/auto-settings';
 import { depthFocusFlow, isUnfocused } from '../photo/depth-focus';
 import { ADJUST_TOOL, type DevelopOn } from '../photo/develop-values';
+import { type EdgesPorts, findEdges, setEdges } from '../photo/edge-stretch';
 import {
   levelByLens,
   type Stood,
@@ -645,18 +646,19 @@ export type PlayOn = {
 export type FindPorts = Pick<
   PhotoPorts,
   'measure' | 'cameraData' | 'answer' | 'bake'
-> & {
-  /** How far the clearest lines of a document's picture lean; null: there are none. */
-  lean: (
-    document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  ) => Promise<number | null>;
-  /** What gathers in it (`Gathered`). */
-  gathered: (
-    document: Pick<PhotoDocument, 'steps' | 'groups'>,
-  ) => Promise<Gathered>;
-  /** The profile of the lens its file names; null: none is known. */
-  profile: () => Promise<LensProfile | null>;
-};
+> &
+  EdgesPorts & {
+    /** How far the clearest lines of a document's picture lean; null: there are none. */
+    lean: (
+      document: Pick<PhotoDocument, 'steps' | 'groups'>,
+    ) => Promise<number | null>;
+    /** What gathers in it (`Gathered`). */
+    gathered: (
+      document: Pick<PhotoDocument, 'steps' | 'groups'>,
+    ) => Promise<Gathered>;
+    /** The profile of the lens its file names; null: none is known. */
+    profile: () => Promise<LensProfile | null>;
+  };
 
 export type Played = { played: number; skipped: SkippedCommand[] };
 
@@ -735,6 +737,14 @@ class Playing {
         if (!found) return false;
         const edit =
           found.changes && setPerspective(now, found.perspective, others);
+        if (edit) this.settled(edit, size);
+        return true;
+      }
+      case 'edges': {
+        if (!size) return false;
+        const { projection } = await findEdges(size, again.keeps, ports);
+        const edit =
+          projection !== null && setEdges(now, projection, others, again.keeps);
         if (edit) this.settled(edit, size);
         return true;
       }

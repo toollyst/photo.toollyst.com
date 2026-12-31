@@ -34,7 +34,7 @@ export const DOTS = [1, 2, 3, 4, 5].flatMap((i) =>
 );
 
 /** A little-endian TIFF block that says the 35 mm equivalent alone. */
-function lensExif(focal: number): Buffer {
+export function lensExif(focal: number): Buffer {
   const tiff = Buffer.alloc(48);
   tiff.write('II', 0, 'ascii');
   tiff.writeUInt16LE(42, 2);
@@ -55,7 +55,7 @@ function lensExif(focal: number): Buffer {
 }
 
 /** A PNG that says what it was taken with. */
-function withExif(png: Buffer, exif: Buffer): Buffer {
+export function withExif(png: Buffer, exif: Buffer): Buffer {
   const body = Buffer.concat([Buffer.from('eXIf', 'ascii'), exif]);
   const length = Buffer.alloc(4);
   length.writeUInt32BE(exif.length);

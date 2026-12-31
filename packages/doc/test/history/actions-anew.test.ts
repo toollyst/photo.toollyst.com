@@ -25,11 +25,13 @@ import {
   recordCommands,
   removeActionCommand,
   type Step,
+  setEdges,
   setLensProfile,
   setPerspective,
   settleOn,
 } from '../../src';
 import { after, EMPTY, layered } from '../fixtures';
+import { ovalFace } from '../photo/oval-face';
 
 /*
  * An action on a photo unlike the one it was recorded on: what goes along
@@ -94,6 +96,8 @@ const PORTS: FindPorts = {
   lean: never,
   gathered: never,
   profile: never,
+  faces: never,
+  focal35: never,
 };
 
 describe('with a crop', () => {
@@ -333,6 +337,27 @@ describe('what was worked out from the photo', () => {
     expect(
       valuesOf(after(EMPTY, none), 'layer:lens-correction')?.profile,
     ).not.toMatchObject({ name: 'First' });
+  });
+
+  it('the edges a wide lens stretched are fitted to its own faces', async () => {
+    const recorded = recordCommands(
+      record(EMPTY, (photo) => setEdges(photo, 20)),
+      { size: SIZE },
+    );
+    // One at the end of the row, taken wider than the first.
+    const ports = (faces: number[][]): FindPorts => ({
+      ...PORTS,
+      faces: async () => faces,
+      focal35: async () => 14,
+    });
+    const play = (faces: number[][]) =>
+      playFlow(EMPTY, { commands: recorded }, ports(faces), { size: SIZE });
+    const amount = (edit: Awaited<ReturnType<typeof play>>) =>
+      valuesOf(after(EMPTY, edit), 'layer:lens-correction')?.projection;
+    expect(Number(amount(await play([ovalFace(0.92, 0.5)])))).toBeGreaterThan(
+      50,
+    );
+    expect(amount(await play([ovalFace(0.5, 0.5)]))).toBeUndefined();
   });
 
   it('or, asked for so, is as it was on the first', async () => {

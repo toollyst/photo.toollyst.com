@@ -47,6 +47,7 @@ import {
   findOpenEyes,
   findPeopleInPhotos,
   findPerspective,
+  findPhotoEdges,
   following,
   forgetWord,
   frameSettled,
@@ -506,6 +507,8 @@ const documentDeps: DocumentDeps = {
       ...lookFor(context, photoId),
       ...(at ? { draft: at.document, lens: at.lens } : {}),
     }),
+  edges: (context, photoId) =>
+    findPhotoEdges(photoId, lookFor(context, photoId).draft),
   speller: photoSpeller,
   learnedWords,
   learnWord,

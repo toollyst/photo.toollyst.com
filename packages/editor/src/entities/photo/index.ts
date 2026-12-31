@@ -23,7 +23,7 @@ export { photoDocument } from './lib/document';
 export { pixelsOf } from './lib/drawn-pixels';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { elementFrom, elementPicture, NOTHING_TO_KEEP } from './lib/element';
-export { photoFileSays } from './lib/file-says';
+export { photoFileSays, photoFocal35 } from './lib/file-says';
 export {
   type DrawnPage,
   type Finished,

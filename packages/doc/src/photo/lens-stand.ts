@@ -173,9 +173,15 @@ const BARE = {
   offsetY: 0,
   upright: 'off',
   constrain: false,
+  projection: 0,
 };
 /** One that isn't turned, its keystones as they are. */
-const UNTURNED = { rotate: 0, upright: 'off', constrain: false };
+const UNTURNED = {
+  rotate: 0,
+  upright: 'off',
+  constrain: false,
+  projection: 0,
+};
 
 const withValues = (step: Step, values: Record<string, unknown>): Step => ({
   ...step,
@@ -189,7 +195,10 @@ function onlyStands(step: Step): boolean {
   const plain = defaultValues(tool);
   return Object.entries(valuesOf(tool, step)).every(
     ([key, value]) =>
-      key in BARE || key === 'guides' || sameData(value, plain[key]),
+      key in BARE ||
+      key === 'guides' ||
+      key === 'projectionKeeps' ||
+      sameData(value, plain[key]),
   );
 }
 

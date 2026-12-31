@@ -1,3 +1,5 @@
+import type { ProjectionKeeps } from '@photo/engine';
+
 import type { Edit } from '../edit';
 import type { AutoPart } from '../photo/auto-settings';
 import type { LensBy } from '../photo/lens-gathered';
@@ -14,6 +16,7 @@ export type Again =
   | { find: 'auto'; parts: readonly AutoPart[] }
   | { find: 'level' }
   | { find: 'perspective'; by: LensBy }
+  | { find: 'edges'; keeps: ProjectionKeeps }
   | ({ find: 'lens' } & ProfileAmounts)
   | { find: 'bake'; bake: Bake };
 

@@ -37,6 +37,7 @@ const ANEW: Record<AskedAgain['find'], string> = {
   auto: msg('Worked out from each photo'),
   level: msg('Made level in each photo'),
   perspective: msg('Straightened in each photo'),
+  edges: msg('Fitted to the faces in each photo'),
   lens: msg('By the lens of each photo'),
   bake: msg('Made of each photo’s own pixels'),
 };

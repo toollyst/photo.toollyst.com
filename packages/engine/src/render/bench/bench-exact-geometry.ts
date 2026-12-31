@@ -1060,6 +1060,15 @@ export const GEOMETRY_PICTURES: Record<
         purple: 0,
         green: 0,
       },
+      // What a wide lens stretched taken back, each way, turned as well.
+      { projection: 70, rotate: 3, purple: 0, green: 0 },
+      {
+        projection: 70,
+        projectionKeeps: 'faces',
+        rotate: 0,
+        purple: 0,
+        green: 0,
+      },
     ],
     picture: lensCorrection,
   },

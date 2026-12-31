@@ -11,6 +11,7 @@ import {
   type Measured,
   NO_LENS,
 } from './lens';
+import { projectionTo } from './projection';
 
 /*
  * Places and lines through a lens correction: where a press on what it
@@ -50,16 +51,19 @@ function straightened(
   return unbent(own[0], own[1], (r) => 1 - barrel * r * r);
 }
 
-/** Turned and freed of its keystone, then as wide and as large as it is set. */
+/** Turned and freed of its keystone and its edges’ stretch, then as wide and as large as it is set. */
 function landed(
-  plan: Pick<LensPlan, 'stretch' | 'zoom' | 'offX' | 'offY'>,
+  plan: Pick<LensPlan, 'wide' | 'stretch' | 'zoom' | 'offX' | 'offY'>,
   [x, y]: readonly [number, number],
   [turn, kv, kh]: readonly number[],
 ): [number, number] {
   const d = 1 - kv * y - kh * x;
   const [rx, ry] = [x / d, y / d];
-  const u = rx * Math.cos(turn) - ry * Math.sin(turn);
-  const v = rx * Math.sin(turn) + ry * Math.cos(turn);
+  const [u, v] = projectionTo(
+    plan.wide,
+    rx * Math.cos(turn) - ry * Math.sin(turn),
+    rx * Math.sin(turn) + ry * Math.cos(turn),
+  );
   return [
     u * plan.stretch * plan.zoom + plan.offX,
     (v / plan.stretch) * plan.zoom + plan.offY,

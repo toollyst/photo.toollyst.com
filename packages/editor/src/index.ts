@@ -574,8 +574,10 @@ export {
   withPointMoved,
 } from './features/step-form';
 export {
+  edgesWords,
   findLevel,
   findPerspective,
+  findPhotoEdges,
   type LinesProblem,
   type LookFor,
   straightWords,

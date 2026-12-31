@@ -2326,6 +2326,13 @@ export const engine: Messages = {
   Distortion: '왜곡',
   'Above 0 pulls in a bulging (barrel) lens; below 0 pushes out a pinched one.':
     '0보다 크면 볼록한(배럴) 왜곡을 당겨 넣고, 0보다 작으면 오목한 왜곡을 밀어냅니다.',
+  'Edge stretch': '가장자리 펴기',
+  'Takes back how a wide lens stretches what is near the edges, faces most of all: 50 is all that 24 mm does, 75 all of 16 mm (35 mm equivalent). The photo stays filled.':
+    '넓은 렌즈가 가장자리를, 특히 얼굴을 늘린 것을 되돌립니다. 50이면 24 mm, 75면 16 mm(35 mm 환산)가 늘린 만큼입니다. 빈 곳은 생기지 않습니다.',
+  Keeps: '지킬 것',
+  'Straight lines keeps walls and floors straight and faces in the corners a little stretched; Round faces makes every face as it is and bends lines near the edges a little.':
+    '곧은 선은 벽과 바닥을 곧게 두고 모서리의 얼굴은 조금 늘어난 채로 둡니다. 둥근 얼굴은 모든 얼굴을 제 모양으로 하고 가장자리의 선이 조금 휩니다.',
+  'Round faces': '둥근 얼굴',
   'Vertical perspective': '세로 원근',
   'Below 0 widens the top, so buildings that lean back stand up.':
     '0보다 작으면 위가 넓어져 뒤로 기운 건물이 섭니다.',

@@ -1402,6 +1402,13 @@ export {
   warpStep,
 } from './photo/distort';
 export {
+  type EdgesFound,
+  type EdgesSaid,
+  edgesKeep,
+  findEdges,
+  setEdges,
+} from './photo/edge-stretch';
+export {
   type ExposurePorts,
   exposureOf,
   type MatchedExposure,

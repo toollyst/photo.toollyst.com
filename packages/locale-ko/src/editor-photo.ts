@@ -355,6 +355,16 @@ export const editorPhoto: Messages = {
   'Something done after the lens moves the photo, so its lines can’t be placed. Hide the wide angle correction, trim or frame first.':
     '렌즈 뒤에서 사진을 옮기는 것이 있어 선의 자리를 알 수 없습니다. 광각 보정, 여백 잘라 내기, 상품 틀을 먼저 숨기세요.',
   'The photo is straight already.': '이미 곧습니다.',
+  'No face was found, so the photo is as it was. Drag Edge stretch until what is near the edges looks right.':
+    '얼굴을 찾지 못해 그대로 두었습니다. 가장자리가 자연스러워 보일 때까지 가장자리 펴기를 끄세요.',
+  'No face is stretched, so the photo is as it was.':
+    '늘어난 얼굴이 없어 그대로 두었습니다.',
+  'A face in a corner stays a little stretched, as the lines are kept straight. Set Keeps to Round faces for it.':
+    '선을 곧게 지켜서 모서리의 얼굴은 조금 늘어나 있습니다. 지킬 것을 둥근 얼굴로 바꾸면 펴집니다.',
+  'Faces couldn’t be looked for. Drag Edge stretch by hand.':
+    '얼굴을 찾지 못했습니다. 가장자리 펴기를 직접 끄세요.',
+  'The file doesn’t say how wide its lens is, so it was taken for 24 mm. Drag Edge stretch if faces look too thin or too wide.':
+    '파일에 렌즈의 넓이가 없어 24 mm로 보았습니다. 얼굴이 홀쭉하거나 넓어 보이면 가장자리 펴기를 끄세요.',
   'Only its walls were stood up. What lies level is as it was.':
     '벽만 세웠습니다. 가로는 맞추지 않았습니다.',
   'Its walls are stood up only part of the way: more would cut too much away, or the sliders end.':
@@ -631,6 +641,7 @@ export const editorPhoto: Messages = {
   'Worked out from each photo': '사진마다 자동으로',
   'Made level in each photo': '사진마다 수평 맞추기',
   'Straightened in each photo': '사진마다 곧게 세우기',
+  'Fitted to the faces in each photo': '사진마다 얼굴에 맞추기',
   'By the lens of each photo': '사진마다 그 렌즈로',
   'Made of each photo’s own pixels': '사진마다 그 픽셀로',
   'Of the first photo’s pixels: never played':

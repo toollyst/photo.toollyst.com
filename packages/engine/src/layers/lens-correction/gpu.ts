@@ -78,6 +78,9 @@ const PLAN = [
   'hx',
   'hy',
   'zoom',
+  'wide',
+  'round',
+  'fill',
   'offx',
   'offy',
   'stretch',
@@ -148,6 +151,19 @@ fn lens_inverse(u: f32, v: f32) -> vec2f {
   var y = (v - values.offy) / values.zoom;
   x /= values.stretch;
   y *= values.stretch;
+  if (values.wide > 0.0) {
+    x *= values.fill;
+    y *= values.fill;
+    if (values.round > 0.0) {
+      let left = 1.0 - values.wide * values.wide * (x * x + y * y) / 4.0;
+      let by = select(1e6, 1.0 / left, left > 1e-6);
+      x *= by;
+      y *= by;
+    } else {
+      x = sinh(values.wide * x) / values.wide;
+      y = sinh(values.wide * y) / values.wide;
+    }
+  }
   let rx = x * values.cos - y * values.sin;
   let ry = x * values.sin + y * values.cos;
   let w = 1.0 + values.kv * ry + values.kh * rx;
@@ -270,6 +286,9 @@ export const gpuLensCorrection: GpuRenderer<
     hx: plan.half.x,
     hy: plan.half.y,
     zoom: plan.zoom,
+    wide: plan.wide.k,
+    round: plan.wide.round ? 1 : 0,
+    fill: plan.wide.fill,
     offx: plan.offX,
     offy: plan.offY,
     stretch: plan.stretch,

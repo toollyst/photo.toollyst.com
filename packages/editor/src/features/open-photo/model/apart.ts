@@ -22,6 +22,7 @@ import {
   cameraData,
   isRawPhoto,
   type Photo,
+  photoFocal35,
   photoOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -31,6 +32,7 @@ import {
   readWorkRecordOf,
 } from '../../../entities/work';
 import { isRaw } from '../../../shared/lib/image';
+import { findFaces } from '../../../shared/models';
 import { photoSources } from '../../../shared/platform';
 import { closedPhoto } from './open-work';
 
@@ -49,6 +51,8 @@ type On = {
 const NEVER = 2 ** 31 - 1;
 /** The long side a camera's own picture is read at: over twice a thumbnail. */
 const GLANCE_SIDE = 1280;
+/** The long side faces are looked for at. */
+const FACE_SIDE = 1280;
 
 let apart = 0;
 
@@ -243,6 +247,17 @@ export class PhotoApart {
         picture.close();
       }
     },
+    faces: async () => {
+      const picture = await renderEngine.frame(this.on.key, 'source', {
+        maxSide: FACE_SIDE,
+      });
+      try {
+        return await findFaces(picture);
+      } finally {
+        picture.close();
+      }
+    },
+    focal35: () => photoFocal35(this.id),
     cameraData: async () => (await this.light()).linear,
     answer: (job) => renderEngine.answer(this.on.key, job),
   };

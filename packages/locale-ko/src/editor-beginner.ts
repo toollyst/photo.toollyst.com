@@ -775,6 +775,10 @@ export const editorBeginner: Messages = {
   'Change…': '바꾸기…',
   'The camera may have straightened this photo already.':
     '카메라가 이미 폈을 수 있습니다.',
+  'Fit to faces': '얼굴에 맞추기',
+  'The edges are fitted to the faces.': '가장자리를 얼굴에 맞췄습니다.',
+  'Takes back as much as the faces near the edges need':
+    '가장자리의 얼굴에 필요한 만큼 펴기',
   'Straightens the photo as far as leaves enough of it':
     '사진을 너무 잃지 않는 데까지 반듯하게 펴기',
   'Turns the photo so its horizon is level': '수평선이 수평이 되게 돌리기',

@@ -42,6 +42,7 @@ import {
 } from '../../../shared/ui/color/mixer-editor';
 import { POINT_SHOWN } from '../../../shared/ui/color/point-editor';
 import { NoiseLead, OwnEdges, SharpnessLead } from '../ui/detail-parts';
+import { FitFaces } from '../ui/fit-faces';
 import { LensLead } from '../ui/lens-profile';
 import { PerspectiveLead } from '../ui/perspective-lead';
 import { PointColors } from '../ui/point-colors';
@@ -415,6 +416,8 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
     goes: 'shared',
     kept: rowsIn(LENS_TOOL, ['upright', 'guides']),
     rows: [
+      { toolId: LENS_TOOL, key: 'projection', Under: FitFaces },
+      { toolId: LENS_TOOL, key: 'projectionKeeps' },
       { toolId: LENS_TOOL, key: 'rotate', asSeen: true },
       {
         toolId: LENS_TOOL,

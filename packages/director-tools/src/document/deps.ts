@@ -12,6 +12,7 @@ import type {
   Collection,
   DevelopPreset,
   DevelopPresetEntry,
+  EdgesFound,
   Edit,
   EyesOpened,
   FileFocus,
@@ -650,6 +651,8 @@ export type StraightLines = {
     by: LensBy,
     at?: { document: PhotoDocument; lens: string },
   ): Promise<{ found: Stood } | { problem: NoLines }>;
+  /** How much of what its lens stretched near the edges the faces in it ask to take back (`setEdges`); null: it was closed. */
+  edges(context: ToolContext, photoId: string): Promise<EdgesFound | null>;
 };
 
 /** Check Spelling's dictionaries and the words the person taught them, on the device. */

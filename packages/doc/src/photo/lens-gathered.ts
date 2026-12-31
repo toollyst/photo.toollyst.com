@@ -69,6 +69,7 @@ const unbent = (settings: LensSettings): LensSettings => ({
   ...settings,
   profile: null,
   distortion: 0,
+  projection: 0,
 });
 
 /** Whether a photo would look any other with a perspective: an old Upright, measured as it is drawn, is nowhere in the sliders. */

@@ -1,4 +1,4 @@
-import type { LensBy, StandSaid } from '@photo/doc';
+import type { EdgesFound, LensBy, StandSaid } from '@photo/doc';
 
 import { msg } from '../../../shared/i18n';
 import type { LinesProblem } from '../model/find-lines';
@@ -36,3 +36,29 @@ export function straightWords(
   }
   return WORDS[said];
 }
+
+const EDGES = {
+  none: msg(
+    'No face was found, so the photo is as it was. Drag Edge stretch until what is near the edges looks right.',
+  ),
+  fine: msg('No face is stretched, so the photo is as it was.'),
+  corners: msg(
+    'A face in a corner stays a little stretched, as the lines are kept straight. Set Keeps to Round faces for it.',
+  ),
+  failed: msg('Faces couldn’t be looked for. Drag Edge stretch by hand.'),
+  guessed: msg(
+    'The file doesn’t say how wide its lens is, so it was taken for 24 mm. Drag Edge stretch if faces look too thin or too wide.',
+  ),
+};
+
+/** What a person is told of a photo whose edges were fitted to its faces, to be translated; null when there is no more than what is seen. */
+export const edgesWords = ({
+  projection,
+  said,
+  guessed,
+}: Omit<EdgesFound, 'said'> & {
+  said: EdgesFound['said'] | 'failed';
+}): string | null => {
+  if (projection !== null && guessed) return EDGES.guessed;
+  return said && EDGES[said];
+};

@@ -1,4 +1,5 @@
-export { straightWords } from './lib/words';
+export { edgesWords, straightWords } from './lib/words';
+export { findPhotoEdges } from './model/find-edges';
 export {
   findLevel,
   findPerspective,

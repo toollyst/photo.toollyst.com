@@ -792,6 +792,14 @@ export {
   quadProblem,
   shapeOfQuad,
 } from './filters/perspective';
+export {
+  halfOf,
+  type ProjectionKeeps,
+  projectionFor,
+  projectionPlan,
+  stretchAt,
+  stretchOfLens,
+} from './filters/projection';
 export { puppetSource } from './filters/puppet';
 export {
   applySvgFilter,

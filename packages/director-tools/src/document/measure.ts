@@ -31,6 +31,7 @@ import {
   removeSamples,
   renameRecord,
   samplesOf,
+  setEdges,
   setMeasureScale,
   setPerspective,
   setSampleSize,
@@ -43,7 +44,7 @@ import { z } from 'zod';
 
 import type { AreaMeasuring, Editing, StraightLines } from './deps';
 import { editHelpers } from './hand-over';
-import { TOLD, whyNot } from './straight';
+import { edgesTold, TOLD, whyNot } from './straight';
 import { PhotoId, photoOf } from './target';
 
 const Point = z.object({ x: z.number(), y: z.number() });
@@ -304,7 +305,7 @@ export function measureTools(
       name: 'straighten',
       title: 'Straighten',
       description:
-        'Makes the photo level, stands its walls up, or turns it, as it is seen. Along a line: `from`–`to` (0–1 of the picture as it shows) made level, or upright when nearer upright (Straighten Layer: Rotate and flip’s Straighten, up to 45°). Or `by`: "level" finds how far the photo leans by its own horizon and edges and turns it back; "auto", "upright" and "full" straighten its perspective by what is built in it, as its own Lens correction’s `rotate`, `vertical`, `horizontal`, sliders to change after: "upright" stands its walls up, "full" also lays level the wall it faces, "auto" as much of that as leaves 70% of the photo; "left" and "right" a quarter turn; "flip-horizontal" and "flip-vertical" a mirror. Where the photo doesn’t say, nothing changes and the note tells why and what to give. Returns the turn in degrees.',
+        'Makes the photo level, stands its walls up, or turns it, as it is seen. Along a line: `from`–`to` (0–1 of the picture as it shows) made level, or upright when nearer upright (Straighten Layer: Rotate and flip’s Straighten, up to 45°). Or `by`: "level" finds how far the photo leans by its own horizon and edges and turns it back; "auto", "upright" and "full" straighten its perspective by what is built in it, as its own Lens correction’s `rotate`, `vertical`, `horizontal`, sliders to change after: "upright" stands its walls up, "full" also lays level the wall it faces, "auto" as much of that as leaves 70% of the photo; "faces" takes back how a wide lens stretches what is near the edges, as far as the faces there need (the correction’s `projection`; `projectionKeeps` "faces" for those in corners); "left" and "right" a quarter turn; "flip-horizontal" and "flip-vertical" a mirror. Where the photo doesn’t say, nothing changes and the note tells why and what to give. Returns the turn in degrees.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -317,6 +318,7 @@ export function measureTools(
             'auto',
             'upright',
             'full',
+            'faces',
             'left',
             'right',
             'flip-horizontal',
@@ -379,6 +381,23 @@ export function measureTools(
                 : null,
             (): JsonObject => (why ? { note: why } : {}),
             { unchanged: `Nothing changed: ${why}` },
+          );
+        }
+        if (by === 'faces') {
+          const found = await deps.edges(context, photo.id);
+          const why = found ? edgesTold(found) : 'the photo was closed.';
+          return edit(
+            context,
+            photo.id,
+            (now, others) =>
+              found && found.projection !== null
+                ? setEdges(now, found.projection, others)
+                : null,
+            (): JsonObject => ({
+              projection: found?.projection ?? 0,
+              ...(why ? { note: why } : {}),
+            }),
+            { unchanged: `Nothing changed: ${why || 'it is so already.'}` },
           );
         }
         return edit(context, photo.id, (now, others) =>

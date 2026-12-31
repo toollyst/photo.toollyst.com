@@ -324,6 +324,8 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       {
         label: msg('Transform'),
         keys: [
+          'projection',
+          'projectionKeeps',
           'vertical',
           'horizontal',
           'rotate',

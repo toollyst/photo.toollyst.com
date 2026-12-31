@@ -2,7 +2,7 @@
 // Upright of a Lens correction, which is found once and written as its
 // sliders, so what it does can be read and changed after.
 
-import type { LensBy, StandSaid } from '@photo/doc';
+import type { EdgesFound, EdgesSaid, LensBy, StandSaid } from '@photo/doc';
 
 import type { NoLines } from './deps';
 
@@ -28,3 +28,20 @@ export const TOLD: Record<StandSaid, string> = {
     'Only its walls stand: what lies level was left, as nothing says how to lay it level without leaning them or cutting too much of the photo.',
   part: 'Its walls stand only part of the way: more would cut too much of the photo ("full" goes on), or is past the end of the sliders.',
 };
+
+const EDGES: Record<EdgesSaid, string> = {
+  none: 'no face was found. Look at the photo and set `projection` of layer:lens-correction by eye.',
+  fine: 'no face is stretched to be seen.',
+  corners:
+    'a face in a corner stays a little stretched, as lines are kept straight; `projectionKeeps` "faces" and "faces" again takes it back, bending lines near the edges a little.',
+};
+
+/** What there is to say of what the faces asked for; empty when nothing. */
+export const edgesTold = ({ said, guessed }: EdgesFound): string =>
+  [
+    said && EDGES[said],
+    guessed &&
+      'The file doesn’t say how wide its lens is: it was taken for 24 mm.',
+  ]
+    .filter(Boolean)
+    .join(' ');
