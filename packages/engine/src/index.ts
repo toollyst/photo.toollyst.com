@@ -694,6 +694,11 @@ export {
   variationsText,
 } from './core/text/font-variations';
 export {
+  isHangul,
+  LINE_BREAKS,
+  meetsLatin,
+} from './core/text/line-breaks';
+export {
   parseTabStops,
   TAB_ALIGNS,
   type TabAlign,
@@ -703,6 +708,7 @@ export {
 export {
   CHARACTER_KEYS,
   type CharacterStyle,
+  LATIN_GAP,
   LINK_KEYS,
   MAX_ALTERNATE,
   normalizeRuns,
@@ -723,6 +729,7 @@ export {
   type TextAlign,
   type TextRun,
 } from './core/text/text-runs';
+export { blankOf, WIDE_MARKS } from './core/text/wide-marks';
 export { pivotOf } from './core/three-d';
 export {
   frameCount,

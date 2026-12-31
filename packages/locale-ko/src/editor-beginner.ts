@@ -1828,6 +1828,7 @@ export const editorBeginner: Messages = {
   // a text’s boxes, lines and shapes
   'Text on a line or in a shape': '선 위나 모양 안의 글',
   'Next text box': '다음 글 상자',
+  'Korean text': '한국어 조판',
   'Draw the next text box': '다음 글 상자 그리기',
   'Enter puts one beside the last, as big.':
     'Enter를 누르면 마지막 상자 옆에 같은 크기로 놓습니다.',

@@ -35,6 +35,7 @@ for (const [name, count, styled] of [
   ['12 letters', 12, false],
   ['10,000 letters', 10_000, false],
   ['10,000 letters, some styled', 10_000, true],
+  ['5,000 letters of Korean, broken at letters', 5000, 'korean'],
 ] as const) {
   test(name, async ({ page, browser }) => {
     test.setTimeout(240_000);
@@ -47,7 +48,10 @@ for (const [name, count, styled] of [
       fit: 'wrap',
       size: count > 100 ? 1.2 : 8,
       placement: { x: 0.05, y: 0.05, width: 0.9, height: 0.9, rotation: 0 },
-      ...(styled
+      ...(styled === 'korean'
+        ? { breaks: 'letters', latinGap: 12, wideMarks: 'trim' }
+        : {}),
+      ...(styled === true
         ? {
             runs: [
               { start: 100, end: 300, color: '#ff0000', scale: 120 },

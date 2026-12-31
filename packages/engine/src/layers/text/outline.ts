@@ -111,19 +111,27 @@ export const isOutlinable = (props: Record<string, unknown>) =>
       .length
   );
 
-/** How far above the baseline a letter's outline reaches in `font` at `px`; null for none. */
-export function glyphInkTop(
+/** How far a letter's outline reaches in `font` at `px`, above the baseline and to the right of where it starts; null for none. */
+export function glyphInk(
   font: OutlineFont,
   text: string,
   px: number,
-): number | null {
+): { top: number; right: number } | null {
   let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  const reach = (x: number, y: number) => {
+    top = Math.min(top, y);
+    right = Math.max(right, x);
+  };
   for (const command of font.charToGlyph(text).getPath(0, 0, px).commands) {
-    if ('y' in command) top = Math.min(top, command.y);
-    if (command.type === 'Q') top = Math.min(top, command.y1);
-    if (command.type === 'C') top = Math.min(top, command.y1, command.y2);
+    if ('y' in command) reach(command.x, command.y);
+    if (command.type === 'Q') reach(command.x1, command.y1);
+    if (command.type === 'C') {
+      reach(command.x1, command.y1);
+      reach(command.x2, command.y2);
+    }
   }
-  return Number.isFinite(top) ? -top : null;
+  return Number.isFinite(top) ? { top: -top, right } : null;
 }
 
 /**
@@ -320,7 +328,12 @@ export function settersOf(
         topToBaseline(own[0].font, px),
       inkTop: (text: string, px: number) =>
         (features ? null : base.inkTop?.(text, px)) ??
-        glyphInkTop(own[0].font, text, px),
+        glyphInk(own[0].font, text, px)?.top ??
+        null,
+      inkRight: (text: string, px: number) =>
+        (features ? null : base.inkRight?.(text, px)) ??
+        glyphInk(own[0].font, text, px)?.right ??
+        null,
       styled: (other: Record<string, unknown>) => setterOf(other).measurer,
     });
     found = { faces: own, features, measurer };

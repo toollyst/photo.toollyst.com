@@ -310,11 +310,24 @@ function paragraphsOf(step: Step, typing: Typing | null): number[] | null {
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
-type Align = NonNullable<ParagraphStyle['align']>;
+type ParagraphKey = 'align' | 'breaks' | 'wideMarks' | 'latinGap';
+type ParagraphValue<K extends ParagraphKey> = NonNullable<ParagraphStyle[K]>;
+/** What a paragraph setting is where neither the layer nor its letters say. */
+const PLAIN_PARAGRAPH: { [K in ParagraphKey]: ParagraphValue<K> } = {
+  align: 'auto',
+  breaks: 'words',
+  wideMarks: 'full',
+  latinGap: 0,
+};
 
-/** How the paragraphs a hand is in line up. */
-export function shownAlign(step: Step, typing: Typing | null): Shown<Align> {
-  const base = (step.values.align as Align | undefined) ?? 'auto';
+/** How the paragraphs a hand is in are set. */
+export function shownParagraph<K extends ParagraphKey>(
+  step: Step,
+  typing: Typing | null,
+  key: K,
+): Shown<ParagraphValue<K>> {
+  const base =
+    (step.values[key] as ParagraphValue<K> | undefined) ?? PLAIN_PARAGRAPH[key];
   const runs = runsOf(step);
   const letters = Array.from(wordsOf(step));
   const starts = [0];
@@ -322,38 +335,53 @@ export function shownAlign(step: Step, typing: Typing | null): Shown<Align> {
     if (letter === '\n') starts.push(index + 1);
   });
   const chosen = paragraphsOf(step, typing) ?? starts.map((_, i) => i);
-  const all = chosen.map((i) => styleAt(runs, starts[i] ?? 0).align ?? base);
+  const all = chosen.map(
+    (i) =>
+      (styleAt(runs, starts[i] ?? 0)[key] as ParagraphValue<K> | undefined) ??
+      base,
+  );
   return {
     value: all[0] ?? base,
-    mixed: all.some((align) => align !== all[0]),
+    mixed: all.some((each) => each !== all[0]),
   };
 }
 
-export function putAlign(photoId: string, stepId: string, align: Align) {
+/** Sets the paragraphs a hand is in; `dragged` when it goes on changing. */
+export function putParagraph<K extends ParagraphKey>(
+  photoId: string,
+  stepId: string,
+  key: K,
+  value: ParagraphValue<K>,
+  dragged = false,
+) {
   const photo = usePhotoStore.getState().photos[photoId];
   const step = photo?.steps.find(({ id }) => id === stepId);
   if (!step) return;
   const chosen = paragraphsOf(step, typingNow());
+  const { edit } = usePhotoStore.getState();
+  const held = dragged ? { key: `paragraph:${stepId}:${key}`, live: true } : {};
   // A paragraph with no letter yet can't hold a setting: the text's own then.
   const letters = Array.from(wordsOf(step)).length;
   if (chosen && letters) {
-    usePhotoStore
-      .getState()
-      .edit(photoId, (now) => styleParagraphs(now, stepId, chosen, { align }));
+    edit(photoId, (now) => {
+      const made = styleParagraphs(now, stepId, chosen, { [key]: value });
+      return made && { ...made, ...held };
+    });
     return;
   }
-  usePhotoStore.getState().edit(photoId, (now) => {
-    const own = styleParagraphs(now, stepId, [], { align: null });
+  edit(photoId, (now) => {
+    const own = styleParagraphs(now, stepId, [], { [key]: null });
     const doc = own ? { ...now, steps: own.steps } : now;
     return {
       label: 'Paragraph settings',
       steps: doc.steps.map((each) =>
         each.id === stepId
-          ? { ...each, values: { ...each.values, align } }
+          ? { ...each, values: { ...each.values, [key]: value } }
           : each,
       ),
       selection: now.selection,
       result: true,
+      ...held,
     };
   });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pathExtent } from '../../src/core/path/vector-path';
 import { hasTextEffects, withTextEffects } from '../../src/layers/text/effects';
 import {
-  glyphInkTop,
+  glyphInk,
   isOutlinable,
   isOutlineProblem,
   type OutlineFace,
@@ -173,7 +173,7 @@ describe('text outlines', () => {
 
   it('reads how far a letter reaches above the baseline from its outline', () => {
     // The stand-in's letters are 700 units tall: a capital's height.
-    expect(glyphInkTop(font, 'H', 100)).toBeCloseTo(70, 9);
+    expect(glyphInk(font, 'H', 100)?.top).toBeCloseTo(70, 9);
   });
 });
 

@@ -213,6 +213,8 @@ describe('where letters are', () => {
       text: 'aaaaaa\nbb\ncccccc',
       orientation: 'vertical',
       upright: true,
+      // Room for six letters down it.
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.7, rotation: 0 },
     }).letters;
     expect(columns.across(5, 1).index).toBe(9);
   });

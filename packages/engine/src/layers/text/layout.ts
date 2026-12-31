@@ -1,3 +1,9 @@
+import {
+  breakPlaces,
+  cutAt,
+  isHangul,
+  type LineBreaks,
+} from '../../core/text/line-breaks';
 import type { Placement, Size } from '../../core/types';
 import {
   drawsItalics,
@@ -147,9 +153,16 @@ function widthsOf(setting: string): Map<string, number> {
   return found;
 }
 
+/** Where a text's ink ends, on its right from where it starts and above its baseline; null when it can't be told. */
+export type InkMeasures = {
+  inkRight?: (text: string, px: number) => number | null;
+  inkTop?: (text: string, px: number) => number | null;
+};
+
 type ContextMeasurer = ((px: number) => Measures) & {
   baseline: (px: number) => number | null;
   inkTop: (text: string, px: number) => number | null;
+  inkRight: (text: string, px: number) => number | null;
   /** Measures in a style's font (the layer's values with a run's), on the same context. */
   styled: (props: Record<string, unknown>) => ContextMeasurer;
 };
@@ -206,6 +219,23 @@ export function contextMeasurer(
       },
     };
   };
+  /** How far a text's ink reaches on one side, kept as the widths are. */
+  const inkOf = (
+    text: string,
+    px: number,
+    side: 'actualBoundingBoxAscent' | 'actualBoundingBoxRight',
+  ) => {
+    const known = widthsOf(settingAt(px));
+    const key = `\0${side}${text}`;
+    let far = known.get(key);
+    if (far === undefined) {
+      far = (at(px) as OffscreenCanvasRenderingContext2D).measureText(text)[
+        side
+      ];
+      known.set(key, far);
+    }
+    return Number.isFinite(far) ? far : null;
+  };
   const styles = new Map<object, ContextMeasurer>();
   return Object.assign(measurer, {
     baseline(px: number) {
@@ -222,12 +252,12 @@ export function contextMeasurer(
     },
     inkTop(text: string, px: number) {
       // Set from the top: the ink's top is `ascent` above it, the baseline below.
-      const ascent = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
-        text,
-      ).actualBoundingBoxAscent;
+      const ascent = inkOf(text, px, 'actualBoundingBoxAscent');
       const down = this.baseline(px);
-      return Number.isFinite(ascent) && down !== null ? down + ascent : null;
+      return ascent !== null && down !== null ? down + ascent : null;
     },
+    inkRight: (text: string, px: number) =>
+      inkOf(text, px, 'actualBoundingBoxRight'),
     styled(style: Record<string, unknown>) {
       let found = styles.get(style);
       if (!found) {
@@ -264,42 +294,16 @@ export function standsUpright(char: string): boolean {
 }
 
 /**
- * Upright punctuation as vertical type sets it: Unicode's vertical
- * presentation forms, as a font's `vert` feature gives them (a comma and a
- * full stop at the top right, brackets turned to open downward).
+ * Full-width marks that lie on their side down a column: brackets, turned
+ * to open downward, the long vowel mark and waves. Turned letters of the
+ * text's own font: few fonts have Unicode's vertical forms of them, and
+ * another font's would stand out.
  */
-const VERTICAL_FORMS: Record<string, string> = {
-  '，': '︐',
-  '、': '︑',
-  '。': '︒',
-  '：': '︓',
-  '；': '︔',
-  '！': '︕',
-  '？': '︖',
-  '〖': '︗',
-  '〗': '︘',
-  '（': '︵',
-  '）': '︶',
-  '｛': '︷',
-  '｝': '︸',
-  '〔': '︹',
-  '〕': '︺',
-  '【': '︻',
-  '】': '︼',
-  '《': '︽',
-  '》': '︾',
-  '〈': '︿',
-  '〉': '﹀',
-  '「': '﹁',
-  '」': '﹂',
-  '『': '﹃',
-  '』': '﹄',
-  '［': '﹇',
-  '］': '﹈',
-};
-
-/** Full-width marks that lie on their side down a column: the long vowel mark and waves. */
-const LIES_DOWN = new Set(['ー', '〜', '～', '－']);
+const LIES_DOWN = new Set(
+  '（）「」『』《》〈〉【】〔〕〖〗［］｛｝｟｠ー〜～－',
+);
+/** Full-width commas and full stops, carried to the top right of their square. */
+const CARRIED = new Set('、。，．');
 
 /** The most digits tate-chu-yoko sets across a column. */
 export const MAX_ACROSS_DIGITS = 4;
@@ -309,12 +313,18 @@ export type ColumnPart = {
   upright: boolean;
   /** Set across the column in one em (tate-chu-yoko). */
   across?: true;
+  /** A comma or a full stop, at the top right of its square: a narrow one, after an upright letter, takes half the square. */
+  corner?: 'narrow' | 'square';
 };
 
+/** Marks of Latin type that stand upright after an upright letter. */
+const STANDS_AFTER = new Set(['!', '?', ':', ';']);
+
 /**
- * A column of vertical type in parts: each upright letter alone (its
- * vertical form for punctuation), sideways letters in runs, and a run of
- * up to `across` digits across the column in one em (tate-chu-yoko).
+ * A column of vertical type in parts: each upright letter alone (commas
+ * and full stops at the top right of their square), sideways letters and
+ * brackets in runs, and a run of up to `across` digits across the column in
+ * one em (tate-chu-yoko).
  */
 export function columnParts(
   text: string,
@@ -330,7 +340,12 @@ export function columnParts(
     if (across > 0 && i >= long && /[0-9]/.test(char)) {
       let end = i;
       while (end < chars.length && /[0-9]/.test(chars[end])) end++;
-      if (end - i <= across) {
+      const [whole] = /^[0-9]+([.,:][0-9]+)*/.exec(
+        chars.slice(i, i + 64).join(''),
+      ) ?? [''];
+      // A number with a point or commas in it lies down as one.
+      if (whole.length > end - i) end = i + whole.length;
+      else if (end - i <= across) {
         parts.push({
           text: chars.slice(i, end).join(''),
           upright: true,
@@ -341,14 +356,24 @@ export function columnParts(
       }
       long = end;
     }
-    const upright = !LIES_DOWN.has(char) && (allUpright || standsUpright(char));
     const last = parts[parts.length - 1];
+    if (last?.upright && !last.across && !allUpright) {
+      if (char === ',' || char === '.') {
+        parts.push({ text: char, upright: true, corner: 'narrow' });
+        continue;
+      }
+      if (STANDS_AFTER.has(char)) {
+        parts.push({ text: char, upright: true });
+        continue;
+      }
+    }
+    if (CARRIED.has(char)) {
+      parts.push({ text: char, upright: true, corner: 'square' });
+      continue;
+    }
+    const upright = !LIES_DOWN.has(char) && (allUpright || standsUpright(char));
     if (!upright && last && !last.upright) last.text += char;
-    else
-      parts.push({
-        text: upright ? (VERTICAL_FORMS[char] ?? char) : char,
-        upright,
-      });
+    else parts.push({ text: char, upright });
   }
   return parts;
 }
@@ -363,10 +388,37 @@ export const acrossOf = (style: TextStyle) =>
     ),
   );
 
+/** How far down a column at `px` a part of it takes, `at` set to its font and `spacing` its letters': an upright letter an em, a comma or a full stop half, a sideways run its width. */
+export const partAdvance = (
+  part: ColumnPart,
+  at: Measures,
+  px: number,
+  spacing: number,
+) =>
+  part.upright
+    ? px * (part.corner === 'narrow' ? 0.5 : 1) + spacing
+    : at.measureText(part.text).width;
+
 /**
- * Measures down a column of vertical type at `px`: an upright letter takes
- * an em and the letter spacing, a sideways run its width.
+ * Where a comma's or a full stop's own glyph is set: how far right of the
+ * column's middle it starts, and its baseline below the top of its square.
+ * A full-width one by its ink, wherever its font has it in the square (the
+ * bottom left, or the middle in Traditional Chinese).
  */
+export function cornerOf(
+  { text, corner }: ColumnPart,
+  width: number,
+  px: number,
+  ink: InkMeasures,
+) {
+  if (corner === 'narrow') return { x: px / 2 - width, y: px * 0.28 };
+  return {
+    x: px * 0.45 - (ink.inkRight?.(text, px) ?? px * 0.35),
+    y: px * 0.07 + (ink.inkTop?.(text, px) ?? px * 0.24),
+  };
+}
+
+/** Measures down a column of vertical type at `px`. */
 export function columnMeasures(
   at: Measures,
   style: TextStyle,
@@ -381,7 +433,7 @@ export function columnMeasures(
         style.upright === true,
         acrossOf(style),
       )) {
-        width += part.upright ? px + spacing : at.measureText(part.text).width;
+        width += partAdvance(part, at, px, spacing);
       }
       return { width };
     },
@@ -396,39 +448,63 @@ export const flowMeasures = (at: Measures, style: TextStyle, px: number) =>
 export const lineHeightOf = (props: TextStyle) =>
   Number(props.lineHeight ?? LINE_HEIGHT) || LINE_HEIGHT;
 
+const hasHangul = (text: string) => Array.from(text).some(isHangul);
+
+/** A line's words and the spaces between; words of Korean, Japanese or Chinese in the parts a line may break between. */
+export function lineParts(line: string, breaks: LineBreaks): string[] {
+  const hangul = hasHangul(line);
+  return line.split(/(\s+)/).flatMap((word) => {
+    const letters = Array.from(word);
+    const places = breakPlaces(letters, breaks, hangul);
+    if (!places.length) return word;
+    return [0, ...places].map((from, i) =>
+      letters.slice(from, places[i]).join(''),
+    );
+  });
+}
+
 /**
- * The lines broken to fit `width`: at spaces, and inside a word only when
- * the word alone is wider.
+ * The lines broken to fit `width`: at spaces and where Korean, Japanese or
+ * Chinese may (`breaks`), and inside a word only when the word alone is
+ * wider.
  */
 export function wrapLines(
   context: Measures,
   lines: string[],
   width: number,
+  breaks: LineBreaks = 'words',
 ): string[] {
   const out: string[] = [];
   const fits = (text: string) => context.measureText(text).width <= width;
   for (const line of lines) {
     let current = '';
-    for (const word of line.split(/(\s+)/)) {
+    for (const word of lineParts(line, breaks)) {
       const next = current + word;
-      if (!current || fits(next)) {
+      if (fits(next)) {
         current = next;
         continue;
       }
-      out.push(current.trimEnd());
-      current = word.trimStart();
+      if (current) out.push(current.trimEnd());
+      current = current ? word.trimStart() : word;
       // A word wider than the box breaks where it must.
       while (current && !fits(current)) {
-        let cut = current.length - 1;
-        while (cut > 1 && !fits(current.slice(0, cut))) cut -= 1;
-        out.push(current.slice(0, cut));
-        current = current.slice(cut);
+        const letters = Array.from(current);
+        if (letters.length < 2) break;
+        let count = letters.length - 1;
+        while (count > 1 && !fits(letters.slice(0, count).join(''))) count -= 1;
+        const cut = cutAt(letters, count);
+        out.push(letters.slice(0, cut).join(''));
+        current = letters.slice(cut).join('');
       }
     }
     out.push(current.trimEnd());
   }
   return out;
 }
+
+/** Where a text's Korean breaks, by its values. */
+export const breaksOf = (props: { breaks?: unknown }): LineBreaks =>
+  props.breaks === 'letters' ? 'letters' : 'words';
 
 /** The lines to draw; none when there is nothing but whitespace. */
 export function textLines(props: TextStyle): string[] {
@@ -554,11 +630,11 @@ export function wrappedTextFit(
   const width = (vertical ? boxHeight : boxWidth) - pad * 2;
   const along = flowMeasures(contextMeasurer(measurer, style)(px), style, px);
   const broken = lines.some((line) =>
-    line
-      .split(/\s+/)
-      .some((word) => word && along.measureText(word).width > width),
+    lineParts(line, breaksOf(props)).some(
+      (word) => word.trim() && along.measureText(word).width > width,
+    ),
   );
-  const wrapped = wrapLines(along, lines, width);
+  const wrapped = wrapLines(along, lines, width, breaksOf(props));
   const block = blockSize(along, wrapped, px, lineHeightOf(style));
   if (vertical) {
     const need = (block.height + pad * 2) / Math.max(1e-9, boxWidth);

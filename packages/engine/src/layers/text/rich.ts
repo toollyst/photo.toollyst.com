@@ -5,6 +5,14 @@ import {
   hyphenPoints,
 } from '../../core/text/hyphenate';
 import {
+  breakPlaces,
+  cutAt,
+  isEastAsian,
+  isHangul,
+  type LineBreaks,
+  meetsLatin,
+} from '../../core/text/line-breaks';
+import {
   parseTabStops,
   TAB_INTERVAL,
   type TabStop,
@@ -21,9 +29,11 @@ import {
   type TextAlign,
   type TextRun,
 } from '../../core/text/text-runs';
+import { blankOf, closesUp, type WideMarks } from '../../core/text/wide-marks';
 import { drawsItalics, slanted } from './fonts';
 import { heldHyphenator, hyphenates } from './hyphenation';
 import {
+  breaksOf,
   flowMeasures,
   isOnPath,
   isVertical,
@@ -76,7 +86,16 @@ export type RichStyle = {
 };
 
 /** Letters of one style. */
-export type RichSpan = { text: string; style: number };
+export type RichSpan = {
+  text: string;
+  style: number;
+  /** One full-width mark by itself, which half of its square is blank. */
+  blank?: 'before' | 'after';
+  /** That half is closed up. */
+  shut?: boolean;
+  /** Room after its last letter, in pixels; left out where a line ends. */
+  after?: number;
+};
 
 /** A paragraph's settings, its indents and spaces in pixels per pixel of text size. */
 export type RichParagraphStyle = {
@@ -105,6 +124,12 @@ export type RichParagraphStyle = {
   letter: Spacing;
   /** The letters' width, shares of their own. */
   glyph: Spacing;
+  /** Where its Korean, Japanese and Chinese lines break besides spaces. */
+  breaks: LineBreaks;
+  /** How much of their squares its full-width marks keep. */
+  marks: WideMarks;
+  /** Room between Korean and Latin side by side, per pixel of text size. */
+  latinGap: number;
 };
 
 /** A justified line's least, wanted and most of a spacing. */
@@ -135,6 +160,8 @@ export const isRich = (props: Props) =>
     hyphenates(props) ||
     props.composer === 'every-line' ||
     props.hangPunctuation === true ||
+    Number(props.latinGap ?? 0) !== 0 ||
+    (props.wideMarks !== undefined && props.wideMarks !== 'full') ||
     spacedApart(props) ||
     String(props.text ?? '').includes('\t'));
 
@@ -245,6 +272,9 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
       'letterSpacingMax',
     ),
     glyph: range('glyphScalingMin', 'glyphScalingDesired', 'glyphScalingMax'),
+    breaks: breaksOf({ breaks: run.breaks ?? props.breaks }),
+    marks: (run.wideMarks ?? (props.wideMarks as WideMarks)) || 'full',
+    latinGap: Number(value('latinGap')) / 100,
   };
 }
 
@@ -362,9 +392,7 @@ export function styleMeasures(
 }
 
 /** Some letters of one style on a line, from `at` along it. */
-export type RichPiece = {
-  text: string;
-  style: number;
+export type RichPiece = RichSpan & {
   at: number;
   width: number;
   /** Room added after each of its letters, in pixels; none when 0. */
@@ -377,6 +405,8 @@ export type RichPiece = {
   tab?: boolean;
   /** What fills a tab's room, repeated. */
   leader?: string;
+  /** Drawn so far before its place: the blank first half of a mark closed up. */
+  pull?: number;
 };
 
 export type RichLine = {
@@ -416,6 +446,8 @@ type Token = {
   kept?: boolean;
   /** How long it runs as tight as its paragraph can be, once asked. */
   length?: number;
+  /** The next goes on from it with no space: a line may break between them. */
+  free?: boolean;
 };
 
 /**
@@ -428,9 +460,11 @@ function tokensOf(
   keeps: (style: number) => boolean = () => false,
 ): Token[] {
   const tokens: Token[] = [];
-  for (const span of spans) {
-    for (const part of span.text.split(/(\t|[^\S\t]+)/)) {
-      if (!part) continue;
+  for (const { after, ...span } of spans) {
+    const parts = span.text.split(/(\t|[^\S\t]+)/).filter(Boolean);
+    for (const [i, part] of parts.entries()) {
+      // The room after it is its last letter's.
+      const room = after && i === parts.length - 1 ? { after } : {};
       if (part === '\t') {
         tokens.push({
           pieces: [{ text: part, style: span.style, tab: true }],
@@ -444,12 +478,13 @@ function tokensOf(
       const last = tokens[tokens.length - 1];
       if (last && !last.tab && last.space === space) {
         const tail = last.pieces[last.pieces.length - 1];
-        if (tail.style === span.style) tail.text += part;
-        else last.pieces.push({ text: part, style: span.style });
+        const piece = { ...span, ...room, text: part };
+        if (joins(tail, piece)) join(tail, piece);
+        else last.pieces.push(piece);
         if (kept) last.kept = true;
       } else
         tokens.push({
-          pieces: [{ text: part, style: span.style }],
+          pieces: [{ ...span, ...room, text: part }],
           space,
           ...(kept ? { kept } : {}),
         });
@@ -458,15 +493,90 @@ function tokensOf(
   return tokens;
 }
 
+/** Whether letters side by side are set as one piece: of one style, no mark by itself between, no room. */
+const joins = (a: RichSpan, b: RichSpan) =>
+  a.style === b.style && !a.blank && !b.blank && !a.after;
+function join(a: RichSpan, b: RichSpan) {
+  a.text += b.text;
+  if (b.after) a.after = b.after;
+}
+
+/**
+ * A paragraph's letters with its full-width marks each by itself, those
+ * that meet closed up, and room where Korean and Latin do (`gapOf`, by the
+ * style of the Korean).
+ */
+function marked(
+  spans: RichSpan[],
+  marks: WideMarks,
+  gapOf: ((style: number) => number) | null,
+): RichSpan[] {
+  const letters = spans.flatMap((span) =>
+    Array.from(span.text, (text): RichSpan => ({ text, style: span.style })),
+  );
+  letters.forEach((letter, i) => {
+    const [before, after] = [letters[i - 1]?.text, letters[i + 1]?.text];
+    const blank = marks === 'full' ? null : blankOf(letter.text);
+    if (blank) {
+      letter.blank = blank;
+      if (closesUp(letter.text, { before, after }, marks)) letter.shut = true;
+    }
+    if (gapOf && after && meetsLatin(letter.text, after)) {
+      const korean = isEastAsian(letter.text) ? letter : letters[i + 1];
+      letter.after = gapOf(korean.style);
+    }
+  });
+  return merge(letters);
+}
+
+/** A word in the parts a line may break between, each free of the next. */
+function parted(word: Token, breaks: LineBreaks, hangul: boolean): Token[] {
+  const letters = word.pieces.flatMap((piece) => Array.from(piece.text));
+  const places = breakPlaces(letters, breaks, hangul);
+  if (!places.length || word.kept) return [word];
+  const parts: Token[] = [];
+  let at = 0;
+  let next = 0;
+  let pieces: Span[] = [];
+  for (const piece of word.pieces) {
+    let left = piece;
+    let count = Array.from(left.text).length;
+    while (next < places.length && places[next] < at + count) {
+      const [head, rest] = splitAt([left], places[next] - at);
+      parts.push({ pieces: [...pieces, ...head], space: false, free: true });
+      pieces = [];
+      count -= places[next] - at;
+      at = places[next];
+      next += 1;
+      left = rest[0];
+    }
+    pieces.push(left);
+    at += count;
+    if (next < places.length && places[next] === at) {
+      parts.push({ pieces, space: false, free: true });
+      pieces = [];
+      next += 1;
+    }
+  }
+  parts.push({ pieces, space: false });
+  return parts;
+}
+
 /** What of a word too wide for `room` fits in it, a letter at least, and the rest. */
 function breakWord(
   word: RichSpan[],
   room: number,
   widthOf: (pieces: RichSpan[]) => number,
 ): [RichSpan[], RichSpan[]] {
-  const letters = word.flatMap((piece) =>
-    Array.from(piece.text, (text) => ({ text, style: piece.style })),
-  );
+  const letters = word.flatMap((piece) => {
+    const { after, ...plain } = piece;
+    const own = Array.from(
+      piece.text,
+      (text): RichSpan => ({ ...plain, text }),
+    );
+    if (after) own[own.length - 1].after = after;
+    return own;
+  });
   let count = 1;
   while (
     count < letters.length &&
@@ -474,6 +584,10 @@ function breakWord(
   ) {
     count += 1;
   }
+  count = cutAt(
+    letters.map(({ text }) => text),
+    count,
+  );
   return [merge(letters.slice(0, count)), merge(letters.slice(count))];
 }
 
@@ -482,7 +596,7 @@ function merge(pieces: RichSpan[]): RichSpan[] {
   const out: RichSpan[] = [];
   for (const piece of pieces) {
     const last = out[out.length - 1];
-    if (last?.style === piece.style) last.text += piece.text;
+    if (last && joins(last, piece)) join(last, piece);
     else out.push({ ...piece });
   }
   return out;
@@ -530,7 +644,21 @@ export function layoutRich(
       : 0;
   const leading = lineHeightOf(props as never);
   const measured = (piece: RichSpan) =>
-    measures(piece.style).measureText(piece.text).width;
+    measures(piece.style).measureText(piece.text).width +
+    (piece.after ?? 0) -
+    (piece.shut ? halfOf(piece) : 0);
+  /** The blank half of a mark set in a square of its own; none of one as narrow as its ink. */
+  const halfOf = (piece: RichSpan) => {
+    const { scale, stretch } = rich.styles[piece.style];
+    const square = px * scale * stretch;
+    const width = measures(piece.style).measureText(piece.text).width;
+    return width > square * 0.9 ? square / 2 : 0;
+  };
+  /** How much shorter pieces run as all of a line: blanks at its edges closed up, no room after its last. */
+  const edgesOf = (first: RichSpan | undefined, last: RichSpan | undefined) =>
+    (first?.blank === 'before' && !first.shut ? halfOf(first) : 0) +
+    (last?.blank === 'after' && !last.shut ? halfOf(last) : 0) +
+    (last?.after ?? 0);
   const spaceOf = (style: number) => measures(style).measureText(' ').width;
   /** Spacing at a line: shares of a space between words and after letters, the letters' width. */
   type Spaced = { word: number; letter: number; glyph: number };
@@ -632,14 +760,33 @@ export function layoutRich(
   const sets: Set[] = [];
   let broken = false;
   for (const [paragraph, { spans, settings }] of rich.paragraphs.entries()) {
-    const tokens = tokensOf(spans, (style) => rich.styles[style]?.noBreak);
+    const set =
+      settings.marks !== 'full' || settings.latinGap
+        ? marked(
+            spans,
+            settings.marks,
+            settings.latinGap
+              ? (style) => px * rich.styles[style].scale * settings.latinGap
+              : null,
+          )
+        : spans;
+    const hangul = spans.some(({ text }) => Array.from(text).some(isHangul));
+    const tokens = tokensOf(
+      set,
+      (style) => rich.styles[style]?.noBreak,
+    ).flatMap((token) =>
+      token.space || wrap === null
+        ? token
+        : parted(token, settings.breaks, hangul),
+    );
     const fallback = spans[0]?.style ?? 0;
     const tight = tightest(settings);
     /** Where a line of it starts, from the left indent's edge's frame: its indents. */
     const startOf = (first: boolean) =>
       px * (settings.indentLeft + (first ? settings.indentFirst : 0));
     const widthOf = (pieces: Span[]) =>
-      tabbed(pieces, tight, startOf(!lines.length), settings.tabs).length;
+      tabbed(pieces, tight, startOf(!lines.length), settings.tabs).length -
+      edgesOf(pieces[0], pieces[pieces.length - 1]);
     /** The room along the paragraph's line `line` (from 0), less its indents; for `wants`, where one that long is near. */
     const roomAt = (line: number, wants = 0) => {
       const indents =
@@ -775,7 +922,11 @@ export function layoutRich(
           rest = tail;
           taken = point;
         }
-        items.push(points.length ? { pieces: rest, space: false } : token);
+        items.push(
+          points.length
+            ? { pieces: rest, space: false, free: token.free }
+            : token,
+        );
         marks.push(undefined);
       }
       const want = wanted(settings);
@@ -794,6 +945,9 @@ export function layoutRich(
             ...widths(item.pieces),
             space: item.space,
             ...(mark ? { hyphen: widths([mark]) } : {}),
+            ...(item.free ? { free: true } : {}),
+            first: edgesOf(item.pieces[0], undefined),
+            last: edgesOf(undefined, item.pieces[item.pieces.length - 1]),
           };
         }),
         (line) => roomAt(line, longest),
@@ -839,7 +993,11 @@ export function layoutRich(
         summed.length += lengthened(line[summed.count]);
         summed.count += 1;
       }
-      return summed.length + lengthened(token);
+      return (
+        summed.length +
+        lengthened(token) -
+        edgesOf(line[0]?.pieces[0], token.pieces[token.pieces.length - 1])
+      );
     };
     for (const token of composed ? [] : tokens) {
       if (token.space) {
@@ -893,6 +1051,7 @@ export function layoutRich(
     let tab = 0;
     for (const piece of pieces) {
       piece.at = along;
+      if (piece.shut && piece.blank === 'before') piece.pull = halfOf(piece);
       if (piece.tab) {
         const room = rooms[tab++];
         piece.width = room?.width ?? 0;
@@ -929,9 +1088,14 @@ export function layoutRich(
     let rise = 0;
     // From one style to the next: most lines are of one.
     let sized = -1;
+    let goesOn = false;
     for (const token of set.tokens) {
       for (const piece of token.pieces) {
-        pieces.push({ ...piece, at: 0, width: 0 });
+        const last = pieces[pieces.length - 1];
+        // Parts a line didn't break between are one again.
+        if (goesOn && last && joins(last, piece)) join(last, piece);
+        else pieces.push({ ...piece, at: 0, width: 0 });
+        goesOn = false;
         if (piece.style === sized) continue;
         sized = piece.style;
         const style = rich.styles[piece.style];
@@ -940,8 +1104,13 @@ export function layoutRich(
           rise = Math.max(rise, baseline(piece.style, px * style.scale));
         }
       }
+      goesOn = token.free === true;
       if (token.space) spaces += 1;
     }
+    const [head, tail] = [pieces[0], pieces[pieces.length - 1]];
+    if (head?.blank === 'before') head.shut = true;
+    if (tail?.blank === 'after') tail.shut = true;
+    delete tail?.after;
     const at = lay(
       pieces,
       wanted(set.paragraph),
@@ -1032,16 +1201,25 @@ export function layoutRich(
       line.pieces.length &&
       !line.pieces.some((piece) => piece.tab)
     ) {
-      line.width = lay(
+      const spacing = justifiedSpacing(
         line.pieces,
-        justifiedSpacing(line.pieces, room + before + after, paragraph, {
+        room + before + after,
+        paragraph,
+        {
           blank: isBlank,
           measured,
           letters: (piece) =>
             vertical ? 0 : Array.from(piece.text).length * spaceOf(piece.style),
           glyphs: (piece) => (vertical ? 0 : measured(piece)),
-        }),
+        },
       );
+      line.width = lay(line.pieces, spacing);
+      // With no space in it to widen, its letters are set apart instead.
+      const over = room + before + after - line.width;
+      if (over > 1e-6 && !line.pieces.some(isBlank)) {
+        line.pieces = setApart(line.pieces, over, measured);
+        line.width += over;
+      }
       line.start = left - before;
       continue;
     }
@@ -1098,6 +1276,54 @@ export function layoutRich(
   };
 }
 
+/**
+ * A justified line without spaces, `over` pixels short: that much spread
+ * evenly between its Korean, Japanese and Chinese letters and its Latin
+ * words, each of these kept together (klreq 7.2). As it was when it has
+ * nothing to set apart.
+ */
+function setApart(
+  pieces: RichPiece[],
+  over: number,
+  measured: (piece: RichSpan) => number,
+): RichPiece[] {
+  const parts: RichPiece[] = [];
+  let units = 0;
+  for (const piece of pieces) {
+    const letters = Array.from(piece.text);
+    for (let from = 0; from < letters.length; ) {
+      const wide = isEastAsian(letters[from]);
+      let to = from + 1;
+      while (to < letters.length && isEastAsian(letters[to]) === wide) to += 1;
+      const { after, pull, ...plain } = piece;
+      parts.push({
+        ...plain,
+        text: letters.slice(from, to).join(''),
+        ...(from === 0 && pull ? { pull } : {}),
+        ...(to === letters.length && after ? { after } : {}),
+      });
+      units += wide ? to - from : 1;
+      from = to;
+    }
+  }
+  if (units < 2) return pieces;
+  const each = over / (units - 1);
+  let along = 0;
+  parts.forEach((part) => {
+    const wide = isEastAsian(part.text);
+    const count = wide ? Array.from(part.text).length : 1;
+    part.at = along;
+    part.width =
+      measured(part) * (part.squeeze ?? 1) +
+      count * (each + (part.tracking ?? 0));
+    if (wide) part.tracking = (part.tracking ?? 0) + each;
+    along += part.width;
+  });
+  // Nothing is set apart after the last.
+  parts[parts.length - 1].width -= each;
+  return parts;
+}
+
 /** What hangs past a margin at a line's edge: Photoshop's Roman Hanging Punctuation. */
 const HANGING = new Set(Array.from(`'"‘’“”,.-‐–—:;`));
 
@@ -1109,8 +1335,13 @@ function splitAt(pieces: Span[], count: number): [Span[], Span[]] {
   for (const piece of pieces) {
     const letters = Array.from(piece.text);
     const take = Math.max(0, Math.min(letters.length, count - seen));
-    if (take > 0)
-      head.push({ ...piece, text: letters.slice(0, take).join('') });
+    if (take > 0) {
+      const { after, ...cut } = piece;
+      head.push({
+        ...(take < letters.length ? cut : piece),
+        text: letters.slice(0, take).join(''),
+      });
+    }
     if (take < letters.length) {
       rest.push({ ...piece, text: letters.slice(take).join('') });
     }

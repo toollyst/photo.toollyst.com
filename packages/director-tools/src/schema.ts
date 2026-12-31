@@ -23,6 +23,8 @@ import {
   type EffectField,
   fieldSpec,
   getLayerSpec,
+  LATIN_GAP,
+  LINE_BREAKS,
   LINE_CAPS,
   LINE_JOINS,
   LIQUIFY_MODES,
@@ -52,6 +54,7 @@ import {
   TEXTURE_MODES,
   VECTOR_EFFECT_TYPES,
   VIEW_TRACK,
+  WIDE_MARKS,
   WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
@@ -486,6 +489,20 @@ export const ParagraphStyleInput = {
     .enum(TEXT_COMPOSERS)
     .optional()
     .describe('every-line: breaks weighed together, even lines.'),
+  breaks: z
+    .enum(LINE_BREAKS)
+    .optional()
+    .describe('Korean breaks between words, or at any letter.'),
+  wideMarks: z
+    .enum(WIDE_MARKS)
+    .optional()
+    .describe('Full-width marks: full, half where they meet, half.'),
+  latinGap: z
+    .number()
+    .min(LATIN_GAP[0])
+    .max(LATIN_GAP[1])
+    .optional()
+    .describe('Room between Korean and Latin, % of size.'),
   hyphenCapitalized: z
     .boolean()
     .optional()

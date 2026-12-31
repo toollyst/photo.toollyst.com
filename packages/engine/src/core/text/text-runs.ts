@@ -1,5 +1,7 @@
 import { parseVariations, variationsText } from './font-variations';
+import { LINE_BREAKS, type LineBreaks } from './line-breaks';
 import { keptTabStops } from './tab-stops';
+import { WIDE_MARKS, type WideMarks } from './wide-marks';
 
 /*
  * Styles on parts of one text: Photoshop's and Illustrator's character
@@ -94,6 +96,12 @@ export type ParagraphStyle = {
   tabStops?: string;
   /** Adobe's Single-line or Every-line Composer. */
   composer?: (typeof TEXT_COMPOSERS)[number];
+  /** Where Korean breaks: between words, or anywhere it may. */
+  breaks?: LineBreaks;
+  /** How much of their squares full-width marks keep. */
+  wideMarks?: WideMarks;
+  /** Room between Korean, Japanese or Chinese and Latin letters or digits side by side, % of the text size. */
+  latinGap?: number;
   /** Photoshop's Hyphenate, and its Hyphenation settings. */
   hyphenate?: boolean;
   hyphenMinWord?: number;
@@ -132,6 +140,7 @@ export const PARAGRAPH_DEFAULTS = {
   hyphenZone: 0,
   hyphenCapitalized: true,
   hangPunctuation: false,
+  latinGap: 0,
   wordSpacingMin: 80,
   wordSpacingDesired: 100,
   wordSpacingMax: 133,
@@ -192,6 +201,9 @@ export const PARAGRAPH_RANGES = {
 } as const satisfies Partial<
   Record<keyof ParagraphStyle, readonly [number, number]>
 >;
+
+/** The least and most room between Korean and Latin, % of the text size. */
+export const LATIN_GAP = [-25, 100] as const;
 
 const number = (min: number, max: number) => (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value)
@@ -267,6 +279,9 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   hyphenZone: number(...PARAGRAPH_RANGES.hyphenZone),
   hyphenCapitalized: boolean,
   hangPunctuation: boolean,
+  breaks: oneOf(LINE_BREAKS),
+  wideMarks: oneOf(WIDE_MARKS),
+  latinGap: number(...LATIN_GAP),
   wordSpacingMin: number(0, 1000),
   wordSpacingDesired: number(0, 1000),
   wordSpacingMax: number(0, 1000),
@@ -297,6 +312,8 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'spaceAfter',
   'tabStops',
   'composer',
+  'breaks',
+  'wideMarks',
   ...(Object.keys(PARAGRAPH_DEFAULTS) as (keyof typeof PARAGRAPH_DEFAULTS)[]),
 ];
 

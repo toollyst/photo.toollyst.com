@@ -1481,6 +1481,20 @@ export const engine: Messages = {
   'Roman hanging punctuation': '문장 부호 내어 걸기',
   'Quotes, commas, periods, hyphens, dashes, colons and semicolons at a line’s edge hang past the margin, so the letters line up.':
     '줄 끝의 따옴표, 쉼표, 마침표, 하이픈, 대시, 콜론, 세미콜론을 여백 밖으로 내어 글자의 가장자리를 맞춥니다.',
+  'Korean line breaks': '한글 줄바꿈',
+  'Where Korean breaks into lines: between words, or at any letter, so the lines fill. No line starts with a closing mark or ends with an opening one either way.':
+    '한글의 줄을 나누는 곳입니다. 낱말 사이에서만 나누거나, 줄이 차도록 글자마다 나눕니다. 어느 쪽이든 닫는 부호로 시작하거나 여는 부호로 끝나는 줄은 없습니다.',
+  'Between words': '어절',
+  'Any letter': '글자',
+  'Full-width marks': '전각 문장 부호',
+  'How wide 「」（）、。 are set: a full square, half where they meet each other, a space or a line’s end, or half everywhere.':
+    '「」（）、。의 폭입니다. 한 칸으로 두거나, 다른 부호나 띄어쓰기나 줄 끝과 만나는 곳만 반 칸으로 하거나, 모두 반 칸으로 합니다.',
+  'Full width': '한 칸',
+  'Half where they meet': '만나면 반 칸',
+  'All half': '반 칸',
+  'Between Korean and Latin': '한글과 영문 사이',
+  'Room added where Korean, Japanese or Chinese letters touch Latin letters or numbers, % of the size.':
+    '한글, 한자, 가나와 영문, 숫자가 붙은 곳에 넣는 간격입니다. 글자 크기에 대한 %입니다.',
   Hyphenate: '하이픈 넣기',
   'Words break at the end of a line with a hyphen, where the language’s rules allow.':
     '줄 끝의 낱말을 그 언어의 규칙이 허락하는 곳에서 하이픈으로 나눕니다.',

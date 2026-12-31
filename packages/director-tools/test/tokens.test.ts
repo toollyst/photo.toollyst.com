@@ -188,8 +188,9 @@ describe('what an agent reads', () => {
     const read = await reads(agent, photoId, title);
     expect(read.summary).toBeLessThan(1_400); // was 4 773
     expect(read.layers).toBeLessThan(2_200);
-    // 900 before text's hyphenation and justification settings.
-    expect(read.one).toBeLessThan(1_000);
+    // 900 before text's hyphenation and justification settings, 1 000
+    // before Korean line breaks, marks and the room beside Latin.
+    expect(read.one).toBeLessThan(1_050);
     expect(read.check).toBeLessThan(1_000);
   });
 

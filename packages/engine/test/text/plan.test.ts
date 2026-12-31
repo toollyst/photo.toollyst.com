@@ -105,13 +105,13 @@ describe('planning text', () => {
     expect(standsUpright('A')).toBe(false);
   });
 
-  it('sets punctuation in its vertical forms, and long vowel marks on their side', () => {
-    expect(columnParts('「はい。」', false).map((part) => part.text)).toEqual([
-      '﹁',
-      'は',
-      'い',
-      '︒',
-      '﹂',
+  it('turns full-width brackets, carries commas and full stops to the top right, and lays long vowel marks on their side', () => {
+    expect(columnParts('「はい。」', false)).toEqual([
+      { text: '「', upright: false },
+      { text: 'は', upright: true },
+      { text: 'い', upright: true },
+      { text: '。', upright: true, corner: 'square' },
+      { text: '」', upright: false },
     ]);
     expect(columnParts('ラーメン', false)).toEqual([
       { text: 'ラ', upright: true },

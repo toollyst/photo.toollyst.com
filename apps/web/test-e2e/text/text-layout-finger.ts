@@ -128,4 +128,21 @@ export function layoutByFinger() {
     await openValues(page);
     await fits(page, 'the values on a line');
   });
+
+  test('a Korean text is set by chips big enough for a finger', async ({
+    page,
+  }) => {
+    await canvas(page, '/ko');
+    await words(page, { text: '「봄」의 색 10가지를 골랐습니다' });
+    const column = await openValues(page);
+    const letters = column.getByRole('button', { name: '글자', exact: true });
+    await letters.scrollIntoViewIfNeeded();
+    await expectFingerSized({ letters });
+    await fits(page, 'a Korean text');
+    const { on } = await hand(page);
+    await on(letters);
+    await expect
+      .poll(async () => (await textValues(page)).breaks)
+      .toBe('letters');
+  });
 }

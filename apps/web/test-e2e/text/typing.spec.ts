@@ -58,8 +58,10 @@ test('a press puts a text there, what is typed shows, and a press beside it ends
   await page.keyboard.type('Hello there');
   await expect.poll(() => said(page)).toEqual(['Hello there']);
   await expect.poll(() => caretAt(page)).toBe(11);
-  // The caret went with the letters.
-  expect((await caret(page))?.x).toBeGreaterThan(x + 100);
+  // The caret went with the letters, wider once their font has come.
+  await expect
+    .poll(async () => (await caret(page))?.x ?? 0)
+    .toBeGreaterThan(x + 100);
   // A key of the editor's is a letter here.
   await page.keyboard.type(' vb');
   await expect.poll(() => said(page)).toEqual(['Hello there vb']);

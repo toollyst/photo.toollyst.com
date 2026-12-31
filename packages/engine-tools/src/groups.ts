@@ -227,6 +227,9 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
         keys: [
           'composer',
           'hangPunctuation',
+          'breaks',
+          'wideMarks',
+          'latinGap',
           ...starting('text', ['hyphen', 'wordSpacing']),
           ...starting('text', ['letterSpacing'], ['letterSpacing']),
           ...starting('text', ['glyphScaling']),

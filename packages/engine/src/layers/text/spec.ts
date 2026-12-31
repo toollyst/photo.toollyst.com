@@ -1,6 +1,7 @@
 import { identityWarp } from '../../core/place/placement';
 import { WARP_STYLES } from '../../core/place/warp-styles';
 import {
+  LATIN_GAP,
   PARAGRAPH_DEFAULTS as P,
   PARAGRAPH_RANGES,
 } from '../../core/text/text-runs';
@@ -284,6 +285,37 @@ export const text = defineLayer({
       hint: 'Quotes, commas, periods, hyphens, dashes, colons and semicolons at a line’s edge hang past the margin, so the letters line up.',
       default: P.hangPunctuation,
       visible: wrapped,
+    }),
+    breaks: prop.select({
+      label: 'Korean line breaks',
+      hint: 'Where Korean breaks into lines: between words, or at any letter, so the lines fill. No line starts with a closing mark or ends with an opening one either way.',
+      default: 'words',
+      options: [
+        { value: 'words', label: 'Between words' },
+        { value: 'letters', label: 'Any letter' },
+      ],
+      visible: wrapped,
+    }),
+    wideMarks: prop.select({
+      label: 'Full-width marks',
+      hint: 'How wide 「」（）、。 are set: a full square, half where they meet each other, a space or a line’s end, or half everywhere.',
+      default: 'full',
+      options: [
+        { value: 'full', label: 'Full width' },
+        { value: 'trim', label: 'Half where they meet' },
+        { value: 'half', label: 'All half' },
+      ],
+      visible: lined,
+    }),
+    latinGap: prop.number({
+      label: 'Between Korean and Latin',
+      hint: 'Room added where Korean, Japanese or Chinese letters touch Latin letters or numbers, % of the size.',
+      default: P.latinGap,
+      min: LATIN_GAP[0],
+      max: LATIN_GAP[1],
+      step: 1,
+      unit: '%',
+      visible: lined,
     }),
     hyphenate: prop.boolean({
       label: 'Hyphenate',

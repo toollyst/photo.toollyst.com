@@ -24,13 +24,17 @@ import {
   BOX_PAD,
   blockOf,
   blockSize,
+  breaksOf,
   columnParts,
+  cornerOf,
   flowMeasures,
   framedSize,
+  type InkMeasures,
   isOnPath,
   isVertical,
   lineHeightOf,
   type Measures,
+  partAdvance,
   textLines,
   wrapLines,
 } from './layout';
@@ -165,13 +169,12 @@ type Style = Parameters<typeof textLines>[0];
  * spacing. `baseline` is how far below the top of a line its baseline
  * sits, as the drawing sets it (else 0.8 of the size).
  */
-export type Measurer = ((px: number) => Measures) & {
-  baseline?: (px: number) => number | null;
-  /** How far above the baseline `text`'s ink reaches (a capital's, an x's height). */
-  inkTop?: (text: string, px: number) => number | null;
-  /** Measures in a style's font: the layer's values with a run's. */
-  styled?: (props: Record<string, unknown>) => Measurer;
-};
+export type Measurer = ((px: number) => Measures) &
+  InkMeasures & {
+    baseline?: (px: number) => number | null;
+    /** Measures in a style's font: the layer's values with a run's. */
+    styled?: (props: Record<string, unknown>) => Measurer;
+  };
 
 const UPRIGHT: Linear = [1, 0, 0, 1];
 /** A quarter turn clockwise: letters lie with their tops to the right. */
@@ -273,13 +276,13 @@ function columnPieces(
         const width = measures.measureText(part.text).width - spacing;
         // Tate-chu-yoko: the digits across the column, narrowed to an em.
         const k = part.across ? Math.min(1, px / Math.max(width, 1e-9)) : 1;
+        const corner = part.corner && cornerOf(part, width, px, measure);
         pieces.push({
           text: part.text,
-          x: middle - (width * k) / 2,
-          y: y + down,
+          x: middle + (corner ? corner.x : (-width * k) / 2),
+          y: y + (corner ? corner.y : down),
           m: k === 1 ? UPRIGHT : [k, 0, 0, 1],
         });
-        y += px + spacing;
       } else {
         // Turned, its em lies across the column: centered there.
         pieces.push({
@@ -288,8 +291,8 @@ function columnPieces(
           y,
           m: SIDEWAYS,
         });
-        y += measures.measureText(part.text).width;
       }
+      y += partAdvance(part, measures, px, spacing);
     }
   });
   return pieces;
@@ -762,7 +765,7 @@ function richPieces(
       if (!vertical) {
         const set = rect.x + line.start + piece.at;
         // Touch Type moves the letters, not their underline or leader.
-        const x = set + px * style.nudge;
+        const x = set + px * style.nudge - (piece.pull ?? 0);
         const y = rect.y + line.across - rise;
         if (!blank && style.turn) {
           // Turned letters, each about its own middle.
@@ -833,14 +836,13 @@ function richPieces(
         size * 0.8;
       const spacing = (size * Number(style.props.letterSpacing ?? 0)) / 100;
       // Touch Type moves the letters down the column, not their rule.
-      let y = top + px * style.nudge;
+      let y = top + px * style.nudge - (piece.pull ?? 0);
       if (!blank) {
         for (const part of columnParts(
           piece.text,
           style.props.upright === true,
           acrossOf(style.props as Style),
         )) {
-          const advance = along(s).measureText(part.text).width;
           if (part.upright) {
             const width =
               (own.measureText(part.text).width - spacing) * style.linear[0];
@@ -849,10 +851,18 @@ function richPieces(
               ? Math.min(1, size / Math.max(width, 1e-9))
               : 1;
             const [a, b, c, d] = style.linear;
+            const corner =
+              part.corner &&
+              cornerOf(
+                part,
+                width,
+                size,
+                measure.styled?.(style.props) ?? measure,
+              );
             pieces.push({
               text: part.text,
-              x: middle - (width * k) / 2,
-              y: y + down * style.linear[3],
+              x: middle + (corner ? corner.x : (-width * k) / 2),
+              y: y + (corner ? corner.y : down) * style.linear[3],
               m: k === 1 ? style.linear : [a * k, b * k, c, d],
               s,
             });
@@ -866,7 +876,9 @@ function richPieces(
               s,
             });
           }
-          y += advance;
+          y +=
+            partAdvance(part, own, size, spacing) * style.stretch +
+            (piece.tracking ?? 0);
         }
       }
       const bar = (at: number) =>
@@ -1361,7 +1373,7 @@ export function planText(
       const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
       const room = (vertical ? box.height : box.width) - pad * 2;
       const wrapped = lines.flatMap((line) =>
-        wrapLines(along, [line], room).map((text, i) => ({
+        wrapLines(along, [line], room, breaksOf(props)).map((text, i) => ({
           text,
           first: i === 0,
         })),

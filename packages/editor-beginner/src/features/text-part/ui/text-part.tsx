@@ -52,13 +52,13 @@ import { useTabs } from '../../../shared/model/tabs';
 import {
   isBold,
   pickedOf,
-  putAlign,
   putFont,
   putLayer,
+  putParagraph,
   putSize,
   putStyle,
   putWords,
-  shownAlign,
+  shownParagraph,
   shownSize,
   shownStyle,
 } from '../../../shared/model/tools/letters';
@@ -71,8 +71,10 @@ import {
 import { BarChip, Swatch } from '../../../shared/ui/glass';
 import { ValueLine } from '../../../shared/ui/px-slider';
 import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';
+import { eastAsianIn } from '../model/east-asian';
 import { faceIn, useAxes, useFaces } from '../model/faces';
 import { Axes } from './axes';
+import { EastAsian } from './east-asian';
 import { Layout } from './layout';
 import { LikeFonts } from './like-fonts';
 import { Styles } from './styles';
@@ -143,7 +145,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
   const face = faceIn(faces, String(font.value), Number(weight.value));
   const axes = useAxes(String(font.value));
   const vertical = step.values.orientation === 'vertical';
-  const align = shownAlign(step, here);
+  const align = shownParagraph(step, here, 'align');
   const tabs = useTabs((s) => s.on);
   const ruler = tabs || wordsOf(step).includes('\t');
   const frame = layerFrame(photo);
@@ -395,7 +397,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
               label={t(vertical ? down : name)}
               pressed={!align.mixed && align.value === each}
               icon={<Icon className={vertical ? 'rotate-90' : undefined} />}
-              onClick={() => putAlign(photo.id, step.id, each)}
+              onClick={() => putParagraph(photo.id, step.id, 'align', each)}
             />
           ))}
         </div>
@@ -422,12 +424,17 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
           onClick={() =>
             putLayer(photo.id, step.id, {
               orientation: vertical ? 'horizontal' : 'vertical',
+              // Years and prices stand in their column, as in print.
+              ...(!vertical && !Number(step.values.acrossDigits ?? 0)
+                ? { acrossDigits: 2 }
+                : {}),
             })
           }
         />
       </div>
       {here && ruler ? <Tabs photo={photo} step={step} typing={here} /> : null}
       <Layout photo={photo} step={step} />
+      <EastAsian photo={photo} step={step} typing={here} />
       <div className="grid grid-cols-4 gap-1">
         {TEXT_LOOKS.map((each) => (
           <BarChip
@@ -454,36 +461,40 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
   );
 }
 
+/** What it shows of every text. */
+const SHOWN = [
+  'text',
+  'font',
+  'weight',
+  'size',
+  'color',
+  'align',
+  'italic',
+  'uppercase',
+  'letterSpacing',
+  'lineHeight',
+  'orientation',
+  'variations',
+  'tabStops',
+  'pathStart',
+  'pathEffect',
+  'pathFlip',
+  'baselineShift',
+  'areaColumns',
+  'areaAlign',
+  'areaGutter',
+];
+
 export const textPart: OwnPart = {
   id: 'text',
   when: (step) => step.toolId === 'layer:text',
   Part: TextPart,
-  omit: [
-    'text',
-    'font',
-    'weight',
-    'size',
-    'color',
-    'align',
-    'italic',
-    'uppercase',
-    'letterSpacing',
-    'lineHeight',
-    'orientation',
-    'variations',
-    'tabStops',
-    'pathStart',
-    'pathEffect',
-    'pathFlip',
-    'baselineShift',
-    'areaColumns',
-    'areaAlign',
-    'areaGutter',
-  ],
+  omit: (step) => [...SHOWN, ...eastAsianIn(step)],
   controls: {
     size: 'letters-size',
     letterSpacing: 'letters-spacing',
     lineHeight: 'letters-lines',
+    latinGap: 'text-latin-gap',
     color: 'letters-color',
   },
 };
