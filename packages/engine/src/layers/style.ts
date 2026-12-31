@@ -1403,10 +1403,6 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
   return Object.keys(style).length ? style : null;
 }
 
-/** Whether a layer's values switch on any effect that shows. */
-export const isStyled = (values: Record<string, unknown>) =>
-  layerStyle(values) !== null;
-
 /**
  * The values that turn every effect off: what a layer's own pixels are
  * drawn with when its style goes into a file that draws it (Photoshop).
@@ -1424,6 +1420,21 @@ export const STYLE_OFF: Record<StyleEffect, false> & { styleMore: [] } = {
   styleSatin: false,
   styleBevel: false,
 };
+
+const SWITCHES = Object.keys(STYLE_OFF);
+
+/** Whether a layer's values switch on any effect that shows. */
+export function isStyled(values: Record<string, unknown>): boolean {
+  const { styleFill } = values;
+  // Most layers have none: told by the switches alone, a list asks it of every row.
+  const plain =
+    (styleFill === undefined || styleFill === 100) &&
+    SWITCHES.every((key) => {
+      const value = values[key];
+      return !value || (Array.isArray(value) && !value.length);
+    });
+  return !plain && layerStyle(values) !== null;
+}
 
 const shadowValues = (dropShadow: ShadowStyle) => ({
   styleShadowColor: dropShadow.color,

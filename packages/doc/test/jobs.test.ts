@@ -31,8 +31,9 @@ function hiddenText() {
   return { photo, textId: made.id, layerId };
 }
 
-const props = (job: { layers: { props: Record<string, unknown> }[] }) =>
-  job.layers[0].props;
+const props = (job: {
+  layers: readonly { props: Record<string, unknown> }[];
+}) => job.layers[0].props;
 
 describe('aloneJobs', () => {
   it('draws a step on its own, shown, as it mixes', () => {

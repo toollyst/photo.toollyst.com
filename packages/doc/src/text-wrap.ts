@@ -47,8 +47,8 @@ export function wrapsFor(
 export function withWraps(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   step: Step,
-  layers: LayerData[],
-): LayerData[] {
+  layers: readonly LayerData[],
+): readonly LayerData[] {
   const [text] = layers;
   if (text?.kind !== 'text' || !flows(text.props)) return layers;
   const wraps = wrapsFor(photo, step);

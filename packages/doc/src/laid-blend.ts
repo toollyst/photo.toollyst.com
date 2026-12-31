@@ -66,8 +66,8 @@ export const blendLaid = (laid: ReadonlyMap<string, string>, step: Step) =>
 export function asLaid<Layer extends { props: Record<string, unknown> }>(
   photo: Layers,
   step: Step,
-  layers: Layer[],
-): Layer[] {
+  layers: readonly Layer[],
+): readonly Layer[] {
   const board = step.toolId === BOARD_TOOL;
   const blend = blendLaid(laidBlends(photo), step);
   if (!blend) return layers;

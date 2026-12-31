@@ -18,7 +18,7 @@ export function readPath(layers: readonly LayerData[], path: string): unknown {
 
 /** Writes in place. Only call it on layers you own (e.g. freshly cloned). */
 export function writePath(
-  layers: LayerData[],
+  layers: readonly LayerData[],
   path: string,
   value: unknown,
 ): void {

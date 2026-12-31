@@ -1600,6 +1600,7 @@ export {
   fieldSpec,
   isBound,
   isFieldVisible,
+  layersMade,
   materialize,
   propAt,
   startValues,

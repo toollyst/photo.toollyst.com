@@ -52,8 +52,8 @@ function refsOf(step: Step): readonly string[] {
 /** A PDF output's layers with the document's resolution, which sizes a page the same as the photo. */
 const withResolution = (
   photo: Partial<Pick<PhotoDocument, 'layout'>>,
-  layers: LayerData[],
-): LayerData[] =>
+  layers: readonly LayerData[],
+): readonly LayerData[] =>
   layers.some(({ kind }) => kind === 'pdf')
     ? layers.map((layer) =>
         layer.kind === 'pdf'
@@ -384,9 +384,9 @@ export const cutOrFilled = (step: Step): boolean =>
   );
 
 /** What a step's layers do on their own, asked at every move of a slider: found once per step (`stepLayers`). */
-const known = new WeakMap<LayerData[], 'runs' | 'reads' | 'neither'>();
+const known = new WeakMap<readonly LayerData[], 'runs' | 'reads' | 'neither'>();
 
-function doingOf(layers: LayerData[]) {
+function doingOf(layers: readonly LayerData[]) {
   let doing = known.get(layers);
   if (!doing) {
     doing = layers.some(runsAgain)

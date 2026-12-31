@@ -162,10 +162,10 @@ function drawnProps({
   return next;
 }
 
-const drawnLayers = new WeakMap<LayerData[], LayerData[]>();
+const drawnLayers = new WeakMap<readonly LayerData[], readonly LayerData[]>();
 
 /** A step's layers (`stepLayers`) as they are drawn; null for an unknown tool. */
-export function layersDrawn(step: Step): LayerData[] | null {
+export function layersDrawn(step: Step): readonly LayerData[] | null {
   const layers = stepLayers(step);
   if (!layers) return null;
   const known = drawnLayers.get(layers);
@@ -177,7 +177,7 @@ export function layersDrawn(step: Step): LayerData[] | null {
     same = false;
     return Object.freeze({ ...layer, props: Object.freeze(props) });
   });
-  const drawn = same ? layers : (Object.freeze(made) as LayerData[]);
+  const drawn = same ? layers : Object.freeze(made);
   drawnLayers.set(layers, drawn);
   return drawn;
 }

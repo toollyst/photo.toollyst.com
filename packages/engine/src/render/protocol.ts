@@ -70,7 +70,7 @@ export type NestedBoard = { board: string; boardFrom?: 'below' };
 export type StepJob = {
   id: string;
   enabled: boolean;
-  layers: LayerData[];
+  layers: readonly LayerData[];
   /** It draws the photo itself, under what crops and turns it: Camera RAW, the noise taken out, the lens. */
   photoSide?: true;
   board?: string;

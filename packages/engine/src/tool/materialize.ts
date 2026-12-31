@@ -64,8 +64,8 @@ type Plan = {
     props: Readonly<Record<string, unknown>>;
   }[];
   defaults: Readonly<FormValues>;
-  /** Each bound field: its key, the layer it writes, and the prop. */
-  bound: readonly (readonly [key: string, layer: number, prop: string])[];
+  /** Each bound field by its key: the layer it writes, and the prop. */
+  bound: ReadonlyMap<string, readonly [layer: number, prop: string]>;
   computed: readonly (readonly [key: string, field: ToolField])[];
 };
 
@@ -106,7 +106,7 @@ function planOf(tool: AnyTool): Plan {
     };
   });
   const defaults: FormValues = {};
-  const bound: [string, number, string][] = [];
+  const bound = new Map<string, [number, string]>();
   const computed: [string, ToolField][] = [];
   for (const [key, field] of Object.entries(tool.fields)) {
     if (!isBound(field)) {
@@ -120,7 +120,7 @@ function planOf(tool: AnyTool): Plan {
       throw new Error(`No layer "${layerId}" for path "${field.bind}"`);
     }
     defaults[key] = layers[index].props[prop];
-    bound.push([key, index, prop]);
+    bound.set(key, [index, prop]);
   }
   const plan: Plan = {
     layers: frozen(layers),
@@ -183,22 +183,33 @@ const made = new WeakMap<
 >();
 
 /**
- * Turns a request into the layers the engine renders, every prop
- * normalized by its spec: those the request, a computed field or an
- * override sets, here; the rest are the tool's own, normalized once. The
- * layers are the caller's to change; what a prop holds is not.
+ * The layers a request is, every prop normalized by its spec: those the
+ * request, a computed field or an override sets, here; the rest are the
+ * tool's own, normalized once. The same layers for the same request, for
+ * all who ask: frozen, whoever wants other props makes a new layer.
  */
-export function materialize(tool: AnyTool, request: ToolRequest): LayerData[] {
+export function layersMade(
+  tool: AnyTool,
+  request: ToolRequest,
+): readonly LayerData[] {
   const { values, overrides } = request;
   const known = values && made.get(values);
-  const layers =
-    known && known.tool === tool && known.overrides === overrides
-      ? known.layers
-      : layersOf(tool, request);
-  if (values && layers !== known?.layers) {
-    made.set(values, { tool, overrides, layers });
+  if (known && known.tool === tool && known.overrides === overrides) {
+    return known.layers;
   }
-  return layers.map(({ id, kind, props }) => ({
+  const layers = layersOf(tool, request);
+  for (const layer of layers) {
+    Object.freeze(layer.props);
+    Object.freeze(layer);
+  }
+  Object.freeze(layers);
+  if (values) made.set(values, { tool, overrides, layers });
+  return layers;
+}
+
+/** `layersMade`, the caller's to change; what a prop holds is not. */
+export function materialize(tool: AnyTool, request: ToolRequest): LayerData[] {
+  return layersMade(tool, request).map(({ id, kind, props }) => ({
     id,
     kind,
     props: { ...props },
@@ -215,10 +226,13 @@ function layersOf(tool: AnyTool, request: ToolRequest): LayerData[] {
   /** Props set from outside the tool, by layer: normalized below. */
   const touched = layers.map(() => new Set<string>());
   const given = request.values ?? {};
-  const values = { ...plan.defaults, ...given };
-  for (const [key, index, prop] of plan.bound) {
-    layers[index].props[prop] = values[key];
-    if (Object.hasOwn(given, key)) touched[index].add(prop);
+  // What isn't given is as the plan has it.
+  for (const key of Object.keys(given)) {
+    const field = plan.bound.get(key);
+    if (!field) continue;
+    const [index, prop] = field;
+    layers[index].props[prop] = given[key];
+    touched[index].add(prop);
   }
   const set = (path: string, value: unknown) => {
     const [layerId, prop] = splitPath(path);
@@ -228,8 +242,11 @@ function layersOf(tool: AnyTool, request: ToolRequest): LayerData[] {
     touched[index].add(prop);
   };
   // Computed fields go second, so a preset can override what a bound field set.
-  for (const [key, field] of plan.computed) {
-    if (!isBound(field)) field.apply(values[key], set, values);
+  if (plan.computed.length) {
+    const values = { ...plan.defaults, ...given };
+    for (const [key, field] of plan.computed) {
+      if (!isBound(field)) field.apply(values[key], set, values);
+    }
   }
   for (const [path, value] of Object.entries(request.overrides ?? {})) {
     set(path, value);
@@ -256,7 +273,7 @@ export function isFieldVisible(
   tool: AnyTool,
   key: string,
   values: FormValues,
-  layers: LayerData[],
+  layers: readonly LayerData[],
 ): boolean {
   const field = tool.fields[key];
   if (field.visible) return field.visible(values);
