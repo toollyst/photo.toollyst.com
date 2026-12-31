@@ -46,8 +46,8 @@ export type AreaAsk =
   | { kind: 'noise'; from?: NoiseJob }
   /** The things of a name in it (`selection/named`). */
   | { kind: 'named'; words: string }
-  /** The edge of the `at`th of the things of a name, for the selection of them all: found, and kept for it. */
-  | { kind: 'outline'; boxes: NamedBox[]; at: number }
+  /** The edge of the `at`th of the things of a name, for the selection of them all: found, and kept for it; `color`: whether what is in it is of that color. */
+  | { kind: 'outline'; boxes: NamedBox[]; at: number; color?: string }
   /** The lines of text in it, and what they say. */
   | { kind: 'words' }
   /** A line of it, level: `high` pixels tall, at most `most` wide. */
@@ -67,8 +67,10 @@ export type AreaAnswer =
       data: Uint8ClampedArray<ArrayBuffer>;
     }
   | { kind: 'noise'; noise: PhotoNoise }
-  | { kind: 'named'; things: NamedThing[] }
-  | { kind: 'outline' }
+  /** `color`: the one the words ask them in, which they aren't held to yet. */
+  | { kind: 'named'; things: NamedThing[]; color: string | null }
+  /** `is`: of the color asked for; true when none was. */
+  | { kind: 'outline'; is: boolean }
   | ({ kind: 'words' } & Words)
   | { kind: 'strip'; strip: Strip }
   | { kind: 'color'; color: string };

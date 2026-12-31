@@ -72,7 +72,7 @@ export async function foundIn(
     }
     case 'named': {
       const { words } = shape;
-      const { things } = await ask<'named'>({ kind: 'named', words });
+      const { things, color } = await ask<'named'>({ kind: 'named', words });
       const left = shape.boxes.filter(({ off }) => off);
       const boxes = things
         .map(({ box }) => box)
@@ -84,7 +84,28 @@ export async function foundIn(
               ? { ...box, off: true }
               : box,
         );
-      return boxes.length ? { shape: { ...shape, boxes } } : null;
+      if (!boxes.length) return null;
+      if (!color || left.length) return { shape: { ...shape, boxes } };
+      // Found as things of that name; of the color, by what is in them.
+      const right: boolean[] = [];
+      for (const at of boxes.keys()) {
+        const { is } = await ask<'outline'>({
+          kind: 'outline',
+          boxes,
+          at,
+          color,
+        });
+        right.push(is);
+      }
+      return {
+        shape: {
+          ...shape,
+          // None of them: then the color is not what tells them apart.
+          boxes: right.some(Boolean)
+            ? boxes.map((box, at) => (right[at] ? box : { ...box, off: true }))
+            : boxes,
+        },
+      };
     }
     case 'people': {
       if (shape.person === null) return { shape };

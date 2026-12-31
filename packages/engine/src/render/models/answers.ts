@@ -7,6 +7,8 @@ import type {
   AreaAsk,
 } from '../../selection/answers';
 import { type DepthMap, depthOn } from '../../selection/depth';
+import { colorAsked, isOfColor } from '../../selection/named/color';
+import { inEnglish } from '../../selection/named/korean';
 import { thingsSeen } from '../../selection/objects';
 import { onUnder, underOf } from '../bake';
 import { reading } from '../cache';
@@ -29,6 +31,7 @@ import {
   cachedObjectMask,
   cachedObjectUnder,
   lookedAtForThings,
+  type ObjectMask,
   passedObjectAt,
 } from './objects';
 import { cachedPeople } from './people';
@@ -82,6 +85,18 @@ function pixelsOf(picture: ImageBitmap): AreaAnswer {
   return { kind: 'pixels', width, height, data };
 }
 
+/** What of a picture is in a view, on a mask's grid. */
+function viewPixels(
+  picture: ImageBitmap,
+  { view, width, height }: ObjectMask,
+): Uint8ClampedArray {
+  const [, context] = createCanvas(width, height);
+  context.imageSmoothingQuality = 'high';
+  const [across, down] = [width / view.width, height / view.height];
+  context.drawImage(picture, -view.x * across, -view.y * down, across, down);
+  return context.getImageData(0, 0, width, height).data;
+}
+
 async function answered(
   picture: ImageBitmap,
   ask: AreaAsk,
@@ -119,15 +134,25 @@ async function answered(
       return {
         kind: 'named',
         things: await namedIn(picture, ask.words, status, asker),
+        color: colorAsked(inEnglish(ask.words) ?? ask.words),
       };
     case 'outline': {
-      const { boxes, at } = ask;
+      const { boxes, at, color } = ask;
       const seen = thingsSeen(boxes, picture)[at];
-      if (seen) {
-        const { box, view } = seen;
-        await cachedObjectMask(picture, box, undefined, status, asker, view);
-      }
-      return { kind: 'outline' };
+      if (!seen) return { kind: 'outline', is: false };
+      const { box, view } = seen;
+      const mask = await cachedObjectMask(
+        picture,
+        box,
+        undefined,
+        status,
+        asker,
+        view,
+      );
+      return {
+        kind: 'outline',
+        is: !color || !!isOfColor(color, viewPixels(picture, mask), mask.data),
+      };
     }
     case 'words':
       return {

@@ -167,6 +167,17 @@ describe('selecting what is found at a place', () => {
     expect(window.committed.get('beach.jpg')?.area?.parts).toHaveLength(1);
   });
 
+  test('asked for in a color, leaves out those of another, to be put back', async () => {
+    const { call, shape } = await setUp();
+    const { data } = await call('select_area', {
+      ...SELECT,
+      kind: 'named',
+      words: 'red cup',
+    });
+    expect(data.area.shapes).toBe('named “red cup” (1 of 2)');
+    expect(shape()).toMatchObject({ boxes: [{ off: true }, { x: 0.6 }] });
+  });
+
   test('says so when nothing is called that, or there are fewer', async () => {
     const { call, shape } = await setUp();
     const none = await call('find_things', { photoId: null, words: 'zebra' });

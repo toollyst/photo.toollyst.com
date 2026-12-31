@@ -498,6 +498,7 @@ describe('things found by their name', () => {
       asked.push(job);
       return {
         kind: 'named',
+        color: null,
         things: boxes.map((box, i) => ({ box, sure: 0.9 - i / 10 })),
       };
     };
@@ -524,6 +525,27 @@ describe('things found by their name', () => {
         ({ box }) => box,
       ),
     ).toEqual([TALL, RED]);
+  });
+
+  it('asked for in a color, are those of it; all of them where none is', async () => {
+    const asking = (is: (at: number) => boolean) => async (job: AnswerJob) => {
+      const { ask } = job;
+      if (ask.kind === 'outline') {
+        expect(ask.color).toBe('red');
+        return { kind: 'outline' as const, is: is(ask.at) };
+      }
+      const said = await names(RED, TALL).answer(job);
+      return { ...said, color: 'red' } as AreaAnswer;
+    };
+    const boxes = async (is: (at: number) => boolean) => {
+      const answer = asking(is);
+      const made = await pickFlow(EMPTY, WORDS, 'replace', { answer });
+      return 'problem' in made ? made : made.shape;
+    };
+    expect(await boxes((at) => at === 1)).toMatchObject({
+      boxes: [{ ...TALL, off: true }, RED],
+    });
+    expect(await boxes(() => false)).toMatchObject({ boxes: [TALL, RED] });
   });
 
   it('that are none are nothing to select', async () => {

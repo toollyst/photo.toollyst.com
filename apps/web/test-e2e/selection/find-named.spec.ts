@@ -86,6 +86,31 @@ test('of several, one is left out or put back by its number in the column or on 
   await expect(chip(page, 1)).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('asked for in a color, those of another are left out, to be put back', async ({
+  page,
+}) => {
+  await openNamed(page);
+  await page.keyboard.press('m');
+  // The person, their shirt, the ball and the box.
+  await ask(page, 'red thing');
+  await expect(chip(page, 4)).toBeVisible();
+  await edgeThere(page);
+  expect(
+    await thingChips(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((each) => each.ariaPressed)),
+  ).toEqual(['true', 'false', 'false', 'true']);
+  expect(await boxOf(page)).toEqual([60, 60, 480, 300]);
+  await ask(page, 'blue thing');
+  await expect.poll(() => boxOf(page)).toEqual([380, 220, 120, 120]);
+  // None is: they are told by their name alone.
+  await ask(page, 'purple thing');
+  await expectTitle(page, 'purple thing');
+  await expect(thingChips(page).locator('[aria-pressed="false"]')).toHaveCount(
+    0,
+  );
+});
+
 test('what isn’t there is said, and the selection stays as it was; no words ask for nothing', async ({
   page,
 }) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Rect } from '../../src/core/types';
+import { colorAsked, isOfColor } from '../../src/selection/named/color';
 import {
   overlap,
   type SeenThings,
@@ -233,5 +234,43 @@ describe('where many things are looked at', () => {
     );
     expect(across(small)).toBeLessThan(200);
     expect(across(large)).toBeGreaterThan(3000);
+  });
+});
+
+describe('the color a thing is asked for in', () => {
+  it('is the first word, with a thing after it', () => {
+    expect(colorAsked('red umbrella')).toBe('red');
+    expect(colorAsked('The grey car')).toBe('gray');
+    expect(colorAsked(inEnglish('파란 의자') ?? '')).toBe('blue');
+    expect(colorAsked('orange')).toBeNull();
+    expect(colorAsked('person wearing a red hat')).toBeNull();
+    expect(colorAsked('')).toBeNull();
+  });
+
+  it('is told by what is inside its edge alone, enough of it', () => {
+    const pixels = (...colors: [number, number, number][]) =>
+      Uint8ClampedArray.from(colors.flatMap((rgb) => [...rgb, 255]));
+    const [red, navy, white, shade]: [number, number, number][] = [
+      [200, 40, 40],
+      [30, 40, 110],
+      [235, 235, 240],
+      [120, 122, 125],
+    ];
+    const four = [1, 1, 1, 1];
+    expect(isOfColor('red', pixels(red, red, white, white), four)).toBe(true);
+    expect(isOfColor('blue', pixels(red, red, white, white), four)).toBe(false);
+    expect(isOfColor('blue', pixels(navy, navy, navy, red), four)).toBe(true);
+    // White in the shade is gray too.
+    expect(isOfColor('white', pixels(white, white, shade, shade), four)).toBe(
+      true,
+    );
+    expect(isOfColor('gray', pixels(white, white, shade, shade), four)).toBe(
+      true,
+    );
+    // What is behind it says nothing.
+    expect(
+      isOfColor('red', pixels(red, white, white, red), [0, 1, 1, 0.5]),
+    ).toBe(false);
+    expect(isOfColor('red', pixels(red), [0])).toBeNull();
   });
 });

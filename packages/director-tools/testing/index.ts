@@ -299,7 +299,11 @@ export function seenIn(ask: AreaAsk): AreaAnswer {
               { box: { x: 0.2, y: 0.5, width: 0.1, height: 0.2 }, sure: 0.4 },
             ]
           : [],
+        color: /red|빨간/.test(ask.words) ? 'red' : null,
       };
+    case 'outline':
+      // The one on the right is red.
+      return { kind: 'outline', is: !ask.color || ask.boxes[ask.at].x > 0.5 };
     default:
       throw new Error(`Nothing here says its ${ask.kind}.`);
   }

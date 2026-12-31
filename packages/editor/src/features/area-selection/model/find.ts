@@ -10,7 +10,9 @@ import {
   wentTo,
 } from '@photo/doc';
 import {
+  type AnswerJob,
   type Area,
+  type AreaAnswer,
   type AreaShape,
   renderEngine,
   type SelectionMask,
@@ -317,6 +319,20 @@ async function keepParts(photoId: string, key: string) {
 /** What is looked for: a shape, or what makes one of what the photo says by then; null when nothing is there. */
 type Wanted = AreaShape | (() => Promise<AreaShape | null>);
 
+/** What the photo says; of many things one after another, how many it told is said, and none once it is let go of. */
+async function told(
+  now: Job,
+  photoId: string,
+  job: AnswerJob,
+): Promise<AreaAnswer> {
+  if (job.ask.kind === 'outline') {
+    if (!now.live) return { kind: 'outline', is: false };
+    const { at, boxes } = job.ask;
+    say(now, 'finding', { done: at, all: boxes.length });
+  }
+  return areaAnswer(photoId, job);
+}
+
 /** Finds the edges of things one after another, saying how many have them: let go of, it is at most one more that a model still works out. */
 async function outline(
   now: Job,
@@ -326,9 +342,8 @@ async function outline(
   const { boxes } = shape;
   for (const [at, { off }] of boxes.entries()) {
     if (off) continue;
-    say(now, 'finding', { done: at, all: boxes.length });
     const ask = { kind: 'outline' as const, boxes, at };
-    await areaAnswer(photo.id, answerJob(photo, ask, shape));
+    await told(now, photo.id, answerJob(photo, ask, shape));
     if (!now.live) return;
   }
 }
@@ -350,7 +365,10 @@ async function look(
     sayNone(thing);
     return null;
   }
-  const made = await pickFlow(photo, shape, change, photoPorts(photoId));
+  const made = await pickFlow(photo, shape, change, {
+    ...photoPorts(photoId),
+    answer: (asked) => told(now, photoId, asked),
+  });
   if (!now.live) return null;
   if ('problem' in made) {
     const part =
