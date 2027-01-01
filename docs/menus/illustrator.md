@@ -11,7 +11,7 @@
 | Place, Links › Relink, Edit Original, Embed | 있음 | 추가 › 이미지. 원본을 참조하고 못 찾으면 폴더로 한 번에 다시 찾음 |
 | 여는 형식 › AI, PDF, SVG, PSD, TIFF, PNG, JPEG | 있음 | 벡터와 글자를 살려 엶 |
 | 여는 형식 › EPS | 뺌 | 프로그램이 든 옛 인쇄 형식(PostScript). 안전하게 풀 길이 없음 |
-| 여는 형식 › DWG, DXF | N-31 | DXF만 |
+| 여는 형식 › DWG, DXF | 있음 | DXF. DWG는 DXF로 저장하라고 말함(형식이 공개되지 않음) |
 | 여는 형식 › Word, RTF | 뺌 | 글은 붙여넣기로 |
 | Save as Template | 있음 | 프로젝트 파일을 열어 복제 |
 | Export for Screens, Export As, Save for Web, Export Selection | 있음 | 분할과 에셋(배율마다), 내보내기 |
@@ -66,7 +66,7 @@
 | Repeat › Radial, Grid, Mirror | 있음 | 반복 |
 | Objects on Path | 있음 | 선 위에 놓기 |
 | Intertwine | 있음 | 모양 만들기의 "일부를 앞으로" |
-| Blend › Make, Spine, Reverse, Expand | 있음 | 블렌드(점의 수가 다른 두 모양은 N-31) |
+| Blend › Make, Spine, Reverse, Expand | 있음 | 블렌드(점의 수가 다른 두 모양도) |
 | Envelope Distort › Warp, Mesh, Top Object | 있음 | 휘기, 맨 위 모양으로 만들기 |
 | Perspective | 있음 | 원근 격자 |
 | Live Paint › Make, Gap Options, Merge, Expand, Release | 있음 | 라이브 페인트 |
@@ -76,7 +76,7 @@
 | Clipping Mask, Compound Path, Compound Shape | 있음 | 클리핑, 겹친 경로 |
 | Artboards › Convert, Fit, Rearrange, Duplicate, Lock | 있음 | 아트보드 도구 |
 | Artboard Options › Center Mark, Cross Hairs, Video Safe Areas | 있음 | 가운데와 안전 영역(SMPTE ST 2046-1: 93%, 90%) |
-| Graph › Type, Data, Design, Marker | 있음 | 그래프. 그림으로 막대를 채우는 Design은 N-31 |
+| Graph › Type, Data, Design, Marker | 있음 | 그래프. 막대를 다른 레이어의 그림으로 |
 | Collect for Export | 있음 | 에셋에 더하기 |
 | Release to Layers | 있음 | 레이어 풀기(⇧⌘G): 담긴 것마다 레이어. 쌓이는 차례(Build)는 프레임 만들기 |
 | Turntable(Generate Views) | G-10 | |
@@ -142,7 +142,7 @@
 | Show Live Paint Gaps, Show Text Threads | 있음 | 도구를 쥔 동안 |
 | Smart Guides, Perspective Grid, Rulers, Grid, Guides | 있음 | 자, 격자, 안내선 |
 | Snap to Grid, Pixel, Point, Glyph | 있음 | 붙기. 글자에 붙기는 Type의 줄 |
-| Snap Perpendicular, Tangent | N-31 | |
+| Snap Perpendicular, Tangent | 있음 | 펜과 선이 모양에 닿거나 수직인 곳에. 곡선에도 |
 | New View, Edit Views | 있음 | 이 보기 저장, 이름 바꾸기와 지우기(눈 단추) |
 
 ## Window
@@ -171,7 +171,7 @@
 | Pen, Add, Delete, Anchor Point, Curvature | 있음 | P, 곡률, 점 고치기 |
 | Line, Arc, Spiral, Rectangular Grid, Polar Grid | 있음 | 선과 격자 |
 | Rectangle, Rounded, Ellipse, Polygon, Star | 있음 | 도형(U) |
-| Live Pie(타원의 파이 각) | N-31 | |
+| Live Pie(타원의 파이 각) | 있음 | 타원의 테두리를 끌어서 |
 | Flare | 있음 | 렌즈 플레어 레이어 |
 | Paintbrush, Blob Brush, Pencil, Smooth, Path Eraser, Join, Shaper | 있음 | 브러시, 연필, 매끄럽게, 잇기 |
 | Eraser, Scissors, Knife | 있음 | 모양 지우기, 자르기 |

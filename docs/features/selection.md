@@ -20,6 +20,8 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(영역 선택, AI 마
 
 ## 선택 다듬기
 
+**선택을 경로로**(포토샵의 Make Work Path, N-31): 선택의 단추 "경로로"와 기능 `path-from-area`, 에이전트는 `selection`의 `path`(`amount`는 벗어나도 되는 px, 1). 윤곽으로 된 선택은 그 윤곽 그대로, 나머지는 반쯤 든 곳을 따라 점이 적은 곡선으로 맞춥니다(`trace/outline.ts`의 `maskOutline`, `doc`의 `selectionPathFlow`). 펜이 지금 쥔 색과 굵기의 가는 선입니다.
+
 **선택 다듬기**(포토샵의 선택 및 마스크, S-22): 고침 `AreaModify`의 `edge` 하나가 가장자리의 값을 모두 지닙니다: `specks`·`even`·`radius`·`contrast`(0–100)·`move`와 칠한 획 `strokes`(`find` 다시 찾기·`add`·`take`·`back` 되돌리기, `size`는 지름). 길이는 짧은 변의 %이고 페더와 색 번짐(`Area.decontaminate`)은 선택의 바깥 값입니다. 차례는 하나입니다: **처음 마스크 → 얼룩 → 매끄럽게 → 반경 → 획(칠한 차례) → 대비 → 옮기기 → 페더 → 반전.**
 
 - **셈**(`packages/engine/src/selection/edging/`, 순수 함수): `radius.ts`(반경 ÷ 3의 칸에서 푸는 색 가이드 필터, 직선을 원본 픽셀에 입히고 반경의 바깥 40%에서 마스크로 서서히 돌아감), `find.ts`(획 자리만 붓 반지름 ÷ 10의 칸에서 닫힌 식 매팅, 색 가이드 필터의 답에 약하게 붙듦, 획마다 칠한 차례로), `even.ts`(50% 경계까지의 부호 있는 거리를 고르고 그만큼 법선 쪽에서 읽음), `move.ts`(원판 최대·최소), `specks.ts`(떨어진 조각과 구멍), `contrast.ts`·`feather.ts`. 칸은 사진의 (0, 0)에 맞춰 두므로 상자와 타일이 달라도 같은 값이고, 자른 사진에서는 `corner`(자른 틀의 처음 자리)가 그 격자를 지킵니다. 처음 다듬을 때의 그림(`upTo`)을 계속 봅니다.
