@@ -216,8 +216,7 @@ export const editorFinder: Messages = {
   'replace color': '색상 대체',
   'convert to mockup': '목업으로 변환',
   'adobe color, adobe standard': '어도비 색상, 어도비 표준',
-  'shadows/highlights, auto tone, brightness/contrast':
-    '어두운 영역/밝은 영역, 자동 톤, 명도/대비',
+  'shadows/highlights, brightness/contrast': '어두운 영역/밝은 영역, 명도/대비',
   'hue/saturation, vibrance': '색조/채도, 활기',
   'lens profile, lens corrections, remove defringe':
     '렌즈 프로파일, 렌즈 교정, 언저리 제거',

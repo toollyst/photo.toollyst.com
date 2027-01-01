@@ -111,6 +111,16 @@ describe('finding a command by its name', () => {
     expect(names('sync')).toContain('Paste edits…');
     expect(names('rulers')[0]).toBe('Rulers');
     expect(names('no such thing')).toEqual([]);
+    // Of two alike, the one that can be done: the photo's own trace.
+    const [trace] = findItems(
+      commandsFor(asPhoto(EMPTY)),
+      'image trace',
+      plainText,
+    );
+    expect(trace.why).toBeUndefined();
+    // One photo is enough to print.
+    const [print] = findItems(commandsFor(asPhoto(EMPTY)), 'print', plainText);
+    expect([print.name, print.why]).toEqual(['Print', undefined]);
   });
 
   // docs/menus: what is here by another name, among the first three.

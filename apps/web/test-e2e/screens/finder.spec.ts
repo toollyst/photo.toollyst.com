@@ -10,6 +10,7 @@ import {
   ui,
   wrappedLabels,
 } from '../fixtures';
+import { rows } from '../layers/layer-list-drags';
 import { steps, toolIds } from './add-sheet';
 
 /*
@@ -101,6 +102,57 @@ test('by what the menus of other programs call it, in Korean too', async ({
       .poll(async () => await toolIds(page))
       .toContain('layer:instance');
   }
+});
+
+test('Export and Print open for the one photo', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('sea.png', 640, 400)]);
+  await settle(page);
+  await ask(page, 'save for web');
+  await expect(page.getByRole('radio', { name: /^JPEG/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('radio', { name: /^JPEG/ })).toHaveCount(0);
+  await ask(page, 'contact sheet');
+  await expect(page.getByRole('dialog', { name: /Print/ })).toBeVisible();
+});
+
+test('two shapes picked in the list are added together, and blended', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'picked with ⇧ in the list beside the photo');
+  await start(page);
+  await newCanvas(page, 640, 400);
+  const box = { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 0 };
+  await addLayer(page, 'layer:shape', { shape: 'star', placement: box });
+  await addLayer(page, 'layer:shape', {
+    shape: 'star',
+    fill: '#22aa66',
+    placement: { ...box, x: 0.3 },
+  });
+  await settle(page);
+  const pickBoth = async () => {
+    await rows(page).nth(0).getByRole('button').first().click();
+    await rows(page)
+      .nth(1)
+      .getByRole('button')
+      .first()
+      .click({ modifiers: ['Shift'] });
+    await expect(
+      page.getByRole('heading', { name: /2 selected/ }),
+    ).toBeVisible();
+  };
+  await pickBoth();
+  await ask(page, 'blend');
+  const shapes = async () =>
+    (await toolIds(page)).filter((id) => id === 'layer:shape').length;
+  await expect.poll(shapes).toBeGreaterThan(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(shapes).toBe(2);
+  await pickBoth();
+  await ask(page, 'add together');
+  await expect.poll(() => toolIds(page)).toContain('layer:path');
+  expect(await toolIds(page)).not.toContain('layer:shape');
 });
 
 test('what can’t be done now says what it waits for, and nothing happens', async ({

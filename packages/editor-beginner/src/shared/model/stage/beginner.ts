@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** The sheets over the editor: one at a time. */
-type Sheet = 'add' | 'export' | 'find';
+type Sheet = 'add' | 'find';
 
 type BeginnerState = {
   sheet: Sheet | null;

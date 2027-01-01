@@ -27,7 +27,7 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   profiles: msg('adobe color, adobe standard'),
 
   // Values of the photo.
-  'value:light': msg('shadows/highlights, auto tone, brightness/contrast'),
+  'value:light': msg('shadows/highlights, brightness/contrast'),
   'value:color': msg('hue/saturation, vibrance'),
   'value:lens': msg('lens profile, lens corrections, remove defringe'),
   'value:sharpness': msg('smart sharpen, unsharp mask'),

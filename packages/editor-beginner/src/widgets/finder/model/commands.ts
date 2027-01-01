@@ -7,8 +7,10 @@ import {
   GRAY_TOOL,
   getFeature,
   isCombinable,
+  onlyThings,
   ownStep,
   selectedThing,
+  stepOf,
 } from '@photo/doc';
 import {
   AREA_KEYS,
@@ -29,6 +31,7 @@ import {
   openSettings,
   type Photo,
   pressCommand,
+  requestExport,
   selectedLayerIds,
   setGroupsOpen,
   settingsSections,
@@ -97,7 +100,6 @@ import {
   selectedLayers,
   selectSame,
 } from '../../../shared/model/layer-actions';
-import { useBeginner } from '../../../shared/model/stage/beginner';
 import { lookAt } from '../../../shared/model/stage/looking';
 import { leaveViews, openForm } from '../../../shared/model/stage/opened-view';
 import { isOnArea } from '../../../shared/model/tools/area-work';
@@ -174,6 +176,15 @@ const FEATURE_KEYS: Partial<Record<FeatureId, string>> = {
   'auto-settings': 'edits.auto',
   'fill-area': 'area.fill',
 };
+
+/** Laid out on pages: of several photos, and as well of the one open. */
+const PAGES: ReadonlySet<string> = new Set<FeatureId>([
+  'print',
+  'book',
+  'web-gallery',
+  'before-after',
+  'slideshow',
+]);
 
 /** What else it is called, here and in the other programs. */
 const words = (id: string) =>
@@ -393,9 +404,8 @@ function togetherCommands(photo: Photo, picked: readonly string[]): Command[] {
   const several = picked.length > 1;
   const why = !several
     ? FIRST.several
-    : photo.steps.filter(
-          (step) => picked.includes(step.id) && isCombinable(step),
-        ).length < 2
+    : onlyThings(photo, picked).filter((id) => isCombinable(stepOf(photo, id)))
+          .length < 2
       ? msg('Select two or more shapes first.')
       : undefined;
   const ids = [...picked];
@@ -695,9 +705,7 @@ const app = (
 ): Command => ({ id, kind: 'app', name, words: words(id), icon, run });
 
 const appCommands = (photoId: string): Command[] => [
-  app('app:export', msg('Export'), DownloadIcon, () =>
-    useBeginner.getState().setSheet('export'),
-  ),
+  app('app:export', msg('Export'), DownloadIcon, () => requestExport(photoId)),
   app('app:duplicate', msg('Duplicate the photo'), CopyPlusIcon, () =>
     duplicatePhoto(photoId),
   ),
@@ -725,7 +733,9 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
     FEATURES.filter(({ id }) => offered.has(id)).map(({ on }) => on),
   );
   const whyNot: WhyNot = ({ id, on }) =>
-    offered.has(id) ? undefined : (!there.has(on) && FIRST[on]) || NOT_HERE;
+    offered.has(id) || PAGES.has(id)
+      ? undefined
+      : (!there.has(on) && FIRST[on]) || NOT_HERE;
   const ids = selectedLayers(photo, picked.length > 1 ? picked : null);
   const tools = toolCommands(photo, whyNot, finger);
   const values = [...layerValues(photo), ...ownValues(photo)];

@@ -9,6 +9,8 @@ export type Findable = {
   options?: readonly string[];
   /** The layer it is one choice of: Filter gallery. */
   of?: string;
+  /** Why it can't be done now: it stands after what fits as well and can. */
+  why?: string;
 };
 
 /** Without its spaces: `스테인드글라스` finds 스테인드 글라스. */
@@ -107,7 +109,9 @@ export function findItems<Item extends Findable>(
       const fit = rank(item, typed, t);
       return fit === null ? [] : [{ item, fit }];
     })
-    .sort((a, b) => a.fit - b.fit)
+    .sort(
+      (a, b) => a.fit - b.fit || Number(!!a.item.why) - Number(!!b.item.why),
+    )
     .map(({ item }) => item);
 }
 

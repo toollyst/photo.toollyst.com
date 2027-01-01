@@ -7,6 +7,7 @@ import {
   copyEdits,
   type FeatureId,
   goHome,
+  requestExport,
   selectOne,
   usePhotoStore,
 } from '@photo/editor';
@@ -332,7 +333,7 @@ export const TOOL_GROUPS: Readonly<Record<string, string>> = {
 };
 
 const EXPORT: Where = {
-  opens: () => useBeginner.getState().setSheet('export'),
+  opens: requestExport,
 };
 
 /**
