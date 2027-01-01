@@ -39,7 +39,7 @@
 | People, Find Faces Again | 있음 | 사람 화면 |
 | Map | 있음 | 지도 |
 | New Collection, Smart Collection, Quick Collection, Target Collection | 있음 | 모음, 스마트 모음. 빠른 모음은 깃발로 |
-| Collection Set | N-26 | 모음을 담는 모음 |
+| Collection Set | 있음 | 모음을 담는 묶음. 지우면 담긴 모음은 남음 |
 | New Folder, Synchronize Folder, Show in Finder | 있음 | 폴더를 열 때마다 새로 읽음 |
 | Find Missing Photos | 있음 | 옮긴 폴더 한 번에 찾기 |
 | Previews › Build, Discard Standard, 1:1, Smart Previews | 있음 | 미리보기는 저절로. 원본 없이 고치는 스마트 미리보기는 N-27 |
@@ -51,9 +51,9 @@
 | Quick Develop | 있음 | 고른 사진마다 지금 값에서 조금씩(홈의 D) |
 | Flat-Field Correction | N-30 | |
 | Enhance(Denoise, Raw Details, Super Resolution) | 있음 | AI 노이즈 제거, 크기 키우기. Raw Details는 RAW 현상이 늘 함 |
-| Painter | N-26 | 칠하듯 끌어서 깃발과 키워드 |
+| Painter | 있음 | 키워드, 별, 깃발, 라벨, 모음을 끌어서(⌥⌘K) |
 | Keywording, Keyword List, Suggestions | 있음 | 키워드, 권하기 |
-| Keyword Sets, Import, Export Keywords | N-26 | |
+| Keyword Sets, Import, Export Keywords | 있음 | 손에 둔 키워드 아홉(⌥1–⌥9), 키워드 파일 |
 | Metadata › Presets, Copy, Paste, Edit Capture Time, Save to File | 있음 | 정보 칸, 메타데이터 프리셋, 찍은 때 |
 | Metadata › XMP 옆 파일에 적기 | N-27 | 다른 프로그램이 읽게. 원본 파일은 고치지 않음 |
 | Spelling, Character Palette | 있음 | 시스템의 것 |
@@ -62,7 +62,7 @@
 | Lights Out | 있음 | 사진 둘레를 어둡게(⌥L): 흐리게, 검게, 처음으로 |
 | Secondary Display | 있음 | 둘째 창에 사진 띄우기 |
 | Sort | 있음 | 차례(편집, 추가, 찍은 날, 이름, 별, 크기) |
-| Sort › Custom Order | N-26 | 모음 안에서 끌어 놓은 차례 |
+| Sort › Custom Order | 있음 | 모음 안에서 끌어 놓은 차례 |
 
 ## Photo
 
