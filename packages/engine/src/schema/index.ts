@@ -2,6 +2,7 @@ import { type Area, isAreaKept, normalizeArea } from '../core/area/area';
 import { normalizePenSamples, type PenSample } from '../core/brush/pen-data';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/color/curve';
 import { normalizeTable, type TableColor } from '../core/color/table';
+import { type FlatField, normalizeFlatField } from '../core/flat-field';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import { sameData } from '../core/hash';
 import {
@@ -432,6 +433,12 @@ export type LaidProp = Base<Laid | null> & { type: 'laid' };
 export type LensProp = Base<LensProfile | null> & { type: 'lens' };
 
 /**
+ * How uneven the lens and the sensor made the light (`FlatField`), or none:
+ * measured by the editor on a photo of plain white paper, never typed.
+ */
+export type FlatProp = Base<FlatField | null> & { type: 'flat' };
+
+/**
  * The pages of a design (`Artboard`): named rectangles in pixels of the
  * canvas, in order.
  */
@@ -515,6 +522,7 @@ export type PropSpec =
   | ColorsProp
   | LaidProp
   | LensProp
+  | FlatProp
   | ArtboardsProp
   | PlacementsProp
   | WrapsProp;
@@ -585,15 +593,17 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                               ? Laid | null
                                                               : P extends LensProp
                                                                 ? LensProfile | null
-                                                                : P extends ArtboardsProp
-                                                                  ? Artboard[]
-                                                                  : P extends PlacementsProp
-                                                                    ? Placement[]
-                                                                    : P extends WrapsProp
-                                                                      ? WrapObject[]
-                                                                      : P extends ColorsProp
-                                                                        ? TableColor[]
-                                                                        : never;
+                                                                : P extends FlatProp
+                                                                  ? FlatField | null
+                                                                  : P extends ArtboardsProp
+                                                                    ? Artboard[]
+                                                                    : P extends PlacementsProp
+                                                                      ? Placement[]
+                                                                      : P extends WrapsProp
+                                                                        ? WrapObject[]
+                                                                        : P extends ColorsProp
+                                                                          ? TableColor[]
+                                                                          : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -721,6 +731,7 @@ export const prop = {
   }),
   laid: (spec: Omit<LaidProp, 'type'>): LaidProp => ({ type: 'laid', ...spec }),
   lens: (spec: Omit<LensProp, 'type'>): LensProp => ({ type: 'lens', ...spec }),
+  flat: (spec: Omit<FlatProp, 'type'>): FlatProp => ({ type: 'flat', ...spec }),
   artboards: (spec: Omit<ArtboardsProp, 'type'>): ArtboardsProp => ({
     type: 'artboards',
     ...spec,
@@ -964,6 +975,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return normalizeLaid(value);
     case 'lens':
       return normalizeLensProfile(value);
+    case 'flat':
+      return normalizeFlatField(value);
     case 'artboards':
       return Array.isArray(value)
         ? value

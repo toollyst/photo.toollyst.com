@@ -1709,6 +1709,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'laid':
     // A lens's profile is found from the photo's file: copy_to_all_photos's lens_profile.
     case 'lens':
+    // Measured on a photo of white paper: copy_to_all_photos's white_paper.
+    case 'flat':
     // What text wraps around comes from the layers above it (Text wrap).
     case 'wraps':
       return null;

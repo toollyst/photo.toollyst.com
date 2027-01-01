@@ -7,6 +7,7 @@ import {
   type LensProfile,
   type Size,
   stableStringify,
+  turnedField,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { settleOn } from '../canvas/reframe';
@@ -25,6 +26,7 @@ import { autoSettingsFlow } from '../photo/auto-settings';
 import { depthFocusFlow, isUnfocused } from '../photo/depth-focus';
 import { ADJUST_TOOL, type DevelopOn } from '../photo/develop-values';
 import { type EdgesPorts, findEdges, setEdges } from '../photo/edge-stretch';
+import { setFlatField } from '../photo/flat-field';
 import {
   levelByLens,
   type Stood,
@@ -50,6 +52,7 @@ import {
 } from '../photo/sync-light';
 import { BOARD_TOOL, groupChain, RAW_TOOL, stepZone, zoneSpans } from '../read';
 import { type Bake, stepAssets } from '../retouch/bake';
+import { dustFlow } from '../retouch/dust';
 import type { Again } from './again';
 
 /*
@@ -645,7 +648,7 @@ export type PlayOn = {
 /** What has to look at the photo to be asked again: drawn, measured, read. */
 export type FindPorts = Pick<
   PhotoPorts,
-  'measure' | 'cameraData' | 'answer' | 'bake'
+  'measure' | 'cameraData' | 'answer' | 'bake' | 'pixels' | 'dust'
 > &
   EdgesPorts & {
     /** How far the clearest lines of a document's picture lean; null: there are none. */
@@ -658,6 +661,8 @@ export type FindPorts = Pick<
     ) => Promise<Gathered>;
     /** The profile of the lens its file names; null: none is known. */
     profile: () => Promise<LensProfile | null>;
+    /** Which way its camera lay (EXIF's orientation, 1–8), and whether it is a RAW. */
+    lies: () => Promise<{ lies: number; raw: boolean }>;
   };
 
 export type Played = { played: number; skipped: SkippedCommand[] };
@@ -757,6 +762,20 @@ class Playing {
           profile,
           { distortion, vignetting },
           others,
+        );
+        if (edit) this.settled(edit, size);
+        return true;
+      }
+      case 'dust':
+        return flowed(await dustFlow(now, ports, again.sensitivity));
+      case 'flat': {
+        const { lies, raw } = await ports.lies();
+        const { field, light, color } = again;
+        const edit = setFlatField(
+          now,
+          turnedField(field, lies),
+          { light, color },
+          { others, raw },
         );
         if (edit) this.settled(edit, size);
         return true;

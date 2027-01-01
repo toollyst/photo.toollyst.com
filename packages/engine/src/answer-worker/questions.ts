@@ -4,6 +4,7 @@ import type { ScannedPhoto } from '../filters/scan-photos';
 import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { EyesLaid, PartOf } from '../layers/face/open-eyes';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
+import type { DustSpeck } from '../retouch/dust';
 import type { Pixels } from '../retouch/pixels';
 import type { PackedGraph } from './packed';
 
@@ -54,6 +55,8 @@ export type Questions = {
   faces: { asked: LivePaintDrawing; answer: PackedGraph };
   /** The marks on the skin of faces, half a second a face. */
   blemishes: { asked: readonly BlemishFace[]; answer: FaceBlemish[] };
+  /** The dust of the sensor in a picture, however faint (`findDust`). */
+  dust: { asked: Pixels; answer: DustSpeck[] };
   /** The open eyes of one picture made ready for a face of another. */
   eyes: { asked: EyesRequest; answer: EyesMade };
 };

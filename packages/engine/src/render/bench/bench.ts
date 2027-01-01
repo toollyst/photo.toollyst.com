@@ -8,8 +8,16 @@ import {
   dissolveShare,
   isCanvasBlend,
 } from '../../core/color/blend-modes';
-import { toLinear, toSrgb } from '../../core/color/color-space';
+import {
+  linearOfOklab,
+  oklabOf,
+  toLinear,
+  toSrgb,
+  toSrgbSigned,
+} from '../../core/color/color-space';
+import { curveFunction, LINEAR_CURVE } from '../../core/color/curve';
 import { lutAsset, lutFromFunction } from '../../core/color/lut';
+import type { Curve } from '../../core/types';
 import {
   motionBlur,
   motionSteps,
@@ -851,6 +859,46 @@ const EXACT: Record<
       return (rgb) => convertRgb(conversion, rgb);
     },
   },
+  curve: {
+    // More contrast, a red of its own: as it is, and its colors held.
+    cases: [100, 40, 0].map((refine) => ({
+      curve: {
+        ...LINEAR_CURVE,
+        rgb: [0, 0, 0.25, 0.14, 0.75, 0.88, 1, 1],
+        red: [0, 0.03, 0.5, 0.56, 1, 1],
+      },
+      // Their own table is checked with the 8-bit engine's.
+      shadows: 0,
+      darks: 0,
+      lights: 0,
+      highlights: 0,
+      refine,
+    })),
+    color: (props) => {
+      const { rgb: all, red, green, blue } = props.curve as Curve;
+      const own = [red, green, blue].map(curveFunction);
+      const over = curveFunction(all);
+      const way = Number(props.refine) / 100;
+      return (rgb) => {
+        const kept = rgb.map((v, c) => own[c](v));
+        const full = kept.map(over);
+        if (way === 1) return full;
+        const [a, b] = [full, kept].map(([r, g, b]) => {
+          const lab = [0, 0, 0];
+          oklabOf(toLinear(r), toLinear(g), toLinear(b), lab);
+          return lab;
+        });
+        const light = [0, 0, 0];
+        linearOfOklab(
+          a[0],
+          b[1] + (a[1] - b[1]) * way,
+          b[2] + (a[2] - b[2]) * way,
+          light,
+        );
+        return light.map(toSrgbSigned);
+      };
+    },
+  },
   duotone: {
     cases: [{}, { contrast: 70 }, { contrast: -50 }],
     color: (props) => {
@@ -984,6 +1032,7 @@ function propsWith(kind: string, given: Record<string, unknown>) {
 async function exactLayers(
   width: number,
   height: number,
+  only?: ReadonlySet<string>,
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
   const out: Record<string, number> = {};
@@ -1001,6 +1050,7 @@ async function exactLayers(
     });
     try {
       for (const [kind, { cases, color }] of Object.entries(EXACT)) {
+        if (only && !only.has(kind)) continue;
         for (const [n, given] of cases.entries()) {
           const props = propsWith(kind, given);
           const layer = gpuLayer(kind, props);
@@ -1025,6 +1075,7 @@ async function exactLayers(
         ...DRAWING_PICTURES,
       };
       for (const [kind, entry] of Object.entries(pictures)) {
+        if (only && !only.has(kind)) continue;
         const { cases, picture } = entry;
         // The picture the case works on: the bench's, or one made from it.
         const given =
@@ -1110,6 +1161,7 @@ async function exactLayers(
       if (scale !== 1) continue;
       const chained = { ...pictures, trim: { picture: exactTrim } };
       for (const [name, chain] of Object.entries(EXACT_CHAINS)) {
+        if (only) break;
         let gpu = input;
         let exact: Float32Array | null = source;
         let size = { width: w, height: h };
@@ -1148,6 +1200,7 @@ async function exactLayers(
       closePicture(device, other.picture);
     }
   }
+  if (only) return out;
   // The layers that put one picture with another, over what is under them.
   Object.assign(out, await exactComposites(width, height, COMPOSITE_LAYERS));
   // And the retouching layers that copy, with real strokes and areas.
@@ -1769,7 +1822,11 @@ const DRAWING_BENCH: DrawingBench = {
 /** The GPU parts compared with their 8-bit counterparts, by name. */
 const PARTS: Record<
   string,
-  (width: number, height: number) => Promise<Record<string, number>>
+  (
+    width: number,
+    height: number,
+    only?: ReadonlySet<string>,
+  ) => Promise<Record<string, number>>
 > = {
   blend: parityBlend,
   blur: parityBlur,
@@ -1802,13 +1859,14 @@ const PARTS: Record<
   bake: parityBake,
 };
 
-/** How far a GPU part is from its 8-bit counterpart, case by case (G3). */
+/** How far a GPU part is from its 8-bit counterpart, case by case (G3); `exact-layers` of some kinds alone: `exact-layers:curve,lens-correction`. */
 export function parityPart(
   part: string,
   width: number,
   height: number,
 ): Promise<Record<string, number>> {
-  const compare = PARTS[part];
+  const [name, kinds] = part.split(':');
+  const compare = PARTS[name];
   if (!compare) throw new Error(`No GPU part "${part}".`);
-  return compare(width, height);
+  return compare(width, height, kinds ? new Set(kinds.split(',')) : undefined);
 }

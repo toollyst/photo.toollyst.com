@@ -589,4 +589,9 @@ export const features: Messages = {
   'Video of the work': '작업 과정 영상',
   'How the photo was made, as a video as long as asked: every edit its history has, strokes as they were drawn and moves as they went, of all of it or closer to each edit.':
     '사진을 만든 과정을 정한 길이의 영상으로. 기록에 있는 편집마다, 그린 획은 그려지는 대로, 옮긴 것은 지나가며, 전체를 보이거나 고치는 곳으로 다가갑니다.',
+  'Evens the darkness and the color the lens and the sensor made toward the edges, by a photo of plain white paper taken with the same lens, as Lightroom’s Flat-Field Correction.':
+    '같은 렌즈로 찍은 흰 종이 사진으로 렌즈와 센서가 만든 가장자리의 어두움과 색을 고르게 합니다. 라이트룸의 플랫 필드 교정과 같습니다.',
+  'Heal dust': '먼지 지우기',
+  'Finds the dust that lay on the camera’s sensor, soft round specks in a sky or on a wall, and heals it together. Pasted on other photos, it is looked for in each.':
+    '카메라 센서에 앉은 먼지, 곧 하늘이나 벽에 비친 흐리고 둥근 점을 찾아 한꺼번에 지웁니다. 다른 사진에 붙이면 그 사진에서 다시 찾습니다.',
 };

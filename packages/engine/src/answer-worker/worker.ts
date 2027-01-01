@@ -37,6 +37,10 @@ const ANSWERS: Answers = {
     const { faceBlemishes } = await import('../layers/face/blemishes');
     return (faces) => faces.flatMap(faceBlemishes);
   },
+  dust: async () => {
+    const { findDust } = await import('../retouch/dust');
+    return findDust;
+  },
   eyes: async () => {
     const { eyePixels } = await import('../layers/face/open-eyes');
     return ({ laid, own, theirs }) => eyePixels(laid, own, theirs);

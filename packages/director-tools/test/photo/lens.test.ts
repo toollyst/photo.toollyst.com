@@ -135,3 +135,30 @@ describe('lens profile', () => {
     ).rejects.toThrow();
   });
 });
+
+test('evens a photo by one of white paper, and says why by another it can’t', async () => {
+  const window = createMemoryWindow();
+  const { call } = await connectAgent(window, 'auto');
+  const paper = (more: Record<string, unknown>) =>
+    call('copy_to_all_photos', lens('white_paper', more));
+  const on = await paper({ lens: { paper: 'paper.jpg', light: 0 } });
+  expect(on.data.photos).toMatchObject([
+    { photoId: 'beach.jpg', changed: true },
+  ]);
+  expect(lensStep(window)?.values).toMatchObject({
+    flatLight: 0,
+    flat: { name: 'paper.jpg' },
+  });
+  // An agent reads which paper, not its numbers.
+  const read = await call('get_photo', {
+    photoId: null,
+    detail: lensStep(window)?.id ?? null,
+  });
+  expect(JSON.stringify(read.data)).toContain('"flat":"paper.jpg"');
+  const no = await paper({ lens: { paper: 'street.jpg' } });
+  expect(no.data.photos).toMatchObject([
+    { skipped: 'There is something in that photo.' },
+  ]);
+  await paper({});
+  expect(lensStep(window)?.values.flat).toBeNull();
+});

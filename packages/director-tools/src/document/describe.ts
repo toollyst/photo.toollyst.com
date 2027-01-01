@@ -111,6 +111,8 @@ function readable(
     const lens = value as { name?: string; off?: boolean } | null;
     return lens?.name ? `${lens.name}${lens.off ? ' (off)' : ''}` : null;
   }
+  // So are white paper's: the photo it was measured on says it.
+  if (type === 'flat') return (value as { name?: string } | null)?.name ?? null;
   // A face's points are the model's, not for reading.
   if (type === 'landmarks') {
     return Array.isArray(value) && value.length ? 'found' : 'none';
@@ -132,7 +134,8 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   const defaults = startValues(tool, step.values);
   // Read, not set: the lens a profile is of (copy_to_all_photos's lens_profile puts it on).
   const lens = Object.keys(tool.fields).filter(
-    (key) => fieldSpec(tool, key).type === 'lens' && values[key],
+    (key) =>
+      ['lens', 'flat'].includes(fieldSpec(tool, key).type) && values[key],
   );
   return Object.fromEntries(
     [...lens, ...Object.keys(toolFields(tool))].flatMap((key) => {

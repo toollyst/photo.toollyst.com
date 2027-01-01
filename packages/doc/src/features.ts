@@ -1777,6 +1777,15 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
   },
   {
+    id: 'heal-dust',
+    name: 'Heal dust',
+    description:
+      'Finds the dust that lay on the camera’s sensor, soft round specks in a sky or on a wall, and heals it together. Pasted on other photos, it is looked for in each.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'stage',
+  },
+  {
     id: 'open-eyes',
     name: 'Open closed eyes',
     description:
@@ -2174,6 +2183,15 @@ const EDITS: readonly Feature[] = [
     name: 'Lens profile',
     description:
       'Undoes what the photo’s lens did (distortion, color fringes, vignetting) from its measured profile, as Lightroom’s Enable Profile Corrections: the lens its file names, or one chosen; how much of each a slider.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
+  },
+  {
+    id: 'white-paper',
+    name: 'White paper',
+    description:
+      'Evens the darkness and the color the lens and the sensor made toward the edges, by a photo of plain white paper taken with the same lens, as Lightroom’s Flat-Field Correction.',
     on: 'photo',
     group: 'adjust',
     use: 'bar',

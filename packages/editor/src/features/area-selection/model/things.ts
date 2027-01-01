@@ -36,6 +36,8 @@ export type Thing =
   | 'open-eyes'
   /** The marks on the skin of faces. */
   | 'blemishes'
+  /** The dust that lay on the sensor: no model looks for it. */
+  | 'dust'
   /** The text in the photo. */
   | 'words'
   /** The hair along the edge of what is selected already. */
@@ -192,6 +194,12 @@ export const THINGS: Record<Thing, Words> = {
     none: msg('No face was found'),
     instead: msg('Heal other skin with Heal.'),
   },
+  dust: {
+    finding: msg('Finding dust…'),
+    model: msg('Finding dust…'),
+    ready: msg('Finding dust…'),
+    none: msg('No dust stands out'),
+  },
   words: {
     finding: msg('Reading the text…'),
     model: msg(
@@ -227,6 +235,7 @@ const KIND: Record<
     | 'eyes'
     | 'open-eyes'
     | 'blemishes'
+    | 'dust'
     | 'words'
     | 'hair'
   >,

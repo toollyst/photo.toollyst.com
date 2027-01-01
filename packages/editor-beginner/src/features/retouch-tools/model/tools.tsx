@@ -1,6 +1,7 @@
 import { type HeldTool, msg } from '@photo/editor';
 import {
   BandageIcon,
+  CircleDotDashedIcon,
   EraserIcon,
   LassoSelectIcon,
   PointerIcon,
@@ -11,18 +12,22 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import { BlemishMore, BlemishOptions, BlemishRow } from '../ui/blemish-options';
-import { BlemishStage } from '../ui/blemish-stage';
+import { BlemishOptions, BlemishRow } from '../ui/blemish-options';
+import { DustOptions, DustRow } from '../ui/dust-options';
 import { EraseOptions, EraseRow } from '../ui/erase-options';
 import { EraseStage } from '../ui/erase-stage';
+import { MarksMore } from '../ui/marks-parts';
+import { BlemishStage, DustStage } from '../ui/marks-stage';
 import { PaintOptions, PaintRow, RetouchMore } from '../ui/options';
 import { CloneStage, DodgeStage, HealStage, RubStage } from '../ui/paint-stage';
 import { PatchOptions, PatchRow } from '../ui/patch-options';
 import { PatchStage } from '../ui/patch-stage';
 import { RedEyeMore, RedEyeOptions, RedEyeRow } from '../ui/red-eye-options';
 import { RedEyeStage } from '../ui/red-eye-stage';
-import { takeBlemishes } from './blemishes';
+import { blemishes } from './blemishes';
+import { dust } from './dust';
 import { finishErasing } from './erase';
+import { takeMarks } from './found-marks';
 import { finishStrokes } from './paint';
 import { takePatch } from './patch';
 import { takeRedEye } from './red-eye';
@@ -31,6 +36,7 @@ import {
   type BrushTool,
   CLONE,
   DODGE,
+  DUST,
   ERASE,
   HEAL,
   PATCH,
@@ -101,9 +107,23 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     on: 'photo',
     Options: BlemishOptions,
     Row: BlemishRow,
-    RowEnd: BlemishMore,
+    RowEnd: MarksMore,
     Stage: BlemishStage,
-    onTake: takeBlemishes,
+    onTake: (photoId) => takeMarks(blemishes, photoId),
+  },
+  {
+    kind: 'held',
+    id: DUST,
+    name: msg('Dust'),
+    group: 'retouch',
+    icon: CircleDotDashedIcon,
+    keys: [],
+    on: 'photo',
+    Options: DustOptions,
+    Row: DustRow,
+    RowEnd: MarksMore,
+    Stage: DustStage,
+    onTake: (photoId) => takeMarks(dust, photoId),
   },
   painting(CLONE, {
     name: msg('Clone stamp'),

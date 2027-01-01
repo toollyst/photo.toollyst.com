@@ -44,6 +44,7 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       lines: [1],
     }),
     blemishes: async () => [],
+    dust: async () => [],
     openEyes: async ({ own }) => ({ pixels: own, edge: 0 }),
     combine: async (op, outlines) => {
       asked.push(`combine ${op}`);

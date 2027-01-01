@@ -33,6 +33,8 @@ import type {
 } from '../model-worker/protocol';
 import type { ModelAbilities } from '../models/catalog';
 import type { Joined } from '../models/fetch';
+import type { DustSpeck } from '../retouch/dust';
+import type { Pixels } from '../retouch/pixels';
 import type { AnswerJob, AreaAnswer } from '../selection/answers';
 import type { PeopleFound } from '../selection/people';
 import type { Laid } from '../selection/spread/lay';
@@ -970,6 +972,10 @@ export const renderEngine = {
   /** The marks on the skin of some faces, however faint, worked out in a worker of its own. The faces' pixels are handed over. */
   blemishes: (faces: readonly BlemishFace[]): Promise<FaceBlemish[]> =>
     askApart(answerWorker, 'blemishes', faces),
+
+  /** The dust of the sensor in a picture, however faint, worked out in a worker of its own. The picture's pixels are handed over. */
+  dust: (picture: Pixels): Promise<DustSpeck[]> =>
+    askApart(answerWorker, 'dust', picture),
 
   /** The open eyes of one picture made ready for a face of another (`EyesRequest`), in a worker of its own. Both pictures' pixels are handed over. */
   openEyes: (request: EyesRequest): Promise<EyesMade> =>

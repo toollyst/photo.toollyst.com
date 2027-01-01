@@ -3,6 +3,7 @@ import {
   fillsByModel,
   getLayerSpec,
   hasHeavyLayer,
+  highlightKnee,
   type InstanceOverride,
   jobRunsAgain,
   type LayerData,
@@ -28,6 +29,7 @@ import {
   groupSteps,
   isStepOn,
   parentOf,
+  RAW_TOOL,
 } from './read';
 import { stepLayers } from './step-layers';
 import { withWraps } from './text/text-wrap';
@@ -61,6 +63,25 @@ const withResolution = (
           : layer,
       )
     : layers;
+
+const LENS_KIND = 'lens-correction';
+
+/** Whether a layer evens its photo by white paper: a RAW's in the light before its highlights were rolled off. */
+const evensBy = ({ kind, props }: LayerData) =>
+  kind === LENS_KIND && !!props.flat && !!props.flatKnee;
+
+/** A lens correction by white paper on a RAW, told where its highlights roll off from now. */
+function withKnee(
+  steps: readonly Step[] | undefined,
+  layers: readonly LayerData[],
+): readonly LayerData[] {
+  if (!steps || !layers.some(evensBy)) return layers;
+  const raw = steps.find((step) => step.toolId === RAW_TOOL && step.enabled);
+  const flatKnee = highlightKnee(Number(raw?.values.highlights ?? 0));
+  return layers.map((layer) =>
+    evensBy(layer) ? { ...layer, props: { ...layer.props, flatKnee } } : layer,
+  );
+}
 
 /**
  * Whether two documents draw the same: their steps and groups, and what
@@ -119,7 +140,7 @@ export function jobOf(
 ): StepJob {
   const drawn = layersDrawn(step);
   if (!drawn) return { id: step.id, enabled: false, layers: [] };
-  const made = withResolution(photo, drawn);
+  const made = withKnee(photo.steps, withResolution(photo, drawn));
   // What its text wraps around, as the layers above it are now.
   const layers = photo.steps
     ? withWraps(
@@ -278,7 +299,10 @@ const lastMade = new WeakMap<Step, Made>();
 
 /** A hue put out by a gray over it, and a layer that reads another, are as the others are. */
 function roundOf(step: Step, job: StepJob): Made['round'] {
-  if (canGrayOut(step) || job.layers.some((each) => layerReads(each).length)) {
+  if (
+    canGrayOut(step) ||
+    job.layers.some((each) => layerReads(each).length || evensBy(each))
+  ) {
     return 'any';
   }
   return job.layers.some(({ kind }) => kind === 'text') ? 'wraps' : 'nothing';

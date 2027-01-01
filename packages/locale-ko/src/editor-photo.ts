@@ -922,4 +922,18 @@ export const editorPhoto: Messages = {
   'All of the photo': '사진 전체',
   'Closer to each edit': '고치는 곳으로',
   'Save the video': '영상 저장',
+  'Part of that photo is as white as it gets, so how bright it was there isn’t known. Take it a stop darker.':
+    '그 사진의 일부가 완전히 하얗게 날아가 원래 밝기를 알 수 없습니다. 한 스톱 어둡게 찍으세요.',
+  'That photo is too dark to tell. Take it brighter.':
+    '그 사진은 너무 어두워 잴 수 없습니다. 더 밝게 찍으세요.',
+  'There is something in that photo. Take one of plain white paper, evenly lit and out of focus.':
+    '그 사진에 무언가 찍혀 있습니다. 빛이 고른 흰 종이를 초점을 흐리게 해서 찍으세요.',
+  'That photo has another shape, so it isn’t the same camera’s whole picture.':
+    '그 사진은 비율이 달라 같은 카메라로 찍은 전체 사진이 아닙니다.',
+  'That photo isn’t open any more.': '그 사진은 이제 열려 있지 않습니다.',
+  'Not evened': '고르게 하지 못했습니다',
+  'Turned the way each photo lies': '사진마다 놓인 방향에 맞춤',
+  'Finding dust…': '먼지 찾는 중…',
+  'No dust stands out': '눈에 띄는 먼지가 없습니다',
+  'Looked for in each photo': '사진마다 다시 찾음',
 };

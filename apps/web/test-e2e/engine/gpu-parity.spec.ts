@@ -156,10 +156,25 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // their stand-ins.
   gpuTimeout(360_000);
   await startWithModels(page);
-  const apart = await page.evaluate(() =>
-    (window as unknown as Hook).__photoE2E.parityPart('exact-layers', 768, 512),
+  // `EXACT_LAYERS=curve,lens-correction`: those alone, where all of them
+  // take a machine without a GPU past its time, on a smaller picture.
+  const only = process.env.EXACT_LAYERS;
+  const apart = await page.evaluate(
+    ([part, width, height]) =>
+      (window as unknown as Hook).__photoE2E.parityPart(part, width, height),
+    only
+      ? ([`exact-layers:${only}`, 192, 128] as const)
+      : (['exact-layers', 768, 512] as const),
   );
   console.log(JSON.stringify(apart));
+  if (only) {
+    const worst = Object.entries(apart).filter(
+      ([layer, levels]) => !layer.startsWith('8-bit ') && levels > 255 / 4096,
+    );
+    expect(Object.keys(apart).length).toBeGreaterThan(0);
+    expect(worst).toEqual([]);
+    return;
+  }
   // Every exempted layer has its exact check, in more than one setting,
   // and again as a preview (`… at half`: half the size at scale 0.5,
   // held below as the full size is; RT-105).
@@ -189,7 +204,7 @@ test('layers the 8-bit engine gets wrong match their formulas in floats (G3)', a
   // and Fit with padding, Upright measured, corners filled, a collage and
   // a Displace of two photos.
   expect.soft(settings.get('resize') ?? 0).toBeGreaterThanOrEqual(10);
-  expect.soft(settings.get('lens-correction') ?? 0).toBeGreaterThanOrEqual(11);
+  expect.soft(settings.get('lens-correction') ?? 0).toBeGreaterThanOrEqual(13);
   expect.soft(settings.get('transform') ?? 0).toBeGreaterThanOrEqual(6);
   expect.soft(settings.get('collage') ?? 0).toBeGreaterThanOrEqual(4);
   expect.soft(settings.get('displace') ?? 0).toBeGreaterThanOrEqual(4);

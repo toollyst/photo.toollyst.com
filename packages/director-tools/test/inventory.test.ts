@@ -885,6 +885,16 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'photos evened by one of plain white paper: the light and the color toward the edges',
+    tool: 'copy_to_all_photos',
+    names: ['"white_paper"', 'paper', 'light', 'color'],
+  },
+  {
+    what: 'the dust on the camera’s sensor found and healed together',
+    tool: 'dust',
+    names: ['sensitivity'],
+  },
+  {
     what: 'the fonts installed on the device, found by name',
     tool: 'installed_fonts',
     names: ['query'],
@@ -1664,6 +1674,11 @@ describe('every engine layer', () => {
         }
         // A lens's profile, from the photo's file (copy_to_all_photos's lens_profile).
         if (key === 'profile' && each.id === 'layer:lens-correction') continue;
+        // How uneven white paper came out, measured on its photo (copy_to_all_photos's white_paper).
+        if (/^flat(Knee)?$/.test(key)) {
+          expect(each.id).toBe('layer:lens-correction');
+          continue;
+        }
         // Where a mockup's art lies: reshape's mockup.
         if (key === 'laid' && each.id === 'layer:board') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
@@ -1674,7 +1689,9 @@ describe('every engine layer', () => {
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
         if (
-          ['asset', 'landmarks', 'laid', 'wraps', 'lens'].includes(prop.type)
+          ['asset', 'landmarks', 'laid', 'wraps', 'lens', 'flat'].includes(
+            prop.type,
+          )
         ) {
           continue;
         }

@@ -76,6 +76,7 @@ export const FEATURE_STATE = {
   'camera-raw': 'screen',
   'pick-white-balance': 'screen',
   'lens-profile': 'screen',
+  'white-paper': 'screen',
   'focus-blur': 'screen',
   straighten: 'screen',
   // The tools that draw a selection.
@@ -96,6 +97,7 @@ export const FEATURE_STATE = {
   'pattern-brush': 'screen',
   // A button of the tools that mend the photo.
   'heal-blemishes': 'screen',
+  'heal-dust': 'screen',
   // In the face tool, beside the face it is of.
   'open-eyes': 'screen',
   'visualize-spots': 'screen',

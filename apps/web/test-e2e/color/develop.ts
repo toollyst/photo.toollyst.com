@@ -51,7 +51,7 @@ export const GROUPS: Record<string, Row[]> = {
     ['Output white', 'layer:levels', 'outputWhite', 250],
   ],
   // Its points are a graph's; its ranges have a view of their own.
-  Curves: [],
+  Curves: [['Refine saturation', 'layer:curve', 'refine', 64]],
   // One of its eight colors at a time; the others are color.spec.ts's.
   'Color mixer': [
     ['Red hue', 'layer:mixer', 'redHue', 51],

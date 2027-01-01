@@ -31,9 +31,14 @@ const BENDS = [
 const on = (values: Record<string, unknown>) =>
   lensOn(values.profile as LensProfile | null);
 
+/** Whether the light is evened by white paper, which shows the lens's vignetting too. */
+export const evensLight = (values: Record<string, unknown>) =>
+  !!values.flat && Number(values.flatLight ?? 100) > 0;
+
 /** Whether a profile is on and something is left of a lens's doing for it to undo. */
 const undoes = (values: Record<string, unknown>, doing: LensDoing) => {
   const profile = values.profile as LensProfile | null;
+  if (doing === 'vignetting' && evensLight(values)) return false;
   return !!on(values) && !profile?.done?.includes(doing);
 };
 
@@ -77,6 +82,40 @@ export const lensCorrection = defineLayer({
       max: 200,
       slider: true,
       visible: (values) => undoes(values, 'vignetting'),
+    }),
+    flat: prop.flat({
+      label: 'White paper',
+      hint: 'How uneven a photo of plain white paper by the same lens came out, measured: this photo is evened by it.',
+      default: null,
+      own: true,
+    }),
+    flatLight: prop.number({
+      label: 'Even light',
+      hint: 'How much of the darkness toward the edges the white paper showed is undone; the profile’s vignetting is then left out.',
+      default: 100,
+      min: 0,
+      max: 100,
+      slider: true,
+      visible: (values) => !!values.flat,
+    }),
+    flatColor: prop.number({
+      label: 'Even color',
+      hint: 'How much of the color toward the edges the white paper showed is undone. With Even light at 0, only the color.',
+      default: 100,
+      min: 0,
+      max: 100,
+      slider: true,
+      visible: (values) => !!values.flat,
+    }),
+    flatKnee: prop.number({
+      label: 'Highlights start',
+      hint: 'Where a RAW’s highlights were rolled off from: evened in the light before that.',
+      default: 0,
+      min: 0,
+      max: 1,
+      step: 0.001,
+      told: true,
+      visible: () => false,
     }),
     upright: prop.select({
       label: 'Upright',

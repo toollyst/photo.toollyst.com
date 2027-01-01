@@ -384,7 +384,7 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
     open: false,
     Lead: LensLead,
     goes: 'shared',
-    kept: rowsIn(LENS_TOOL, ['profile']),
+    kept: rowsIn(LENS_TOOL, ['profile', 'flat']),
     rows: [
       { toolId: LENS_TOOL, key: 'profileDistortion' },
       {
@@ -409,6 +409,8 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
           ]),
         },
       },
+      { toolId: LENS_TOOL, key: 'flatLight' },
+      { toolId: LENS_TOOL, key: 'flatColor' },
     ],
   },
   {

@@ -20,6 +20,7 @@ export const DODGE = 'dodge';
 export const RUB = 'rub';
 export const RED_EYE = 'red-eye';
 export const BLEMISHES = 'blemishes';
+export const DUST = 'dust';
 
 /** The tools whose strokes paint the picture. */
 export type PaintTool = typeof HEAL | typeof CLONE | typeof DODGE | typeof RUB;

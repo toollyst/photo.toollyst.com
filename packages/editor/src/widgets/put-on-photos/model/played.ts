@@ -13,7 +13,7 @@ import {
 } from '@photo/doc';
 
 import type { KeptAction } from '../../../entities/action';
-import { isRawPhoto, usePhotoStore } from '../../../entities/photo';
+import { isRawPhoto, photoLies, usePhotoStore } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';
 import { photoLensProfile } from '../../../features/lens-profile';
 import { PhotoApart } from '../../../features/open-photo';
@@ -21,12 +21,13 @@ import { plainOn } from './made';
 import { haveAssets, type Making } from './making';
 
 /** What looking at a photo gives an action, its lens by what its file says. */
-const portsOf = ({ id, ports }: PhotoApart): FindPorts => ({
+const portsOf = ({ id, ports, raw }: PhotoApart): FindPorts => ({
   ...ports,
   async profile() {
     const found = await photoLensProfile(id);
     return typeof found === 'string' ? null : found.profile;
   },
+  lies: async () => ({ lies: await photoLies(id), raw }),
 });
 
 /** An action played on a document of a photo, looked at where it has to be. */

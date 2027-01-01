@@ -97,6 +97,7 @@ import type {
   AreaJob,
   AreaMeasured,
   CullReading,
+  DustSpeck,
   FaceBlemish,
   LineSet,
   Person,
@@ -475,6 +476,8 @@ export type MemoryWindow = DocumentDeps &
     eyesEdge: number;
     /** The marks on the skin of a photo's faces. */
     blemishes: Map<string, FaceBlemish[]>;
+    /** The dust found in each photo. */
+    dust: Map<string, DustSpeck[]>;
     /** What a line of a photo is taken apart into, whatever it says. */
     lineSet: LineSet | null;
     /** The people the people model finds on each photo, left to right; none if not set. */
@@ -660,6 +663,7 @@ export function createMemoryWindow(
     openEyes_: new Map(),
     eyesEdge: 5,
     blemishes: new Map(),
+    dust: new Map(),
     lineSet: null,
     people: new Map(),
     raws: new Set(),
@@ -937,6 +941,20 @@ export function createMemoryWindow(
             lens: 'Test 24mm f/2.8',
             camera: 'Test Camera',
           },
+    // Only the photo called paper is one of white paper.
+    whitePaper: async (_photoId, paperId) =>
+      paperId.startsWith('paper')
+        ? {
+            field: {
+              name: paperId,
+              across: 1,
+              down: 1,
+              stops: Array.from({ length: 48 }, (_, i) => i),
+              lies: 1,
+            },
+            raw: false,
+          }
+        : { problem: 'There is something in that photo.' },
     findLenses: async (_photoId, words) => [
       ...ownLenses.filter((name) =>
         name.toLowerCase().includes(words.toLowerCase()),
@@ -1727,6 +1745,7 @@ export function createMemoryWindow(
           );
         },
         blemishes: async () => window.blemishes.get(photoId) ?? [],
+        dust: async () => window.dust.get(photoId) ?? [],
         openEyes: async ({ own }) => ({ pixels: own, edge: window.eyesEdge }),
         lineSet: async () => window.lineSet,
         // The next place to the right, each a brush further.

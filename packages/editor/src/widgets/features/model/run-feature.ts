@@ -64,6 +64,7 @@ import {
   detachSound,
   distortStep,
   drawLines,
+  dustFlow,
   type EachTransform,
   type EffectsChange,
   type EraseInput,
@@ -395,7 +396,10 @@ import {
   replaceInPhoto,
 } from '../../../features/find-text';
 import { tracePhoto } from '../../../features/image-trace';
-import { applyLensProfile } from '../../../features/lens-profile';
+import {
+  applyLensProfile,
+  applyWhitePaper,
+} from '../../../features/lens-profile';
 import {
   removeFromSharedLibrary,
   saveToSharedLibrary,
@@ -983,6 +987,7 @@ export type FeatureInputs = {
   'pattern-brush': PatternStrokes;
   /** The pimples and sores of every face healed, at a sensitivity 0–100 (65); `own`: moles and freckles too. */
   'heal-blemishes': { sensitivity?: number; own?: boolean } | undefined;
+  'heal-dust': { sensitivity?: number } | undefined;
   /** The open eyes of a face (1 the leftmost) from another photo of the same person, a library photo's id. */
   'open-eyes': { face: number; from: string };
   /** The lines of text in the photo (from the top, 0 the first; all unless said) as texts to edit. */
@@ -1030,6 +1035,10 @@ export type FeatureInputs = {
   /** The lens its file names, or `lens`; `off` takes it off. Amounts 0–200 %. */
   'lens-profile':
     | { lens?: string; distortion?: number; vignetting?: number; off?: boolean }
+    | undefined;
+  /** Evened by `paper`, an open photo of it (none: no more), this photo or `to`. Amounts 0–100 %. */
+  'white-paper':
+    | { paper?: string; to?: string[]; light?: number; color?: number }
     | undefined;
   /** On from this photo (to the photos and parts given), or off. */
   'auto-sync': { on: boolean; to?: string[]; parts?: SyncPart[] };
@@ -1923,6 +1932,11 @@ const RUNNERS: Runners = {
       ),
     );
   },
+  'heal-dust': async ({ photo }, input) =>
+    commitFlow(
+      photo.id,
+      await dustFlow(photo, photoPorts(photo.id), input?.sensitivity),
+    ),
   'open-eyes': async ({ photo }, { face, from }) => {
     const found = orderFaces(await photoPorts(photo.id).faces())[face - 1];
     if (!found) throw new FeatureNeeds(msg('No face was found'));
@@ -2094,6 +2108,9 @@ const RUNNERS: Runners = {
     return focusByHand(photo.id, targets.layer.stepId, on ?? null);
   },
   'lens-profile': ({ photo }, input) => applyLensProfile(photo.id, input ?? {}),
+  'white-paper': async ({ photo }, { paper, to, ...amounts } = {}) => [
+    ...(await applyWhitePaper(to ?? [photo.id], paper ?? null, amounts)),
+  ],
   'auto-sync': ({ photo }, { on, to, parts }) =>
     setAutoSync(
       on

@@ -1,4 +1,5 @@
 import { toLinear, toSrgb } from '../../core/color/color-space';
+import { type FlatField, flatten } from '../../core/flat-field';
 import { resamplePixels } from '../../core/pixels/resample-filter';
 import { type TrimBy, trimBoxOfFloats } from '../../core/pixels/trim';
 import { fitAspect, parseAspect, pixelRect } from '../../core/place/geometry';
@@ -24,7 +25,7 @@ import { remapPixels, wideAngleMap } from '../../filters/wide-angle';
 import { borderLayout } from '../../layers/border/spec';
 import { collagePlan, PLACEHOLDER } from '../../layers/collage/plan';
 import { seamPlan, skinOf } from '../../layers/content-aware-scale/plan';
-import { guideLines } from '../../layers/lens-correction/spec';
+import { evensLight, guideLines } from '../../layers/lens-correction/spec';
 import { anchorShare } from '../../layers/options';
 import {
   type ResizePlan,
@@ -702,6 +703,20 @@ const displace: Picture = (props, source, width, height, other, scale) =>
   );
 
 /** Lens Correction; Upright measured as both engines measure it, on the picture's bytes. */
+/** White paper as a wide lens makes it: up to a stop darker in the corners, redder on one side. */
+const BENCH_PAPER: FlatField = {
+  name: 'Bench paper',
+  across: 4,
+  down: 3,
+  stops: Array.from({ length: 7 * 6 * 3 }, (_, i) => {
+    const at = Math.floor(i / 3);
+    const [x, y] = [((at % 7) - 1) / 4, (Math.floor(at / 7) - 1) / 3];
+    const dark = 1000 * ((2 * x - 1) ** 2 + (2 * y - 1) ** 2) * 0.5;
+    return Math.round(dark + [90 * (x - 0.5), 0, -70 * (x - 0.5)][i % 3]);
+  }),
+  lies: 1,
+};
+
 const lensCorrection: Picture = (props, source, width, height) => {
   const upright = props.upright as Upright;
   const measured =
@@ -719,10 +734,27 @@ const lensCorrection: Picture = (props, source, width, height) => {
             width,
             height,
           );
+  const data = planesOf(source, true);
+  const flat = props.flat as FlatField | null;
+  if (flat) {
+    flatten(
+      data,
+      width,
+      height,
+      flat,
+      Number(props.flatLight) / 100,
+      Number(props.flatColor) / 100,
+      Number(props.flatKnee),
+    );
+  }
   const corrected = floatsOfPlanes(
     lensCorrect(
-      { width, height, data: planesOf(source, true) },
-      { ...(props as Parameters<typeof lensCorrect>[1]), upright },
+      { width, height, data },
+      {
+        ...(props as Parameters<typeof lensCorrect>[1]),
+        upright,
+        ...(evensLight(props) ? { profileVignetting: 0 } : {}),
+      },
       measured,
     ).data,
     true,
@@ -1086,6 +1118,16 @@ export const GEOMETRY_PICTURES: Record<
           fisheye: [0.71, -0.0225, -0.0032],
         },
         profileDistortion: 100,
+        purple: 0,
+        green: 0,
+      },
+      // Evened by white paper: the light and the color, and a RAW's before its highlights were rolled off.
+      { flat: BENCH_PAPER, flatLight: 100, flatColor: 60, purple: 0, green: 0 },
+      {
+        flat: BENCH_PAPER,
+        flatLight: 80,
+        flatColor: 100,
+        flatKnee: 0.8,
         purple: 0,
         green: 0,
       },

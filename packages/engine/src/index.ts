@@ -313,6 +313,14 @@ export {
 } from './core/color/spots';
 export { normalizeTable, type TableColor } from './core/color/table';
 export {
+  type FlatField,
+  type FlatPicture,
+  type FlatProblem,
+  measureFlatField,
+  normalizeFlatField,
+  turnedField,
+} from './core/flat-field';
+export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,
@@ -1262,6 +1270,7 @@ export {
   landsFrom,
   laySaid,
 } from './retouch/copied-through';
+export { type DustSpeck, dustAt, findDust } from './retouch/dust';
 export {
   type Circle,
   EYE_MOST,

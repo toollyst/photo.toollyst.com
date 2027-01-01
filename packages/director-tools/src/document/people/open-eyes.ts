@@ -22,7 +22,7 @@ export function openEyesTools(deps: Editing & WindowPorts & Library): Tool[] {
   return [
     tool({
       name: 'open_eyes',
-      title: 'Open closed eyes',
+      title: 'Open eyes',
       description:
         'Someone blinked: their open eyes from another photo of the same person, met with the skin round them; only the eyes change, nothing is drawn. Without `from`, lists the photos of them with open eyes, the best first, `may` telling what may show: let the person say which. With `from`, puts those eyes on the face, in place of those before. Returns the layer’s stepId.',
       scope: 'propose',

@@ -1,5 +1,11 @@
 export type { FoundProfile, ProfileProblem } from './lib/find';
 export {
+  applyWhitePaper,
+  fieldFor,
+  type NoPaper,
+  noPaperText,
+} from './model/flat-field';
+export {
   getLensData,
   lensDataBytes,
   readLensData,

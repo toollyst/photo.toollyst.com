@@ -960,6 +960,7 @@ const UNDER = new Set<PropSpec['type']>([
   'landmarks',
   'laid',
   'lens',
+  'flat',
   'area',
   'artboards',
   'path',
@@ -1279,6 +1280,13 @@ export function PropControl({
             id={id}
             lens={(value as { name?: string } | null)?.name ?? null}
           />
+        ) : spec.type === 'flat' ? (
+          <output
+            id={id}
+            className="text-xs text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {(value as { name?: string } | null)?.name ?? t('None')}
+          </output>
         ) : spec.type === 'placements' ? (
           <PlacementsControl
             id={id}

@@ -1,65 +1,31 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import { blemishStep, BLEMISHES as LAYER, strokesOf } from '@photo/doc';
+import { BLEMISHES as LAYER, strokesOf } from '@photo/doc';
 import { type Photo, toolOf, useT } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { Switch } from '@photo/ui/components/switch';
 import { HelpTip } from '@photo/ui-fields';
-import {
-  RotateCcwIcon,
-  ScanFaceIcon,
-  SlidersHorizontalIcon,
-} from 'lucide-react';
+import { ScanFaceIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { pressTool } from '../../../shared/lib/photo-layers';
-import { useFrame } from '../../../shared/lib/use/use-frame';
-import { openOptions } from '../../../shared/model/column';
-import { BarChip, BarTile } from '../../../shared/ui/glass';
-import { ValueLine } from '../../../shared/ui/px-slider';
+import { BarChip } from '../../../shared/ui/glass';
 import { ThingCard } from '../../../shared/ui/thing-card';
-import {
-  leaveBlemishes,
-  lookForBlemishes,
-  ringsOf,
-  setBlemishes,
-  useBlemishes,
-} from '../model/blemishes';
+import { blemishes } from '../model/blemishes';
+import { setMarks, useOwn } from '../model/found-marks';
 import { BLEMISHES } from '../model/settings';
+import { Counted, MarksButtons, SensitivityLine } from './marks-parts';
 import { usePhotoOf } from './options';
 import { ToolMenu, ToolSwitch } from './parts';
-
-/** How many are healed, and how many are left as they are. */
-function Counted({ photo }: { photo: Photo }) {
-  const t = useT();
-  const frame = useFrame(photo.id);
-  const looked = useBlemishes((s) => s.looked[photo.id]);
-  const sensitivity = useBlemishes((s) => s.sensitivity);
-  const rings = ringsOf(photo, looked, sensitivity, frame);
-  if (!looked && !rings.length) return null;
-  const healed = rings.filter(({ on }) => on).length;
-  return (
-    <p
-      role="status"
-      data-blemishes-healed={healed}
-      className="m-0 text-(length:--text-ui) tabular-nums"
-    >
-      {t('{healed} healed, {left} left', {
-        healed,
-        left: rings.length - healed,
-      })}
-    </p>
-  );
-}
 
 /** The options of the tool that heals a face's blemishes together. */
 export function BlemishOptions({ photoId }: { photoId: string }) {
   const t = useT();
   const id = useId();
   const photo = usePhotoOf(photoId);
-  const { sensitivity, own } = useBlemishes();
+  const own = useOwn(blemishes);
   if (!photo) return null;
   return (
     <div className="grid grid-cols-1 gap-3">
@@ -77,18 +43,9 @@ export function BlemishOptions({ photoId }: { photoId: string }) {
         </HelpTip>
       </div>
       <ThingCard photoId={photoId} things={['blemishes']} />
-      <Counted photo={photo} />
+      <Counted photo={photo} kind={blemishes} />
       <div className="grid grid-cols-1">
-        <ValueLine
-          id={`${id}-sensitivity`}
-          name={t('Sensitivity')}
-          value={sensitivity}
-          least={0}
-          most={100}
-          toSlider={(value) => value / 100}
-          fromSlider={(at) => Math.round(at * 100)}
-          onChange={(next) => setBlemishes(photoId, { sensitivity: next })}
-        />
+        <SensitivityLine photoId={photoId} kind={blemishes} />
         <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
           <label
             htmlFor={`${id}-own`}
@@ -100,27 +57,13 @@ export function BlemishOptions({ photoId }: { photoId: string }) {
             id={`${id}-own`}
             data-blemishes-own
             checked={own}
-            onCheckedChange={(next) => setBlemishes(photoId, { own: next })}
+            onCheckedChange={(next) =>
+              setMarks(blemishes, photoId, { own: next })
+            }
           />
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap gap-1.5">
-        <BarChip
-          data-blemishes-look
-          onClick={() => void lookForBlemishes(photoId)}
-        >
-          <ScanFaceIcon />
-          {t('Look again')}
-        </BarChip>
-        <BarChip
-          data-blemishes-off
-          disabled={!blemishStep(photo)}
-          onClick={() => leaveBlemishes(photoId)}
-        >
-          <RotateCcwIcon />
-          {t('Take all of it back')}
-        </BarChip>
-      </div>
+      <MarksButtons photo={photo} kind={blemishes} icon={ScanFaceIcon} />
     </div>
   );
 }
@@ -129,7 +72,7 @@ export function BlemishOptions({ photoId }: { photoId: string }) {
 export function BlemishRow({ photoId }: { photoId: string }) {
   const t = useT();
   const photo = usePhotoOf(photoId);
-  const own = useBlemishes((s) => s.own);
+  const own = useOwn(blemishes);
   if (!photo) return null;
   return (
     <>
@@ -137,24 +80,12 @@ export function BlemishRow({ photoId }: { photoId: string }) {
       <BarChip
         data-blemishes-own
         pressed={own}
-        onClick={() => setBlemishes(photoId, { own: !own })}
+        onClick={() => setMarks(blemishes, photoId, { own: !own })}
         className="h-11 shrink-0 px-2"
       >
         {t('Moles and freckles too')}
       </BarChip>
     </>
-  );
-}
-
-export function BlemishMore({ photoId }: { photoId: string }) {
-  const t = useT();
-  return (
-    <BarTile
-      label={t('Options')}
-      onClick={() => openOptions(photoId)}
-      icon={<SlidersHorizontalIcon className="size-4" />}
-      className="shrink-0 pointer-coarse:size-11"
-    />
   );
 }
 

@@ -23,7 +23,11 @@ import { paintPart } from '../../../features/paint-part';
 import { pathPart } from '../../../features/path-tools';
 import { repeatPart } from '../../../features/repeat-part';
 import { reshapePart } from '../../../features/reshape-tools';
-import { blemishPart, redEyePart } from '../../../features/retouch-tools';
+import {
+  blemishPart,
+  dustPart,
+  redEyePart,
+} from '../../../features/retouch-tools';
 import { shapePart } from '../../../features/shape-part';
 import { sharpenPart } from '../../../features/sharpen-part';
 import { skyPart } from '../../../features/sky';
@@ -78,6 +82,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   patchPart,
   reshapePart,
   blemishPart,
+  dustPart,
   redEyePart,
 ];
 

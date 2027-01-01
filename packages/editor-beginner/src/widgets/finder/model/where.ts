@@ -120,6 +120,7 @@ export const WHERE: Record<Own, Where> = {
   'camera-raw': { group: 'light' },
   'pick-white-balance': { tool: 'white-balance' },
   'lens-profile': { group: 'lens' },
+  'white-paper': { group: 'lens' },
   'focus-blur': { tool: 'blur-focus' },
   straighten: { tool: 'crop' },
 
@@ -144,6 +145,7 @@ export const WHERE: Record<Own, Where> = {
   'history-brush': { tool: 'history-brush' },
   'pattern-brush': { tool: 'pattern-brush' },
   'heal-blemishes': { tool: 'blemishes' },
+  'heal-dust': { tool: 'dust' },
   'photo-text': { tool: 'photo-text' },
   'open-eyes': {
     tool: 'faces',

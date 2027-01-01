@@ -12,6 +12,7 @@ import { compTools } from './comps';
 import { cullingTools } from './culling';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
+import { dustTools } from './dust';
 import { findTextTools } from './find-text';
 import { fontTools } from './fonts';
 import { settlingFrames } from './frames';
@@ -76,6 +77,7 @@ export const createDocumentProvider = (given: DocumentDeps): Provider => {
         ...faceTools(deps),
         ...redEyeTools(deps),
         ...blemishTools(deps),
+        ...dustTools(deps),
         ...openEyesTools(deps),
         ...photoTextTools(deps),
         ...bodyTools(deps),

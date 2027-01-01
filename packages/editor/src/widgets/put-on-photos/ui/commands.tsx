@@ -39,6 +39,8 @@ const ANEW: Record<AskedAgain['find'], string> = {
   perspective: msg('Straightened in each photo'),
   edges: msg('Fitted to the faces in each photo'),
   lens: msg('By the lens of each photo'),
+  flat: msg('Turned the way each photo lies'),
+  dust: msg('Looked for in each photo'),
   bake: msg('Made of each photo’s own pixels'),
 };
 

@@ -432,8 +432,12 @@ export {
 } from './features/image-trace';
 export {
   addLenses,
+  applyWhitePaper,
   type FoundProfile,
+  fieldFor,
   findLensProfiles,
+  type NoPaper,
+  noPaperText,
   ownLenses,
   type ProfileProblem,
   photoLensProfile,

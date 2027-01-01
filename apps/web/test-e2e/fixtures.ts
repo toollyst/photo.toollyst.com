@@ -390,7 +390,8 @@ export async function stubAgPsd(page: Page) {
 async function keepModelFiles(page: Page, files: KeptFile[]) {
   await page.addInitScript(writeModelFiles, files);
   // A page already open never runs it, and would ask for the real files.
-  if (page.url().startsWith('http')) await page.evaluate(writeModelFiles, files);
+  if (page.url().startsWith('http'))
+    await page.evaluate(writeModelFiles, files);
 }
 
 /** In the page: writes the files where past downloads leave them. */
@@ -403,6 +404,8 @@ async function writeModelFiles(files: KeptFile[]) {
     const file = await folder.getFileHandle(path[path.length - 1], {
       create: true,
     });
+    // There since the page was last open: the app may be reading it.
+    if ((await file.getFile()).size === bytes) continue;
     const writable = await file.createWritable();
     // Zeros without holding them: only the size is checked when read.
     await writable.truncate(bytes);

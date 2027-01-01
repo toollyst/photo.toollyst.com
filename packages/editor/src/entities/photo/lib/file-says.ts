@@ -16,6 +16,13 @@ export async function photoFileSays(
 export const photoFocal35 = async (photoId: string): Promise<number | null> =>
   (await photoFileSays(photoId))?.focal35 ?? null;
 
+/** EXIF's orientation of a photo turned so far, in degrees clockwise. */
+const LIES = { 0: 1, 90: 6, 180: 3, 270: 8 } as const;
+
+/** Which way the camera lay, as EXIF's orientation; the way it stands when the file doesn't say. */
+export const photoLies = async (photoId: string): Promise<number> =>
+  LIES[(await photoLensSaid(photoId)).turn];
+
 /** What a photo's file says of its lens beside its name: what the camera undid of it, and which way it lay. */
 export async function photoLensSaid(photoId: string): Promise<LensSaid> {
   const origin = photoOrigin(photoId);

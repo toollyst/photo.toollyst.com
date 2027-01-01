@@ -53,6 +53,7 @@ import type {
   CullReading,
   EyeSide,
   EyesAmiss,
+  FlatField,
   FontAxes,
   LensProfile,
   Lut,
@@ -696,6 +697,11 @@ export type LensProfiles = {
   addLens(text: string): Promise<{ lens: string } | { problem: string }>;
   /** Takes a lens the person added off, by name; whether it was there. */
   removeLens(name: string): Promise<boolean>;
+  /** What evens a photo by an open photo of plain white paper, turned as it lies, or why not in words; and whether it is a RAW. */
+  whitePaper(
+    photoId: string,
+    paperId: string,
+  ): Promise<{ field: FlatField; raw: boolean } | { problem: string }>;
   /** Lenses the database has like `words` (or like the photo's own), best first. */
   findLenses(
     photoId: string | null,

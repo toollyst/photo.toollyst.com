@@ -138,6 +138,7 @@ export function everyRegistered(where: string, { phone }: { phone: boolean }) {
       'erase',
       'heal',
       'blemishes',
+      'dust',
       'clone',
       'patch',
       'rub',

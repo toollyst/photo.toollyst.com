@@ -361,6 +361,10 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
         keys: ['fringeRed', 'fringeBlue', 'purple', 'green'],
       },
       { label: msg('Vignette'), keys: ['vignette', 'midpoint'] },
+      {
+        label: msg('White paper'),
+        keys: ['flat', 'flatLight', 'flatColor', 'flatKnee'],
+      },
     ],
   }),
   tree: () => ({

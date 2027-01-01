@@ -15,7 +15,7 @@ const named = FEATURES.filter(({ id }) => !id.startsWith('layer:'));
 
 describe('which features the editor offers', () => {
   test('every one is on, has a screen of its own or waits for its item, once', () => {
-    expect(named).toHaveLength(201);
+    expect(named).toHaveLength(203);
     expect(Object.keys(FEATURE_STATE).sort()).toEqual(
       named.map(({ id }) => id).sort(),
     );
@@ -31,6 +31,7 @@ describe('which features the editor offers', () => {
       'camera-raw',
       'pick-white-balance',
       'lens-profile',
+      'white-paper',
       'focus-blur',
       'straighten',
       'select-rect',
@@ -46,6 +47,7 @@ describe('which features the editor offers', () => {
       'history-brush',
       'pattern-brush',
       'heal-blemishes',
+      'heal-dust',
       'open-eyes',
       'visualize-spots',
       'photo-text',

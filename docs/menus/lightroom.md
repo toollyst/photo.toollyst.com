@@ -49,7 +49,7 @@
 | Visual Search | 있음 | 찾기 칸에 적은 말로, 그림에 담긴 것까지(기기의 모델) |
 | Find Duplicates | 있음 | 크기를 줄이거나 다시 압축한 것까지 |
 | Quick Develop | 있음 | 고른 사진마다 지금 값에서 조금씩(홈의 D) |
-| Flat-Field Correction | N-30 | |
+| Flat-Field Correction | 있음 | 렌즈 › 흰 종이 사진으로 고르게. 기준 사진은 아무 데나 있어도 되고 파일을 새로 만들지 않음 |
 | Enhance(Denoise, Raw Details, Super Resolution) | 있음 | AI 노이즈 제거, 크기 키우기. Raw Details는 RAW 현상이 늘 함 |
 | Painter | 있음 | 키워드, 별, 깃발, 라벨, 모음을 끌어서(⌥⌘K) |
 | Keywording, Keyword List, Suggestions | 있음 | 키워드, 권하기 |
@@ -91,14 +91,14 @@
 | Basic(Profile, White Balance, Tone, Presence) | 있음 | 빛, 색, 효과 |
 | Adaptive Profile | 뺌 | 자동 단추와 사람과 하늘 마스크가 같은 일을 값으로 남김 |
 | Tone Curve | 있음 | 커브 |
-| Tone Curve › Refine Saturation | N-30 | |
+| Tone Curve › Refine Saturation | 있음 | 커브의 Refine saturation |
 | Color Mixer, Point Color, B&W Mix | 있음 | 색 혼합, 포인트 색상, 흑백 |
-| Point Color › Variance | N-30 | 피부색을 고르게 |
+| Point Color › Variance | 있음 | 피부색을 고르게 |
 | Color Grading, Detail, Lens Corrections, Transform, Lens Blur, Effects, Calibration | 있음 | 묶음마다 |
 | Manual Defringe, Upright, Guided | 있음 | 렌즈, 원근 |
 | Crop, Straighten, Overlay | 있음 | 자르기(C, O) |
 | Remove, Heal, Clone, Visualize Spots, Detect Objects | 있음 | 지우기, 잡티, 복제 |
-| Distraction Removal › People, Reflections, Dust | N-30 | 사람은 골라 지우기로 됨. 유리의 반사와 센서 먼지 |
+| Distraction Removal › People, Reflections, Dust | N-30 | 사람은 골라 지우기, 먼지는 지우기 묶음의 Dust로 됨. 남은 것은 유리의 반사 |
 | Red Eye, Pet Eye | 있음 | 적목 |
 | Masking › Subject, Sky, Background, Objects, People, Landscape, Brush, Linear, Radial, Color, Luminance, Depth Range | 있음 | 마스크의 부분. 풍경의 물, 산, 땅은 말로 찾기 |
 | Masking › Add, Subtract, Intersect, Invert, Duplicate, Copy | 있음 | 부분 |

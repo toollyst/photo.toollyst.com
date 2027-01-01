@@ -79,9 +79,19 @@ export {
   blemishStroke,
   findBlemishesFlow,
   healBlemishes,
-  healedBy,
   sortBlemishes,
 } from './retouch/blemishes';
+export {
+  DUST,
+  DUST_SENSITIVITY,
+  type DustFound,
+  dustFlow,
+  dustStep,
+  dustStroke,
+  findDustFlow,
+  healDust,
+} from './retouch/dust';
+export { healedBy, type Mark } from './retouch/marks';
 
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
@@ -1543,6 +1553,13 @@ export {
   reshapeFace,
   SKIN_SETTINGS,
 } from './photo/face';
+export {
+  type FlatAmounts,
+  flatFieldOf,
+  PAPER_WHITE_RAW,
+  paperDocument,
+  setFlatField,
+} from './photo/flat-field';
 export {
   CAMERA_RANGE,
   cameraBy,

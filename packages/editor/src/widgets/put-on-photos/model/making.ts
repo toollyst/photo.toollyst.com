@@ -39,7 +39,10 @@ export type Making = {
 };
 
 /** What of the window working something out on a photo takes. */
-export type MakePorts = Pick<PhotoPorts, 'measure' | 'cameraData' | 'answer'>;
+export type MakePorts = Pick<
+  PhotoPorts,
+  'measure' | 'cameraData' | 'answer' | 'pixels' | 'dust'
+>;
 
 /** The assets a document draws that aren't in the window, brought there: whoever asks holds them. */
 export async function haveAssets(

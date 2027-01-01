@@ -437,4 +437,7 @@ export const history: Messages = {
   'Path from selection': '선택을 경로로',
   'Fill columns with a picture': '막대를 그림으로 채우기',
   'Plain columns': '보통 막대로',
+  'Evened by white paper': '흰 종이로 고르게',
+  'White paper off': '흰 종이 끔',
+  'Heal dust': '먼지 지우기',
 };

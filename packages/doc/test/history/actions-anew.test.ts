@@ -96,6 +96,9 @@ const PORTS: FindPorts = {
   lean: never,
   gathered: never,
   profile: never,
+  lies: never,
+  pixels: never,
+  dust: never,
   faces: never,
   focal35: never,
 };

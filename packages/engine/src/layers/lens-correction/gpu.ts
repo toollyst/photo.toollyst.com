@@ -1,3 +1,4 @@
+import { type FlatField, flatTable } from '../../core/flat-field';
 import {
   guidedUpright,
   lensPlan,
@@ -10,7 +11,7 @@ import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, levelsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
-import { guideLines, type lensCorrection } from './spec';
+import { evensLight, guideLines, type lensCorrection } from './spec';
 
 /*
  * Worker only. Lens Correction on the GPU (`render.ts`): the lens's
@@ -22,6 +23,73 @@ import { guideLines, type lensCorrection } from './spec';
  * it looks at brought back (`measureStep`). Then purple and green fringes
  * cleared (`defringe`), unrounded.
  */
+
+/** `core/flat-field.ts`'s `flatten`: the surface's control points in the table. */
+const FLATTEN: PixelPass = {
+  name: 'flat-field',
+  values: ['across', 'down', 'knee'],
+  table: true,
+  code: /* wgsl */ `
+fn spline(t: f32) -> vec4f {
+  let u = 1.0 - t;
+  return vec4f(
+    u * u * u,
+    3.0 * t * t * t - 6.0 * t * t + 4.0,
+    3.0 * u * u * u - 6.0 * u * u + 4.0,
+    t * t * t,
+  ) / 6.0;
+}
+fn top_of(c: vec3f) -> f32 { return max(c.r, max(c.g, c.b)); }
+fn pixel(color: vec4f) -> vec4f {
+  let spans = vec2f(values.across, values.down);
+  let at = (vec2f(here) + 0.5) / vec2f(textureDimensions(input)) * spans;
+  let span = min(spans - 1.0, floor(at));
+  let wx = spline(at.x - span.x);
+  let wy = spline(at.y - span.y);
+  let cols = u32(values.across) + 3u;
+  var up = vec3f(0.0);
+  for (var j = 0u; j < 4u; j++) {
+    for (var i = 0u; i < 4u; i++) {
+      let k = ((u32(span.y) + j) * cols + u32(span.x) + i) * 3u;
+      up += wx[i] * wy[j] * vec3f(table[k], table[k + 1u], table[k + 2u]);
+    }
+  }
+  var c = vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b));
+  let knee = values.knee;
+  if (knee > 0.0) {
+    let top = top_of(c);
+    if (top > knee) {
+      c *= (knee - (1.0 - knee) *
+        log(1.0 - (min(0.9995, top) - knee) / (1.0 - knee))) / top;
+    }
+  }
+  c *= exp2(up);
+  if (knee > 0.0) {
+    let top = top_of(c);
+    if (top > knee) {
+      c *= (knee + (1.0 - knee) *
+        (1.0 - exp(-(top - knee) / (1.0 - knee)))) / top;
+    }
+  }
+  return vec4f(encoded_of(c.r), encoded_of(c.g), encoded_of(c.b), color.a);
+}
+`,
+};
+
+/** The picture evened by a photo of white paper, as the lens and the sensor left it. */
+const evened = (
+  device: GPUDevice,
+  input: Picture,
+  field: FlatField,
+  props: { flatLight: number; flatColor: number; flatKnee: number },
+): Picture =>
+  runPixelPass(
+    device,
+    FLATTEN,
+    input,
+    { across: field.across, down: field.down, knee: props.flatKnee },
+    { table: flatTable(field, props.flatLight / 100, props.flatColor / 100) },
+  );
 
 /** Every `step`-th pixel across and down: what Upright reads. */
 const EVERY: PixelPass = {
@@ -309,13 +377,18 @@ fn pixel(color: vec4f) -> vec4f {
 
 export const gpuLensCorrection: GpuRenderer<
   typeof lensCorrection.props
-> = async (input, props, { device }) => {
+> = async (taken, props, { device }) => {
+  const input = props.flat ? evened(device, taken, props.flat, props) : taken;
   const { width, height } = input;
   const upright = props.upright as Upright;
   const plan = lensPlan(
     width,
     height,
-    { ...props, upright },
+    {
+      ...props,
+      upright,
+      profileVignetting: evensLight(props) ? 0 : props.profileVignetting,
+    },
     await measured(device, input, props),
   );
   const { profile } = plan;
@@ -376,6 +449,7 @@ export const gpuLensCorrection: GpuRenderer<
     lift: plan.lift,
     start: plan.start,
   });
+  if (input !== taken) closePicture(device, input);
   if (props.purple <= 0 && props.green <= 0) return corrected;
   const out = runPixelPass(device, DEFRINGE, corrected, {
     purple: props.purple,

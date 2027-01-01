@@ -47,6 +47,7 @@ import {
   editsOf,
   exportPresets,
   eyesReady,
+  fieldFor,
   findDuplicates,
   findLensProfiles,
   findLevel,
@@ -66,6 +67,7 @@ import {
   isFontFile,
   isPdfFile,
   isPsdFile,
+  isRawPhoto,
   isVideoFile,
   keepDevelopPreset,
   keepInSharedLibrary,
@@ -94,6 +96,7 @@ import {
   measureSelection,
   metadataPresets,
   newCanvas,
+  noPaperText,
   noteLutUsed,
   openAudio,
   openFont,
@@ -537,6 +540,12 @@ const documentDeps: DocumentDeps = {
     return typeof found === 'string'
       ? { problem: profileProblemText(found) }
       : found;
+  },
+  async whitePaper(photoId, paperId) {
+    const field = await fieldFor(photoId, paperId);
+    return typeof field === 'string'
+      ? { problem: noPaperText(field) }
+      : { field, raw: isRawPhoto(photoId) };
   },
   findLenses: findLensProfiles,
   async addLens(text) {

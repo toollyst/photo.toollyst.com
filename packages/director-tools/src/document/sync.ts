@@ -21,6 +21,7 @@ import {
   type Prepared,
   photoLight,
   type SyncPart,
+  setFlatField,
   setLensProfile,
 } from '@photo/doc';
 import type { LensProfile } from '@photo/engine';
@@ -51,6 +52,7 @@ export const SYNC_ACTIONS = [
   'remove_preset',
   'lens_profile',
   'lens_off',
+  'white_paper',
   'find_lens',
   'add_lens',
   'remove_lens',
@@ -294,6 +296,10 @@ export type LensAsked = {
   vignetting?: number;
   /** What the camera undid is undone all the same. */
   again?: boolean;
+  /** white_paper: the open photo of it, and how much of the light's and the color's unevenness is undone (%). */
+  paper?: string;
+  light?: number;
+  color?: number;
   /** add_lens: a profile file's text. */
   file?: string;
 };
@@ -371,6 +377,41 @@ export async function lensProfiles(
       ...(profile.done ? { cameraUndid: profile.done } : {}),
       ...takenOf(result),
     });
+  }
+  return results;
+}
+
+/**
+ * Lightroom's Flat-Field Correction on each photo: evened by an open photo
+ * of plain white paper (`lens.paper`), or no more without one. Each photo is
+ * its own change.
+ */
+export async function whitePapers(
+  deps: Editing & LensProfiles,
+  edit: HandOver,
+  context: ToolContext,
+  photoIds: string[],
+  lens: LensAsked | null,
+): Promise<JsonObject[]> {
+  const amounts = {
+    ...(lens?.light != null ? { light: lens.light } : {}),
+    ...(lens?.color != null ? { color: lens.color } : {}),
+  };
+  const results: JsonObject[] = [];
+  for (const id of photoIds) {
+    const found = lens?.paper ? await deps.whitePaper(id, lens.paper) : null;
+    if (found && 'problem' in found) {
+      results.push({ photoId: id, skipped: found.problem });
+      continue;
+    }
+    const field = found?.field ?? null;
+    const result = await edit(context, id, (document, others) =>
+      foundBy(
+        setFlatField(document, field, amounts, { others, raw: found?.raw }),
+        field && { find: 'flat', field, ...amounts },
+      ),
+    );
+    results.push({ photoId: id, ...takenOf(result) });
   }
   return results;
 }

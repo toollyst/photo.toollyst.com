@@ -33,6 +33,7 @@ export {
   photoFileSays,
   photoFocal35,
   photoLensSaid,
+  photoLies,
 } from './lib/file-says';
 export {
   type DrawnPage,

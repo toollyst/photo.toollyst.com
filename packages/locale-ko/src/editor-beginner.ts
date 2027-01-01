@@ -2944,4 +2944,21 @@ export const editorBeginner: Messages = {
   'plant, leaves, forest, nature': '식물, 잎, 숲, 자연, 나무',
   'border, mat, museum, gallery wall': '테두리, 액자, 매트, 미술관',
   'Video of the work…': '작업 과정을 영상으로…',
+  'Evened by {name}': '{name}(으)로 고르게 함',
+  'Even the other open photos too': '열린 다른 사진도 고르게',
+  'Another white paper…': '다른 흰 종이 사진…',
+  'Even by a photo of white paper…': '흰 종이 사진으로 고르게…',
+  'Pick a photo of plain white paper taken with the same lens, focal length and aperture, evenly lit and out of focus.':
+    '같은 렌즈, 초점 거리, 조리개로 찍은 흰 종이 사진을 고르세요. 빛이 고르고 초점이 흐린 사진이 좋습니다.',
+  'White paper': '흰 종이',
+  Dust: '먼지',
+  'No dust stands out': '눈에 띄는 먼지가 없습니다',
+  'Raise the sensitivity for fainter specks, or press one.':
+    '더 옅은 먼지는 민감도를 올리거나 직접 누르세요.',
+  'Speck of dust {number}: healed': '먼지 {number}: 지움',
+  'Soft round specks in a sky or on a wall are healed.':
+    '하늘이나 벽의 흐리고 둥근 점을 지웁니다.',
+  'Press a ring to heal that one, or to have it back. Press a speck that was missed, or draw a circle round it. Pasted on other photos, dust is looked for in each.':
+    '동그라미를 누르면 그 점을 지우거나 되돌립니다. 놓친 먼지는 누르거나 둘레를 그리세요. 다른 사진에 붙이면 그 사진에서 다시 찾습니다.',
+  'Go on with the dust': '먼지 계속 지우기',
 };

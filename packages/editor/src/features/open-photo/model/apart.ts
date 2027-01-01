@@ -71,7 +71,7 @@ export class PhotoApart {
     readonly size: Size,
     private readonly on: On,
     /** Whether it is a camera RAW. */
-    private readonly raw: boolean,
+    readonly raw: boolean,
   ) {}
 
   /** Null when its file isn't there, or the person would have to be asked for it. */
@@ -228,25 +228,30 @@ export class PhotoApart {
     };
   }
 
-  /** What edits worked out on it take of the window; its lens is its file's to say. */
-  readonly ports: Omit<FindPorts, 'profile'> = {
+  /** A document drawn on it small, its long side `side`, as bytes. */
+  private async pixels(document: Document, side: number) {
+    const picture = await this.draw(document, { width: side, height: side });
+    try {
+      const { width, height } = picture;
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('No 2D canvas to measure the photo on.');
+      context.drawImage(picture, 0, 0);
+      const { data } = context.getImageData(0, 0, width, height);
+      return { width, height, data };
+    } finally {
+      picture.close();
+    }
+  }
+
+  /** What edits worked out on it take of the window; its lens, and how it lies, are its file's to say. */
+  readonly ports: Omit<FindPorts, 'profile' | 'lies'> = {
     lean: (document) => this.lines(document, 'lean'),
     gathered: (document) => this.lines(document, 'gathered'),
     bake: (plan) => this.bake(plan),
-    measure: async (document, side) => {
-      const picture = await this.draw(document, { width: side, height: side });
-      try {
-        const { width, height } = picture;
-        const canvas = new OffscreenCanvas(width, height);
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) throw new Error('No 2D canvas to measure the photo on.');
-        context.drawImage(picture, 0, 0);
-        const { data } = context.getImageData(0, 0, width, height);
-        return { width, height, data };
-      } finally {
-        picture.close();
-      }
-    },
+    measure: (document, side) => this.pixels(document, side),
+    pixels: (document, side) => this.pixels(document, side),
+    dust: (picture) => renderEngine.dust(picture),
     faces: async () => {
       const picture = await renderEngine.frame(this.on.key, 'source', {
         maxSide: FACE_SIDE,

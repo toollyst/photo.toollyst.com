@@ -12,6 +12,7 @@ import {
   type AreaJob,
   type BlemishFace,
   type Brush,
+  type DustSpeck,
   type EyesMade,
   type EyesRequest,
   encodeTip,
@@ -178,6 +179,12 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /** The dust of the sensor in a picture (`pixels`, handed over), however faint. */
+  dust(picture: {
+    width: number;
+    height: number;
+    data: Uint8ClampedArray;
+  }): Promise<DustSpeck[]>;
   /**
    * The photo's own settings (`document`: `ownSettings`, as they are or
    * would be) drawn on a small copy, `longestSide` pixels on its long side,

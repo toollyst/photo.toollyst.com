@@ -1,6 +1,8 @@
 import {
   type DevelopOn,
   depthFocusFlow,
+  dustFlow,
+  dustStep,
   type Edit,
   type Flow,
   isFlowProblem,
@@ -38,7 +40,8 @@ const looksAt = (edits: Edits, how: PasteHow) =>
   how.light !== null ||
   edits.document.steps.some((step) =>
     isUnfocused({ ...step, values: { method: step.values.method } }),
-  );
+  ) ||
+  (how.parts.includes('retouch') && !!dustStep(edits.document));
 
 /**
  * A photo's document with edits on it, worked out on that photo: the very
@@ -70,6 +73,11 @@ async function madeOn(
       continue;
     }
     next = await flowed(next, depthFocusFlow(next, id, null, ports));
+  }
+  // And where it shows dust: healed there, not where the other photo did.
+  const dust = dustStep(next);
+  if (dust && parts.includes('retouch') && dustStep(edits.document)) {
+    next = await flowed(next, dustFlow(next, ports));
   }
   if (light !== null && amount) {
     next = await flowed(next, matchExposureFlow(next, light, ports));

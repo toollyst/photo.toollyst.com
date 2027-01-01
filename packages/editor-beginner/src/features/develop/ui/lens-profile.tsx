@@ -33,6 +33,7 @@ import {
   useLensFinding,
 } from '../model/lens';
 import { NoiseLate } from './noise-late';
+import { WhitePaper } from './white-paper';
 
 const NOTE = 'm-0 text-xs text-muted-foreground [overflow-wrap:anywhere]';
 
@@ -387,6 +388,7 @@ export function LensLead({ photoId }: { photoId: string }) {
           {t('The camera may have straightened this photo already.')}
         </p>
       ) : null}
+      <WhitePaper photoId={photoId} />
       <NoiseLate photoId={photoId} />
     </div>
   );

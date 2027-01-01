@@ -1,3 +1,4 @@
+import { flatten } from '../../core/flat-field';
 import {
   defringe,
   guidedUpright,
@@ -8,7 +9,7 @@ import {
 import { fromPlanes, toPlanes } from '../../filters/planes';
 import { withPixels } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { guideLines, type lensCorrection } from './spec';
+import { evensLight, guideLines, type lensCorrection } from './spec';
 
 export const renderLensCorrection: LayerRenderer<
   typeof lensCorrection.props
@@ -27,9 +28,25 @@ export const renderLensCorrection: LayerRenderer<
             )
           : measureLines(data, width, height);
     // In light, so a corner lightened is lightened as the lens darkened it.
+    const light = toPlanes(data, width, height, true);
+    if (props.flat) {
+      flatten(
+        light.data,
+        width,
+        height,
+        props.flat,
+        props.flatLight / 100,
+        props.flatColor / 100,
+        props.flatKnee,
+      );
+    }
     const planes = lensCorrect(
-      toPlanes(data, width, height, true),
-      { ...props, upright },
+      light,
+      {
+        ...props,
+        upright,
+        profileVignetting: evensLight(props) ? 0 : props.profileVignetting,
+      },
       measured,
     );
     fromPlanes(planes, data, true);

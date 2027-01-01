@@ -48,6 +48,16 @@ export const rollOff = (value: number, knee = KNEE) =>
     ? value
     : knee + (1 - knee) * (1 - Math.exp(-(value - knee) / (1 - knee)));
 
+/** As near to white as a light rolled off is taken back from: past it nothing was told apart. */
+const LAST = 0.9995;
+
+/** The light a rolled off one was: `rollOff` back. */
+export const unroll = (value: number, knee = KNEE) =>
+  value <= knee
+    ? value
+    : knee -
+      (1 - knee) * Math.log(1 - (Math.min(LAST, value) - knee) / (1 - knee));
+
 /** How a RAW is developed: Lightroom's Basic settings that need the camera's data. */
 export type RawDevelop = {
   /** Stops on top of the automatic gain (or of none, with `auto` off). */

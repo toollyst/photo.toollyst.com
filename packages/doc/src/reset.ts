@@ -70,6 +70,7 @@ export const KEPT_TYPES: ReadonlySet<PropSpec['type']> = new Set([
   'effects',
   'sets',
   'lens',
+  'flat',
   'pen',
   'overrides',
   'wraps',

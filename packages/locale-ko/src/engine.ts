@@ -3407,4 +3407,16 @@ export const engine: Messages = {
   'Refine saturation': '채도 다듬기',
   'How much of the color the curve adds or takes away stays: 0 keeps the colors as strong as they were.':
     '커브가 더하거나 뺀 채도를 얼마나 남길지입니다. 0이면 원래 채도 그대로입니다.',
+  'White paper': '흰 종이',
+  'How uneven a photo of plain white paper by the same lens came out, measured: this photo is evened by it.':
+    '같은 렌즈로 찍은 흰 종이 사진이 얼마나 고르지 않은지 잰 값입니다. 이 값으로 이 사진을 고르게 합니다.',
+  'Even light': '밝기 고르게',
+  'How much of the darkness toward the edges the white paper showed is undone; the profile’s vignetting is then left out.':
+    '흰 종이에 나타난 가장자리의 어두움을 얼마나 되돌릴지 정합니다. 이때 프로필의 비네팅은 쓰지 않습니다.',
+  'Even color': '색 고르게',
+  'How much of the color toward the edges the white paper showed is undone. With Even light at 0, only the color.':
+    '흰 종이에 나타난 가장자리의 색을 얼마나 되돌릴지 정합니다. 밝기 고르게가 0이면 색만 고칩니다.',
+  'Highlights start': '하이라이트 시작',
+  'Where a RAW’s highlights were rolled off from: evened in the light before that.':
+    'RAW의 하이라이트가 눌리기 시작하는 밝기입니다. 눌리기 전의 빛에서 고르게 합니다.',
 };
