@@ -785,4 +785,11 @@ export const editorPhoto: Messages = {
   'Keep up with this folder: photos edited later can be exported to it again at a press.':
     '이 폴더를 계속 맞추기: 나중에 고친 사진만 한 번에 다시 내보낼 수 있습니다.',
   'The folder can’t be kept up with': '폴더를 계속 맞출 수 없습니다',
+  'This DICOM file has no picture.': '이 DICOM 파일에는 그림이 없습니다.',
+  'This DICOM file is broken.': 'DICOM 파일이 깨졌습니다.',
+  'This JPEG XL file is not whole.': 'JPEG XL 파일이 끝까지 있지 않습니다.',
+  'This Targa file ends too early.': 'Targa 파일이 중간에 끊겼습니다.',
+  'This is not a picture file that is read here.':
+    '읽을 수 있는 그림 파일이 아닙니다.',
+  'This picture can’t be decoded.': '이 그림을 풀 수 없습니다.',
 };

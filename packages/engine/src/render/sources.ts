@@ -1,4 +1,4 @@
-import { openedKindOf } from '../codecs/opened-file';
+import { OPENED_HEAD, openedKindOf } from '../codecs/opened-file';
 import type { Size } from '../core/types';
 import {
   forgetSpill,
@@ -29,7 +29,9 @@ async function bitmapOfFile(blob: Blob): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(blob);
   } catch (error) {
-    const start = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    const start = new Uint8Array(
+      await blob.slice(0, OPENED_HEAD).arrayBuffer(),
+    );
     if (!openedKindOf(start)) throw error;
     const { width, height, data } = await openedFileBytes(blob);
     return createImageBitmap(new ImageData(data, width, height));

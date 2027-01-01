@@ -135,6 +135,7 @@ type Word =
   | 'little'
   | 'painter'
   | 'close'
+  | 'done'
   | 'side'
   | 'in';
 

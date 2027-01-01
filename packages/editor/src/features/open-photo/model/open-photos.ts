@@ -30,7 +30,11 @@ import { pickFiles } from '../../../shared/lib/pick-files';
 import { rawToPng } from '../../../shared/lib/raw';
 import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
-import { decodedToPng, isDecodedHere } from '../lib/decoded-file';
+import {
+  decodedToPng,
+  isDecodedHere,
+  OTHER_EXTENSIONS,
+} from '../lib/decoded-file';
 import { heifToPicture } from '../lib/heic';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
@@ -433,7 +437,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   return [...opened, ...photos.map((photo) => photo.id)];
 }
 
-/** A picture file the photo pipeline reads: JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR or camera RAW. */
+/** A picture file the photo pipeline reads: JPEG, PNG, WebP, AVIF, HEIC, TIFF, OpenEXR, BMP, Targa, JPEG XL, JPEG 2000, DICOM or camera RAW. */
 export const isPhotoFile = (file: File) =>
   isSupportedImage(file) || isHeic(file) || isDecodedHere(file) || isRaw(file);
 
@@ -487,6 +491,7 @@ export const PHOTO_EXTENSIONS = [
   '.tif',
   '.tiff',
   '.exr',
+  ...OTHER_EXTENSIONS,
   ...RAW_EXTENSIONS,
 ];
 

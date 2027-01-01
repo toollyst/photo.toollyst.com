@@ -41,7 +41,7 @@
 | Scripts › Statistics | 있음 | 사진 합치기의 겹치기: 중간값, 평균, 밝은 쪽, 어두운 쪽 |
 | Scripts › Script Events Manager, Browse | 뺌 | 에이전트의 `run`이 스크립트를 대신함 |
 | Import › Variable Data Sets | 있음 | 표로 여러 장(CSV, 엑셀) |
-| Import › Images from Device, WIA Support | N-27 | |
+| Import › Images from Device, WIA Support | N-08 | 스캐너와 휴대 장치 |
 | Import › Notes | 뺌 | 주석을 PDF로 주고받는 옛 검토 방식 |
 | File Info | 있음 | 정보 칸(글, 키워드, 저작권, EXIF) |
 | Print, Print One Copy | 있음 | 인쇄(⌘P) |
@@ -301,7 +301,8 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | 형식 › PSD, PSB, TIFF, JPEG, PNG, WebP, AVIF, HEIC, GIF, PDF, SVG, OpenEXR, RAW | 있음 | 열기와 내보내기(형식마다 되는 쪽) |
-| 형식 › BMP, Targa, JPEG 2000, JPEG XL, DICOM, Cineon | N-27 | 여는 것만. BMP와 JPEG XL부터 |
+| 형식 › BMP, Targa, JPEG 2000, JPEG XL, DICOM | 있음 | 여는 것만. DICOM은 첫 장 |
+| 형식 › Cineon | 뺌 | 필름 스캐너의 옛 형식. OpenEXR로 |
 | 형식 › EPS, DCS, Photoshop Raw | 뺌 | 옛 인쇄와 옛 장치의 형식 |
 | Contact Sheet II, PDF Presentation | 있음 | 인쇄 창의 콘택트 시트, 슬라이드쇼의 PDF |
 | Remove Reflections | N-30 | 유리의 반사 |

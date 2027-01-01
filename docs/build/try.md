@@ -16,6 +16,10 @@ pnpm --filter @photo/desktop dev
 
 ## 기능
 
+### N-27 들여오기의 나머지 (만드는 중)
+
+1. BMP, Targa(.tga), JPEG XL(.jxl), JPEG 2000(.jp2), DICOM(.dcm) 파일을 앱에 놓거나 가져옵니다. JPEG XL과 JPEG 2000은 처음 한 번 디코더를 받습니다.
+
 ### N-26 여러 장 맞추기
 
 1. 홈에서 사진을 여러 장 고르고 D를 누릅니다(또는 오른쪽 단추의 "Change a little…"). Exposure의 `>`를 누를 때마다 사진마다 지금 밝기에서 ⅓스톱씩 밝아집니다. ⌘Z는 한 번씩, 창을 닫으면 나오는 Undo는 모두를 되돌립니다.

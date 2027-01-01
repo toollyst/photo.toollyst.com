@@ -11,8 +11,8 @@
 | Import Photos and Video | 있음 | 폴더 열기. 사본은 만들지 않음 |
 | Import › 옮기거나 복사하며 넣기 | 뺌 | 사용자의 결정: 앱이 사람의 파일을 복사해 두지 않음 |
 | Import › Assisted Culling, Auto Stack | 있음 | 골라내기, 스택 묶기 |
-| Import › 프리셋과 키워드를 넣으며 | N-27 | |
-| Tethered Capture | N-27 | |
+| Import › 프리셋과 키워드를 넣으며 | 있음 | 가져오기 창 |
+| Tethered Capture | N-08 | 그때까지는 카메라 프로그램이 저장하는 폴더를 지켜보기로 |
 | Auto Import(폴더 지켜보기) | N-27 | |
 | Export, Export with Previous, Export Presets | 있음 | 내보내기 창, 바로 전과 같이 |
 | Email Photo | 뺌 | 저장한 파일을 보내거나 폰의 공유로 |

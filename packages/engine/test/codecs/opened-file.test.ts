@@ -62,7 +62,9 @@ describe('a file the platform can’t decode', () => {
     expect(openedKindOf(await encodePsd(picture, { depth: 16 }))).toBe('psd');
     const png = await encodePng16(picture);
     expect(openedKindOf(png)).toBeNull();
-    await expect(decodeOpened(png, inflate)).rejects.toThrow('not a TIFF');
+    await expect(decodeOpened(png, inflate)).rejects.toThrow(
+      'not a picture file',
+    );
   });
 
   it('reads a 16-bit TIFF at 16 bits, its bytes the nearest of each level', async () => {

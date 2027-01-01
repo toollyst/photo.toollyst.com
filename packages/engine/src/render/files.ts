@@ -14,7 +14,11 @@ import {
   floatTiffLayout,
   rgbaBytesOf,
 } from '../codecs/float-tiff';
-import { type OpenedBytes, openedBytesOf } from '../codecs/opened-file';
+import {
+  type OpenedBytes,
+  openedBytesOf,
+  openedKindOf,
+} from '../codecs/opened-file';
 import {
   assemblePacked,
   PACKED_ROWS,
@@ -27,6 +31,7 @@ import type { FilePortRequest, ReadJob } from '../file-worker/protocol';
 import type { Drawn, Half, Halved } from '../retouch/quilt';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
+import { pictureDecoders } from './picture-decoders';
 import type { PixelBytes, WorkerMessage } from './protocol';
 
 /*
@@ -330,10 +335,25 @@ export const packAnswer = (head: AnswerHead, bytes: Uint8ClampedArray) =>
 /** Such a file's planes, joined; throws when it is broken. */
 export const unpackAnswer = (file: Blob) => readAnswerFile(file, inflatedBytes);
 
+/** A picture file as the browser reads it. */
+async function platformBytes(file: Blob): Promise<OpenedBytes> {
+  const picture = await createImageBitmap(file).catch(() => {
+    throw new Error('This is not a picture file that is read here.');
+  });
+  const { width, height } = picture;
+  const context = new OffscreenCanvas(width, height).getContext('2d');
+  if (!context) throw new Error('Canvas is not available');
+  context.drawImage(picture, 0, 0);
+  picture.close();
+  const { data } = context.getImageData(0, 0, width, height);
+  return { width, height, data, bits: 8 };
+}
+
 /**
  * A picture file the person opens that the platform can't decode (TIFF,
- * OpenEXR, a Photoshop file's own picture, a HEIC or AVIF of more than 8
- * bits: its decoder from the CDN, `heif-decode.ts`), read at its own depth and
+ * OpenEXR, a Photoshop file's own picture, Targa, DICOM, and by a decoder
+ * from the CDN a HEIC or AVIF of more than 8 bits, JPEG XL and JPEG 2000:
+ * `heif-decode.ts`, `picture-decoders.ts`), read at its own depth and
  * brought to the working space, as the 8-bit engine's bytes with the bits
  * a sample the file had (`codecs/opened-file.ts`). Its Deflate pieces are
  * each inflated by a file worker, as many at once as the workers take:
@@ -341,6 +361,8 @@ export const unpackAnswer = (file: Blob) => readAnswerFile(file, inflatedBytes);
  */
 export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // A BMP, or what was named as another kind than it is: the browser's to read.
+  if (!openedKindOf(bytes)) return platformBytes(file);
   // A piece is a stretch of the file: a slice of the file goes, not a copy.
   const inflate = (piece: Uint8Array, most?: number) =>
     inflatedBytes(
@@ -349,7 +371,10 @@ export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
         : new Blob([piece as BlobPart]),
       most,
     );
-  return openedBytesOf(bytes, inflate, decodeHeifSamples);
+  return openedBytesOf(bytes, inflate, {
+    heif: decodeHeifSamples,
+    ...pictureDecoders,
+  });
 }
 
 /**

@@ -1,6 +1,6 @@
 # 파일
 
-AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.toollyst), PSD, 깊은 HEIC·AVIF, OpenEXR). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
+AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.toollyst), PSD, 깊은 HEIC·AVIF, OpenEXR, BMP·Targa·JPEG XL·JPEG 2000·DICOM). 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
 
 ## 프로젝트 파일(`.toollyst`)
 
@@ -17,6 +17,15 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 ## 깊은 HEIC·AVIF(10·12비트)
 
 **깊은 HEIC·AVIF**: 10·12비트 HEIC·AVIF(아이폰의 HDR 사진, HDR AVIF)는 그 깊이로 엽니다. 파일의 상자(`codecs/heif-file.ts`의 `heifInfoOf`)가 비트 수, 색(nclx의 CICP나 ICC), 회전·뒤집기를 말하고, 렌더 워커가 CDN의 디코더(HEVC는 libheif-js, AV1은 @jsquash/avif; `render/heif-decode.ts`, 버전 고정, desktop CSP의 `SCRIPT_PACKAGES`)로 16비트 샘플을 받아 float 그림으로 만듭니다(`heifPicture`). PQ·HLG는 기준 흰색 203 cd/m²에 대한 선형 빛이라 1을 넘는 하이라이트가 남고, BT.2020·P3 원색은 그 색 공간으로 작업 공간에 옮깁니다(`color/cicp.ts`). 사진은 원본의 비트 수(`Photo.sourceBits`)를 지닙니다. 8비트 파일과 디코더를 못 쓸 때는 전처럼 8비트(창의 `features/open-photo/lib/heic.ts`의 `heifToPicture`). 자세한 것은 [docs/high-bit-pipeline.md](../high-bit-pipeline.md) §5 P2.
+
+## BMP, Targa, JPEG XL, JPEG 2000, DICOM
+
+**드문 그림 파일**(N-27): 모두 `isDecodedHere`(에디터의 `open-photo/lib/decoded-file.ts`)이고 렌더 워커가 제 깊이로 읽습니다(엔진 `codecs/opened-file.ts`: 첫 바이트로 알아봄). 새 형식은 종류 하나, 읽는 함수 하나, `platform`의 `OPENABLE_TYPES`와 `OTHER_EXTENSIONS`의 한 줄, desktop의 `electron-builder.yml`입니다.
+
+- **BMP**는 브라우저가 읽고, **Targa**(`tga-read.ts`: 팔레트·회색·15–32비트·RLE, 네 모서리, 알파의 종류)와 **DICOM**(`dicom-read.ts`)은 우리가 읽습니다. Targa는 첫머리에 이름이 없어 머리의 값이 모두 맞을 때만 그것으로 봅니다.
+- **JPEG XL**(jxl-oxide, 1.7 MB, 16비트 PNG로 받아 색 프로필까지)과 **JPEG 2000**(OpenJPEG), DICOM 안의 JPEG-LS(CharLS)는 처음 열 때 CDN에서 받고 WebAssembly의 SHA-256을 확인합니다(`render/picture-decoders.ts`). desktop은 `csp.ts`에 꾸러미를 적습니다.
+- DICOM은 첫 장만, 파일이 정한 창(중심과 폭)으로 보입니다. 창이 없으면 가장 어두운 데부터 가장 밝은 데까지. 여러 장이면 첫 장만 왔다고 말합니다. 압축 없음, Deflate, RLE, JPEG, 무손실 JPEG(`jpeg-lossless.ts`), JPEG 2000, JPEG-LS를 읽고 12비트 JPEG과 영상은 그 이름을 말하며 거절합니다. 환자의 정보는 읽지 않습니다.
+- 시험은 코드로 만든 파일로(`test/codecs/dicom.test.ts`, `picture-files.test.ts`, E2E `engine/files/other-pictures.spec.ts`). 실제 파일(pydicom의 것 쉰둘)은 N-27의 기록에 있습니다.
 
 ## OpenEXR
 

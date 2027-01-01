@@ -308,12 +308,14 @@ describe('a HEIF picture at its depth', () => {
       asked.push(info.bits);
       return samples(2, 1, 12, (x) => [x, 0.5, 0.25, 1]);
     };
-    const read = await openedBytesOf(file, noInflate, decode);
+    const read = await openedBytesOf(file, noInflate, {
+      heif: decode,
+    });
     expect(asked).toEqual([12]);
     expect([read.width, read.height, read.bits]).toEqual([2, 1, 12]);
     expect([...read.data]).toEqual([0, 128, 64, 255, 255, 128, 64, 255]);
     await expect(decodeOpened(file, noInflate)).rejects.toThrow(
-      'No decoder for this HEIF file',
+      'No decoder for this file',
     );
   });
 });

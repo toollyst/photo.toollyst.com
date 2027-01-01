@@ -3,8 +3,9 @@ import { renderEngine } from '@photo/engine';
 import { canvasToBlob } from '../../../shared/lib/image';
 
 /*
- * Picture files the browser can't decode open as PNG: TIFF (Photoshop's
- * and Lightroom's hand-over format) and OpenEXR (32-bit and HDR work). The
+ * Picture files the browser can't decode, or none of the files we make,
+ * open as PNG: TIFF (Photoshop's and Lightroom's hand-over format), OpenEXR
+ * (32-bit and HDR work), BMP, Targa, JPEG XL, JPEG 2000 and DICOM. The
  * engine reads them at their own depth (`renderEngine.decodePicture`: the
  * render worker, its Deflate pieces inflated by the file workers, never on
  * this thread), their colors brought into the working space. Until the
@@ -26,8 +27,38 @@ export function isExr(file: File): boolean {
   return EXR_TYPES.includes(file.type) || /\.exr$/i.test(file.name);
 }
 
+/** The other kinds: by their types where the system gives one, and their names where it doesn't. */
+const OTHER_TYPES = [
+  'image/bmp',
+  'image/x-ms-bmp',
+  'image/x-tga',
+  'image/x-targa',
+  'image/jxl',
+  'image/jp2',
+  'image/jpx',
+  'image/j2c',
+  'application/dicom',
+];
+export const OTHER_EXTENSIONS = [
+  '.bmp',
+  '.dib',
+  '.tga',
+  '.jxl',
+  '.jp2',
+  '.jpx',
+  '.jpf',
+  '.j2k',
+  '.j2c',
+  '.dcm',
+  '.dicom',
+];
+
 /** A picture file the engine decodes, not the browser. */
-export const isDecodedHere = (file: File) => isTiff(file) || isExr(file);
+export const isDecodedHere = (file: File) =>
+  isTiff(file) ||
+  isExr(file) ||
+  OTHER_TYPES.includes(file.type) ||
+  OTHER_EXTENSIONS.some((ending) => file.name.toLowerCase().endsWith(ending));
 
 /**
  * A file the engine decoded, as the PNG the photo opens with, the bits a
