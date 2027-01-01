@@ -1266,6 +1266,20 @@ export function createMemoryWindow(
       window.recent.unshift(copy);
       return { id: copy.id, open: false };
     },
+    async scanPhotos() {
+      return [
+        { x: 0.1, y: 0.1, width: 0.3, height: 0.35, rotation: 2.345 },
+        { x: 0.55, y: 0.5, width: 0.4, height: 0.3, rotation: -4 },
+      ];
+    },
+    async splitScan(_context, id, boxes) {
+      const made = boxes.map((_, index) => `${id}-${index + 1}`);
+      const work = window.recent.find((each) => each.id === id);
+      if (work) {
+        window.recent.unshift(...made.map((each) => ({ ...work, id: each })));
+      }
+      return made;
+    },
     async recentWorks() {
       return window.recent.map(({ lost: _, ...work }) => ({
         ...work,

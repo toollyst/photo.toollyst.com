@@ -20,6 +20,7 @@ type Answers = {
 const ANSWERS: Answers = {
   lean: async () => (await import('./lines')).leanIn,
   gathered: async () => (await import('./lines')).gatheredIn,
+  scanned: async () => (await import('./scanned')).scannedIn,
   measure: async () => (await import('./measure')).measured,
   faces: async () => {
     const [{ livePaintGraph }, { pack }] = await Promise.all([

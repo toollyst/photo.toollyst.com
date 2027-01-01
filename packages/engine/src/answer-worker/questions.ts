@@ -1,5 +1,6 @@
 import type { AreaMeasure, AreaPartMeasure } from '../core/graph/measure';
 import type { Gathered } from '../filters/gather';
+import type { ScannedPhoto } from '../filters/scan-photos';
 import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { EyesLaid, PartOf } from '../layers/face/open-eyes';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
@@ -41,6 +42,8 @@ export type Questions = {
   lean: { asked: ImageBitmap; answer: number | null };
   /** What stands its uprights up and lays level what lies level, by how its edges gather (`gather`). */
   gathered: { asked: ImageBitmap; answer: Gathered };
+  /** The photos laid on a scanner's glass (`photosOnScan`). */
+  scanned: { asked: ImageBitmap; answer: ScannedPhoto[] };
   /** A selection's numbers, by each pixel of it. */
   measure: { asked: MeasureRequest; answer: AreaMeasured };
   /** The faces and edges the lines of a drawing close off (`livePaintGraph`). */

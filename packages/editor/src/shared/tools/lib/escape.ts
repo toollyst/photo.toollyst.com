@@ -38,7 +38,16 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
     return;
   }
-  if (popupOpen()) return;
+  if (popupOpen()) {
+    // A drag in the dialog itself is nearer than the dialog.
+    for (const leave of waiting.get('drag') ?? []) {
+      if (!leave()) continue;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    return;
+  }
   const typing = isTypingTarget(event.target);
   for (const of of ORDER) {
     // In a text field the key is the field's; what covers the editor still goes.

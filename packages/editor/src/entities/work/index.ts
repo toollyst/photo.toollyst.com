@@ -23,7 +23,12 @@ export {
   writeWorkStacks,
 } from './lib/repository';
 export { keepTable, letTableGo, readTable } from './lib/tables';
-export { THUMB_BOX, workThumbnail } from './lib/thumbnail';
+export {
+  drawnThumbnail,
+  THUMB_BOX,
+  type WorkThumb,
+  workThumbnail,
+} from './lib/thumbnail';
 export {
   editedText,
   whenText,

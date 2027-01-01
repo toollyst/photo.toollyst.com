@@ -12,6 +12,7 @@ import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
 import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
+import type { ScannedPhoto } from '../filters/scan-photos';
 import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
@@ -926,6 +927,13 @@ export const renderEngine = {
     want: Want,
   ): Promise<Questions[Want]['answer']> =>
     askApart(answerWorker, want, picture),
+
+  /** The photos on a scan, in its pixels, looked for in a worker of its own. It is handed over: the worker closes it. */
+  scannedPhotos: (
+    picture: ImageBitmap,
+    signal?: AbortSignal,
+  ): Promise<ScannedPhoto[]> =>
+    askApart(answerWorker, 'scanned', picture, signal),
 
   /** A selection's numbers and those of each place it is in, worked out in a worker of its own. What it is given is handed over. */
   measure: (request: MeasureRequest): Promise<AreaMeasured> =>

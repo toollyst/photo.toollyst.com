@@ -48,6 +48,7 @@ import {
   findDuplicates,
   findLensProfiles,
   findLevel,
+  findOnScan,
   findOpenEyes,
   findPeopleInPhotos,
   findPerspective,
@@ -135,6 +136,7 @@ import {
   sharedLibrary,
   sharedLibraryItems,
   shortenMiddle,
+  splitScan,
   startRecording,
   stopRecording,
   svgAssets,
@@ -737,6 +739,19 @@ const documentDeps: DocumentDeps = {
         : 'It is in Recent.',
     });
     return { id: copy, open };
+  },
+  async scanPhotos(_context, id) {
+    const found = await findOnScan(id);
+    if (!found) throw new Error(`The file of photo ${id} isn’t there.`);
+    return found.boxes;
+  },
+  async splitScan(context, id, boxes) {
+    const made = await splitScan(id, boxes);
+    toast.add({
+      title: `${context.caller.client.name} split a scan`,
+      description: `Its ${made.length} photos are in Recent.`,
+    });
+    return made;
   },
   async importPhotos(context, files, options) {
     const done = await importPhotos(

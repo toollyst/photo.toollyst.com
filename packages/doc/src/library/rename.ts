@@ -9,7 +9,7 @@ import { exportFileName, type NameFacts } from '../files/export-settings';
 export type RenamedPhoto = { id: string; name: string; next: string };
 
 /** What a name ends with, that says what kind of file it is: ".jpg". */
-const ENDING = /\.[^.\s]{1,10}$/;
+export const ENDING = /\.[^.\s]{1,10}$/;
 
 /**
  * What each photo will be called, in their order: what its name ends with

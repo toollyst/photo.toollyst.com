@@ -780,6 +780,25 @@ describe('virtual copies', () => {
     const kept = await call('virtual_copy', { id: 'work-rooftop' });
     expect(kept.data).toEqual({ workId: 'work-rooftop-copy', open: false });
   });
+
+  test('of a scan are the photos on it: found, split, or at boxes given', async () => {
+    const { call } = await connect(createMemoryWindow());
+    const id = 'work-rooftop';
+    const found = [
+      { x: 0.1, y: 0.1, width: 0.3, height: 0.35, turn: 2.35 },
+      { x: 0.55, y: 0.5, width: 0.4, height: 0.3, turn: -4 },
+    ];
+    expect((await call('virtual_copy', { id, scan: 'find' })).data).toEqual({
+      found,
+    });
+    expect((await call('virtual_copy', { id, scan: 'split' })).data).toEqual({
+      workIds: [`${id}-1`, `${id}-2`],
+      found,
+    });
+    expect((await call('virtual_copy', { id, scan: [found[0]] })).data).toEqual(
+      { workIds: [`${id}-1`] },
+    );
+  });
 });
 
 describe('syncing settings', () => {

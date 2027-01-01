@@ -1336,7 +1336,11 @@ const CAPABILITIES: {
     tool: 'snapshots',
     names: ['"list"', '"take"', '"restore"', '"paint"', '"rename"', '"remove"'],
   },
-  { what: 'a virtual copy of a photo', tool: 'virtual_copy' },
+  {
+    what: 'a virtual copy of a photo, or each photo on a scan',
+    tool: 'virtual_copy',
+    names: ['"find"', '"split"', 'turn'],
+  },
   {
     what: 'place photos: by hand, by a GPX tracklog, and find them near a place',
     tool: 'geotag',

@@ -40,12 +40,14 @@ export {
   setLibraryKeyword,
 } from './model/keywords';
 export {
+  type CopyAs,
   changeEachInfo,
   changePhotoCollections,
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
   copyInRecent,
+  copyWork,
   createCollection,
   editCaptureTime,
   findPhotos,

@@ -50,20 +50,22 @@ const selectedStep = (photoId: string): readonly string[] => {
  * brush on the stage is dragged, and those of levels and curves beside it.
  * What it changes is one undo however long it rests; Escape, a call that
  * takes the pointer or a second finger puts it all back, and leaves what an
- * agent did meanwhile.
+ * agent did meanwhile. With no photo open (boxes over a scan, on Home) what
+ * it changes is the caller's to put back, when `end` says it was called off.
  */
 export function follow(
   event: React.PointerEvent,
   { start, until, move, end, slop = 0, of, live = false }: Follow,
 ) {
   const photoId = usePhotoStore.getState().activeId;
-  if (on || !photoId) return;
+  if (on) return;
   on = true;
   const target = event.currentTarget as HTMLElement;
   const { pointerId, clientX, clientY } = event;
   target.setPointerCapture(pointerId);
-  const drag = usePhotoStore.getState().startDrag(photoId);
-  const layers = of ?? selectedStep(photoId);
+  const drag = photoId ? usePhotoStore.getState().startDrag(photoId) : null;
+  const within = (edit: () => void) => (drag ? inDrag(drag, edit) : edit());
+  const layers = of ?? (photoId ? selectedStep(photoId) : []);
   let moved = false;
   /** What waits for `until`: the last place, and whether it was let go there. */
   let kept: { at: PointerEvent | null; released: boolean } | null = until
@@ -85,8 +87,8 @@ export function follow(
     stopEscape();
     stopWatching();
     useTools.setState({ dragging: false, following: false });
-    if (how === 'off') usePhotoStore.getState().takeBack(drag);
-    if (how === 'done') inDrag(drag, () => end?.(true, moved));
+    if (how === 'off' && drag) usePhotoStore.getState().takeBack(drag);
+    if (how === 'done') within(() => end?.(true, moved));
     else end?.(false, moved);
     if (how === 'gone') {
       toast.add({
@@ -108,7 +110,7 @@ export function follow(
         moved = true;
         if (!live) useTools.setState({ dragging: true });
       }
-      inDrag(drag, () => move(e));
+      within(() => move(e));
     },
     pointerup: (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
@@ -137,6 +139,7 @@ export function follow(
     return true;
   });
   const stopWatching = usePhotoStore.subscribe((now, before) => {
+    if (!photoId) return;
     const photo = now.photos[photoId];
     if (photo === before.photos[photoId]) return;
     if (!photo) stop('off');
@@ -148,7 +151,7 @@ export function follow(
     }
   });
   if (!until) {
-    if (start) inDrag(drag, start);
+    if (start) within(start);
     return;
   }
   void until.then((go) => {
@@ -156,7 +159,7 @@ export function follow(
     if (!go) return stop('off');
     const { at, released } = kept ?? {};
     kept = null;
-    if (start) inDrag(drag, start);
+    if (start) within(start);
     if (at) HEARD.pointermove(at);
     if (released) stop('done');
   });

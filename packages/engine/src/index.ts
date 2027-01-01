@@ -819,6 +819,7 @@ export {
   stretchOfLens,
 } from './filters/projection';
 export { puppetSource } from './filters/puppet';
+export type { ScannedPhoto } from './filters/scan-photos';
 export {
   applySvgFilter,
   readSvgFilter,

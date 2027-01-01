@@ -60,6 +60,7 @@ import { askDuplicates } from '../model/duplicates';
 import { pickAll, pickNone } from '../model/library';
 import { showPainter } from '../model/painter';
 import { askRename } from '../model/rename';
+import { askScans } from '../model/scan';
 
 const CONTEXT = {
   Item: ContextMenuItem,
@@ -145,6 +146,9 @@ export function PhotoMenuItems({
       </Item>
       <Item onClick={() => void duplicatePicked(ids)}>
         <span className="whitespace-nowrap">{t('Duplicate')}</span>
+      </Item>
+      <Item onClick={() => void askScans(ids)}>
+        <span className="whitespace-nowrap">{t('Split a scan…')}</span>
       </Item>
       <Item onClick={() => askPlay(ids)}>
         <span className="whitespace-nowrap">{t('Play an action…')}</span>

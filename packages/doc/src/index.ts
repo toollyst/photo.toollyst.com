@@ -1199,6 +1199,7 @@ export {
   withPublished,
 } from './library/published';
 export { type RenamedPhoto, renamedPhotos } from './library/rename';
+export { photoOfScan, scanBox, scanNames } from './library/scan';
 export {
   followLibrary,
   freeName,

@@ -970,3 +970,4 @@ export {
   useTogether,
 } from './widgets/put-on-photos';
 export { settingsSections } from './widgets/settings-dialog';
+export { findOnScan, type ScanFound, splitScan } from './widgets/split-scan';

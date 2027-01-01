@@ -18,6 +18,7 @@ import {
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  drawnThumbnail,
   readWorkThumb,
   THUMB_BOX,
   type WorkRecord,
@@ -252,18 +253,6 @@ async function onKept(
   return did ? { before, skipped } : 'failed';
 }
 
-/** A picture as a thumbnail's file. */
-async function thumbOf(picture: ImageBitmap) {
-  const { width, height } = picture;
-  const canvas = new OffscreenCanvas(width, height);
-  canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(picture);
-  const blob = await canvas.convertToBlob({
-    type: 'image/webp',
-    quality: 0.82,
-  });
-  return { blob, width, height };
-}
-
 /** Draws a kept work's thumbnail as its edits are now. */
 async function redraw(id: string, document: PhotoDocument) {
   // Changed again since: whoever did draws it.
@@ -275,7 +264,7 @@ async function redraw(id: string, document: PhotoDocument) {
     await keepWorkThumb(
       id,
       document,
-      await thumbOf(await apart.draw(document, THUMB_BOX)),
+      await drawnThumbnail(await apart.draw(document, THUMB_BOX)),
     );
   } finally {
     apart.close();

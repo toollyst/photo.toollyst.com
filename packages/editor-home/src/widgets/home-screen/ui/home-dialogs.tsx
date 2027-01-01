@@ -10,6 +10,7 @@ import {
   KeywordDialog,
   NameDialog,
   RenameDialog,
+  ScanDialog,
   StackDialog,
 } from '../../../features/library';
 import { SearchDialog } from '../../../features/look';
@@ -46,6 +47,7 @@ export function HomeDialogs() {
       <StackDialog />
       <DuplicatesDialog />
       <RenameDialog />
+      <ScanDialog />
       <InfoDialogs />
     </>
   );

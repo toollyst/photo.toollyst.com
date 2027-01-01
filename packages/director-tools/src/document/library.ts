@@ -78,6 +78,9 @@ import {
 import { paintProblem, SMOOTHED } from './state';
 import { PhotoId, photoOf } from './target';
 
+/** A share of a picture, to a pixel of any. */
+const fine = (share: number) => Math.round(share * 1e4) / 1e4;
+
 const Day = z
   .string()
   .regex(/^\d{4}-\d\d-\d\d$/)
@@ -1005,7 +1008,7 @@ export function libraryTools(
       name: 'virtual_copy',
       title: 'Make a virtual copy',
       description:
-        'A virtual copy, as Lightroom’s: a second photo on the same file with its own layers to develop another way (the file is never copied). An open photo’s copy opens with its layers; a work in Recent gets a copy there. Returns the copy’s id (a photoId when open, else a workId).',
+        'A virtual copy, as Lightroom’s: a second photo on the same file with its own layers to develop another way (the file is never copied). An open photo’s copy opens with its layers; a work in Recent gets a copy there. Returns the copy’s id (a photoId when open, else a workId). With scan, Photoshop’s Crop and Straighten Photos: a scan of several photos becomes one work in Recent each, cut and straight.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -1016,9 +1019,50 @@ export function libraryTools(
             .describe(
               'The photo: a photoId (list_photos) or workId (list_recent).',
             ),
+          scan: z
+            .union([
+              z.enum(['find', 'split']),
+              z
+                .array(
+                  z.object({
+                    x: z.number().describe('Left edge before turning, 0–1.'),
+                    y: z.number().describe('Top edge before turning, 0–1.'),
+                    width: z.number().positive().describe('0–1 of the scan.'),
+                    height: z.number().positive().describe('0–1 of the scan.'),
+                    turn: z
+                      .number()
+                      .describe('Degrees clockwise about its middle.'),
+                  }),
+                )
+                .min(1),
+            ])
+            .nullable()
+            .default(null)
+            .describe(
+              '"find" the photos on a scan (boxes only, nothing made), "split" it where they are found, or split it at your own boxes. null: a plain copy.',
+            ),
         })
         .describe('Which photo.'),
-      run: async ({ id }, context) => {
+      run: async ({ id, scan }, context) => {
+        if (scan) {
+          const boxes =
+            typeof scan === 'string'
+              ? await deps.scanPhotos(context, id)
+              : scan.map(({ turn, ...box }) => ({ ...box, rotation: turn }));
+          const found = boxes.map(({ x, y, width, height, rotation }) => ({
+            x: fine(x),
+            y: fine(y),
+            width: fine(width),
+            height: fine(height),
+            turn: Math.round(rotation * 100) / 100,
+          }));
+          if (scan === 'find' || !boxes.length) return jsonResult({ found });
+          const workIds = await deps.splitScan(context, id, boxes);
+          return jsonResult({
+            workIds,
+            ...(scan === 'split' ? { found } : {}),
+          });
+        }
         const copy = await deps.virtualCopy(context, id);
         return jsonResult(
           copy.open ? { photoId: copy.id } : { workId: copy.id, open: false },

@@ -54,6 +54,7 @@ import type {
   FontAxes,
   LensProfile,
   Lut,
+  Placement,
 } from '@photo/engine';
 import type { ModelsDeps } from '../models/provider';
 import type { MergeDeps } from './merge';
@@ -488,6 +489,14 @@ export type Library = {
     context: ToolContext,
     id: string,
   ): Promise<{ id: string; open: boolean }>;
+  /** The photos found on a scan of several (open or kept), as boxes 0–1 of it. */
+  scanPhotos(context: ToolContext, id: string): Promise<Placement[]>;
+  /** A work in Recent of each box of a scan, on the scan's own file. Returns their ids. */
+  splitScan(
+    context: ToolContext,
+    id: string,
+    boxes: readonly Placement[],
+  ): Promise<string[]>;
 };
 
 /**

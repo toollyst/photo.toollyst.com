@@ -588,4 +588,28 @@ export const editorHome: Messages = {
   '1 photo is kept twice or more.':
     '같은 것이 둘 넘게 있는 사진이 1장 있습니다.',
   'Exported folders': '내보낸 폴더',
+  'Photos on a scan': '스캔에 놓인 사진',
+  'Each box becomes a photo of its own, straight. Drag a box or its edges, or drag where there is none to add one.':
+    '테두리마다 바로 선 새 사진이 됩니다. 테두리나 가장자리를 끌어 고치고, 빈 곳을 끌어 더하세요.',
+  'Previous scan': '이전 스캔',
+  'Next scan': '다음 스캔',
+  'Looking for photos on it…': '사진을 찾는 중…',
+  '{name} can’t be read.': '{name}을(를) 읽을 수 없습니다.',
+  'No photo was found. Drag on the scan to add one.':
+    '찾은 사진이 없습니다. 스캔 위를 끌어 더하세요.',
+  '1 photo on {name}': '{name}에서 사진 1장',
+  '{count} photos on {name}': '{name}에서 사진 {count}장',
+  'Add a box': '테두리 더하기',
+  'Remove the box': '테두리 빼기',
+  'Making photos…': '사진을 만드는 중…',
+  'Make 1 photo': '사진 1장 만들기',
+  'Make {count} photos': '사진 {count}장 만들기',
+  'The scan': '스캔',
+  'Photo {index}': '사진 {index}',
+  'Couldn’t split every scan': '나누지 못한 스캔이 있습니다',
+  '1 photo made of the scan': '스캔에서 사진 1장을 만들었습니다',
+  '{count} photos made of the scan': '스캔에서 사진 {count}장을 만들었습니다',
+  'They are in Recent, each on the scan’s own file. The scan stays.':
+    '최근에 있고, 저마다 스캔 파일을 그대로 씁니다. 스캔도 남습니다.',
+  'Split a scan…': '스캔한 사진 나누기…',
 };

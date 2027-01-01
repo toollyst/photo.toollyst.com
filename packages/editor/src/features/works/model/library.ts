@@ -22,6 +22,7 @@ import {
   NO_INFO,
   openedAlone,
   orderWorks,
+  type PhotoDocument,
   type PhotoFilter,
   type PhotoInfo,
   peopleIn,
@@ -29,6 +30,7 @@ import {
   removeCollection as removeFrom,
   renameCollection as renameIn,
   type SavedDocument,
+  savedDocument,
   savedSnapshots,
   setSmartFilter,
 } from '@photo/doc';
@@ -61,6 +63,7 @@ import {
   useWorksStore,
   type Work,
   type WorkRecord,
+  type WorkThumb,
   workFileSize,
   worksKept,
   writeWork,
@@ -409,10 +412,20 @@ export async function copyInRecent(ids: readonly string[]): Promise<string[]> {
   return copies;
 }
 
-async function copyWork(id: string): Promise<string> {
+/** What a copy of a work is from the start, where it isn't what the work is. */
+export type CopyAs = {
+  name: string;
+  document: PhotoDocument;
+  thumb: WorkThumb;
+};
+
+/** A kept work made again, in Recent alone: on the same file, no pixel of it copied. Returns its id. */
+export async function copyWork(id: string, as?: CopyAs): Promise<string> {
   const record = await readWorkRecordOf(id);
   if (!record) throw new Error(`There is no photo ${id}.`);
-  const document = (await readWorkDocument(id)) as SavedDocument | null;
+  const document = as
+    ? savedDocument(as.document)
+    : ((await readWorkDocument(id)) as SavedDocument | null);
   if (!document) throw new Error('Its settings are damaged.');
   const { answers, history, ...told } = record;
   // What was done to it stays its own (as Lightroom's): the copy begins anew.
@@ -423,7 +436,8 @@ async function copyWork(id: string): Promise<string> {
     const blob = await readWorkAsset(id, asset);
     if (blob) assets.set(asset, blob);
   }
-  const thumb = record.thumb ? await readWorkThumb(id) : null;
+  const thumb =
+    as?.thumb.blob ?? (record.thumb ? await readWorkThumb(id) : null);
   const now = Date.now();
   // What its file came with is the copy's too; no snapshot taken is.
   const opened = openedAlone(await readWorkSnapshots(id).catch(() => []));
@@ -439,7 +453,17 @@ async function copyWork(id: string): Promise<string> {
       ? { answers: { ...drawn, files: answerKeys(drawn), of: answers.of } }
       : {}),
     id: crypto.randomUUID(),
-    name: copyName(record.name),
+    name: as?.name ?? copyName(record.name),
+    ...(as
+      ? {
+          edited: as.document.steps.length > 0,
+          thumb: {
+            type: as.thumb.blob.type,
+            width: as.thumb.width,
+            height: as.thumb.height,
+          },
+        }
+      : {}),
     createdAt: now,
     updatedAt: now,
   };
