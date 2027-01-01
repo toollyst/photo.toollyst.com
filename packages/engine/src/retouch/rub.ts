@@ -337,7 +337,9 @@ const floatsOf = ({ data }: Wet) => Float32Array.from(data);
 export function blurred(wet: Wet, strength: number, short: number): Wet {
   const data = floatsOf(wet);
   boxBlur(data, wet.width, wet.height, blurSigma(strength, short));
-  return { ...wet, data: Uint16Array.from(data, (v) => v + 0.5) };
+  const made = new Uint16Array(data.length);
+  for (let i = 0; i < made.length; i++) made[i] = data[i] + 0.5;
+  return { ...wet, data: made };
 }
 
 /** `wet`, of a copy of the picture `scale` times as large, sharpened all over, each pixel no further than the lightest and darkest next to it. */
@@ -361,16 +363,18 @@ export function sharpened(
       const back = x ? -4 : 0;
       const on = x < width - 1 ? 4 : 0;
       for (let c = i; c < i + 3; c++) {
-        let least = data[c];
-        let most = least;
-        for (const row of [up, 0, down]) {
-          for (const column of [back, 0, on]) {
-            const v = data[c + row + column];
-            if (v < least) least = v;
-            if (v > most) most = v;
-          }
+        const here = data[c];
+        const v = here + (here - soft[c]) * by;
+        let least = here;
+        let most = here;
+        for (let row = 0; row < 3; row++) {
+          const at = c + (row === 0 ? up : row === 1 ? 0 : down);
+          const a = data[at + back];
+          const b = data[at];
+          const d = data[at + on];
+          least = Math.min(least, a, b, d);
+          most = Math.max(most, a, b, d);
         }
-        const v = data[c] + (data[c] - soft[c]) * by;
         out[c] = v < least ? least : v > most ? most : v + 0.5;
       }
       out[i + 3] = data[i + 3];

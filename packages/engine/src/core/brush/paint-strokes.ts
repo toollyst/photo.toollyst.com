@@ -197,6 +197,9 @@ function paintSoftly(
     : 'source-over';
   context.globalAlpha = (stroke.cover ?? 100) / 100;
   context.imageSmoothingEnabled = true;
+  // As smooth as the blur is, a straight line between its pixels is within a
+  // quarter of a level of it, and many times as quick.
+  context.imageSmoothingQuality = 'low';
   context.drawImage(
     small,
     left - 1 / scale,

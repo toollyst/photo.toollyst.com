@@ -40,10 +40,9 @@ const alphaIn = (
     box.width,
     box.height,
   );
-  return Uint8Array.from(
-    { length: box.width * box.height },
-    (_, i) => data[i * 4 + 3],
-  );
+  const alpha = new Uint8Array(box.width * box.height);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+  return alpha;
 };
 
 /** The pixels a stroke works on, past its edge as far as it reads; null when none of it is on the picture, a copy `scale` times as large. */

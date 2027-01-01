@@ -97,11 +97,24 @@ function boxPass(
       for (let i = 1; i <= inside; i++) sum += from[base + i * channels];
       // Past the line's end, its last value (as `boxDown`).
       sum += from[base + (width - 1) * channels] * (radius - inside);
-      for (let i = 0; i < width; i++) {
-        to[base + i * channels] = sum * scale;
-        const add = Math.min(i + radius + 1, width - 1);
-        const drop = Math.max(i - radius, 0);
-        sum += from[base + add * channels] - from[base + drop * channels];
+      const last = base + (width - 1) * channels;
+      // Where the window is past neither end, nothing is asked of them.
+      const middle = Math.min(width, radius);
+      const end = Math.max(middle, width - radius - 1);
+      const ahead = (radius + 1) * channels;
+      const behind = radius * channels;
+      let at = base;
+      for (let i = 0; i < middle; i++, at += channels) {
+        to[at] = sum * scale;
+        sum += from[Math.min(at + ahead, last)] - from[base];
+      }
+      for (let i = middle; i < end; i++, at += channels) {
+        to[at] = sum * scale;
+        sum += from[at + ahead] - from[at - behind];
+      }
+      for (let i = end; i < width; i++, at += channels) {
+        to[at] = sum * scale;
+        sum += from[last] - from[at - behind];
       }
     }
   }
