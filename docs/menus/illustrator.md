@@ -86,20 +86,20 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Font, Recent Fonts, Size, Variable Fonts | 있음 | 글꼴 고르기, 가변 축 |
-| Glyphs, Insert Special Character, White Space, Break | N-28 | |
-| Bulleted and Numbered Lists | N-28 | |
-| Fill with Placeholder Text | N-28 | |
+| Glyphs, Insert Special Character, White Space, Break | 있음 | 글꼴의 글자, 공백과 줄바꿈(N-28) |
+| Bulleted and Numbered Lists | 있음 | N-28 |
+| Fill with Placeholder Text | 있음 | "글 고치기"의 견본 글(N-28) |
 | Type on a Path, Path Options | 있음 | 글자를 선 위에 |
 | Area Type Options, Threaded Text, Fit Headline | 있음 | 영역 글자, 다음 글상자, 상자 채우기 |
 | Find Font, Retype | 있음 | 글꼴 바꾸기, 사진 속 글자와 비슷한 글꼴 |
-| Resolve Missing Fonts | N-28 | |
+| Resolve Missing Fonts | 있음 | ⌘F의 글꼴(N-28) |
 | Composite Fonts | 있음 | 글자의 칸에서 영문, 숫자, 부호, 한자, 가나의 글꼴과 크기를 따로. 이름을 붙이면 글꼴 목록에 |
 | Change Case, Smart Punctuation, Create Outlines | 있음 | 글자의 명령 |
 | Optical Margin Alignment, Hyphenation, Justification, Tabs | 있음 | 문단의 칸, 탭 |
 | Kinsoku, Mojikumi, Kumimoji, Aki | 있음 | 한국어 조판의 줄 바꿈과 간격. 일본어 모지쿠미 표는 뺌: 일본 인쇄 전용 |
-| Show Hidden Characters | N-28 | |
+| Show Hidden Characters | 있음 | N-28 |
 | Type Orientation, Legacy Text | 있음 | 세로 쓰기. 옛 글 형식은 열 때 새 형식으로 |
-| Middle Eastern, Indic Composer | N-28 | |
+| Middle Eastern, Indic Composer | 있음 | 차례와 꼴은 저절로(N-28) |
 | Snap to Glyph | 있음 | 글자의 시작과 끝, 밑줄, 소문자와 대문자 높이에 붙음(붙기가 켜져 있으면) |
 
 ## Select

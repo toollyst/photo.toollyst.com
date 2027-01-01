@@ -158,7 +158,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Panels › Character, Paragraph, Styles | 있음 | 글자의 칸, 글자와 문단 스타일 |
-| Panels › Glyphs | N-28 | |
+| Panels › Glyphs | 있음 | 오른쪽 기둥의 "글꼴의 글자"(N-28) |
 | Anti-Alias | 뺌 | 늘 부드럽게. 화면용 힌팅은 옛 저해상도 화면의 것 |
 | Orientation, OpenType, Text Orientation | 있음 | 세로 쓰기, OpenType |
 | Create Work Path, Convert to Shape, Create Outlines | 있음 | 모양으로 |
@@ -167,9 +167,9 @@
 | Match Font | 있음 | 사진 속 글자에서 비슷한 글꼴 |
 | Font Preview Size | 뺌 | 글꼴 고르기가 치던 글로 보여 줌 |
 | Language Options › East Asian | 있음 | 한국어 조판(N-07) |
-| Language Options › Middle Eastern, Kashidas | N-28 | 오른쪽에서 쓰는 글 |
-| Manage Missing Fonts, Validate Fonts | N-28 | 지금은 말없이 비슷한 글꼴로 |
-| Paste Placeholder Text | N-28 | |
+| Language Options › Middle Eastern, Kashidas | 있음 | 저절로 오른쪽에서, 늘임은 켜고 끔(N-28) |
+| Manage Missing Fonts, Validate Fonts | 있음 | 열 때 이름을 말하고 ⌘F의 글꼴에서 바꿈(N-28) |
+| Paste Placeholder Text | 있음 | "글 고치기"의 견본 글(N-28) |
 | Release Dynamic Fit | 있음 | 상자 채우기와 정한 크기 바꾸기 |
 | Load, Save Default Type Styles | 있음 | 공유 라이브러리의 글자 스타일 |
 
@@ -306,11 +306,11 @@
 | 형식 › EPS, DCS, Photoshop Raw | 뺌 | 옛 인쇄와 옛 장치의 형식 |
 | Contact Sheet II, PDF Presentation | 있음 | 인쇄 창의 콘택트 시트, 슬라이드쇼의 PDF |
 | Remove Reflections | N-30 | 유리의 반사 |
-| Bulleted and Numbered Lists | N-28 | |
-| Emoji, OpenType SVG Fonts(색이 든 글꼴) | N-28 | |
+| Bulleted and Numbered Lists | 있음 | N-28 |
+| Emoji, OpenType SVG Fonts(색이 든 글꼴) | 있음 | 이모지는 어느 기기에서나 Noto Color Emoji(N-28) |
 | Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 영문과 숫자를 다른 글꼴로 정하는 것은 글자의 칸에서 |
 | Image Size › Columns | 뺌 | 신문 단의 너비로 세는 옛 단위 |
-| Arabic, Hebrew, Indic Type | N-28 | |
+| Arabic, Hebrew, Indic Type | 있음 | N-28 |
 | Number Fields › 셈하기 | 있음 | 값 칸에 "1200/2", "+20", "(40+8)*3", "50%", 길이는 "2in+5mm" |
 | Plugins, UXP, MATLAB, Generator | 뺌 | 확장은 에이전트의 길로 |
 | Firefly Boards, Adobe Express, Projects | 뺌 | 서버와 로그인이 없음 |

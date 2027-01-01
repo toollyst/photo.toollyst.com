@@ -392,6 +392,19 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **스타일**(`text-part/ui/styles.tsx`): 글 전체에서 만들면 단락 스타일, 고른 글자에서 만들면 글자 스타일(그 글과 다른 것만 지님). 스타일은 크기를 사진의 짧은 변의 %(`size`)로 지녀 어느 글에 걸어도 같은 크기입니다: 걸 때 그 글의 크기에 대한 `scale`로 바뀝니다(`doc`의 `styleOnText`). 손으로 바꾼 것은 `textStyleHere`의 `differs`가 말하고, "스타일을 이렇게 고치기"와 "스타일대로 되돌리기"는 Undo 하나씩입니다.
 - 시험: `find-words.spec.ts`·`text-styles.spec.ts`와 폰·태블릿(`find-words-finger.ts`), 사전의 대역은 `spelling.ts`.
 
+## 여러 나라의 글과 목록(N-28)
+
+- **오른쪽에서 쓰는 글**: 문단의 첫 글자를 보고 저절로 오른쪽에서 시작하고(`direction` `auto`), 그런 글이 있으면 방향 단추가 나옵니다. 차례는 유니코드의 규칙(엔진 `core/text/scripts.ts`, bidi-js)이고, 서식 있는 글의 배치(`rich.ts`)가 줄마다 토막을 나눠 옮깁니다. 들여쓰기, 정렬, 탭은 거울로 셉니다. 커서와 누른 자리는 늘 보이는 글자를 따릅니다.
+- **이어 쓰는 글**: 색이나 글꼴이 바뀌어 토막이 갈린 곳은 양쪽에 이음 부호를 붙여 재고 그려 이어진 꼴이 그대로입니다. 선 위의 글도 같습니다. 글자를 쪼개는 셈은 모두 `clustersOf`를 지납니다(결합하는 모음, 이모지를 가르지 않음).
+- **늘임**(`kashida`): 아랍어를 양쪽 맞춤하면 낱말 사이보다 먼저 글자의 이음을 늘입니다. 늘임, 목록의 번호, 줄 끝의 숨은 하이픈은 글에 없는 글자라 커서가 세지 않습니다.
+- **윤곽**: 이런 글의 꼴은 HarfBuzz(`layers/text/harfbuzz.ts`, CDN의 harfbuzzjs)가 정하고 모양은 opentype.js가 읽습니다. 다른 글은 예전 길 그대로라 픽셀도 SVG도 바뀌지 않습니다.
+- **목록**: 문단의 값 `list`·`listMark`·`listLevel`·`listFrom`이고 번호는 저장하지 않고 배치할 때 셉니다(`core/text/lists.ts`). 편집은 `doc`의 `text-lists.ts`. Enter는 다음 항목, 빈 항목의 Enter와 항목 맨 앞의 ⌫는 목록 끝, Tab·⇧Tab은 단, ⇧Enter는 같은 항목의 새 줄(U+2028)입니다.
+- **글꼴의 글자**(`features/text-part/ui/letter-picker.tsx`, 글꼴은 엔진 `fontLetters`): 그 글꼴에 든 글자를 모두, 갈래와 최근, 고른 글자의 다른 꼴, 이름으로 넣는 공백과 줄바꿈. 글꼴 파일을 읽을 수 없는 기기 글꼴(Sans 등)은 흔히 쓰는 글자만 보입니다. 누르면 커서 자리에 들어가고 초점은 글에 남습니다.
+- **공백과 줄바꿈 보기**(`features/text-tool/ui/hidden-letters.tsx`): 쓰는 동안만 나오는 화면의 표시입니다.
+- **없는 글꼴**(`features/find-words/model/missing.ts`): 사진을 열 때 한 번 이름을 말하고, ⌘F의 글꼴에서 다른 것을 고르면 모든 글이 바뀝니다. 기기가 글꼴을 알려 주지 않으면 말하지 않습니다.
+- **이모지**는 어느 기기에서나 Noto Color Emoji입니다. 색이 든 글자가 있는 글은 SVG와 PDF에 그림으로 들어갑니다.
+- 시험: `text/lists`·`text/font-letters`·`text/letters.{mobile,tablet}`, `engine/vectors/joined-text`·`emoji`, 엔진 `test/text/{scripts,lists,right-to-left,joined-outline,unseen-letters}`.
+
 ## 사진 속 글자(A-12)
 
 - **도구 `photo-text`**(`features/photo-text`, 텍스트와 같은 묶음. 들어가는 길: 텍스트를 쥔 기둥, 추가 시트의 "텍스트" 맨 아래, ⌘K): 쥐면 사진의 글줄을 읽어 줄마다 상자를 보입니다. 줄을 누르면 그 글자만 지워지고 같은 자리에 같은 크기·색·기울기의 텍스트가 놓여 누른 곳부터 바로 씁니다(Enter로 누르면 모두 고른 채). "모두 텍스트로", 한 줄·모두 복사. 하나든 모두든 Undo 하나입니다.
