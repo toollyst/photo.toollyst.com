@@ -123,12 +123,13 @@ export type FileMetadata = {
   keywords?: string[];
 };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isString = (value: unknown): value is string => typeof value === 'string';
+export const isString = (value: unknown): value is string =>
+  typeof value === 'string';
 
-const clean = (text: string, max: number) =>
+export const clean = (text: string, max: number) =>
   text.replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** A keyword as kept: one line, trimmed. Empty when there is nothing to keep. */
@@ -583,156 +584,4 @@ export function readFilter(raw: unknown): PhotoFilter {
     filter.camera = raw.camera.trim();
   }
   return filter;
-}
-
-// Collections.
-
-/**
- * A named set of photos (by work id), as Lightroom's collections: chosen by
- * hand, or a smart collection whose photos are whichever its filter finds
- * now.
- */
-export type Collection =
-  | { id: string; name: string; works: string[] }
-  | { id: string; name: string; smart: PhotoFilter };
-
-/** A collection's name, as long as given (Lightroom has no limit; RT-139, was 80). */
-const collectionName = (name: string) =>
-  clean(name, Number.POSITIVE_INFINITY) || 'Collection';
-
-/** Collections as kept, read back; damaged ones are left out. */
-export function readCollections(raw: unknown): Collection[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  return raw.flatMap((each): Collection[] => {
-    if (!isObject(each) || !isString(each.id) || !each.id) return [];
-    if (seen.has(each.id) || !isString(each.name)) return [];
-    seen.add(each.id);
-    const name = collectionName(each.name);
-    if (isObject(each.smart)) {
-      return [{ id: each.id, name, smart: readFilter(each.smart) }];
-    }
-    if (!Array.isArray(each.works)) return [];
-    return [
-      {
-        id: each.id,
-        name,
-        works: [...new Set(each.works.filter(isString))],
-      },
-    ];
-  });
-}
-
-/** Whether it is a smart collection. */
-export const isSmart = (
-  collection: Collection,
-): collection is Collection & { smart: PhotoFilter } => 'smart' in collection;
-
-/**
- * Adds a collection at the end: with these photos, or smart with a filter.
- * Returns the collections and the new one's id.
- */
-export function addCollection(
-  collections: readonly Collection[],
-  name: string,
-  what: { works: readonly string[] } | { smart: PhotoFilter },
-  id: string = crypto.randomUUID(),
-): { collections: Collection[]; id: string } {
-  const made: Collection =
-    'smart' in what
-      ? { id, name: collectionName(name), smart: readFilter(what.smart) }
-      : { id, name: collectionName(name), works: [...new Set(what.works)] };
-  return { collections: [...collections, made], id };
-}
-
-const changed = (
-  collections: readonly Collection[],
-  id: string,
-  change: (collection: Collection) => Collection,
-): Collection[] | null => {
-  const at = collections.findIndex((each) => each.id === id);
-  if (at < 0) return null;
-  const next = [...collections];
-  next[at] = change(collections[at]);
-  return next;
-};
-
-/** Renames a collection; null when there is no such one. */
-export const renameCollection = (
-  collections: readonly Collection[],
-  id: string,
-  name: string,
-) =>
-  changed(collections, id, (collection) => ({
-    ...collection,
-    name: collectionName(name),
-  }));
-
-/** Takes a collection away (never its photos); null when there is no such one. */
-export function removeCollection(
-  collections: readonly Collection[],
-  id: string,
-): Collection[] | null {
-  if (!collections.some((each) => each.id === id)) return null;
-  return collections.filter((each) => each.id !== id);
-}
-
-/**
- * Puts photos in a collection, or takes them out (`out`). Null when there is
- * no such collection, or it is smart (its filter decides).
- */
-export function collectWorks(
-  collections: readonly Collection[],
-  id: string,
-  works: readonly string[],
-  out = false,
-): Collection[] | null {
-  const collection = collections.find((each) => each.id === id);
-  if (!collection || isSmart(collection)) return null;
-  return changed(collections, id, () => ({
-    ...collection,
-    works: out
-      ? collection.works.filter((each) => !works.includes(each))
-      : [...new Set([...collection.works, ...works])],
-  }));
-}
-
-/** Sets a smart collection's filter; null when there is no such smart one. */
-export function setSmartFilter(
-  collections: readonly Collection[],
-  id: string,
-  filter: PhotoFilter,
-): Collection[] | null {
-  const collection = collections.find((each) => each.id === id);
-  if (!collection || !isSmart(collection)) return null;
-  return changed(collections, id, () => ({
-    ...collection,
-    smart: readFilter(filter),
-  }));
-}
-
-/** Photos that went (forgotten works) leave every collection. */
-export function withoutWorks(
-  collections: readonly Collection[],
-  gone: readonly string[],
-): Collection[] {
-  return collections.map((collection) =>
-    isSmart(collection) || !collection.works.some((id) => gone.includes(id))
-      ? collection
-      : {
-          ...collection,
-          works: collection.works.filter((id) => !gone.includes(id)),
-        },
-  );
-}
-
-/** The photos in a collection, in the order of `items`. */
-export function collectionItems<Item extends LibraryItem>(
-  collection: Collection,
-  items: readonly Item[],
-  now: number,
-): Item[] {
-  if (isSmart(collection)) return filterItems(items, collection.smart, now);
-  const members = new Set(collection.works);
-  return items.filter((item) => members.has(item.id));
 }

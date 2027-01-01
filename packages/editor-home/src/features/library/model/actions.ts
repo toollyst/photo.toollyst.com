@@ -28,16 +28,21 @@ export const showing: { list: ShownPhoto[]; ids: string[] } = {
   ids: [],
 };
 
+/** Photos in the order they show, whichever was picked first: what is made of them goes by it. */
+export const asShown = (ids: Iterable<string>): string[] => {
+  const all = new Set(ids);
+  const shown = showing.ids.filter((id) => all.delete(id));
+  return [...shown, ...all];
+};
+
 /** The photo being opened, which says so. */
 export const useOpening = create<{ id: string | null }>()(() => ({ id: null }));
 
 /** Opens photos: one, or several together with the first of them shown. */
 export async function openPicked(ids: readonly string[]) {
   if (!ids.length || useOpening.getState().id) return;
-  // In the order they show, whichever was picked first.
-  const shown = showing.ids.filter((id) => ids.includes(id));
   // One the filter no longer finds opens all the same.
-  const all = [...shown, ...ids.filter((id) => !shown.includes(id))];
+  const all = asShown(ids);
   useOpening.setState({ id: all[0] });
   try {
     if (all.length > 1) await openWorks(all);
@@ -94,7 +99,7 @@ export function expandPicked(ids: readonly string[]) {
 type Stacks = readonly { id: string; works: readonly string[] }[];
 
 /** These photos, and every one of a closed stack that shows as its top. */
-function withStacked(ids: readonly string[], stacks: Stacks): string[] {
+export function withStacked(ids: readonly string[], stacks: Stacks): string[] {
   const closed = new Set(
     showing.list.flatMap(({ id, stack }) =>
       stack && !stack.open && ids.includes(id) ? [stack.id] : [],

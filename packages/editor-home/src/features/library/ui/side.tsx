@@ -2,10 +2,14 @@
 
 import {
   type Collection,
+  type CollectionRow,
   collectionItems,
+  collectionRows,
+  isSet,
   isSmart,
   type KeywordRow,
   keywordRows,
+  moveCollection,
   peopleList,
 } from '@photo/doc';
 import {
@@ -22,6 +26,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import { IconButton } from '@photo/ui-fields';
@@ -29,7 +36,9 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   FolderIcon,
+  FolderPlusIcon,
   ImagesIcon,
+  LibraryIcon,
   type LucideIcon,
   MapIcon,
   MapPinIcon,
@@ -51,8 +60,15 @@ import {
 import { keptPlace } from '../../../shared/lib/kept-place';
 import { narrowed } from '../../../shared/lib/narrow';
 import { savePlace } from '../../../shared/model/map';
-import { askName, dropCollection } from '../model/collections';
-import { askKeyword, changeKeyword, dropKeyword } from '../model/keywords';
+import { useRowDrop } from '../lib/use-row-drop';
+import { askName, dropCollection, putInSet } from '../model/collections';
+import {
+  askKeyword,
+  bringKeywords,
+  changeKeyword,
+  dropKeyword,
+  saveKeywords,
+} from '../model/keywords';
 import {
   editSmart,
   goToPlace,
@@ -67,7 +83,7 @@ type Row =
   | { kind: 'all'; count: number }
   | { kind: 'map' }
   | { kind: 'head'; of: 'collections' | 'people' | 'keywords' }
-  | { kind: 'collection'; collection: Collection; count: number }
+  | ({ kind: 'collection'; count: number } & CollectionRow)
   | { kind: 'person'; name: string; count: number }
   | { kind: 'faces' }
   | { kind: 'keyword'; row: KeywordRow };
@@ -107,7 +123,16 @@ const isSame = (a: LibraryPlace, b: LibraryPlace | null) =>
       a.name.toLowerCase() === (b as typeof a).name.toLowerCase());
 
 /** The menu behind a row's ⋯. */
-function RowMenu({ name, children }: { name: string; children: ReactNode }) {
+function RowMenu({
+  name,
+  isShown = false,
+  children,
+}: {
+  name: string;
+  /** There always, where no row shows it. */
+  isShown?: boolean;
+  children: ReactNode;
+}) {
   const t = useT();
   return (
     <DropdownMenu>
@@ -117,7 +142,10 @@ function RowMenu({ name, children }: { name: string; children: ReactNode }) {
             type="button"
             tabIndex={-1}
             aria-label={t('What to do with {name}', { name })}
-            className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:w-11 pointer-coarse:opacity-100"
+            className={cn(
+              'absolute inset-y-0 right-0 grid w-7 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:opacity-100 pointer-coarse:w-11 pointer-coarse:opacity-100',
+              isShown && 'opacity-100',
+            )}
           />
         }
       >
@@ -133,6 +161,14 @@ function RowMenu({ name, children }: { name: string; children: ReactNode }) {
 function CollectionMenu({ collection }: { collection: Collection }) {
   const t = useT();
   const near = keptPlace(collection);
+  const all = useCollectionsStore((s) => s.collections) ?? [];
+  const sets = all.filter(
+    (each) =>
+      isSet(each) &&
+      each.id !== collection.in &&
+      // Only those it can go in: not itself, nor one in it.
+      moveCollection(all, collection.id, each.id),
+  );
   return (
     <RowMenu name={collection.name}>
       <DropdownMenuItem onClick={() => askName({ rename: collection })}>
@@ -155,9 +191,50 @@ function CollectionMenu({ collection }: { collection: Collection }) {
           {t('Change its filter')}
         </DropdownMenuItem>
       ) : null}
+      {isSet(collection) ? (
+        <>
+          <DropdownMenuItem
+            onClick={() =>
+              askName({
+                make: { works: [...useLibrary.getState().picked] },
+                into: collection.id,
+              })
+            }
+          >
+            {t('New collection in it…')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => askName({ make: 'set', into: collection.id })}
+          >
+            {t('New set in it…')}
+          </DropdownMenuItem>
+        </>
+      ) : null}
+      {sets.length || collection.in ? (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t('Put in a set')}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-w-72">
+            {collection.in ? (
+              <DropdownMenuItem
+                onClick={() => void putInSet(collection.id, null)}
+              >
+                {t('In none')}
+              </DropdownMenuItem>
+            ) : null}
+            {sets.map(({ id, name }) => (
+              <DropdownMenuItem
+                key={id}
+                onClick={() => void putInSet(collection.id, id)}
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      ) : null}
       <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => dropCollection(collection)}>
-        {t('Delete the collection')}
+        {isSet(collection) ? t('Delete the set') : t('Delete the collection')}
       </DropdownMenuItem>
     </RowMenu>
   );
@@ -216,15 +293,21 @@ export function LibrarySide({
   const people = usePeopleStore((s) => s.people);
   const place = useLibrary((s) => s.place);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
 
   const counted = useMemo(
     () =>
-      (collections ?? []).map((collection) => ({
+      collectionRows(collections ?? [], shut).map((row) => ({
         kind: 'collection' as const,
-        collection,
-        count: collectionItems(collection, works, Date.now()).length,
+        ...row,
+        count: collectionItems(
+          row.collection,
+          works,
+          Date.now(),
+          collections ?? [],
+        ).length,
       })),
-    [collections, works],
+    [collections, works, shut],
   );
   const named = useMemo(() => {
     if (!people) return [];
@@ -309,6 +392,8 @@ export function LibrarySide({
     people: t('People'),
     keywords: t('Keywords'),
   };
+  const rowDrop = useRowDrop();
+  const hasSets = (collections ?? []).some(isSet);
   const draw = (row: Row) => {
     if (row.kind === 'head') {
       return (
@@ -317,23 +402,46 @@ export function LibrarySide({
             {heads[row.of]}
           </h3>
           {row.of === 'collections' ? (
-            <IconButton
-              label={t('New collection')}
-              icon={<PlusIcon />}
-              size="icon-xs"
-              onClick={() =>
-                askName({ make: { works: [...useLibrary.getState().picked] } })
-              }
-              className="pointer-coarse:size-11"
-            />
+            <>
+              <IconButton
+                label={t('New set of collections')}
+                icon={<FolderPlusIcon />}
+                size="icon-xs"
+                onClick={() => askName({ make: 'set' })}
+                className="pointer-coarse:size-11"
+              />
+              <IconButton
+                label={t('New collection')}
+                icon={<PlusIcon />}
+                size="icon-xs"
+                onClick={() =>
+                  askName({
+                    make: { works: [...useLibrary.getState().picked] },
+                  })
+                }
+                className="pointer-coarse:size-11"
+              />
+            </>
           ) : row.of === 'keywords' ? (
-            <IconButton
-              label={t('New keyword')}
-              icon={<PlusIcon />}
-              size="icon-xs"
-              onClick={() => askKeyword({ name: null })}
-              className="pointer-coarse:size-11"
-            />
+            <>
+              <IconButton
+                label={t('New keyword')}
+                icon={<PlusIcon />}
+                size="icon-xs"
+                onClick={() => askKeyword({ name: null })}
+                className="pointer-coarse:size-11"
+              />
+              <span className="relative size-7 shrink-0 pointer-coarse:size-11">
+                <RowMenu name={t('Keywords')} isShown>
+                  <DropdownMenuItem onClick={() => void bringKeywords()}>
+                    {t('Bring in a keyword file…')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void saveKeywords()}>
+                    {t('Save the list as a file…')}
+                  </DropdownMenuItem>
+                </RowMenu>
+              </span>
+            </>
           ) : null}
         </>
       );
@@ -352,14 +460,22 @@ export function LibrarySide({
               : row.kind === 'person'
                 ? row.name
                 : row.row.name;
-    const depth = row.kind === 'keyword' ? Math.min(row.row.depth, 6) : 0;
+    const depth =
+      row.kind === 'keyword'
+        ? Math.min(row.row.depth, 6)
+        : row.kind === 'collection'
+          ? Math.min(row.depth, 6)
+          : 0;
+    const isSetRow = row.kind === 'collection' && isSet(row.collection);
     const Icon =
       row.kind === 'collection'
         ? keptPlace(row.collection)
           ? MapPinIcon
-          : isSmart(row.collection)
-            ? SparklesIcon
-            : FolderIcon
+          : isSetRow
+            ? LibraryIcon
+            : isSmart(row.collection)
+              ? SparklesIcon
+              : FolderIcon
         : (ICONS[row.kind] ?? TagIcon);
     const count =
       row.kind === 'faces' || row.kind === 'map'
@@ -397,9 +513,37 @@ export function LibrarySide({
             />
           </button>
         ) : null}
+        {isSetRow || (row.kind === 'collection' && hasSets) ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={
+              row.open
+                ? t('Close {name}', { name })
+                : t('Open {name}', { name })
+            }
+            aria-expanded={row.open}
+            onClick={() => {
+              const next = new Set(shut);
+              if (!next.delete(row.collection.id)) next.add(row.collection.id);
+              setShut(next);
+            }}
+            className={cn(
+              'grid h-full w-5 shrink-0 place-items-center text-faint outline-none hover:text-foreground pointer-coarse:w-8',
+              !isSetRow && 'invisible',
+            )}
+            style={{ marginLeft: depth * 12 }}
+          >
+            <ChevronRightIcon
+              aria-hidden
+              className={cn('size-3.5', row.open && 'rotate-90')}
+            />
+          </button>
+        ) : null}
         <button
           type="button"
           data-go
+          {...(row.kind === 'collection' ? rowDrop.of(row.collection) : {})}
           tabIndex={isHere || (at < 0 && row.kind === 'all') ? 0 : -1}
           aria-current={isHere || undefined}
           title={name}
@@ -409,7 +553,12 @@ export function LibrarySide({
           }}
           className={cn(
             'flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-(length:--text-ui) outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
-            row.kind === 'keyword' && 'pl-1',
+            (row.kind === 'keyword' ||
+              (row.kind === 'collection' && hasSets)) &&
+              'pl-1',
+            row.kind === 'collection' &&
+              rowDrop.over === row.collection.id &&
+              'ring-2 ring-brand ring-inset',
             isHere && 'bg-accent text-accent-foreground',
             // The menu's own place, whether there is one or not: the numbers line up.
             'pr-8 pointer-coarse:pr-12',

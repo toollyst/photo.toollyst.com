@@ -32,7 +32,9 @@ import {
 import { useMap } from '../../../shared/model/map';
 import { PhotoGrid, type PhotoGridHandle } from '../../../shared/ui/photo-grid';
 import { useLibraryKeys } from '../lib/use-library-keys';
-import { showing } from '../model/actions';
+import { painting } from '../lib/use-painting';
+import { gridDrag, useDrop } from '../lib/use-photo-drag';
+import { asShown, showing } from '../model/actions';
 import {
   actingOn,
   clearFilter,
@@ -58,6 +60,19 @@ const LISTED = 48;
 
 const keyOf = (photo: ShownPhoto) => photo.id;
 const aspectOf = (photo: ShownPhoto) => photo.width / photo.height;
+
+/** Where photos dragged would go in, between two others. */
+function DropLine() {
+  const drop = useDrop((s) => s.drop);
+  return drop ? (
+    <span
+      aria-hidden
+      data-drop-line
+      className="pointer-events-none absolute w-[3px] -translate-x-1/2 rounded-full bg-brand"
+      style={{ left: drop.x, top: drop.top, height: drop.height }}
+    />
+  ) : null;
+}
 
 /**
  * Home's photos (design 100): every one kept, in rows, with the bar that
@@ -174,7 +189,7 @@ export function Library({
               ? event.target.closest('[data-photo]')?.getAttribute('data-photo')
               : null;
           if (id && !byFinger.current) {
-            setMenuFor(actingOn(id));
+            setMenuFor(asShown(actingOn(id)));
             return;
           }
           // Between the photos there is nothing to ask about.
@@ -182,21 +197,24 @@ export function Library({
           event.preventDefault();
         }}
       >
-        <PhotoGrid
-          items={shown}
-          keyOf={keyOf}
-          aspectOf={aspectOf}
-          height={height}
-          scroller={scroller}
-          under={BAR + (isMap ? over + LISTED : 0)}
-          startAt={startAt}
-          onStarted={onStarted}
-          handle={grid}
-          held={at ? showing.ids.indexOf(at) : undefined}
-          label={name}
-        >
-          {cell}
-        </PhotoGrid>
+        <div className="relative" {...gridDrag(showing)} {...painting}>
+          <PhotoGrid
+            items={shown}
+            keyOf={keyOf}
+            aspectOf={aspectOf}
+            height={height}
+            scroller={scroller}
+            under={BAR + (isMap ? over + LISTED : 0)}
+            startAt={startAt}
+            onStarted={onStarted}
+            handle={grid}
+            held={at ? showing.ids.indexOf(at) : undefined}
+            label={name}
+          >
+            {cell}
+          </PhotoGrid>
+          <DropLine />
+        </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-max">
         <PhotoMenuItems ids={menuFor} kind="context" />

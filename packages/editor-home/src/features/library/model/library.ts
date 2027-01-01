@@ -31,6 +31,8 @@ type LibraryState = {
   place: LibraryPlace;
   sides: LibrarySides;
   order: LibraryOrder;
+  /** A collection chosen by hand goes by the person's own order, whatever `order` is. */
+  isOwn: boolean;
   /** How high a row of photos is, in px; null until the person says: the screen's own. */
   height: number | null;
   filter: PhotoFilter;
@@ -54,6 +56,7 @@ export const useLibrary = create<LibraryState>()(() => ({
   place: ALL,
   sides: { list: false, info: false },
   order: NEWEST,
+  isOwn: false,
   height: null,
   filter: {},
   edits: null,
@@ -81,6 +84,7 @@ export function loadLibraryView() {
     const height = Number(kept?.height);
     set({
       ...(by ? { order: { by, down: kept.down === true } } : {}),
+      isOwn: kept?.own === true,
       ...(height > 0
         ? {
             height: Math.min(HEIGHTS.most, Math.max(HEIGHTS.least, height)),
@@ -97,9 +101,12 @@ export function loadLibraryView() {
 }
 
 function keepView() {
-  const { order, height, sides } = now();
+  const { order, isOwn, height, sides } = now();
   try {
-    settings().set(SETTING, JSON.stringify({ ...order, height, ...sides }));
+    settings().set(
+      SETTING,
+      JSON.stringify({ ...order, own: isOwn, height, ...sides }),
+    );
   } catch {
     // The device refuses to remember: it lasts until the window goes.
   }
@@ -107,13 +114,23 @@ function keepView() {
 
 /** Puts the photos in order by something: what is so already turns round. */
 export function sortLibrary(by: LibraryOrder['by']) {
-  const { order } = now();
+  const { order, isOwn } = now();
   set({
+    isOwn: false,
     order:
-      order.by === by
+      order.by === by && !(isOwn && inHand())
         ? { by, down: !order.down }
         : { by, down: startsDown(by) },
   });
+  keepView();
+}
+
+/** Whether the place is a collection, which may have an order of its own. */
+const inHand = () => now().place.kind === 'collection';
+
+/** Puts a collection's photos in the person's own order. */
+export function sortByOwn() {
+  set({ isOwn: true });
   keepView();
 }
 

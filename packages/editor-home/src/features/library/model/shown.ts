@@ -3,6 +3,7 @@ import {
   type Collection,
   collectionItems,
   filterItems,
+  inOwnOrder,
   type LibraryFacets,
   libraryFacets,
   type PhotoFilter,
@@ -30,6 +31,7 @@ import {
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 
 import { isHere, useMap } from '../../../shared/model/map';
+import { handOf } from './collections';
 import { type LibraryPlace, rulesOn, useLibrary } from './library';
 
 /** A photo of Home's as the grid shows it. */
@@ -113,13 +115,21 @@ export function useShownPhotos(): ShownLibrary {
   const told = useTold(works ?? NONE);
   const collections = useCollectionsStore((s) => s.collections);
   const place = useLibrary((s) => s.place);
+  const isOwn = useLibrary((s) => s.isOwn);
+  const hand = useMemo(
+    () => (isOwn ? handOf(place, collections) : null),
+    [isOwn, place, collections],
+  );
   const those = useMemo(
     () => inPlace(told, place, collections),
     [told, place, collections],
   );
   const sorted = useMemo(
-    () => sortItems(those, order, space ?? undefined),
-    [those, order, space],
+    () =>
+      hand
+        ? inOwnOrder(hand, those)
+        : sortItems(those, order, space ?? undefined),
+    [those, order, space, hand],
   );
   const all = useMemo(() => findIn(sorted, filter), [sorted, filter]);
   const found = useListed(all, place.kind === 'map');
@@ -175,7 +185,9 @@ function inPlace(
       return filterItems(works, { keywords: [place.name] }, Date.now());
     case 'collection': {
       const collection = collections?.find(({ id }) => id === place.id);
-      return collection ? collectionItems(collection, works, Date.now()) : [];
+      return collection
+        ? collectionItems(collection, works, Date.now(), collections ?? [])
+        : [];
     }
   }
 }

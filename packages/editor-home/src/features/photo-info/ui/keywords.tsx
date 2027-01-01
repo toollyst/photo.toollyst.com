@@ -6,11 +6,18 @@ import {
   type SharedInfo,
   uniqueKeywords,
 } from '@photo/doc';
-import { cn, useKeywordListStore, useT, type Work } from '@photo/editor';
+import {
+  cn,
+  noteKeywords,
+  useKeywordListStore,
+  useT,
+  type Work,
+} from '@photo/editor';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { changedWords, say } from '../../../shared/model/say';
 import { SuggestInput } from '../../../shared/ui/suggest-input';
+import { HandWords } from './hand-words';
 
 /** As many as are worth choosing among. */
 const LIKE = 6;
@@ -56,6 +63,7 @@ export function Keywords({
   const add = (names: readonly string[]) => {
     const keywords = names.map((name) => name.trim()).filter(Boolean);
     if (keywords.length) {
+      noteKeywords(keywords);
       void say(ids, { addKeywords: keywords });
     }
   };
@@ -142,6 +150,7 @@ export function Keywords({
           })}
         </ul>
       ) : null}
+      <HandWords ids={ids} whole={whole} />
       {nearby.length ? (
         // biome-ignore lint/a11y/useSemanticElements: buttons beside each other, not a form's
         <div

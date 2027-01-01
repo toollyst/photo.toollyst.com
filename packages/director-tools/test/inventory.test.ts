@@ -223,6 +223,11 @@ const CAPABILITIES: {
     names: ['"auto"'],
   },
   {
+    what: 'values moved a little from where each photo has them',
+    tool: 'copy_to_all_photos',
+    names: ['"nudge"', 'by'],
+  },
+  {
     what: 'the white balance dropper: a place that should be gray, a RAW’s on its camera data',
     tool: 'pick_white_balance',
     names: ['at', 'camera data'],
@@ -1285,6 +1290,11 @@ const CAPABILITIES: {
       '"take_out"',
       '"set_filter"',
       'filter',
+      '"put_in"',
+      '"order"',
+      'set',
+      'into',
+      'before',
     ],
   },
   {
@@ -1295,7 +1305,16 @@ const CAPABILITIES: {
   {
     what: 'the Keyword List: keywords under others, synonyms, private ones',
     tool: 'keywords',
-    names: ['"list"', '"set"', '"remove"', 'synonyms', 'private', 'rename'],
+    names: [
+      '"list"',
+      '"set"',
+      '"remove"',
+      'synonyms',
+      'private',
+      'rename',
+      '"bring"',
+      '"file"',
+    ],
   },
   {
     what: 'snapshots to go back to',

@@ -170,9 +170,15 @@ export function recentTools(
           works = works.filter((work) => found.has(work.id));
         }
         if (collection) {
-          const kept = (await deps.collections(context)).find(
-            (each) => each.id === collection,
+          const all = (await deps.collections(context)).filter(
+            // What a set holds by place isn't told of either.
+            (each) =>
+              each.id === collection ||
+              !isSmart(each) ||
+              !byPlace(each.smart) ||
+              deps.sharesLocation(context),
           );
+          const kept = all.find((each) => each.id === collection);
           if (!kept) {
             throw new Error(
               `There is no collection ${collection}. list_collections lists them.`,
@@ -188,7 +194,7 @@ export function recentTools(
             );
           }
           const found = new Set(
-            collectionItems(kept, works.map(itemOf), now).map(
+            collectionItems(kept, works.map(itemOf), now, all).map(
               (each) => each.id,
             ),
           );

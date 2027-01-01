@@ -436,6 +436,11 @@ export type Library = {
     name: string,
     change: KeywordChange,
   ): Promise<KeywordEntry[] | null>;
+  /** Puts a Lightroom keyword file's text into the list; null when it has none. */
+  bringKeywordFile(
+    context: ToolContext,
+    text: string,
+  ): Promise<{ added: number; again: string[] } | null>;
   /** Takes a keyword out of the list (the photos keep it); null when it isn't there. */
   removeKeyword(
     context: ToolContext,

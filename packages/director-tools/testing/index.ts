@@ -67,6 +67,7 @@ import {
   printPages,
   putFaces,
   readElement,
+  readKeywordFile,
   recordCommands,
   removeFromLibrary,
   removeKeyword,
@@ -1150,6 +1151,11 @@ export function createMemoryWindow(
         });
       }
       return next;
+    },
+    async bringKeywordFile(_context, text) {
+      const read = readKeywordFile(text, window.keywords_);
+      if (read) window.keywords_ = read.list;
+      return read && { added: read.added, again: read.again };
     },
     async removeKeyword(_context, name) {
       const next = removeKeyword(window.keywords_, name);

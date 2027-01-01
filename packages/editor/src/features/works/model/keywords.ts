@@ -3,9 +3,11 @@ import {
   type InfoChange,
   type KeywordChange,
   type KeywordEntry,
+  readKeywordFile,
   removeKeyword,
   renameKeywordIn,
   setKeyword,
+  writeKeywordFile,
 } from '@photo/doc';
 
 import { changeKeptKeywordList, loadKeywordList } from '../../../entities/work';
@@ -59,3 +61,26 @@ export async function removeLibraryKeyword(
 ): Promise<KeywordEntry[] | null> {
   return changeKeptKeywordList((list) => removeKeyword(list, name));
 }
+
+/**
+ * A keyword file (Lightroom's) put into the list. How many are new, and
+ * those the file has in two places, which stay in one; null when it has
+ * none.
+ */
+export async function bringKeywordFile(
+  text: string,
+): Promise<{ added: number; again: string[] } | null> {
+  let said: { added: number; again: string[] } | null = null;
+  await changeKeptKeywordList((list) => {
+    const read = readKeywordFile(text, list);
+    said = read && { added: read.added, again: read.again };
+    return read?.list ?? null;
+  });
+  return said;
+}
+
+/** The list as a keyword file, for Lightroom or another device. */
+export const keywordFile = async () =>
+  new Blob([writeKeywordFile(await loadKeywordList())], {
+    type: 'text/plain',
+  });

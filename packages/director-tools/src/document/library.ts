@@ -25,7 +25,8 @@ import {
   historyBrushFlow,
   INFO_TEXTS,
   type InfoChange,
-  isSmart,
+  isHand,
+  isSet,
   type KeywordChange,
   type KeywordEntry,
   keywordPath,
@@ -33,9 +34,11 @@ import {
   MAX_RATING,
   MAX_TEXT,
   type MetadataPreset,
+  moveCollection,
   namedSnapshots,
   nextSnapshotName,
   openedLayers,
+  orderWorks,
   type PhotoFilter,
   type PhotoInfo,
   readFilter,
@@ -51,6 +54,7 @@ import {
   takeSnapshot,
   withMetadataPreset,
   withoutMetadataPreset,
+  writeKeywordFile,
 } from '@photo/doc';
 import type { Stroke } from '@photo/engine';
 import { z } from 'zod';
@@ -283,11 +287,22 @@ export function libraryTools(
     context: ToolContext,
     collection: Collection,
   ): Promise<JsonObject> => {
-    if (!isSmart(collection)) {
+    const where: JsonObject =
+      collection.in === undefined ? {} : { in: collection.in };
+    if (isHand(collection)) {
       return {
         collectionId: collection.id,
         name: collection.name,
+        ...where,
         works: collection.works,
+      };
+    }
+    if (isSet(collection)) {
+      return {
+        collectionId: collection.id,
+        name: collection.name,
+        ...where,
+        set: true,
       };
     }
     // Which photos a rule by place finds would say where they were taken.
@@ -295,6 +310,7 @@ export function libraryTools(
       return {
         collectionId: collection.id,
         name: collection.name,
+        ...where,
         smart: filterOut(placeRulesOut(collection.smart)),
         note: `It finds photos by where they were taken: its works are left out. ${PLACE_KEPT}`,
       };
@@ -303,6 +319,7 @@ export function libraryTools(
     return {
       collectionId: collection.id,
       name: collection.name,
+      ...where,
       smart: filterOut(collection.smart),
       works: collectionItems(collection, items, Date.now()).map(
         (each) => each.id,
@@ -480,7 +497,7 @@ export function libraryTools(
       name: 'collection',
       title: 'Collections',
       description:
-        'Collections of photos, as Lightroom’s. "create" one of workIds, or smart with a filter; "rename"; "remove" (its photos stay); "add" and "take_out" workIds (not a smart one); "set_filter" of a smart one. Done at once. Returns the collection.',
+        'Collections of photos, as Lightroom’s. "create" one of workIds, smart with a filter, or a `set` that holds others (`into` puts it in a set); "put_in" a set (`into`, null for none); "order" puts workIds before `before` (null: last), its own order; "rename"; "remove" (its photos stay); "add" and "take_out" workIds (not a smart one); "set_filter" of a smart one. Done at once. Returns the collection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -493,6 +510,8 @@ export function libraryTools(
               'add',
               'take_out',
               'set_filter',
+              'put_in',
+              'order',
             ])
             .describe('What to do.'),
           collectionId: z
@@ -514,9 +533,24 @@ export function libraryTools(
           filter: FilterInput.nullable().describe(
             'create (makes it smart), set_filter: which photos it holds.',
           ),
+          set: z
+            .boolean()
+            .nullish()
+            .describe('create: true makes a set of collections.'),
+          into: z
+            .string()
+            .nullish()
+            .describe('create, put_in: the collectionId of a set; null: none.'),
+          before: z
+            .string()
+            .nullish()
+            .describe('order: the workId they go before; null: last.'),
         })
         .describe('The action and what it needs.'),
-      run: async ({ action, collectionId, name, workIds, filter }, context) => {
+      run: async (
+        { action, collectionId, name, workIds, filter, set, into, before },
+        context,
+      ) => {
         placeRulesAllowed(deps, context, filter && filterOf(filter));
         let id = collectionId;
         const next = await deps.changeCollections(context, (collections) => {
@@ -526,7 +560,13 @@ export function libraryTools(
             const made = addCollection(
               collections,
               name,
-              filter ? { smart: filterOf(filter) } : { works: workIds ?? [] },
+              set
+                ? { set: true }
+                : filter
+                  ? { smart: filterOf(filter) }
+                  : { works: workIds ?? [] },
+              undefined,
+              into ?? null,
             );
             changed = made.collections;
             id = made.id;
@@ -537,6 +577,25 @@ export function libraryTools(
               changed = renameCollection(collections, collection.id, name);
             } else if (action === 'remove') {
               changed = removeCollection(collections, collection.id);
+            } else if (action === 'put_in') {
+              changed = moveCollection(
+                collections,
+                collection.id,
+                into ?? null,
+              );
+              if (!changed) {
+                throw new Error(
+                  'It is there, or into is no set it can go in: list_collections says which are sets.',
+                );
+              }
+            } else if (action === 'order') {
+              if (!workIds?.length) throw new Error('order takes workIds.');
+              changed = orderWorks(
+                collections,
+                collection.id,
+                workIds,
+                before ?? null,
+              );
             } else if (action === 'set_filter') {
               if (!filter) throw new Error('set_filter takes a filter.');
               changed = setSmartFilter(
@@ -555,7 +614,9 @@ export function libraryTools(
               );
               if (!changed) {
                 throw new Error(
-                  `${collection.name} is smart: its filter decides what is in it.`,
+                  isSet(collection)
+                    ? `${collection.name} holds collections, not photos.`
+                    : `${collection.name} is smart: its filter decides what is in it.`,
                 );
               }
             }
@@ -648,12 +709,18 @@ export function libraryTools(
       name: 'keywords',
       title: 'The Keyword List',
       description:
-        'Lightroom’s Keyword List: keywords under others (Places › Europe › Paris), with synonyms, and private ones exports leave out. A photo keeps its own keywords (set_metadata); finding by a keyword (list_recent filter) finds the photos tagged with what is under it or a synonym, and an export writes the parents and synonyms too. "list"; "set" puts `name` under `parent` (made at the top if new; null to the top), sets `synonyms`, `private`, or renames it (`rename`, on the photos too); "remove" takes it out of the list, what was under it going under its parent (the photos keep the word). Returns the list as paths.',
+        'Lightroom’s Keyword List: keywords under others (Places › Europe › Paris), with synonyms, and private ones exports leave out. A photo keeps its own keywords (set_metadata); finding by a keyword (list_recent filter) finds the photos tagged with what is under it or a synonym, and an export writes the parents and synonyms too. "list"; "set" puts `name` under `parent` (made at the top if new; null to the top), sets `synonyms`, `private`, or renames it (`rename`, on the photos too); "remove" takes it out of the list, what was under it going under its parent (the photos keep the word). "bring" puts a Lightroom keyword file’s `text` into it, "file" gives the list as one. Returns the list as paths.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
-          action: z.enum(['list', 'set', 'remove']).describe('What to do.'),
+          action: z
+            .enum(['list', 'set', 'remove', 'bring', 'file'])
+            .describe('What to do.'),
+          text: z
+            .string()
+            .nullish()
+            .describe('bring: what a Lightroom keyword file says.'),
           name: z
             .string()
             .min(1)
@@ -692,6 +759,20 @@ export function libraryTools(
         });
         if (input.action === 'list') {
           return jsonResult(listed(await deps.keywordList(context)));
+        }
+        if (input.action === 'file') {
+          return jsonResult({
+            file: writeKeywordFile(await deps.keywordList(context)),
+          });
+        }
+        if (input.action === 'bring') {
+          const read = await deps.bringKeywordFile(context, input.text ?? '');
+          if (!read) throw new Error('There are no keywords in text.');
+          return jsonResult({
+            added: read.added,
+            ...(read.again.length ? { inTwoPlaces: read.again } : {}),
+            ...listed(await deps.keywordList(context)),
+          });
         }
         const { name } = input;
         if (!name) throw new Error(`${input.action} takes a name.`);

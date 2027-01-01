@@ -23,7 +23,17 @@ export {
 export { clearHistories, historiesSize } from './model/histories';
 export { clearHistory } from './model/history';
 export {
+  keywordsAtHand,
+  loadKeywordSets,
+  noteKeywords,
+  setKeywordSet,
+  takeKeywordSet,
+  useKeywordSets,
+} from './model/keyword-sets';
+export {
+  bringKeywordFile,
   broaderOf,
+  keywordFile,
   keywordList,
   removeLibraryKeyword,
   setLibraryKeyword,
@@ -43,8 +53,10 @@ export {
   type LibraryPhoto,
   labelPhotos,
   libraryPhotos,
+  orderInCollection,
   photoCollections,
   photoMetadata,
+  putCollectionIn,
   ratePhotos,
   removeCollection,
   renameCollection,

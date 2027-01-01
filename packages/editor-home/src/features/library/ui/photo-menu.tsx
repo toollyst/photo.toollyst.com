@@ -1,6 +1,6 @@
 'use client';
 
-import { COLOR_LABELS, isSmart } from '@photo/doc';
+import { COLOR_LABELS, isHand } from '@photo/doc';
 import {
   askExport,
   askLittle,
@@ -42,6 +42,7 @@ import {
   markPhotos,
   RATING_KEYS,
 } from '../../../shared/model/marks';
+import { placeBy } from '../lib/use-photo-drag';
 import {
   duplicatePicked,
   expandPicked,
@@ -55,7 +56,8 @@ import {
 } from '../model/actions';
 import { askStack } from '../model/auto-stack';
 import { askName, putIn, useHandCollection } from '../model/collections';
-import { pickAll } from '../model/library';
+import { pickAll, pickNone } from '../model/library';
+import { showPainter } from '../model/painter';
 
 const CONTEXT = {
   Item: ContextMenuItem,
@@ -127,6 +129,14 @@ export function PhotoMenuItems({
       </Item>
       <Item onClick={() => askLittle(ids)}>
         {line(t('Change a little…'), LIBRARY_KEYS.little.id)}
+      </Item>
+      <Item
+        onClick={() => {
+          pickNone();
+          showPainter(true);
+        }}
+      >
+        {line(t('Painter'), LIBRARY_KEYS.painter.id)}
       </Item>
       <Item onClick={() => void duplicatePicked(ids)}>
         <span className="whitespace-nowrap">{t('Duplicate')}</span>
@@ -210,8 +220,8 @@ export function PhotoMenuItems({
         <SubTrigger>{t('Add to a collection')}</SubTrigger>
         <SubContent className="max-w-72">
           {collections.map((collection) =>
-            // What a smart one has is its filter's to say.
-            isSmart(collection) ? null : (
+            // What a smart one has is its filter's to say, a set's its collections'.
+            !isHand(collection) ? null : (
               <Item
                 key={collection.id}
                 onClick={() => void putIn(collection, ids)}
@@ -255,6 +265,25 @@ export function PhotoMenuItems({
         </Item>
       ) : null}
       {ids.length > 1 || inStack.length ? <Separator /> : null}
+      {here ? (
+        <Sub>
+          <SubTrigger>{t('Place in the collection')}</SubTrigger>
+          <SubContent>
+            {(
+              [
+                ['first', t('First')],
+                ['earlier', t('Earlier')],
+                ['later', t('Later')],
+                ['last', t('Last')],
+              ] as const
+            ).map(([to, word]) => (
+              <Item key={to} onClick={() => placeBy(ids, to, showing.ids)}>
+                {word}
+              </Item>
+            ))}
+          </SubContent>
+        </Sub>
+      ) : null}
       {here ? (
         <Item onClick={() => removeHere(ids, stacks)}>
           {line(t('Take out of the collection'), LIBRARY_KEYS.remove.id)}

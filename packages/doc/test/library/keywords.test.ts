@@ -5,13 +5,18 @@ import {
   exportedKeywords,
   filterItems,
   type KeywordEntry,
+  keepKeywordSet,
+  keywordEntry,
   keywordPath,
   type LibraryItem,
   NO_INFO,
+  readKeywordFile,
   readKeywordList,
+  readKeywordSets,
   removeKeyword,
   renameKeywordIn,
   setKeyword,
+  writeKeywordFile,
 } from '../../src';
 
 const put = (
@@ -109,5 +114,70 @@ describe('the Keyword List', () => {
       subjects: ['Places', 'Europe', 'Paris', 'City of Light', 'Beach'],
       paths: ['Places|Europe|Paris'],
     });
+  });
+});
+
+describe('a keyword file, Lightroom’s', () => {
+  const FILE = [
+    'Animals',
+    '\tBirds',
+    '\t\t{Aves}',
+    '\t\tHeron',
+    '\t[Pets]',
+    '\t\tRex',
+    'Places',
+    '\tEurope',
+    '\t\tParis',
+    '\t\t\t{Ville Lumière}',
+    '\t\t\t{파리}',
+    '',
+  ].join('\n');
+
+  test('comes in and goes out to the letter', () => {
+    const read = readKeywordFile(FILE);
+    expect(read?.added).toBe(8);
+    expect(read?.again).toEqual([]);
+    expect(writeKeywordFile(read?.list ?? [])).toBe(FILE);
+    expect(keywordPath(read?.list ?? [], 'paris')).toEqual([
+      'Places',
+      'Europe',
+      'Paris',
+    ]);
+    expect(keywordEntry(read?.list ?? [], 'Pets')?.private).toBe(true);
+  });
+
+  test('adds to a list what it hasn’t, where the list has the rest', () => {
+    const list = [{ name: 'Birds' }, { name: 'Heron', parent: 'Birds' }];
+    const read = readKeywordFile(FILE.replaceAll('\n', '\r\n'), list);
+    expect(read?.added).toBe(6);
+    expect(keywordPath(read?.list ?? [], 'Heron')).toEqual(['Birds', 'Heron']);
+    expect(keywordEntry(read?.list ?? [], 'birds')?.synonyms).toEqual(['Aves']);
+  });
+
+  test('says which keywords it has in two places', () => {
+    const read = readKeywordFile('France\n\tParis\nTexas\n\tParis\n\t\tMall');
+    expect(read?.again).toEqual(['Paris']);
+    expect(keywordPath(read?.list ?? [], 'Mall')).toEqual([
+      'France',
+      'Paris',
+      'Mall',
+    ]);
+  });
+
+  test('a file with no keyword in it is none', () => {
+    expect(readKeywordFile('\n \n')).toBeNull();
+  });
+});
+
+describe('keyword sets', () => {
+  test('keep nine keywords by a name, and are changed and taken away by it', () => {
+    const many = Array.from({ length: 12 }, (_, i) => `k${i}`);
+    const one = keepKeywordSet([], ' Wedding ', many);
+    expect(one).toEqual([{ name: 'Wedding', keywords: many.slice(0, 9) }]);
+    const two = keepKeywordSet(one, 'wedding', ['Bride', 'bride', 'Rings']);
+    expect(two).toEqual([{ name: 'wedding', keywords: ['Bride', 'Rings'] }]);
+    expect(keepKeywordSet(two, 'Wedding', [])).toEqual([]);
+    expect(readKeywordSets(JSON.parse(JSON.stringify(two)))).toEqual(two);
+    expect(readKeywordSets([{ name: 'x' }, 3, { keywords: [] }])).toEqual([]);
   });
 });

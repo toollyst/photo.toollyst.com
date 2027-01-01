@@ -1,4 +1,4 @@
-import type { ColorLabel, Flag } from '@photo/doc';
+import { type ColorLabel, type Flag, KEYWORD_SET_SIZE } from '@photo/doc';
 import {
   flagPhotos,
   type KeyCommand,
@@ -47,6 +47,7 @@ export const LIBRARY_KEYS = {
   info: key('info', msg('Information'), 'i'),
   copy: key('copy', msg('Copy edits'), 'shift+mod+c'),
   paste: key('paste', msg('Paste edits…'), 'shift+mod+v'),
+  painter: key('painter', msg('Painter'), 'alt+mod+k'),
   little: key('little', msg('Change a little…'), 'd'),
   export: key('export', msg('Export…'), 'shift+mod+e'),
   pages: key('pages', msg('Print, book, slideshow…'), 'mod+p'),
@@ -84,6 +85,23 @@ export function markOf(id: string | null): PhotoMark | null {
   return label ? { label } : null;
 }
 
+const WORDS_AT_HAND = [
+  msg('The 1st keyword at hand'),
+  msg('The 2nd keyword at hand'),
+  msg('The 3rd keyword at hand'),
+  msg('The 4th keyword at hand'),
+  msg('The 5th keyword at hand'),
+  msg('The 6th keyword at hand'),
+  msg('The 7th keyword at hand'),
+  msg('The 8th keyword at hand'),
+  msg('The 9th keyword at hand'),
+];
+
+/** The keywords at hand, by their place. */
+export const HAND_KEYS = Array.from({ length: KEYWORD_SET_SIZE }, (_, i) =>
+  key(`word-${i + 1}`, WORDS_AT_HAND[i], `alt+${i + 1}`),
+);
+
 /** They are listed in Settings › Keys as one group. */
 export const LIBRARY_KEY_GROUP: KeyGroup = {
   name: msg('Home'),
@@ -96,6 +114,7 @@ export const LIBRARY_KEY_GROUP: KeyGroup = {
     ...Object.values(LIBRARY_KEYS),
     ...RATING_KEYS,
     ...LABEL_KEYS.map(({ command }) => command),
+    ...HAND_KEYS,
   ],
 };
 

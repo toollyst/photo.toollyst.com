@@ -36,19 +36,25 @@ export function NameDialog() {
 }
 
 const keyOf = (ask: NameAsk) =>
-  'rename' in ask ? ask.rename.id : ask.make === 'smart' ? 'smart' : 'hand';
+  'rename' in ask
+    ? ask.rename.id
+    : typeof ask.make === 'string'
+      ? ask.make
+      : 'hand';
 
 function Name({ ask }: { ask: NameAsk }) {
   const t = useT();
   const [name, setName] = useState('rename' in ask ? ask.rename.name : '');
   const count =
-    'make' in ask && ask.make !== 'smart' ? ask.make.works.length : 0;
+    'make' in ask && typeof ask.make === 'object' ? ask.make.works.length : 0;
   const title =
     'rename' in ask
       ? t('Rename the collection')
       : ask.make === 'smart'
         ? t('Keep the filter as a collection')
-        : t('New collection');
+        : ask.make === 'set'
+          ? t('New set of collections')
+          : t('New collection');
   return (
     <form
       className="grid grid-cols-1 gap-4"
@@ -66,11 +72,13 @@ function Name({ ask }: { ask: NameAsk }) {
             ? t('Its photos stay as they are.')
             : ask.make === 'smart'
               ? t('Photos the filter finds are in it, those to come too.')
-              : count === 1
-                ? t('The photo selected goes in it.')
-                : count
-                  ? t('The {count} photos selected go in it.', { count })
-                  : t('Put photos in it from their menu.')}
+              : ask.make === 'set'
+                ? t('It holds collections, and other sets.')
+                : count === 1
+                  ? t('The photo selected goes in it.')
+                  : count
+                    ? t('The {count} photos selected go in it.', { count })
+                    : t('Put photos in it from their menu.')}
         </DialogDescription>
       </DialogHeader>
       <Input

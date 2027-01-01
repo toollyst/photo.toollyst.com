@@ -1,9 +1,13 @@
 import type { KeywordChange } from '@photo/doc';
 import {
+  bringKeywordFile,
+  keywordFile,
+  pickFiles,
   removeLibraryKeyword,
   setLibraryKeyword,
   translate,
 } from '@photo/editor';
+import { saver } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
@@ -61,3 +65,53 @@ export function dropKeyword(name: string) {
     }),
   );
 }
+
+/** Puts a keyword file the person picks (Lightroom's) into the list. */
+export async function bringKeywords() {
+  const [file] = await pickFiles({
+    accept: '.txt,text/plain',
+    multiple: false,
+  });
+  if (!file) return;
+  await kept(
+    file
+      .text()
+      .then(bringKeywordFile)
+      .then((read) => {
+        if (!read) {
+          toast.add({
+            type: 'error',
+            title: translate('There are no keywords in that file'),
+          });
+          return;
+        }
+        const { added, again } = read;
+        toast.add({
+          type: 'success',
+          title:
+            added === 1
+              ? translate('1 keyword added to the list')
+              : translate('{count} keywords added to the list', {
+                  count: added,
+                }),
+          ...(again.length
+            ? {
+                description: translate(
+                  'In two places in the file, in the first here: {names}',
+                  {
+                    names: again
+                      .slice(0, 5)
+                      .map((name) => noticeName(name))
+                      .join(', '),
+                  },
+                ),
+              }
+            : {}),
+        });
+      }),
+  );
+}
+
+/** Saves the list as a keyword file. */
+export const saveKeywords = () =>
+  kept(keywordFile().then((file) => saver().save(file, 'keywords.txt')));

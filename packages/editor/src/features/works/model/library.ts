@@ -16,9 +16,12 @@ import {
   geotagItems,
   type InfoChange,
   type LibraryItem,
+  moveCollection,
+  type NewCollection,
   NO_ANSWERS,
   NO_INFO,
   openedAlone,
+  orderWorks,
   type PhotoFilter,
   type PhotoInfo,
   peopleIn,
@@ -324,16 +327,18 @@ const changeCollections = async (
 ): Promise<boolean> => (await changeKeptCollections(change)) !== null;
 
 /**
- * Makes a collection: of these photos, or smart (its photos are whichever
- * its filter finds). Returns its id.
+ * Makes a collection: of these photos, smart (its photos are whichever its
+ * filter finds), or a set of collections; in a set when `into` is one.
+ * Returns its id.
  */
 export async function createCollection(
   name: string,
-  what: { works: readonly string[] } | { smart: PhotoFilter },
+  what: NewCollection,
+  into: string | null = null,
 ): Promise<string> {
   let id = '';
   await changeKeptCollections((collections) => {
-    const made = addCollection(collections, name, what);
+    const made = addCollection(collections, name, what, undefined, into);
     id = made.id;
     return made.collections;
   });
@@ -346,6 +351,18 @@ export const renameCollection = (id: string, name: string) =>
 /** Takes a collection away; its photos stay. */
 export const removeCollection = (id: string) =>
   changeCollections((collections) => removeFrom(collections, id));
+
+/** Puts a collection in a set, or at the top (null). */
+export const putCollectionIn = (id: string, into: string | null) =>
+  changeCollections((collections) => moveCollection(collections, id, into));
+
+/** Puts a collection's photos before another of them, or last (null): its own order. */
+export const orderInCollection = (
+  id: string,
+  ids: readonly string[],
+  before: string | null,
+) =>
+  changeCollections((collections) => orderWorks(collections, id, ids, before));
 
 /** Puts photos in a collection chosen by hand, or takes them out (`out`). */
 export const collectPhotos = (
@@ -363,9 +380,10 @@ export const setSmartCollection = (id: string, filter: PhotoFilter) =>
 export async function collectionPhotos(
   id: string,
 ): Promise<LibraryPhoto[] | null> {
-  const collection = (await loadCollections()).find((each) => each.id === id);
+  const all = await loadCollections();
+  const collection = all.find((each) => each.id === id);
   if (!collection) return null;
-  return collectionItems(collection, await libraryPhotos(), Date.now());
+  return collectionItems(collection, await libraryPhotos(), Date.now(), all);
 }
 
 // Virtual copies.

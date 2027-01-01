@@ -292,3 +292,88 @@ export function exportedKeywords(
   }
   return { subjects: uniqueKeywords(subjects), paths: [...new Set(paths)] };
 }
+
+/** A file's lines, and how deep each is. */
+const linesOf = (text: string) =>
+  text
+    .replace(/^\uFEFF/, '')
+    .split(/\r\n|\r|\n/)
+    .flatMap((line) => {
+      const depth = /^\t*/.exec(line)?.[0].length ?? 0;
+      const said = line.slice(depth).trim();
+      return said ? [{ depth, said }] : [];
+    });
+
+/**
+ * The list as Lightroom's keyword file says it: a keyword a line, what is
+ * under it one tab further, its synonyms {so} the same, and one that
+ * exports leave out [so].
+ */
+export function writeKeywordFile(list: readonly KeywordEntry[]): string {
+  const under = new Map<string, KeywordEntry[]>();
+  for (const each of list) {
+    const key = each.parent?.toLowerCase() ?? '';
+    under.set(key, [...(under.get(key) ?? []), each]);
+  }
+  const lines: string[] = [];
+  const write = (key: string, depth: number) => {
+    const tabs = '\t'.repeat(depth);
+    for (const each of under.get(key) ?? []) {
+      lines.push(`${tabs}${each.private ? `[${each.name}]` : each.name}`);
+      for (const other of each.synonyms ?? [])
+        lines.push(`${tabs}\t{${other}}`);
+      write(each.name.toLowerCase(), depth + 1);
+    }
+  };
+  write('', 0);
+  return lines.length ? `${lines.join('\n')}\n` : '';
+}
+
+/**
+ * A keyword file put into the list: keywords it hasn't are added where the
+ * file has them, and synonyms with theirs; those it has stay where they
+ * are. `added`: how many are new; `again`: those the file says in a second
+ * place, which stay in their first, a keyword being in the list once. Null
+ * when there is no keyword in it.
+ */
+export function readKeywordFile(
+  text: string,
+  list: readonly KeywordEntry[] = [],
+): { list: KeywordEntry[]; added: number; again: string[] } | null {
+  const lines = linesOf(text);
+  if (!lines.length) return null;
+  const next = list.map((each) => ({ ...each }));
+  const at = new Map(next.map((each) => [each.name.toLowerCase(), each]));
+  const had = new Set(at.keys());
+  const again: string[] = [];
+  /** The keyword each line down to here is under, by its depth. */
+  const path: (KeywordEntry | undefined)[] = [];
+  for (const { depth, said } of lines) {
+    const synonym = /^\{(.*)\}$/.exec(said);
+    const above = path[depth - 1];
+    if (synonym) {
+      const name = cleanKeyword(synonym[1]);
+      if (above && name) {
+        above.synonyms = uniqueKeywords([...(above.synonyms ?? []), name]);
+      }
+      continue;
+    }
+    const hidden = /^\[(.*)\]$/.exec(said);
+    const name = cleanKeyword(hidden?.[1] ?? said);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    let entry = at.get(key);
+    if (!entry) {
+      entry = {
+        name,
+        ...(above ? { parent: above.name } : {}),
+        ...(hidden ? { private: true } : {}),
+      };
+      next.push(entry);
+      at.set(key, entry);
+    } else if (!had.has(key)) again.push(name);
+    path.length = depth;
+    path[depth] = entry;
+  }
+  return { list: tidy(next), added: next.length - list.length, again };
+}

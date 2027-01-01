@@ -13,10 +13,17 @@ import {
 import { type RefObject, useEffect } from 'react';
 
 import { stepTo } from '../../../shared/lib/photo-rows';
+import { pressKeywordAtHand } from '../../../shared/model/hand-keywords';
 import { useLook } from '../../../shared/model/look';
-import { LIBRARY_KEYS, markOf, markPhotos } from '../../../shared/model/marks';
+import {
+  HAND_KEYS,
+  LIBRARY_KEYS,
+  markOf,
+  markPhotos,
+} from '../../../shared/model/marks';
 import type { PhotoGridHandle } from '../../../shared/ui/photo-grid';
 import {
+  asShown,
   expandPicked,
   lookCloser,
   removeHere,
@@ -36,6 +43,7 @@ import {
   togglePick,
   useLibrary,
 } from '../model/library';
+import { showPainter, usePainter } from '../model/painter';
 
 const ARROWS = {
   ArrowLeft: 'left',
@@ -47,7 +55,7 @@ const ARROWS = {
 /** What the keys act on: the photos picked, else the one they are on. */
 const acting = (): string[] => {
   const { picked, at } = useLibrary.getState();
-  return picked.size ? actingOn(null) : at ? [at] : [];
+  return picked.size ? asShown(actingOn(null)) : at ? [at] : [];
 };
 
 /** Whether what has the keys is one of the photos, or nothing: not a button, a field or a menu. */
@@ -103,6 +111,10 @@ export function useLibraryKeys(
           pickAll(showing.ids);
           return true;
         case LIBRARY_KEYS.none.id:
+          if (usePainter.getState().on) {
+            showPainter(false);
+            return true;
+          }
           if (!useLibrary.getState().picked.size) return false;
           pickNone();
           return true;
@@ -120,6 +132,10 @@ export function useLibraryKeys(
       }
       if (id === LIBRARY_KEYS.info.id) {
         showSide('info', !sides.info);
+        return true;
+      }
+      if (id === LIBRARY_KEYS.painter.id) {
+        showPainter(!usePainter.getState().on);
         return true;
       }
       if (id === LIBRARY_KEYS.look.id) {
@@ -166,6 +182,11 @@ export function useLibraryKeys(
         case LIBRARY_KEYS.remove.id:
           removeHere(ids, useStacksStore.getState().stacks ?? []);
           return true;
+      }
+      const word = HAND_KEYS.findIndex((each) => each.id === id);
+      if (word >= 0) {
+        pressKeywordAtHand(ids, word);
+        return true;
       }
       const mark = markOf(id);
       if (mark) void markPhotos(ids, mark);

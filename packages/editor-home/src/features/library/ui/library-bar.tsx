@@ -35,8 +35,10 @@ import {
   EllipsisIcon,
   FlagIcon,
   FlagOffIcon,
+  GripVerticalIcon,
   InfoIcon,
   ListFilterIcon,
+  PaintbrushIcon,
   PanelLeftIcon,
   ScanSearchIcon,
   SearchIcon,
@@ -53,7 +55,13 @@ import {
   markPhotos,
   RATING_KEYS,
 } from '../../../shared/model/marks';
-import { lookCloser, openPicked, removeHere, showing } from '../model/actions';
+import {
+  asShown,
+  lookCloser,
+  openPicked,
+  removeHere,
+  showing,
+} from '../model/actions';
 import { keepSmart, useHandCollection } from '../model/collections';
 import {
   filterLibrary,
@@ -63,10 +71,13 @@ import {
   showAll,
   showSide,
   sizeLibrary,
+  sortByOwn,
   sortLibrary,
   useLibrary,
 } from '../model/library';
+import { showPainter, usePainter } from '../model/painter';
 import { FilterPanel } from './filter-panel';
+import { PainterBar } from './painter-bar';
 import { PhotoMenuItems } from './photo-menu';
 
 const TOUCH = 'pointer-coarse:size-11';
@@ -166,7 +177,10 @@ function Filter({ facets }: { facets: LibraryFacets }) {
 function Sort() {
   const t = useT();
   const { by, down } = useLibrary((s) => s.order);
-  const Way = down ? ArrowDownIcon : ArrowUpIcon;
+  const hand = useHandCollection();
+  const isOwn = useLibrary((s) => s.isOwn) && !!hand;
+  const Way = isOwn ? GripVerticalIcon : down ? ArrowDownIcon : ArrowUpIcon;
+  const own = t('Own order');
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -174,7 +188,9 @@ function Sort() {
           <Button
             variant="ghost"
             size="sm"
-            aria-label={t('Order: {by}', { by: t(SORT_WORDS[by]) })}
+            aria-label={t('Order: {by}', {
+              by: isOwn ? own : t(SORT_WORDS[by]),
+            })}
             className="gap-1.5 text-(length:--text-ui) pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:px-2.5"
           />
         }
@@ -182,13 +198,19 @@ function Sort() {
         <ArrowUpDownIcon aria-hidden className="sm:hidden" />
         {/* As wide as the longest, whichever it is. */}
         <span className="grid text-left max-sm:hidden">
+          <span
+            aria-hidden={!isOwn}
+            className={cn('col-start-1 row-start-1', !isOwn && 'invisible')}
+          >
+            {own}
+          </span>
           {LIBRARY_SORTS.map((each) => (
             <span
               key={each}
-              aria-hidden={each !== by}
+              aria-hidden={isOwn || each !== by}
               className={cn(
                 'col-start-1 row-start-1',
-                each !== by && 'invisible',
+                (isOwn || each !== by) && 'invisible',
               )}
             >
               {t(SORT_WORDS[each])}
@@ -198,8 +220,21 @@ function Sort() {
         <Way aria-hidden className="size-3.5 max-sm:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
+        {hand ? (
+          <DropdownMenuItem
+            aria-current={isOwn || undefined}
+            onClick={sortByOwn}
+            className={cn(isOwn && 'bg-accent text-accent-foreground')}
+          >
+            <span className="flex-1 whitespace-nowrap">{own}</span>
+            <GripVerticalIcon
+              aria-hidden
+              className={cn('size-3.5', !isOwn && 'text-faint')}
+            />
+          </DropdownMenuItem>
+        ) : null}
         {LIBRARY_SORTS.map((each) => {
-          const isOn = each === by;
+          const isOn = !isOwn && each === by;
           const Turns = (isOn ? down : startsDown(each))
             ? ArrowDownIcon
             : ArrowUpIcon;
@@ -464,7 +499,9 @@ export function LibraryBar({
   const edits = useLibrary((s) => s.edits);
   const hasInfo = useLibrary((s) => s.sides.info);
   const name = usePlaceName();
-  if (picked.size) return <PickedBar ids={[...picked]} />;
+  const isPainting = usePainter((s) => s.on);
+  if (isPainting) return <PainterBar />;
+  if (picked.size) return <PickedBar ids={asShown(picked)} />;
   return (
     <>
       <SideButton side="list" />
@@ -512,6 +549,14 @@ export function LibraryBar({
             onClick={() => lookCloser()}
             // A finger's is in the menu of the photos picked.
             className="max-sm:hidden pointer-coarse:hidden"
+          />
+          <IconButton
+            label={t('Painter')}
+            shortcut={keyOf(LIBRARY_KEYS.painter.id)}
+            icon={<PaintbrushIcon />}
+            onClick={() => showPainter(true)}
+            // Where there is less room, in a photo's menu.
+            className={cn('max-xl:hidden', TOUCH)}
           />
           <Filter facets={facets} />
           <Sort />

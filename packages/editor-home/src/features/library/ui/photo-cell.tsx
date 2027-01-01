@@ -23,6 +23,7 @@ import type { MouseEvent, PointerEvent } from 'react';
 import { memo, useRef } from 'react';
 
 import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
+import { startPhotoDrag } from '../lib/use-photo-drag';
 import {
   expandPicked,
   openPicked,
@@ -30,6 +31,7 @@ import {
   useOpening,
 } from '../model/actions';
 import { pickTo, togglePick, useLibrary } from '../model/library';
+import { usePainter } from '../model/painter';
 import type { ShownPhoto } from '../model/shown';
 
 /** Held this long, a finger picks a photo rather than opening it. */
@@ -139,6 +141,7 @@ export const PhotoCell = memo(function PhotoCell({
   const picking = useLibrary((s) => s.picked.size > 0);
   const isAt = useLibrary((s) => (s.at ?? s.first) === id);
   const busy = useOpening((s) => s.id === id);
+  const isPainted = usePainter((s) => s.stroke.has(id));
   const isRedrawn = useRedrawn((s) => s.ids.has(id));
   const { held, handlers } = useFingerHold(id);
 
@@ -187,7 +190,8 @@ export const PhotoCell = memo(function PhotoCell({
           if (useLibrary.getState().at !== id) useLibrary.setState({ at: id });
         }}
         {...handlers}
-        onDragStart={(event) => event.preventDefault()}
+        draggable
+        onDragStart={(event) => startPhotoDrag(event, id)}
         className="absolute inset-0 rounded-[inherit] text-left outline-none [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
       >
         {picture ? (
@@ -225,6 +229,13 @@ export const PhotoCell = memo(function PhotoCell({
             aria-hidden
             data-picked
             className="absolute inset-0 rounded-[inherit] bg-brand/20 ring-[3px] ring-brand ring-inset"
+          />
+        ) : null}
+        {isPainted ? (
+          <span
+            aria-hidden
+            data-painted
+            className="absolute inset-0 rounded-[inherit] ring-[3px] ring-foreground ring-inset"
           />
         ) : null}
         <Marks info={info} />
