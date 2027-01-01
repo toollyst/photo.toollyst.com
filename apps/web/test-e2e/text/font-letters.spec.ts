@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { call, start } from '../engine/agent';
+import { call, exported, start } from '../engine/agent';
 import { expect, test, ui } from '../fixtures';
 import { press, said, textOn, texts, textThere, undo } from './typing';
 
@@ -109,4 +109,51 @@ test('words that stand for its own fill the box, and no more; one undo', async (
   expect(values.placement).toMatchObject({ height: box.height });
   await undo(page);
   await expect.poll(() => said(page)).toEqual(['Your text']);
+});
+
+test('a photo with a font this device hasn’t says which, and another is picked for all its texts', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      queryLocalFonts: async () => [
+        {
+          postscriptName: 'Here-Regular',
+          fullName: 'Here',
+          family: 'Here',
+          style: 'Regular',
+        },
+      ],
+    });
+  });
+  for (const text of ['One', 'Two']) {
+    await textThere(page, { text, font: 'l:GoneSans-Bold', fit: 'wrap' });
+  }
+  const project = await exported(page, { format: 'project' });
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await (await chooser).setFiles([
+    {
+      name: project.name,
+      mimeType: project.mimeType,
+      buffer: project.bytes,
+    },
+  ]);
+  const toast = page.locator('[data-slot="toast"]').filter({
+    hasText: 'A font of this photo isn’t on this device',
+  });
+  await expect(toast).toContainText('GoneSans-Bold');
+  await toast.getByRole('button', { name: 'Pick others' }).click();
+  const words = page.locator('[data-find-words="fonts"]');
+  await expect(words.locator('[data-font-missing]')).toHaveText(
+    'Not on this device: GoneSans-Bold',
+  );
+  await words.getByRole('button', { name: /^Font: / }).click();
+  await page.getByRole('combobox', { name: 'Search fonts' }).fill('mono');
+  await page.getByRole('option').first().click();
+  await expect
+    .poll(async () => (await texts(page)).map(({ values }) => values.font))
+    .toEqual(['mono', 'mono']);
+  await expect(words.locator('[data-font-missing]')).toHaveCount(0);
 });

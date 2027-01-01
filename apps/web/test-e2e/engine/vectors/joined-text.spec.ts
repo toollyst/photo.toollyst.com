@@ -110,7 +110,7 @@ const BASE = {
   placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
 };
 
-test('its letters join from the right, where the color changes too, and the same in an SVG', async ({
+test('its letters join from the right, where the color changes too, and outlines in an SVG and a PDF', async ({
   page,
 }) => {
   await withJoinedFont(page.context());
@@ -123,5 +123,7 @@ test('its letters join from the right, where the color changes too, and the same
     const svg = await exported(page, { format: 'svg' });
     expect(svg.bytes.toString()).not.toContain('<image');
     expect(await heights(page, svg)).toEqual(drawn);
+    const pdf = await exported(page, { format: 'pdf' });
+    expect(pdf.bytes.toString('latin1')).not.toContain('/Subtype /Image');
   }
 });
