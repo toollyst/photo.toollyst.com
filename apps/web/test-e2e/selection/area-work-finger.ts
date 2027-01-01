@@ -17,7 +17,7 @@ import { edgeThere, maskOf } from './selection';
 
 /*
  * What is done with a selection by a finger, for the tablet's and the
- * phone's tests (docs/build/items/S-23.md): in both languages all nine are
+ * phone's tests (docs/build/items/S-23.md): in both languages all ten are
  * in reach, sized for it, and nothing of them is over the photo.
  */
 
@@ -33,6 +33,7 @@ const EACH: [WorkId, tools: string[]][] = [
   ['layer', ['layer:bitmap']],
   ['fill', ['layer:path']],
   ['stroke', ['layer:path']],
+  ['path', ['layer:path']],
 ];
 
 export function workedByFinger() {
@@ -40,7 +41,7 @@ export function workedByFinger() {
     ['/', 'Apply'],
     ['/ko', '적용'],
   ] as const) {
-    test(`all of the nine by a finger, under the photo: ${path}`, async ({
+    test(`all of the ten by a finger, under the photo: ${path}`, async ({
       page,
     }) => {
       test.setTimeout(120_000);
@@ -69,7 +70,7 @@ export function workedByFinger() {
         await on(works);
       }
       await expect(group).toHaveAttribute('data-area-work', 'all');
-      await expect(group.locator('[data-work]')).toHaveCount(9);
+      await expect(group.locator('[data-work]')).toHaveCount(10);
       await settle(page);
       // Whatever is up stands under the photo.
       const photo = await photoBox(page);

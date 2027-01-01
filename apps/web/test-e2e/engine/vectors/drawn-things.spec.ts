@@ -11,6 +11,7 @@ import {
   near,
   newCanvas,
   photoOf,
+  setValues,
   start,
 } from '../agent';
 
@@ -150,7 +151,7 @@ test('a graph’s columns are stacks of a picture, the last cut where the number
     id: made.layerId,
     hidden: true,
   });
-  await addLayer(page, 'layer:graph', {
+  const graph = await addLayer(page, 'layer:graph', {
     ...STACK,
     design: made.layerId,
     designEach: 2,
@@ -184,6 +185,25 @@ test('a graph’s columns are stacks of a picture, the last cut where the number
   expect(await runs('svg')).toEqual(stacked);
   const svg = (await exported(page, { format: 'svg' })).bytes.toString();
   expect(svg).not.toContain('<image');
+
+  // However it fills a column, the screen's and the SVG's are one.
+  const grid = Array.from({ length: 400 }, (_, i): [number, number] => [
+    0.05 + (i % 20) * 0.045,
+    0.03 + Math.floor(i / 20) * 0.047,
+  ]);
+  for (const designFit of ['stretch', 'scale', 'slide']) {
+    await setValues(page, graph.stepId as string, { designFit });
+    const [screen, drawn] = [
+      await colorsAt(page, grid),
+      (await decode(page, await exported(page, { format: 'svg' }), grid))
+        .pixels,
+    ];
+    const other = screen.filter((color, i) => !near(drawn[i], color, 24));
+    expect(other.length, designFit).toBeLessThanOrEqual(2);
+    expect(
+      screen.filter((color) => near(color, [255, 0, 0], 24)).length,
+    ).toBeGreaterThan(3);
+  }
 });
 
 test('a star blends into a circle; letters blend only with letters', async ({

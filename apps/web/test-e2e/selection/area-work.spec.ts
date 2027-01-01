@@ -50,6 +50,7 @@ const EACH: readonly WorkId[] = [
   'background',
   'crop',
   'stroke',
+  'path',
 ];
 const ALL = ['cutout', 'sky', 'depth', 'objects', 'people', 'erase'];
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
@@ -68,7 +69,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`where they stand, ${scheme}`, () => {
     test.use({ colorScheme: scheme });
 
-    test('all nine by name over refining; with each tool that selects, four and the rest behind More, always in view', async ({
+    test('all ten by name over refining; with each tool that selects, four and the rest behind More, always in view', async ({
       page,
     }) => {
       await openThings(page, { items: ALL });
