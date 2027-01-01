@@ -1135,7 +1135,7 @@ test('a layer of any of the four laid over the photo is set by the same controls
       24,
       mixerOf(page).locator('[data-band] button'),
     ],
-    'layer:point-color': [pointOf(page), 4, null],
+    'layer:point-color': [pointOf(page), 5, null],
     'layer:color-grading': [
       gradingOf(page),
       14,

@@ -389,6 +389,8 @@ export async function stubAgPsd(page: Page) {
  */
 async function keepModelFiles(page: Page, files: KeptFile[]) {
   await page.addInitScript(writeModelFiles, files);
+  // A page already open never runs it, and would ask for the real files.
+  if (page.url().startsWith('http')) await page.evaluate(writeModelFiles, files);
 }
 
 /** In the page: writes the files where past downloads leave them. */
