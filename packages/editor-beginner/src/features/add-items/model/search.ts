@@ -28,6 +28,8 @@ function norm(text: string): string {
   let now = known.get(text);
   if (now === undefined) {
     now = text
+      // `Hue/Saturation`, `Hue & saturation`: two words.
+      .replace(/\s*[/&]\s*/g, ' ')
       .replace(/[ㄱ-ㅎ]/g, (letter) => {
         const at = CONSONANTS.indexOf(letter);
         return at < 0 ? letter : String.fromCharCode(FIRST + at);

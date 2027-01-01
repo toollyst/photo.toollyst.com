@@ -102,6 +102,7 @@ import { lookAt } from '../../../shared/model/stage/looking';
 import { leaveViews, openForm } from '../../../shared/model/stage/opened-view';
 import { isOnArea } from '../../../shared/model/tools/area-work';
 import { controlEnding, type Find, reveal } from '../lib/reveal';
+import { THEIR_NAMES } from './their-names';
 import { LAYER_WHERE, TOOL_GROUPS, type Where, whereIs } from './where';
 import { FOUND_WORDS } from './words';
 
@@ -174,7 +175,9 @@ const FEATURE_KEYS: Partial<Record<FeatureId, string>> = {
   'fill-area': 'area.fill',
 };
 
-const words = (id: string) => FOUND_WORDS[id];
+/** What else it is called, here and in the other programs. */
+const words = (id: string) =>
+  [FOUND_WORDS[id], THEIR_NAMES[id]].filter((each) => each !== undefined);
 
 const groupSection = (id: string) =>
   document.querySelector(`[data-setting-group="${CSS.escape(id)}"]`);
@@ -289,7 +292,7 @@ function toolCommands(
         kind: 'tool',
         name: tool.name,
         words: [
-          words(tool.id) ?? '',
+          ...words(tool.id),
           ...own.map(({ name }) => name),
           ...layers.flatMap((id) => getFeature(id)?.name ?? []),
         ],
@@ -458,6 +461,24 @@ function alignable(photo: Photo, picked: readonly string[]) {
   return step ? [step.id] : null;
 }
 
+/** What is laid on a layer by its edges: its part in the column. */
+function effectCommands(photo: Photo, ids: readonly string[]): Command[] {
+  return [
+    {
+      id: 'do:layer-effects',
+      kind: 'do',
+      name: msg('Layer effects'),
+      words: words('layer-effects'),
+      icon: WandSparklesIcon,
+      why: ids.length ? undefined : FIRST.layer,
+      run: () =>
+        showBeside(photo.id, () =>
+          document.querySelector('[data-layer-effects]'),
+        ),
+    },
+  ];
+}
+
 /** Copied, cut and pasted. */
 function copyCommands(photo: Photo): Command[] {
   const some = !!photo.area || selectedLayerIds(photo).length > 0;
@@ -558,7 +579,7 @@ function featureCommands(
         id: `do:${id}`,
         kind: 'do',
         name: feature.name,
-        words: [words(id) ?? '', ...lays.map(({ name }) => name)],
+        words: [...words(id), ...lays.map(({ name }) => name)],
         icon: feature.on === 'area' ? BoxSelectIcon : WandSparklesIcon,
         key: FEATURE_KEYS[id],
         // What its menu has of it was listed: there is none of it here.
@@ -627,7 +648,7 @@ function keyCommands(
             ? 'app'
             : 'do',
         name: what,
-        words: [words(id) ?? '', ...features.map(({ name }) => name)],
+        words: [...words(id), ...features.map(({ name }) => name)],
         icon: id.startsWith('view.') ? EyeIcon : WandSparklesIcon,
         key: id,
         features: features.map((feature) => feature.id),
@@ -711,6 +732,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
   const menu = [
     ...layerMenuCommands(photo, ids),
     ...copyCommands(photo),
+    ...effectCommands(photo, ids),
     ...togetherCommands(photo, picked),
     ...caseCommands(photo),
   ];

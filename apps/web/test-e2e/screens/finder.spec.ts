@@ -81,6 +81,28 @@ test('a word and Enter: a tool in hand, a value to type, a thing done', async ({
   await expect(page.locator('[data-ruler]').first()).toBeVisible();
 });
 
+test('by what the menus of other programs call it, in Korean too', async ({
+  page,
+}) => {
+  for (const [path, effects, smart] of [
+    ['/', 'drop shadow', 'smart object'],
+    ['/ko', '드롭 섀도', '고급 개체'],
+  ]) {
+    await start(page, path);
+    await newCanvas(page, 400, 300);
+    await addLayer(page, 'layer:shape');
+    await settle(page);
+    await ask(page, effects);
+    const part = ui(page).column.locator('[data-layer-effects]');
+    await expect(part).toBeInViewport();
+    await expect(part.locator(':focus')).toHaveCount(1);
+    await ask(page, smart);
+    await expect
+      .poll(async () => await toolIds(page))
+      .toContain('layer:instance');
+  }
+});
+
 test('what can’t be done now says what it waits for, and nothing happens', async ({
   page,
 }) => {

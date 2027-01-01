@@ -280,7 +280,8 @@ export const editorBeginner: Messages = {
   'draw, pen, pencil': '그리기, 붓, 펜, 연필',
   'border, outline, edge': '테두리, 액자, 가장자리',
   'new layer, blank layer': '새 레이어, 투명 레이어',
-  'RAW, develop, DNG': 'RAW, 로우, 현상, DNG',
+  'RAW, develop, DNG, camera raw filter':
+    'RAW, 로우, 현상, DNG, 카메라 로우 필터',
   'brightness, contrast, saturation, temperature, warmth':
     '밝기, 대비, 채도, 색온도, 따뜻하게',
   'highlights, shadows, whites, blacks':

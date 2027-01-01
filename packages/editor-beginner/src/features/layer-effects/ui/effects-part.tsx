@@ -236,6 +236,7 @@ export function EffectsPart({
   const eye = hidden ? t('Show the effects') : t('Hide the effects');
   return (
     <section
+      data-layer-effects=""
       aria-label={t('Layer effects')}
       className="border-t pr-6 pb-2 pointer-coarse:pr-11"
     >
@@ -306,6 +307,7 @@ export function EffectsOfMany({
   if (!has.some(Boolean)) return null;
   return (
     <section
+      data-layer-effects=""
       aria-label={t('Layer effects')}
       className="flex h-10 items-center border-t pr-6 pointer-coarse:h-11 pointer-coarse:pr-11"
     >

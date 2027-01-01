@@ -24,7 +24,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   trim: msg('whitespace, empty edges, clear edges, borders'),
   'content-aware-scale': msg('seam carving, narrower, wider, squeeze'),
   // Adjustments.
-  raw: msg('RAW, develop, DNG'),
+  raw: msg('RAW, develop, DNG, camera raw filter'),
   adjust: msg('brightness, contrast, saturation, temperature, warmth'),
   tone: msg('highlights, shadows, whites, blacks'),
   presence: msg('texture, clarity, dehaze, haze'),

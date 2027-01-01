@@ -122,8 +122,7 @@
 | Duplicate, Delete, Rename | 있음 | ⌘D 자리의 복제, ⌫, 두 번 누르기 |
 | Delete › Hidden Layers | N-23 | |
 | Layer Style › 열 가지, Blending Options | 있음 | 레이어 스타일, 혼합 조건, 녹아웃 |
-| Layer Style › Clear, Global Light, Hide All | 있음 | 스타일의 칸, 전역 빛 |
-| Layer Style › Copy, Paste, Scale Effects | N-23 | 지금은 그래픽 스타일로 저장해 옮김 |
+| Layer Style › Copy, Paste, Clear, Global Light, Hide All, Scale Effects | 있음 | 레이어 효과 칸의 메뉴, 전역 빛 |
 | Layer Style › Create Layers | N-23 | 효과를 레이어로 떼기 |
 | Smart Filter, Disable, Delete Filter Mask | 있음 | 판 위의 효과와 그 마스크 |
 | New Fill Layer, New Adjustment Layer | 있음 | 추가 시트 |

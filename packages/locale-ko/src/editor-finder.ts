@@ -196,4 +196,102 @@ export const editorFinder: Messages = {
   'AI models, download, storage': 'AI 모델, 다운로드, 저장 공간',
   'product, cup, mug, box, packaging, sign, shirt, print':
     '제품, 컵, 머그, 상자, 패키지, 간판, 셔츠, 인쇄, 시안',
+  // What Photoshop, Illustrator and Lightroom call it, as their Korean menus do.
+  'define brush preset': '브러시 사전 설정 정의',
+  'type on a path, area type': '패스 상의 문자, 영역 문자',
+  'adjustment brush, radial filter, graduated filter, linear gradient, radial gradient, masking, vector mask':
+    '조정 브러시, 방사형 필터, 점진적 필터, 선형 그레이디언트, 방사형 그레이디언트, 마스킹, 벡터 마스크',
+  'crop overlay, image rotation, rotate canvas':
+    '자르기 오버레이, 이미지 회전, 캔버스 회전',
+  'clone source': '복제 원본',
+  'vanishing point': '소실점',
+  'warp text, split warp, envelope distort':
+    '텍스트 뒤틀기, 뒤틀기 분할, 둘러싸기 왜곡',
+  'distort, perspective': '왜곡, 원근',
+  'pathfinder, intertwine': '패스파인더, 서로 얽기',
+  'convert point, add anchor point, delete anchor point':
+    '기준점 변환, 기준점 추가, 기준점 삭제',
+  'width tool, variable width profile': '폭 도구, 가변 폭 프로파일',
+  'guided upright': '안내 직립',
+  'replace color': '색상 대체',
+  'convert to mockup': '목업으로 변환',
+  'adobe color, adobe standard': '어도비 색상, 어도비 표준',
+  'shadows/highlights, auto tone, brightness/contrast':
+    '어두운 영역/밝은 영역, 자동 톤, 명도/대비',
+  'hue/saturation, vibrance': '색조/채도, 활기',
+  'lens profile, lens corrections, remove defringe':
+    '렌즈 프로파일, 렌즈 교정, 언저리 제거',
+  'smart sharpen, unsharp mask': '고급 선명 효과, 언샵 마스크',
+  'enhance, reduce noise': '향상, 노이즈 감소',
+  'auto tone, auto contrast, auto color': '자동 톤, 자동 대비, 자동 색상',
+  'flatten image, merge visible, merge shapes':
+    '배경으로 이미지 병합, 보이는 레이어 병합, 모양 병합',
+  'merge visible, flatten image, copy merged':
+    '보이는 레이어 병합, 배경으로 이미지 병합, 병합하여 복사',
+  'rasterize type, rasterize smart object': '문자 래스터화, 고급 개체 래스터화',
+  'create clipping mask, make clipping mask':
+    '클리핑 마스크 만들기, 클리핑 마스크 제작',
+  'layer via copy, layer via cut, float': '복사한 레이어, 오린 레이어, 띄우기',
+  'smart object, convert to smart object, symbol, place linked':
+    '고급 개체, 고급 개체로 변환, 심볼, 연결 가져오기',
+  'relink, replace contents, edit contents':
+    '다시 연결, 내용 바꾸기, 내용 편집',
+  'define pattern': '패턴 정의',
+  'define custom shape': '사용자 정의 모양 정의',
+  'create outlines, convert to shape, create work path':
+    '윤곽선 만들기, 모양으로 변환, 작업 패스 만들기',
+  'warp text': '텍스트 뒤틀기',
+  'envelope distort, make with top object':
+    '둘러싸기 왜곡, 최상위 오브젝트로 만들기',
+  intertwine: '서로 얽기',
+  'stray points, delete all empty layers': '남은 점, 빈 레이어 모두 삭제',
+  'global edit, similar layers, same appearance':
+    '전역 편집, 유사 레이어, 같은 모양',
+  'graphic styles, styles panel': '그래픽 스타일, 스타일 패널',
+  'layer style, drop shadow, inner shadow, outer glow, inner glow, bevel and emboss, satin, stroke, color overlay, gradient overlay, blending options':
+    '레이어 스타일, 드롭 섀도, 그림자 효과, 내부 그림자, 외부 광선, 내부 광선, 경사와 엠보스, 새틴, 획, 색상 오버레이, 그레이디언트 오버레이, 혼합 옵션',
+  'defringe, matting': '언저리 제거, 매트',
+  'new guide, new guide layout': '새 안내선, 새 안내선 레이아웃',
+  'document setup': '문서 설정',
+  'calculations, load selection, alpha channels':
+    '연산, 선택 영역 불러오기, 알파 채널',
+  'super resolution, generative upscale':
+    '초고해상도, 슈퍼 해상도, 생성형 업스케일',
+  'file info, metadata, copyright, IPTC': '파일 정보, 메타데이터, 저작권, IPTC',
+  'keywords, keywording': '키워드, 키워드 지정',
+  'snapshots, artboard states': '스냅숏, 대지 상태',
+  'refine photos, reject, pick, flag': '사진 다듬기, 제외, 채택, 플래그',
+  'data merge, variables, data sets': '데이터 병합, 변수, 데이터 세트',
+  'web module': '웹 모듈',
+  'flip horizontal, flip vertical, reflect':
+    '가로로 뒤집기, 세로로 뒤집기, 반사',
+  'focus area': '초점 영역',
+  inverse: '반전',
+  'expand, contract, similar, grow':
+    '확대, 축소, 유사 영역 선택, 선택 영역 확장',
+  'edit colors, recolor': '색상 편집, 색상 변경',
+  'desaturate, grayscale, black and white': '채도 감소, 회색 음영, 흑백',
+  'watermark, export presets, export with previous':
+    '워터마크, 내보내기 사전 설정, 이전 설정으로 내보내기',
+  'copy settings': '설정 복사',
+  'sync settings, paste settings, synchronize':
+    '설정 동기화, 설정 붙여넣기, 동기화',
+  'HDR, panorama, photomerge, focus stack, image stack':
+    'HDR, 파노라마, 포토머지, 초점 쌓기, 이미지 스택',
+  'before/after, quick compare': '전/후, 빠른 비교',
+  'soft proofing, proof colors, proof setup':
+    '소프트 교정, 저해상도 인쇄 색상, 저해상도 인쇄 설정',
+  'show clipping, vectorscope, histogram':
+    '클리핑 표시, 벡터스코프, 히스토그램',
+  'new group, group from layers': '새 그룹, 레이어에서 그룹 만들기',
+  'lock all layers': '레이어 모두 잠그기',
+  'import photos, place embedded': '사진 가져오기, 포함 가져오기',
+  'save for web, quick export, export for screens':
+    '웹용으로 저장, 빠른 내보내기, 화면에 맞게 내보내기',
+  'duplicate image, create virtual copy': '이미지 복제, 가상 사본 만들기',
+  'collections, keywords, catalog, folders, bridge':
+    '컬렉션, 키워드, 카탈로그, 폴더, 브리지',
+  preferences: '환경 설정',
+  'preferences, catalog settings': '환경 설정, 카탈로그 설정',
+  'preferences, about, check for updates': '환경 설정, 정보, 업데이트 확인',
 };
