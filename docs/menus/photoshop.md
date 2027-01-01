@@ -16,7 +16,7 @@
 | Revert | 있음 | 기록의 맨 아래 "연 때" |
 | Invite to Edit, Share for Review, Version History(클라우드) | 뺌 | 서버와 로그인이 없음. 스냅숏이 버전을 대신함 |
 | Export › Quick Export, Export As | 있음 | 내보내기(형식, 크기, 실제 용량), 자세히는 "더 많은 설정" |
-| Export › Save for Web | 있음 | 내보내기의 PNG-8, GIF, 용량 맞춤 |
+| Export › Save for Web | 있음 | 내보내기의 More settings…: PNG-8과 색의 수, 용량 맞춤. 움직이는 것은 GIF |
 | Export › Artboards to Files, Artboards to PDF | 있음 | 아트보드마다 파일 또는 한 PDF |
 | Export › Layer Comps to Files | 있음 | 레이어 구성의 내보내기 |
 | Export › Layers to Files | 있음 | 찾기 › 레이어마다 파일로(에셋으로 만들어 크기와 형식마다 저장) |
