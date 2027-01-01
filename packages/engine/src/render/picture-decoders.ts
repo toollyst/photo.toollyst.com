@@ -13,20 +13,19 @@ import { sha256 } from '../models/fetch';
  * Their WebAssembly is checked against its SHA-256 before it runs.
  */
 
-const CDN = 'https://cdn.jsdelivr.net/npm/';
 const JXL = {
-  code: `${CDN}jxl-oxide-wasm@0.12.6/jxl_oxide_wasm.js`,
-  wasm: `${CDN}jxl-oxide-wasm@0.12.6/jxl_oxide_wasm_bg.wasm`,
+  code: 'https://cdn.jsdelivr.net/npm/jxl-oxide-wasm@0.12.6/jxl_oxide_wasm.js',
+  wasm: 'https://cdn.jsdelivr.net/npm/jxl-oxide-wasm@0.12.6/jxl_oxide_wasm_bg.wasm',
   hash: '3336f3abd4a04fccc437e7a84f12d4b63c12f302044110867f99be14c4c75a69',
 };
 const JP2 = {
-  code: `${CDN}@cornerstonejs/codec-openjpeg@1.3.7/dist/openjpegwasm_decode.js`,
-  wasm: `${CDN}@cornerstonejs/codec-openjpeg@1.3.7/dist/openjpegwasm_decode.wasm`,
+  code: 'https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.7/dist/openjpegwasm_decode.js',
+  wasm: 'https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.7/dist/openjpegwasm_decode.wasm',
   hash: '5aff4e65444480a402898fe7369a9d2bc77e8181f858fc0d10150b2dabf07dee',
 };
 const JLS = {
-  code: `${CDN}@cornerstonejs/codec-charls@1.2.8/dist/charlswasm_decode.js`,
-  wasm: `${CDN}@cornerstonejs/codec-charls@1.2.8/dist/charlswasm_decode.wasm`,
+  code: 'https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-charls@1.2.8/dist/charlswasm_decode.js',
+  wasm: 'https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-charls@1.2.8/dist/charlswasm_decode.wasm',
   hash: '7e3696ecffee534d7c188ff91790812710c0a267fcbf78620b19da6bc78979f4',
 };
 
