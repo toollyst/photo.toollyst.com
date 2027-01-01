@@ -6,9 +6,24 @@
  * one, nor within a number, a dash or an ellipsis. Pure.
  */
 
+import { clustersOf, isComplex, wordPlaces } from './scripts';
+
 /** Whether Hangul breaks between its words, or anywhere. */
 export const LINE_BREAKS = ['words', 'letters'] as const;
 export type LineBreaks = (typeof LINE_BREAKS)[number];
+
+/** Spaces a line may break at: not the no-break ones, which hold the words beside them together. */
+export const BREAKING_SPACES = /([^\S\u00a0\u2007\u202f\ufeff]+)/;
+/** A hyphen that shows only where a line ends with it. */
+export const SOFT_HYPHEN = '\u00ad';
+/** A new line in the same paragraph. */
+export const LINE_SEPARATOR = '\u2028';
+/** Where a line may break with nothing to see. */
+const ZERO_SPACE = '\u200b';
+/** Letters with nothing to see wherever they are. */
+const UNSEEN =
+  /\u034f|[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/;
+export const isUnseen = (letter: string) => UNSEEN.test(letter);
 
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/;
 /** Written without spaces: kana, Chinese characters, their numbers and marks. */
@@ -72,9 +87,16 @@ export function breakPlaces(
   breaks: LineBreaks,
   hangul: boolean,
 ): number[] {
+  const words = new Set(wordPlaces(letters));
   const places: number[] = [];
   for (let i = 1; i < letters.length; i++) {
-    if (mayBreak(letters[i - 1], letters[i], breaks, hangul)) places.push(i);
+    if (
+      words.has(i) ||
+      letters[i - 1] === ZERO_SPACE ||
+      mayBreak(letters[i - 1], letters[i], breaks, hangul)
+    ) {
+      places.push(i);
+    }
   }
   return places;
 }
@@ -88,7 +110,17 @@ export function cutAt(letters: readonly string[], fits: number): number {
   for (let at = Math.min(fits, letters.length - 1); at > 0; at--) {
     if (mayBreak(letters[at - 1], letters[at], 'letters', false)) return at;
   }
-  return Math.max(1, fits);
+  const most = Math.max(1, fits);
+  const text = letters.join('');
+  if (!isComplex(text)) return most;
+  // Between its clusters, never within one; the first whole when none fits.
+  let at = 0;
+  for (const cluster of clustersOf(text)) {
+    const next = at + Array.from(cluster).length;
+    if (next > most) return at || next;
+    at = next;
+  }
+  return at;
 }
 
 const LATIN = /[A-Za-z0-9\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff]/;

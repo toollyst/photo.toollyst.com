@@ -6,13 +6,31 @@ import {
   hyphenPoints,
 } from '../../core/text/hyphenate';
 import {
+  BREAKING_SPACES,
   breakPlaces,
   cutAt,
   isEastAsian,
   isHangul,
+  LINE_SEPARATOR,
   type LineBreaks,
   meetsLatin,
+  SOFT_HYPHEN,
 } from '../../core/text/line-breaks';
+import { type ListStyle, listMarks } from '../../core/text/lists';
+import {
+  clustersOf,
+  type Direction,
+  isComplex,
+  isCursive,
+  JOINER,
+  joinBetween,
+  KASHIDA_LETTER,
+  kashidaPlace,
+  levelsOf,
+  readsFromRight,
+  visualOrder,
+  withKashida,
+} from '../../core/text/scripts';
 import {
   parseTabStops,
   TAB_INTERVAL,
@@ -98,7 +116,60 @@ export type RichSpan = {
   shut?: boolean;
   /** Room after its last letter, in pixels; left out where a line ends. */
   after?: number;
+  /** How deep it is embedded (UAX #9): odd runs from the right. Left out where all runs from the left. */
+  level?: number;
+  /** Its first letter is written joined to what is before it, its last to what is after, in another piece. */
+  joined?: 'before' | 'after' | 'both';
 };
+
+/** What a piece is drawn and measured as: joined letters cut from each other keep the shapes they have together. */
+export const shownText = ({
+  text,
+  joined,
+}: Pick<RichSpan, 'text' | 'joined'>): string =>
+  joined
+    ? `${joined === 'after' ? '' : JOINER}${text}${joined === 'before' ? '' : JOINER}`
+    : text;
+
+/** Whether a piece runs from the right. */
+export const fromRight = ({ level }: Pick<RichSpan, 'level'>) =>
+  level !== undefined && level % 2 === 1;
+
+/**
+ * A piece's letters (its clusters) one by one: each as it is drawn by
+ * itself, how many letters of the text it is, and from where to where it
+ * reaches along the piece, from where the piece is first read.
+ */
+export function unitsOf(
+  piece: Pick<RichSpan, 'text' | 'joined'>,
+  widthOf: (text: string) => number,
+): { text: string; letters: number; from: number; to: number }[] {
+  const units = clustersOf(piece.text);
+  let prefix = '';
+  let from = 0;
+  return units.map((text, i) => {
+    prefix += text;
+    const before = i
+      ? joinBetween(units[i - 1], text)
+      : piece.joined === 'before' || piece.joined === 'both';
+    const after =
+      i + 1 < units.length
+        ? joinBetween(text, units[i + 1])
+        : piece.joined === 'after' || piece.joined === 'both';
+    const joined =
+      (before || after) &&
+      (before && after ? 'both' : before ? 'before' : 'after');
+    const to = widthOf(after ? prefix + JOINER : prefix);
+    const unit = {
+      text: joined ? shownText({ text, joined }) : text,
+      letters: Array.from(text).length,
+      from,
+      to,
+    };
+    from = to;
+    return unit;
+  });
+}
 
 /** A paragraph's settings, its indents and spaces in pixels per pixel of text size. */
 export type RichParagraphStyle = {
@@ -133,6 +204,12 @@ export type RichParagraphStyle = {
   marks: WideMarks;
   /** Room between Korean and Latin side by side, per pixel of text size. */
   latinGap: number;
+  /** Which way it runs: told, or by its letters. */
+  direction: Direction;
+  /** Justified, its joined letters are drawn longer before its spaces are. */
+  kashida: boolean;
+  /** What stands before it in its list: a bullet, its number. */
+  mark?: string;
 };
 
 /** A justified line's least, wanted and most of a spacing. */
@@ -167,7 +244,9 @@ export const isRich = (props: Props) =>
     Number(props.latinGap ?? 0) !== 0 ||
     (props.wideMarks !== undefined && props.wideMarks !== 'full') ||
     spacedApart(props) ||
-    String(props.text ?? '').includes('\t'));
+    props.direction === 'rtl' ||
+    /[\t\u00ad\u2028]/.test(String(props.text ?? '')) ||
+    readsFromRight(String(props.text ?? '')));
 
 /** The spacing keys, which set nothing unless a value is not Photoshop's. */
 const SPACINGS = [
@@ -279,6 +358,8 @@ function paragraphOf(props: Props, run: ParagraphStyle): RichParagraphStyle {
     breaks: breaksOf({ breaks: run.breaks ?? props.breaks }),
     marks: (run.wideMarks ?? (props.wideMarks as WideMarks)) || 'full',
     latinGap: Number(value('latinGap')) / 100,
+    direction: run.direction ?? ((props.direction as Direction) || 'auto'),
+    kashida: value('kashida') === true,
   };
 }
 
@@ -297,6 +378,23 @@ export function richText(props: Props): RichText | null {
     riches.set(props, found);
   }
   return found.rich;
+}
+
+/** How far in each level of a list is, and from its mark to its letters, per its letters' size. */
+const LIST_STEP = 1.5;
+const MARK_GAP = 0.5;
+
+/** Which letters of a text go on a cluster that started before them; null for writing without any. */
+function withinClusters(chars: readonly string[]): Set<number> | null {
+  const text = chars.join('');
+  if (!isComplex(text)) return null;
+  const within = new Set<number>();
+  let at = 0;
+  for (const cluster of clustersOf(text)) {
+    const end = at + Array.from(cluster).length;
+    while (++at < end) within.add(at);
+  }
+  return within;
 }
 
 function readRich(props: Props): RichText | null {
@@ -331,21 +429,34 @@ function readRich(props: Props): RichText | null {
   // The layer's own style is the first, so plain letters share it.
   indexOf({});
   const paragraphs: RichParagraph[] = [];
+  const listed: ListStyle[] = [];
   let start = 0;
   let spans: RichSpan[] = [];
   const close = (at: number) => {
-    paragraphs.push({
-      spans,
-      settings: paragraphOf(props, styleAt(runs, start)),
-    });
+    const last = start === chars.length && start > 0;
+    const before = last ? styleAt(runs, start - 1) : {};
+    // The next of a list, with no letter yet to say so, is as the one before.
+    const own =
+      last && before.list && before.list !== 'none'
+        ? before
+        : styleAt(runs, start);
+    listed.push(own);
+    paragraphs.push({ spans, settings: paragraphOf(props, own) });
     spans = [];
     start = at + 1;
   };
   // From one run's edge to the next, every letter is of one style.
   const edges = new Set(runs.flatMap((run) => [run.start, run.end]));
   let style = indexOf(styleAt(runs, 0));
+  const within = withinClusters(chars);
+  let turns = false;
   chars.forEach((char, at) => {
-    if (edges.has(at)) style = indexOf(styleAt(runs, at));
+    turns ||= edges.has(at);
+    // A cluster is drawn as one: in the style it starts in.
+    if (turns && !within?.has(at)) {
+      turns = false;
+      style = indexOf(styleAt(runs, at));
+    }
     if (char === '\n') {
       close(at);
       return;
@@ -357,6 +468,13 @@ function readRich(props: Props): RichText | null {
     else spans.push({ text, style });
   });
   close(chars.length);
+  listMarks(listed).forEach((mark, i) => {
+    if (mark === null) return;
+    const { settings, spans: own } = paragraphs[i];
+    const scale = styles[own[0]?.style ?? 0].scale;
+    settings.mark = mark;
+    settings.indentLeft += LIST_STEP * scale * ((listed[i].listLevel ?? 0) + 1);
+  });
   return { styles, paragraphs };
 }
 
@@ -413,8 +531,10 @@ export type RichPiece = RichSpan & {
   tracking?: number;
   /** How wide its letters are drawn, per their own width; as they are when 1. */
   squeeze?: number;
-  /** The hyphen a word broke with: no letter of the text. */
+  /** The hyphen a word broke with, or a list's mark: no letter of the text. */
   hyphen?: boolean;
+  /** A list's mark: where along the line the letters after it start. */
+  starts?: number;
   /** A tab: its width the room to where it takes the letters after it. */
   tab?: boolean;
   /** What fills a tab's room, repeated. */
@@ -456,6 +576,8 @@ type Token = {
   pieces: Span[];
   space: boolean;
   tab?: boolean;
+  /** A new line in the same paragraph. */
+  newLine?: boolean;
   /** Holds No Break letters: never broken with a hyphen. */
   kept?: boolean;
   /** How long it runs as tight as its paragraph can be, once asked. */
@@ -463,6 +585,9 @@ type Token = {
   /** The next goes on from it with no space: a line may break between them. */
   free?: boolean;
 };
+
+/** Tabs, new lines and spaces a line may break at, each apart from the words. */
+const PARTS = /(\t|\u2028|[^\S\t\u2028\u00a0\u2007\u202f\ufeff]+)/;
 
 /**
  * A paragraph's words and the spaces between, each in its styles; each tab
@@ -475,7 +600,7 @@ function tokensOf(
 ): Token[] {
   const tokens: Token[] = [];
   for (const { after, ...span } of spans) {
-    const parts = span.text.split(/(\t|[^\S\t]+)/).filter(Boolean);
+    const parts = span.text.split(PARTS).filter(Boolean);
     for (const [i, part] of parts.entries()) {
       // The room after it is its last letter's.
       const room = after && i === parts.length - 1 ? { after } : {};
@@ -487,10 +612,14 @@ function tokensOf(
         });
         continue;
       }
+      if (part === LINE_SEPARATOR) {
+        tokens.push({ pieces: [], space: true, newLine: true });
+        continue;
+      }
       const kept = keeps(span.style);
-      const space = /^\s/.test(part) && !kept;
+      const space = BREAKING_SPACES.test(part[0]) && !kept;
       const last = tokens[tokens.length - 1];
-      if (last && !last.tab && last.space === space) {
+      if (last && !last.tab && !last.newLine && last.space === space) {
         const tail = last.pieces[last.pieces.length - 1];
         const piece = { ...span, ...room, text: part };
         if (joins(tail, piece)) join(tail, piece);
@@ -507,13 +636,49 @@ function tokensOf(
   return tokens;
 }
 
-/** Whether letters side by side are set as one piece: of one style, no mark by itself between, no room. */
+/** Whether letters side by side are set as one piece: of one style, running one way, no mark by itself between, no room. */
 const joins = (a: RichSpan, b: RichSpan) =>
-  a.style === b.style && !a.blank && !b.blank && !a.after;
+  a.style === b.style &&
+  a.level === b.level &&
+  !a.blank &&
+  !b.blank &&
+  !a.after;
 function join(a: RichSpan, b: RichSpan) {
   a.text += b.text;
   if (b.after) a.after = b.after;
 }
+
+/** A paragraph's letters told apart where they run another way, `levels` a letter's. */
+function leveled(spans: RichSpan[], levels: readonly number[]): RichSpan[] {
+  let at = 0;
+  return spans.flatMap((span) => {
+    const out: RichSpan[] = [];
+    for (const letter of span.text) {
+      const level = levels[at++];
+      const last = out[out.length - 1];
+      if (last?.level === level) last.text += letter;
+      else out.push({ ...span, text: letter, level });
+    }
+    return out;
+  });
+}
+
+/** Which pieces side by side are written joined, told to each. */
+function joinUp(pieces: Span[]) {
+  pieces.forEach((piece, i) => {
+    const [before, after] = [pieces[i - 1], pieces[i + 1]];
+    const back =
+      !!before && !before.hyphen && joinBetween(before.text, piece.text);
+    const on = !!after && !after.hyphen && joinBetween(piece.text, after.text);
+    if (back || on)
+      piece.joined = back && on ? 'both' : on ? 'after' : 'before';
+    else delete piece.joined;
+  });
+}
+
+/** How many of a piece's letters room may be added after: none of joined writing. */
+const lettersIn = ({ text }: RichSpan) =>
+  isCursive(text) ? 0 : clustersOf(text).length;
 
 /**
  * A paragraph's letters with its full-width marks each by itself, those
@@ -526,7 +691,14 @@ function marked(
   gapOf: ((style: number) => number) | null,
 ): RichSpan[] {
   const letters = spans.flatMap((span) =>
-    Array.from(span.text, (text): RichSpan => ({ text, style: span.style })),
+    Array.from(
+      span.text,
+      (text): RichSpan => ({
+        text,
+        style: span.style,
+        ...(span.level === undefined ? {} : { level: span.level }),
+      }),
+    ),
   );
   letters.forEach((letter, i) => {
     const [before, after] = [letters[i - 1]?.text, letters[i + 1]?.text];
@@ -576,6 +748,25 @@ function parted(word: Token, breaks: LineBreaks, hangul: boolean): Token[] {
   return parts;
 }
 
+/** Where a word says itself it may break with a hyphen: after so many of its letters. */
+const softPoints = (text: string): number[] =>
+  text.includes(SOFT_HYPHEN)
+    ? Array.from(text).flatMap((letter, i, all) =>
+        letter === SOFT_HYPHEN && i + 1 < all.length ? [i + 1] : [],
+      )
+    : [];
+
+/** The hyphen a word broke with after `head`. */
+function hyphenAfter(head: readonly Span[]): Span {
+  const { style, level } = head[head.length - 1];
+  return {
+    text: '-',
+    style,
+    hyphen: true,
+    ...(level === undefined ? {} : { level }),
+  };
+}
+
 /** What of a word too wide for `room` fits in it, a letter at least, and the rest. */
 function breakWord(
   word: RichSpan[],
@@ -584,8 +775,7 @@ function breakWord(
 ): [RichSpan[], RichSpan[]] {
   const letters = word.flatMap((piece) => {
     const { after, ...plain } = piece;
-    const own = Array.from(
-      piece.text,
+    const own = clustersOf(piece.text).map(
       (text): RichSpan => ({ ...plain, text }),
     );
     if (after) own[own.length - 1].after = after;
@@ -662,7 +852,7 @@ export function layoutRich(
       : 0;
   const leading = lineHeightOf(props as never);
   const measured = (piece: RichSpan) =>
-    measures(piece.style).measureText(piece.text).width +
+    measures(piece.style).measureText(shownText(piece)).width +
     (piece.after ?? 0) -
     (piece.shut ? halfOf(piece) : 0);
   /** The blank half of a mark set in a square of its own; none of one as narrow as its ink. */
@@ -694,9 +884,7 @@ export function layoutRich(
               ? measured(piece)
               : measured(piece) * at.glyph +
                 (at.letter
-                  ? Array.from(piece.text).length *
-                    at.letter *
-                    spaceOf(piece.style)
+                  ? lettersIn(piece) * at.letter * spaceOf(piece.style)
                   : 0)),
       0,
     );
@@ -774,10 +962,22 @@ export function layoutRich(
     last: boolean;
     fallback: number;
     room: LineRoom;
+    /** The paragraph's own level: 1 runs from the right. */
+    base: 0 | 1;
   };
   const sets: Set[] = [];
   let broken = false;
-  for (const [paragraph, { spans, settings }] of rich.paragraphs.entries()) {
+  for (const [paragraph, written] of rich.paragraphs.entries()) {
+    const { settings } = written;
+    const own = written.spans.map(({ text }) => text).join('');
+    const turned =
+      settings.direction === 'rtl' || readsFromRight(own)
+        ? levelsOf(own, settings.direction)
+        : null;
+    const base = turned?.base ?? 0;
+    const spans = turned
+      ? leveled(written.spans, turned.levels)
+      : written.spans;
     const set =
       settings.marks !== 'full' || settings.latinGap
         ? marked(
@@ -797,6 +997,7 @@ export function layoutRich(
         ? token
         : parted(token, settings.breaks, hangul),
     );
+    if (isCursive(own)) for (const { pieces } of tokens) joinUp(pieces);
     const fallback = spans[0]?.style ?? 0;
     const tight = tightest(settings);
     /** Where a line of it starts, from the left indent's edge's frame: its indents. */
@@ -846,30 +1047,36 @@ export function layoutRich(
      * in one, or (unjustified) too little room is left to bother.
      */
     const hyphenated = (word: Token) => {
-      if (!settings.hyphenate || !hyphenator || wrap === null || word.kept) {
-        return null;
-      }
-      if (settings.hyphenLimit > 0 && hyphens >= settings.hyphenLimit) {
+      const text = word.pieces.map((piece) => piece.text).join('');
+      const soft = softPoints(text);
+      const byRule = settings.hyphenate && hyphenator && !word.kept;
+      if ((!soft.length && !byRule) || wrap === null) return null;
+      if (
+        !soft.length &&
+        settings.hyphenLimit > 0 &&
+        hyphens >= settings.hyphenLimit
+      ) {
         return null;
       }
       const room = roomOf();
       const before = line.flatMap((each) => each.pieces);
       if (
+        !soft.length &&
         !justifies(settings) &&
         line.some((each) => !each.space) &&
         room - widthOf(before) <= px * settings.hyphenZone
       ) {
         return null;
       }
-      const text = word.pieces.map((piece) => piece.text).join('');
-      const points = hyphenPoints(hyphenator, text, settings.hyphenRules);
+      // Where it says it may goes before where its language does.
+      const points = soft.length
+        ? soft
+        : byRule
+          ? hyphenPoints(hyphenator, text, settings.hyphenRules)
+          : [];
       for (const point of points.reverse()) {
         const [head, rest] = splitAt(word.pieces, point);
-        const mark: Span = {
-          text: '-',
-          style: head[head.length - 1].style,
-          hyphen: true,
-        };
+        const mark = hyphenAfter(head);
         if (widthOf([...before, ...head, mark]) <= room) {
           return {
             head: { pieces: [...head, mark], space: false },
@@ -915,12 +1122,14 @@ export function layoutRich(
      */
     const composed = ((): Token[][] | null => {
       if (!settings.everyLine || wrap === null) return null;
-      if (tokens.some((token) => token.tab)) return null;
+      if (tokens.some((token) => token.tab || token.newLine)) return null;
       const items: Token[] = [];
       const marks: (Span | undefined)[] = [];
       for (const token of tokens) {
-        const points =
-          !token.space && settings.hyphenate && hyphenator && !token.kept
+        const soft = softPoints(token.pieces.map(({ text }) => text).join(''));
+        const points = soft.length
+          ? soft
+          : !token.space && settings.hyphenate && hyphenator && !token.kept
             ? hyphenPoints(
                 hyphenator,
                 token.pieces.map((piece) => piece.text).join(''),
@@ -932,11 +1141,7 @@ export function layoutRich(
         for (const point of points) {
           const [head, tail] = splitAt(rest, point - taken);
           items.push({ pieces: head, space: false });
-          marks.push({
-            text: '-',
-            style: head[head.length - 1].style,
-            hyphen: true,
-          });
+          marks.push(hyphenAfter(head));
           rest = tail;
           taken = point;
         }
@@ -1017,7 +1222,14 @@ export function layoutRich(
         edgesOf(line[0]?.pieces[0], token.pieces[token.pieces.length - 1])
       );
     };
+    /** The lines a new line was asked for after. */
+    const ended = new Set<number>();
     for (const token of composed ? [] : tokens) {
+      if (token.newLine) {
+        push();
+        ended.add(lines.length - 1);
+        continue;
+      }
       if (token.space) {
         // A line broken at a space starts at the next word.
         if (token.tab || line.length || !lines.length) line.push(token);
@@ -1045,8 +1257,9 @@ export function layoutRich(
         tokens,
         paragraph: settings,
         first: index === 0,
-        last: index === lines.length - 1,
+        last: index === lines.length - 1 || ended.has(index),
         fallback,
+        base,
         room: {
           size: sizes[paragraph],
           gap: index === 0 ? gapBefore(paragraph) : 0,
@@ -1204,6 +1417,16 @@ export function layoutRich(
     const { props: own, scale, stretch } = rich.styles[last.style];
     return (px * scale * stretch * Number(own.letterSpacing ?? 0)) / 100;
   };
+  /** A line of a paragraph that runs from the right, its start from there, said from the left. */
+  const mirrored = (
+    line: (typeof placed)[number],
+    left: number,
+    room: number,
+  ) => {
+    if (!line.set.base) return;
+    const slot = left + room + px * line.set.paragraph.indentRight;
+    line.start = slot - line.start - line.width;
+  };
   for (const line of placed) {
     const left = indentOf(line);
     const room =
@@ -1227,6 +1450,14 @@ export function layoutRich(
       line.pieces.length &&
       !line.pieces.some((piece) => piece.tab)
     ) {
+      if (paragraph.kashida) {
+        drawLonger(
+          line.pieces,
+          room + before + after + trail - lay(line.pieces, wanted(paragraph)),
+          (piece) => measures(piece.style).measureText(KASHIDA_LETTER).width,
+          (piece) => px * rich.styles[piece.style].scale * MOST_KASHIDA,
+        );
+      }
       const spacing = justifiedSpacing(
         line.pieces,
         room + before + after + trail,
@@ -1235,7 +1466,7 @@ export function layoutRich(
           blank: isBlank,
           measured,
           letters: (piece) =>
-            vertical ? 0 : Array.from(piece.text).length * spaceOf(piece.style),
+            vertical ? 0 : lettersIn(piece) * spaceOf(piece.style),
           glyphs: (piece) => (vertical ? 0 : measured(piece)),
         },
       );
@@ -1247,11 +1478,13 @@ export function layoutRich(
         line.width += over;
       }
       line.start = left - before;
+      mirrored(line, left, room);
       continue;
     }
     const extra = room - line.width;
-    const lastAlign =
-      align === 'justify'
+    const lastAlign = line.set.base
+      ? alignedFromRight(align, auto)
+      : align === 'justify'
         ? 'left'
         : align === 'justify-center'
           ? 'center'
@@ -1269,6 +1502,28 @@ export function layoutRich(
         : lastAlign === 'center'
           ? (extra + after - before + trail) / 2
           : -before);
+    mirrored(line, left, room);
+  }
+  for (const line of placed) {
+    standing(line.pieces, line.set.base);
+    const { mark } = line.set.paragraph;
+    if (!mark || !line.set.first) continue;
+    // Out of its letters' way, on the side they start from.
+    const style = line.pieces[0]?.style ?? line.set.fallback;
+    const width = measures(style).measureText(mark).width;
+    const room = width + MARK_GAP * px * rich.styles[style].scale;
+    const piece: RichPiece = { text: mark, style, hyphen: true, at: 0, width };
+    if (line.set.base) {
+      piece.at = line.width + room - width;
+      piece.level = 1;
+      piece.starts = line.width;
+    } else {
+      piece.starts = room;
+      for (const each of line.pieces) each.at += room;
+      line.start -= room;
+    }
+    line.width += room;
+    line.pieces.unshift(piece);
   }
   // To the bottom of the lowest line's letters (vertical type: the left of
   // the furthest column). Most often the last; a paragraph spaced back up
@@ -1300,6 +1555,74 @@ export function layoutRich(
     offset: lo,
     broken,
   };
+}
+
+/**
+ * How a line of a paragraph that runs from the right lines up, as if it
+ * ran from the left: Auto and the justified at its own start.
+ */
+function alignedFromRight(
+  align: TextAlign,
+  auto: 'left' | 'center' | 'right',
+): 'left' | 'center' | 'right' {
+  if (align === 'left') return 'right';
+  if (align === 'center' || align === 'justify-center') return 'center';
+  return align === 'auto' && auto === 'center' ? 'center' : 'left';
+}
+
+/** Pieces moved to where they stand on their line from the left, in a paragraph of level `base`; the order they are read in stays. */
+function standing(pieces: RichPiece[], base: number) {
+  const levels = pieces.map(({ level, tab }) => (tab ? base : (level ?? base)));
+  if (!levels.some(Boolean)) return;
+  let along = 0;
+  for (const index of visualOrder(levels)) {
+    pieces[index].at = along;
+    along += pieces[index].width;
+  }
+}
+
+/** The longest a word's join is drawn, per its letters' size. */
+const MOST_KASHIDA = 1.5;
+
+/**
+ * A justified line's joined words drawn longer to take `over` pixels, each
+ * by as much as the others where it may be; what is left goes between words.
+ */
+function drawLonger(
+  pieces: RichPiece[],
+  over: number,
+  unitOf: (piece: RichPiece) => number,
+  mostOf: (piece: RichPiece) => number,
+) {
+  const words = pieces.flatMap((piece) => {
+    if (piece.hyphen || piece.tab || !isCursive(piece.text)) return [];
+    const place = kashidaPlace(piece.text);
+    const unit = unitOf(piece);
+    return place === null || !(unit > 0)
+      ? []
+      : [
+          {
+            piece,
+            place,
+            unit,
+            most: Math.floor(mostOf(piece) / unit),
+            count: 0,
+          },
+        ];
+  });
+  let left = over;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const word of words) {
+      if (word.count >= word.most || word.unit > left) continue;
+      word.count += 1;
+      left -= word.unit;
+      grew = true;
+    }
+  }
+  for (const { piece, place, count } of words) {
+    if (count) piece.text = withKashida(piece.text, place, count);
+  }
 }
 
 /**
@@ -1483,6 +1806,9 @@ export function fontsOf(
       for (const span of paragraph.spans) {
         if (span.style === index) found.text += span.text;
       }
+      const { mark } = paragraph.settings;
+      if (mark && (paragraph.spans[0]?.style ?? 0) === index)
+        found.text += mark;
     }
     fonts.set(key, found);
   });

@@ -737,8 +737,23 @@ export {
 export {
   isHangul,
   LINE_BREAKS,
+  LINE_SEPARATOR,
   meetsLatin,
 } from './core/text/line-breaks';
+export {
+  BULLETS,
+  DEEPEST_LIST,
+  LISTS,
+  type ListKind,
+  type ListStyle,
+  NUMBERS,
+} from './core/text/lists';
+export {
+  DIRECTIONS,
+  isComplex,
+  isCursive,
+  readsFromRight,
+} from './core/text/scripts';
 export {
   parseTabStops,
   TAB_ALIGNS,
@@ -751,6 +766,7 @@ export {
   type CharacterStyle,
   LATIN_GAP,
   LINK_KEYS,
+  LIST_KEYS,
   MAX_ALTERNATE,
   normalizeRuns,
   PARAGRAPH_KEYS,
@@ -1058,6 +1074,7 @@ export {
   wrappedTextFit,
 } from './layers/text/boxes';
 export type { FontFamily, FontKind } from './layers/text/font-directory';
+export { fontLetters, letterForms } from './layers/text/font-letters';
 export {
   ensureFont,
   FILE_FONT,

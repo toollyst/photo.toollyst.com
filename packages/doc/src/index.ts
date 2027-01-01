@@ -1945,6 +1945,11 @@ export {
   setInstalledFont,
 } from './text/font-files';
 export {
+  fillWords,
+  SAMPLE_WORDS,
+  type SampleWords,
+} from './text/sample-words';
+export {
   type AreaTypeOptions,
   addTextBox,
   boxOnPhoto,
@@ -1956,6 +1961,11 @@ export {
   threadText,
   unthreadText,
 } from './text/text-flow';
+export {
+  indentItem,
+  listItemAt,
+  makeList,
+} from './text/text-lists';
 export {
   setTextLook,
   TEXT_BOX_COLOR,
@@ -1997,7 +2007,11 @@ export {
 } from './text/text-wrap';
 export {
   changeCase,
+  changeDigits,
+  DIGITS,
+  type Digits,
   fontsInText,
+  hasDigits,
   replaceFont,
   type SmartPunctuation,
   type SomeLetters,

@@ -1,5 +1,6 @@
 import { identityWarp } from '../../core/place/placement';
 import { WARP_STYLES } from '../../core/place/warp-styles';
+import { readsFromRight } from '../../core/text/scripts';
 import {
   LATIN_GAP,
   PARAGRAPH_DEFAULTS as P,
@@ -55,6 +56,8 @@ const flowing = (values: Record<string, unknown>) =>
 /** In lines or columns, not on a path. */
 const lined = (values: Record<string, unknown>) =>
   single(values) && !onPath(values);
+const fromRightIn = (values: Record<string, unknown>) =>
+  values.direction === 'rtl' || readsFromRight(String(values.text ?? ''));
 const vertical = (values: Record<string, unknown>) =>
   values.orientation === 'vertical';
 const warped = (values: Record<string, unknown>) =>
@@ -324,6 +327,23 @@ export const text = defineLayer({
       step: 1,
       unit: '%',
       visible: lined,
+    }),
+    direction: prop.select({
+      label: 'Paragraph direction',
+      hint: 'Which side its lines start from: by the first letters, or the left, or the right, as Arabic and Hebrew do.',
+      default: 'auto',
+      options: [
+        { value: 'auto', label: 'By its letters' },
+        { value: 'ltr', label: 'From the left' },
+        { value: 'rtl', label: 'From the right' },
+      ],
+      visible: lined,
+    }),
+    kashida: prop.boolean({
+      label: 'Kashida',
+      hint: 'Justified Arabic is drawn longer where its letters join, rather than with wider spaces.',
+      default: P.kashida,
+      visible: (values) => lined(values) && fromRightIn(values),
     }),
     hyphenate: prop.boolean({
       label: 'Hyphenate',

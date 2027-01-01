@@ -1,12 +1,15 @@
 import {
+  BREAKING_SPACES,
   breakPlaces,
   cutAt,
   isHangul,
   type LineBreaks,
 } from '../../core/text/line-breaks';
+import { JOINER, readsFromRight } from '../../core/text/scripts';
 import type { Placement, Size } from '../../core/types';
 import {
   drawsItalics,
+  EMOJI_STACK,
   ensureFont,
   fontEpoch,
   googleFamily,
@@ -35,7 +38,7 @@ const FONT_STACKS: Record<string, string> = {
 
 /** The CSS stack a device font value draws with (Sans for any other). */
 export const deviceStack = (font: unknown) =>
-  FONT_STACKS[String(font)] ?? FONT_STACKS.sans;
+  `${FONT_STACKS[String(font)] ?? FONT_STACKS.sans}, ${EMOJI_STACK}`;
 
 /** What measuring takes: a canvas context set to the font, or a font file's advances. */
 export type Measures = { measureText(text: string): { width: number } };
@@ -58,7 +61,7 @@ type TextStyle = {
 /** The CSS font family of a font value, to show a font in its own typeface. */
 export function fontFamilyOf(font: unknown): string {
   const held = heldFont(font);
-  if (held) return `"${heldFamily(held)}", ${FONT_STACKS.sans}`;
+  if (held) return `"${heldFamily(held)}", ${deviceStack('sans')}`;
   const family = googleFamily(font);
   return family ? googleStack(family) : deviceStack(font);
 }
@@ -235,7 +238,12 @@ export function contextMeasurer(
         }
         let width = known.get(text);
         if (width === undefined) {
-          width = at(px).measureText(text).width;
+          at(px);
+          // A joiner at an end joins only in text that runs from the right.
+          const joined = text.includes(JOINER) && readsFromRight(text);
+          if (joined) context.direction = 'rtl';
+          width = context.measureText(text).width;
+          if (joined) context.direction = 'ltr';
           known.set(text, width);
           widths.count += 1;
         }
@@ -477,7 +485,7 @@ const hasHangul = (text: string) => Array.from(text).some(isHangul);
 /** A line's words and the spaces between; words of Korean, Japanese or Chinese in the parts a line may break between. */
 export function lineParts(line: string, breaks: LineBreaks): string[] {
   const hangul = hasHangul(line);
-  return line.split(/(\s+)/).flatMap((word) => {
+  return line.split(BREAKING_SPACES).flatMap((word) => {
     const letters = Array.from(word);
     const places = breakPlaces(letters, breaks, hangul);
     if (!places.length) return word;

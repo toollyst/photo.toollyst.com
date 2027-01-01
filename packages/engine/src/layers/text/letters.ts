@@ -1,3 +1,5 @@
+import { LINE_SEPARATOR } from '../../core/text/line-breaks';
+import { isComplex, KASHIDA_LETTER } from '../../core/text/scripts';
 import { isFlowed } from './flow';
 import { flowMeasures, isOnPath } from './layout';
 import {
@@ -7,7 +9,7 @@ import {
   type TextPlan,
   warpPoint,
 } from './plan';
-import { isRich, richText, styleMeasures } from './rich';
+import { fromRight, isRich, richText, styleMeasures, unitsOf } from './rich';
 
 /*
  * Where each letter of a text stands in the picture: what a caret, a
@@ -35,6 +37,8 @@ export type TextLetters = {
   px: number;
   /** The row a place in the text is on; at a line's break, the one it ends with `before`. */
   rowOf(index: number, before?: boolean): number;
+  /** Whether a row is read from its right end. */
+  fromRight(row: number): boolean;
   /** A place between two letters as a line down across them, its top first; null when it isn't drawn. */
   caret(index: number, before?: boolean): [XY, XY] | null;
   /** Letters [from, to) as the shapes they fill, row by row. */
@@ -66,6 +70,10 @@ type Row = LettersRow & {
   row: PlannedRow;
   /** How far along it each of its letters starts, and where the last ends. */
   edges(): Float64Array;
+  /** How far along it each of its letters ends: where the next starts, but where letters run from the right. */
+  ends(): Float64Array;
+  /** Some of it runs from the right: its letters don't stand in the order they are read. */
+  turned: boolean;
   /** Each letter's size, a share of the row's. */
   sizes(): Float32Array;
 };
@@ -74,6 +82,8 @@ type Row = LettersRow & {
 const shownOf = (char: string, capitals: boolean) =>
   capitals ? Array.from(char.toUpperCase()) : [char];
 
+/** What ends a line: a paragraph's break, or a new line in it. */
+const isBreak = (char: string) => char === '\n' || char === LINE_SEPARATOR;
 const isSpace = (char: string) => /\s/.test(char);
 
 /** Which letters of the text each row shows, by the letters it shows. */
@@ -104,6 +114,15 @@ function matched(
     for (const { text, hyphen } of row.parts) {
       if (hyphen) continue;
       for (const char of Array.from(text)) {
+        // What a join is drawn longer by is part of the letter before.
+        if (
+          char === KASHIDA_LETTER &&
+          at < letters.length &&
+          letters[at] !== char
+        ) {
+          owners.push(owners[owners.length - 1] ?? at);
+          continue;
+        }
         while (
           at < letters.length &&
           !part &&
@@ -183,20 +202,50 @@ export function lettersOf(
     const { from, owners } = found[r];
     const next = found[r + 1]?.from ?? length;
     const to = Math.max(from, next);
+    const turned = row.parts.some(fromRight);
     let edges: Float64Array | null = null;
+    let ends: Float64Array | null = null;
     let sizes: Float32Array | null = null;
     const work = () => {
       const count = to - from;
       const own = new Float64Array(count + 1).fill(Number.NaN);
       const tall = new Float32Array(count + 1).fill(1);
+      const last = new Float64Array(count).fill(Number.NaN);
       let end = 0;
       let k = 0;
+      let way = 1;
       let style: number | undefined;
       for (const piece of row.parts) {
+        if (piece.starts !== undefined) end = piece.starts;
         const chars = Array.from(piece.text);
         const measures = measuresOf(piece.s);
         style = piece.s;
         const size = (styles?.[piece.s ?? -1]?.px ?? plan.px) / plan.px;
+        if (!piece.hyphen && (isComplex(piece.text) || fromRight(piece))) {
+          const units = unitsOf(
+            piece,
+            (text) => measures.measureText(text).width,
+          );
+          const whole = units[units.length - 1]?.to ?? 0;
+          const spread = whole > 0 ? piece.width / whole : 0;
+          const back = fromRight(piece);
+          const put = (along: number) =>
+            piece.at + (back ? piece.width - along * spread : along * spread);
+          for (const { letters: many, from: a, to: b } of units) {
+            for (let i = 0; i < many; i++) {
+              const letter = owners[k++] - from;
+              if (Number.isNaN(own[letter])) {
+                // A mark on a letter is where its letter ends.
+                own[letter] = put(i ? b : a);
+                tall[letter] = size;
+              }
+              last[letter] = put(b);
+            }
+          }
+          end = put(whole);
+          way = back ? -1 : 1;
+          continue;
+        }
         const whole = piece.hyphen
           ? 0
           : chars.length > 1
@@ -220,7 +269,10 @@ export function lettersOf(
             tall[letter] = size;
           }
         });
-        if (!piece.hyphen) end = piece.at + piece.width;
+        if (!piece.hyphen) {
+          end = piece.at + piece.width;
+          way = 1;
+        }
       }
       // The spaces a line ended with hang past it, as wide as they are.
       const space = measuresOf(style).measureText(' ').width;
@@ -228,9 +280,13 @@ export function lettersOf(
         if (!Number.isNaN(own[i])) continue;
         own[i] = end;
         tall[i] = i ? tall[i - 1] : 1;
-        if (letters[from + i] !== '\n') end += space;
+        if (!isBreak(letters[from + i])) end += space * way;
       }
       own[count] = end;
+      for (let i = 0; i < count; i++) {
+        if (Number.isNaN(last[i])) last[i] = own[i + 1];
+      }
+      ends = last;
       tall[count] = count ? tall[count - 1] : 1;
       edges = own;
       sizes = tall;
@@ -244,6 +300,11 @@ export function lettersOf(
         if (!edges) work();
         return edges as unknown as Float64Array;
       },
+      ends: () => {
+        if (!ends) work();
+        return ends as unknown as Float64Array;
+      },
+      turned,
       sizes: () => {
         if (!sizes) work();
         return sizes as unknown as Float32Array;
@@ -290,6 +351,27 @@ export function lettersOf(
     return [put(own.row, along, up), put(own.row, along, down)];
   };
 
+  /** Where a letter of a row reaches along it, its left first. */
+  const spanOf = (own: Row, i: number): [number, number] => {
+    const [a, b] = [own.edges()[i], own.ends()[i]];
+    return a <= b ? [a, b] : [b, a];
+  };
+  /** Where letters [a, b) of a row reach along it: one stretch, or several where some run from the right. */
+  const stretches = (own: Row, a: number, b: number): [number, number][] => {
+    if (!own.turned) return [[own.edges()[a], own.edges()[b]]];
+    const spans = Array.from({ length: b - a }, (_, i) => spanOf(own, a + i))
+      .filter(([left, right]) => right > left)
+      .sort(([x], [y]) => x - y);
+    const out: [number, number][] = [];
+    for (const [left, right] of spans) {
+      const before = out[out.length - 1];
+      if (before && left - before[1] < 0.01) {
+        before[1] = Math.max(before[1], right);
+      } else out.push([left, right]);
+    }
+    return out;
+  };
+
   const shapes: TextLetters['shapes'] = (from, to) => {
     const out: XY[][] = [];
     for (let r = rowOf(from); r < rows.length && rows[r].from < to; r++) {
@@ -298,26 +380,30 @@ export function lettersOf(
       const a = Math.max(from, own.from);
       const b = Math.min(to, own.to);
       if (b < a) continue;
-      const edges = own.edges();
-      let start = edges[a - own.from];
-      let end = edges[b - own.from];
+      const found = stretches(own, a - own.from, b - own.from);
       // A line's break taken with it shows as a little room after it.
-      const broken = b > a && letters[b - 1] === '\n';
-      if (broken) end += (own.row.up + own.row.down) * 0.25;
-      if (!(end > start)) {
-        if (end === start) continue;
-        [start, end] = [end, start];
+      if (b > a && isBreak(letters[b - 1])) {
+        const room = (own.row.up + own.row.down) * 0.25;
+        const end = own.edges()[b - own.from];
+        if (own.turned) found.push([end - room, end]);
+        else found[0][1] += room;
       }
-      const { up, down } = own.row;
-      const steps = bend ? Math.max(1, Math.min(48, b - a)) : 1;
-      const top: XY[] = [];
-      const bottom: XY[] = [];
-      for (let i = 0; i <= steps; i++) {
-        const along = start + ((end - start) * i) / steps;
-        top.push(put(own.row, along, -up));
-        bottom.push(put(own.row, along, down));
+      for (let [start, end] of found) {
+        if (!(end > start)) {
+          if (end === start) continue;
+          [start, end] = [end, start];
+        }
+        const { up, down } = own.row;
+        const steps = bend ? Math.max(1, Math.min(48, b - a)) : 1;
+        const top: XY[] = [];
+        const bottom: XY[] = [];
+        for (let i = 0; i <= steps; i++) {
+          const along = start + ((end - start) * i) / steps;
+          top.push(put(own.row, along, -up));
+          bottom.push(put(own.row, along, down));
+        }
+        out.push([...top, ...bottom.reverse()]);
       }
-      out.push([...top, ...bottom.reverse()]);
     }
     return out;
   };
@@ -326,15 +412,14 @@ export function lettersOf(
     if (index < 0 || index >= length) return null;
     const own = rows[rowOf(index)];
     if (!own || own.hidden) return null;
-    const i = index - own.from;
-    const edges = own.edges();
-    if (!(edges[i + 1] > edges[i])) return null;
+    const [left, right] = spanOf(own, index - own.from);
+    if (!(right > left)) return null;
     const { up, down } = own.row;
     return [
-      put(own.row, edges[i], -up),
-      put(own.row, edges[i + 1], -up),
-      put(own.row, edges[i + 1], down),
-      put(own.row, edges[i], down),
+      put(own.row, left, -up),
+      put(own.row, right, -up),
+      put(own.row, right, down),
+      put(own.row, left, down),
     ];
   };
 
@@ -354,13 +439,13 @@ export function lettersOf(
     const own = rows[rowOf(index)];
     if (!own || own.hidden) return null;
     const i = index - own.from;
-    const edges = own.edges();
-    const at = put(own.row, edges[i], 0);
+    const [left, right] = spanOf(own, i);
+    const at = put(own.row, left, 0);
     return {
       at,
-      along: minus(put(own.row, edges[i] + 1, 0), at),
-      down: minus(put(own.row, edges[i], 1), at),
-      width: edges[i + 1] - edges[i],
+      along: minus(put(own.row, left + 1, 0), at),
+      down: minus(put(own.row, left, 1), at),
+      width: right - left,
       size: plan.px * own.sizes()[i],
     };
   };
@@ -371,23 +456,27 @@ export function lettersOf(
       null;
     rows.forEach((own, r) => {
       if (own.hidden) return;
-      const edges = own.edges();
       const { up, down } = own.row;
-      const total = edges[edges.length - 1];
+      const edges = own.edges();
+      const first = own.turned ? Math.min(...edges, ...own.ends()) : 0;
+      const last = own.turned
+        ? Math.max(...edges, ...own.ends())
+        : edges[edges.length - 1];
+      const total = last - first;
       const middle = (down - up) / 2;
       const steps = bend ? 24 : 1;
       const half = Math.hypot(
         ...minus(put(own.row, 0, down), put(own.row, 0, middle)),
       );
-      let from = put(own.row, 0, middle);
+      let from = put(own.row, first, middle);
       for (let i = 1; i <= steps; i++) {
-        const to = put(own.row, (total * i) / steps, middle);
+        const to = put(own.row, first + (total * i) / steps, middle);
         const { far, t } = near([x, y], from, to);
         // On its letters is on it, however far its middle.
         const off = Math.max(0, far - half);
         const weighed = off + far * 1e-3;
         if (!best || weighed < best.far) {
-          const along = (total * (i - 1 + t)) / steps;
+          const along = first + (total * (i - 1 + t)) / steps;
           best = { r, along, far: weighed, off };
         }
         from = to;
@@ -400,10 +489,22 @@ export function lettersOf(
   const placeAlong = (r: number, along: number) => {
     const own = rows[r];
     const edges = own.edges();
-    const broken = own.to > own.from && letters[own.to - 1] === '\n';
+    const broken = own.to > own.from && isBreak(letters[own.to - 1]);
     const last = own.to - own.from - (broken ? 1 : 0);
     let best = 0;
-    for (let i = 1; i <= last; i++) {
+    if (own.turned) {
+      // The letter it is on or nearest to, and the side of it nearer.
+      let far = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < last; i++) {
+        const [left, right] = spanOf(own, i);
+        const off = Math.max(left - along, along - right, 0);
+        if (right <= left || off >= far) continue;
+        far = off;
+        const starts = Math.abs(along - own.edges()[i]);
+        best = starts <= Math.abs(along - own.ends()[i]) ? i : i + 1;
+      }
+    }
+    for (let i = own.turned ? last + 1 : 1; i <= last; i++) {
       if (Math.abs(edges[i] - along) < Math.abs(edges[best] - along)) best = i;
     }
     const index = own.from + best;
@@ -415,6 +516,12 @@ export function lettersOf(
     rows,
     px: plan.px,
     rowOf,
+    fromRight(row) {
+      const own = rows[row];
+      if (!own?.turned) return false;
+      const edges = own.edges();
+      return edges[0] > edges[edges.length - 1];
+    },
     caret,
     shapes,
     letter,
@@ -436,9 +543,9 @@ export function lettersOf(
       const found = nearest(x, y);
       if (!found) return null;
       const own = rows[found.r];
-      const edges = own.edges();
       for (let i = 0; i < own.to - own.from; i++) {
-        if (found.along < edges[i] || found.along > edges[i + 1]) continue;
+        const [left, right] = spanOf(own, i);
+        if (found.along < left || found.along > right) continue;
         const shape = letter(own.from + i);
         if (shape && inside(shape, x, y)) return own.from + i;
       }

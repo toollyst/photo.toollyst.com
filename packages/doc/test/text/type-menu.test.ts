@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   changeCase,
+  changeDigits,
   fontsInText,
   type PhotoDocument,
   replaceFont,
@@ -98,5 +99,38 @@ describe('Find Font', () => {
     expect(values.runs).toEqual([
       { start: 0, end: 2, mix: 'digits "g:Inter"', color: '#000000' },
     ]);
+  });
+});
+
+describe('Change digits', () => {
+  it('become another writing’s, and back; a range of them alone', () => {
+    const photo = {
+      steps: [
+        {
+          id: 't',
+          toolId: 'layer:text',
+          values: { text: 'عام 2024', runs: [] },
+        },
+      ],
+      groups: {},
+      selection: 't',
+    } as unknown as PhotoDocument;
+    const said = (made: { steps: PhotoDocument['steps'] } | null) =>
+      made?.steps[0].values.text;
+    const arabic = changeDigits(photo, 'arabic');
+    expect(said(arabic)).toBe('عام ٢٠٢٤');
+    expect(
+      said(
+        changeDigits({ ...photo, steps: arabic?.steps ?? [] }, 'latin', ['t']),
+      ),
+    ).toBe('عام 2024');
+    expect(
+      said(
+        changeDigits(photo, 'persian', undefined, {
+          range: { start: 4, end: 6 },
+        }),
+      ),
+    ).toBe('عام ۲۰24');
+    expect(changeDigits(photo, 'latin')).toBeNull();
   });
 });

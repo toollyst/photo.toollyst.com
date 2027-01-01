@@ -6,6 +6,8 @@ import {
 } from '../../core/path/vector-path';
 import { placementExtras } from '../../core/place/placement';
 import type { SnapLetters } from '../../core/place/snap';
+import { isUnseen } from '../../core/text/line-breaks';
+import { isComplex } from '../../core/text/scripts';
 import type { Placement, Rect, Size } from '../../core/types';
 import { PathRecorder } from '../shape/to-path';
 import { isDeviceFont } from './device-faces';
@@ -25,7 +27,7 @@ import {
   warpPoint,
 } from './plan';
 import { fontsOf } from './rich';
-import { glyphOf, shapeText, textFeatures } from './shape';
+import { glyphOf, PLAIN_FEATURES, shapeText, textFeatures } from './shape';
 import { textAxes, variedGlyph } from './variable';
 
 /*
@@ -168,8 +170,13 @@ function fontMeasurer(
   return (px) => ({
     measureText(text: string) {
       const spacing = (px * Number(props.letterSpacing ?? 0)) / 100;
+      if (isComplex(text)) {
+        const shaped = shapeText(faces, text, px, PLAIN_FEATURES, spacing);
+        return { width: 'missing' in shaped ? 0 : shaped.width };
+      }
       let width = 0;
       for (const char of text) {
+        if (isUnseen(char)) continue;
         const found = glyphOf(faces, char);
         const units = found?.glyph.advanceWidth ?? 0;
         const em = found?.face.font.unitsPerEm ?? 1000;
@@ -382,6 +389,7 @@ export function layoutOutline(
     y: number,
     m: Linear,
     s: number | undefined,
+    rtl = false,
   ): OutlineProblem | null => {
     const style = s !== undefined ? plan.styles?.[s] : undefined;
     const size = style?.px ?? px;
@@ -389,27 +397,38 @@ export function layoutOutline(
     const recorder = recorderOf(style?.color ?? '');
     const spacing =
       (size * Number((style?.props ?? props).letterSpacing ?? 0)) / 100;
-    const trace = (glyph: OutlineGlyph, at: number, glyphSize: number) =>
+    const trace = (
+      glyph: OutlineGlyph,
+      at: number,
+      glyphSize: number,
+      below = 0,
+    ) =>
       traceGlyph(
         recorder,
         glyph.getPath(0, 0, glyphSize).commands,
         (gx, gy) => ({
-          x: x + m[0] * (at + gx) + m[2] * gy,
-          y: y + m[1] * (at + gx) + m[3] * gy,
+          x: x + m[0] * (at + gx) + m[2] * (below + gy),
+          y: y + m[1] * (at + gx) + m[3] * (below + gy),
         }),
       );
-    if (setter.features) {
+    if (setter.features || rtl || isComplex(text)) {
       const shaped = shapeText(
         setter.faces,
         text,
         size,
-        setter.features,
+        setter.features ?? {
+          ...PLAIN_FEATURES,
+          variation: textAxes(style?.props ?? props),
+        },
         spacing,
+        rtl,
       );
       if ('missing' in shaped) {
         return { problem: 'missing-letter', letter: shaped.missing };
       }
-      for (const each of shaped.glyphs) trace(each.glyph, each.x, each.size);
+      for (const { glyph, x, y, size } of shaped.glyphs) {
+        trace(glyph, x, size, y);
+      }
       return null;
     }
     const measures = setter.measurer(size);
@@ -417,6 +436,7 @@ export function layoutOutline(
     let prefix = '';
     for (const char of text) {
       prefix += char;
+      if (isUnseen(char)) continue;
       const found = glyphOf(setter.faces, char);
       if (!found) {
         if (/\s/.test(char)) continue;
@@ -449,7 +469,8 @@ export function layoutOutline(
       return { text: line.text, x: start, y: line.y + down, m: STRAIGHT };
     });
   for (const piece of pieces) {
-    const problem = letters(piece.text, piece.x, piece.y, piece.m, piece.s);
+    const { text, x, y, m, s, rtl } = piece;
+    const problem = letters(text, x, y, m, s, rtl);
     if (problem) return problem;
   }
   // Underlines and strikethroughs, as bars in their letters' color.

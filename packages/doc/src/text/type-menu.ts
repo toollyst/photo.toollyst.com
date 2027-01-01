@@ -112,6 +112,47 @@ export function changeCase(
   });
 }
 
+/** Writings with digits of their own, by their zero. */
+const ZEROS = {
+  latin: 0x30,
+  arabic: 0x660,
+  persian: 0x6f0,
+  devanagari: 0x966,
+} as const;
+export type Digits = keyof typeof ZEROS;
+export const DIGITS = Object.keys(ZEROS) as Digits[];
+
+/** A digit's worth in any of them; null for any other letter. */
+function digitOf(letter: string): number | null {
+  const code = letter.codePointAt(0) ?? 0;
+  for (const zero of Object.values(ZEROS)) {
+    if (code >= zero && code <= zero + 9) return code - zero;
+  }
+  return null;
+}
+export const hasDigits = (text: string) =>
+  Array.from(text).some((letter) => digitOf(letter) !== null);
+
+/**
+ * The digits of the text layers' letters (all unlocked, or `stepIds`) in
+ * another writing's: 12 as ١٢. One undo; how many layers changed. Null
+ * when none would.
+ */
+export const changeDigits = (
+  photo: PhotoDocument,
+  to: Digits,
+  stepIds?: readonly string[],
+  some: SomeLetters = {},
+): Edit<number> | null =>
+  changeTexts(photo, stepIds, 'Change digits', some, (text) =>
+    Array.from(text).flatMap((letter, start) => {
+      const digit = digitOf(letter);
+      const own =
+        digit === null ? letter : String.fromCodePoint(ZEROS[to] + digit);
+      return own === letter ? [] : [{ start, end: start + 1, text: own }];
+    }),
+  );
+
 /** What Smart Punctuation changes (all when left out). */
 export type SmartPunctuation = {
   /** Straight quotes curled: “ ” ‘ ’, an apostrophe ’. */

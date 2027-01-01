@@ -255,7 +255,7 @@ const opentypeModule = once(() =>
 
 /**
  * The files text outlines load from jsDelivr (Convert text to shapes, text
- * in an SVG download): opentype.js from node_modules at the pinned version,
+ * in an SVG download): opentype.js and HarfBuzz from node_modules at the pinned versions,
  * and every Fontsource family's CSS naming one face, a font made in code.
  * Returns the CSS addresses asked for.
  */
@@ -271,6 +271,20 @@ async function stubOutlineFonts(context: BrowserContext) {
         headers: { 'Access-Control-Allow-Origin': '*' },
         body: opentype,
       }),
+  );
+  await context.route(
+    'https://cdn.jsdelivr.net/npm/harfbuzzjs@*/**',
+    (route) => {
+      const name =
+        new URL(route.request().url()).pathname.split('/').pop() ?? '';
+      return route.fulfill({
+        contentType: name.endsWith('.wasm')
+          ? 'application/wasm'
+          : 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: readFileSync(join(dirname(require.resolve('harfbuzzjs')), name)),
+      });
+    },
   );
   await context.route(
     'https://cdn.jsdelivr.net/npm/@fontsource/**',

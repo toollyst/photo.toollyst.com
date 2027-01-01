@@ -2,6 +2,9 @@ import {
   type FontVariations,
   parseVariations,
 } from '../../core/text/font-variations';
+import { isUnseen } from '../../core/text/line-breaks';
+import { isComplex, isCursive } from '../../core/text/scripts';
+import { isColored, shapeRun } from './harfbuzz';
 import type { OutlineFace, OutlineFont, OutlineGlyph } from './outline';
 import { textAxes, variedGlyph } from './variable';
 
@@ -90,7 +93,7 @@ const covers = (face: OutlineFace, code: number) =>
 export function glyphOf(faces: OutlineFace[], char: string) {
   const code = char.codePointAt(0) ?? 0;
   for (const face of faces) {
-    if (!covers(face, code)) continue;
+    if (!covers(face, code) || isColored(face.font)) continue;
     const glyph = face.font.charToGlyph(char);
     if (glyph && glyph.index > 0) return { face, glyph };
   }
@@ -296,6 +299,8 @@ export type ShapedGlyph = {
   glyph: OutlineGlyph;
   face: OutlineFace;
   x: number;
+  /** How far below the baseline it is set, in pixels: a mark under its letter. */
+  y?: number;
   size: number;
 };
 
@@ -322,9 +327,14 @@ export function shapeText(
   px: number,
   features: TextFeatures,
   letterSpacing = 0,
+  rtl = false,
 ): { glyphs: ShapedGlyph[]; width: number } | { missing: string } {
+  if (rtl || isComplex(text)) {
+    return shapeComplex(faces, text, px, features, letterSpacing, rtl);
+  }
   const units: Unit[] = [];
   for (const char of text) {
+    if (isUnseen(char)) continue;
     const found = glyphOf(faces, char);
     if (!found) {
       if (/\s/.test(char)) {
@@ -443,6 +453,86 @@ export function shapeText(
     glyphs.push({ glyph, face: unit.face, x, size: px * unit.scale });
     x += (glyph.advanceWidth ?? 0) * em * unit.scale + letterSpacing;
     previous = unit;
+  }
+  return { glyphs, width: x };
+}
+
+/** What text is set with that asks for nothing more. */
+export const PLAIN_FEATURES: TextFeatures = {
+  liga: true,
+  tags: [],
+  smallCaps: 'off',
+  alternate: 0,
+};
+
+/** Letters that take the font of what they follow. */
+const FOLLOWS = /[\p{M}\p{Cf}]/u;
+const ALL_FOLLOW = /^[\p{M}\p{Cf}]+$/u;
+
+/**
+ * Writing that joins or clusters, by HarfBuzz: each stretch in the face
+ * that has its letters, from the right when `rtl`.
+ */
+function shapeComplex(
+  faces: OutlineFace[],
+  text: string,
+  px: number,
+  features: TextFeatures,
+  letterSpacing: number,
+  rtl: boolean,
+): { glyphs: ShapedGlyph[]; width: number } | { missing: string } {
+  const runs: { face: OutlineFace; text: string }[] = [];
+  for (const char of text) {
+    const last = runs[runs.length - 1];
+    if (last && FOLLOWS.test(char)) {
+      last.text += char;
+      continue;
+    }
+    const face =
+      glyphOf(faces, char)?.face ?? (/\s/.test(char) ? last?.face : null);
+    if (!face) {
+      // A joiner before the first letter is that letter's.
+      if (!FOLLOWS.test(char)) return { missing: char };
+      runs.push({ face: faces[0], text: char });
+    } else if (last && (last.face === face || ALL_FOLLOW.test(last.text))) {
+      last.face = face;
+      last.text += char;
+    } else runs.push({ face, text: char });
+  }
+  const asked = Object.fromEntries([
+    ...(features.liga ? [] : [['liga', 0]]),
+    ...features.tags.map((tag) => [tag, 1]),
+    ...(features.alternate ? [['aalt', features.alternate]] : []),
+  ]);
+  const glyphs: ShapedGlyph[] = [];
+  let x = 0;
+  for (const run of rtl ? runs.reverse() : runs) {
+    const font = run.face.font as ShapingFont;
+    const em = px / font.unitsPerEm;
+    const shaped = shapeRun(font, run.text, {
+      rtl,
+      features: asked,
+      variation: features.variation,
+    });
+    if (!shaped) return { missing: Array.from(run.text)[0] };
+    // Room goes after each cluster, and never between letters that join.
+    const spaced = letterSpacing && !isCursive(run.text) ? letterSpacing : 0;
+    shaped.forEach((each, i) => {
+      const own = font.glyphs?.get(each.index);
+      if (own) {
+        glyphs.push({
+          glyph: features.variation
+            ? variedGlyph(font, own, features.variation)
+            : own,
+          face: run.face,
+          x: x + each.dx * em,
+          y: -each.dy * em,
+          size: px,
+        });
+      }
+      x += each.advance * em;
+      if (shaped[i + 1]?.cluster !== each.cluster) x += spaced;
+    });
   }
   return { glyphs, width: x };
 }

@@ -8,6 +8,17 @@ import {
   type WarpStyle,
   warpMap,
 } from '../../core/place/warp-styles';
+import {
+  clustersOf,
+  type Direction,
+  isComplex,
+  isCursive,
+  JOINER,
+  joinBetween,
+  levelsOf,
+  readsFromRight,
+  visualOrder,
+} from '../../core/text/scripts';
 import type { Placement, Rect, Size, WarpMesh } from '../../core/types';
 import type { WrapObject } from '../../schema';
 import {
@@ -40,6 +51,7 @@ import {
 } from './layout';
 import {
   compose,
+  fromRight,
   isRich,
   type Linear,
   type LineRoom,
@@ -49,7 +61,9 @@ import {
   type RichPiece,
   type RichText,
   richText,
+  shownText,
   styleMeasures,
+  unitsOf,
 } from './rich';
 import { wrapShapes } from './wrap';
 
@@ -80,6 +94,8 @@ export type PlannedPiece = {
   y: number;
   m: Linear;
   s?: number;
+  /** It runs from the right: its marks are mirrored, and it ends at x. */
+  rtl?: true;
 };
 
 /** A style of letters: the values that set its font, its size and color. */
@@ -101,7 +117,16 @@ export type PlannedRule = {
 /** Some letters of one style on a row, `at` so far along it. */
 export type RowPart = Pick<
   RichPiece,
-  'text' | 'at' | 'width' | 'tracking' | 'squeeze' | 'hyphen' | 'tab'
+  | 'text'
+  | 'at'
+  | 'width'
+  | 'tracking'
+  | 'squeeze'
+  | 'hyphen'
+  | 'tab'
+  | 'level'
+  | 'joined'
+  | 'starts'
 > & { s?: number };
 
 /**
@@ -350,6 +375,68 @@ function pathLinear(
   }
 }
 
+/** A letter on a path: its middle along the text, its width and its run. */
+type PathLetter = {
+  /** As it is in the text, and as it is drawn. */
+  char: string;
+  shown: string;
+  mid: number;
+  width: number;
+  run: PathRun;
+  rtl?: true;
+};
+
+/**
+ * The letters of a text that joins, clusters or runs from the right, each
+ * where it stands along the path's line: its clusters whole, joined ones
+ * in the shapes they have together. In the order they are read.
+ */
+function pathClusters(
+  runs: readonly PathRun[],
+  direction: Direction,
+): { letters: PathLetter[]; total: number; base: number } {
+  const whole = runs.map(({ text }) => text).join('');
+  const { base, levels } = levelsOf(whole, direction);
+  const clusters = runs.flatMap((run) =>
+    clustersOf(run.text).map((char) => ({ char, run })),
+  );
+  let at = 0;
+  const found = clusters.map(({ char, run }, i) => {
+    const level = levels[at] ?? base;
+    at += Array.from(char).length;
+    const back = !!i && joinBetween(clusters[i - 1].char, char);
+    const on =
+      i + 1 < clusters.length && joinBetween(char, clusters[i + 1].char);
+    const shown = `${back ? JOINER : ''}${char}${on ? JOINER : ''}`;
+    return {
+      char,
+      shown,
+      run,
+      level,
+      advance: run.measures.measureText(shown).width,
+    };
+  });
+  const mids: number[] = [];
+  let total = 0;
+  for (const index of visualOrder(found.map(({ level }) => level))) {
+    const { advance, run } = found[index];
+    mids[index] = total + (advance - run.spacing) / 2;
+    total += advance;
+  }
+  return {
+    letters: found.map(({ char, shown, run, level, advance }, i) => ({
+      char,
+      shown,
+      run,
+      mid: mids[i],
+      width: advance - run.spacing,
+      ...(level % 2 ? { rtl: true as const } : {}),
+    })),
+    total,
+    base,
+  };
+}
+
 /** Letters of one style along a path, with their measures and how far up they stand. */
 type PathRun = {
   text: string;
@@ -433,11 +520,18 @@ function planOnPath(
       },
     ];
   }
-  // Each letter's middle along the text, its width and its run.
-  const letters: { char: string; mid: number; width: number; run: PathRun }[] =
-    [];
+  let letters: PathLetter[] = [];
   let offset = 0;
-  for (const run of runs) {
+  let fromTheRight = false;
+  const whole = runs.map(({ text }) => text).join('');
+  const complex = isComplex(whole) || readsFromRight(whole);
+  if (complex) {
+    const set = pathClusters(runs, (props.direction as Direction) || 'auto');
+    letters = set.letters;
+    offset = set.total;
+    fromTheRight = set.base === 1;
+  }
+  for (const run of complex ? [] : runs) {
     let prefix = '';
     for (const char of Array.from(run.text)) {
       prefix += char;
@@ -445,7 +539,7 @@ function planOnPath(
       const width = advance - run.spacing;
       const mid =
         offset + run.measures.measureText(prefix).width - advance + width / 2;
-      letters.push({ char, mid, width, run });
+      letters.push({ char, shown: char, mid, width, run });
     }
     offset += run.measures.measureText(run.text).width;
   }
@@ -457,7 +551,11 @@ function planOnPath(
   const room = walk.closed ? length : length - from;
   const end = from + room;
   const align: TextPlan['align'] =
-    props.align === 'right' || props.align === 'center' ? props.align : 'left';
+    props.align === 'right' || props.align === 'center'
+      ? props.align
+      : fromTheRight && props.align !== 'left'
+        ? 'right'
+        : 'left';
   // Too long to fit sets it from the start; what runs past the end is left out.
   const start =
     total > room || align === 'left'
@@ -487,10 +585,18 @@ function planOnPath(
   const pieces: PlannedPiece[] = [];
   const rows: PlannedRow[] = [];
   let hidden = 0;
-  for (const { char, width, run, mid: along } of letters) {
+  for (const { char, shown, width, run, mid: along, rtl } of letters) {
     const mid = start + along;
     const blank = /\s/.test(char);
-    const parts = [{ text: char, at: 0, width: width + run.spacing, s: run.s }];
+    const parts = [
+      {
+        text: char,
+        at: 0,
+        width: width + run.spacing,
+        s: run.s,
+        ...(rtl ? { level: 1 } : {}),
+      },
+    ];
     // A letter whose middle is off the path is not drawn, nor one that would
     // run into the first of a loop.
     const past = walk.closed ? mid + width / 2 : mid;
@@ -525,11 +631,12 @@ function planOnPath(
     const nudge = run.nudge ?? 0;
     // From the letter's middle on the path back to where its baseline starts, raised by the shift.
     const letter: PlannedPiece = {
-      text: char,
+      text: shown,
       x: point.x - m[0] * (width / 2 - nudge) - m[2] * shift,
       y: point.y - m[1] * (width / 2 - nudge) - m[3] * shift,
       m: run.linear === UPRIGHT ? m : compose(m, run.linear),
       ...(run.s !== undefined ? { s: run.s } : {}),
+      ...(rtl ? { rtl } : {}),
     };
     pieces.push(
       run.turn
@@ -768,22 +875,29 @@ function richPieces(
       const blank = !piece.text.trim();
       if (!vertical) {
         const set = rect.x + line.start + piece.at;
+        const back = fromRight(piece);
+        const way = back ? { rtl: true as const } : {};
+        const wide = (text: string) => along(s).measureText(text).width;
         // Touch Type moves the letters, not their underline or leader.
-        const x = set + px * style.nudge - (piece.pull ?? 0);
+        const x =
+          set +
+          px * style.nudge -
+          (piece.pull ?? 0) +
+          (back ? (piece.after ?? 0) : 0);
         const y = rect.y + line.across - rise;
         if (!blank && style.turn) {
           // Turned letters, each about its own middle.
           const own = (measure.styled?.(style.props) ?? measure)(size);
           const spacing = (size * Number(style.props.letterSpacing ?? 0)) / 100;
-          let prefix = '';
-          for (const char of Array.from(piece.text)) {
-            const at = along(s).measureText(prefix).width;
-            prefix += char;
-            if (!char.trim()) continue;
-            const width = own.measureText(char).width - spacing;
+          const units = unitsOf(piece, wide);
+          const whole = units[units.length - 1]?.to ?? 0;
+          for (const { text, from, to } of units) {
+            if (!text.trim()) continue;
+            const at = back ? whole - to : from;
+            const width = own.measureText(text).width - spacing;
             pieces.push(
               turnedAbout(
-                { text: char, x: x + at, y, m: style.linear, s },
+                { text, x: x + at, y, m: style.linear, s, ...way },
                 style.turn,
                 { x: width / 2, y: -size * LETTER_MIDDLE },
               ),
@@ -794,16 +908,26 @@ function richPieces(
           // letter where its spacing puts it, as wide as it is scaled.
           const k = piece.squeeze ?? 1;
           const m = compose([k, 0, 0, 1], style.linear);
-          let prefix = '';
-          Array.from(piece.text).forEach((char, index) => {
+          // Joined letters stay one: nothing is added between them.
+          const units = isCursive(piece.text)
+            ? [{ text: shownText(piece), from: 0, to: wide(shownText(piece)) }]
+            : unitsOf(piece, wide);
+          const whole = units[units.length - 1]?.to ?? 0;
+          units.forEach(({ text, from, to }, index) => {
+            const nth = back ? units.length - 1 - index : index;
             const at =
-              along(s).measureText(prefix).width * k +
-              index * (piece.tracking ?? 0);
-            prefix += char;
-            if (char.trim()) pieces.push({ text: char, x: x + at, y, m, s });
+              (back ? whole - to : from) * k + nth * (piece.tracking ?? 0);
+            if (text.trim()) pieces.push({ text, x: x + at, y, m, s, ...way });
           });
         } else if (!blank) {
-          pieces.push({ text: piece.text, x, y, m: style.linear, s });
+          pieces.push({
+            text: shownText(piece),
+            x,
+            y,
+            m: style.linear,
+            s,
+            ...way,
+          });
         }
         if (piece.leader) {
           // A tab's leader: as many as fill its room, ending at the letters after it.
@@ -843,7 +967,7 @@ function richPieces(
       let y = top + px * style.nudge - (piece.pull ?? 0);
       if (!blank) {
         for (const part of columnParts(
-          piece.text,
+          shownText(piece),
           style.props.upright === true,
           acrossOf(style.props as Style),
         )) {

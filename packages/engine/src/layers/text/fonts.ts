@@ -367,6 +367,8 @@ export async function ensureFont(
   const family = googleFamily(font);
   const fonts = fontSet();
   if (!fonts || typeof FontFace === 'undefined') return;
+  const emoji = family === EMOJI_FAMILY ? '' : emojiIn(text);
+  if (emoji) await ensureFont(`${GOOGLE_FONT}${EMOJI_FAMILY}`, 400, emoji);
   const held = heldFont(font);
   if (held) {
     const key = String(font);
@@ -413,6 +415,17 @@ export async function ensureFont(
   }
 }
 
+/** Emoji are drawn in one font everywhere, whatever a device's own look like. */
+const EMOJI_FAMILY = 'Noto Color Emoji';
+/** What ends every font stack. */
+export const EMOJI_STACK = `"${EMOJI_FAMILY}"`;
+const EMOJI =
+  /\p{Emoji_Presentation}|\p{Emoji}\ufe0f|\p{Emoji_Modifier_Base}\p{Emoji_Modifier}/gu;
+
+/** The emoji of a text, with what joins and colors them. */
+const emojiIn = (text: string) =>
+  text.match(EMOJI) ? text.replace(/[\p{L}\p{N}\s\p{P}]/gu, '') : '';
+
 /** The CSS font stack for a Google family: it, then the device's sans. */
 export const googleStack = (family: string) =>
-  `"${family}", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  `"${family}", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif, ${EMOJI_STACK}`;

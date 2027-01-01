@@ -52,6 +52,7 @@ export function eachText(
     context.save();
     const [a, b, c, d] = piece.m;
     context.transform(a, b, c, d, piece.x, piece.y);
+    if (piece.rtl) context.direction = 'rtl';
     paint(piece.text, 0, 0);
     context.restore();
   }

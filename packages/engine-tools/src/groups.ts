@@ -231,6 +231,8 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
           'breaks',
           'wideMarks',
           'latinGap',
+          'direction',
+          'kashida',
           ...starting('text', ['hyphen', 'wordSpacing']),
           ...starting('text', ['letterSpacing'], ['letterSpacing']),
           ...starting('text', ['glyphScaling']),

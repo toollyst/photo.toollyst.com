@@ -160,6 +160,9 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
       mediabunny:
         specifier: 1.66.8
         version: 1.66.8
@@ -543,6 +546,10 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
 
   packages/engine:
+    dependencies:
+      bidi-js:
+        specifier: 1.1.0
+        version: 1.1.0
     devDependencies:
       '@photo/config':
         specifier: workspace:*
@@ -550,6 +557,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
       mediabunny:
         specifier: 1.66.8
         version: 1.66.8
@@ -2426,6 +2436,9 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
+  bidi-js@1.1.0:
+    resolution: {integrity: sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg==}
+
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
 
@@ -3182,6 +3195,9 @@ packages:
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
+
+  harfbuzzjs@1.6.4:
+    resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -6278,6 +6294,10 @@ snapshots:
 
   baseline-browser-mapping@2.10.16: {}
 
+  bidi-js@1.1.0:
+    dependencies:
+      require-from-string: 2.0.2
+
   bluebird@3.7.2: {}
 
   body-parser@2.3.0(supports-color@7.2.0):
@@ -7160,6 +7180,8 @@ snapshots:
       responselike: 2.0.1
 
   graceful-fs@4.2.11: {}
+
+  harfbuzzjs@1.6.4: {}
 
   has-flag@4.0.0: {}
 

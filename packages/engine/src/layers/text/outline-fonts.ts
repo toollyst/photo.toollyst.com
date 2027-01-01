@@ -1,5 +1,6 @@
 import { importCode } from '../../core/import-code';
 import type { FontAxes } from '../../core/text/font-variations';
+import { isComplex } from '../../core/text/scripts';
 import type { Size } from '../../core/types';
 import { appearanceHasEffects } from '../appearance';
 import { deviceFace, isDeviceFont } from './device-faces';
@@ -16,6 +17,7 @@ import {
   readableFont,
   weightFor,
 } from './fonts';
+import { readFrom, readyToShape } from './harfbuzz';
 import { ensureHyphenation } from './hyphenation';
 import {
   canvasMeasurer,
@@ -173,7 +175,7 @@ function fileOf(lib: OpenType, url: string): Promise<OutlineFont | null> {
   if (!file) {
     file = fetch(url)
       .then((response) => (response.ok ? response.arrayBuffer() : null))
-      .then((buffer) => (buffer ? lib.parse(buffer) : null))
+      .then((buffer) => (buffer ? readFrom(lib.parse(buffer), buffer) : null))
       .catch(() => null);
     files.set(url, file);
     file.then((font) => {
@@ -237,7 +239,7 @@ function heldFileOf(lib: OpenType, font: HeldFont) {
   let file = files.get(key);
   if (!file) {
     file = heldFontBytes(font)
-      .then((buffer) => (buffer ? lib.parse(buffer) : null))
+      .then((buffer) => (buffer ? readFrom(lib.parse(buffer), buffer) : null))
       .catch(() => null);
     files.set(key, file);
     file.then((font) => {
@@ -307,6 +309,23 @@ export async function outlineFaces(
   }
 }
 
+/** The files of a Google family at a weight, each with the letters it has; null for any other font, and when they can't be told. */
+export async function rulesOfFont(
+  font: unknown,
+  weight: unknown,
+): Promise<FaceRule[] | null> {
+  const family = googleFamily(font);
+  if (!family) return null;
+  await knowFont(font);
+  try {
+    return await sheetOf(
+      fontsourceCss(family, weightFor(family, Number(weight) || 400)),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Each font a text uses, its files loaded for its letters; null when any did not load. */
 async function facesOfText(
   props: Record<string, unknown>,
@@ -331,6 +350,14 @@ async function facesOfText(
     ensureHyphenation(props),
   ]);
   if (loaded.some((faces) => !faces)) return null;
+  // Writing that joins or clusters is shaped as the browser shapes it, and
+  // so is all that runs from the right beside it.
+  const whole = String(props.text ?? '');
+  const shaped =
+    isComplex(whole) || props.direction === 'rtl'
+      ? loaded.flatMap((faces) => (faces ?? []).map((face) => face.font))
+      : [];
+  if (shaped.length && !(await readyToShape(shaped))) return null;
   const key = fontKey;
   const byFont = new Map(
     fonts.map((font, i) => [key(font.props), loaded[i] as OutlineFace[]]),

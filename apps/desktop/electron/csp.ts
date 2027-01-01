@@ -25,6 +25,7 @@ export const SCRIPT_PACKAGES = [
   '@mediapipe/tasks-vision@1.1.0',
   'onnxruntime-web@1.30.0',
   'opentype.js@2.0.0',
+  'harfbuzzjs@1.6.4',
   'hunspell-wasm@0.3.0',
   'maplibre-gl@6.23.1',
   'mediabunny@1.66.8',

@@ -1,6 +1,8 @@
 import { fontMixText, parseFontMix } from './font-mix';
 import { parseVariations, variationsText } from './font-variations';
 import { LINE_BREAKS, type LineBreaks } from './line-breaks';
+import { DEEPEST_LIST, LISTS, type ListStyle } from './lists';
+import { DIRECTIONS, type Direction } from './scripts';
 import { keptTabStops } from './tab-stops';
 import { WIDE_MARKS, type WideMarks } from './wide-marks';
 
@@ -105,6 +107,10 @@ export type ParagraphStyle = {
   wideMarks?: WideMarks;
   /** Room between Korean, Japanese or Chinese and Latin letters or digits side by side, % of the text size. */
   latinGap?: number;
+  /** Which way it runs: by its first letters, or as told. */
+  direction?: Direction;
+  /** Justified, its Arabic is drawn longer where letters join (kashida) before its spaces are. */
+  kashida?: boolean;
   /** Photoshop's Hyphenate, and its Hyphenation settings. */
   hyphenate?: boolean;
   hyphenMinWord?: number;
@@ -131,7 +137,7 @@ export type ParagraphStyle = {
   glyphScalingMin?: number;
   glyphScalingDesired?: number;
   glyphScalingMax?: number;
-};
+} & ListStyle;
 
 /** What a paragraph's spacing and hyphenation are when nothing sets them: Photoshop's. */
 export const PARAGRAPH_DEFAULTS = {
@@ -144,6 +150,7 @@ export const PARAGRAPH_DEFAULTS = {
   hyphenCapitalized: true,
   hangPunctuation: false,
   latinGap: 0,
+  kashida: true,
   wordSpacingMin: 80,
   wordSpacingDesired: 100,
   wordSpacingMax: 133,
@@ -287,6 +294,21 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   breaks: oneOf(LINE_BREAKS),
   wideMarks: oneOf(WIDE_MARKS),
   latinGap: number(...LATIN_GAP),
+  direction: oneOf(DIRECTIONS),
+  kashida: boolean,
+  list: oneOf(LISTS),
+  listMark: (value) =>
+    typeof value === 'string' && value.trim() && value.length <= 20
+      ? value
+      : undefined,
+  listLevel: (value) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.round(Math.min(DEEPEST_LIST, Math.max(0, value)))
+      : undefined,
+  listFrom: (value) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.max(0, Math.round(value))
+      : undefined,
   wordSpacingMin: number(0, 1000),
   wordSpacingDesired: number(0, 1000),
   wordSpacingMax: number(0, 1000),
@@ -300,6 +322,9 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   paragraphStyle: id,
   swatch: id,
 };
+
+/** The paragraph settings that make a list. */
+export const LIST_KEYS = ['list', 'listMark', 'listLevel', 'listFrom'] as const;
 
 export const RUN_KEYS = Object.keys(KEYS) as (keyof RunStyle)[];
 /** The keys that link a run to the library, drawing nothing themselves. */
@@ -319,6 +344,8 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'composer',
   'breaks',
   'wideMarks',
+  'direction',
+  ...LIST_KEYS,
   ...(Object.keys(PARAGRAPH_DEFAULTS) as (keyof typeof PARAGRAPH_DEFAULTS)[]),
 ];
 
