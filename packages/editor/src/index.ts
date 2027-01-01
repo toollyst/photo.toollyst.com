@@ -350,6 +350,7 @@ export {
   type StagePicture,
   type StageRulers,
   type StageView,
+  stageOf,
   turnStage,
   uprightStage,
   useDocumentShown,
@@ -714,7 +715,7 @@ export {
   useHold,
 } from './shared/lib/hooks/use-hold';
 export { useLinger } from './shared/lib/hooks/use-linger';
-export { useIsPhone } from './shared/lib/hooks/use-phone';
+export { isPhone, useIsPhone } from './shared/lib/hooks/use-phone';
 export {
   screenRatio,
   useScreenRatio,

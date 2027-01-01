@@ -266,7 +266,7 @@ const INFLATE_CELLS = 24;
 type XY = { x: number; y: number };
 
 /** A polygon clipped to an upright rectangle (Sutherland–Hodgman). */
-function clipToRect(
+export function clipToRect(
   points: XY[],
   x0: number,
   y0: number,

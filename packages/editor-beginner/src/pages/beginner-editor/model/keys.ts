@@ -8,11 +8,13 @@ import {
 } from '@photo/editor';
 
 import { REFINE_KEYS } from '../../../features/area-tools';
+import { BESIDE_KEY } from '../../../features/beside';
 import { COMPARE_KEYS } from '../../../features/compare';
 import { CROP_KEYS } from '../../../features/crop-tool';
 import { MOTION_KEY, SPLIT_KEY } from '../../../features/motion';
 import { PRINT_KEY } from '../../../features/print-preview';
 import { RETOUCH_KEYS } from '../../../features/retouch-tools';
+import { SCREEN_KEYS } from '../../../features/screens';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { NEXT_TOOL_KEY } from '../../../shared/lib/tool-order';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
@@ -48,6 +50,8 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.upright,
       VIEW_KEYS.hand,
       ...Object.values(COMPARE_KEYS),
+      BESIDE_KEY,
+      ...Object.values(SCREEN_KEYS),
       PRINT_KEY,
       MOTION_KEY,
       SPLIT_KEY,

@@ -24,6 +24,7 @@ import {
 import {
   app,
   BrowserWindow,
+  type BrowserWindowConstructorOptions,
   ClipboardItem,
   clipboard,
   dialog,
@@ -31,6 +32,7 @@ import {
   type MenuItemConstructorOptions,
   net,
   protocol,
+  screen,
   session,
   shell,
 } from 'electron';
@@ -328,6 +330,29 @@ let main: BrowserWindow | null = null;
 /** Asks the window before it closes or the app quits (RT-170). */
 let closing: ReturnType<typeof startClosing> | null = null;
 
+/** The window the editor puts the photo in once more, by its name (`features/screens`). */
+const SECOND_SCREEN = 'toollyst-second-screen';
+
+/** On another screen than the editor's where there is one, all of it; else a window over this one. */
+function secondScreen(): BrowserWindowConstructorOptions {
+  const here = main && screen.getDisplayMatching(main.getBounds());
+  const other = screen.getAllDisplays().find(({ id }) => id !== here?.id);
+  return {
+    ...(other?.workArea ?? { width: 1100, height: 760 }),
+    title: 'Toollyst Photo',
+    backgroundColor: '#0a0a0a',
+    show: !HIDDEN,
+    webPreferences: {
+      // Drawn by the editor's own window; it has no way to the app itself.
+      preload: undefined,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      backgroundThrottling: !HIDDEN,
+    },
+  };
+}
+
 function createWindow() {
   main = new BrowserWindow({
     width: 1440,
@@ -369,9 +394,21 @@ function createWindow() {
   });
   const { webContents } = main;
   // The window stays on the app; links to anywhere else open in the browser.
-  webContents.setWindowOpenHandler(({ url }) => {
+  webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (url === 'about:blank' && frameName === SECOND_SCREEN) {
+      return { action: 'allow', overrideBrowserWindowOptions: secondScreen() };
+    }
     openOutside(url);
     return { action: 'deny' };
+  });
+  webContents.on('did-create-window', (window) => {
+    // The photo and nothing else: it goes nowhere, and goes with the editor.
+    window.setMenuBarVisibility(false);
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-navigate', (event) => event.preventDefault());
+    main?.once('closed', () => {
+      if (!window.isDestroyed()) window.destroy();
+    });
   });
   webContents.on('will-navigate', (event, url) => {
     if (isOwn(url)) return;

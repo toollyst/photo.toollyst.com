@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PathData } from '../../src/core/path/vector-path';
 import {
+  clipToRect,
   litColor,
   outlineLoops,
   type ThreeDSettings,
@@ -392,5 +393,20 @@ describe('3D front, for mapped artwork', () => {
     // Seen from the side, x is how high: the middle highest, the edge low.
     expect(front.map(0, 0).x).toBeCloseTo(20);
     expect(front.map(-50, 0).x).toBeCloseTo(-20);
+  });
+});
+
+describe('a polygon cut by an upright rectangle', () => {
+  it('keeps the directions of its edges, unlike corners brought in', () => {
+    const diamond = [
+      { x: 0, y: -10 },
+      { x: 10, y: 0 },
+      { x: 0, y: 10 },
+      { x: -10, y: 0 },
+    ];
+    const cut = clipToRect(diamond, -8, -8, 8, 8);
+    expect(cut).toHaveLength(8);
+    for (const { x, y } of cut) expect(Math.abs(x) + Math.abs(y)).toBe(10);
+    expect(clipToRect(diamond, 20, 20, 30, 30)).toEqual([]);
   });
 });

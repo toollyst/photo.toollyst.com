@@ -59,8 +59,8 @@
 | Spelling, Character Palette | 있음 | 시스템의 것 |
 | Loupe Info, View Options, Badges | 있음 | 격자와 크게 보기의 표시 |
 | Video › 재생, 자르기, 대표 그림, 프레임 저장 | 있음 | 연 영상이 타임라인의 클립(자르기, 나누기), 내보내기가 그 프레임 |
-| Lights Out | N-22 | |
-| Secondary Display | N-22 | |
+| Lights Out | 있음 | 사진 둘레를 어둡게(⌥L): 흐리게, 검게, 처음으로 |
+| Secondary Display | 있음 | 둘째 창에 사진 띄우기 |
 | Sort | 있음 | 차례(편집, 추가, 찍은 날, 이름, 별, 크기) |
 | Sort › Custom Order | N-26 | 모음 안에서 끌어 놓은 차례 |
 
@@ -106,7 +106,7 @@
 | Snapshots, History | 있음 | 스냅숏, 기록 |
 | Before/After › 네 가지 | 있음 | Y, `\` |
 | Copy Before to After, Swap Before and After | N-26 | 견주는 "전"을 지금으로 |
-| Reference View | N-22 | |
+| Reference View | 있음 | 옆에 두고 보기(⇧N) |
 | Soft Proofing, Create Proof Copy, Gamut Warnings | 있음 | 인쇄 미리보기 |
 | Show Clipping, Vectorscope, Histogram | 있음 | J, 히스토그램 |
 | HDR Edit, HDR Output | E-09 | |
@@ -134,6 +134,6 @@
 
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
-| Screen Mode, Panels, Solo Mode | 있음 | 기둥 접기(⌘.). 전체 화면은 N-22 |
+| Screen Mode, Panels, Solo Mode | 있음 | 기둥 접기(⌘.), 사진만 화면 가득(⇧⌘↵) |
 | Module Shortcuts, Help | 있음 | 명령 찾기, 설정 › Keys |
 | Content Credentials | G-11 | |

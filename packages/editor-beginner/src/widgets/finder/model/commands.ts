@@ -22,6 +22,7 @@ import {
   type FeatureId,
   goHome,
   heldTool,
+  isPhone,
   isRawPhoto,
   type KeyRow,
   keyRows,
@@ -77,10 +78,12 @@ import {
   type Findable,
 } from '../../../features/add-items';
 import { askNamed } from '../../../features/area-tools';
+import { BESIDE_KEY } from '../../../features/beside';
 import { COMBINE_WAYS } from '../../../features/combine-part';
 import { photoValues } from '../../../features/develop';
 import { LOOK_KEYS } from '../../../features/look-part';
 import { lineUp, PLACE_KEY, SIDES, SPACES } from '../../../features/place-part';
+import { SCREEN_KEYS } from '../../../features/screens';
 import { CASES } from '../../../features/text-part';
 import { featureFormOf } from '../../../shared/lib/feature-forms';
 import { pressFeatureNamed } from '../../../shared/lib/feature-press';
@@ -631,6 +634,9 @@ const STEPS: Readonly<
   'photo.redo': { way: 'redo', why: msg('There is nothing to redo.') },
 };
 
+/** What shows a second picture: a phone has no room for it. */
+const NEEDS_ROOM = new Set<string>([BESIDE_KEY.id, SCREEN_KEYS.second.id]);
+
 /** What a key does that nothing above does. */
 function keyCommands(
   has: ReadonlySet<string>,
@@ -669,7 +675,9 @@ function keyCommands(
               ? FIRST.photos
               : STEPS[id] && !canStep(photoId, STEPS[id].way)
                 ? STEPS[id].why
-                : undefined,
+                : NEEDS_ROOM.has(id) && isPhone()
+                  ? msg('There is room for it in a wider window.')
+                  : undefined,
         run: () => pressCommand(id),
       };
     });

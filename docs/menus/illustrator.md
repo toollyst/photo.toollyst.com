@@ -133,7 +133,8 @@
 | Outline | N-22 | |
 | Overprint Preview, Separations Preview | N-21 | |
 | Pixel Preview | N-22 | |
-| Trim View, Presentation Mode, Screen Mode | N-22 | |
+| Presentation Mode, Screen Mode | 있음 | 사진만 화면 가득(⇧⌘↵) |
+| Trim View | N-22 | |
 | Proof Setup, Proof Colors | 있음 | 인쇄 미리보기 |
 | Zoom, Fit Artboard, Fit All, Actual Size | 있음 | 확대와 맞춤 |
 | Rotate View | 있음 | 화면 돌려 보기(⇧H), 두 손가락 |
@@ -148,7 +149,7 @@
 
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
-| New Window, Arrange | N-22 | |
+| New Window, Arrange | 있음 | 옆에 두고 보기(⇧N) |
 | Workspace, Toolbars, Touch Workspace, Touch Bar, Surface Dial | 뺌 | 화면이 고른 것과 손가락에 맞춰 바뀜 |
 | Actions | 있음 | 액션. 멈춤과 빠르기는 뺌: 끄고 켜는 줄로 됨 |
 | Appearance, Brushes, Color, Color Guide, Gradient, Graphic Styles, Swatches, Symbols | 있음 | 모양새, 견본, 스타일, 이어진 사본 |

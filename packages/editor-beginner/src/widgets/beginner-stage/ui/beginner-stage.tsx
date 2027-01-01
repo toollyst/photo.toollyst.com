@@ -245,7 +245,7 @@ export function BeginnerStage({
            */}
           <p
             data-under-bar={printing || undefined}
-            className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-turned:hidden in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
+            className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-full:hidden in-data-turned:hidden in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {photo.name}

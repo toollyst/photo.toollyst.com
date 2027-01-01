@@ -14,14 +14,14 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
+/** Whether it is now, for what happens once; with no window, it isn't. */
+export const isPhone = () =>
+  typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
+
 /**
  * Whether the window is phone-sized. False in static HTML: the studio's
  * screens draw only once a photo opens, in the browser.
  */
 export function useIsPhone(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(PHONE).matches,
-    () => false,
-  );
+  return useSyncExternalStore(subscribe, isPhone, () => false);
 }

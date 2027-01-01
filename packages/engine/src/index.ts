@@ -733,7 +733,10 @@ export {
   type TextRun,
 } from './core/text/text-runs';
 export { blankOf, WIDE_MARKS } from './core/text/wide-marks';
-export { pivotOf } from './core/three-d';
+export {
+  clipToRect,
+  pivotOf,
+} from './core/three-d';
 export {
   frameCount,
   type KeyEase,

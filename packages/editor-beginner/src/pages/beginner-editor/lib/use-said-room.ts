@@ -7,6 +7,8 @@ import { toolChanged } from '../../../shared/model/column';
 export type Room = {
   /** The column on the right. */
   right: number;
+  /** Another photo beside the one worked on, on its left. */
+  left?: number;
   /** The column under the stage. */
   below: number;
   /** What covers the stage's own bottom: the photos' strip, a phone's rows or its sheet. */
@@ -30,10 +32,10 @@ const LEAST = 252;
  * (`--editor-said-press`).
  */
 export function useSaidRoom(
-  { right, below, floor }: Room,
+  { right, left = 0, below, floor }: Room,
   { width, phone }: { width: number; phone: boolean },
 ) {
-  const beside = (width - right) / 2 - DOCK.half - 2 * APART;
+  const beside = (width - right - left) / 2 - DOCK.half - 2 * APART;
   const isBeside = !phone && beside >= LEAST;
   const said = below + floor + (phone ? 8 : isBeside ? 16 : DOCK.top);
   const wide = Math.min(384, isBeside ? beside : 384);

@@ -5,9 +5,18 @@ import { isTypingTarget } from '../../lib/keyboard';
 /**
  * What Escape leaves, the nearest first, one a press: what lies over the
  * editor (the AI's scene), a drag, a form open in place of the values, what
- * waits to be finished, the tool in hand, what is selected.
+ * waits to be finished, the tool in hand, how the whole window looks (the
+ * photo alone on it), what is selected.
  */
-const ORDER = ['scene', 'drag', 'form', 'work', 'tool', 'selection'] as const;
+const ORDER = [
+  'scene',
+  'drag',
+  'form',
+  'work',
+  'tool',
+  'view',
+  'selection',
+] as const;
 export type EscapeOf = (typeof ORDER)[number];
 
 /** Leaves it; false when there was nothing to leave. */

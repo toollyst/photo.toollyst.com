@@ -28,6 +28,10 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   'turn-view': msg('rotate view'),
   'view.mirror': msg('flip canvas'),
   'view.upright': msg('reset view'),
+  'view.full': msg('screen mode, full screen, presentation mode'),
+  'view.lights': msg('lights out, lights dim'),
+  'view.second': msg('secondary display'),
+  'view.two': msg('reference view, new window, arrange documents, tile'),
 
   // Values of the photo.
   'value:light': msg('shadows/highlights, brightness/contrast'),

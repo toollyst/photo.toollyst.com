@@ -39,6 +39,7 @@ const ON_THE_PAGE: Record<string, string> = {
   'show-whole.ts': 'the column, which never turns',
   'ruler.tsx': 'a ruler of a value, in the column',
   'handle-track.tsx': 'a track of a value',
+  'beside-stage.tsx': 'the line between two stages',
 };
 
 test('on the stage a place is read as with the view upright', () => {

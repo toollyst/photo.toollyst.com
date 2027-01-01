@@ -123,6 +123,10 @@ type ImageStageProps = {
   zoom?: string;
   /** A press drags the picture (`pan`), zooms it (`zoom`) or turns the view round its middle (`turn`). */
   hand?: StageHand | null;
+  /** How many of the screen's pixels are one CSS pixel where it stands, in another window than the editor's. */
+  ratio?: number;
+  /** Another stage is worked on, this one only looked at beside it: how it is turned is nothing to a hand. */
+  aside?: boolean;
   /** Called once the picture shows (a steady function). */
   onDrawn?: () => void;
   /** Called as one of the worker's pictures is on the screen, before it is painted, with its version (a steady function). */
@@ -358,6 +362,8 @@ export function ImageStage({
   busy = false,
   zoom,
   hand,
+  aside = false,
+  ratio: ratioThere,
   onDrawn,
   onFrame,
   glides = false,
@@ -388,7 +394,8 @@ export function ImageStage({
   const turned = isTurned(turn);
 
   /** How many of the screen's pixels are one CSS pixel. */
-  const ratio = useScreenRatio();
+  const ratioHere = useScreenRatio();
+  const ratio = ratioThere ?? ratioHere;
   /**
    * Where the picture is drawn in a room of the stage. At 100 % and whole
    * times it, not as it happens to fit, its pixels are the screen's: it
@@ -464,7 +471,9 @@ export function ImageStage({
       });
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // Of the window it is in: another's would hear only when its own page is drawn.
+    const { ResizeObserver: Sizes } = stage.ownerDocument.defaultView ?? window;
+    const observer = new Sizes(measure);
     observer.observe(stage);
     return () => observer.disconnect();
   }, []);
@@ -780,7 +789,9 @@ export function ImageStage({
                 : undefined),
             }}
           >
-            {zoom && pivot ? <TurnNote view={turn} {...pivot} /> : null}
+            {zoom && !aside && pivot ? (
+              <TurnNote view={turn} {...pivot} />
+            ) : null}
             {ground?.picture}
             <div
               key="picture"

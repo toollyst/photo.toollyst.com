@@ -226,7 +226,7 @@
 | Flip Horizontal(보기) | 있음 | 화면 뒤집어 보기 |
 | Pattern Preview | N-22 | 이어 붙인 모습으로 보며 그리기 |
 | Quick Compare | 있음 | 전후 비교(Y, `\`) |
-| Screen Mode | N-22 | |
+| Screen Mode | 있음 | 사진만 화면 가득(⇧⌘↵) |
 | Extras, Show › 열여섯 가지 | 있음 | 안내선, 격자, 분할, 경계의 보기 |
 | Rulers, Snap, Snap To | 있음 | 자, 붙기 |
 | Guides › New, New Layout, From Shape, Lock, Clear, Edit | 있음 | 안내선 |
@@ -236,7 +236,7 @@
 
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
-| Arrange › Tile, Float, Match Zoom, New Window | N-22 | 사진 둘을 나란히, 한 사진을 두 배율로 |
+| Arrange › Tile, Match Zoom, New Window | 있음 | 옆에 두고 보기(⇧N): 다른 사진, 또는 같은 사진을 다른 배율로. 창을 따로 띄우는 Float는 둘째 화면이 대신함 |
 | Workspace › New, Reset, Lock | 뺌 | 화면이 고른 것에 맞춰 바뀌므로 저장할 배치가 없음 |
 | Actions, Adjustments, Brushes, Channels, Color, Swatches, Gradients, Patterns, Shapes, Styles | 있음 | 저마다 그 일을 하는 자리에 |
 | Clone Source | 있음 | 복제의 원본 넷과 크기, 돌리기 |

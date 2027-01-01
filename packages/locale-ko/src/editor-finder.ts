@@ -80,6 +80,7 @@ export const editorFinder: Messages = {
   // Copying and pasting.
   'Cut to paste': '오려두기',
   'Copy a layer first.': '레이어를 먼저 복사하세요.',
+  'There is room for it in a wider window.': '더 넓은 창에서 쓸 수 있습니다.',
   'There is nothing to undo.': '되돌릴 것이 없습니다.',
   'There is nothing to redo.': '다시 할 것이 없습니다.',
   'Copied the layer': '레이어를 복사했습니다',
@@ -218,6 +219,12 @@ export const editorFinder: Messages = {
   'rotate view': '회전 보기',
   'flip canvas': '캔버스 뒤집기',
   'reset view': '보기 재설정',
+  'screen mode, full screen, presentation mode':
+    '화면 모드, 전체 화면, 프레젠테이션 모드',
+  'lights out, lights dim': '조명 끄기, 조명 어둡게',
+  'secondary display': '보조 디스플레이',
+  'reference view, new window, arrange documents, tile':
+    '참조 보기, 새 창, 문서 정돈, 바둑판식 배열',
   'adobe color, adobe standard': '어도비 색상, 어도비 표준',
   'shadows/highlights, brightness/contrast': '어두운 영역/밝은 영역, 명도/대비',
   'hue/saturation, vibrance': '색조/채도, 활기',

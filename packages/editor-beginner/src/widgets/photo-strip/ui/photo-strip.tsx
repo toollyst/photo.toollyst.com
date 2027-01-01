@@ -18,9 +18,10 @@ import {
   PopoverTrigger,
 } from '@photo/ui/components/popover';
 import { IconButton } from '@photo/ui-fields';
-import { ChevronDownIcon, Link2Icon, XIcon } from 'lucide-react';
+import { ChevronDownIcon, Columns2Icon, Link2Icon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { putBeside } from '../../../features/beside';
 import { fading, useAside } from '../../../shared/lib/use/use-aside';
 import { useWindowHeight } from '../../../shared/lib/use/use-layout';
 import { foldStrip, LOW, useStrip } from '../../../shared/model/strip';
@@ -29,10 +30,13 @@ import { foldStrip, LOW, useStrip } from '../../../shared/model/strip';
 function Thumb({
   photoId,
   shown,
+  beside,
   onPick,
 }: {
   photoId: string;
   shown: boolean;
+  /** It can be put beside the one that shows. */
+  beside?: boolean;
   onPick?: () => void;
 }) {
   const t = useT();
@@ -85,11 +89,30 @@ function Thumb({
       >
         <XIcon className="size-3" />
       </button>
+      {beside && !shown ? (
+        <button
+          type="button"
+          aria-label={t('{name} beside this photo', { name })}
+          title={t('Put beside this photo')}
+          onClick={() => putBeside(photoId)}
+          className="absolute right-0.5 bottom-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:hidden"
+        >
+          <Columns2Icon className="size-3" />
+        </button>
+      ) : null}
     </li>
   );
 }
 
-function Thumbs({ photoId, onPick }: { photoId: string; onPick?: () => void }) {
+function Thumbs({
+  photoId,
+  beside,
+  onPick,
+}: {
+  photoId: string;
+  beside?: boolean;
+  onPick?: () => void;
+}) {
   const t = useT();
   const tabs = usePhotoStore((s) => s.tabs);
   return (
@@ -98,7 +121,13 @@ function Thumbs({ photoId, onPick }: { photoId: string; onPick?: () => void }) {
       className="m-0 flex h-full min-w-0 flex-1 list-none items-center gap-2 overflow-x-auto px-3 py-0 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
     >
       {tabs.map((id) => (
-        <Thumb key={id} photoId={id} shown={id === photoId} onPick={onPick} />
+        <Thumb
+          key={id}
+          photoId={id}
+          shown={id === photoId}
+          beside={beside}
+          onPick={onPick}
+        />
       ))}
     </ul>
   );
@@ -141,7 +170,7 @@ export function PhotoStrip({
         className,
       )}
     >
-      <Thumbs photoId={photoId} />
+      <Thumbs photoId={photoId} beside={at === 'bottom'} />
       <IconButton
         label={t('Change all open photos together')}
         aria-pressed={together}

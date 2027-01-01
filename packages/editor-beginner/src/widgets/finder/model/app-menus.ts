@@ -65,9 +65,10 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
     lines: [
       keys('view.zoom-in', 'view.zoom-out', 'view.actual', 'view.fit'),
       [{ id: 'tool:turn-view' }, ...keys('view.mirror', 'view.upright')],
-      keys('view.beside', 'view.print'),
+      keys('view.beside', 'view.two', 'view.print'),
       keys('view.rulers', 'view.guides', 'view.grid', 'view.snap'),
       keys('view.focus', 'view.properties'),
+      keys('view.full', 'view.lights', 'view.second'),
     ],
   },
 ];
