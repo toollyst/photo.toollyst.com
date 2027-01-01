@@ -190,6 +190,7 @@ async function doEach(page: Page, made: Made, all: Command[]) {
   let picked = 0;
   page.on('filechooser', () => picked++);
   page.on('download', () => picked++);
+  page.on('popup', () => picked++);
   const history = async () =>
     (await call(page, 'history', { photoId, action: 'list' })) as {
       count: number;
