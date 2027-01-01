@@ -2,9 +2,12 @@
 
 import { showsThrough, type TextPlace } from '@photo/doc';
 import {
+  boxOn,
   isTypingTarget,
   type Photo,
   panStage,
+  seenWay,
+  stageTurn,
   type ToolStageProps,
   usePhotoStore,
   useScreenRatio,
@@ -154,9 +157,7 @@ export function WordsStage({ photoId }: ToolStageProps) {
     const mark = place ? document.querySelector('[data-word-now]') : null;
     const stage = mark?.closest('[data-stage]');
     if (!mark || !stage) return;
-    const [own, room] = [mark, stage].map((each) =>
-      each.getBoundingClientRect(),
-    );
+    const [own, room] = [mark, stage].map((each) => boxOn(each));
     const [x, y] = [own.x + own.width / 2, own.y + own.height / 2];
     if (
       x < room.left + EDGE ||
@@ -164,11 +165,11 @@ export function WordsStage({ photoId }: ToolStageProps) {
       y < room.top + EDGE ||
       y > room.bottom - EDGE
     ) {
-      panStage(
-        photoId,
-        room.x + room.width / 2 - x,
-        room.y + room.height / 2 - y,
+      const way = seenWay(
+        { x: room.x + room.width / 2 - x, y: room.y + room.height / 2 - y },
+        stageTurn(),
       );
+      panStage(photoId, way.x, way.y);
     }
   }, [photoId, place]);
   if (!photo) return null;

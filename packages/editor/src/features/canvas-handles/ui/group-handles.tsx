@@ -3,6 +3,7 @@
 import type { Placement, Rect, Size, SnapScene } from '@photo/engine';
 import { useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
+import { boxOn, flatAt } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 
 import { boundsOf } from '../lib/placed-items';
@@ -145,7 +146,7 @@ export function GroupHandles({
       if (!area || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const rect = area.getBoundingClientRect();
+      const rect = boxOn(area);
       const size = { width: rect.width || 1, height: rect.height || 1 };
       const start: Box = {
         x: bounds.x * size.width,
@@ -158,7 +159,7 @@ export function GroupHandles({
       const move = (e: PointerEvent) => {
         const change = update(
           start,
-          { x: e.clientX - rect.left, y: e.clientY - rect.top },
+          { x: flatAt(e).x - rect.left, y: flatAt(e).y - rect.top },
           e,
         );
         if (turns) setTurning({ box: bounds, angle: change.rotation });
@@ -181,7 +182,7 @@ export function GroupHandles({
     height: box.h / size.height,
   });
   const areaSize = () => {
-    const rect = areaRef.current?.getBoundingClientRect();
+    const rect = areaRef.current && boxOn(areaRef.current);
     return { width: rect?.width || 1, height: rect?.height || 1 };
   };
 

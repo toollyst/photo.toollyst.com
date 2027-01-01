@@ -84,7 +84,7 @@ export function SnapMarks({ marks }: { marks: SnapMarksState | null }) {
                 }
           }
         >
-          <span className="rounded bg-brand px-1 font-mono text-2xs whitespace-nowrap text-brand-foreground tabular-nums">
+          <span className="stage-upright rounded bg-brand px-1 font-mono text-2xs whitespace-nowrap text-brand-foreground tabular-nums">
             {Math.round(gap.to - gap.from)}
           </span>
         </span>

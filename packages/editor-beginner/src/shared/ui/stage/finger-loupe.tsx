@@ -1,6 +1,6 @@
 'use client';
 
-import { useShownPicture } from '@photo/editor';
+import { onScreen, useShownPicture } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { create } from 'zustand';
 import type { Moved } from '../../lib/stage/drag-on-stage';
@@ -17,21 +17,23 @@ type Finger = {
 const useFinger = create<Finger>(() => ({ used: false, now: null }));
 
 /** Shows what is under the finger that draws, with the line it draws. */
-export const showUnder = ({ at, client }: Moved, d: string, frame: Size) =>
+export const showUnder = ({ at, client }: Moved, d: string, frame: Size) => {
+  const seen = onScreen(client);
   useFinger.setState({
     used: true,
     now: {
       at: {
         x: at.x / frame.width,
         y: at.y / frame.height,
-        left: client.x,
-        top: client.y,
+        left: seen.x,
+        top: seen.y,
         finger: true,
       },
       d,
       frame,
     },
   });
+};
 
 /** The finger is gone, or draws no more. */
 export const fingerGone = () => useFinger.setState({ now: null });

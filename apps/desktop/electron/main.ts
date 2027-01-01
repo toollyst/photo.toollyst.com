@@ -6,7 +6,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type { WindowPicture } from '@photo/platform';
+import type { AppCommand, WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
@@ -347,6 +347,11 @@ function createWindow() {
   });
   if (!HIDDEN) main.once('ready-to-show', () => main?.show());
   closing?.watch(main);
+  // Only macOS tells of it: counter-clockwise, in degrees.
+  main.on('rotate-gesture', (_, rotation) => {
+    const command: AppCommand = `turn:${-rotation || 0}`;
+    main?.webContents.send(CHANNELS.menuCommand, command);
+  });
   main.on('closed', () => {
     main = null;
   });

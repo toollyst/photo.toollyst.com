@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   isModKey,
   isTypingTarget,
   pushSelection,
@@ -114,7 +116,7 @@ export function AreaSurface({
   const under = () => {
     const at = mouse.current;
     if (!at || !surface.current) return null;
-    const box = pictureUnder(surface.current).getBoundingClientRect();
+    const box = boxOn(pictureUnder(surface.current));
     return { ...at, at: pixelAt(box, frame, at.client) };
   };
 
@@ -230,7 +232,7 @@ export function AreaSurface({
           if (event.pointerType === 'touch' || event.buttons) return;
           setByHand(true);
           mouse.current = {
-            client: { x: event.clientX, y: event.clientY },
+            client: flatAt(event),
             keys: keysOf(event),
           };
           hover();
@@ -239,7 +241,7 @@ export function AreaSurface({
           if (event.pointerType === 'touch' || event.buttons) return;
           // Let go of, it is over the photo still.
           mouse.current = {
-            client: { x: event.clientX, y: event.clientY },
+            client: flatAt(event),
             keys: keysOf(event),
           };
           hover();

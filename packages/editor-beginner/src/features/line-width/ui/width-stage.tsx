@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  flatAt,
   follow,
   isModKey,
   isTypingTarget,
@@ -221,7 +222,7 @@ export function WidthStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
         putWidths(photoId, stepId, next);
         pickWidth(stepId, index);
         if (finger) {
-          const client = { x: e.clientX, y: e.clientY };
+          const client = flatAt(e);
           const keys = { shift: e.shiftKey, alt: e.altKey };
           showUnder(
             { at: hand, client, keys, trail: [], dragged: true, space: false },

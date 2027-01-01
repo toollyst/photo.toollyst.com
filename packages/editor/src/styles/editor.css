@@ -459,6 +459,28 @@
   --tw-shadow-color: var(--pop-accent);
 }
 
+/* What is read on a stage whose view is turned or mirrored stands upright. */
+@utility stage-upright {
+  rotate: var(--stage-back, 0deg);
+  scale: var(--stage-mirror, 1);
+}
+
+/* A handle stretches the way it is seen to. */
+[data-turned] {
+  & .cursor-ns-resize {
+    cursor: var(--cursor-ns);
+  }
+  & .cursor-nesw-resize {
+    cursor: var(--cursor-nesw);
+  }
+  & .cursor-ew-resize {
+    cursor: var(--cursor-ew);
+  }
+  & .cursor-nwse-resize {
+    cursor: var(--cursor-nwse);
+  }
+}
+
 /* The editor's dot grid, 22 px apart as in the design. */
 @utility bg-dots {
   background-color: var(--background);

@@ -1,6 +1,6 @@
 'use client';
 
-import { BRUSH_KEYS, isTypingTarget, keyCommand } from '@photo/editor';
+import { BRUSH_KEYS, boxOn, isTypingTarget, keyCommand } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import {
   type ReactNode,
@@ -161,7 +161,7 @@ export function showBrushUnder(now: Moved, brush: number, frame: Size) {
 
 /** The gap between two points of a way, in pixels of a picture `wide` CSS px on the screen. */
 export const gapOf = (picture: Element, frame: Size) =>
-  (GAP * frame.width) / picture.getBoundingClientRect().width;
+  (GAP * frame.width) / boxOn(picture).width;
 
 /**
  * What a round brush paints on over the photo: its ring, its size by the

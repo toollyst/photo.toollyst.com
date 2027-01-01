@@ -10,6 +10,12 @@ export const VIEW_KEYS = {
     keys: ['mod+1'],
   },
   fit: { id: 'view.fit', what: msg('Fit on screen'), keys: ['mod+0'] },
+  mirror: { id: 'view.mirror', what: msg('Mirror the view'), keys: [] },
+  upright: {
+    id: 'view.upright',
+    what: msg('Stand the view upright'),
+    keys: [],
+  },
   /** Held: the hand while the key is down. */
   hand: { id: 'view.hand', what: msg('Hand while held'), keys: ['space'] },
 } satisfies Record<string, KeyCommand>;

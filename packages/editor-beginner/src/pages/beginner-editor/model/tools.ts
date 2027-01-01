@@ -39,6 +39,7 @@ import { symbolSprayerTool } from '../../../features/symbol-sprayer';
 import { nextBoxTool, ontoTool } from '../../../features/text-layout';
 import { textTool } from '../../../features/text-tool';
 import { threeDTool } from '../../../features/three-d';
+import { turnTool } from '../../../features/view-zoom';
 import { whiteBalanceTool } from '../../../features/white-balance-tool';
 
 /**
@@ -48,6 +49,7 @@ import { whiteBalanceTool } from '../../../features/white-balance-tool';
 export const EDITOR_TOOLS: readonly Tool[] = [
   selectTool,
   handTool,
+  turnTool,
   brushTool,
   historyBrushTool,
   ...PATH_TOOLS,

@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
   follow,
   msg,
   translate,
@@ -107,17 +109,17 @@ export function PlaneCorners({
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const touch = event.pointerType !== 'mouse';
     if (touch) setFingered(true);
     let to: readonly XY[] | null = null;
     follow(event, {
       of: [],
       move: (e) => {
-        const bounds = area.getBoundingClientRect();
+        const bounds = boxOn(area);
         to = moved(put, at, {
-          x: (e.clientX - press.x) / bounds.width,
-          y: (e.clientY - press.y) / bounds.height,
+          x: (flatAt(e).x - press.x) / bounds.width,
+          y: (flatAt(e).y - press.y) / bounds.height,
         });
         setDragged(to);
         if (!touch) return;
@@ -133,7 +135,7 @@ export function PlaneCorners({
   };
   const onKeyDown = (at: number) => (event: React.KeyboardEvent) => {
     const way = ARROWS[event.key];
-    const box = root.current?.getBoundingClientRect();
+    const box = root.current && boxOn(root.current);
     if (!way || !box) return;
     event.preventDefault();
     event.stopPropagation();

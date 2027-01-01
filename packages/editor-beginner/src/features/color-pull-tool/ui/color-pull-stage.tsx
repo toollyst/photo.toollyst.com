@@ -3,6 +3,7 @@
 import { heldOwn, ownStep } from '@photo/doc';
 import {
   cn,
+  flatAt,
   type Photo,
   putDown,
   type ToolStageProps,
@@ -141,7 +142,7 @@ function Stage({ photo }: { photo: Photo }) {
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary) return;
-    const place = placeOn(stage.current, event.clientX, event.clientY);
+    const place = placeOn(stage.current, flatAt(event).x, flatAt(event).y);
     if (!place || refused()) return;
     const { clientY } = event;
     followColor(event, color.read(place), {
@@ -150,7 +151,7 @@ function Stage({ photo }: { photo: Photo }) {
       of: layer.laid === null ? [] : [layer.laid],
       move: (pulled, moved) =>
         latest.current.layer.set(
-          pulledTo(pulled, Math.round(clientY - moved.clientY)),
+          pulledTo(pulled, Math.round(clientY - flatAt(moved).y)),
           { dragging: true },
         ),
       end: () => useColorView.setState({ moving: [] }),

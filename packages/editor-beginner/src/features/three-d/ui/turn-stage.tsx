@@ -2,6 +2,8 @@
 
 import type { Step } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   follow,
   type Photo,
   type ToolStageProps,
@@ -66,9 +68,7 @@ function Turned({
 
   /** The photo on the screen, and how many of its pixels one there is. */
   const shown = () => {
-    const box = pictureUnder(
-      root.current ?? document.body,
-    ).getBoundingClientRect();
+    const box = boxOn(pictureUnder(root.current ?? document.body));
     return { box, px: frame.width / (box.width || 1) };
   };
 
@@ -76,12 +76,12 @@ function Turned({
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const { px } = shown();
     follow(event, {
       slop: 2,
       move: (e) => {
-        const by = { x: e.clientX - press.x, y: e.clientY - press.y };
+        const by = { x: flatAt(e).x - press.x, y: flatAt(e).y - press.y };
         // One way at a time.
         if (e.shiftKey) by[Math.abs(by.x) > Math.abs(by.y) ? 'y' : 'x'] = 0;
         const on = toBox({ x: by.x * px, y: by.y * px });
@@ -113,7 +113,7 @@ function Turned({
       y: box.top + (center.y / frame.height) * box.height,
     };
     const angleOf = (e: { clientX: number; clientY: number }) =>
-      Math.atan2(e.clientY - middle.y, e.clientX - middle.x) * DEGREES;
+      Math.atan2(flatAt(e).y - middle.y, flatAt(e).x - middle.x) * DEGREES;
     let last = angleOf(event);
     let all = 0;
     follow(event, {

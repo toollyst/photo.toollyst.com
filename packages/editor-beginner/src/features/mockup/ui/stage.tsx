@@ -2,6 +2,8 @@
 
 import type { Mockup } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   follow,
   layerFrame,
   msg,
@@ -111,11 +113,8 @@ function Lay({ photoId }: { photoId: string }) {
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           drop();
-          const box = pictureUnder(event.currentTarget).getBoundingClientRect();
-          const at = pixelAt(box, frame, {
-            x: event.clientX,
-            y: event.clientY,
-          });
+          const box = boxOn(pictureUnder(event.currentTarget));
+          const at = pixelAt(box, frame, flatAt(event));
           if (at.x < 0 || at.y < 0 || at.x > frame.width || at.y > frame.height)
             return;
           // A second finger moves the photo: the press is none then.
@@ -170,8 +169,8 @@ function OnTheFace({
 
   const placeOf = (e: { clientX: number; clientY: number }): SurfaceXY => {
     const area = root.current as HTMLElement;
-    const box = pictureUnder(area).getBoundingClientRect();
-    const { x, y } = pixelAt(box, frame, { x: e.clientX, y: e.clientY });
+    const box = boxOn(pictureUnder(area));
+    const { x, y } = pixelAt(box, frame, flatAt(e));
     return [x, y];
   };
   /** From the middle of the art, in widths of the face. */

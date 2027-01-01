@@ -16,6 +16,7 @@ import {
 import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt, flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 import {
   isRound,
@@ -84,11 +85,11 @@ export function PathHandles({
 
   /** Where a pointer is, in the path's own box. */
   const under = (area: HTMLElement) => {
-    const bounds = area.getBoundingClientRect();
+    const bounds = boxOn(area);
     return (e: { clientX: number; clientY: number }) =>
       toBox({
-        x: (e.clientX - bounds.left) / bounds.width,
-        y: (e.clientY - bounds.top) / bounds.height,
+        x: (flatAt(e).x - bounds.left) / bounds.width,
+        y: (flatAt(e).y - bounds.top) / bounds.height,
       });
   };
 
@@ -157,9 +158,17 @@ export function PathHandles({
     }
     const step = event.shiftKey ? 0.05 : 0.005;
     const dx =
-      event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+      flatKey(event.key) === 'ArrowRight'
+        ? step
+        : flatKey(event.key) === 'ArrowLeft'
+          ? -step
+          : 0;
     const dy =
-      event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+      flatKey(event.key) === 'ArrowDown'
+        ? step
+        : flatKey(event.key) === 'ArrowUp'
+          ? -step
+          : 0;
     if (!dx && !dy) return;
     event.preventDefault();
     event.stopPropagation();

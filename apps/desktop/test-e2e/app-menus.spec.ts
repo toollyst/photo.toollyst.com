@@ -78,3 +78,23 @@ test('the menus show the keys as the person bound them', async ({ launch }) => {
   await page.reload();
   await expect.poll(group).toMatchObject({ key: 'Shift+CommandOrControl+H' });
 });
+
+test('two fingers turned on a trackpad turn the view, past what a pinch is off by', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await openPhotos(page, [solidPhoto('sea.png', 600, 400, [40, 60, 200])]);
+  const turn = (degrees: number) =>
+    app.evaluate(({ BrowserWindow }, by) => {
+      // Counter-clockwise, as macOS says it.
+      BrowserWindow.getAllWindows()[0]?.emit('rotate-gesture', {}, by);
+    }, degrees);
+  const turned = page.locator('[data-turned]');
+  for (const by of [-4, -4, 0]) await turn(by);
+  await turn(-10);
+  await expect(turned).toHaveCount(0);
+  for (const by of [-10, -12, 0]) await turn(by);
+  await expect(
+    page.locator('[data-turn-bar]').getByRole('textbox'),
+  ).toHaveValue('20');
+});

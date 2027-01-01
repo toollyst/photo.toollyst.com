@@ -1,6 +1,6 @@
 'use client';
 
-import { follow, useEscape, useStageView } from '@photo/editor';
+import { flatAt, follow, useEscape, useStageView } from '@photo/editor';
 import type { FreeformPoint, Size } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
@@ -111,7 +111,7 @@ export function ColorPointsStage({
           showUnder(
             {
               at: hand,
-              client: { x: moved.clientX, y: moved.clientY },
+              client: flatAt(moved),
               keys: { shift: moved.shiftKey, alt: moved.altKey },
               trail: [],
               dragged: true,

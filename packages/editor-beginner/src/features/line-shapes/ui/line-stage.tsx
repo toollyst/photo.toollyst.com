@@ -2,6 +2,8 @@
 
 import { drawLines, linesPath } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   type ToolStageProps,
   usePhotoStore,
   useStageView,
@@ -77,11 +79,11 @@ export function LineStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const scale = frame.width / box.width;
     const start = {
-      x: (event.clientX - box.left) * scale,
-      y: (event.clientY - box.top) * scale,
+      x: (flatAt(event).x - box.left) * scale,
+      y: (flatAt(event).y - box.top) * scale,
     };
     let ends: [XY, XY] | null = null;
     setFrom(null);

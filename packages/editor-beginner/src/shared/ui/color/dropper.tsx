@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@photo/editor';
+import { boxOn, cn, flatAt } from '@photo/editor';
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -68,7 +68,7 @@ export function Dropper({
     return place && { ...place, left, top, finger };
   };
   const placeAt = (event: PointerEvent) =>
-    placeOf(event.clientX, event.clientY, event.pointerType !== 'mouse');
+    placeOf(flatAt(event).x, flatAt(event).y, event.pointerType !== 'mouse');
 
   const pick = async (place: Place) => {
     if (busy) return;
@@ -81,7 +81,7 @@ export function Dropper({
 
   const onKeyDown = (event: KeyboardEvent) => {
     const place = placeByKey(event, at);
-    const box = stage.current?.getBoundingClientRect();
+    const box = stage.current && boxOn(stage.current);
     if (place) {
       if (!box) return;
       setAt({

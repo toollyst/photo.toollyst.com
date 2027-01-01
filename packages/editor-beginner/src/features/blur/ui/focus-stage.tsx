@@ -1,6 +1,12 @@
 'use client';
 
-import { follow, type ToolStageProps, useT } from '@photo/editor';
+import {
+  boxOn,
+  flatAt,
+  follow,
+  type ToolStageProps,
+  useT,
+} from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import { useState } from 'react';
 
@@ -42,7 +48,7 @@ export function FocusStage({ photoId }: ToolStageProps) {
       label={t('Press what should be in focus, or drag a box round it.')}
       busy={depth?.state === 'reading'}
       onPress={(event, from) => {
-        const area = event.currentTarget.getBoundingClientRect();
+        const area = boxOn(event.currentTarget);
         const { shiftKey, pointerType } = event;
         let drawn: Rect | null = null;
         follow(event, {
@@ -50,8 +56,8 @@ export function FocusStage({ photoId }: ToolStageProps) {
           slop: pointerType === 'mouse' ? SLOP.mouse : SLOP.finger,
           move: (moved) => {
             drawn = boxOf(from, {
-              x: inside((moved.clientX - area.left) / area.width),
-              y: inside((moved.clientY - area.top) / area.height),
+              x: inside((flatAt(moved).x - area.left) / area.width),
+              y: inside((flatAt(moved).y - area.top) / area.height),
             });
             setBox(drawn);
           },

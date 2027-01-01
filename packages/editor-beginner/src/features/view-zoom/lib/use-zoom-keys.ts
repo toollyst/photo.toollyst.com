@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  flipStage,
   isTypingTarget,
   keyCommand,
   keyReleases,
+  uprightStage,
   usePhotoStore,
   useTools,
   type ZoomTo,
@@ -47,6 +49,12 @@ export function useZoomKeys(photoId: string) {
       if (to !== undefined) {
         event.preventDefault();
         zoomStage(photoId, to);
+        return;
+      }
+      if (id === VIEW_KEYS.mirror.id || id === VIEW_KEYS.upright.id) {
+        event.preventDefault();
+        if (id === VIEW_KEYS.mirror.id) flipStage(photoId);
+        else uprightStage(photoId);
         return;
       }
       if (id !== VIEW_KEYS.hand.id) return;

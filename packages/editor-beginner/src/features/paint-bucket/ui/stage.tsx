@@ -1,6 +1,6 @@
 'use client';
 
-import { follow, useStageView, useT } from '@photo/editor';
+import { flatAt, follow, useStageView, useT } from '@photo/editor';
 import { type ColorStop, gradientStops } from '@photo/engine';
 import { type PointerEvent as ReactPointerEvent, useId, useState } from 'react';
 
@@ -108,7 +108,7 @@ export function BucketStage({ photoId }: { photoId: string }) {
           showUnder(
             {
               at: hand,
-              client: { x: moved.clientX, y: moved.clientY },
+              client: flatAt(moved),
               keys: { shift: moved.shiftKey, alt: moved.altKey },
               trail: [],
               dragged: true,

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  boxOn,
   isModKey,
   isTypingTarget,
   type ToolStageProps,
@@ -70,7 +71,7 @@ export function PointsStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const nudge = (event: KeyboardEvent) => {
     const by = ARROWS[event.key];
     if (!by || !line || !picked.length || !root.current) return false;
-    const box = pictureUnder(root.current).getBoundingClientRect();
+    const box = boxOn(pictureUnder(root.current));
     const px =
       Math.max(1, frame.width / box.width) * (event.shiftKey ? FAR : 1);
     putLine(

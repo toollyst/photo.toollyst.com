@@ -2,7 +2,9 @@
 
 import { inGroup } from '@photo/doc';
 import {
+  boxOn,
   cn,
+  flatAt,
   ImageStage,
   type Photo,
   ProposalPreview,
@@ -67,6 +69,12 @@ import { PaintedArea } from './painted-area';
 import { SelectionEdge } from './selection-edge';
 import { SelectionSaid } from './selection-said';
 import { StrokesOver } from './strokes-over';
+
+/** What a press on the stage does to the view, by the tool in hand. */
+const HANDS: Record<string, 'pan' | 'turn' | undefined> = {
+  hand: 'pan',
+  'turn-view': 'turn',
+};
 
 const selectNothing = (photoId: string) =>
   selectOne(photoId, { kind: 'output' });
@@ -175,10 +183,10 @@ export function BeginnerStage({
     const id = event.dataTransfer.getData(ADD_DRAG_TYPE);
     if (!id) return;
     event.preventDefault();
-    const box = event.currentTarget.getBoundingClientRect();
+    const box = boxOn(event.currentTarget);
     addItemById(photo.id, id, {
-      x: (event.clientX - box.left) / box.width,
-      y: (event.clientY - box.top) / box.height,
+      x: (flatAt(event).x - box.left) / box.width,
+      y: (flatAt(event).y - box.top) / box.height,
     });
   };
 
@@ -196,7 +204,7 @@ export function BeginnerStage({
       onDrawn={onDrawn}
       glides={glides}
       // The hand (H, or Space held) moves the view; presses reach nothing else.
-      hand={(lent ?? held) === 'hand' ? 'pan' : null}
+      hand={HANDS[lent ?? held] ?? null}
       // Its own layer: what floats over it (the dock) stays over the hand.
       // On a phone the photo stands clear of the ruler beside it.
       className={cn('isolate bg-dots', className, rulers && 'max-sm:pl-7')}
@@ -214,12 +222,7 @@ export function BeginnerStage({
               event.pointerType === 'mouse' &&
               !Tool &&
               !event.buttons &&
-              guideNear(
-                photo,
-                on,
-                { x: event.clientX, y: event.clientY },
-                false,
-              );
+              guideNear(photo, on, flatAt(event), false);
             on.style.cursor = near
               ? 'angle' in near
                 ? 'move'
@@ -242,7 +245,7 @@ export function BeginnerStage({
            */}
           <p
             data-under-bar={printing || undefined}
-            className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
+            className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-turned:hidden in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {photo.name}
@@ -366,7 +369,7 @@ export function BeginnerStage({
             <p
               role="status"
               className={cn(
-                'pointer-events-none absolute left-1/2 z-10 m-0 flex -translate-x-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl',
+                'stage-upright pointer-events-none absolute left-1/2 z-10 m-0 flex -translate-x-1/2 items-center gap-2 rounded-full bg-glass px-3 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg ring-1 ring-border backdrop-blur-xl',
                 // What is dragged on the photo is most often in its middle.
                 edit.places.length ? 'top-4' : 'top-1/2 -translate-y-1/2',
               )}

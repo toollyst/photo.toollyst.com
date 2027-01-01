@@ -16,6 +16,7 @@ import {
 import { useRef, useState } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt, flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 import { goesFree, snapPlacement, snapSize } from '../lib/snap';
 import { SnapMarks, type SnapMarksState } from './snap-marks';
@@ -306,12 +307,12 @@ export function TransformHandles({
       if (!areaElement || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const bounds = areaElement.getBoundingClientRect();
+      const bounds = boxOn(areaElement);
       const area = { width: bounds.width, height: bounds.height };
       const start = toBox(placement, area);
       const at = (e: { clientX: number; clientY: number }) => ({
-        x: e.clientX - bounds.left,
-        y: e.clientY - bounds.top,
+        x: flatAt(e).x - bounds.left,
+        y: flatAt(e).y - bounds.top,
       });
       const origin = at(event);
       const onMove = (e: PointerEvent) => {
@@ -338,7 +339,7 @@ export function TransformHandles({
     };
 
   const area = () => {
-    const bounds = areaRef.current?.getBoundingClientRect();
+    const bounds = areaRef.current && boxOn(areaRef.current);
     return { width: bounds?.width || 1, height: bounds?.height || 1 };
   };
 
@@ -388,12 +389,12 @@ export function TransformHandles({
     if (!areaElement || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const bounds = areaElement.getBoundingClientRect();
+    const bounds = boxOn(areaElement);
     const size = image ?? { width: bounds.width, height: bounds.height };
     // Bending starts from the box as drawn: a picture kept whole is its box.
     const start = placement;
     const onMove = (e: PointerEvent) => {
-      const at = { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+      const at = { x: flatAt(e).x - bounds.left, y: flatAt(e).y - bounds.top };
       const next = moveCorner(
         start,
         index,
@@ -464,13 +465,17 @@ export function TransformHandles({
     const stepX = edge ? (event.shiftKey ? 10 : 1) / frame.width : step;
     const stepY = edge ? (event.shiftKey ? 10 : 1) / frame.height : step;
     const dx =
-      event.key === 'ArrowRight'
+      flatKey(event.key) === 'ArrowRight'
         ? stepX
-        : event.key === 'ArrowLeft'
+        : flatKey(event.key) === 'ArrowLeft'
           ? -stepX
           : 0;
     const dy =
-      event.key === 'ArrowDown' ? stepY : event.key === 'ArrowUp' ? -stepY : 0;
+      flatKey(event.key) === 'ArrowDown'
+        ? stepY
+        : flatKey(event.key) === 'ArrowUp'
+          ? -stepY
+          : 0;
     if (!dx && !dy) return;
     event.preventDefault();
     onChange(
@@ -500,8 +505,8 @@ export function TransformHandles({
   const [right, bottom] =
     drawn && shown
       ? (() => {
-          const own = drawn.getBoundingClientRect();
-          const stage = shown.getBoundingClientRect();
+          const own = boxOn(drawn);
+          const stage = boxOn(shown);
           return [
             Math.min(drawn.clientWidth, stage.right - own.left),
             Math.min(drawn.clientHeight, stage.bottom - own.top),
@@ -520,7 +525,7 @@ export function TransformHandles({
       {readout ? (
         <span
           aria-hidden="true"
-          className="absolute z-10 rounded-md bg-foreground/85 px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap text-background tabular-nums shadow-sm"
+          className="stage-upright absolute z-10 rounded-md bg-foreground/85 px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap text-background tabular-nums shadow-sm"
           style={{
             // Past the pointer, or before it near the far edges, so it stays on the stage.
             left: `${readout.at.x + (flipX ? -16 : 16)}px`,

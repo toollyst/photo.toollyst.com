@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   follow,
   msg,
   type Photo,
@@ -315,17 +317,17 @@ function Handle({
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const move = onStart?.() ?? onMove;
     follow(event, {
       slop: 2,
       move: (e) => {
-        const box = area.current?.getBoundingClientRect();
+        const box = area.current && boxOn(area.current);
         if (!box) return;
         move?.(
           {
-            x: at.x + ((e.clientX - press.x) * frame.width) / box.width,
-            y: at.y + ((e.clientY - press.y) * frame.height) / box.height,
+            x: at.x + ((flatAt(e).x - press.x) * frame.width) / box.width,
+            y: at.y + ((flatAt(e).y - press.y) * frame.height) / box.height,
           },
           e.shiftKey,
         );
@@ -334,7 +336,7 @@ function Handle({
   };
   const onKeyDown = (event: ReactKeyboardEvent) => {
     const way = ARROWS[event.key];
-    const box = area.current?.getBoundingClientRect();
+    const box = area.current && boxOn(area.current);
     if (!way || !box) return;
     event.preventDefault();
     event.stopPropagation();

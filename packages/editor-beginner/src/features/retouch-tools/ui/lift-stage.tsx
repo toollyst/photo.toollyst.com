@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  boxOn,
   type Photo,
   TransformHandles,
   usePieces,
@@ -82,7 +83,7 @@ export function LiftStage({ photo }: { photo: Photo }) {
   const [scale, setScale] = useState(1);
   // biome-ignore lint/correctness/useExhaustiveDependencies: as large as it shows
   useLayoutEffect(() => {
-    const width = root.current?.getBoundingClientRect().width;
+    const width = root.current && boxOn(root.current).width;
     if (width) setScale((width * ratio) / frame.width);
   }, [view, ratio, frame.width]);
   const without = useWithout(photo, step, told ? cover : null, scale);

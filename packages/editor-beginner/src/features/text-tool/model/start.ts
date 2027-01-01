@@ -1,4 +1,4 @@
-import { layerFrame, usePhotoStore } from '@photo/editor';
+import { boxOn, flatAt, layerFrame, usePhotoStore } from '@photo/editor';
 import { addTextInMiddle } from '../../../shared/lib/photo-layers';
 import { pictureUnder, pixelAt } from '../../../shared/lib/stage/drag-on-stage';
 import { wordAt } from '../../../shared/lib/typed-units';
@@ -45,8 +45,8 @@ export function typeInSelected(
   const step = photo.steps.find(({ id }) => id === selection.stepId);
   if (step?.toolId !== TEXT_TOOL) return false;
   const frame = layerFrame(photo);
-  const box = pictureUnder(event.currentTarget).getBoundingClientRect();
-  const { x, y } = pixelAt(box, frame, { x: event.clientX, y: event.clientY });
+  const box = boxOn(pictureUnder(event.currentTarget));
+  const { x, y } = pixelAt(box, frame, flatAt(event));
   const letters = lettersHere(photo, step, frame);
   const on = letters?.letterAt(x, y) ?? letters?.at(x, y).index ?? 0;
   const [start, end] = wordAt(wordsOf(step), on);

@@ -1,4 +1,13 @@
-import { follow, goesFree, panStage } from '@photo/editor';
+import {
+  boxOn,
+  flatAt,
+  flatWay,
+  follow,
+  goesFree,
+  onScreen,
+  panStage,
+  stageTurn,
+} from '@photo/editor';
 import type { Size } from '@photo/engine';
 
 import { feltAs } from '../../model/tools/pen-curve';
@@ -16,7 +25,7 @@ export type Held = {
 export type Where = {
   at: XY;
   keys: Held;
-  /** On the screen. */
+  /** On the screen, as it is with the view upright (`flatAt`). */
   client: XY;
 };
 
@@ -46,7 +55,10 @@ export const keysOf = (event: {
 });
 
 /** Which way a pen leans on the photo, and how far: 0 upright, 1 flat. */
-export function leanOf(event: PointerEvent | React.PointerEvent): XY {
+export const leanOf = (event: PointerEvent | React.PointerEvent): XY =>
+  flatWay(leanSeen(event), stageTurn());
+
+function leanSeen(event: PointerEvent | React.PointerEvent): XY {
   const { altitudeAngle, azimuthAngle, tiltX, tiltY } = event as PointerEvent;
   if (Number.isFinite(altitudeAngle) && altitudeAngle < UPRIGHT) {
     const lean = 1 - altitudeAngle / UPRIGHT;
@@ -116,13 +128,13 @@ export function dragOnStage(
   let lean = leanOf(event);
   const picture = pictureUnder(event.currentTarget);
   const stage = event.currentTarget.closest('[data-stage]');
-  const press = { x: event.clientX, y: event.clientY };
+  const press = flatAt(event);
   let client = press;
   let keys = keysOf(event);
   let space = false;
   let dragged = false;
   let begun = false;
-  let box = picture.getBoundingClientRect();
+  let box = boxOn(picture);
   let ticking = 0;
 
   const tell = (
@@ -130,7 +142,7 @@ export function dragOnStage(
     presses: readonly number[] = places.map(() => pressure),
     leaned: readonly XY[] = places.map(() => lean),
   ) => {
-    box = picture.getBoundingClientRect();
+    box = boxOn(picture);
     const trail = places.map((place) => pixelAt(box, frame, place));
     const at = pixelAt(box, frame, client);
     const pressed = pen ? presses.map(feltAs) : null;
@@ -140,7 +152,7 @@ export function dragOnStage(
 
   const onPointer = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
-    const now = { x: e.clientX, y: e.clientY };
+    const now = flatAt(e);
     const still = now.x === client.x && now.y === client.y;
     client = now;
     keys = keysOf(e);
@@ -151,7 +163,7 @@ export function dragOnStage(
     const coalesced = e.getCoalescedEvents?.() ?? [];
     const all = coalesced.length ? coalesced : [e];
     tell(
-      all.map((c) => ({ x: c.clientX, y: c.clientY })),
+      all.map((c) => flatAt(c)),
       all.map((c) => {
         pressure = c.pressure || pressure;
         return pressure;
@@ -184,9 +196,12 @@ export function dragOnStage(
     const seconds = Math.min(0.1, (now - last) / 1000);
     last = now;
     const before = box;
-    box = picture.getBoundingClientRect();
+    box = boxOn(picture);
     if (dragged && stage) {
+      // By the stage's own sides, however the view on it is turned.
       const room = stage.getBoundingClientRect();
+      const seen = picture.getBoundingClientRect();
+      const [began, now] = [onScreen(press), onScreen(client)];
       // Toward an edge, not where it was pressed near one.
       const pull = (
         [from, to]: readonly [number, number],
@@ -199,14 +214,14 @@ export function dragOnStage(
             ? -into(stop - at)
             : 0;
       const x = pull(
-        [box.left, box.right],
+        [seen.left, seen.right],
         [room.left, room.right],
-        [press.x, client.x],
+        [began.x, now.x],
       );
       const y = pull(
-        [box.top, box.bottom],
+        [seen.top, seen.bottom],
         [room.top, room.bottom],
-        [press.y, client.y],
+        [began.y, now.y],
       );
       if (x || y) {
         const by = SPEED * seconds;

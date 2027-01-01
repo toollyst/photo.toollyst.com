@@ -10,6 +10,7 @@ import {
   straightenAlong,
 } from '@photo/doc';
 import {
+  boxOn,
   layerFrame,
   measureSelected,
   type Photo,
@@ -195,4 +196,4 @@ export const recordCounts = (photoId: string) =>
 
 /** A picture's side of the screen: its pixels to one of the screen. */
 export const pixelsOfScreen = (picture: Element, frame: Size) =>
-  frame.width / picture.getBoundingClientRect().width;
+  frame.width / boxOn(picture).width;

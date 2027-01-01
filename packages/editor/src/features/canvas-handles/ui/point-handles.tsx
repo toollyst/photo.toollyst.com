@@ -3,8 +3,8 @@
 import { clamp, type Size } from '@photo/engine';
 import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
-
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt, flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 
 /** A place on the picture, 0–1 across and down. */
@@ -70,16 +70,16 @@ export function PointHandles({
       event.preventDefault();
       event.stopPropagation();
       event.currentTarget.focus({ preventScroll: true });
-      const from = { x: event.clientX, y: event.clientY };
+      const from = flatAt(event);
       const place = shown(point);
-      const bounds = area.current.getBoundingClientRect();
+      const bounds = boxOn(area.current);
       follow(event, {
         move: (e) =>
           move(
             point,
             {
-              x: place.x + (e.clientX - from.x) / bounds.width,
-              y: place.y + (e.clientY - from.y) / bounds.height,
+              x: place.x + (flatAt(e).x - from.x) / bounds.width,
+              y: place.y + (flatAt(e).y - from.y) / bounds.height,
             },
             e.shiftKey,
           ),
@@ -88,7 +88,7 @@ export function PointHandles({
 
   const onKeyDown =
     (point: PointHandle) => (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      const way = ARROWS[event.key];
+      const way = ARROWS[flatKey(event.key)];
       if (!way || event.metaKey || event.ctrlKey || event.altKey) return;
       event.preventDefault();
       event.stopPropagation();

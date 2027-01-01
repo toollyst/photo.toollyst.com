@@ -1,7 +1,10 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
+  flatKey,
   follow,
   msg,
   type Photo,
@@ -125,7 +128,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     const from = put;
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const touch = event.pointerType !== 'mouse';
     if (touch) setFingered(true);
     let to: XY[] | null = null;
@@ -133,10 +136,10 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
       of: [],
       slop: SLOP,
       move: (e) => {
-        const bounds = area.getBoundingClientRect();
+        const bounds = boxOn(area);
         to = moved(from, handle, {
-          x: (e.clientX - press.x) / bounds.width,
-          y: (e.clientY - press.y) / bounds.height,
+          x: (flatAt(e).x - press.x) / bounds.width,
+          y: (flatAt(e).y - press.y) / bounds.height,
         });
         setDragged(to);
         if (!touch) return;
@@ -157,12 +160,12 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
   const onPress = (event: React.PointerEvent) => {
     const area = root.current;
     if (!area || !picked || event.button !== 0) return;
-    const bounds = area.getBoundingClientRect();
+    const bounds = boxOn(area);
     const at = placeOf(put, picked);
     drop(
       moved(put, picked, {
-        x: (event.clientX - bounds.left) / bounds.width - at.x,
-        y: (event.clientY - bounds.top) / bounds.height - at.y,
+        x: (flatAt(event).x - bounds.left) / bounds.width - at.x,
+        y: (flatAt(event).y - bounds.top) / bounds.height - at.y,
       }),
     );
     setPicked(null);
@@ -179,7 +182,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
       ArrowRight: [1, 0],
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
-    }[event.key];
+    }[flatKey(event.key)];
     if (!way || !box) return;
     event.preventDefault();
     // A pixel of the screen, or one of the photo when that is larger.

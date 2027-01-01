@@ -114,7 +114,7 @@ const SliceBox = memo(function SliceBox({
     >
       <span
         className={cn(
-          'absolute top-0 left-0 flex w-max gap-x-1.5 bg-glass px-1 py-0.5 text-2xs text-foreground',
+          'stage-upright absolute top-0 left-0 flex w-max gap-x-1.5 bg-glass px-1 py-0.5 text-2xs text-foreground',
           picked && 'z-10 bg-brand text-brand-foreground',
         )}
       >

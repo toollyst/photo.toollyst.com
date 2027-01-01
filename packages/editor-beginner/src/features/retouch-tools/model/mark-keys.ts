@@ -1,4 +1,4 @@
-import { keyCommand } from '@photo/editor';
+import { flatKey, keyCommand } from '@photo/editor';
 import { RETOUCH_KEYS } from '../lib/keys';
 import { pickedNow } from './marks';
 import { anotherPlace, nudgeSource, removePicked } from './move-source';
@@ -18,7 +18,7 @@ const OWN_ARROWS =
 
 /** How far an arrow key goes, in pixels, with ⇧ farther; null for another key, or one for something else. */
 export function arrowOf(event: KeyboardEvent): { x: number; y: number } | null {
-  const by = ARROWS[event.key];
+  const by = ARROWS[flatKey(event.key)];
   if (!by || event.metaKey || event.ctrlKey || event.altKey) return null;
   if (event.target instanceof Element && event.target.closest(OWN_ARROWS)) {
     return null;

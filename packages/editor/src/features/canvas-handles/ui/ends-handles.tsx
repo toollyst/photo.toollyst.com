@@ -1,9 +1,9 @@
 'use client';
 
 import type { Line, PathXY, Size } from '@photo/engine';
-
 import type { StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 import { heldIn, hundredths, type Pixels } from '../lib/place-geometry';
 import type { StageRoom } from '../lib/use-stage-room';
@@ -109,7 +109,7 @@ export function EndsHandles({
       )}
       onPointerDown={drag(which)}
       onKeyDown={(event) => {
-        const way = WAYS[event.key];
+        const way = WAYS[flatKey(event.key)];
         if (!way || event.metaKey || event.ctrlKey || event.altKey) return;
         event.preventDefault();
         event.stopPropagation();

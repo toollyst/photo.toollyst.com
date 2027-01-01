@@ -44,6 +44,8 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       VIEW_KEYS.zoomOut,
       VIEW_KEYS.fit,
       VIEW_KEYS.whole,
+      VIEW_KEYS.mirror,
+      VIEW_KEYS.upright,
       VIEW_KEYS.hand,
       ...Object.values(COMPARE_KEYS),
       PRINT_KEY,

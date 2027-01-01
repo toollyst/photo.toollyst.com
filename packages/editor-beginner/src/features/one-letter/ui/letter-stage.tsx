@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
   follow,
   type ToolStageProps,
   usePhotoStore,
@@ -81,10 +83,7 @@ export function LetterStage({ photoId }: ToolStageProps) {
   ) => {
     const own = pictureUnder(event.currentTarget);
     const at = (e: { clientX: number; clientY: number }): XY => {
-      const { x, y } = pixelAt(own.getBoundingClientRect(), frame, {
-        x: e.clientX,
-        y: e.clientY,
-      });
+      const { x, y } = pixelAt(boxOn(own), frame, flatAt(e));
       return [x, y];
     };
     let from = at(event);
@@ -111,9 +110,9 @@ export function LetterStage({ photoId }: ToolStageProps) {
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const { x, y } = pixelAt(
-      pictureUnder(event.currentTarget).getBoundingClientRect(),
+      boxOn(pictureUnder(event.currentTarget)),
       frame,
-      { x: event.clientX, y: event.clientY },
+      flatAt(event),
     );
     const index = letterUnder(letters, step, [x, y]);
     pick(index);

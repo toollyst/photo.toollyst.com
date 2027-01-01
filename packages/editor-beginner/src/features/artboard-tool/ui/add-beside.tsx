@@ -1,7 +1,7 @@
 'use client';
 
 import type { ArtboardSide } from '@photo/doc';
-import { cn, msg, useT } from '@photo/editor';
+import { boxOn, cn, msg, useT } from '@photo/editor';
 import { PlusIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
@@ -60,10 +60,9 @@ export function AddBeside({
   const [short, setShort] = useState<readonly ArtboardSide[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the same page elsewhere in the window has other room
   useLayoutEffect(() => {
-    const page = box.current?.getBoundingClientRect();
-    const window = box.current
-      ?.closest('[data-stage]')
-      ?.getBoundingClientRect();
+    const page = box.current && boxOn(box.current);
+    const stage = box.current?.closest('[data-stage]');
+    const window = stage && boxOn(stage);
     if (!page || !window) return;
     const room: Record<ArtboardSide, number> = {
       up: page.top - window.top,

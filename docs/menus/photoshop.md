@@ -223,7 +223,7 @@
 | 32-bit Preview Options | E-09 | |
 | Zoom In, Out, Fit, 100%, 200% | 있음 | ⌘+, ⌘-, ⌘0, ⌘1 |
 | Print Size, Actual Size | N-22 | |
-| Flip Horizontal(보기) | N-22 | |
+| Flip Horizontal(보기) | 있음 | 화면 뒤집어 보기 |
 | Pattern Preview | N-22 | 이어 붙인 모습으로 보며 그리기 |
 | Quick Compare | 있음 | 전후 비교(Y, `\`) |
 | Screen Mode | N-22 | |
@@ -288,7 +288,7 @@
 | Path Selection, Direct Selection | 있음 | 고르기, 점 고치기 |
 | Rectangle, Ellipse, Triangle, Polygon, Line, Custom Shape | 있음 | 도형(U), 사용자 모양 |
 | Hand, Zoom | 있음 | H, 어느 도구에서나 확대 |
-| Rotate View | N-22 | |
+| Rotate View | 있음 | 화면 돌려 보기(⇧H), 두 손가락 |
 | Adjustment Brush | 있음 | 이 부분만 보정과 마스크 붓 |
 | Remove Background, Select Subject | 있음 | 누끼, 피사체 |
 | Remove › Find Distractions(Wires, People) | 있음 | 물체 고르기와 말로 찾기로 골라 지우기 |

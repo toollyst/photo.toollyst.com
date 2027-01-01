@@ -2,9 +2,9 @@
 
 import type { PathXY, Size } from '@photo/engine';
 import { useRef, useState } from 'react';
-
 import { follow, type StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt } from '../../../shared/lib/stage-turn';
 import { heldIn, hundredths, type Pixels } from '../lib/place-geometry';
 import { useStageRoom } from '../lib/use-stage-room';
 import { CornerHandles } from './corner-handles';
@@ -68,10 +68,10 @@ export function PlaceHandles({
     event.stopPropagation();
     const target = event.currentTarget;
     if (target instanceof HTMLElement) target.focus({ preventScroll: true });
-    const box = element.getBoundingClientRect();
+    const box = boxOn(element);
     const place = (e: { clientX: number; clientY: number }) => ({
-      x: e.clientX - box.left,
-      y: e.clientY - box.top,
+      x: flatAt(e).x - box.left,
+      y: flatAt(e).y - box.top,
     });
     const from = place(event);
     follow(event, {

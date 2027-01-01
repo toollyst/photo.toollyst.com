@@ -11,6 +11,11 @@ export const editorBeginner: Messages = {
   // features/view-zoom
   Zoom: '확대/축소',
   'Zoom out': '축소',
+  'Turn the view': '화면 돌려 보기',
+  'Mirror the view': '화면 뒤집어 보기',
+  'Stand the view upright': '화면 바로 세우기',
+  'The view, not the photo': '보기만 바뀜, 사진은 그대로',
+  'Turned by, in degrees': '돌린 각도',
   'Zoom in': '확대',
   'Fit on screen': '화면에 맞추기',
   '{level}, fit on screen': '{level}, 화면에 맞추기',

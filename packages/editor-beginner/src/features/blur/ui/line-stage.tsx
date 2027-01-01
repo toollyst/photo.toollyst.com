@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   follow,
   pickPoint,
   StepPlaces,
@@ -49,14 +51,14 @@ export function LineStage({ photoId, image }: ToolStageProps) {
           : t('Drag along the way something moves to draw a line.')
       }
       onPress={(event, from) => {
-        const box = event.currentTarget.getBoundingClientRect();
+        const box = boxOn(event.currentTarget);
         setFirst(null);
         follow(event, {
           slop: SLOP,
           move: (moved) =>
             draw(from, {
-              x: (moved.clientX - box.left) / box.width,
-              y: (moved.clientY - box.top) / box.height,
+              x: (flatAt(moved).x - box.left) / box.width,
+              y: (flatAt(moved).y - box.top) / box.height,
             }),
         });
       }}

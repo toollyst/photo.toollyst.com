@@ -4,9 +4,11 @@ import type { AreaChange } from '@photo/doc';
 import {
   addPiece,
   aimedAt,
+  boxOn,
   cn,
   deselect,
   finishPieces,
+  flatAt,
   type ToolStageProps,
   usePieces,
   useTools,
@@ -120,7 +122,7 @@ export function OutlineStage({
   const fromFirst = (client: XY) => {
     const own = within.current;
     if (!own || !points.length) return Number.POSITIVE_INFINITY;
-    const box = pictureUnder(own).getBoundingClientRect();
+    const box = boxOn(pictureUnder(own));
     return away(client, {
       x: box.left + (points[0].x * box.width) / frame.width,
       y: box.top + (points[0].y * box.height) / frame.height,
@@ -161,7 +163,7 @@ export function OutlineStage({
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const finger = event.pointerType === 'touch';
     const by = finger ? 'finger' : 'mouse';
-    const here = { x: event.clientX, y: event.clientY };
+    const here = flatAt(event);
     const time = event.timeStamp;
     const picture = pictureUnder(event.currentTarget);
     const before = tapped.current;
@@ -207,7 +209,7 @@ export function OutlineStage({
     /** Drawn all the way round, back to where it began. */
     const backAtStart = (to: Moved) => {
       const start = points[0] ?? from;
-      const scale = picture.getBoundingClientRect().width / frame.width;
+      const scale = boxOn(picture).width / frame.width;
       return (
         !!start &&
         away(start, to.at) * scale <= CLOSES[by] &&

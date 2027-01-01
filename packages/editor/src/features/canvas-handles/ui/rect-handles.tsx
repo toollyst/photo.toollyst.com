@@ -4,6 +4,7 @@ import { clamp, type Rect, type Size } from '@photo/engine';
 import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt, flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 
 type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -149,16 +150,16 @@ export function RectHandles({
     if (!area || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const bounds = area.getBoundingClientRect();
+    const bounds = boxOn(area);
     const start = rect;
     const origin = {
-      x: (event.clientX - bounds.left) / bounds.width,
-      y: (event.clientY - bounds.top) / bounds.height,
+      x: (flatAt(event).x - bounds.left) / bounds.width,
+      y: (flatAt(event).y - bounds.top) / bounds.height,
     };
     const move = (e: PointerEvent) => {
       const point = {
-        x: (e.clientX - bounds.left) / bounds.width,
-        y: (e.clientY - bounds.top) / bounds.height,
+        x: (flatAt(e).x - bounds.left) / bounds.width,
+        y: (flatAt(e).y - bounds.top) / bounds.height,
       };
       if (handle === 'move') {
         onChange(moved(start, point.x - origin.x, point.y - origin.y));
@@ -172,9 +173,17 @@ export function RectHandles({
   const onKeyDown = (event: React.KeyboardEvent) => {
     const step = event.shiftKey ? 0.1 : 0.01;
     const dx =
-      event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+      flatKey(event.key) === 'ArrowRight'
+        ? step
+        : flatKey(event.key) === 'ArrowLeft'
+          ? -step
+          : 0;
     const dy =
-      event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+      flatKey(event.key) === 'ArrowDown'
+        ? step
+        : flatKey(event.key) === 'ArrowUp'
+          ? -step
+          : 0;
     if (!dx && !dy) return;
     event.preventDefault();
     if (event.altKey) {

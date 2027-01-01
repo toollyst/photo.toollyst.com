@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
   type ToolStageProps,
   useDelayed,
   useStageView,
@@ -75,10 +77,7 @@ export function LinesStage({ photoId }: ToolStageProps) {
               const picture = pictureUnder(event.currentTarget);
               // From the keyboard, there is no place it was pressed at.
               const at = event.detail
-                ? pixelAt(picture.getBoundingClientRect(), frame, {
-                    x: event.clientX,
-                    y: event.clientY,
-                  })
+                ? pixelAt(boxOn(picture), frame, flatAt(event))
                 : null;
               void makeTexts(photoId, [line], at);
             }}

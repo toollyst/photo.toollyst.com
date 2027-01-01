@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, follow, useT } from '@photo/editor';
+import { boxOn, cn, flatAt, follow, useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import type { PointerEvent } from 'react';
 
@@ -52,13 +52,12 @@ export function PoseBox({
     (how: (at: At, from: At) => Pull) => (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
       event.stopPropagation();
-      const area = event.currentTarget
-        .closest('[data-motion-over]')
-        ?.getBoundingClientRect();
-      if (!area) return;
+      const over = event.currentTarget.closest('[data-motion-over]');
+      if (!over) return;
+      const area = boxOn(over);
       const at = (pointer: { clientX: number; clientY: number }) => ({
-        x: (pointer.clientX - area.left) / area.width,
-        y: (pointer.clientY - area.top) / area.height,
+        x: (flatAt(pointer).x - area.left) / area.width,
+        y: (flatAt(pointer).y - area.top) / area.height,
       });
       const from = at(event);
       const pull = start();

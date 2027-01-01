@@ -2,6 +2,8 @@
 
 import { outlineOf, pathOnPicture } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   type ToolStageProps,
   useDocumentShown,
   usePhotoStore,
@@ -253,19 +255,19 @@ export function TextStage({ photoId }: ToolStageProps) {
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const picture = pictureUnder(event.currentTarget).getBoundingClientRect();
-    const at = pixelAt(picture, frame, { x: event.clientX, y: event.clientY });
+    const picture = boxOn(pictureUnder(event.currentTarget));
+    const at = pixelAt(picture, frame, flatAt(event));
     const px = frame.width / picture.width;
     const finger = event.pointerType === 'touch';
     const last = press.current;
     const again =
       event.timeStamp - last.at < AGAIN_MS &&
-      Math.hypot(event.clientX - last.x, event.clientY - last.y) < AGAIN_PX;
+      Math.hypot(flatAt(event).x - last.x, flatAt(event).y - last.y) < AGAIN_PX;
     const count = again ? (last.count % 3) + 1 : 1;
     press.current = {
       at: event.timeStamp,
-      x: event.clientX,
-      y: event.clientY,
+      x: flatAt(event).x,
+      y: flatAt(event).y,
       count,
     };
     setHovered(null);
@@ -328,7 +330,7 @@ export function TextStage({ photoId }: ToolStageProps) {
     const own = over.current;
     const line = letters?.caret(place, typing?.before);
     if (!own || !line) return null;
-    const area = pictureUnder(own).getBoundingClientRect();
+    const area = boxOn(pictureUnder(own));
     const [a, b] = line.map(([x, y]) => [
       area.left + (x / frame.width) * area.width,
       area.top + (y / frame.height) * area.height,

@@ -4,7 +4,15 @@ import { type RefObject, useEffect } from 'react';
 import { heldTool, toolOf } from '../../../shared/tools';
 
 import { useStageView, viewOf } from '../model/view';
-import { FIT_VIEW, panBy, type StageArea, scaleOf, zoomAt } from './view';
+import {
+  fitted,
+  panBy,
+  type StageArea,
+  scaleOf,
+  TURNS_FROM,
+  turnTo,
+  zoomAt,
+} from './view';
 
 type Point = { x: number; y: number };
 
@@ -49,15 +57,30 @@ const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 30;
 
 /** Safari's trackpad pinch, which it sends instead of ⌘-scroll. */
-type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
+type GestureEvent = Event & {
+  scale: number;
+  rotation: number;
+  clientX: number;
+  clientY: number;
+};
+
+/** How far two fingers have turned, less what was let go by before it counted. */
+function turnedBy(degrees: number, before: { turning: number | null }) {
+  const by = ((degrees + 540) % 360) - 180;
+  if (before.turning === null && Math.abs(by) >= TURNS_FROM) {
+    before.turning = Math.sign(by) * TURNS_FROM;
+  }
+  return before.turning === null ? 0 : by - before.turning;
+}
 
 /**
  * Zoom and pan on a stage, as in an image editor: ⌘- or Ctrl-scroll and a
  * trackpad pinch zoom toward the pointer, a plain scroll pans, a pinch with
  * two fingers zooms and pans, and the middle button drags the picture.
  * A double tap fits a zoomed picture on the screen again (a finger has no
- * zoom bar), but with a tool that taps out an outline. Overlays never see a gesture: it is caught on the way down to
- * them.
+ * zoom bar), but with a tool that taps out an outline. Two fingers turned
+ * against each other, on the glass or a trackpad, turn the view. Overlays
+ * never see a gesture: it is caught on the way down to them.
  */
 export function useStageGestures(
   stageRef: RefObject<HTMLDivElement | null>,
@@ -112,29 +135,39 @@ export function useStageGestures(
     };
 
     // Safari: a trackpad pinch.
-    let gesture: { view: ReturnType<typeof viewOf>; scale: number } | null =
-      null;
+    let gesture: {
+      view: ReturnType<typeof viewOf>;
+      scale: number;
+      turning: number | null;
+    } | null = null;
     const onGestureStart = (event: Event) => {
       const at = now();
       if (!at) return;
       event.preventDefault();
-      gesture = { view: at.view, scale: at.scale };
+      gesture = { view: at.view, scale: at.scale, turning: null };
     };
     const onGestureChange = (event: Event) => {
       const at = now();
       if (!at || !gesture) return;
       event.preventDefault();
       const pinch = event as GestureEvent;
+      const point = onPicture(pointIn(stage, pinch), at);
+      const zoomed = zoomAt(
+        gesture.view,
+        gesture.scale * pinch.scale,
+        at.area,
+        at.image,
+        point,
+        at.ratio,
+      );
+      const by = turnedBy(pinch.rotation || 0, gesture);
       set(
         id,
-        zoomAt(
-          gesture.view,
-          gesture.scale * pinch.scale,
-          at.area,
-          at.image,
-          onPicture(pointIn(stage, pinch), at),
-          at.ratio,
-        ),
+        by
+          ? turnTo(zoomed, (zoomed.turn ?? 0) + by, at.area, at.image, {
+              at: point,
+            })
+          : zoomed,
       );
     };
     const onGestureEnd = () => {
@@ -148,6 +181,8 @@ export function useStageGestures(
       scale: number;
       distance: number;
       middle: { x: number; y: number };
+      angle: number;
+      turning: number | null;
     } | null = null;
     const spread = () => {
       const [a, b] = [...touches.values()];
@@ -155,6 +190,7 @@ export function useStageGestures(
       return {
         distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
         middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
       };
     };
     // A finger's last taps: where and when it went down, and the tap before.
@@ -199,7 +235,7 @@ export function useStageGestures(
         if (!at || !two) return;
         event.preventDefault();
         event.stopPropagation();
-        pinch = { view: at.view, scale: at.scale, ...two };
+        pinch = { view: at.view, scale: at.scale, turning: null, ...two };
       }
     };
     const onMove = (event: PointerEvent) => {
@@ -227,18 +263,24 @@ export function useStageGestures(
       const at = now();
       const two = spread();
       if (!at || !two) return;
+      const middle = onPicture(pinch.middle, at);
       const zoomed = zoomAt(
         pinch.view,
         (pinch.scale * two.distance) / pinch.distance,
         at.area,
         at.image,
-        onPicture(pinch.middle, at),
+        middle,
         at.ratio,
       );
+      const by = turnedBy(two.angle - pinch.angle, pinch);
       set(
         id,
         panBy(
-          zoomed,
+          by
+            ? turnTo(zoomed, (zoomed.turn ?? 0) + by, at.area, at.image, {
+                at: middle,
+              })
+            : zoomed,
           two.middle.x - pinch.middle.x,
           two.middle.y - pinch.middle.y,
           at.area,
@@ -270,7 +312,7 @@ export function useStageGestures(
       lastTap = second ? null : { ...point, at: event.timeStamp };
       // Two taps close an outline, or are two of its points.
       if (toolOf(heldTool(id))?.group === 'area') return;
-      if (second && viewOf(id).zoom !== null) set(id, FIT_VIEW);
+      if (second && viewOf(id).zoom !== null) set(id, fitted(viewOf(id)));
     };
 
     stage.addEventListener('wheel', onWheel, { passive: false });

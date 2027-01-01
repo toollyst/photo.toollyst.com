@@ -1,6 +1,12 @@
 'use client';
 
-import { follow, layerFrame, selectOne, usePhotoStore } from '@photo/editor';
+import {
+  flatAt,
+  follow,
+  layerFrame,
+  selectOne,
+  usePhotoStore,
+} from '@photo/editor';
 import {
   addPoint,
   bendSegment,
@@ -145,7 +151,7 @@ export function usePointPress(photoId: string): {
           });
           put(path);
           if (finger && path) {
-            const client = { x: e.clientX, y: e.clientY };
+            const client = flatAt(e);
             const keys = { shift: e.shiftKey, alt: e.altKey };
             const now = { at: hand, client, keys, trail: [] };
             showUnder(

@@ -1,6 +1,6 @@
 'use client';
 
-import { follow, useEscape, useStageView, useT } from '@photo/editor';
+import { flatAt, follow, useEscape, useStageView, useT } from '@photo/editor';
 import { meshLines } from '@photo/engine';
 import {
   type PointerEvent as ReactPointerEvent,
@@ -102,7 +102,7 @@ export function MeshStage({
           showUnder(
             {
               at: hand,
-              client: { x: moved.clientX, y: moved.clientY },
+              client: flatAt(moved),
               keys: { shift: moved.shiftKey, alt: moved.altKey },
               trail: [],
               dragged: true,

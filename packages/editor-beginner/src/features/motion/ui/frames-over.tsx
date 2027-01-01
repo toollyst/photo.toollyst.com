@@ -2,6 +2,8 @@
 
 import { frameDocument, frameStarts } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   layerFrame,
   type Photo,
   selectOne,
@@ -55,10 +57,10 @@ export function FramesOver({ photo }: { photo: Photo }) {
     };
   };
   const pick = (event: PointerEvent<HTMLDivElement>) => {
-    const area = event.currentTarget.getBoundingClientRect();
+    const area = boxOn(event.currentTarget);
     const at = {
-      x: (event.clientX - area.left) / area.width,
-      y: (event.clientY - area.top) / area.height,
+      x: (flatAt(event).x - area.left) / area.width,
+      y: (flatAt(event).y - area.top) / area.height,
     };
     const under = rows.find(({ id }) => {
       if (inFrame(photo, index, id).hidden) return false;

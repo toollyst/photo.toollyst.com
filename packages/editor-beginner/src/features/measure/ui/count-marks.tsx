@@ -58,7 +58,7 @@ const Marks = memo(function Marks({
             style={{ width: marker * 2, height: marker * 2 }}
           />
           <span
-            className="absolute bottom-0 left-1 leading-none font-medium whitespace-nowrap [paint-order:stroke] [-webkit-text-stroke:3px_white]"
+            className="stage-upright absolute bottom-0 left-1 leading-none font-medium whitespace-nowrap [paint-order:stroke] [-webkit-text-stroke:3px_white]"
             style={{ fontSize: label }}
           >
             {i + 1}

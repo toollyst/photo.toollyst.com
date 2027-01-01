@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   StepPlaces,
   stepPlaces,
   type ToolStageProps,
@@ -152,12 +154,9 @@ export function DimensionStage({ photoId, image }: ToolStageProps) {
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const finger = event.pointerType === 'touch';
-    const start = pixelAt(box, frame, {
-      x: event.clientX,
-      y: event.clientY,
-    });
+    const start = pixelAt(box, frame, flatAt(event));
     const from = leveled(places.at(-1), start, event.shiftKey);
     let far = false;
     let to = from;
@@ -181,7 +180,7 @@ export function DimensionStage({ photoId, image }: ToolStageProps) {
         }
         far ||=
           dragged &&
-          Math.hypot(client.x - event.clientX, client.y - event.clientY) >=
+          Math.hypot(client.x - flatAt(event).x, client.y - flatAt(event).y) >=
             LEAST;
         to = leveled(
           first ? from : way === 'angular' ? places[0] : places.at(-1),

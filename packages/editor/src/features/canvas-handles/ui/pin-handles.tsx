@@ -1,9 +1,9 @@
 'use client';
 
 import type { FieldPin } from '@photo/engine';
-
 import type { StepPlace } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 import {
   arcPath,
@@ -156,7 +156,7 @@ export function PinHandles({
               set([[prop, pins.filter((_, i) => i !== index)]], true);
               return;
             }
-            const way = ARROWS[event.key];
+            const way = ARROWS[flatKey(event.key)];
             if (!way) return;
             event.preventDefault();
             event.stopPropagation();

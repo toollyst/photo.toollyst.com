@@ -1,4 +1,4 @@
-import { type By, screenRatio } from '@photo/editor';
+import { type By, boxOn, screenRatio } from '@photo/editor';
 import { type EdgeView, type Size, sameData } from '@photo/engine';
 
 import {
@@ -191,13 +191,11 @@ export class OverPicture<Wanted extends Over> {
 
   private geometry(): Geometry | null {
     const stage = this.box.closest('[data-stage]');
-    const picture = this.box.getBoundingClientRect();
+    const picture = boxOn(this.box);
     if (!stage || !picture.width || !picture.height) return null;
-    const { left, top } = stage.getBoundingClientRect();
-    const { clientWidth: width, clientHeight: height } = stage;
     return {
       picture,
-      stage: { left, top, width, height },
+      stage: boxOn(stage),
       ratio: screenRatio(),
     };
   }
@@ -308,7 +306,7 @@ export class OverPicture<Wanted extends Over> {
   /** The small one shows round a canvas and not under it, as that is on the screen now. */
   private surround(index: number, { picture, ratio }: Geometry) {
     if (!this.under) return;
-    const over = this.canvases[index].getBoundingClientRect();
+    const over = boxOn(this.canvases[index]);
     // Glided by transform alone (`glide`), nothing is on whole pixels of the
     // screen: a px into it on the way, sooner than a line of the bare photo.
     const glides = this.box.closest('[data-stage-now]')?.getAnimations();

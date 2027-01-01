@@ -46,6 +46,7 @@ import {
 } from '../../../features/print-preview';
 import {
   BARE,
+  TurnBar,
   useZoomKeys,
   ZoomBar,
   ZoomButton,
@@ -332,6 +333,7 @@ export function BeginnerEditor({
                   <FindingPill photoId={photoId} />
                   <LongLayerPill photoId={photoId} />
                   <LookSaid photo={photo} />
+                  <TurnBar photoId={photoId} />
                   <CompareBar photo={photo} />
                   <PrintBar photo={photo} />
                   <PatternBar photo={photo} />

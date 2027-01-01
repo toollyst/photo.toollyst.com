@@ -1,6 +1,6 @@
 'use client';
 
-import { useT } from '@photo/editor';
+import { stageTurn, useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import {
   type ReactNode,
@@ -95,6 +95,9 @@ function Glass({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  // The way the photo is seen, to the nearest quarter: its square stays full.
+  const { turn, flipped } = stageTurn();
+  const quarter = Math.round(turn / 90) * 90;
   const drawn = useEffectEvent((context: CanvasRenderingContext2D) =>
     onDrawn?.(context),
   );
@@ -125,7 +128,10 @@ function Glass({
       }}
       className="pointer-events-none fixed inset-auto m-0 overflow-hidden rounded-xl border-0 bg-popover p-0 text-popover-foreground shadow-lg ring-1 ring-border"
     >
-      <div className="relative bg-checkerboard">
+      <div
+        className="relative bg-checkerboard"
+        style={{ rotate: `${quarter}deg`, scale: flipped ? '-1 1' : undefined }}
+      >
         <canvas
           ref={canvas}
           width={ACROSS}

@@ -107,7 +107,7 @@ function Left({
       onClick={onPress}
       className={cn(
         KNOB,
-        'h-6 min-w-6 px-1.5 text-2xs font-semibold whitespace-nowrap tabular-nums shadow-float after:absolute after:-inset-1 pointer-coarse:h-8 pointer-coarse:min-w-8 pointer-coarse:after:-inset-1.5',
+        'stage-upright h-6 min-w-6 px-1.5 text-2xs font-semibold whitespace-nowrap tabular-nums shadow-float after:absolute after:-inset-1 pointer-coarse:h-8 pointer-coarse:min-w-8 pointer-coarse:after:-inset-1.5',
         last
           ? '-translate-x-full translate-y-3'
           : 'translate-x-3 -translate-y-1/2',

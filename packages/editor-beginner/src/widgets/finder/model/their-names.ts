@@ -25,6 +25,9 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   'point-pick': msg('replace color'),
   mockup: msg('convert to mockup'),
   profiles: msg('adobe color, adobe standard'),
+  'turn-view': msg('rotate view'),
+  'view.mirror': msg('flip canvas'),
+  'view.upright': msg('reset view'),
 
   // Values of the photo.
   'value:light': msg('shadows/highlights, brightness/contrast'),

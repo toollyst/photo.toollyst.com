@@ -18,7 +18,9 @@ export type ToolGroup =
   | 'reshape'
   | 'crop'
   /** Of the photo's values: its button is beside them, not a tile. */
-  | 'color';
+  | 'color'
+  /** Of the view: two fingers, a key and the View menu take it, no tile. */
+  | 'view';
 
 type ToolBase = {
   id: string;

@@ -1,6 +1,15 @@
 'use client';
 
-import { cn, isModKey, panStage, useEscape } from '@photo/editor';
+import {
+  boxOn,
+  cn,
+  flatKey,
+  isModKey,
+  panStage,
+  seenWay,
+  stageTurn,
+  useEscape,
+} from '@photo/editor';
 import type { Size } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -32,8 +41,8 @@ const middleOf = (pixel: number, size: number) =>
 
 /** The middle of what shows of the photo. */
 function middle(own: Element, frame: Size): XY {
-  const picture = pictureUnder(own).getBoundingClientRect();
-  const stage = (own.closest('[data-stage]') ?? own).getBoundingClientRect();
+  const picture = boxOn(pictureUnder(own));
+  const stage = boxOn(own.closest('[data-stage]') ?? own);
   const x =
     (Math.max(picture.left, stage.left) +
       Math.min(picture.right, stage.right)) /
@@ -89,11 +98,11 @@ export function useKeyCross({
       else setCross(middle(own, frame));
       return;
     }
-    const by = ARROWS[event.key];
+    const by = ARROWS[flatKey(event.key)];
     if (!cross || !by || event.altKey || isModKey(event.nativeEvent)) return;
     event.preventDefault();
     event.stopPropagation();
-    const picture = pictureUnder(own).getBoundingClientRect();
+    const picture = boxOn(pictureUnder(own));
     const scale = picture.width / frame.width;
     const step = Math.max(1, Math.round((event.shiftKey ? FAR : 1) / scale));
     const next = {
@@ -102,15 +111,16 @@ export function useKeyCross({
     };
     setCross(next);
     // It stays on the stage: the photo comes along.
-    const stage = own.closest('[data-stage]')?.getBoundingClientRect();
-    if (!stage) return;
+    const stage = boxOn(own.closest('[data-stage]') ?? own);
     const left = picture.left + next.x * scale;
     const top = picture.top + next.y * scale;
     const out = (at: number, from: number, to: number) =>
       at < from + EDGE ? from + EDGE - at : at > to - EDGE ? to - EDGE - at : 0;
     const dx = out(left, stage.left, stage.right);
     const dy = out(top, stage.top, stage.bottom);
-    if (dx || dy) panStage(photoId, dx, dy);
+    if (!dx && !dy) return;
+    const way = seenWay({ x: dx, y: dy }, stageTurn());
+    panStage(photoId, way.x, way.y);
   };
   return {
     cross,

@@ -1,6 +1,14 @@
 'use client';
 
-import { follow, useFinger, useShownPicture, useT } from '@photo/editor';
+import {
+  boxOn,
+  flatAt,
+  flatKey,
+  follow,
+  useFinger,
+  useShownPicture,
+  useT,
+} from '@photo/editor';
 import type { Size } from '@photo/engine';
 import { type ComponentProps, useRef, useState } from 'react';
 
@@ -86,11 +94,11 @@ export function LineStage({
   const picture = seen === undefined ? (whole ?? shown) : seen?.picture;
 
   const placeAt = (event: { clientX: number; clientY: number }): XY => {
-    const bounds = root.current?.getBoundingClientRect();
+    const bounds = root.current && boxOn(root.current);
     if (!bounds) return { x: 0, y: 0 };
     return inside({
-      x: (event.clientX - bounds.left) / bounds.width,
-      y: (event.clientY - bounds.top) / bounds.height,
+      x: (flatAt(event).x - bounds.left) / bounds.width,
+      y: (flatAt(event).y - bounds.top) / bounds.height,
     });
   };
   const isShort = ({ a, b }: Ends) => {
@@ -194,7 +202,7 @@ export function LineStage({
       ArrowRight: [1, 0],
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
-    }[event.key];
+    }[flatKey(event.key)];
     if (!way || !box) return;
     event.preventDefault();
     // A pixel of the screen, or one of the photo when that is larger.

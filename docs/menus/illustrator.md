@@ -136,7 +136,7 @@
 | Trim View, Presentation Mode, Screen Mode | N-22 | |
 | Proof Setup, Proof Colors | 있음 | 인쇄 미리보기 |
 | Zoom, Fit Artboard, Fit All, Actual Size | 있음 | 확대와 맞춤 |
-| Rotate View | N-22 | |
+| Rotate View | 있음 | 화면 돌려 보기(⇧H), 두 손가락 |
 | Show Edges, Bounding Box, Transparency Grid, Gradient Annotator, Corner Widget | 있음 | 고른 것의 윤곽과 손잡이, 투명 바둑판, 모퉁이 점 |
 | Show Live Paint Gaps, Show Text Threads | 있음 | 도구를 쥔 동안 |
 | Smart Guides, Perspective Grid, Rulers, Grid, Guides | 있음 | 자, 격자, 안내선 |

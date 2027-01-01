@@ -2,7 +2,9 @@
 
 import type { BodySettings, FaceSettings } from '@photo/doc';
 import {
+  boxOn,
   cn,
+  flatAt,
   follow,
   isTypingTarget,
   overBent,
@@ -322,19 +324,19 @@ function Handles({
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     if (kind === 'face') usePart.setState({ part: handle.part as typeof part });
     const from = rest(handle.at);
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     follow(event, {
       of: [],
       slop: 2,
       move: (e) => {
-        const px = frame.width / area.getBoundingClientRect().width;
+        const px = frame.width / boxOn(area).width;
         const set = draggedTo(
           handle,
           own as Record<string, number>,
           goesWith(handle),
           {
-            x: from.x + (e.clientX - press.x) * px,
-            y: from.y + (e.clientY - press.y) * px,
+            x: from.x + (flatAt(e).x - press.x) * px,
+            y: from.y + (flatAt(e).y - press.y) * px,
           },
         );
         moveTo(photoId, kind, change(handle, set));
@@ -407,7 +409,7 @@ function Handles({
             />
             <span
               aria-hidden="true"
-              className="absolute bottom-full rounded-md bg-glass px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground opacity-0 shadow-lg ring-1 ring-border transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 motion-reduce:transition-none"
+              className="stage-upright absolute bottom-full rounded-md bg-glass px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground opacity-0 shadow-lg ring-1 ring-border transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 motion-reduce:transition-none"
             >
               {names.join(' · ')}
             </span>

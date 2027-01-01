@@ -2,6 +2,7 @@
 
 import type { PhotoDocument } from '@photo/doc';
 import {
+  boxOn,
   cn,
   type Photo,
   pictureOnPhoto,
@@ -62,7 +63,7 @@ function DrawnToScreen({ picture }: { picture: ImageBitmap }) {
     if (!canvas || !context || !size) return;
     // As many as the screen puts it on, from where it begins on the page.
     // Looked at closely it is larger than the bitmap: that many are enough.
-    const { left, top, right, bottom } = canvas.getBoundingClientRect();
+    const { left, top, right, bottom } = boxOn(canvas);
     const wide = Math.max(1, pixelAt(right, ratio) - pixelAt(left, ratio));
     const high = Math.max(1, pixelAt(bottom, ratio) - pixelAt(top, ratio));
     canvas.width = Math.min(wide, picture.width);

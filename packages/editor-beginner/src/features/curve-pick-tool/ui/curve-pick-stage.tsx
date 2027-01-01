@@ -3,6 +3,7 @@
 import { heldOwn } from '@photo/doc';
 import {
   cn,
+  flatAt,
   type Photo,
   type Points,
   pointOf,
@@ -128,7 +129,7 @@ function Stage({ photo }: { photo: Photo }) {
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary) return;
-    const place = placeOn(stage.current, event.clientX, event.clientY);
+    const place = placeOn(stage.current, flatAt(event).x, flatAt(event).y);
     if (!place || refused()) return;
     const { clientY } = event;
     followColor(event, color.read(place), {
@@ -141,7 +142,7 @@ function Stage({ photo }: { photo: Photo }) {
         write(
           withPointMoved(points, index, {
             x: from.x,
-            y: from.y + (clientY - moved.clientY) / 255,
+            y: from.y + (clientY - flatAt(moved).y) / 255,
           }),
         );
       },
@@ -195,7 +196,7 @@ function Stage({ photo }: { photo: Photo }) {
       onPointerMove={(event) => {
         if (event.buttons || event.pointerType === 'touch') return;
         setAt(null);
-        point(placeOn(stage.current, event.clientX, event.clientY));
+        point(placeOn(stage.current, flatAt(event).x, flatAt(event).y));
       }}
       onPointerLeave={(event) => {
         if (!event.buttons) point(null);

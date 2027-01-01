@@ -1,3 +1,4 @@
+import { boxOn, flatAt } from '@photo/editor';
 import type { Size } from '@photo/engine';
 
 import { pictureUnder, pixelAt, type XY } from './drag-on-stage';
@@ -21,14 +22,11 @@ export function pressAt(
 ) {
   const by = event.pointerType === 'touch' ? 'finger' : 'mouse';
   const picture = pictureUnder(event.currentTarget as Element);
-  const box = picture.getBoundingClientRect();
+  const box = boxOn(picture);
   const px = frame.width / box.width;
   /** Where a place of the screen is, wherever the photo is by then. */
   const at = (client: { clientX: number; clientY: number }): XY =>
-    pixelAt(picture.getBoundingClientRect(), frame, {
-      x: client.clientX,
-      y: client.clientY,
-    });
+    pixelAt(boxOn(picture), frame, flatAt(client));
   return {
     at: at(event),
     place: at,

@@ -1,6 +1,6 @@
 'use client';
 
-import { type Photo, usePhotoStore } from '@photo/editor';
+import { boxOn, flatAt, type Photo, usePhotoStore } from '@photo/editor';
 import type { PressReading } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
@@ -53,11 +53,11 @@ export function useInkUnder(photo: Photo): number[] | null {
     };
     const onMove = (event: PointerEvent) => {
       const on = document.querySelector('[data-photo-shown]');
-      const box = on?.getBoundingClientRect();
+      const box = on && boxOn(on);
       if (!box?.width) return;
       const at = {
-        x: (event.clientX - box.left) / box.width,
-        y: (event.clientY - box.top) / box.height,
+        x: (flatAt(event).x - box.left) / box.width,
+        y: (flatAt(event).y - box.top) / box.height,
       };
       const over =
         at.x >= 0 &&

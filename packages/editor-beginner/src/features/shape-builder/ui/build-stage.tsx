@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  boxOn,
   shapeToolsHere,
   type ToolStageProps,
   useStageView,
@@ -91,7 +92,7 @@ export function BuildStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const scale = frame.width / box.width;
     const how = wayWith(way, event.altKey);
     const finds = how === 'join' || how === 'take';

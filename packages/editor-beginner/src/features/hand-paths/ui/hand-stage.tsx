@@ -2,7 +2,9 @@
 
 import { isStepLocked, pathOnPicture, pathStepOf } from '@photo/doc';
 import {
+  boxOn,
   EdgeFinder,
+  flatAt,
   type Photo,
   shapeToolsHere,
   type ToolStageProps,
@@ -138,12 +140,12 @@ export function HandStage({
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const surface = event.currentTarget;
-    const box = pictureUnder(surface).getBoundingClientRect();
+    const box = boxOn(pictureUnder(surface));
     const scale = frame.width / box.width;
     const by = event.pointerType === 'touch' ? 'finger' : 'mouse';
     const at = {
-      x: (event.clientX - box.left) * scale,
-      y: (event.clientY - box.top) * scale,
+      x: (flatAt(event).x - box.left) * scale,
+      y: (flatAt(event).y - box.top) * scale,
     };
     const photo = usePhotoStore.getState().photos[photoId];
     const from = draws ? endAt(photo, frame, at, NEAR[by] * scale) : null;

@@ -8,6 +8,7 @@ import {
 } from '@photo/doc';
 import {
   BRUSH_KEYS,
+  boxOn,
   changeMaskRow,
   isTypingTarget,
   keyCommand,
@@ -235,7 +236,7 @@ function MaskBrush({
         begun = true;
         begin(at, alt, shift);
       }
-      const box = picture.getBoundingClientRect().width / frame.width;
+      const box = boxOn(picture).width / frame.width;
       go(trail.length ? trail : [at], GAP / box);
       putRing(at);
       if (!finger) return;

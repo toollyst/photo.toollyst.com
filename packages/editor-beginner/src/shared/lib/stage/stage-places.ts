@@ -1,3 +1,4 @@
+import { boxOn, flatKey } from '@photo/editor';
 import {
   type KeyboardEvent,
   type RefObject,
@@ -30,7 +31,7 @@ export function placeOn(
   left: number,
   top: number,
 ): Place | null {
-  const box = photo?.getBoundingClientRect();
+  const box = photo && boxOn(photo);
   if (!box?.width || !box.height) return null;
   const x = (left - box.left) / box.width;
   const y = (top - box.top) / box.height;
@@ -39,7 +40,7 @@ export function placeOn(
 
 /** Where an arrow key moves the place, from the photo's middle; null for another key. */
 export function placeByKey(event: KeyboardEvent, at: Place | null) {
-  const arrow = ARROWS[event.key];
+  const arrow = ARROWS[flatKey(event.key)];
   if (!arrow) return null;
   event.preventDefault();
   event.stopPropagation();

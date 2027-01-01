@@ -3,7 +3,10 @@
 import { turnOf } from '@photo/doc';
 import {
   BRUSH_KEYS,
+  boxOn,
   cn,
+  flatAt,
+  flatKey,
   follow,
   keyCommand,
   msg,
@@ -158,11 +161,11 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
   const seenAlong = useSeen(photo, along);
 
   const placeAt = (event: { clientX: number; clientY: number }): XY => {
-    const bounds = root.current?.getBoundingClientRect();
+    const bounds = root.current && boxOn(root.current);
     if (!bounds) return { x: 0, y: 0 };
     return {
-      x: (event.clientX - bounds.left) / bounds.width,
-      y: (event.clientY - bounds.top) / bounds.height,
+      x: (flatAt(event).x - bounds.left) / bounds.width,
+      y: (flatAt(event).y - bounds.top) / bounds.height,
     };
   };
   const putAt = (at: Picked['at'], to: XY, key?: string) => {
@@ -230,7 +233,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
 
   /** Beside the frame: a drag turns the photo about the frame's middle, a press puts there what is picked. */
   const onBeside = (event: React.PointerEvent) => {
-    const bounds = root.current?.getBoundingClientRect();
+    const bounds = root.current && boxOn(root.current);
     if (event.button !== 0 || !bounds) return;
     const press = placeAt(event);
     const middle = {
@@ -238,7 +241,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
       y: bounds.top + (frame.y + frame.height / 2) * bounds.height,
     };
     const wayTo = (at: { clientX: number; clientY: number }) =>
-      (Math.atan2(at.clientY - middle.y, at.clientX - middle.x) * 180) /
+      (Math.atan2(flatAt(at).y - middle.y, flatAt(at).x - middle.x) * 180) /
       Math.PI;
     let last = wayTo(event);
     /** How far round the pointer has gone, past half a turn too. */
@@ -264,7 +267,7 @@ function Stage({ photo, image }: { photo: Photo; image: Size }) {
   };
 
   const onArrow = (at: Picked['at']) => (event: React.KeyboardEvent) => {
-    const way = ARROWS[event.key];
+    const way = ARROWS[flatKey(event.key)];
     if (!way || !box) return;
     event.preventDefault();
     const key = `crop ${at}`;

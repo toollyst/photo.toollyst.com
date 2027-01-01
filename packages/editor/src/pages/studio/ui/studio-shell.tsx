@@ -138,6 +138,13 @@ export function StudioShell({
         if (command === 'new-canvas') openNewCanvas();
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
+        if (command.startsWith('turn:') && activeId) {
+          // With the editor's own code: Home comes without it.
+          const by = Number(command.slice('turn:'.length));
+          void import('../../../features/compare-view').then(
+            ({ turnStageBy }) => turnStageBy(activeId, by),
+          );
+        }
         if (command === 'feedback') useFeedbackStore.getState().openFeedback();
         if (command === 'settings') openSettings();
         if (command === 'select-all') selectAllHere();

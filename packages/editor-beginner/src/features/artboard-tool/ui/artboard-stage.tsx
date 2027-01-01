@@ -170,7 +170,7 @@ const Page = memo(function Page({
     >
       <span
         className={cn(
-          'absolute top-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-x-1.5 rounded-md bg-glass px-1.5 py-0.5 text-2xs text-foreground ring-1 ring-border',
+          'stage-upright absolute top-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-x-1.5 rounded-md bg-glass px-1.5 py-0.5 text-2xs text-foreground ring-1 ring-border',
           picked && 'bg-brand text-brand-foreground ring-0',
         )}
       >

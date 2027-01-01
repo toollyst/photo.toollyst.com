@@ -2,6 +2,7 @@
 
 import { type GradientIn, gradientColors } from '@photo/doc';
 import {
+  flatAt,
   follow,
   isModKey,
   isTypingTarget,
@@ -129,7 +130,7 @@ export function GradientLineStage({
           showUnder(
             {
               at: hand,
-              client: { x: moved.clientX, y: moved.clientY },
+              client: flatAt(moved),
               keys: { shift: moved.shiftKey, alt: moved.altKey },
               trail: [],
               dragged: true,

@@ -1,7 +1,7 @@
 'use client';
 
 import type { Step } from '@photo/doc';
-import { cn, follow, type Photo, useT } from '@photo/editor';
+import { boxOn, cn, flatAt, follow, type Photo, useT } from '@photo/editor';
 import type { Size, TabStop, TextLetters } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -74,10 +74,10 @@ export function TabRuler({
   const placeOf = (event: { clientX: number; clientY: number }) => {
     const own = ruler.current;
     if (!own) return { at: 0, off: 0, unit: 1 };
-    const picture = pictureUnder(own).getBoundingClientRect();
+    const picture = boxOn(pictureUnder(own));
     const scale = picture.width / frame.width;
-    const dx = event.clientX - (picture.left + start[0] * scale);
-    const dy = event.clientY - (picture.top + start[1] * scale);
+    const dx = flatAt(event).x - (picture.left + start[0] * scale);
+    const dy = flatAt(event).y - (picture.top + start[1] * scale);
     const along = dx * Math.cos(angle) + dy * Math.sin(angle);
     const down = -dx * Math.sin(angle) + dy * Math.cos(angle);
     return {

@@ -1,6 +1,6 @@
 'use client';
 
-import { isTypingTarget, useT } from '@photo/editor';
+import { boxOn, flatAt, isTypingTarget, useT } from '@photo/editor';
 import type { Size } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -49,9 +49,9 @@ export function overOf(
   frame: Size,
   event: Mouse & { pointerType?: string },
 ): Over {
-  const box = pictureUnder(part).getBoundingClientRect();
+  const box = boxOn(pictureUnder(part));
   return {
-    at: pixelAt(box, frame, { x: event.clientX, y: event.clientY }),
+    at: pixelAt(box, frame, flatAt(event)),
     px: frame.width / box.width,
     ...keysOf(event),
     mod: event.metaKey || event.ctrlKey,

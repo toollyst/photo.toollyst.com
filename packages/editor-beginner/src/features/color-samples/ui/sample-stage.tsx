@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   type ToolStageProps,
   usePhotoStore,
   useStageView,
@@ -34,8 +36,8 @@ export function SampleStage({ photoId }: ToolStageProps) {
   const [away, setAway] = useState(false);
   if (!photo) return null;
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
-    const at = pixelAt(box, frame, { x: event.clientX, y: event.clientY });
+    const box = boxOn(pictureUnder(event.currentTarget));
+    const at = pixelAt(box, frame, flatAt(event));
     const reach = event.pointerType === 'touch' ? REACH.coarse : REACH.fine;
     const id = sampleNear(photo, at, (reach * frame.width) / box.width);
     if (id && event.altKey) {

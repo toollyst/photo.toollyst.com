@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  boxOn,
   cn,
   frameSide,
   type Photo,
@@ -63,8 +64,12 @@ export function BentOver({
   const { width, height } = size;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another view is another size
   const sideNow = useCallback(() => {
-    const box = canvas.current?.parentElement?.getBoundingClientRect();
-    return frameSide(box ?? { width, height }, ratio, Math.max(width, height));
+    const over = canvas.current?.parentElement;
+    return frameSide(
+      over ? boxOn(over) : { width, height },
+      ratio,
+      Math.max(width, height),
+    );
   }, [view, ratio, width, height]);
   const still = useStill(photo, image, bending, bent, sideNow);
   const some = !!bending;
@@ -84,15 +89,15 @@ export function BentOver({
         return;
       }
       if (!still) return;
-      const { left, top } = stage.getBoundingClientRect();
+      const seen = boxOn(stage);
       const placed = placedView(
         {
-          picture: box.getBoundingClientRect(),
+          picture: boxOn(box),
           stage: {
-            left: left - PAST,
-            top: top - PAST,
-            width: stage.clientWidth + 2 * PAST,
-            height: stage.clientHeight + 2 * PAST,
+            left: seen.left - PAST,
+            top: seen.top - PAST,
+            width: seen.width + 2 * PAST,
+            height: seen.height + 2 * PAST,
           },
           ratio,
         },

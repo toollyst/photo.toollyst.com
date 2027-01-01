@@ -1,6 +1,6 @@
 'use client';
 
-import { cn, useT } from '@photo/editor';
+import { boxOn, cn, flatAt, useT } from '@photo/editor';
 import { type PointerEvent, type ReactNode, useRef, useState } from 'react';
 
 import {
@@ -50,10 +50,10 @@ export function PlaceSurface({
           event.stopPropagation();
           surface.current?.focus({ preventScroll: true });
           setCross(null);
-          const box = event.currentTarget.getBoundingClientRect();
+          const box = boxOn(event.currentTarget);
           onPress(event, {
-            x: (event.clientX - box.left) / box.width,
-            y: (event.clientY - box.top) / box.height,
+            x: (flatAt(event).x - box.left) / box.width,
+            y: (flatAt(event).y - box.top) / box.height,
           });
         }}
         onBlur={() => setCross(null)}

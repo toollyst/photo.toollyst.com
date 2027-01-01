@@ -12,6 +12,7 @@ import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
 import { keyCommand, useKeyLabels } from '../../../shared/keymap';
 import { isTypingTarget } from '../../../shared/lib/keyboard';
+import { boxOn, flatAt } from '../../../shared/lib/stage-turn';
 import {
   BRUSH_KEYS,
   BRUSH_SIZE,
@@ -112,11 +113,11 @@ export function BrushHandles({
   }, [tool]);
 
   const at = (event: { clientX: number; clientY: number }) => {
-    const bounds = areaRef.current?.getBoundingClientRect();
+    const bounds = areaRef.current && boxOn(areaRef.current);
     if (!bounds) return null;
     return {
-      x: (event.clientX - bounds.left) / bounds.width,
-      y: (event.clientY - bounds.top) / bounds.height,
+      x: (flatAt(event).x - bounds.left) / bounds.width,
+      y: (flatAt(event).y - bounds.top) / bounds.height,
     };
   };
 

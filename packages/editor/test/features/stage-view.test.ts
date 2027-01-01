@@ -9,13 +9,19 @@ import {
 import {
   boxOf,
   FIT_VIEW,
+  fitted,
+  flipped,
   nextZoom,
   panBy,
   SLACK,
+  scaleOf,
   screenZoom,
+  turnOf,
+  turnTo,
   ZOOM_LEVELS,
   zoomAt,
 } from '../../src/features/compare-view/lib/view';
+import { flatPoint } from '../../src/shared/lib/stage-turn';
 
 const area = { left: 24, top: 24, width: 800, height: 600 };
 const image = { width: 1600, height: 1200 };
@@ -243,5 +249,48 @@ describe('where the picture falls between the screen’s pixels', () => {
     const end = onPixels(boxOf(view, area, image), origin, 1);
     expect(end.left - start.left).toBe(12);
     expect(end.top - start.top).toBe(-8);
+  });
+
+  it('fits what is turned, and pans it the way the hand goes', () => {
+    const turned = turnTo(FIT_VIEW, 90, area, image);
+    expect(turned.turn).toBe(90);
+    // 1200 × 1600 as it is seen, in 800 × 600.
+    expect(scaleOf(turned, area, image)).toBeCloseTo(600 / 1600);
+    const zoomed = { ...turned, zoom: 1 };
+    const before = boxOf(zoomed, area, image);
+    const after = boxOf(panBy(zoomed, 40, 0, area, image), area, image);
+    // To the right on the screen is up the picture turned clockwise.
+    expect(after.left - before.left).toBeCloseTo(0);
+    expect(after.top - before.top).toBeCloseTo(-40);
+  });
+
+  it('keeps the point under the fingers as it turns and as it zooms', () => {
+    const middle = { x: 424, y: 324 };
+    const at = { x: 300, y: 200 };
+    const under = (view: Parameters<typeof boxOf>[0]) => {
+      const box = boxOf(view, area, image);
+      const flat = flatPoint(at, middle, turnOf(view));
+      return [(flat.x - box.left) / box.width, (flat.y - box.top) / box.height];
+    };
+    const start = zoomAt(FIT_VIEW, 1, area, image);
+    const turned = turnTo(start, 37, area, image, { at });
+    const [x, y] = under(start);
+    expect(under(turned)[0]).toBeCloseTo(x);
+    expect(under(turned)[1]).toBeCloseTo(y);
+    const mirrored = flipped(turned);
+    const [a, b] = under(mirrored);
+    const closer = zoomAt(mirrored, 2, area, image, at);
+    expect(under(closer)[0]).toBeCloseTo(a);
+    expect(under(closer)[1]).toBeCloseTo(b);
+    expect(closer.flipped).toBe(true);
+  });
+
+  it('lands on a quarter turn, or goes by steps; fitted again, stays turned', () => {
+    expect(turnTo(FIT_VIEW, 88, area, image).turn).toBe(90);
+    expect(turnTo(FIT_VIEW, 88, area, image, { lands: false }).turn).toBe(88);
+    expect(turnTo(FIT_VIEW, 40, area, image, { steps: 15 }).turn).toBe(45);
+    const view = turnTo(zoomAt(FIT_VIEW, 1, area, image), 30, area, image);
+    expect(fitted(view)).toEqual({ ...FIT_VIEW, turn: 30 });
+    expect(flipped(flipped(view))).toEqual({ ...view, flipped: false });
   });
 });

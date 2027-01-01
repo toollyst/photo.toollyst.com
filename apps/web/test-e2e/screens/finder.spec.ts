@@ -256,6 +256,12 @@ test('every tool is taken by its name, and every value of the photo comes up', a
             exact: true,
           }),
         )
+        // The view's own: the bar over the photo.
+        .or(
+          tool.id === 'tool:turn-view'
+            ? page.locator('[data-turn-bar]')
+            : page.locator('no-other'),
+        )
         .first(),
       tool.id,
     ).toBeVisible();

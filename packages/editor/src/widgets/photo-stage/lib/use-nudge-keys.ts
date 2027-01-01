@@ -1,9 +1,9 @@
 import { transformSteps } from '@photo/doc';
 import type { Placement } from '@photo/engine';
 import { useEffect } from 'react';
-
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
+import { flatKey } from '../../../shared/lib/stage-turn';
 
 import type { StageEdit } from './use-stage-edit';
 
@@ -27,7 +27,7 @@ export function useNudgeKeys(photo: Photo, edit: StageEdit, enabled: boolean) {
         ArrowRight: [1, 0],
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
-      }[event.key];
+      }[flatKey(event.key)];
       if (
         !move ||
         event.defaultPrevented ||

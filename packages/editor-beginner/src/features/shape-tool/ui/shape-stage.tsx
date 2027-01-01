@@ -2,6 +2,8 @@
 
 import { drawShape, shapeLines, snapSceneOf } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   SnapMarks,
   type SnapMarksState,
   type ToolStageProps,
@@ -99,12 +101,12 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const scale = frame.width / box.width;
     const land = landing(scale);
     const pressed = {
-      x: (event.clientX - box.left) * scale,
-      y: (event.clientY - box.top) * scale,
+      x: (flatAt(event).x - box.left) * scale,
+      y: (flatAt(event).y - box.top) * scale,
     };
     let start: XY | null = null;
     let hand: XY | null = null;

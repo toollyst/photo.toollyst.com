@@ -2,7 +2,9 @@
 
 import type { PlacedPin } from '@photo/doc';
 import {
+  boxOn,
   cn,
+  flatAt,
   follow,
   isTypingTarget,
   type Photo,
@@ -238,7 +240,7 @@ function Pinning({
       of: [],
       slop: 2,
       move: (e) => {
-        next = move(e, area.getBoundingClientRect());
+        next = move(e, boxOn(area));
         show(next, label);
       },
       end: (done, moved) => {
@@ -249,13 +251,13 @@ function Pinning({
     });
   };
   const onPin = (index: number) => (event: ReactPointerEvent) => {
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const { to } = own[index];
     drag(event, index, 'Move a pin', (e, box) =>
       pinMoved(own, index, {
         to: {
-          x: to.x + (e.clientX - press.x) / box.width,
-          y: to.y + (e.clientY - press.y) / box.height,
+          x: to.x + (flatAt(e).x - press.x) / box.width,
+          y: to.y + (flatAt(e).y - press.y) / box.height,
         },
       }),
     );
@@ -264,12 +266,12 @@ function Pinning({
     const { to, turn } = own[index];
     const angle = (e: { clientX: number; clientY: number }, box: DOMRect) =>
       (Math.atan2(
-        e.clientY - (box.top + to.y * box.height),
-        e.clientX - (box.left + to.x * box.width),
+        flatAt(e).y - (box.top + to.y * box.height),
+        flatAt(e).x - (box.left + to.x * box.width),
       ) *
         180) /
       Math.PI;
-    const area = root.current?.getBoundingClientRect();
+    const area = root.current && boxOn(root.current);
     if (!area) return;
     const from = angle(event, area);
     drag(event, index, 'Turn a pin', (e, box) => {
@@ -282,7 +284,7 @@ function Pinning({
   const onKey = (index: number) => (event: ReactKeyboardEvent) => {
     const pin = own[index];
     if (!pin || isTypingTarget(event.target)) return;
-    const box = root.current?.getBoundingClientRect();
+    const box = root.current && boxOn(root.current);
     const way = ARROWS[event.key];
     const toward = event.key === ']' || event.key === '}' ? 1 : -1;
     const isTurn = turns && ['[', ']', '{', '}'].includes(event.key);

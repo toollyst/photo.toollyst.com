@@ -11,9 +11,12 @@ import {
   setRulerZero,
 } from '@photo/doc';
 import {
+  boxOn,
+  flatAt,
   follow,
   goesFree,
   layerFrame,
+  onScreen,
   type Photo,
   type RulerPress,
   setStageAids,
@@ -76,7 +79,8 @@ const pictureOn = (part: Element) =>
   stageOf(part)?.querySelector('[data-photo-shown]') ?? null;
 
 /** Whether a place on the screen is on a ruler, or off the stage. */
-function isAway(part: Element, axis: 'x' | 'y', { x, y }: XY) {
+function isAway(part: Element, axis: 'x' | 'y', client: XY) {
+  const { x, y } = onScreen(client);
   const stage = stageOf(part)?.getBoundingClientRect();
   if (!stage) return true;
   const ruler = stageOf(part)
@@ -137,14 +141,14 @@ function carry(
   const picture = pictureOn(part);
   const frame = layerFrame(photo);
   if (!picture) return;
-  const box = picture.getBoundingClientRect();
+  const box = boxOn(picture);
   const land = landing(photo, frame, box.width / frame.width);
   let hand: InHand | null = null;
   const put = (e: PointerEvent, moving: boolean) => {
-    const client = { x: e.clientX, y: e.clientY };
+    const client = flatAt(e);
     // ⌥ while it is pulled out: the other way.
     const axis = id || !e.altKey ? begun : begun === 'x' ? 'y' : 'x';
-    const over = pixelAt(picture.getBoundingClientRect(), frame, client);
+    const over = pixelAt(boxOn(picture), frame, client);
     const at = moving || was === undefined ? land(axis, over[axis], e) : was;
     hand = {
       photoId: photo.id,
@@ -214,10 +218,7 @@ function carrySlant(
   const frame = layerFrame(photo);
   if (!picture) return;
   const placeOf = (e: { clientX: number; clientY: number }) =>
-    pixelAt(picture.getBoundingClientRect(), frame, {
-      x: e.clientX,
-      y: e.clientY,
-    });
+    pixelAt(boxOn(picture), frame, flatAt(e));
   const from = placeOf(event);
   const press = (at: XY, line: Slant, away: boolean, moving: boolean) =>
     take({
@@ -240,7 +241,7 @@ function carrySlant(
     slop: SLOP,
     move: (e) => {
       const at = placeOf(e);
-      const client = { x: e.clientX, y: e.clientY };
+      const client = flatAt(e);
       const line = {
         x: guide.x + at.x - from.x,
         y: guide.y + at.y - from.y,
@@ -293,10 +294,7 @@ export function turnGuide(
     of: [],
     slop: 0,
     move: (e) => {
-      const at = pixelAt(picture.getBoundingClientRect(), frame, {
-        x: e.clientX,
-        y: e.clientY,
-      });
+      const at = pixelAt(boxOn(picture), frame, flatAt(e));
       const free = (Math.atan2(at.y - about.y, at.x - about.x) * 180) / Math.PI;
       const near = Math.round(free / 45) * 45;
       angle = e.shiftKey
@@ -322,21 +320,14 @@ function carryZero(photo: Photo, event: React.PointerEvent<HTMLElement>) {
   const picture = pictureOn(event.currentTarget);
   const frame = layerFrame(photo);
   if (!picture) return;
-  const land = landing(
-    photo,
-    frame,
-    picture.getBoundingClientRect().width / frame.width,
-  );
+  const land = landing(photo, frame, boxOn(picture).width / frame.width);
   let at: XY | null = null;
   letGuideGo();
   follow(event, {
     of: [],
     slop: SLOP,
     move: (e) => {
-      const over = pixelAt(picture.getBoundingClientRect(), frame, {
-        x: e.clientX,
-        y: e.clientY,
-      });
+      const over = pixelAt(boxOn(picture), frame, flatAt(e));
       at = { x: land('x', over.x, e), y: land('y', over.y, e) };
       take({
         photoId: photo.id,
@@ -381,7 +372,7 @@ export function guideNear(
   // A finger is as wide as what it meant to press beside it.
   if (!shown || locked || !guides.length || (coarse && !rulers)) return null;
   const frame = layerFrame(photo);
-  const box = picture.getBoundingClientRect();
+  const box = boxOn(picture);
   const over = pixelAt(box, frame, client);
   let reach = (coarse ? REACH.coarse : REACH.fine) * (frame.width / box.width);
   let near: PlacedGuide | PlacedSlant | null = null;
@@ -405,12 +396,7 @@ export function grabGuide(
   const picture = pictureOn(event.currentTarget);
   const guide =
     picture &&
-    guideNear(
-      photo,
-      picture,
-      { x: event.clientX, y: event.clientY },
-      event.pointerType === 'touch',
-    );
+    guideNear(photo, picture, flatAt(event), event.pointerType === 'touch');
   if (!guide) return false;
   event.preventDefault();
   if ('axis' in guide) carry(photo, event, guide);

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   follow,
   type Photo,
   type ToolStageProps,
@@ -85,16 +87,15 @@ function Meshed({
   ].join('');
 
   /** The photo on the screen. */
-  const shown = () =>
-    root.current && pictureUnder(root.current).getBoundingClientRect();
+  const shown = () => root.current && boxOn(pictureUnder(root.current));
   /** Where a pointer is in the box before its warp. */
   const placeOf = (e: { clientX: number; clientY: number }): XY | null => {
     const box = shown();
     return (
       (box &&
         inBox(bent, {
-          x: (e.clientX - box.left) / box.width,
-          y: (e.clientY - box.top) / box.height,
+          x: (flatAt(e).x - box.left) / box.width,
+          y: (flatAt(e).y - box.top) / box.height,
         })) ??
       null
     );

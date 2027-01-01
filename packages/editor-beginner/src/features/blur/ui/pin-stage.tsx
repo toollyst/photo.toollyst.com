@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   follow,
   pickPin,
   StepPlaces,
@@ -52,7 +54,7 @@ export function PinStage({ photoId, image }: ToolStageProps) {
       <PlaceSurface
         label={t('Press where the photo stays sharp to put a pin there.')}
         onPress={(event, at) => {
-          const box = event.currentTarget.getBoundingClientRect();
+          const box = boxOn(event.currentTarget);
           let pins: FieldPin[] = [];
           follow(event, {
             start: () => {
@@ -67,8 +69,8 @@ export function PinStage({ photoId, image }: ToolStageProps) {
                   index === pins.length - 1
                     ? {
                         ...pin,
-                        x: (moved.clientX - box.left) / box.width,
-                        y: (moved.clientY - box.top) / box.height,
+                        x: (flatAt(moved).x - box.left) / box.width,
+                        y: (flatAt(moved).y - box.top) / box.height,
                       }
                     : pin,
                 ),

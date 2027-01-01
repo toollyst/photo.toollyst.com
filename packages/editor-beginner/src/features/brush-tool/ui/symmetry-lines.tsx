@@ -1,6 +1,6 @@
 'use client';
 
-import { useFinger, useT } from '@photo/editor';
+import { boxOn, flatKey, useFinger, useT } from '@photo/editor';
 import { type Size, symmetryLines } from '@photo/engine';
 import type {
   CSSProperties,
@@ -59,7 +59,7 @@ export function SymmetryLines({
       move: ({ at, dragged, keys }) => {
         press ??= at;
         if (!dragged) return;
-        const px = frame.width / shown.getBoundingClientRect().width;
+        const px = frame.width / boxOn(shown).width;
         // ⇧: only across, or only down.
         const across =
           !keys.shift || Math.abs(at.x - press.x) >= Math.abs(at.y - press.y);
@@ -104,7 +104,7 @@ export function SymmetryLines({
   const byKeys =
     (go: (across: number, down: number) => void) =>
     (event: ReactKeyboardEvent) => {
-      const way = WAYS[event.key];
+      const way = WAYS[flatKey(event.key)];
       if (!way) return;
       event.preventDefault();
       event.stopPropagation();

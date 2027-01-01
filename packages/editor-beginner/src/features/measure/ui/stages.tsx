@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   type ToolStageProps,
   usePhotoStore,
   useStageView,
@@ -53,7 +55,7 @@ export function MeasureStage({ photoId }: ToolStageProps) {
       {line && said ? (
         <span
           data-measured={said.length}
-          className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-md bg-popover px-2 py-1 font-mono text-2xs whitespace-nowrap text-popover-foreground tabular-nums shadow-md ring-1 ring-border"
+          className="stage-upright pointer-events-none absolute z-10 -translate-x-1/2 rounded-md bg-popover px-2 py-1 font-mono text-2xs whitespace-nowrap text-popover-foreground tabular-nums shadow-md ring-1 ring-border"
           style={{
             left: `clamp(4rem, ${((line.a.x + line.b.x) / 2) * 100}%, 100% - 4rem)`,
             top: `clamp(0px, ${((line.a.y + line.b.y) / 2) * 100}% + 12px, 100% - 2rem)`,
@@ -80,10 +82,7 @@ export function CountStage({ photoId }: ToolStageProps) {
   if (!photo) return null;
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
     const picture = pictureUnder(event.currentTarget);
-    const at = pixelAt(picture.getBoundingClientRect(), frame, {
-      x: event.clientX,
-      y: event.clientY,
-    });
+    const at = pixelAt(boxOn(picture), frame, flatAt(event));
     const finger = event.pointerType === 'touch';
     const mark = countNear(
       photo,

@@ -1,6 +1,6 @@
 'use client';
 
-import { usePhotoStore, useStageView, useT } from '@photo/editor';
+import { boxOn, usePhotoStore, useStageView, useT } from '@photo/editor';
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 
 import {
@@ -35,7 +35,7 @@ export function SprayStage({ photoId }: { photoId: string }) {
 
   const sizeOf = () => (100 * pxBrush(SPRAYER, short)) / short;
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const stroke = strokeOf(photoId, frame, sizeOf());
     if (!stroke) return;
     const { alt } = keysOf(event);

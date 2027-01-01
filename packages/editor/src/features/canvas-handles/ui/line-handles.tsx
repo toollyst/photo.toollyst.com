@@ -4,6 +4,7 @@ import { clamp, type Line, type Size } from '@photo/engine';
 import { useRef } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt, flatKey } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 
 type Grip = 'start' | 'end' | 'move';
@@ -48,11 +49,11 @@ export function LineHandles({
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus();
-    const bounds = area.getBoundingClientRect();
+    const bounds = boxOn(area);
     const start = line;
     const at = (e: { clientX: number; clientY: number }) => ({
-      x: (e.clientX - bounds.left) / bounds.width,
-      y: (e.clientY - bounds.top) / bounds.height,
+      x: (flatAt(e).x - bounds.left) / bounds.width,
+      y: (flatAt(e).y - bounds.top) / bounds.height,
     });
     const origin = at(event);
     const move = (e: PointerEvent) => {
@@ -78,9 +79,17 @@ export function LineHandles({
   const onKeyDown = (grip: Grip) => (event: React.KeyboardEvent) => {
     const step = event.shiftKey ? 0.1 : 0.01;
     const dx =
-      event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+      flatKey(event.key) === 'ArrowRight'
+        ? step
+        : flatKey(event.key) === 'ArrowLeft'
+          ? -step
+          : 0;
     const dy =
-      event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+      flatKey(event.key) === 'ArrowDown'
+        ? step
+        : flatKey(event.key) === 'ArrowUp'
+          ? -step
+          : 0;
     if (!dx && !dy) return;
     event.preventDefault();
     const next = { ...line };

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  boxOn,
+  flatAt,
   follow,
   msg,
   type ToolStageProps,
@@ -76,19 +78,19 @@ function Cornered({
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const was = corners[index];
     follow(event, {
       slop: 2,
       move: (e) => {
-        const box = area.getBoundingClientRect();
+        const box = boxOn(area);
         // Where it would be dented or inside out, it stays as it was.
         putCorners(
           photoId,
           stepId,
           moved(index, {
-            x: was.x + (e.clientX - press.x) / box.width,
-            y: was.y + (e.clientY - press.y) / box.height,
+            x: was.x + (flatAt(e).x - press.x) / box.width,
+            y: was.y + (flatAt(e).y - press.y) / box.height,
           }),
           true,
         );
@@ -97,7 +99,7 @@ function Cornered({
   };
   const onKey = (index: number) => (event: ReactKeyboardEvent) => {
     const way = ARROWS[event.key];
-    const box = root.current?.getBoundingClientRect();
+    const box = root.current && boxOn(root.current);
     if (!way || !box) return;
     event.preventDefault();
     event.stopPropagation();

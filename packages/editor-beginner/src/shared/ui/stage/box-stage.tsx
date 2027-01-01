@@ -1,7 +1,10 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
+  flatKey,
   follow,
   goesFree,
   SnapMarks,
@@ -138,15 +141,18 @@ export function BoxStage<Id extends string | number>({
       end: (done: boolean, went: boolean) => void;
     },
   ) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const scale = box.width / frame.width;
-    const from = { x: event.clientX, y: event.clientY };
+    const from = flatAt(event);
     follow(event, {
       of: [],
       slop: SLOP,
       move: (e) =>
         move(
-          { x: (e.clientX - from.x) / scale, y: (e.clientY - from.y) / scale },
+          {
+            x: (flatAt(e).x - from.x) / scale,
+            y: (flatAt(e).y - from.y) / scale,
+          },
           e,
           scale,
         ),
@@ -217,7 +223,7 @@ export function BoxStage<Id extends string | number>({
 
   const drawFrom = (event: ReactPointerEvent<HTMLElement>, start: XY) => {
     const scene = sceneOf([]);
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
+    const box = boxOn(pictureUnder(event.currentTarget));
     const near = (SNAP * frame.width) / box.width;
     const land = (at: XY, free: boolean): XY => {
       if (!scene || free) return at;
@@ -277,15 +283,15 @@ export function BoxStage<Id extends string | number>({
     };
 
   const onPress = (event: ReactPointerEvent<HTMLElement>) => {
-    const box = pictureUnder(event.currentTarget).getBoundingClientRect();
-    const at = pixelAt(box, frame, { x: event.clientX, y: event.clientY });
+    const box = boxOn(pictureUnder(event.currentTarget));
+    const at = pixelAt(box, frame, flatAt(event));
     const on = boxAt(at);
     if (on) moveFrom(event, on.id);
     else drawFrom(event, at);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const way = ARROWS[event.key];
+    const way = ARROWS[flatKey(event.key)];
     const by = event.shiftKey ? 10 : 1;
     if (way && picked.length) onNudge({ x: way.x * by, y: way.y * by });
     else if (event.key === 'Delete' || event.key === 'Backspace') {

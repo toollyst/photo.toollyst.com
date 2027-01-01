@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  boxOn,
   cn,
+  flatAt,
   follow,
   isTypingTarget,
   type Photo,
@@ -135,8 +137,8 @@ function Laying({ photo }: { photo: Photo }) {
   const apart = (box: DOMRect) => (a: XY, b: XY) =>
     Math.hypot((a.x - b.x) * box.width, (a.y - b.y) * box.height);
   const placeOf = (e: { clientX: number; clientY: number }, box: DOMRect) => ({
-    x: (e.clientX - box.left) / box.width,
-    y: (e.clientY - box.top) / box.height,
+    x: (flatAt(e).x - box.left) / box.width,
+    y: (flatAt(e).y - box.top) / box.height,
   });
 
   /** On empty ground: a plane from here to where the hand goes. */
@@ -145,7 +147,7 @@ function Laying({ photo }: { photo: Photo }) {
     if (!area) return;
     setPlanesHand(photoId, { picked: null });
     if (!lays || !canPaint(photoId)) return;
-    const box = area.getBoundingClientRect();
+    const box = boxOn(area);
     const from = placeOf(event, box);
     const reach = finger ? MEETS_FINGER : MEETS;
     let quad: Quad | null = null;
@@ -153,7 +155,7 @@ function Laying({ photo }: { photo: Photo }) {
       of: [],
       slop: 3,
       move: (e) => {
-        const now = area.getBoundingClientRect();
+        const now = boxOn(area);
         const to = placeOf(e, now);
         const large =
           Math.abs(to.x - from.x) * now.width >= LEAST &&
@@ -184,7 +186,7 @@ function Laying({ photo }: { photo: Photo }) {
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     setPlanesHand(photoId, { picked: at.plane });
     if (!canPaint(photoId)) return;
-    const press = { x: event.clientX, y: event.clientY };
+    const press = flatAt(event);
     const touch = event.pointerType !== 'mouse';
     const was = shown[at.plane][at.corner];
     let next: Planes | null = null;
@@ -192,10 +194,10 @@ function Laying({ photo }: { photo: Photo }) {
       of: [],
       slop: 2,
       move: (e) => {
-        const box = area.getBoundingClientRect();
+        const box = boxOn(area);
         let to = {
-          x: was.x + (e.clientX - press.x) / box.width,
-          y: was.y + (e.clientY - press.y) / box.height,
+          x: was.x + (flatAt(e).x - press.x) / box.width,
+          y: was.y + (flatAt(e).y - press.y) / box.height,
         };
         if (lays) {
           const near = nearCorner(own.laid, to, NEAR, apart(box), at.plane);
@@ -228,7 +230,7 @@ function Laying({ photo }: { photo: Photo }) {
 
   const onKey = (at: CornerAt) => (event: ReactKeyboardEvent) => {
     if (isTypingTarget(event.target)) return;
-    const box = root.current?.getBoundingClientRect();
+    const box = root.current && boxOn(root.current);
     const way = ARROWS[event.key];
     if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  boxOn,
   cn,
   type Photo,
   type StageImage,
@@ -113,18 +114,8 @@ export function StrokesOver({
     const box = canvas.current?.parentElement;
     const stage = box?.closest('[data-stage]');
     if (!box || !stage) return null;
-    const { left, top } = stage.getBoundingClientRect();
     return placedView(
-      {
-        picture: box.getBoundingClientRect(),
-        stage: {
-          left,
-          top,
-          width: stage.clientWidth,
-          height: stage.clientHeight,
-        },
-        ratio,
-      },
+      { picture: boxOn(box), stage: boxOn(stage), ratio },
       { width, height },
     );
   };

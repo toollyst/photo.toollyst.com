@@ -1,11 +1,17 @@
 import type { Rect, Size } from '@photo/engine';
 import { create } from 'zustand';
+
+import { UPRIGHT } from '../../../shared/lib/stage-turn';
 import {
   FIT_VIEW,
+  fitted,
+  flipped,
   nextZoom,
   panBy,
   type StageArea,
   type StageView,
+  TURNS_FROM,
+  turnTo,
 } from '../lib/view';
 
 type StageViewState = {
@@ -72,7 +78,7 @@ export type ZoomTo = 'in' | 'out' | 'fit' | number;
 export function zoomStage(id: string, to: ZoomTo) {
   const { zooms, set } = useStageView.getState();
   if (to === 'fit') {
-    set(id, FIT_VIEW);
+    set(id, fitted(viewOf(id)));
     return;
   }
   const view = viewOf(id);
@@ -80,5 +86,47 @@ export function zoomStage(id: string, to: ZoomTo) {
   const zoom =
     to === 'in' ? nextZoom(now, 1) : to === 'out' ? nextZoom(now, -1) : to;
   const { ratio = 1 } = laidOut.get(id) ?? {};
-  set(id, { zoom: zoom / ratio, center: view.center });
+  set(id, { ...view, zoom: zoom / ratio });
 }
+
+/** Turns a stage's view to so many degrees, clockwise. */
+export function turnStage(id: string, turn: number) {
+  const shape = laidOut.get(id);
+  if (!shape) return;
+  useStageView
+    .getState()
+    .set(
+      id,
+      turnTo(viewOf(id), turn, shape.area, shape.image, { lands: false }),
+    );
+}
+
+/** What a trackpad's turn has come to, and how far it was when it began to count. */
+let turning: { by: number; from: number | null } | null = null;
+
+/** Turns a stage's view as two fingers on a trackpad do: so many degrees more, 0 as they are lifted. */
+export function turnStageBy(id: string, degrees: number) {
+  const shape = laidOut.get(id);
+  if (!shape || !degrees) {
+    turning = null;
+    return;
+  }
+  const view = viewOf(id);
+  turning ??= { by: 0, from: null };
+  turning.by += degrees;
+  if (turning.from === null) {
+    if (Math.abs(turning.by) < TURNS_FROM) return;
+    turning.from = (view.turn ?? 0) - Math.sign(turning.by) * TURNS_FROM;
+  }
+  useStageView
+    .getState()
+    .set(id, turnTo(view, turning.from + turning.by, shape.area, shape.image));
+}
+
+/** Mirrors a stage's view left to right. */
+export const flipStage = (id: string) =>
+  useStageView.getState().set(id, flipped(viewOf(id)));
+
+/** Stands a stage's view upright again, as close as it was. */
+export const uprightStage = (id: string) =>
+  useStageView.getState().set(id, { ...viewOf(id), ...UPRIGHT });

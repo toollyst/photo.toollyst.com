@@ -336,6 +336,7 @@ export {
   smoothPathLayers,
 } from './features/combine-shapes';
 export {
+  flipStage,
   frameSide,
   HAIR,
   ImageStage,
@@ -349,6 +350,8 @@ export {
   type StagePicture,
   type StageRulers,
   type StageView,
+  turnStage,
+  uprightStage,
   useDocumentShown,
   useShownPixels,
   useStageView,
@@ -728,6 +731,18 @@ export { holdingLeave } from './shared/lib/leave-holds';
 // (packages/editor-*), and its line here goes with it.
 export { pickFiles } from './shared/lib/pick-files';
 export { onSettle, settled } from './shared/lib/settling';
+export {
+  boxOn,
+  flatAt,
+  flatKey,
+  flatWay,
+  isTurned,
+  onScreen,
+  saidTurn,
+  seenWay,
+  stageTurn,
+  UPRIGHT,
+} from './shared/lib/stage-turn';
 export { cn } from './shared/lib/utils';
 export { isVideoFile } from './shared/lib/video-frames';
 export {

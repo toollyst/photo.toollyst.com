@@ -12,6 +12,8 @@ export type AppCommand =
   /** Back and Forward through what the studio showed (Home, photos). */
   | 'back'
   | 'forward'
+  /** Two fingers turned on a trackpad, so many degrees clockwise since the last; 0 as they are lifted. */
+  | `turn:${number}`
   /** An item the editor put in (`showItems`): picked, or by the key it shows. */
   | `do:${string}`
   | `key:${string}`;

@@ -13,11 +13,19 @@ import {
 import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { useScreenRatio } from '../../../shared/lib/hooks/use-screen-ratio';
+import {
+  boxOn,
+  flatAt,
+  flatBounds,
+  isTurned,
+  noteStageTurn,
+  type ViewTurn,
+} from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 import { useTools } from '../../../shared/tools';
 import { canGlide, glide, seenAt } from '../lib/glide';
 import { besidePanes } from '../lib/panes';
-import { onPixels, outToPixels } from '../lib/pixels';
+import { onPixels, outToPixels, pixelAt } from '../lib/pixels';
 import {
   type StageGeometry,
   useStageGestures,
@@ -31,6 +39,8 @@ import {
   type StageView,
   scaleOf,
   screenZoom,
+  turnOf,
+  turnTo,
   zoomAt,
 } from '../lib/view';
 import { noteLaidOut, useStageView, viewOf } from '../model/view';
@@ -38,7 +48,7 @@ import { Rulers, type StageRulers } from './rulers';
 import { type StageImage, StageLayer, slotOf } from './stage-image';
 
 /** What a press on a zoomable stage does instead of reaching the overlays. */
-type StageHand = 'pan' | 'zoom';
+type StageHand = 'pan' | 'zoom' | 'turn';
 
 /**
  * Another picture the stage is laid out for, which `image` is only a part
@@ -111,7 +121,7 @@ type ImageStageProps = {
    * one box, so they stay together at any zoom. Left out, it fits.
    */
   zoom?: string;
-  /** A press drags the picture (`pan`) or zooms it (`zoom`), as the hand and the magnifier do. */
+  /** A press drags the picture (`pan`), zooms it (`zoom`) or turns the view round its middle (`turn`). */
   hand?: StageHand | null;
   /** Called once the picture shows (a steady function). */
   onDrawn?: () => void;
@@ -172,6 +182,65 @@ function visiblePart(box: StageArea, pane: StageArea) {
     width: Math.max(0, Math.min(box.width, right) - x),
     height: Math.max(0, Math.min(box.height, bottom) - y),
   };
+}
+
+/** What a view is turned round: the middle of what it is fitted into, on a whole pixel of the screen, so mirrored or a quarter turned the picture's pixels stay the screen's. */
+const pivotOf = (area: StageArea, origin: StageArea, ratio: number) => ({
+  x: pixelAt(origin.left + area.left + area.width / 2, ratio) / ratio,
+  y: pixelAt(origin.top + area.top + area.height / 2, ratio) / ratio,
+});
+
+/** The ways a handle stretches, an eighth of a turn apart, clockwise. */
+const STRETCHES = ['ns', 'nesw', 'ew', 'nwse'] as const;
+
+/** Each handle's cursor the way it is seen to stretch. */
+function cursorsOf({ turn, flipped }: ViewTurn): Record<string, string> {
+  const by = Math.round(turn / 45);
+  return Object.fromEntries(
+    STRETCHES.map((of, at) => {
+      const seen = ((((flipped ? -at : at) + by) % 4) + 4) % 4;
+      return [`--cursor-${of}`, `${STRETCHES[seen]}-resize`];
+    }),
+  );
+}
+
+/** A box of the stage turned as the view is, and what stands upright on it all the same (`stage-upright`). */
+function turnedBox(
+  box: StageArea,
+  view: ViewTurn,
+  pivot: { x: number; y: number },
+  origin: StageArea,
+): React.CSSProperties {
+  if (!isTurned(view)) return {};
+  const { turn, flipped } = view;
+  return {
+    transform: `rotate(${turn}deg)${flipped ? ' scaleX(-1)' : ''}`,
+    transformOrigin: `${pivot.x - origin.left - box.left}px ${pivot.y - origin.top - box.top}px`,
+    '--stage-back': `${flipped ? turn : -turn}deg`,
+    '--stage-mirror': flipped ? '-1 1' : '1',
+    ...cursorsOf(view),
+  } as React.CSSProperties;
+}
+
+/** Says how the stage is turned before anything over the picture is laid out. */
+function TurnNote({ view, x, y }: { view: ViewTurn; x: number; y: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { turn, flipped } = view;
+  useLayoutEffect(() => {
+    const stage = ref.current?.closest('[data-stage]');
+    if (!stage) return;
+    noteStageTurn(
+      stage,
+      isTurned({ turn, flipped }) ? { turn, flipped, center: { x, y } } : null,
+    );
+  }, [turn, flipped, x, y]);
+  useLayoutEffect(() => {
+    const stage = ref.current?.closest('[data-stage]');
+    return () => {
+      if (stage) noteStageTurn(stage, null);
+    };
+  }, []);
+  return <span ref={ref} hidden />;
 }
 
 /** The whole of a stage as a pane of it. */
@@ -248,7 +317,7 @@ function StageLabel({
         width: beside ? clip.width : clip.width / 2,
       }}
     >
-      <p className="m-0 min-w-0 rounded-md bg-black/60 px-2 py-0.5 text-2xs text-white [overflow-wrap:anywhere]">
+      <p className="stage-upright m-0 min-w-0 rounded-md bg-black/60 px-2 py-0.5 text-2xs text-white [overflow-wrap:anywhere]">
         {children}
       </p>
     </div>
@@ -315,6 +384,9 @@ export function ImageStage({
     zoom ? (s.views[zoom] ?? FIT_VIEW) : FIT_VIEW,
   );
 
+  const turn = turnOf(view);
+  const turned = isTurned(turn);
+
   /** How many of the screen's pixels are one CSS pixel. */
   const ratio = useScreenRatio();
   /**
@@ -338,6 +410,7 @@ export function ImageStage({
       !picture ||
       area.stage.width !== next.stage.width ||
       area.stage.height !== next.stage.height ||
+      turned ||
       !canGlide()
     ) {
       setArea(next);
@@ -442,15 +515,26 @@ export function ImageStage({
   const level = screenZoom(scale, ratio);
   // Only the part of the box on the stage is drawn, to whole pixels of the
   // screen: cut within one, the rest would be drawn between them.
-  const seenIn = (of: StageArea, pane: StageArea) =>
-    visiblePart(of, area ? outToPixels(pane, area.stage, ratio) : pane);
-  const clip = box && room ? seenIn(box, room.pane) : null;
+  // Turned, as much as the stage reaches over in the picture's directions.
+  const seenIn = (of: StageArea, pane: StageArea, fitted: StageArea) => {
+    if (!area) return visiblePart(of, pane);
+    const whole = outToPixels(pane, area.stage, ratio);
+    if (!turned) return visiblePart(of, whole);
+    const { x, y } = pivotOf(fitted, area.stage, ratio);
+    const round = { x: x - area.stage.left, y: y - area.stage.top };
+    return visiblePart(of, flatBounds(whole, round, turn));
+  };
+  const clip = box && room ? seenIn(box, room.pane, room.area) : null;
   /** The one before, on its own side: the same view of it. */
   const other = area &&
     panes && {
       pane: panes.before.pane,
+      area: panes.before.area,
       box: boxIn(area, panes.before.area),
     };
+  const pivot = area && room ? pivotOf(room.area, area.stage, ratio) : null;
+  const otherPivot =
+    area && other ? pivotOf(other.area, area.stage, ratio) : null;
 
   // Where the picture is on its ground, in the box's own pixels: clipped to
   // the stage as the ground is, but where it is turned. Not seen on it, it
@@ -488,8 +572,8 @@ export function ImageStage({
             ? {
                 twin: {
                   pane: other.pane,
-                  x: other.box.left - box.left,
-                  y: other.box.top - box.top,
+                  x: other.area.left - room.area.left,
+                  y: other.area.top - room.area.top,
                 },
               }
             : {}),
@@ -533,6 +617,12 @@ export function ImageStage({
     };
     const start = viewOf(zoom);
     const startScale = scaleOf(start, shape.area, shape.image);
+    const middle = {
+      x: shape.area.left + shape.area.width / 2,
+      y: shape.area.top + shape.area.height / 2,
+    };
+    const angleAt = (x: number, y: number) =>
+      (Math.atan2(y - middle.y, x - middle.x) * 180) / Math.PI;
     const { set } = useStageView.getState();
     let moved = false;
     const move = (e: PointerEvent) => {
@@ -540,6 +630,16 @@ export function ImageStage({
       const dy = e.clientY - bounds.top - from.y;
       if (!moved && Math.hypot(dx, dy) < CLICK) return;
       moved = true;
+      if (grabs === 'turn') {
+        const by = angleAt(from.x + dx, from.y + dy) - angleAt(from.x, from.y);
+        set(
+          zoom,
+          turnTo(start, (start.turn ?? 0) + by, shape.area, shape.image, {
+            steps: e.shiftKey ? 15 : undefined,
+          }),
+        );
+        return;
+      }
       set(
         zoom,
         grabs === 'zoom'
@@ -590,15 +690,15 @@ export function ImageStage({
 
   const onLineDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
-    const seen = boxRef.current?.getBoundingClientRect();
+    const seen = boxRef.current && boxOn(boxRef.current);
     if (event.button !== 0 || !seen || !clip?.width) return;
     event.preventDefault();
     target.focus({ preventScroll: true });
     target.setPointerCapture(event.pointerId);
     // Held where it was taken, not by its middle.
-    const off = event.clientX - (seen.left + line);
+    const off = flatAt(event).x - (seen.left + line);
     const move = (e: PointerEvent) => {
-      const at = e.clientX - off - seen.left - clip.x;
+      const at = flatAt(e).x - off - seen.left - clip.x;
       setPosition(clamp((at / clip.width) * 100));
     };
     const end = () => {
@@ -628,6 +728,11 @@ export function ImageStage({
   const lookAt = look && box ? fittedIn(look.image, box) : null;
   const covered = !!look?.shown && lookDrawn;
   const beforeBox = other?.box ?? box;
+  const beforePivot = otherPivot ?? pivot;
+  const beforeTurn =
+    area && beforeBox && beforePivot
+      ? turnedBox(beforeBox, turn, beforePivot, area.stage)
+      : null;
 
   return (
     <div
@@ -644,7 +749,7 @@ export function ImageStage({
       style={style}
     >
       {children}
-      {box && area && rulers && !compare ? (
+      {box && area && rulers && !compare && !turned ? (
         <Rulers
           stage={stageRef.current}
           stageSize={area.stage}
@@ -666,9 +771,16 @@ export function ImageStage({
             data-stage-now
             data-looking={covered || undefined}
             data-comparing={!!compare || undefined}
+            data-turned={turned || undefined}
             className="absolute"
-            style={panes ? inPane(box, room.pane) : box}
+            style={{
+              ...(panes ? inPane(box, room.pane) : box),
+              ...(area && pivot
+                ? turnedBox(box, turn, pivot, area.stage)
+                : undefined),
+            }}
           >
+            {zoom && pivot ? <TurnNote view={turn} {...pivot} /> : null}
             {ground?.picture}
             <div
               key="picture"
@@ -758,6 +870,7 @@ export function ImageStage({
             )}
             style={{
               ...(other ? inPane(other.box, other.pane) : beforeBox),
+              ...(beforeTurn ?? {}),
               ...(split
                 ? {
                     clipPath: `inset(-${SHADOW}px ${beforeBox.width - line}px -${SHADOW}px -${SHADOW}px)`,
@@ -769,7 +882,7 @@ export function ImageStage({
               image={compare.before}
               alt={t('{name}, before', { name: alt })}
               size={beforeBox}
-              clip={other ? seenIn(other.box, other.pane) : clip}
+              clip={other ? seenIn(other.box, other.pane, other.area) : clip}
               ratio={ratio}
               className="drop-shadow-lg"
               onDrawn={onBeforeDrawn}
@@ -789,12 +902,16 @@ export function ImageStage({
         >
           <div
             className="pointer-events-none absolute z-20"
-            style={other ? inPane(other.box, other.pane) : beforeBox}
+            data-turned={turned || undefined}
+            style={{
+              ...(other ? inPane(other.box, other.pane) : beforeBox),
+              ...(beforeTurn ?? {}),
+            }}
           >
             {split || other ? (
               <StageLabel
                 side="before"
-                clip={other ? seenIn(other.box, other.pane) : clip}
+                clip={other ? seenIn(other.box, other.pane, other.area) : clip}
                 beside={!!other}
               >
                 {compare.labels.before}
@@ -831,9 +948,9 @@ export function ImageStage({
           onPointerDown={onHandDown}
           className={cn(
             'absolute inset-0 z-19 touch-none select-none',
-            grabs === 'pan'
-              ? 'cursor-grab data-pressed:cursor-grabbing'
-              : 'cursor-zoom-in',
+            grabs === 'zoom'
+              ? 'cursor-zoom-in'
+              : 'cursor-grab data-pressed:cursor-grabbing',
           )}
         />
       ) : null}

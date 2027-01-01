@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
+import { boxOn } from '../../../shared/lib/stage-turn';
 
 /** The picture's box on the stage, in CSS pixels, and what of the stage is seen round it, from the box's own corner. */
 export type StageRoom = Size & {
@@ -34,9 +35,8 @@ export function useStageRoom(
   const measure = useCallback(() => {
     const element = area.current;
     if (!element) return;
-    const box = element.getBoundingClientRect();
-    const stage =
-      element.closest('[data-stage]')?.getBoundingClientRect() ?? box;
+    const box = boxOn(element);
+    const stage = boxOn(element.closest('[data-stage]') ?? element);
     const next = {
       width: box.width,
       height: box.height,

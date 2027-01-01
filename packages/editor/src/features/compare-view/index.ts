@@ -7,7 +7,11 @@ export {
   useShownPixels,
 } from './model/shown-pixels';
 export {
+  flipStage,
   panStage,
+  turnStage,
+  turnStageBy,
+  uprightStage,
   useStageView,
   type ZoomTo,
   zoomStage,

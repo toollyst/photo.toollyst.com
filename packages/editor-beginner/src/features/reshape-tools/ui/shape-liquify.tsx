@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  flatAt,
   follow,
   layerFrame,
   type Photo,
@@ -81,7 +82,7 @@ export function ShapeLiquifying({
       showUnder(
         {
           at: over.at,
-          client: { x: e.clientX, y: e.clientY },
+          client: flatAt(e),
           keys: { shift: false, alt: false },
           trail: [over.at],
           dragged: true,

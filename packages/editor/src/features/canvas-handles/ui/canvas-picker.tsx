@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { follow } from '../../../entities/photo';
 import { useT } from '../../../shared/i18n';
+import { boxOn, flatAt } from '../../../shared/lib/stage-turn';
 import { cn } from '../../../shared/lib/utils';
 
 import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
@@ -92,10 +93,10 @@ export function CanvasPicker({
   const [marks, setMarks] = useState<SnapMarksState | null>(null);
 
   const at = (event: React.MouseEvent<HTMLDivElement>) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = boxOn(event.currentTarget);
     const point = {
-      width: (event.clientX - bounds.left) / bounds.width,
-      height: (event.clientY - bounds.top) / bounds.height,
+      width: (flatAt(event).x - bounds.left) / bounds.width,
+      height: (flatAt(event).y - bounds.top) / bounds.height,
     };
     return items.find((item) => hits(item.placement, point, image)) ?? null;
   };
@@ -109,13 +110,13 @@ export function CanvasPicker({
     move: (dx: number, dy: number, event: PointerEvent) => void,
     end: (done: boolean, moved: boolean) => void,
   ) => {
-    const start = { x: event.clientX, y: event.clientY };
+    const start = flatAt(event);
     follow(event, {
       of,
       slop: CLICK,
       move: (e) => {
         setHovered(null);
-        move(e.clientX - start.x, e.clientY - start.y, e);
+        move(flatAt(e).x - start.x, flatAt(e).y - start.y, e);
       },
       end,
     });
@@ -136,7 +137,7 @@ export function CanvasPicker({
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const hit = at(event);
-        const bounds = event.currentTarget.getBoundingClientRect();
+        const bounds = boxOn(event.currentTarget);
         const adding = event.shiftKey || event.metaKey || event.ctrlKey;
         if (!hit) {
           if (!adding && grabEmpty?.(event)) return;
@@ -147,8 +148,8 @@ export function CanvasPicker({
           event.preventDefault();
           // A box from the press to the pointer, in 0–1 units.
           const from = {
-            x: (event.clientX - bounds.left) / bounds.width,
-            y: (event.clientY - bounds.top) / bounds.height,
+            x: (flatAt(event).x - bounds.left) / bounds.width,
+            y: (flatAt(event).y - bounds.top) / bounds.height,
           };
           let rect: Rect | null = null;
           pull(
@@ -293,7 +294,7 @@ export function CanvasPicker({
             transform: placementCss(shown.placement),
           }}
         >
-          <span className="absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-brand-foreground">
+          <span className="stage-upright absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-brand-foreground">
             {t(shown.name)}
           </span>
         </span>
