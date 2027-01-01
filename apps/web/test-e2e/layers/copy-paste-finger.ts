@@ -46,13 +46,11 @@ export function copyByFinger({ widths }: { widths: number[] }) {
           exact: true,
         });
         const item = (name: string) =>
-          page
-            .getByRole('button', { name, exact: true })
-            .or(
-              page.getByRole('menuitem', {
-                name: new RegExp(`^${name}(?! as)`),
-              }),
-            );
+          page.getByRole('button', { name, exact: true }).or(
+            page.getByRole('menuitem', {
+              name: new RegExp(`^${name}(?! as)`),
+            }),
+          );
         await openValues(page);
         await more.first().tap();
         await expect(item(words.copy)).toBeVisible();
