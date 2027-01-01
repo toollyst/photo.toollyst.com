@@ -436,7 +436,6 @@ export {
   type FoundProfile,
   fieldFor,
   findLensProfiles,
-  type NoPaper,
   noPaperText,
   ownLenses,
   type ProfileProblem,

@@ -314,10 +314,8 @@ export {
 export { normalizeTable, type TableColor } from './core/color/table';
 export {
   type FlatField,
-  type FlatPicture,
   type FlatProblem,
   measureFlatField,
-  normalizeFlatField,
   turnedField,
 } from './core/flat-field';
 export {
@@ -1270,7 +1268,10 @@ export {
   landsFrom,
   laySaid,
 } from './retouch/copied-through';
-export { type DustSpeck, dustAt, findDust } from './retouch/dust';
+export {
+  type DustSpeck,
+  dustAt,
+} from './retouch/dust';
 export {
   type Circle,
   EYE_MOST,

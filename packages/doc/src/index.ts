@@ -74,7 +74,6 @@ export {
 export {
   BLEMISH_SENSITIVITY,
   BLEMISHES,
-  type BlemishesFound,
   blemishStep,
   blemishStroke,
   findBlemishesFlow,
@@ -84,7 +83,6 @@ export {
 export {
   DUST,
   DUST_SENSITIVITY,
-  type DustFound,
   dustFlow,
   dustStep,
   dustStroke,
