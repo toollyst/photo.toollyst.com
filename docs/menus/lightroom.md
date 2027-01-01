@@ -35,7 +35,8 @@
 | Grid, Loupe, Compare, Survey | 있음 | 격자, 크게 보기(여럿 나란히, 지금 것과 견주기) |
 | People, Find Faces Again | 있음 | 사람 화면 |
 | Map | 있음 | 지도 |
-| New Collection, Smart Collection, Collection Set, Quick Collection, Target Collection | 있음 | 모음, 스마트 모음. 빠른 모음은 깃발로 |
+| New Collection, Smart Collection, Quick Collection, Target Collection | 있음 | 모음, 스마트 모음. 빠른 모음은 깃발로 |
+| Collection Set | N-26 | 모음을 담는 모음 |
 | New Folder, Synchronize Folder, Show in Finder | 있음 | 폴더를 열 때마다 새로 읽음 |
 | Find Missing Photos | 있음 | 옮긴 폴더 한 번에 찾기 |
 | Previews › Build, Discard Standard, 1:1, Smart Previews | 있음 | 미리보기는 저절로. 원본 없이 고치는 스마트 미리보기는 N-27 |
@@ -56,7 +57,8 @@
 | Loupe Info, View Options, Badges | 있음 | 격자와 크게 보기의 표시 |
 | Lights Out | N-22 | |
 | Secondary Display | N-22 | |
-| Sort, Custom Order | 있음 | 차례 |
+| Sort | 있음 | 차례(편집, 추가, 찍은 날, 이름, 별, 크기) |
+| Sort › Custom Order | N-26 | 모음 안에서 끌어 놓은 차례 |
 
 ## Photo
 
@@ -84,8 +86,10 @@
 | --- | --- | --- |
 | Basic(Profile, White Balance, Tone, Presence) | 있음 | 빛, 색, 효과 |
 | Adaptive Profile | 뺌 | 자동 단추와 사람과 하늘 마스크가 같은 일을 값으로 남김 |
-| Tone Curve, Refine Saturation | 있음 | 커브 |
-| Color Mixer, Point Color, Point Color Variance, B&W Mix | 있음 | 색 혼합, 포인트 색상, 흑백 |
+| Tone Curve | 있음 | 커브 |
+| Tone Curve › Refine Saturation | N-26 | |
+| Color Mixer, Point Color, B&W Mix | 있음 | 색 혼합, 포인트 색상, 흑백 |
+| Point Color › Variance | N-26 | 피부색을 고르게 |
 | Color Grading, Detail, Lens Corrections, Transform, Lens Blur, Effects, Calibration | 있음 | 묶음마다 |
 | Manual Defringe, Upright, Guided | 있음 | 렌즈, 원근 |
 | Crop, Straighten, Overlay | 있음 | 자르기(C, O) |

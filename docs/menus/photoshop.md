@@ -175,7 +175,8 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | All, Deselect, Reselect, Inverse | 있음 | ⌘A, ⌘D, ⇧⌘D, ⇧⌘I |
-| All Layers, Deselect Layers, Find Layers, Isolate Layers | 있음 | 레이어 목록의 여럿 고르기와 찾기 |
+| All Layers, Deselect Layers, Find Layers | 있음 | 레이어 목록의 여럿 고르기와 찾기 |
+| Isolate Layers | N-22 | 고른 것만 보며 고치기 |
 | Color Range, Focus Area, Subject, Sky | 있음 | 영역의 찾기 단추와 도구 |
 | Select and Mask | 있음 | 선택 다듬기 |
 | Modify › Border, Smooth, Expand, Contract, Feather | 있음 | 테두리와 다듬기 |
