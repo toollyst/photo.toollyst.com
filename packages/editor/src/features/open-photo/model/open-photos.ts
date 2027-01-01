@@ -167,7 +167,7 @@ const MANY = 30;
 let swatchHandler: ((swatches: SwatchEntry[]) => number) | null = null;
 
 /**
- * What a swatch file (.ase, .aco) opened with photos does, set by the
+ * What a swatch file (.ase, .aco, .css …) opened with photos does, set by the
  * workspace: add its swatches to the photo shown, saying how many came
  * in. Returns a function that stops handling them.
  */
@@ -180,8 +180,9 @@ export function handleSwatchFiles(
   };
 }
 
-/** A swatch file: Adobe Swatch Exchange or Photoshop swatches. */
-export const isSwatchFile = (file: File) => /\.(ase|aco)$/i.test(file.name);
+/** A file of swatches: Adobe Swatch Exchange, Photoshop swatches, or a style sheet or page with colors in it. An SVG opens as a picture. */
+export const isSwatchFile = (file: File) =>
+  /\.(ase|aco|css|scss|less|html?)$/i.test(file.name);
 
 /** Gives each swatch file's swatches to the workspace once the photos are open. */
 async function openSwatches(files: File[]) {
@@ -203,7 +204,7 @@ async function openSwatches(files: File[]) {
       toast.add({
         type: 'error',
         title: translate('Couldn’t read {name}', { name }),
-        description: translate('It is not a swatch file (.ase or .aco).'),
+        description: translate('No colors were found in it.'),
       });
       continue;
     }

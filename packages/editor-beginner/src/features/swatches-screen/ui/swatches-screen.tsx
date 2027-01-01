@@ -50,7 +50,7 @@ function SwatchesScreen({ photo }: { photo: Photo }) {
       toast.add({
         type: 'error',
         title: translate('Couldn’t read {name}', { name: file.name }),
-        description: translate('It is not a swatch file (.ase or .aco).'),
+        description: translate('No colors were found in it.'),
       });
       return;
     }
@@ -168,7 +168,7 @@ function SwatchesScreen({ photo }: { photo: Photo }) {
         <input
           ref={files}
           type="file"
-          accept=".ase,.aco"
+          accept=".ase,.aco,.css,.scss,.less,.html,.htm,.svg"
           hidden
           onChange={(event) => {
             const [file] = event.target.files ?? [];

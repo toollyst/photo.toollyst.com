@@ -59,6 +59,11 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.toollyst-library': '',
   '.ase': '',
   '.aco': '',
+  '.css': '',
+  '.scss': '',
+  '.less': '',
+  '.html': '',
+  '.htm': '',
   // Videos, a clip on a layer.
   '.mp4': 'video/mp4',
   '.m4v': 'video/x-m4v',

@@ -88,7 +88,9 @@ export function swatchTools(
               file: z
                 .string()
                 .optional()
-                .describe('An .ase or .aco file, base64: adds its swatches.'),
+                .describe(
+                  'An .ase, .aco, CSS, HTML or SVG file, base64: adds its colors.',
+                ),
               harmony: z
                 .enum(HARMONY_RULES)
                 .optional()
@@ -344,7 +346,7 @@ export function swatchTools(
                     c.charCodeAt(0),
                   ),
                 );
-                if (!read) throw new Error('It is not an .ase or .aco file.');
+                if (!read) throw new Error('No colors were found in it.');
                 return addSwatches(now, read);
               }
               if (!id && swatch.harmony) {

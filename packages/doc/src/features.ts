@@ -185,6 +185,7 @@ const ADJUSTMENTS = new Set([
   'match',
   'duotone',
   'posterize',
+  'few-colors',
   'threshold',
   'gradient-map',
   'color-balance',
@@ -730,7 +731,7 @@ const EDITS: readonly Feature[] = [
     id: 'swatches',
     name: 'Swatches',
     description:
-      'Colors kept by name in the document, alone or in groups, from a file (.ase, .aco) too: put on layers, and those made to be followed change everything they are on.',
+      'Colors kept by name in the document, alone or in groups, from a file (.ase, .aco, CSS, HTML, SVG) too: put on layers, and those made to be followed change everything they are on.',
     on: 'photo',
     group: 'library',
     use: 'bar',

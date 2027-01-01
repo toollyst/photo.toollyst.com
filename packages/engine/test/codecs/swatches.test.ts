@@ -140,5 +140,8 @@ describe('swatch files', () => {
   it('turns away what is not a swatch file', () => {
     expect(readSwatchFile(new TextEncoder().encode('hello'))).toBeNull();
     expect(readSwatchFile(new Uint8Array(0))).toBeNull();
+    expect(
+      readSwatchFile(new TextEncoder().encode('a { color: red }')),
+    ).toEqual([{ name: '#FF0000', color: '#ff0000', global: false }]);
   });
 });

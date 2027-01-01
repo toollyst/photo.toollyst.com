@@ -189,6 +189,22 @@ test('swatches go out as an .ase file and come in from one, by the tool or paste
     ['Brand', '#e6001e', true],
     ['Paper', '#fafafa', false],
   ]);
+  // So does a web site's own style sheet, by the names it has for them.
+  await paste(page, [
+    {
+      name: 'site.css',
+      mimeType: 'text/css',
+      buffer: Buffer.from(
+        ':root { --sea: hsl(200 80% 40%); --again: #FAFAFA }',
+      ),
+    },
+  ]);
+  await expect.poll(swatchesOf).toEqual([
+    ['Brand', '#e6001e', true],
+    ['Paper', '#fafafa', false],
+    ['sea', '#1481b8', false],
+    ['again', '#fafafa', false],
+  ]);
 });
 
 test('a harmony rule adds a color group, and its colors go on layers', async ({

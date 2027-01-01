@@ -230,6 +230,19 @@ test('swatches are named, put in groups, made to be followed, saved as a file an
       .getByRole('region', { name: 'Garden' })
       .getByRole('button', { name: 'Leaf' }),
   ).toBeVisible();
+  // A logo's SVG picked there gives its colors, not a picture.
+  await column(page)
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#0af"/></svg>',
+      ),
+    });
+  await expect(
+    column(page).getByRole('button', { name: '#00AAFF', exact: true }),
+  ).toBeVisible();
 });
 
 test('each color used is turned into another by hand, all are moved together, and all go back', async ({

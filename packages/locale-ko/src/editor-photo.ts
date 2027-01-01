@@ -50,8 +50,7 @@ export const editorPhoto: Messages = {
   'Open a photo first': '먼저 사진을 여세요',
   'Then drop {name} again to add its swatches to the photo.':
     '그런 다음 {name} 파일을 다시 놓으면 그 견본 색이 사진에 추가됩니다.',
-  'It is not a swatch file (.ase or .aco).':
-    '견본 색 파일(.ase, .aco)이 아닙니다.',
+  'No colors were found in it.': '파일에서 색을 찾지 못했습니다.',
   'The photo has these swatches already': '사진에 이 견본 색이 이미 있습니다',
   '1 swatch added': '견본 색 1개를 추가했습니다',
   '{count} swatches added': '견본 색 {count}개를 추가했습니다',

@@ -9,7 +9,7 @@ import type { XmlElement } from './xml';
 /** A color as the editor keeps it (#rrggbb) and its alpha (0–1). */
 export type Rgba = { hex: string; alpha: number };
 
-const NAMED: Record<string, string> = {
+export const NAMED_COLORS: Record<string, string> = {
   aliceblue: 'f0f8ff',
   antiquewhite: 'faebd7',
   aqua: '00ffff',
@@ -188,7 +188,7 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 export function parseColor(raw: string): Rgba | null {
   const value = raw.trim().toLowerCase();
   if (value === 'transparent') return { hex: '#000000', alpha: 0 };
-  const named = NAMED[value];
+  const named = NAMED_COLORS[value];
   if (named) return { hex: `#${named}`, alpha: 1 };
   const hash = /^#([0-9a-f]{3,8})$/.exec(value)?.[1];
   if (hash) {

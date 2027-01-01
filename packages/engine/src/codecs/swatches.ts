@@ -1,4 +1,5 @@
 import { rgbOfHex, rgbOfLab } from '../core/color/color-space';
+import { writtenColors } from './written-colors';
 
 /*
  * Swatch files, as Adobe's apps trade them: Adobe Swatch Exchange (.ase:
@@ -170,7 +171,7 @@ function readAco(view: DataView): SwatchEntry[] {
   );
 }
 
-/** The swatches of an .ase or .aco file; null when it is neither. */
+/** The swatches of an .ase or .aco file, or the colors a style sheet, a page or an SVG says; null when it has none. */
 export function readSwatchFile(bytes: Uint8Array): SwatchEntry[] | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   try {
@@ -184,7 +185,10 @@ export function readSwatchFile(bytes: Uint8Array): SwatchEntry[] | null {
   } catch {
     // Cut short: what it has is not a swatch file this reads.
   }
-  return null;
+  // Text, as a web file is, has no zero bytes.
+  if (bytes.includes(0)) return null;
+  const said = writtenColors(new TextDecoder().decode(bytes));
+  return said.length ? said : null;
 }
 
 /** A name with its length before it, closed by a null, in UTF-16. */
