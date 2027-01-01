@@ -35,6 +35,16 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 - **따로 그리는 사진**(`features/open-photo`의 `PhotoApart`·`closedPhoto`): 열지 않고 문서를 바꿔 가며 작게 그리고 잽니다. 같은 사진을 여러 곳(크게 보기, 붙여넣기 창, 썸네일)이 동시에 그려도 원본은 하나이고, 저마다 엔진의 자기 이름으로 그려 서로 지우지 않습니다. 마지막이 놓으면 그 픽셀도 놓습니다(`holdAssets`·`letAssetsGo`).
 - 시험: `packages/doc/test/photo/sync-light.test.ts`·`sync-local.test.ts`, `packages/editor/test/widgets/paste-edits.test.ts`, E2E `paste-edits*.spec.ts`, 재는 스펙 `bench/paste-edits.spec.ts`.
 
+## 조금씩 바꾸기
+
+**저마다 지금 값에서 조금씩**(N-26, 라이트룸의 빠른 현상): 고른 사진 모두를 같은 값으로 만드는 붙이기와 달리, 서로 다른 것은 그대로 두고 함께 움직입니다.
+
+- **셈**(`doc`의 `photo/nudge.ts`의 `nudged`): 노출은 스톱(⅓과 1), 나머지는 그 값의 눈금(5와 20). RAW의 노출·색온도·색조는 카메라 데이터에서 움직입니다. 숨기거나 잠근 레이어의 값은 그대로 두고, 끝에 닿은 사진은 바뀌지 않은 것으로 셉니다.
+- **붙이기**: 편집 붙이기와 같은 길(`putOnPhotos`에 `littleMaking`)이라 열린 것도 닫힌 작업도 됩니다. 누르는 동안 앞의 것이 돌고 있으면 그동안 누른 것이 하나로 모여 다음에 갑니다(`model/little.ts`). 창에서는 한 번씩 되돌리고(⌘Z), 닫으면 알림의 Undo 하나가 모두를 되돌립니다.
+- **창**(`ui/little-panel.tsx`, `askLittle(ids)`): 사진을 가리지 않는 작은 창이고, 열어 둔 채 다른 사진을 고르면 그 사진으로 이어집니다. 홈의 D와 사진의 메뉴.
+- **바로 전 사진의 편집**(`model/previous.ts`의 `pastePrevious`, ⌥⌘V): 앞에 보던 사진의 지금 편집을 묻지 않고 붙입니다. 자르기·리터치·레이어는 그 사진의 것이라 두고 옵니다.
+- MCP `copy_to_all_photos`의 `action: "nudge"`와 `by`. 시험: `packages/doc/test/photo/nudge.test.ts`, E2E `files/change-little.spec.ts`.
+
 ## 내보내기
 
 **사진을 파일로**(S-45, 라이트룸의 Export): 사진 한 장이든 백 장이든, 열었든 닫혔든, 홈·편집기·에이전트가 같은 길로 만듭니다.

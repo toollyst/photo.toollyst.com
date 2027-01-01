@@ -48,7 +48,7 @@
 | Filter Bar › Text, Attribute, Metadata | 있음 | 거르기 |
 | Visual Search | N-26 | 말로 사진 찾기 |
 | Find Duplicates | N-26 | |
-| Quick Develop | N-26 | 고른 사진마다 지금 값에서 조금씩 |
+| Quick Develop | 있음 | 고른 사진마다 지금 값에서 조금씩(홈의 D) |
 | Flat-Field Correction | N-30 | |
 | Enhance(Denoise, Raw Details, Super Resolution) | 있음 | AI 노이즈 제거, 크기 키우기. Raw Details는 RAW 현상이 늘 함 |
 | Painter | N-26 | 칠하듯 끌어서 깃발과 키워드 |
@@ -78,7 +78,7 @@
 | Rotate Left, Right, Flip | 있음 | 돌리기 |
 | Set Flag, Rating, Color Label, Auto Advance | 있음 | 깃발, 별, 라벨(P, X, 1–5) |
 | Refine Photos | 있음 | 골라내기 |
-| Develop Settings › Copy, Paste, Paste from Previous, Reset | 있음 | 편집 복사와 붙이기(⇧⌘C, ⇧⌘V). 바로 전 사진에서는 N-26 |
+| Develop Settings › Copy, Paste, Paste from Previous, Reset | 있음 | 편집 복사와 붙이기(⇧⌘C, ⇧⌘V). 바로 전 사진에서는 ⌥⌘V |
 | Match Total Exposures, Sync, Auto Sync | 있음 | 노출 맞추기, 자동 동기화 |
 | Update AI Settings, Delete All Empty Masks | 있음 | 다시 찾기. 빈 마스크는 남지 않음 |
 | Clear History Steps | 있음 | 기록 지우기 |
@@ -105,7 +105,7 @@
 | Presets, Amount, Adaptive Presets | 있음 | 사전 설정(사람과 하늘을 사진마다 다시 찾음) |
 | Snapshots, History | 있음 | 스냅숏, 기록 |
 | Before/After › 네 가지 | 있음 | Y, `\` |
-| Copy Before to After, Swap Before and After | N-26 | 견주는 "전"을 지금으로 |
+| Copy Before to After, Swap Before and After | 있음 | 견주는 막대의 "전" 메뉴: 지금을 "전"으로, 서로 바꾸기 |
 | Reference View | 있음 | 옆에 두고 보기(⇧N) |
 | Soft Proofing, Create Proof Copy, Gamut Warnings | 있음 | 인쇄 미리보기 |
 | Show Clipping, Vectorscope, Histogram | 있음 | J, 히스토그램 |
