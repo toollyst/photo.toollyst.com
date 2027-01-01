@@ -80,6 +80,7 @@ export const RESET_TEXTS: ReadonlySet<string> = new Set([
   'graph.colors',
   'prefix',
   'suffix',
+  'text.mix',
   'text.variations',
   'text.tabStops',
 ]);

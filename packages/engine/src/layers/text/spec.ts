@@ -148,6 +148,14 @@ export const text = defineLayer({
       search: true,
       preview: 'font',
     }),
+    mix: prop.text({
+      label: 'Fonts mixed in',
+      hint: 'Other fonts for some kinds of letters beside the font’s Korean: latin, digits, marks, wide (full-width marks), hanja, kana, each a font with its weight, size %, rise % and width %: latin "g:Inter" size 105 rise -2; digits "g:Roboto". Numbers not said are as the Latin, marks as the letter they belong to.',
+      default: '',
+      maxLength: Number.POSITIVE_INFINITY,
+      placeholder: 'latin "g:Inter" size 105',
+      visible: single,
+    }),
     weight: prop.select({
       label: 'Weight',
       hint: 'A family without it draws its nearest.',

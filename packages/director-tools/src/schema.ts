@@ -404,6 +404,12 @@ export const CharacterStyleInput = {
     .describe(
       'Which alternate form of each letter the font has (Glyphs panel): 1 the first; 0 as it is.',
     ),
+  mix: z
+    .string()
+    .optional()
+    .describe(
+      'Other fonts for its Latin, numbers, marks …, as the layer’s mix; "" none.',
+    ),
   variations: z
     .string()
     .optional()

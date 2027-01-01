@@ -43,6 +43,7 @@ const ITS_OWN = new Set([
 /** Settings of letters, by their name among the layer's values or its runs'. */
 const LETTERS: readonly (keyof CharacterStyle)[] = [
   'font',
+  'mix',
   'weight',
   'italic',
   'color',

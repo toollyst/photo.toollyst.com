@@ -16,6 +16,12 @@ pnpm --filter @photo/desktop dev
 
 ## 기능
 
+### N-19 글꼴 섞기
+
+1. 글자 도구(T)로 "봄맞이 Spring Sale, 50%"를 적고, 오른쪽의 글꼴 아래 "Other fonts for Latin, numbers…"를 엽니다. Latin letters의 글꼴로 Inter나 EB Garamond를 고르면 영문과 숫자만 바뀌고 크기가 저절로 맞습니다.
+2. Raise와 Size를 끌어 높낮이와 크기를 고쳐 봅니다. Numbers를 눌러 숫자만 다른 글꼴로 해 봅니다. 글을 더 쳐 넣어도 종류대로 따라갑니다.
+3. 아래에 이름을 적고 Keep it을 누른 뒤, 새 글의 글꼴 목록을 열면 "Mixed fonts"에 그 이름이 있습니다. 처음부터 있는 짝 여섯 개도 골라 봅니다.
+
 ### N-27 들여오기의 나머지
 
 1. BMP, Targa(.tga), JPEG XL(.jxl), JPEG 2000(.jp2), DICOM(.dcm) 파일을 앱에 놓거나 가져옵니다. JPEG XL과 JPEG 2000은 처음 한 번 디코더를 받습니다.

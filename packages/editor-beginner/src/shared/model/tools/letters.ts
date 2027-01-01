@@ -14,6 +14,7 @@ import {
   ensureFont,
   type FormValues,
   type ParagraphStyle,
+  parseFontMix,
   styleAt,
   type TextRun,
   valuesOf,
@@ -54,6 +55,7 @@ const PLAIN: Required<
     | 'uppercase'
     | 'letterSpacing'
     | 'variations'
+    | 'mix'
   >
 > = {
   scale: 100,
@@ -67,6 +69,7 @@ const PLAIN: Required<
   uppercase: false,
   letterSpacing: 0,
   variations: '',
+  mix: '',
 };
 
 const runsOf = (step: Step): readonly TextRun[] =>
@@ -144,9 +147,11 @@ export async function putFont(
   photoId: string,
   stepId: string,
   style: StyleChange<
-    Pick<CharacterStyle, 'font' | 'weight' | 'italic' | 'variations'>
+    Pick<CharacterStyle, 'font' | 'weight' | 'italic' | 'variations' | 'mix'>
   >,
   next = false,
+  /** One after another is one Undo, as fonts are tried by the keys. */
+  tried = true,
 ) {
   const mine = ++asked;
   const step = usePhotoStore
@@ -156,8 +161,13 @@ export async function putFont(
   const typing = typingNow();
   const now = <K extends 'font' | 'weight' | 'italic'>(key: K) =>
     style[key] ?? shownStyle(step, typing, key, next).value;
-  await ensureFont(now('font'), now('weight'), wordsOf(step), now('italic'));
-  if (mine === asked) putStyle(photoId, stepId, style, true, next);
+  await Promise.all([
+    ensureFont(now('font'), now('weight'), wordsOf(step), now('italic')),
+    ...Object.values(parseFontMix(style.mix)).map(({ font, weight }) =>
+      ensureFont(font, weight ?? now('weight'), wordsOf(step), now('italic')),
+    ),
+  ]);
+  if (mine === asked) putStyle(photoId, stepId, style, tried, next);
 }
 
 /** Sets letters: those picked, the next ones typed, or all of the text. */

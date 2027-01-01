@@ -115,6 +115,7 @@ export function textStyleHere(
 /** What a style made from a whole text is of, besides what is set on its letters. */
 const LOOK = [
   'font',
+  'mix',
   'weight',
   'italic',
   'color',

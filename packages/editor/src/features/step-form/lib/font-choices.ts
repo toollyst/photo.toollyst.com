@@ -10,6 +10,7 @@ import {
 import type { InstalledFont } from '@photo/platform';
 
 import { msg } from '../../../shared/i18n';
+import { MIX_FONT, type NamedMix } from '../model/font-mixes';
 
 /*
  * The fonts to pick from, and those found among them: Google's, the ones on
@@ -17,7 +18,7 @@ import { msg } from '../../../shared/i18n';
  * faces it has.
  */
 
-export type FontFrom = 'plain' | 'google' | 'device' | 'file';
+export type FontFrom = 'plain' | 'google' | 'device' | 'file' | 'mix';
 
 export type FontChoice = {
   /** What a text's `font` is set to. */
@@ -28,6 +29,8 @@ export type FontChoice = {
   also?: string;
   kind?: FontKind;
   scripts?: readonly string[];
+  /** The font it shows itself in, when `value` is none: a mix's own. */
+  face?: string;
   /** The faces of a family on the device, each a font of its own. */
   faces?: readonly InstalledFont[];
 };
@@ -88,6 +91,8 @@ export type FontSources = {
   google: readonly FontFamily[];
   installed: readonly InstalledFont[];
   files: readonly FontFile[];
+  /** Fonts mixed into one, where a text may have them. */
+  mixes?: readonly NamedMix[];
 };
 
 const googleChoice = ({
@@ -125,7 +130,12 @@ const deviceChoices = (installed: readonly InstalledFont[]): FontChoice[] => {
 };
 
 /** Every font there is to pick, by where it is from. */
-export function fontChoices({ google, installed, files }: FontSources) {
+export function fontChoices({
+  google,
+  installed,
+  files,
+  mixes = [],
+}: FontSources) {
   const list: FontChoice[] = google.length
     ? google.map(googleChoice)
     : GOOGLE_FONTS.map(({ family }) => ({
@@ -135,6 +145,14 @@ export function fontChoices({ google, installed, files }: FontSources) {
       }));
   return {
     plain: PLAIN,
+    mixes: mixes.map(
+      ({ name, font }): FontChoice => ({
+        value: `${MIX_FONT}${name}`,
+        name,
+        from: 'mix',
+        face: font,
+      }),
+    ),
     google: list,
     device: deviceChoices(installed),
     files: files.map(
@@ -176,7 +194,15 @@ export type FontFilter = {
 };
 
 export type FontSection = {
-  id: 'found' | 'recent' | 'picks' | 'google' | 'device' | 'files' | 'starred';
+  id:
+    | 'found'
+    | 'mixes'
+    | 'recent'
+    | 'picks'
+    | 'google'
+    | 'device'
+    | 'files'
+    | 'starred';
   choices: readonly FontChoice[];
 };
 
@@ -226,6 +252,7 @@ export function fontSections(
   const named = (values: readonly string[]) => {
     const all = [
       ...choices.plain,
+      ...choices.mixes,
       ...choices.google,
       ...choices.device,
       ...choices.files,
@@ -244,6 +271,7 @@ export function fontSections(
           : [
               // Used a moment ago, they are here whatever is asked for.
               { id: 'recent', choices: query ? [] : named(recent) },
+              { id: 'mixes', choices: choices.mixes },
               { id: 'files', choices: choices.files },
               {
                 id: 'picks',

@@ -11,6 +11,12 @@ export { shownGroups } from './lib/shown';
 export { resetSettings } from './model/change';
 export { setGroupsOpen, useOpenGroups } from './model/folds';
 export {
+  dropFontMix,
+  keepFontMix,
+  pickedMix,
+  useFontMixes,
+} from './model/font-mixes';
+export {
   type LookWithout,
   LookWithoutContext,
   useHeldName,

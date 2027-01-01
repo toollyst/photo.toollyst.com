@@ -52,6 +52,20 @@ const both = [one.id, two.id].reduce(
   kept,
 );
 
+it('a style made from a text has the fonts mixed into it', () => {
+  const step = two.photo.steps.find(({ id }) => id === one.id);
+  const mix = 'latin "g:Inter" size 105';
+  const photo = {
+    ...two.photo,
+    steps: two.photo.steps.map((each) =>
+      each === step ? { ...each, values: { ...each.values, mix } } : each,
+    ),
+  };
+  for (const kind of ['paragraph', 'character'] as const) {
+    expect(textStyleFrom(photo, one.id, kind, null)).toMatchObject({ mix });
+  }
+});
+
 describe('a named style of text', () => {
   it('holds how all of a text looks, as big as it is', () => {
     expect(heading).toMatchObject({ size: 20, color: '#111111' });

@@ -308,7 +308,7 @@
 | Remove Reflections | N-30 | 유리의 반사 |
 | Bulleted and Numbered Lists | N-28 | |
 | Emoji, OpenType SVG Fonts(색이 든 글꼴) | N-28 | |
-| Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 섞어 정하기는 N-19 |
+| Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 영문과 숫자를 다른 글꼴로 정하는 것은 글자의 칸에서 |
 | Image Size › Columns | 뺌 | 신문 단의 너비로 세는 옛 단위 |
 | Arabic, Hebrew, Indic Type | N-28 | |
 | Number Fields › 셈하기 | 있음 | 값 칸에 "1200/2", "+20", "(40+8)*3", "50%", 길이는 "2in+5mm" |

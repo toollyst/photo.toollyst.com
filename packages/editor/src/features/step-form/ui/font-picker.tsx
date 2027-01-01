@@ -57,6 +57,7 @@ import {
   isChoice,
   scriptOf,
 } from '../lib/font-choices';
+import { readFontMixes, START_MIXES, useFontMixes } from '../model/font-mixes';
 import {
   noteFont,
   readKeptFonts,
@@ -79,6 +80,7 @@ const SHOWN = 22;
 const SECTION_NAMES: Record<FontSection['id'], string> = {
   found: msg('Fonts found'),
   recent: msg('Last used'),
+  mixes: msg('Mixed fonts'),
   files: msg('In this photo'),
   picks: msg('Good to start with'),
   device: msg('This device'),
@@ -120,8 +122,8 @@ const SCRIPTS: readonly { value: string; name: string }[] = [
 const ANY = 'any';
 
 /** The face a choice shows itself in: an installed one as the system draws it, its file unread. */
-const faceOf = ({ from, name, value }: FontChoice) =>
-  from === 'device' ? `"${name}", system-ui` : fontFamilyOf(value);
+const faceOf = ({ from, name, value, face }: FontChoice) =>
+  from === 'device' ? `"${name}", system-ui` : fontFamilyOf(face ?? value);
 
 type Row =
   | { head: FontSection['id']; top: number }
@@ -167,7 +169,7 @@ function FontRow({
   useEffect(() => {
     if (choice.from === 'device') return;
     const wait = setTimeout(
-      () => void ensureFont(choice.value, 400, words),
+      () => void ensureFont(choice.face ?? choice.value, 400, words),
       REST_MS,
     );
     return () => clearTimeout(wait);
@@ -229,11 +231,14 @@ function FontRow({
 function FontList({
   value,
   sample,
+  mixes = false,
   onChange,
   onClose,
 }: {
   value: string;
   sample: string;
+  /** Mixed fonts too (`pickedMix`). */
+  mixes?: boolean;
   onChange: (value: string) => void;
   onClose: () => void;
 }) {
@@ -243,11 +248,13 @@ function FontList({
     (s) => (s.activeId && s.photos[s.activeId]?.library?.fonts) || NO_FILES,
   );
   const kept = useKeptFonts();
+  const named = useFontMixes((s) => s.mixes);
   const [google, setGoogle] = useState<readonly FontFamily[] | null>(null);
   const [installed, setInstalled] = useState<readonly InstalledFont[]>([]);
   // What was used and starred as it opened: the list doesn't move under the hand.
   const [recent] = useState(() => {
     readKeptFonts();
+    readFontMixes();
     return useKeptFonts.getState().recent;
   });
   const [filter, setFilter] = useState<FontFilter>(() => ({
@@ -267,8 +274,14 @@ function FontList({
     };
   }, []);
   const choices = useMemo(
-    () => fontChoices({ google: google ?? [], installed, files }),
-    [google, installed, files],
+    () =>
+      fontChoices({
+        google: google ?? [],
+        installed,
+        files,
+        mixes: mixes ? [...named, ...START_MIXES] : [],
+      }),
+    [google, installed, files, mixes, named],
   );
   const starredThen = kept.starred;
   const { rows, height } = useMemo(
@@ -573,6 +586,7 @@ export function FontPicker({
   mixed = false,
   onChange,
   onOpenChange,
+  mixes,
   className,
 }: {
   id?: string;
@@ -582,6 +596,8 @@ export function FontPicker({
   mixed?: boolean;
   onChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
+  /** Mixed fonts too: what is picked may name one (`pickedMix`). */
+  mixes?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -654,6 +670,7 @@ export function FontPicker({
         <FontList
           value={mixed ? '' : value}
           sample={sample}
+          mixes={mixes}
           onChange={onChange}
           onClose={() => put(false)}
         />

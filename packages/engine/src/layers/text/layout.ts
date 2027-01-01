@@ -100,6 +100,30 @@ export function setFont(
   }
 }
 
+/**
+ * How tall a letter stands in a font, per pixel of its size ("H" its
+ * capitals, "0" its figures), for two fonts to be made alike in height.
+ * Null where it can't be told. The font has to be here (`ensureFont`).
+ */
+export function letterHeight(
+  font: unknown,
+  weight: unknown,
+  letter: string,
+): number | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  const context = new OffscreenCanvas(1, 1).getContext('2d');
+  if (!context) return null;
+  const px = 1000;
+  setFont(
+    context,
+    { text: letter, font, weight, uppercase: false, background: '' },
+    px,
+  );
+  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } =
+    context.measureText(letter);
+  return up + down > 0 ? (up + down) / px : null;
+}
+
 let measuring: OffscreenCanvasRenderingContext2D | null = null;
 let measuringEpoch = -1;
 

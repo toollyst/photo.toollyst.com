@@ -206,6 +206,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
           'ligatures',
           'figures',
           'alternates',
+          'mix',
           'variations',
           'runs',
           'baselineShift',

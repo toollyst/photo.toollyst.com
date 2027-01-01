@@ -93,7 +93,7 @@
 | Area Type Options, Threaded Text, Fit Headline | 있음 | 영역 글자, 다음 글상자, 상자 채우기 |
 | Find Font, Retype | 있음 | 글꼴 바꾸기, 사진 속 글자와 비슷한 글꼴 |
 | Resolve Missing Fonts | N-28 | |
-| Composite Fonts | N-19 | |
+| Composite Fonts | 있음 | 글자의 칸에서 영문, 숫자, 부호, 한자, 가나의 글꼴과 크기를 따로. 이름을 붙이면 글꼴 목록에 |
 | Change Case, Smart Punctuation, Create Outlines | 있음 | 글자의 명령 |
 | Optical Margin Alignment, Hyphenation, Justification, Tabs | 있음 | 문단의 칸, 탭 |
 | Kinsoku, Mojikumi, Kumimoji, Aki | 있음 | 한국어 조판의 줄 바꿈과 간격. 일본어 모지쿠미 표는 뺌: 일본 인쇄 전용 |

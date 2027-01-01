@@ -1,4 +1,4 @@
-import type { Size, TextRun } from '@photo/engine';
+import { mixFonts, replaceInMix, type Size, type TextRun } from '@photo/engine';
 
 import type { PhotoDocument, Step } from '../document';
 import type { Edit } from '../edit';
@@ -250,7 +250,9 @@ export function fontsInText(photo: PhotoDocument): UsedFont[] {
   for (const step of photo.steps) {
     if (step.toolId !== TEXT_TOOL) continue;
     note(step.values.font ?? 'sans', step.id);
-    for (const run of runsOf(step)) note(run.font, step.id);
+    for (const { font, mix } of [step.values, ...runsOf(step)]) {
+      for (const each of [font, ...mixFonts(mix)]) note(each, step.id);
+    }
   }
   return [...used]
     .map(([font, ids]) => ({ font, stepIds: [...ids] }))
@@ -274,20 +276,33 @@ export function replaceFont(
   const changed = new Set<string>();
   const steps = photo.steps.map((step) => {
     if (!textSteps(photo, stepIds).includes(step)) return step;
-    const own = (step.values.font ?? 'sans') === from;
+    const { values } = step;
+    const own = (values.font ?? 'sans') === from;
+    const mixedIn = mixFonts(values.mix).includes(from);
     const runs = runsOf(step);
-    const inRuns = runs.some((run) => run.font === from);
-    if (!own && !inRuns) return step;
+    const isIn = (run: TextRun) =>
+      run.font === from || mixFonts(run.mix).includes(from);
+    const inRuns = runs.some(isIn);
+    if (!own && !mixedIn && !inRuns) return step;
     changed.add(step.id);
     return {
       ...step,
       values: {
         ...step.values,
         ...(own ? { font: to } : {}),
+        ...(mixedIn ? { mix: replaceInMix(values.mix, from, to) } : {}),
         ...(inRuns
           ? {
               runs: runs.map((run) =>
-                run.font === from ? { ...run, font: to } : run,
+                isIn(run)
+                  ? {
+                      ...run,
+                      ...(run.font === from ? { font: to } : {}),
+                      ...(run.mix
+                        ? { mix: replaceInMix(run.mix, from, to) }
+                        : {}),
+                    }
+                  : run,
               ),
             }
           : {}),

@@ -238,10 +238,17 @@ const FOLDS: Fold[] = [
   {
     topic: 'opentype',
     of: 'layer:text',
-    keys: ['ligatures', 'smallCaps', 'figures', 'alternates', 'variations'],
-    what: 'OpenType features, variable font axes',
+    keys: [
+      'mix',
+      'ligatures',
+      'smallCaps',
+      'figures',
+      'alternates',
+      'variations',
+    ],
+    what: 'mixed fonts, OpenType, font axes',
     intro:
-      'Text’s OpenType features and a variable font’s axes (fontAxes lists a font’s), on the layer or part of it (photo.textStyle):',
+      'Fonts mixed into a text’s (Illustrator’s Composite Fonts), its OpenType features and a variable font’s axes (fontAxes lists a font’s), on the layer or part of it (photo.textStyle):',
   },
   {
     topic: 'area-type',

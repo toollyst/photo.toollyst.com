@@ -1,3 +1,4 @@
+import { fontMixText, parseFontMix } from './font-mix';
 import { parseVariations, variationsText } from './font-variations';
 import { LINE_BREAKS, type LineBreaks } from './line-breaks';
 import { keptTabStops } from './tab-stops';
@@ -15,6 +16,8 @@ import { WIDE_MARKS, type WideMarks } from './wide-marks';
 /** The character settings a run can set. */
 export type CharacterStyle = {
   font?: string;
+  /** Other fonts for its Latin, numbers, marks …, as `parseFontMix` reads them; '' none. */
+  mix?: string;
   weight?: number;
   /** Its size, a share of the layer's text size (%). */
   scale?: number;
@@ -226,6 +229,8 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
     typeof value === 'string' && value.length > 0 && value.length <= 80
       ? value
       : undefined,
+  mix: (value) =>
+    typeof value === 'string' ? fontMixText(parseFontMix(value)) : undefined,
   weight: (value) =>
     typeof value === 'number' && Number.isFinite(value)
       ? Math.round(Math.min(900, Math.max(100, value)) / 100) * 100

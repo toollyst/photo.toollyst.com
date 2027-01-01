@@ -5,6 +5,7 @@ import {
   areaUsesModel,
 } from '../core/area/area';
 import { patternArtId } from '../core/paint/pattern-tiling';
+import { mixFonts } from '../core/text/font-mix';
 import type { LayerData, Stroke } from '../core/types';
 import type { StepJob } from '../render/protocol';
 import { tipAssets } from '../render/strokes/brush-tips';
@@ -121,8 +122,16 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
         if (font) ids.add(font);
       }
       if (prop.type === 'runs' && Array.isArray(value)) {
-        for (const run of value as { font?: unknown }[]) {
-          const font = fileFontAsset(run?.font);
+        for (const run of value as { font?: unknown; mix?: unknown }[]) {
+          for (const each of [run?.font, ...mixFonts(run?.mix)]) {
+            const font = fileFontAsset(each);
+            if (font) ids.add(font);
+          }
+        }
+      }
+      if (key === 'mix') {
+        for (const each of mixFonts(value)) {
+          const font = fileFontAsset(each);
           if (font) ids.add(font);
         }
       }

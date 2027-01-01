@@ -223,6 +223,7 @@ export function startTyping(
 /** How the last text a hand styled is set: the next is set so. */
 const LOOK = [
   'font',
+  'mix',
   'weight',
   'italic',
   'color',

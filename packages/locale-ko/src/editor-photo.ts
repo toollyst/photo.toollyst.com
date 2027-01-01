@@ -886,4 +886,5 @@ export const editorPhoto: Messages = {
   'The file is damaged.': '파일이 손상되었습니다.',
   'Recent is turned off on this device: turn it on to import.':
     '이 기기에서 최근이 꺼져 있습니다. 들여오려면 켜세요.',
+  'Mixed fonts': '섞은 글꼴',
 };

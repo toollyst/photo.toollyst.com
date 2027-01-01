@@ -1,4 +1,5 @@
 import { composeParagraph } from '../../core/brush/compose';
+import { spelledRuns } from '../../core/text/font-mix';
 import {
   type Hyphenator,
   type HyphenRules,
@@ -83,6 +84,8 @@ export type RichStyle = {
   nudge: number;
   /** No Break: its words stay on one line. */
   noBreak: boolean;
+  /** A font mixed in: the style its letters would have without it, which its lines are spaced by. */
+  beside?: number;
 };
 
 /** Letters of one style. */
@@ -156,6 +159,7 @@ export const isRich = (props: Props) =>
   props.repeat !== true &&
   (runsOf(props).length > 0 ||
     String(props.align).startsWith('justify') ||
+    !!props.mix ||
     slanted(props) ||
     hyphenates(props) ||
     props.composer === 'every-line' ||
@@ -298,18 +302,28 @@ export function richText(props: Props): RichText | null {
 function readRich(props: Props): RichText | null {
   const chars = Array.from(String(props.text ?? ''));
   if (!chars.join('').trim()) return null;
-  const runs = runsOf(props);
+  // Fonts mixed are runs of the fonts from here on.
+  const runs = spelledRuns(
+    chars.join(''),
+    props,
+    runsOf(props),
+    isOnPath(props) ? Number(props.baselineShift ?? 0) : 0,
+  );
   const styles: RichStyle[] = [];
   const known = new Map<string, number>();
-  const indexOf = (run: RunStyle) => {
+  const indexOf = ({ beside, ...run }: RunStyle & { beside?: RunStyle }) => {
     const character = Object.fromEntries(
       Object.entries(run).filter(([key]) => !PARAGRAPH.has(key)),
     );
-    const key = JSON.stringify(character);
+    const plain = beside && indexOf(beside);
+    const key = JSON.stringify([character, plain]);
     let index = known.get(key);
     if (index === undefined) {
       index = styles.length;
-      styles.push(styleOf(props, character));
+      styles.push({
+        ...styleOf(props, character),
+        ...(plain === undefined ? {} : { beside: plain }),
+      });
       known.set(key, index);
     }
     return index;
@@ -602,6 +616,10 @@ function merge(pieces: RichSpan[]): RichSpan[] {
   return out;
 }
 
+/** The style a line is spaced by for letters of a style: a font mixed in opens no line. */
+const spacedBy = (rich: RichText, style: number) =>
+  rich.styles[style]?.beside ?? style;
+
 /**
  * The text at size `px` broken into lines and placed: at `wrap` pixels
  * along (each line less its paragraph's indents; a function gives each
@@ -632,7 +650,7 @@ export function layoutRich(
       px *
       Math.max(
         ...(spans.length ? spans : [{ style: 0 }]).map(
-          (span) => rich.styles[span.style]?.scale ?? 1,
+          (span) => rich.styles[spacedBy(rich, span.style)]?.scale ?? 1,
         ),
       ),
   );
@@ -1098,11 +1116,10 @@ export function layoutRich(
         goesOn = false;
         if (piece.style === sized) continue;
         sized = piece.style;
-        const style = rich.styles[piece.style];
-        size = Math.max(size, px * style.scale);
-        if (!vertical) {
-          rise = Math.max(rise, baseline(piece.style, px * style.scale));
-        }
+        const by = spacedBy(rich, piece.style);
+        const tall = px * rich.styles[by].scale;
+        size = Math.max(size, tall);
+        if (!vertical) rise = Math.max(rise, baseline(by, tall));
       }
       goesOn = token.free === true;
       if (token.space) spaces += 1;

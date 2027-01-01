@@ -68,6 +68,41 @@ const placed = (made: TextOutline) => {
 };
 
 describe('text outlines', () => {
+  it('have a font mixed in on the same lines: no line opens for it', () => {
+    const own: OutlineFace[] = [
+      { font: standInFont({ H: 600, i: 300, 글: 900 }), ranges: null },
+    ];
+    const other: OutlineFace[] = [
+      { font: standInFont({ H: 500, i: 200 }), ranges: null },
+    ];
+    /** Where each letter stands: its left, its foot, how wide and tall. */
+    const made = (more: Record<string, unknown>) => {
+      const outline = textOutline(
+        text({ text: '글H\n글i', ...more }),
+        IMAGE,
+        own,
+        undefined,
+        ({ font: of }) => (of === 'g:Lora' ? other : own),
+      );
+      if (isOutlineProblem(outline)) throw new Error(outline.problem);
+      return outline.path.map((part) => {
+        const { x, y, width, height } = pathExtent([part]);
+        return { x, foot: y + height, width, height };
+      });
+    };
+    const plain = made({});
+    const mixed = made({ mix: 'latin "g:Lora" size 150' });
+    expect(mixed).toHaveLength(4);
+    for (const at of [0, 1, 2, 3]) {
+      // Every foot where it was, the next line's too.
+      expect(mixed[at].foot).toBeCloseTo(plain[at].foot, 4);
+    }
+    expect(mixed[0]).toEqual(plain[0]);
+    expect(mixed[1].height).toBeCloseTo(plain[1].height * 1.5, 4);
+    const raised = made({ mix: 'latin "g:Lora" rise 10' });
+    expect(raised[1].foot).toBeCloseTo(plain[1].foot - 5, 4);
+  });
+
   it('sets each letter where the worker draws it', () => {
     const made = outlineOf(text());
     // Two letters, one box each.

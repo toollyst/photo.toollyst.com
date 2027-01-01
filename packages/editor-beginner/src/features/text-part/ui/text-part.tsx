@@ -8,6 +8,7 @@ import {
   layerFrame,
   msg,
   type Photo,
+  pickedMix,
   SettingRows,
   takeTool,
   usePhotoStore,
@@ -73,10 +74,12 @@ import { ValueLine } from '../../../shared/ui/px-slider';
 import { LOOK_CLASS, LOOK_NAMES } from '../lib/looks';
 import { eastAsianIn } from '../model/east-asian';
 import { faceIn, useAxes, useFaces } from '../model/faces';
+import { putMix } from '../model/mix';
 import { Axes } from './axes';
 import { EastAsian } from './east-asian';
 import { Layout } from './layout';
 import { LikeFonts } from './like-fonts';
+import { MixedFonts } from './mixed-fonts';
 import { Styles } from './styles';
 import { Tabs } from './tabs';
 import { Tile } from './tile';
@@ -257,9 +260,17 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
               here && picked ? here.end : undefined,
             )
             .join('')}
-          onChange={(value) =>
-            void putFont(photo.id, step.id, { font: value, variations: null })
-          }
+          mixes
+          onChange={(value) => {
+            const mixed = pickedMix(value);
+            if (mixed) void putMix(photo.id, step, mixed);
+            else {
+              void putFont(photo.id, step.id, {
+                font: value,
+                variations: null,
+              });
+            }
+          }}
           onOpenChange={(open) => {
             if (!open && here) focusTyping();
           }}
@@ -299,6 +310,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
         {axes ? (
           <Axes photoId={photo.id} step={step} typing={here} font={axes} />
         ) : null}
+        <MixedFonts photoId={photo.id} step={step} typing={here} />
       </div>
       <div
         role="toolbar"
@@ -465,6 +477,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
 const SHOWN = [
   'text',
   'font',
+  'mix',
   'weight',
   'size',
   'color',

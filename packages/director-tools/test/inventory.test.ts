@@ -1347,6 +1347,11 @@ const CAPABILITIES: {
     names: ['"find"', '"split"', 'turn'],
   },
   {
+    what: 'other fonts for a text’s Latin, numbers, marks …',
+    tool: 'text_style',
+    names: ['mix'],
+  },
+  {
     what: 'a library of photos in one file for another computer',
     tool: 'export_photos',
     names: ['library'],
@@ -1694,6 +1699,7 @@ describe('every engine layer', () => {
       )
         ? 'paragraph'
         : [
+              'mix',
               'ligatures',
               'smallCaps',
               'figures',

@@ -80,4 +80,23 @@ describe('Find Font', () => {
     ).toEqual(['g:Inter', 'serif']);
     expect(replaceFont(done, 'g:Lora', 'serif')).toBeNull();
   });
+
+  it('finds and changes the fonts mixed in, on the text and on its letters', () => {
+    const a = text(EMPTY, {
+      text: '머리 Head',
+      font: 'g:Gothic',
+      mix: 'latin "g:Lora" size 105',
+      runs: [{ start: 0, end: 2, mix: 'digits "g:Lora"', color: '#000000' }],
+    });
+    expect(fontsInText(a.photo).map(({ font }) => font)).toEqual([
+      'g:Gothic',
+      'g:Lora',
+    ]);
+    const done = after(a.photo, replaceFont(a.photo, 'g:Lora', 'g:Inter'));
+    const values = done.steps.find(({ id }) => id === a.id)?.values ?? {};
+    expect(values.mix).toBe('latin "g:Inter" size 105');
+    expect(values.runs).toEqual([
+      { start: 0, end: 2, mix: 'digits "g:Inter"', color: '#000000' },
+    ]);
+  });
 });

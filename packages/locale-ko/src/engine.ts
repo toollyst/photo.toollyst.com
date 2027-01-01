@@ -3295,4 +3295,8 @@ export const engine: Messages = {
   'Drawn in': '그리는 색',
   'What photos show': '사진에 담긴 것',
   'Find photos by saying what is in them': '사진에 담긴 것을 말해서 찾기',
+  'Fonts mixed in': '섞은 글꼴',
+  'Other fonts for some kinds of letters beside the font’s Korean: latin, digits, marks, wide (full-width marks), hanja, kana, each a font with its weight, size %, rise % and width %: latin "g:Inter" size 105 rise -2; digits "g:Roboto". Numbers not said are as the Latin, marks as the letter they belong to.':
+    '글꼴의 한글 곁에 다른 글꼴로 둘 글자: latin(영문), digits(숫자), marks(문장 부호), wide(전각 부호), hanja(한자), kana(가나). 저마다 글꼴과 weight, size %, rise %, width %: latin "g:Inter" size 105 rise -2; digits "g:Roboto". 정하지 않은 숫자는 영문을, 부호는 곁의 글자를 따릅니다.',
+  'latin "g:Inter" size 105': 'latin "g:Inter" size 105',
 };

@@ -363,6 +363,7 @@ export function atTheirSizes<R>(
 /** The character settings the layer itself has a value for; the rest are only on ranges. */
 const OF_LAYER = new Set<string>([
   'font',
+  'mix',
   'weight',
   'italic',
   'color',

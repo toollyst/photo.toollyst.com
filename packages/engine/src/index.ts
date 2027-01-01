@@ -699,6 +699,16 @@ export {
 } from './core/place/warp-mesh';
 export { cubeSeen, type Turn, turnedBy } from './core/solid/turn';
 export {
+  type FontMix,
+  fontMixText,
+  MIX_KINDS,
+  type MixKind,
+  type MixPart,
+  mixFonts,
+  parseFontMix,
+  replaceInMix,
+} from './core/text/font-mix';
+export {
   changeVariations,
   type FontAxes,
   parseVariations,
@@ -1040,7 +1050,7 @@ export {
   readFontFilesWith,
   weightsOf,
 } from './layers/text/fonts';
-export { fontFamilyOf } from './layers/text/layout';
+export { fontFamilyOf, letterHeight } from './layers/text/layout';
 export type { TextLetters } from './layers/text/letters';
 export {
   isOutlinable,
