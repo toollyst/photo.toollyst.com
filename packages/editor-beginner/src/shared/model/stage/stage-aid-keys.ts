@@ -1,11 +1,15 @@
 import { setGrid, setMeasure } from '@photo/doc';
 import {
+  isTurned,
   type KeyCommand,
   msg,
   openFocus,
   setStageAids,
+  UPRIGHT,
+  uprightStage,
   usePhotoStore,
   useStageAids,
+  viewOf,
 } from '@photo/editor';
 import { DEFAULT_PPI, toPixels, type Unit } from '@photo/engine';
 
@@ -56,8 +60,24 @@ const FLIP: Record<
   (typeof STAGE_AID_KEYS)[keyof typeof STAGE_AID_KEYS]['id'],
   (photoId: string) => void
 > = {
-  'view.rulers': () =>
-    setStageAids({ rulers: !useStageAids.getState().rulers }),
+  'view.rulers': (photoId) => {
+    const rulers = !useStageAids.getState().rulers;
+    setStageAids({ rulers });
+    // They have no level edge to lie along then.
+    if (!isTurned({ ...UPRIGHT, ...viewOf(photoId) })) return;
+    say(
+      rulers
+        ? msg('Rulers show once the view is upright')
+        : msg('Rulers are hidden'),
+      undefined,
+      rulers
+        ? {
+            name: msg('Stand the view upright'),
+            run: () => uprightStage(photoId),
+          }
+        : undefined,
+    );
+  },
   'view.guides': (photoId) => {
     const guides = !useStageAids.getState().guides;
     setStageAids({ guides });

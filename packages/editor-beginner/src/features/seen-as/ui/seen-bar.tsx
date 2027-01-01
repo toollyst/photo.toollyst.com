@@ -21,12 +21,7 @@ import {
   useSeenAs,
   useSeenWay,
 } from '../../../shared/model/stage/seen-as';
-import {
-  BarChip,
-  BarSeparator,
-  BarTile,
-  GlassBar,
-} from '../../../shared/ui/glass';
+import { BarChip, BarTile, GlassBar } from '../../../shared/ui/glass';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { insideOf } from '../model/inside';
 import { SEEN_KEYS } from '../model/keys';

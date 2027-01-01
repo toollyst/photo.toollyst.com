@@ -4,6 +4,7 @@ import {
   askPages,
   askPaste,
   copyEdits,
+  copyShown,
   msg,
   pressFeature,
   RESELECT_KEY,
@@ -23,9 +24,11 @@ import {
   useColumn,
   windowLayout,
 } from '../../../shared/model/column';
+import { pasteKeyed } from '../../../shared/model/copying';
 import {
   EDITS_KEYS,
   FILL_KEY,
+  PASTE_KEYS,
   PHOTO_ONLY_KEYS,
 } from '../../../shared/model/edits-keys';
 import { FIND_KEY } from '../../../shared/model/layer-list';
@@ -51,6 +54,11 @@ export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
     [EDITS_KEYS.export.id]: (id) => askExport([id]),
     [EDITS_KEYS.pages.id]: (id) => askPages([id]),
     [EDITS_KEYS.merge.id]: () => askMerge(usePhotoStore.getState().tabs),
+    [PASTE_KEYS.shown.id]: (id) => copyShown(id),
+    [PASTE_KEYS.inside.id]: (id) => pasteKeyed(id, 'inside'),
+    [PASTE_KEYS.outside.id]: (id) => pasteKeyed(id, 'outside'),
+    [PASTE_KEYS.under.id]: (id) => pasteKeyed(id, 'under'),
+    [PASTE_KEYS.pages.id]: (id) => pasteKeyed(id, 'pages'),
     [PHOTO_ONLY_KEYS.auto.id]: (id) => pressFeature(id, 'auto-settings'),
     [PHOTO_ONLY_KEYS.white.id]: (id) =>
       pressFeature(id, 'auto-settings', { parts: ['white-balance'] }),

@@ -46,6 +46,35 @@ export const EDITS_KEYS = {
   },
 } as const satisfies Record<string, KeyCommand>;
 
+/** All that shows copied as one, and where else than in its place what is copied goes. */
+export const PASTE_KEYS = {
+  shown: {
+    id: 'copy.shown',
+    what: msg('Copy all that shows'),
+    keys: ['alt+mod+c'],
+  },
+  inside: {
+    id: 'paste.inside',
+    what: msg('Paste inside the selection'),
+    keys: ['alt+shift+mod+v'],
+  },
+  outside: {
+    id: 'paste.outside',
+    what: msg('Paste outside the selection'),
+    keys: [],
+  },
+  under: {
+    id: 'paste.under',
+    what: msg('Paste under what is selected'),
+    keys: [],
+  },
+  pages: {
+    id: 'paste.pages',
+    what: msg('Paste on every page'),
+    keys: [],
+  },
+} as const satisfies Record<string, KeyCommand>;
+
 /** Fills what is selected, Photoshop's key. */
 export const FILL_KEY: KeyCommand = {
   id: 'area.fill',

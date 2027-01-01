@@ -27,6 +27,7 @@ import {
 } from '@photo/doc';
 import {
   bakeLayers,
+  copyAsCode,
   copyLayers,
   LAYER_KEYS,
   type LayerAction,
@@ -38,12 +39,15 @@ import {
   pictureAspect,
   runLayerAction,
   translate,
+  useHeldLayers,
   usePhotoStore,
   useSharedLibrary,
 } from '@photo/editor';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ClipboardIcon,
+  CodeIcon,
   CopyIcon,
   CopyPlusIcon,
   EyeIcon,
@@ -69,6 +73,7 @@ import {
   Unlink2Icon,
 } from 'lucide-react';
 
+import { pasteHere } from './copying';
 import { nameLayerInList } from './layer-list';
 import { keepInLibrary } from './library';
 import { isShapely, keepShape } from './tools/own-shapes';
@@ -95,6 +100,12 @@ export type LayerCommand = {
   behind?: string;
   run: () => void;
 };
+
+/** Layers copied as code, in people's words. */
+export const CODE_WORDS = {
+  css: msg('Copy as CSS'),
+  svg: msg('Copy as SVG'),
+} as const;
 
 /** The layers that are selected, by steps or layers. */
 export function selectedLayers(
@@ -267,6 +278,25 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
         shown: 'mod+c',
         run: () => void copyLayers(photo.id, ids),
       },
+      ...(useHeldLayers.getState()
+        ? [
+            {
+              id: 'paste-under',
+              label: msg('Paste under it'),
+              icon: ClipboardIcon,
+              run: () => void pasteHere(photo.id, 'under'),
+            },
+          ]
+        : []),
+      ...(['css', 'svg'] as const).map(
+        (as): LayerCommand => ({
+          id: `copy-${as}`,
+          label: CODE_WORDS[as],
+          icon: CodeIcon,
+          behind: msg('Copy as code'),
+          run: () => void copyAsCode(photo.id, ids, as),
+        }),
+      ),
       act('group', msg('Group layers'), GroupIcon),
       ...(holdsSeveral(node)
         ? [act('ungroup', msg('Ungroup layers'), UngroupIcon)]

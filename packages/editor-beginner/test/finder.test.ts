@@ -353,6 +353,7 @@ describe('finding a command by its name', () => {
         features?.some((feature) => done.has(feature)) ||
         // Once something is copied, and over a RAW file.
         id === 'copy:paste' ||
+        id.startsWith('paste.') ||
         id === 'add:adjustment:raw'
           ? []
           : [id],

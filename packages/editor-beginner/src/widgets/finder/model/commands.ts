@@ -19,6 +19,8 @@ import {
   canStep,
   changeTextCase,
   combineShapes,
+  copyAsCode,
+  copyShown,
   duplicatePhoto,
   type FeatureId,
   goHome,
@@ -56,6 +58,7 @@ import {
   BoxSelectIcon,
   CaseSensitiveIcon,
   ClipboardIcon,
+  CodeIcon,
   CopyCheckIcon,
   CopyIcon,
   CopyPlusIcon,
@@ -99,11 +102,18 @@ import { pressTool, showPhotoValues } from '../../../shared/lib/photo-layers';
 import { say } from '../../../shared/lib/say';
 import { toolsInOrder } from '../../../shared/lib/tool-order';
 import { showColumnForLayer } from '../../../shared/model/column';
-import { copyHere, cutHere, pasteHere } from '../../../shared/model/copying';
+import {
+  copyHere,
+  cutHere,
+  pasteHere,
+  whyNotPaste,
+} from '../../../shared/model/copying';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
+import { PASTE_KEYS } from '../../../shared/model/edits-keys';
 import { PHOTO_ORDER } from '../../../shared/model/feature-list';
 import { FEATURE_STATE, isOn } from '../../../shared/model/feature-state';
 import {
+  CODE_WORDS,
   layerCommands,
   SAME_WORDS,
   sameOf,
@@ -531,6 +541,35 @@ function copyCommands(photo: Photo): Command[] {
       why: useHeldLayers.getState() ? undefined : msg('Copy a layer first.'),
       run: () => pasteHere(photo.id),
     },
+    {
+      id: PASTE_KEYS.shown.id,
+      kind: 'do',
+      name: PASTE_KEYS.shown.what,
+      icon: CopyIcon,
+      key: PASTE_KEYS.shown.id,
+      run: () => copyShown(photo.id),
+    },
+    ...(['inside', 'outside', 'under', 'pages'] as const).map(
+      (place): Command => ({
+        id: PASTE_KEYS[place].id,
+        kind: 'do',
+        name: PASTE_KEYS[place].what,
+        icon: ClipboardIcon,
+        key: PASTE_KEYS[place].id,
+        why: whyNotPaste(photo, place),
+        run: () => pasteHere(photo.id, place),
+      }),
+    ),
+    ...(['css', 'svg'] as const).map(
+      (as): Command => ({
+        id: `copy:${as}`,
+        kind: 'do',
+        name: CODE_WORDS[as],
+        icon: CodeIcon,
+        why: selectedLayerIds(photo).length ? undefined : FIRST.layer,
+        run: () => copyAsCode(photo.id, selectedLayerIds(photo), as),
+      }),
+    ),
   ];
 }
 

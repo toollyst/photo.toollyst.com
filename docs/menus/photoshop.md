@@ -53,9 +53,9 @@
 | Undo, Redo, Step Forward, Toggle Last State | 있음 | ⌘Z, ⇧⌘Z, 기록 |
 | Fade | 있음 | 모든 효과가 레이어라 불투명도와 블렌드로 언제든 |
 | Cut, Copy, Paste, Clear | 있음 | ⌘X, ⌘C, ⌘V, ⌫ |
-| Copy Merged | N-23 | 보이는 그대로 복사 |
-| Paste Special › Paste in Place | N-23 | |
-| Paste Special › Paste Into, Paste Outside | N-23 | |
+| Copy Merged | 있음 | 보이는 그대로 복사(⌥⌘C) |
+| Paste Special › Paste in Place | 있음 | 붙여넣기(⌘V)가 늘 제자리 |
+| Paste Special › Paste Into, Paste Outside | 있음 | 선택 안에(⌥⇧⌘V), 밖에 붙이기 |
 | Search | 있음 | 명령 찾기(⌘K) |
 | Check Spelling, Find and Replace Text | 있음 | 낱말 찾기와 맞춤법 |
 | Fill, Content-Aware Fill | 있음 | 채우기, 지우기(모델 또는 질감) |
@@ -121,7 +121,7 @@
 | --- | --- | --- |
 | New › Layer, Layer from Background, Background from Layer | 있음 | 빈 레이어. 사진은 늘 맨 아래의 원본 |
 | New › Group, Layer via Copy, Layer via Cut | 있음 | 그룹(⌘G), 새 레이어로(⌘J), 옮기기 |
-| Copy CSS, Copy SVG | N-23 | SVG는 파일로 됨 |
+| Copy CSS, Copy SVG | 있음 | 레이어의 메뉴 › 코드로 복사 |
 | Duplicate, Delete, Rename | 있음 | ⌘D 자리의 복제, ⌫, 두 번 누르기 |
 | Delete › Hidden Layers | N-23 | |
 | Layer Style › 열 가지, Blending Options | 있음 | 레이어 스타일, 혼합 조건, 녹아웃 |

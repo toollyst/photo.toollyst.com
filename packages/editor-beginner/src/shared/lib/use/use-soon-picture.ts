@@ -32,7 +32,6 @@ export function useSoonPicture<T extends Drawn>(
   }, [of]);
 
   const drawNow = useEffectEvent(draw);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: what it is drawn from, whichever that is
   useEffect(() => {
     if (!of) return;
     const isWanted = () => wanted.current === of;

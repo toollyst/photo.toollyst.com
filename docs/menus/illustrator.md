@@ -34,7 +34,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Undo, Redo, Cut, Copy, Paste, Clear | 있음 | ⌘Z, ⌘X, ⌘C, ⌘V |
-| Paste in Front, in Back, in Place, on All Artboards | N-23 | |
+| Paste in Front, in Back, in Place, on All Artboards | 있음 | 붙여넣기(고른 것 바로 위, 제자리), 뒤에 붙이기, 모든 쪽에 붙이기 |
 | Paste without Formatting | 있음 | 글을 칠 때의 붙여넣기 |
 | Find and Replace, Spelling, Custom Dictionary | 있음 | 낱말 찾기와 맞춤법 |
 | Define Pattern | 있음 | 무늬 만들기 |
@@ -78,7 +78,7 @@
 | Artboard Options › Center Mark, Cross Hairs, Video Safe Areas | 있음 | 가운데와 안전 영역(SMPTE ST 2046-1: 93%, 90%) |
 | Graph › Type, Data, Design, Marker | 있음 | 그래프. 그림으로 막대를 채우는 Design은 N-28 |
 | Collect for Export | 있음 | 에셋에 더하기 |
-| Release to Layers | N-23 | |
+| Release to Layers | 있음 | 레이어 풀기(⇧⌘G): 담긴 것마다 레이어. 쌓이는 차례(Build)는 프레임 만들기 |
 | Turntable(Generate Views) | G-10 | |
 
 ## Type
@@ -155,7 +155,7 @@
 | Appearance, Brushes, Color, Color Guide, Gradient, Graphic Styles, Swatches, Symbols | 있음 | 모양새, 견본, 스타일, 이어진 사본 |
 | Asset Export, Artboards, Layers, Links, Navigator, Info | 있음 | 저마다의 자리. 내비게이터는 뺌: 손 도구가 대신함 |
 | Attributes | N-21 | 겹쳐 찍기. 그 밖의 값은 있음 |
-| CSS Properties | N-23 | |
+| CSS Properties | 있음 | 레이어의 메뉴 › 코드로 복사 › CSS |
 | Flattener Preview | 뺌 | 저절로 합침 |
 | Libraries, Learn, Discover | 있음 | 공유 라이브러리, 명령 찾기 |
 | Pathfinder, Pattern Options, Stroke, Transform, Transparency, Type | 있음 | 고른 것의 칸 |

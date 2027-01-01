@@ -1,21 +1,29 @@
 import {
+  bakeFlow,
+  cssOf,
   type Element,
   elementAssets,
   elementOf,
+  type Flow,
   isFlowProblem,
   layerName,
   listedAs,
   maskedLayerFlow,
   type PhotoDocument,
   pasteElement,
+  pasteInAreaFlow,
+  pasteOnPages,
   settle,
+  stepOf,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
 import {
+  commitFlow,
   elementFrom,
   elementPicture,
+  elementSvg,
   holdAssets,
   layerFrame,
   letAssetsGo,
@@ -37,6 +45,8 @@ import { clipboard } from '../../../shared/platform';
 /** What is copied: of one photo as it was then. */
 type Held = {
   photoId: string;
+  /** The layers it was made of: still there, or cut. */
+  of: readonly string[];
   /** One layer, or several to be as many again. */
   whole: boolean;
   /** For the photo it is of: with what it follows and reads there. */
@@ -124,6 +134,7 @@ function hold(photo: Photo, document: PhotoDocument, ids: string[]): boolean {
   const letGo = holdAssets(assets);
   const now: Held = {
     photoId: photo.id,
+    of: document === photo ? ids : [],
     whole,
     own,
     apart: elementFrom({ ...photo, ...document }, ids, name).catch(
@@ -188,38 +199,92 @@ export function copyArea(photoId: string): Promise<boolean> {
   return made;
 }
 
+/** The layer a flow makes of a photo copied, the photo as it was. */
+function heldFrom(
+  photo: Photo,
+  flow: Flow<unknown>,
+  title: string,
+): Awaited<ReturnType<Parameters<typeof making>[1]>> {
+  if (isFlowProblem(flow)) {
+    return { outcome: { done: false, problem: flow } };
+  }
+  const edit = flow.make(photo, []);
+  const { selection } = edit ?? {};
+  const id =
+    selection?.kind === 'step'
+      ? selection.stepId
+      : selection?.kind === 'group'
+        ? selection.groupId
+        : null;
+  if (!edit || !id) {
+    return { outcome: { done: false, problem: { problem: 'empty' } } };
+  }
+  const document = settle(photo, edit);
+  if (!hold(photo, document, [listedAs(document, id)])) return null;
+  return { outcome: { done: true, result: id }, made: { title } };
+}
+
 const areaCopied = (photoId: string): Promise<boolean> =>
   making(msg('Copying what is selected…'), async () => {
     await selectionKept(photoId);
     const photo = photoOf(photoId);
     if (!photo?.area) return null;
     const flow = await maskedLayerFlow(photo, photoPorts(photoId));
-    if (isFlowProblem(flow)) {
-      return { outcome: { done: false, problem: flow } };
-    }
-    const edit = flow.make(photo, []);
-    const { selection } = edit ?? {};
-    const id =
-      selection?.kind === 'step'
-        ? selection.stepId
-        : selection?.kind === 'group'
-          ? selection.groupId
-          : null;
-    if (!edit || !id) {
-      return { outcome: { done: false, problem: { problem: 'empty' } } };
-    }
-    const document = settle(photo, edit);
-    if (!hold(photo, document, [listedAs(document, id)])) return null;
-    return {
-      outcome: { done: true, result: id },
-      made: { title: translate('Copied what is selected') },
-    };
+    return heldFrom(photo, flow, translate('Copied what is selected'));
   });
+
+/** Copies all that shows, selected or not, as one picture (Photoshop's Copy Merged); only what is selected, with a selection. */
+export async function copyShown(photoId: string): Promise<boolean> {
+  const { photos } = usePhotoStore.getState();
+  if (photos[photoId]?.area) return copyArea(photoId);
+  begins();
+  const made = making(msg('Copying what shows…'), async () => {
+    const photo = photoOf(photoId);
+    if (!photo) return null;
+    const flow = await bakeFlow(photo, { kind: 'stamp' }, photoPorts(photoId));
+    return heldFrom(photo, flow, translate('Copied all that shows'));
+  });
+  coming = made;
+  return made.finally(() => {
+    if (coming === made) coming = null;
+  });
+}
+
+/** In the selection, or all round it: on a layer it masks. */
+async function pasteInArea(
+  photoId: string,
+  element: Element,
+  whole: boolean,
+  outside: boolean,
+): Promise<string[] | null> {
+  let made: string[] = [];
+  await making(msg('Pasting in what is selected…'), async () => {
+    await selectionKept(photoId);
+    const photo = photoOf(photoId);
+    if (!photo?.area) return null;
+    const outcome = commitFlow(
+      photoId,
+      await pasteInAreaFlow(photo, element, photoPorts(photoId), {
+        whole,
+        outside,
+        name: outside
+          ? translate('Round the selection')
+          : translate('In the selection'),
+      }),
+    );
+    if (outcome.done) made = outcome.result;
+    return { outcome };
+  });
+  return made;
+}
+
+/** Where what is copied is pasted: where it was over what is selected, or under it, in or round the selection, or on every page. */
+export type PastePlace = 'over' | 'under' | 'inside' | 'outside' | 'pages';
 
 /** Pastes what is copied on a photo, selected; its layers, or null when nothing is copied or it can't go there. */
 export async function pasteLayers(
   photoId: string,
-  at?: { x: number; y: number },
+  place: PastePlace = 'over',
 ): Promise<string[] | null> {
   await coming;
   const now = held;
@@ -229,17 +294,74 @@ export async function pasteLayers(
     say(msg('It can be pasted on its own photo only'), element.message);
     return null;
   }
-  const made = usePhotoStore.getState().edit(photoId, (photo) =>
-    pasteElement(photo, element, layerFrame(photo), {
-      whole: now.whole,
-      at,
-    }),
-  );
+  const made =
+    place === 'inside' || place === 'outside'
+      ? await pasteInArea(photoId, element, now.whole, place === 'outside')
+      : usePhotoStore.getState().edit(photoId, (photo) =>
+          place === 'pages'
+            ? pasteOnPages(photo, element, layerFrame(photo), {
+                whole: now.whole,
+                still:
+                  now.photoId === photoId &&
+                  now.of.some(
+                    (id) => !!photo.groups[id] || !!stepOf(photo, id),
+                  ),
+              })
+            : pasteElement(photo, element, layerFrame(photo), {
+                whole: now.whole,
+                under: place === 'under',
+              }),
+        );
   if (!made?.length) return null;
   const photo = photoOf(photoId);
   if (photo) selectOne(photoId, photo.selection);
   if (made.length > 1) usePicked.getState().pick(photoId, made);
   return made;
+}
+
+/** Layers of a photo as code on the system's clipboard: CSS of its shapes and texts, or a drawing as SVG. */
+export async function copyAsCode(
+  photoId: string,
+  ids: readonly string[],
+  as: 'css' | 'svg',
+): Promise<boolean> {
+  const photo = photoOf(photoId);
+  if (!photo || !ids.length) return false;
+  try {
+    const code =
+      as === 'css'
+        ? cssOf(photo, ids, layerFrame(photo))
+        : await elementSvg(
+            await elementFrom(
+              photo,
+              [...new Set(ids.map((id) => listedAs(photo, id)))],
+              translate('Layers'),
+            ),
+          );
+    if (!code) {
+      say(
+        msg('CSS can’t draw it'),
+        translate('Shapes, paths and texts can be copied as CSS.'),
+      );
+      return false;
+    }
+    await clipboard().writeText(code);
+  } catch (error) {
+    toast.add({
+      type: 'error',
+      title: translate('Couldn’t copy it'),
+      description: error instanceof Error ? error.message : undefined,
+    });
+    return false;
+  }
+  toast.add({
+    type: 'success',
+    title: translate(
+      as === 'css' ? msg('Copied as CSS') : msg('Copied as SVG'),
+    ),
+    timeout: 2500,
+  });
+  return true;
 }
 
 /**

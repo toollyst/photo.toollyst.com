@@ -321,4 +321,15 @@ export const editorFinder: Messages = {
   preferences: '환경 설정',
   'preferences, catalog settings': '환경 설정, 카탈로그 설정',
   'preferences, about, check for updates': '환경 설정, 정보, 업데이트 확인',
+  'Copying what shows…': '보이는 그대로 복사하는 중…',
+  'Copied all that shows': '보이는 그대로 복사했습니다',
+  'Pasting in what is selected…': '선택에 맞춰 붙이는 중…',
+  'Round the selection': '선택 밖',
+  'In the selection': '선택 안',
+  'CSS can’t draw it': 'CSS로 쓸 수 없습니다',
+  'Shapes, paths and texts can be copied as CSS.':
+    '도형, 경로, 글자를 CSS로 복사할 수 있습니다.',
+  'Couldn’t copy it': '복사하지 못했습니다',
+  'Copied as CSS': 'CSS로 복사했습니다',
+  'Copied as SVG': 'SVG로 복사했습니다',
 };

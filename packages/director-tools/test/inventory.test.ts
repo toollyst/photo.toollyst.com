@@ -172,6 +172,7 @@ const CAPABILITIES: {
       '"reset_transform"',
       '"duplicate"',
       '"copy_to"',
+      '"css"',
       '"ungroup"',
       '"rename"',
       '"mark"',

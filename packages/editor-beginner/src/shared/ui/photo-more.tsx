@@ -1,6 +1,6 @@
 'use client';
 
-import { ASSIGN_TOOL } from '@photo/doc';
+import { ASSIGN_TOOL, artboardsOf } from '@photo/doc';
 import {
   askMerge,
   askMergeAgain,
@@ -9,6 +9,7 @@ import {
   askPlay,
   changeTogether,
   copyEdits,
+  copyShown,
   isRawPhoto,
   type KeyCommand,
   mergedOf,
@@ -52,7 +53,7 @@ import { useState } from 'react';
 
 import { showPhotoValues } from '../lib/photo-layers';
 import { pasteHere } from '../model/copying';
-import { EDITS_KEYS } from '../model/edits-keys';
+import { EDITS_KEYS, PASTE_KEYS } from '../model/edits-keys';
 import { pickFavorites } from '../model/favorites';
 import { openForm } from '../model/stage/opened-view';
 import { togglePrint, usePrint } from '../model/stage/print';
@@ -73,6 +74,10 @@ export function PhotoMore({ photoId }: { photoId: string }) {
   const recording = useActionRecording((s) => s.recording !== null);
   const printing = usePrint((s) => s.on);
   const held = useHeldLayers();
+  const pages = usePhotoStore((s) => {
+    const photo = s.photos[photoId];
+    return !!photo && (artboardsOf(photo)?.boards.length ?? 0) > 1;
+  });
   const [open, setOpen] = useState(false);
   const others = tabs.filter((id) => id !== photoId);
   const merged = mergedOf(photoId);
@@ -92,8 +97,23 @@ export function PhotoMore({ photoId }: { photoId: string }) {
             icon: ClipboardIcon,
             run: () => void pasteHere(photoId),
           },
+          ...(pages
+            ? [
+                {
+                  label: t('Paste on every page'),
+                  icon: ClipboardIcon,
+                  run: () => void pasteHere(photoId, 'pages'),
+                },
+              ]
+            : []),
         ]
       : []),
+    {
+      label: t('Copy all that shows'),
+      icon: CopyIcon,
+      command: PASTE_KEYS.shown,
+      run: () => void copyShown(photoId),
+    },
     {
       label: t('Copy edits'),
       icon: CopyIcon,

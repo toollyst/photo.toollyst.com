@@ -894,7 +894,6 @@ export {
   elementFile,
   elementOf,
   followElement,
-  pasteElement,
   placeElement,
   readElement,
 } from './layers/elements';
@@ -1009,6 +1008,7 @@ export {
   takeOffFace,
 } from './layers/mockup';
 export { onlyPicture } from './layers/only-picture';
+export { pasteElement, pasteInAreaFlow, pasteOnPages } from './layers/paste';
 export { placePath } from './layers/place';
 export { replaceContents } from './layers/replace-contents';
 export { SAME_BY, type SameBy, sameAs } from './layers/same';
@@ -1991,6 +1991,7 @@ export {
   GRADIENT_MESH_TOOL,
   type MeshHighlight,
 } from './vector/gradient-mesh';
+export { cssOf } from './vector/layers-css';
 export { drawLines, type LineToolInput, linesPath } from './vector/line-tools';
 export {
   changedEffects,

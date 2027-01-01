@@ -23,16 +23,10 @@ import type {
   StepGroup,
 } from '../document';
 import type { Edit } from '../edit';
-import { groupIntoBoard, renamedGroups, ungroup } from '../edits';
+import { groupIntoBoard, renamedGroups } from '../edits';
 import { isGroup, isStep } from '../history/version';
 import { photosRead } from '../photo-refs';
-import {
-  BOARD_TOOL,
-  groupChain,
-  groupSpan,
-  groupSteps,
-  listedAs,
-} from '../read';
+import { BOARD_TOOL, groupSteps, listedAs } from '../read';
 import { stepAssets } from '../retouch/bake';
 import { fontFilesOf } from '../text/font-files';
 import { placedBox } from './align';
@@ -302,7 +296,7 @@ function pictureOf(
   return { placement: boxOf(source), source };
 }
 
-const isRoot = (step: Step, root: string) =>
+export const isRoot = (step: Step, root: string) =>
   step.groupId === root && step.toolId === BOARD_TOOL;
 
 /**
@@ -326,7 +320,7 @@ export function elementAlone(
 }
 
 /** How large on another photo: the same share of it as where it was made, never past most of it. */
-function sizeOn({ size, box }: Element, frame: Size): number {
+export function sizeOn({ size, box }: Element, frame: Size): number {
   const same =
     Math.min(frame.width, frame.height) / Math.min(size.width, size.height);
   const [w, h] = [box.width * size.width, box.height * size.height];
@@ -336,8 +330,32 @@ function sizeOn({ size, box }: Element, frame: Size): number {
   return Math.min(same, (most * frame.width) / w, (most * frame.height) / h);
 }
 
+/** Where an element `by` times as large goes on a photo of `frame`, in its pixels: as far in from the edges as it was from its own, or its middle at `at` (0–1). */
+export function landing(
+  { box, size }: Element,
+  by: number,
+  frame: Size,
+  at?: { x: number; y: number } | null,
+): Rect {
+  const width = box.width * size.width * by;
+  const height = box.height * size.height * by;
+  /** The gap there was before it, shared the same way. */
+  const kept = (start: number, side: number, room: number) =>
+    side < 1 ? (start / (1 - side)) * room : room / 2;
+  return {
+    x: at
+      ? at.x * frame.width - width / 2
+      : kept(box.x, box.width, frame.width - width),
+    y: at
+      ? at.y * frame.height - height / 2
+      : kept(box.y, box.height, frame.height - height),
+    width,
+    height,
+  };
+}
+
 /** An element `by` times as large on a photo of `frame`: under new ids, on a layer of its own. */
-function putDown(
+export function putDown(
   photo: PhotoDocument,
   element: Element,
   by: number,
@@ -345,16 +363,7 @@ function putDown(
   at?: { x: number; y: number } | null,
 ) {
   const { box, size } = element;
-  const [w, h] = [box.width * size.width * by, box.height * size.height * by];
-  /** The gap there was before it, shared the same way. */
-  const kept = (start: number, side: number, room: number) =>
-    side < 1 ? (start / (1 - side)) * room : room / 2;
-  const left = at
-    ? at.x * frame.width - w / 2
-    : kept(box.x, box.width, frame.width - w);
-  const top = at
-    ? at.y * frame.height - h / 2
-    : kept(box.y, box.height, frame.height - h);
+  const { x: left, y: top } = landing(element, by, frame, at);
   const corner = {
     x: left - box.x * size.width * by,
     y: top - box.y * size.height * by,
@@ -423,93 +432,6 @@ export function placeElement(
       : { kind: 'group', groupId: root },
     ...library,
     result: root,
-  };
-}
-
-/** As large as it was, pixel for pixel; past the photo's edges, the share of it it was of its own. */
-function pastedSize(element: Element, frame: Size): number {
-  const { box, size } = element;
-  const fits =
-    box.width * size.width <= frame.width + 0.5 &&
-    box.height * size.height <= frame.height + 0.5;
-  const same = size.width === frame.width && size.height === frame.height;
-  return fits || same ? 1 : sizeOn(element, frame);
-}
-
-/** Where the layer selected ends in the stack, to put something right over it; the top with none. */
-function overSelected(photo: PhotoDocument): number {
-  const { selection } = photo;
-  const id =
-    selection.kind === 'step'
-      ? selection.stepId
-      : selection.kind === 'group'
-        ? selection.groupId
-        : null;
-  if (!id) return photo.steps.length;
-  const step = photo.steps.find((each) => each.id === id);
-  const outer = groupChain(photo.groups, step ? step.groupId : id).at(-1);
-  const end = outer
-    ? groupSpan(photo, outer)?.end
-    : step && photo.steps.indexOf(step);
-  return end === undefined ? photo.steps.length : end + 1;
-}
-
-/**
- * Layers copied (`elementOf`) pasted on a photo, right over what is
- * selected there: where they were and pixel for pixel, or, too large for
- * it, as much of it as they were of theirs; their middle at `at` (0–1) when
- * that is given. `whole`: it was one layer; else each is a layer again.
- * One undo; the result is the layers, by what lists them.
- */
-export function pasteElement(
-  photo: PhotoDocument,
-  element: Element,
-  frame: Size,
-  { whole, at }: { whole: boolean; at?: { x: number; y: number } | null },
-): Edit<string[]> {
-  const { root, copies, groups, library } = putDown(
-    photo,
-    element,
-    pastedSize(element, frame),
-    frame,
-    at,
-  );
-  const index = overSelected(photo);
-  const on: PhotoDocument = {
-    ...photo,
-    steps: photo.steps.toSpliced(index, 0, ...copies),
-    groups: { ...photo.groups, ...groups },
-  };
-  const apart = whole ? null : ungroup(on, root);
-  const steps = apart?.steps ?? on.steps;
-  const made = apart?.groups ?? on.groups;
-  const mine = new Set(copies.map(({ id }) => id));
-  const ids = [
-    ...new Set(
-      steps.flatMap((step) => {
-        if (!mine.has(step.id)) return [];
-        return groupChain(made, step.groupId).at(-1) ?? step.id;
-      }),
-    ),
-  ];
-  const last = ids.at(-1);
-  const own = steps.find(
-    (step) => step.id === last || (last !== undefined && isRoot(step, last)),
-  );
-  return {
-    label:
-      ids.length === 1
-        ? `Paste ${element.groups[element.root].name}`
-        : `Paste ${ids.length} layers`,
-    steps,
-    groups: made,
-    selection: own
-      ? { kind: 'step', stepId: own.id }
-      : last
-        ? { kind: 'group', groupId: last }
-        : photo.selection,
-    ...library,
-    result: ids,
   };
 }
 

@@ -22,6 +22,7 @@ import { COLUMN_KEY } from '../../../shared/model/column-key';
 import {
   EDITS_KEYS,
   FILL_KEY,
+  PASTE_KEYS,
   PHOTO_ONLY_KEYS,
 } from '../../../shared/model/edits-keys';
 import { FIND_ANY_KEY } from '../../../shared/model/find-key';
@@ -64,7 +65,11 @@ export const BEGINNER_KEYS: KeyGroup[] = [
   },
   {
     name: msg('Photo'),
-    keys: [...Object.values(PHOTO_ONLY_KEYS), ...Object.values(EDITS_KEYS)],
+    keys: [
+      ...Object.values(PHOTO_ONLY_KEYS),
+      ...Object.values(PASTE_KEYS),
+      ...Object.values(EDITS_KEYS),
+    ],
   },
   {
     name: msg('Selection'),

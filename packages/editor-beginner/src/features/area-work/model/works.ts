@@ -9,6 +9,7 @@ import {
   translate,
 } from '@photo/editor';
 import { showColumnForLayer } from '../../../shared/model/column';
+import { pasteHere } from '../../../shared/model/copying';
 import { lookAt } from '../../../shared/model/stage/looking';
 import { moveSelected } from '../../../shared/model/stage/moving';
 import { openForm } from '../../../shared/model/stage/opened-view';
@@ -38,7 +39,9 @@ export type Work = {
     | 'layer'
     | 'background'
     | 'crop'
-    | 'stroke';
+    | 'stroke'
+    | 'paste-inside'
+    | 'paste-outside';
   name: string;
   /** The same, where four stand in a row. */
   short?: string;
@@ -47,6 +50,8 @@ export type Work = {
   /** Why it can't be done now; what a press says for itself. */
   off?: (photo: Photo, uses: AreaUses | null) => boolean;
   press: (photoId: string) => unknown;
+  /** Only there while something is copied. */
+  pastes?: true;
 };
 
 /** The layer a mask would go on, by its name. */
@@ -134,6 +139,18 @@ export const WORKS: readonly Work[] = [
     id: 'stroke',
     name: msg('Stroke'),
     press: (photoId) => askFor(photoId, 'stroke-area'),
+  },
+  {
+    id: 'paste-inside',
+    name: msg('Paste inside'),
+    pastes: true,
+    press: (photoId) => pasteHere(photoId, 'inside'),
+  },
+  {
+    id: 'paste-outside',
+    name: msg('Paste outside'),
+    pastes: true,
+    press: (photoId) => pasteHere(photoId, 'outside'),
   },
 ];
 

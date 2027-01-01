@@ -778,6 +778,10 @@ export type {
   WarpMade,
   WarpMesh,
 } from './core/types';
+export {
+  cssRule,
+  layerCss,
+} from './css/layer-css';
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,

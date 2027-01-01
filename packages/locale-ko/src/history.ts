@@ -406,4 +406,7 @@ export const history: Messages = {
   'Real size': '실제 크기',
   'Horizon line': '지평선',
   'Not fitted': '배경에 맞추기 끄기',
+  'Paste on every page': '모든 쪽에 붙이기',
+  'Paste inside the selection': '선택 안에 붙이기',
+  'Paste outside the selection': '선택 밖에 붙이기',
 };

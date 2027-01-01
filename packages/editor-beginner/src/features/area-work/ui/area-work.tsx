@@ -4,6 +4,7 @@ import {
   cn,
   LAYER_KEYS,
   type Photo,
+  useHeldLayers,
   useKeyLabels,
   usePieces,
   useT,
@@ -24,6 +25,7 @@ import {
 import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { PASTE_KEYS } from '../../../shared/model/edits-keys';
 import {
   pressErase,
   useDone,
@@ -37,6 +39,7 @@ import { AimLine } from './aim-line';
 const KEYS: Partial<Record<Work['id'], string>> = {
   erase: LAYER_KEYS.delete.id,
   layer: LAYER_KEYS.duplicate.id,
+  'paste-inside': PASTE_KEYS.inside.id,
 };
 
 /** How many stand in the row while a tool is in hand; the rest are behind More. */
@@ -60,6 +63,8 @@ export function AreaWork({ photo, row }: { photo: Photo; row?: boolean }) {
   const drawing = usePieces(photo.id).length > 0;
   const [running, setRunning] = useState<Work['id'] | null>(null);
   const off = !photo.area || drawing;
+  const held = useHeldLayers();
+  const works = WORKS.filter(({ pastes }) => !pastes || held);
   const press = async (work: Work) => {
     // Erasing goes on to the next while the last is still worked out.
     if (work.id === 'erase') return void work.press(photo.id);
@@ -120,7 +125,7 @@ export function AreaWork({ photo, row }: { photo: Photo; row?: boolean }) {
       <AimLine photo={photo} uses={uses} off={off} />
       {row ? (
         <div className="flex gap-1 pt-1">
-          {WORKS.slice(0, IN_ROW).map((work) => (
+          {works.slice(0, IN_ROW).map((work) => (
             <span key={work.id} className="grid flex-auto">
               {button(work)}
             </span>
@@ -141,7 +146,7 @@ export function AreaWork({ photo, row }: { photo: Photo; row?: boolean }) {
               <ChevronDownIcon className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-max">
-              {WORKS.slice(IN_ROW).map((work) => (
+              {works.slice(IN_ROW).map((work) => (
                 <DropdownMenuItem
                   key={work.id}
                   data-work={work.id}
@@ -161,7 +166,7 @@ export function AreaWork({ photo, row }: { photo: Photo; row?: boolean }) {
           </DropdownMenu>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-1 pt-1">{WORKS.map(button)}</div>
+        <div className="grid grid-cols-2 gap-1 pt-1">{works.map(button)}</div>
       )}
       <ThingCard
         photoId={photo.id}

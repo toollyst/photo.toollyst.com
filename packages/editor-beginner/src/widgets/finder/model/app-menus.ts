@@ -28,6 +28,8 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
     lines: [
       keys('photo.undo', 'photo.redo'),
       keys('view.find'),
+      keys('copy.shown', 'paste.inside', 'paste.outside'),
+      keys('paste.under', 'paste.pages'),
       keys('edits.copy', 'edits.paste'),
       keys('edits.auto', 'edits.gray'),
     ],

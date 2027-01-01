@@ -2748,4 +2748,19 @@ export const editorBeginner: Messages = {
   'Finding the hair… {done}%': '머리카락을 찾는 중… {done}%',
   'Finding their edges… {done} of {all}':
     '가장자리 찾는 중… {all}개 중 {done}개',
+  'Paste inside': '안에 붙이기',
+  'Paste outside': '밖에 붙이기',
+  'This photo has one page.': '이 사진은 쪽이 하나입니다.',
+  'Copy all that shows': '보이는 그대로 복사',
+  'Paste inside the selection': '선택 안에 붙이기',
+  'Paste outside the selection': '선택 밖에 붙이기',
+  'Paste under what is selected': '고른 것 뒤에 붙이기',
+  'Paste on every page': '모든 쪽에 붙이기',
+  'Copy as CSS': 'CSS로 복사',
+  'Copy as SVG': 'SVG로 복사',
+  'Paste under it': '뒤에 붙이기',
+  'Copy as code': '코드로 복사',
+  'Rulers show once the view is upright':
+    '눈금자는 화면을 바로 세우면 보입니다',
+  'Rulers are hidden': '눈금자를 숨겼습니다',
 };

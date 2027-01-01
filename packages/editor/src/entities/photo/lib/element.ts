@@ -11,7 +11,7 @@ import { msg, translate } from '../../../shared/i18n';
 import type { Photo } from '../model/types';
 import { layerFrame } from './frame';
 import { photoPorts } from './ports';
-import { renderDocument } from './render-steps';
+import { renderDocument, renderSvgPieces } from './render-steps';
 
 /*
  * Layers taken off a photo whole, to go on another: into the library, or
@@ -71,4 +71,17 @@ export async function elementPicture(
   const { size, ...document } = elementAlone(element, side);
   runs += 1;
   return renderDocument(`element:${runs}`, await clear(size), document);
+}
+
+/** An element as an SVG drawing of its own size on its picture: vectors where they can be. */
+export async function elementSvg(element: Element): Promise<string> {
+  const { size, ...document } = elementAlone(element, Number.POSITIVE_INFINITY);
+  runs += 1;
+  const [page] = await renderSvgPieces(
+    `element:${runs}`,
+    await clear(size),
+    document,
+    {},
+  );
+  return page.text();
 }

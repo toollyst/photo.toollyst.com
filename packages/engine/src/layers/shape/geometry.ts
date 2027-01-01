@@ -181,7 +181,7 @@ function aroundPoints(
  * A rectangle's corners, each its own (% of the shorter side), or all
  * `corner` pixels; shrunk together where two would overlap along a side.
  */
-function rectCorners(
+export function rectCorners(
   props: ShapeOutlineProps,
   w: number,
   h: number,

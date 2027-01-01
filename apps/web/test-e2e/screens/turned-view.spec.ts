@@ -386,6 +386,12 @@ test('the view is turned by a drag, by steps with ⇧, and stood upright; the ph
   await expect(
     ui(page).dock.getByRole('button', { name: 'Undo' }),
   ).toBeDisabled();
+  // Rulers wait for it to be upright, and say so.
+  await page.keyboard.press('Shift+R');
+  await expect(
+    page.getByText('Rulers show once the view is upright'),
+  ).toBeVisible();
+  await page.keyboard.press('Shift+R');
   await bar.getByRole('button', { name: 'Stand the view upright' }).click();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('[data-turned]')).toHaveCount(0);
