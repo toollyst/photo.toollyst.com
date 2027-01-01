@@ -42,6 +42,7 @@ const LOOK_TYPES: ReadonlySet<PropSpec['type']> = new Set([
   'effects',
   'sets',
   'widths',
+  'colors',
 ]);
 
 /** Those by name that are a look all the same: what a fill or a line is painted with. */

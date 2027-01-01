@@ -90,9 +90,9 @@
 
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
-| Mode › Bitmap | N-25 | |
+| Mode › Bitmap | 있음 | 모드가 아니라 레이어 "적은 색"의 두 색: 먹과 종이의 색, 밝기의 기준, 섞기. 언제든 끔 |
 | Mode › Grayscale, Duotone | 있음 | 흑백, 듀오톤 레이어(되돌릴 수 있음) |
-| Mode › Indexed Color, Color Table | N-25 | 지금은 내보낼 때 PNG-8로만 |
+| Mode › Indexed Color, Color Table | 있음 | 레이어 "적은 색": 색 표를 보고 바꾸고 지킴. PNG-8과 GIF가 보이는 그대로 |
 | Mode › RGB, CMYK, Lab | 있음 | 문서는 RGB, CMYK는 인쇄 미리보기와 내보내기, Lab 채널은 커브와 믹서에서 |
 | Mode › Multichannel | N-21 | 별색 판으로 |
 | Mode › 8, 16, 32 Bits/Channel | E-05 | 새 엔진은 늘 32비트 |
@@ -247,7 +247,7 @@
 | Paths › Make Selection, Fill Path, Stroke Path | 있음 | 레이어의 모양으로 고르기, 칠과 획 |
 | Paths › Make Work Path(선택을 경로로) | N-28 | |
 | Paths › Clipping Path | N-21 | 오려내기 경로를 파일에 담기 |
-| Swatches › HTML, CSS, SVG에서 | N-25 | |
+| Swatches › HTML, CSS, SVG에서 | 있음 | 견본의 "파일에서 가져오기", 창에 놓기(SVG는 그림으로 열림). 변수의 이름이 견본의 이름 |
 | Color › Web Safe Colors | 뺌 | 256색 화면의 것 |
 | Video Layers › 프레임마다 칠하기, 복제하기 | 뺌 | 칠 레이어에 시간을 정해 영상 위에 얹음. 칸마다 손으로 그리는 일은 영상 편집기의 것 |
 | Curves, Levels › Press Highlight, Shadow Targets | N-21 | 인쇄기가 낼 수 있는 가장 밝고 어두운 점 |

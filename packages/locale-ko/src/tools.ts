@@ -367,4 +367,5 @@ export const tools: Messages = {
   Smoke: '연기',
   Sparkle: '반짝임',
   'Print dots': '인쇄 망점',
+  'Few colors': '적은 색',
 };

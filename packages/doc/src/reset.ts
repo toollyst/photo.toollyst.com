@@ -59,6 +59,7 @@ export const KEPT_TYPES: ReadonlySet<PropSpec['type']> = new Set([
   'colorMesh',
   'colorPoints',
   'widths',
+  'colors',
   'symbols',
   'frames',
   'tracks',

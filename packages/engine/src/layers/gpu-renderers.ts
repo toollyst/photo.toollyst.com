@@ -129,6 +129,8 @@ import { gpuWideAngle } from './wide-angle/gpu';
  * (its layers drawn on a clear picture), not a renderer's.
  */
 export const NOT_ON_GPU_YET = {
+  'few-colors':
+    'mixes its colors pixel by pixel on the processor (`adjust/few-colors.ts`), in 8 bits: what it leaves is handed over as the engine switches',
   rub: 'rubs dab by dab on the processor (`retouch/rub.ts`), in 16 bits: what it reads and leaves is handed over as the engine switches',
   board: "is the pipeline's own work: its layers, drawn on a clear picture",
 } as const;

@@ -39,6 +39,9 @@ export const WORDS: Readonly<Record<string, string>> = {
   mixer: msg('HSL, color by color, luminance'),
   'color-grading': msg('split toning, cinematic, color wheels'),
   posterize: msg('fewer colors, flat colors'),
+  'few-colors': msg(
+    'indexed color, bitmap mode, dither, color table, palette, pixel art, 1-bit',
+  ),
   equalize: msg('even out, spread tones'),
   'hdr-toning': msg('HDR, local contrast'),
   threshold: msg('two tones, ink, stamp'),

@@ -42,7 +42,7 @@ const AGAIN_MS = 300;
 const SOURCE = 'source';
 
 /** What more is asked of a picture than its levels. */
-export type More = Pick<CountAsk, 'within' | 'colors'> & {
+export type More = Pick<CountAsk, 'within' | 'colors' | 'table'> & {
   scope?: ScopeAsk;
   /** Its levels aren't wanted. */
   bare?: boolean;
@@ -61,7 +61,7 @@ type Want = {
   view?: MarkView;
   /** With that picture, its levels too: whether there is anything to show. */
   levels?: boolean;
-  /** Beside its levels, or in their place: a scope, colors at places, all of it only within a mask. `name` tells one asking from another. */
+  /** Beside its levels, or in their place: a scope, colors at places, a table of few, all of it only within a mask. `name` tells one asking from another. */
   more?: More;
   give: (report: CountReport, view: MarkView | undefined) => void;
   /** The picture last given, what was looked for in it, and how large it was read. */
@@ -149,6 +149,7 @@ async function ask(want: Want, side: number, name: string) {
             ...(more?.scope ? { scope: { ...more.scope, side } } : {}),
             ...(more?.within ? { within: more.within } : {}),
             ...(more?.colors ? { colors: more.colors } : {}),
+            ...(more?.table ? { table: more.table } : {}),
           }),
     })
     .catch(() => null);

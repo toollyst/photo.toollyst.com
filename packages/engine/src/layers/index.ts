@@ -42,6 +42,7 @@ import { encode } from './encode/spec';
 import { equalize } from './equalize/spec';
 import { exposure } from './exposure/spec';
 import { face } from './face/spec';
+import { fewColors } from './few-colors/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
 import { framing } from './framing/spec';
@@ -150,6 +151,7 @@ export const layerSpecs = {
   mixer,
   'color-grading': colorGrading,
   posterize,
+  'few-colors': fewColors,
   deinterlace,
   ntsc,
   matting,

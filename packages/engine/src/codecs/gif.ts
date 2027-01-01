@@ -266,6 +266,24 @@ export type Indexed = {
   frames: Uint8Array[];
 };
 
+/** Every color the frames have and its place among them, when they are no more than `most`; null when they are. */
+function ownColors(
+  frames: readonly GifFrame[],
+  most: number,
+): Map<number, number> | null {
+  const own = new Map<number, number>();
+  for (const { data } of frames) {
+    for (let p = 0; p < data.length; p += 4) {
+      if (data[p + 3] < SEE_THROUGH) continue;
+      const key = (data[p] << 16) | (data[p + 1] << 8) | data[p + 2];
+      if (own.has(key)) continue;
+      if (own.size >= most) return null;
+      own.set(key, own.size);
+    }
+  }
+  return own;
+}
+
 /**
  * Frames' pixels to at most `colors` (2–256) colors: one palette by median
  * cut over pixels taken evenly across every frame, see-through pixels as
@@ -287,6 +305,23 @@ export function indexColors(
       else clearSeen = true;
     }
   }
+  const most = clearSeen ? count - 1 : count;
+  const own = ownColors(frames, most);
+  const clearOf = (palette: Rgb[]) => (clearSeen ? palette.length : -1);
+  if (own && !frames.some((f) => f.width !== width || f.height !== height)) {
+    // Few enough already: each is itself, nothing is chosen or mixed.
+    const palette = [...own].map(
+      ([key]): Rgb => [key >> 16, (key >> 8) & 255, key & 255],
+    );
+    const at = (r: number, g: number, b: number) =>
+      own.get((r << 16) | (g << 8) | b) as number;
+    const clear = clearOf(palette);
+    return {
+      palette,
+      clear,
+      frames: frames.map((each) => indexFrame(each, palette, at, clear, false)),
+    };
+  }
   const stride = Math.max(1, Math.ceil(opaque / SAMPLES));
   const samples = new Uint8Array(Math.ceil(opaque / stride) * 3 + 3);
   let taken = 0;
@@ -301,11 +336,8 @@ export function indexColors(
       taken++;
     }
   }
-  const palette = paletteOf(
-    samples.subarray(0, taken * 3),
-    clearSeen ? count - 1 : count,
-  );
-  const clear = clearSeen ? palette.length : -1;
+  const palette = paletteOf(samples.subarray(0, taken * 3), most);
+  const clear = clearOf(palette);
   const nearest = nearestOf(palette);
   return {
     palette,

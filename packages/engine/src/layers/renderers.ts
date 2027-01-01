@@ -40,6 +40,7 @@ import { renderEncode } from './encode/render';
 import { renderEqualize } from './equalize/render';
 import { renderExposure } from './exposure/render';
 import { renderFace } from './face/render';
+import { renderFewColors } from './few-colors/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
 import { renderFraming } from './framing/render';
@@ -146,6 +147,7 @@ export const renderers: {
   presence: renderPresence,
   'color-grading': renderColorGrading,
   posterize: renderPosterize,
+  'few-colors': renderFewColors,
   deinterlace: renderDeinterlace,
   ntsc: renderNtsc,
   matting: renderMatting,

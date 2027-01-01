@@ -1,3 +1,4 @@
+import { hexOfRgb } from '../core/color/color-space';
 import {
   clippedPicture,
   countLevels,
@@ -10,6 +11,7 @@ import { countScope, scopePicture } from '../core/color/scopes';
 import type { Rect } from '../core/types';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
+import { chosenTable } from './color-table';
 import { frameOf } from './frames';
 import { edgesPicture } from './mask/edges-picture';
 import type { CountAsk, CountReport, EdgesView, MarkedView } from './protocol';
@@ -48,7 +50,7 @@ function ownPixels(
 /** Answers a `count`: from the preview while that is all there is, unless `whole`. */
 export async function countedPicture(
   photo: PhotoState,
-  { key, side, marks, scope, within, colors, whole = false }: CountAsk,
+  { key, side, marks, scope, within, colors, table, whole = false }: CountAsk,
 ): Promise<CountReport> {
   const picture = await frameOf(photo, key, !whole);
   return reading([picture], async () => {
@@ -80,6 +82,11 @@ export async function countedPicture(
         const { box } = squareAt(place, size, picture);
         return meanColor(ownPixels(picture, box));
       });
+    }
+    if (table) {
+      const all = { x: 0, y: 0, width: picture.width, height: picture.height };
+      const chosen = chosenTable(picture, () => ownPixels(picture, all), table);
+      report.table = chosen.table.map(hexOfRgb);
     }
     if (marks && typeof marks.view === 'object' && 'edges' in marks.view) {
       Object.assign(

@@ -74,6 +74,7 @@ export {
   encodeCmykTiff,
   encodeTiff,
 } from './codecs/tiff';
+export { writtenColors } from './codecs/written-colors';
 export {
   INTENTS,
   type Intent,
@@ -297,6 +298,7 @@ export {
   type Spot,
   spotMap,
 } from './core/color/spots';
+export { normalizeTable, type TableColor } from './core/color/table';
 export {
   type AnimationFrame,
   type FrameChange,
@@ -1093,6 +1095,7 @@ export {
   type RunHandlers,
   renderEngine,
 } from './render/client';
+export type { TableAsk } from './render/color-table';
 export {
   PDF_MAX_PAGE_SIDE,
   photoPageScale,

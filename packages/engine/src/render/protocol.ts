@@ -12,6 +12,7 @@ import type { Laying, PaintedTile } from '../selection/edging/strokes';
 import type { Laid } from '../selection/spread/lay';
 import type { EffectPart } from '../style/effects';
 import type { CanvasLimit } from './canvas';
+import type { TableAsk } from './color-table';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
 import type { KnownAnswers, StepAnswer } from './models/kept-answer';
@@ -477,6 +478,8 @@ export type CountAsk = {
     size: number;
     frame: number;
   };
+  /** The table of few colors chosen from it. */
+  table?: TableAsk;
   /** Its full size, waited for; else its preview while that is all there is. */
   whole?: boolean;
 };
@@ -495,6 +498,8 @@ export type CountReport = {
   scope?: { picture: ImageBitmap; shown: number };
   /** Null where nothing shows. */
   colors?: (MeanColor | null)[];
+  /** The table's colors, #rrggbb, before any is drawn as another. */
+  table?: string[];
   /** Where in the picture `marks` lie (0–1), when not all over it. */
   box?: Rect;
   /** A better one is on its way: ask again soon. */

@@ -20,6 +20,7 @@ import {
   type SelectProp,
   type StoredEntry,
   type Stroke,
+  type TableColor,
   type TextRun,
   type TimelineTrack,
   type VectorEffect,
@@ -48,6 +49,7 @@ import { HELD_CLASS } from '../../../shared/lib/hooks/use-hold';
 import { cn } from '../../../shared/lib/utils';
 import { useHeldName, type Without } from '../model/look-without';
 import { ColorControl } from './color-control';
+import { ColorsControl } from './colors-control';
 import { CurveControl } from './curve-control';
 import { FontPicker } from './font-picker';
 import { LutControl } from './lut-control';
@@ -941,6 +943,7 @@ const UNDER = new Set<PropSpec['type']>([
   'curve',
   'lut',
   'stops',
+  'colors',
   'widths',
   'appearance',
   'effects',
@@ -1195,6 +1198,14 @@ export function PropControl({
             id={id}
             value={Array.isArray(value) ? (value as ColorStop[]) : []}
             ends={endsOf(spec.ends, values)}
+            between={spec.between && String(values?.[spec.between])}
+            onChange={onChange}
+          />
+        ) : spec.type === 'colors' ? (
+          <ColorsControl
+            id={id}
+            value={Array.isArray(value) ? (value as TableColor[]) : []}
+            most={spec.most}
             onChange={onChange}
           />
         ) : spec.type === 'widths' ? (

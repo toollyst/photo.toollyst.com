@@ -11,6 +11,7 @@ import {
 } from '../../../features/color-parts';
 import { colorizePart } from '../../../features/color-spots';
 import { dimensionPart } from '../../../features/dimension-tool';
+import { fewColorsPart } from '../../../features/few-colors';
 import { gradientPart, meshPart } from '../../../features/gradient-tool';
 import { graphPart } from '../../../features/graph-part';
 import { lensPart } from '../../../features/lens-part';
@@ -62,6 +63,7 @@ export const EDITOR_PARTS: readonly OwnPart[] = [
   levelsPart,
   curvePart,
   thresholdPart,
+  fewColorsPart,
   mixerPart,
   pointPart,
   gradingPart,

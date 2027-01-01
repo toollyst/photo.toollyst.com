@@ -1224,6 +1224,25 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             'A color look from a .cube file’s text; kept as the file’s own table.',
           ),
         );
+    case 'colors': {
+      const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+      return z
+        .array(
+          z.union([
+            hex,
+            z.object({
+              color: hex.describe('The color kept.'),
+              as: z
+                .string()
+                .regex(/^(#[0-9a-fA-F]{6}|transparent)$/)
+                .optional()
+                .describe('Drawn as this instead: #rrggbb or "transparent".'),
+            }),
+          ]),
+        )
+        .max(spec.most)
+        .describe(describe(spec, '#rrggbb, or { color, as }. [] for none.'));
+    }
     case 'stops':
       return z
         .array(

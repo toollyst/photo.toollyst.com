@@ -159,6 +159,7 @@ describe('what keeps the scene', () => {
       'equalize',
       'exposure',
       'face',
+      'few-colors',
       'filter',
       'gradient-map',
       'grain',

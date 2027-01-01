@@ -2820,4 +2820,16 @@ export const editorBeginner: Messages = {
     '패턴 도장, 패턴 칠하기, 무늬, 무늬 붓',
   'smudge tool, finger, blur tool, sharpen tool, soften':
     '손가락 도구, 손가락, 블러 도구, 선명 도구, 흐리기, 문지르기',
+  'indexed color, bitmap mode, dither, color table, palette, pixel art, 1-bit':
+    '인덱스 색상, 비트맵 모드, 디더, 색상표, 팔레트, 픽셀 아트, 1비트, 두 색',
+  '{color}, drawn as {other}': '{color}, {other}(으)로 그림',
+  'Hold this color': '이 색 지키기',
+  'It stays in the table whatever the picture becomes':
+    '그림이 어떻게 바뀌어도 색 표에 남습니다',
+  'From swatches': '견본에서',
+  'Keep as swatches': '견본으로 담기',
+  'Paste a list of colors': '색 목록 붙여넣기',
+  'Paste colors: #1e90ff, tomato': '색 붙여넣기: #1e90ff, tomato',
+  'The first {count} of {all} colors are used':
+    '색 {all}개 가운데 앞의 {count}개를 씁니다',
 };
