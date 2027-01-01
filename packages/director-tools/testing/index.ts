@@ -51,6 +51,7 @@ import {
   NO_HISTORY,
   NO_INFO,
   NO_PEOPLE,
+  type Nudges,
   openEyesFlow,
   type PeopleIndex,
   type PhotoAction,
@@ -527,6 +528,7 @@ export type MemoryWindow = DocumentDeps &
      */
     recent: (RecentWork & { lost?: boolean })[];
     /** Every sync of settings into kept works, in order. */
+    nudgedWorks: { workIds: string[]; by: Nudges }[];
     syncedWorks: { from: string; workIds: string[]; parts: SyncPart[] }[];
     /** Develop presets put on works in Recent, by name. */
     presetsOnWorks: { preset: string; workIds: string[]; amount: number }[];
@@ -773,6 +775,7 @@ export function createMemoryWindow(
       }
       return { changed, missing };
     },
+    nudgedWorks: [],
     syncedWorks: [],
     presetsOnWorks: [],
     actions: async () => window.actions_.map(actionSummary),
@@ -1082,6 +1085,15 @@ export function createMemoryWindow(
       const gone = left.length < window.developPresets_.length;
       window.developPresets_ = left;
       return gone;
+    },
+    async nudgeWorks(_context, workIds, by) {
+      window.nudgedWorks.push({ workIds, by });
+      const known = (id: string) =>
+        window.recent.some((each) => each.id === id);
+      return {
+        changed: workIds.filter(known),
+        missing: workIds.filter((id) => !known(id)),
+      };
     },
     async syncWorks(_context, from, workIds, parts) {
       window.syncedWorks.push({ from, workIds, parts });

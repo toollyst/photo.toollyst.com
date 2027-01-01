@@ -3,6 +3,7 @@
 import { COLOR_LABELS, isSmart } from '@photo/doc';
 import {
   askExport,
+  askLittle,
   askMerge,
   askMergeAgain,
   askPages,
@@ -123,6 +124,9 @@ export function PhotoMenuItems({
       ) : null}
       <Item onClick={() => askPaste(ids)}>
         {line(t('Paste edits…'), LIBRARY_KEYS.paste.id)}
+      </Item>
+      <Item onClick={() => askLittle(ids)}>
+        {line(t('Change a little…'), LIBRARY_KEYS.little.id)}
       </Item>
       <Item onClick={() => void duplicatePicked(ids)}>
         <span className="whitespace-nowrap">{t('Duplicate')}</span>

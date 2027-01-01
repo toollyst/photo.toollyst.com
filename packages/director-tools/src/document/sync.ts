@@ -10,10 +10,14 @@ import {
   type AutoPart,
   type AutoSync,
   autoSettingsFlow,
+  developOn,
   type FlowProblem,
   foundBy,
   isFlowProblem,
   matchExposureFlow,
+  NUDGE_KEYS,
+  type Nudges,
+  nudged,
   type Prepared,
   photoLight,
   type SyncPart,
@@ -26,6 +30,7 @@ import type {
   LensProfiles,
   PhotoView,
   WindowPorts,
+  WorkSyncing,
 } from './deps';
 import { CHANGED_MEANWHILE, type HandOver } from './hand-over';
 import { heldSaid } from './held';
@@ -36,6 +41,7 @@ export const SYNC_ACTIONS = [
   'copy',
   'match_exposures',
   'auto',
+  'nudge',
   'auto_sync_on',
   'auto_sync_off',
   'list_presets',
@@ -189,6 +195,67 @@ export async function autoSettings(
     });
   }
   return measured(results);
+}
+
+/**
+ * Values moved by so much from where each photo has them (Lightroom's Quick
+ * Develop): open photos as an edit each, works in Recent at once.
+ */
+export async function nudgePhotos(
+  deps: Editing & WindowPorts & WorkSyncing,
+  edit: HandOver,
+  context: ToolContext,
+  ids: string[],
+  by: Nudges | null,
+): Promise<JsonObject> {
+  if (!by || !Object.values(by).some(Boolean)) {
+    throw new Error(
+      `Say how far in by: { ${NUDGE_KEYS.join(', ')} }, exposure in stops.`,
+    );
+  }
+  const { photos } = deps.photos(context);
+  const open = ids.filter((id) => photos.some((photo) => photo.id === id));
+  const kept = ids.filter((id) => !open.includes(id));
+  if (kept.length && !context.caller.scopes.includes('write')) {
+    throw new Error(
+      'Works in Recent are changed at once: it takes permission to make changes directly.',
+    );
+  }
+  const results: JsonObject[] = [];
+  for (const id of open) {
+    const { photo } = photoOf(deps, context, id);
+    const on = await developOn(photo.document, deps.ports(context, id));
+    const made = await edit(context, id, (now) => {
+      const next = nudged(now, by, on);
+      return next === now
+        ? null
+        : {
+            label: 'Changed a little',
+            steps: next.steps,
+            groups: next.groups,
+            selection: now.selection,
+            result: undefined,
+          };
+    });
+    results.push({ photoId: id, ...takenOf(made) });
+  }
+  const works = kept.length
+    ? await deps.nudgeWorks(context, kept, by)
+    : { changed: [], missing: [] };
+  return {
+    photos: results,
+    ...(kept.length
+      ? {
+          works: kept
+            .filter((id) => !works.missing.includes(id))
+            .map((id) => ({
+              workId: id,
+              changed: works.changed.includes(id),
+            })),
+        }
+      : {}),
+    ...(works.missing.length ? { missing: works.missing } : {}),
+  };
 }
 
 /**

@@ -1424,6 +1424,7 @@ export {
   ADJUST_TOOL,
   type DevelopKey,
   type DevelopOn,
+  developOn,
   heldFor,
   leftOvers,
   toolOfValue,
@@ -1538,6 +1539,13 @@ export {
   stopsOf,
 } from './photo/merge';
 export { noiseIsLate } from './photo/noise-first';
+export {
+  NUDGE_KEYS,
+  type NudgeKey,
+  type Nudges,
+  nudged,
+  nudgeSteps,
+} from './photo/nudge';
 export {
   type EyesFrom,
   type EyesOpened,

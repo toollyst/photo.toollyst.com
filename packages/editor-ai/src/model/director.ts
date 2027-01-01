@@ -73,6 +73,7 @@ import {
   learnWord,
   levelsOf,
   libraryNews,
+  littleMaking,
   loadLutLibrary,
   loadWorks,
   lutFromPhoto,
@@ -578,6 +579,16 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} synced settings into ${count === 1 ? 'a work' : `${count} works`} in Recent`,
       description: `From ${shortenMiddle(edits.name)}.`,
     }));
+  },
+  async nudgeWorks(context, workIds, by) {
+    const done = await putOnPhotos(littleMaking(by), workIds);
+    if (done.changed.length) {
+      const count = done.changed.length;
+      tellPasted(done, {
+        title: `${context.caller.client.name} changed ${count === 1 ? 'a work' : `${count} works`} in Recent a little`,
+      });
+    }
+    return { changed: done.changed, missing: done.failed };
   },
   async presetWorks(context, preset, workIds, amount) {
     const { name, parts } = preset.preset;

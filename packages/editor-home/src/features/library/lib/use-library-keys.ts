@@ -1,5 +1,6 @@
 import {
   askExport,
+  askLittle,
   askMerge,
   askPages,
   askPaste,
@@ -149,6 +150,9 @@ export function useLibraryKeys(
         }
         case LIBRARY_KEYS.paste.id:
           askPaste(ids);
+          return true;
+        case LIBRARY_KEYS.little.id:
+          askLittle(ids);
           return true;
         case LIBRARY_KEYS.export.id:
           askExport(ids);

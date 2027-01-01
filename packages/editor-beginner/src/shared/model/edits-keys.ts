@@ -29,6 +29,11 @@ export const EDITS_KEYS = {
     what: msg('Paste edits…'),
     keys: ['shift+mod+v'],
   },
+  previous: {
+    id: 'edits.previous',
+    what: msg('Paste the edits of the photo before'),
+    keys: ['alt+mod+v'],
+  },
   export: {
     id: 'edits.export',
     what: msg('Export with settings…'),

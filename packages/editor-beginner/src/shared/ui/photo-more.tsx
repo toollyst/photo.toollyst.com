@@ -15,6 +15,7 @@ import {
   mergedOf,
   openAsLayers,
   PhoneSheet,
+  pastePrevious,
   recordAction,
   useActionRecording,
   useHeldLayers,
@@ -127,6 +128,12 @@ export function PhotoMore({ photoId }: { photoId: string }) {
       icon: ClipboardPasteIcon,
       command: EDITS_KEYS.paste,
       run: () => askPaste([photoId]),
+    },
+    {
+      label: t('Paste the edits of the photo before'),
+      icon: ClipboardPasteIcon,
+      command: EDITS_KEYS.previous,
+      run: () => void pastePrevious(photoId),
     },
     ...(others.length
       ? [

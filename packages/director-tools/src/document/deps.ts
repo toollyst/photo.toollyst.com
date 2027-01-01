@@ -30,6 +30,7 @@ import type {
   LibraryFiles,
   LibraryUpdate,
   MetadataPreset,
+  Nudges,
   PeopleIndex,
   PhotoAction,
   PhotoDocument,
@@ -475,6 +476,12 @@ export type AutoSyncing = {
  * their saved settings changed at once, without opening them (no undo).
  */
 export type WorkSyncing = {
+  /** Values of kept works moved by so much from where each has them. */
+  nudgeWorks(
+    context: ToolContext,
+    workIds: string[],
+    by: Nudges,
+  ): Promise<{ changed: string[]; missing: string[] }>;
   /**
    * The parts chosen of an open photo's settings into kept works; which
    * changed and which are no work.

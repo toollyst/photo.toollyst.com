@@ -421,4 +421,6 @@ export const history: Messages = {
   'Paint pattern': '패턴 칠하기',
   'Erase pattern': '패턴 지우기',
   'Painted pattern': '칠한 패턴',
+  'Changed a little': '조금 바꿈',
+  'Swapped with before': '전과 바꿈',
 };

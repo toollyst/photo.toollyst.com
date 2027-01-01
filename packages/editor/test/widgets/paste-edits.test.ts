@@ -237,7 +237,11 @@ describe('one photo’s edits put on many', () => {
     await done.drawn;
     expect(useRedrawn.getState().ids.size).toBe(0);
 
-    expect(await done.undo()).toEqual({ back: 3, kept: 0 });
+    expect(await done.undo()).toEqual({
+      back: 3,
+      kept: 0,
+      stay: [],
+    });
     expect(exposureOf(store().photos.open)).toBe(-20);
     expect(exposureOf(await keptDocument('kept'))).toBe(10);
     expect((await keptDocument('bare')).steps).toEqual([]);
@@ -260,7 +264,11 @@ describe('one photo’s edits put on many', () => {
     await editWorks(['kept'], (now) =>
       insertStep(now, { toolId: 'layer:grain', index: 0, others: [] }),
     );
-    expect(await done.undo()).toEqual({ back: 0, kept: 2 });
+    expect(await done.undo()).toEqual({
+      back: 0,
+      kept: 2,
+      stay: ['open', 'kept'],
+    });
     expect(exposureOf(store().photos.open)).toBe(40);
     expect(exposureOf(await keptDocument('kept'))).toBe(40);
   });

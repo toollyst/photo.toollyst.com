@@ -12,12 +12,16 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
 import {
+  ArrowLeftRightIcon,
   ChevronDownIcon,
   Columns2Icon,
   type LucideIcon,
+  PinIcon,
   SquareSplitHorizontalIcon,
   XIcon,
 } from 'lucide-react';
@@ -30,7 +34,9 @@ import {
 } from '../../../shared/model/stage/compare';
 import {
   momentWords,
+  nowMoment,
   pickMoment,
+  swapWithMoment,
   useMoment,
 } from '../../../shared/model/stage/moments';
 import {
@@ -114,6 +120,23 @@ export function CompareBar({ photo }: { photo: Photo }) {
               align="center"
               className="max-h-[min(24rem,60vh)] w-64 max-w-[90vw]"
             >
+              <DropdownMenuItem
+                onClick={() =>
+                  pickMoment('compare', photoId, nowMoment(photoId))
+                }
+                className="pointer-coarse:min-h-11"
+              >
+                <PinIcon />
+                {t('As it is now')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => swapWithMoment(photoId)}
+                className="pointer-coarse:min-h-11"
+              >
+                <ArrowLeftRightIcon />
+                {t('Swap before and after')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <MomentItems
                 photo={photo}
                 moment={moment}

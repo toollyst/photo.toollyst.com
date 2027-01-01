@@ -1,6 +1,12 @@
 'use client';
 
-import { useIsPhone, useT, type Work } from '@photo/editor';
+import {
+  askLittle,
+  isLittleOpen,
+  useIsPhone,
+  useT,
+  type Work,
+} from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import {
   ContextMenu,
@@ -131,6 +137,16 @@ export function Library({
   useEffect(() => {
     if (works) keepPicked(new Set(shown.map((photo) => photo.id)));
   }, [shown, works]);
+
+  // Changed a little at a time: others picked meanwhile are gone on with.
+  useEffect(
+    () =>
+      useLibrary.subscribe((now, before) => {
+        if (now.picked === before.picked || !now.picked.size) return;
+        if (isLittleOpen()) askLittle([...now.picked]);
+      }),
+    [],
+  );
 
   const [menuFor, setMenuFor] = useState<string[]>([]);
   const byFinger = useRef(false);

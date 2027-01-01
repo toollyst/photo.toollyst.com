@@ -2832,4 +2832,6 @@ export const editorBeginner: Messages = {
   'Paste colors: #1e90ff, tomato': '색 붙여넣기: #1e90ff, tomato',
   'The first {count} of {all} colors are used':
     '색 {all}개 가운데 앞의 {count}개를 씁니다',
+  'Paste the edits of the photo before': '바로 전 사진의 편집 붙이기',
+  'Swap before and after': '전과 지금 서로 바꾸기',
 };

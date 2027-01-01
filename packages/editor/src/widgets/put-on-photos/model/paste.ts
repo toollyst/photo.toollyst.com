@@ -47,15 +47,17 @@ export const useRedrawn = create<{ ids: ReadonlySet<string> }>()(() => ({
   ids: new Set(),
 }));
 
-const waits = (ids: Iterable<string>, on: boolean) =>
-  useRedrawn.setState(({ ids: now }) => {
-    const next = new Set(now);
-    for (const id of ids) {
-      if (on) next.add(id);
-      else next.delete(id);
-    }
-    return { ids: next };
-  });
+/** How many changes each of them waits for: one may come on another. */
+const waiting = new Map<string, number>();
+
+const waits = (ids: Iterable<string>, on: boolean) => {
+  for (const id of ids) {
+    const count = (waiting.get(id) ?? 0) + (on ? 1 : -1);
+    if (count > 0) waiting.set(id, count);
+    else waiting.delete(id);
+  }
+  useRedrawn.setState({ ids: new Set(waiting.keys()) });
+};
 
 /** A kept work as it was before, and what it was changed to. */
 type Before = {
@@ -73,8 +75,8 @@ export type Pasted = {
   failed: string[];
   /** What was passed by, of an action, by photo. */
   skipped: ReadonlyMap<string, SkippedCommand[]>;
-  /** Taken back: how many are as they were, and how many were changed since and stay. */
-  undo: () => Promise<{ back: number; kept: number }>;
+  /** Taken back: how many are as they were, and how many were changed since and stay (`stay`: those). */
+  undo: () => Promise<{ back: number; kept: number; stay: string[] }>;
   /** Every thumbnail is drawn, or none is any more. */
   drawn: Promise<void>;
 };
@@ -264,6 +266,9 @@ async function thumbOf(picture: ImageBitmap) {
 
 /** Draws a kept work's thumbnail as its edits are now. */
 async function redraw(id: string, document: PhotoDocument) {
+  // Changed again since: whoever did draws it.
+  const now = await readKeptWork(id);
+  if (!now || !isSameLayers(now.document, document)) return;
   const apart = await PhotoApart.glance(id, document);
   if (!apart) return;
   try {
@@ -309,6 +314,13 @@ export async function putOnPhotos(
   const failed: string[] = [];
   const skipped = new Map<string, SkippedCommand[]>();
   const before = new Map<string, Before>();
+  /** Those whose thumbnail is still to be drawn. */
+  const undrawn = new Set<string>();
+  const settled = (ids: readonly string[]) =>
+    waits(
+      ids.filter((id) => undrawn.delete(id)),
+      false,
+    );
   const all = [...new Set(ids)];
   let done = 0;
   const one = async (id: string) => {
@@ -329,6 +341,7 @@ export async function putOnPhotos(
         if ('before' in did) {
           changed.push(id);
           before.set(id, did.before);
+          undrawn.add(id);
           waits([id], true);
         }
       }
@@ -352,18 +365,18 @@ export async function putOnPhotos(
       if (isBack) break;
       if (!after) continue;
       await redraw(id, after).catch(() => {});
-      waits([id], false);
+      settled([id]);
     }
-  })().finally(() => waits(before.keys(), false));
+  })().finally(() => settled([...undrawn]));
 
   const undo = async () => {
     isBack = true;
-    waits(before.keys(), false);
-    let back = 0;
+    settled([...undrawn]);
+    const stay: string[] = [];
     await eachOf(changed, AT_ONCE, async (id) => {
-      if (await takenBack(id, key, before.get(id))) back++;
+      if (!(await takenBack(id, key, before.get(id)))) stay.push(id);
     });
-    return { back, kept: changed.length - back };
+    return { back: changed.length - stay.length, kept: stay.length, stay };
   };
   return { changed, failed, skipped, undo, drawn };
 }

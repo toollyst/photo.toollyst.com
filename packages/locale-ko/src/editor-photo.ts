@@ -750,4 +750,16 @@ export const editorPhoto: Messages = {
   'Add has them, under Library.': '추가의 라이브러리에 있습니다.',
   'No sky was found in this photo.': '이 사진에서 하늘을 찾지 못했습니다.',
   'Few colors (PNG-8)': '적은 색 (PNG-8)',
+  'Change a little': '조금씩 바꾸기',
+  Presence: '질감',
+  '{name}: much less': '{name}: 많이 줄이기',
+  '{name}: a little less': '{name}: 조금 줄이기',
+  '{name}: a little more': '{name}: 조금 늘리기',
+  '{name}: much more': '{name}: 많이 늘리기',
+  '{changed} of {total} changed. Hidden, locked or at its end, a value stays.':
+    '{total}장 가운데 {changed}장이 바뀌었습니다. 숨기거나 잠근 값과 끝에 닿은 값은 그대로입니다.',
+  '1 photo changed a little': '사진 1장을 조금 바꿈',
+  '{count} photos changed a little': '사진 {count}장을 조금씩 바꿈',
+  'No other photo was open before this one': '이 사진 전에 연 사진이 없습니다',
+  '{name} has no edits to paste': '{name}에는 붙일 편집이 없습니다',
 };

@@ -15,6 +15,7 @@ import {
   type Translate,
   usePhotoStore,
 } from '@photo/editor';
+import { sameData } from '@photo/engine';
 import { create } from 'zustand';
 
 /*
@@ -107,6 +108,57 @@ export function useMoment(to: For, photoId: string): Moment {
   const moment = usePickedMoments((s) => s[`${to} ${photoId}`]) ?? OPENED;
   const there = usePhotoStore((s) => isThere(s, photoId, moment));
   return there ? moment : OPENED;
+}
+
+/** The photo as it is now, as a moment: after the last of its edits. */
+export function nowMoment(photoId: string): Moment {
+  const last = usePhotoStore.getState().undoStack[photoId]?.at(-1);
+  return last ? { kind: 'entry', id: last.id } : OPENED;
+}
+
+/** The layers of a moment to go to; as it was opened, those it came with. */
+function stepsAt(photoId: string, moment: Moment): HistoryState | undefined {
+  const state = usePhotoStore.getState();
+  const photo = state.photos[photoId];
+  if (!photo) return undefined;
+  const layers = layersAt(photoId, moment, state);
+  if (layers !== null) return layers;
+  return (
+    cameWith(photo) ?? wayOf(historyOf(state, photoId)).at(0)?.before ?? photo
+  );
+}
+
+/**
+ * The photo and what it is compared with change places: it becomes what it
+ * was at that moment, as one edit, and is compared with what it was until
+ * now. Whether there was anything to change.
+ */
+export function swapWithMoment(photoId: string): boolean {
+  const moment = momentFor('compare', photoId);
+  const layers = stepsAt(photoId, moment);
+  if (!layers) return false;
+  const now = nowMoment(photoId);
+  const { steps, groups } = structuredClone({
+    steps: layers.steps,
+    groups: layers.groups,
+  });
+  let did = false;
+  usePhotoStore.getState().edit(photoId, (photo) => {
+    did = !sameData(photo.steps, steps) || !sameData(photo.groups, groups);
+    return did
+      ? {
+          label: 'Swapped with before',
+          steps,
+          groups,
+          selection: photo.selection,
+          // On its own crop, not the one there is now.
+          placed: true,
+          result: undefined,
+        }
+      : null;
+  });
+  if (did) pickMoment('compare', photoId, now);
+  return did;
 }
 
 /** What the photo's develop panel calls its values: said by it, which isn't this layer's to ask. */
