@@ -30,7 +30,8 @@ export type WorkId =
   | 'move'
   | 'background'
   | 'crop'
-  | 'stroke';
+  | 'stroke'
+  | 'path';
 
 /** The group: whole, or the row while a tool that selects is in hand. */
 export const work = (page: Page) => ui(page).column.locator('[data-area-work]');
@@ -48,6 +49,7 @@ const BEHIND: readonly WorkId[] = [
   'background',
   'crop',
   'stroke',
+  'path',
 ];
 
 /** Presses one, wherever it stands. */
