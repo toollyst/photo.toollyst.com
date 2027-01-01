@@ -25,4 +25,5 @@ export {
   useModelDownloads,
   useModelsHere,
 } from './keep';
+export { LOOKS_ITEM, lookAt, readWords } from './looks';
 export { findPeople } from './people';

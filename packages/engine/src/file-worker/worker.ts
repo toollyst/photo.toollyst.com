@@ -1,4 +1,5 @@
 import { cullReading } from '../layers/face/culling';
+import { smallLook } from '../looks/same';
 import { joinParts } from '../models/fetch';
 import { glanceAt } from './glance';
 import { filePicture } from './picture';
@@ -45,15 +46,19 @@ const make = async (asked: FileWork) => {
   if (asked.type === 'picture') {
     return { picture: await filePicture(asked.file, asked.raw, asked.want) };
   }
-  if (asked.type === 'cull') return { cull: cull(asked.picture, asked.faces) };
+  if (asked.type === 'cull') {
+    const { data, width, height } = pixelsOf(asked.picture);
+    return { cull: cullReading(data, width, height, asked.faces) };
+  }
+  if (asked.type === 'look') {
+    const { data, width, height } = pixelsOf(asked.picture);
+    return { look: smallLook(data, width, height, asked.longest) };
+  }
   return { glance: await glanceAt(asked.file, asked.box, asked.raw) };
 };
 
-/** A picture read for culling, its pixels let go. */
-function cull(
-  picture: ImageBitmap,
-  faces: Extract<FileWork, { type: 'cull' }>['faces'],
-) {
+/** A picture's pixels, itself let go. */
+function pixelsOf(picture: ImageBitmap): ImageData {
   const { width, height } = picture;
   const context = new OffscreenCanvas(width, height).getContext('2d', {
     willReadFrequently: true,
@@ -61,8 +66,7 @@ function cull(
   if (!context) throw new Error('Canvas is not available');
   context.drawImage(picture, 0, 0);
   picture.close();
-  const { data } = context.getImageData(0, 0, width, height);
-  return cullReading(data, width, height, faces);
+  return context.getImageData(0, 0, width, height);
 }
 
 scope.onmessage = async ({ data }) => {

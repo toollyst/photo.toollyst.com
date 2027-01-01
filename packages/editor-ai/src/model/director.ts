@@ -28,6 +28,7 @@ import {
   autoSync,
   bringKeywordFile,
   broaderOf,
+  canFindByLook,
   changeAction,
   changedAction,
   changePhotoCollections,
@@ -43,6 +44,7 @@ import {
   editsOf,
   exportPresets,
   eyesReady,
+  findDuplicates,
   findLensProfiles,
   findLevel,
   findOpenEyes,
@@ -77,6 +79,7 @@ import {
   littleMaking,
   loadLutLibrary,
   loadWorks,
+  lookAtPhotos,
   lutFromPhoto,
   measureSelected,
   measureSelection,
@@ -100,11 +103,14 @@ import {
   photoFocus,
   photoLensProfile,
   photoMetadata,
+  photoNames,
   photoPeople,
   photoPorts,
   photoSnapshots,
   photoSpeller,
   photoStacks,
+  photosShowing,
+  photosUnseen,
   playActionOnPhoto,
   presetEdits,
   profileProblemText,
@@ -116,6 +122,7 @@ import {
   removeExportPreset,
   removeFromSharedLibrary,
   removeLibraryKeyword,
+  renamePhotos,
   savedAction,
   savedActions,
   saveExportPreset,
@@ -129,6 +136,7 @@ import {
   stopRecording,
   svgAssets,
   tellPasted,
+  today,
   usePhotoStore,
   useProposalStore,
   variableFontAxes,
@@ -581,6 +589,17 @@ const documentDeps: DocumentDeps = {
       description: `From ${shortenMiddle(edits.name)}.`,
     }));
   },
+  async worksShowing(_context, words) {
+    if (!(await canFindByLook())) {
+      throw new Error(
+        'This device hasn’t the model that finds photos by what they show: models lists it (looks), manage_model downloads it.',
+      );
+    }
+    // What came since is looked at first, if it is few; the rest in turn.
+    const unseen = await photosUnseen();
+    if (unseen) await lookAtPhotos({ signal: AbortSignal.timeout(10_000) });
+    return { ids: await photosShowing(words), unseen: await photosUnseen() };
+  },
   async nudgeWorks(context, workIds, by) {
     const done = await putOnPhotos(littleMaking(by), workIds);
     if (done.changed.length) {
@@ -671,6 +690,29 @@ const documentDeps: DocumentDeps = {
       });
     }
     return done;
+  },
+  findDuplicates: (_context, ids) => findDuplicates({ ids: ids ?? undefined }),
+  async renamePhotos(context, ids, rule) {
+    const names = photoNames(ids, rule, today()).filter(
+      ({ name, next }) => name !== next,
+    );
+    const had = await renamePhotos(
+      new Map(names.map(({ id, next }) => [id, next])),
+    );
+    if (had.size) {
+      const notice = toast.add({
+        title: `${context.caller.client.name} renamed ${had.size === 1 ? 'a photo' : `${had.size} photos`}`,
+        description: 'Your files keep their names.',
+        actionProps: {
+          children: 'Undo',
+          onClick: () => {
+            toast.close(notice);
+            void renamePhotos(had);
+          },
+        },
+      });
+    }
+    return names.filter(({ id }) => had.has(id));
   },
   snapshots: (_context, photoId) => photoSnapshots(photoId),
   saveSnapshots(context, photoId, snapshots) {

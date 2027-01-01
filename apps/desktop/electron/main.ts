@@ -250,6 +250,9 @@ function handleBridge() {
   handle(CHANNELS.folders.names, (_, folder: string, inside: string | null) =>
     folders.names(String(folder), inside === null ? null : String(inside)),
   );
+  handle(CHANNELS.folders.stamp, (_, folder: string, path: string) =>
+    folders.stamp(String(folder), String(path)),
+  );
   handle(
     CHANNELS.folders.startWrite,
     async (event, folder: string, path: string) =>

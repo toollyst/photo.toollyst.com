@@ -42,3 +42,36 @@ describe('cull', () => {
     });
   });
 });
+
+test('photos kept twice are told, and many are named by a rule', async () => {
+  const window = createMemoryWindow();
+  window.duplicates_ = [['whole', 'small']];
+  const { call } = await connectAgent(window, 'propose');
+  expect(
+    (
+      await call('cull', {
+        workIds: null,
+        eyes: null,
+        focus: null,
+        copies: true,
+      })
+    ).data,
+  ).toEqual({
+    copies: [['whole', 'small']],
+    read: 2,
+  });
+  expect(
+    (
+      await call('rename_photos', {
+        ids: ['a', 'b'],
+        template: 'Jeju-{n:3}',
+        start: 9,
+      })
+    ).data,
+  ).toEqual({
+    renamed: [
+      { id: 'a', name: 'a.jpg', next: 'Jeju-009.jpg' },
+      { id: 'b', name: 'b.jpg', next: 'Jeju-010.jpg' },
+    ],
+  });
+});

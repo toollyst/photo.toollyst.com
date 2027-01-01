@@ -81,6 +81,21 @@ export function saveFoldersContract(
       expect(await folders.names(picked, 'a')).toEqual([]);
     });
 
+    it('tells which file is there, another once it was changed', async () => {
+      const { folders } = await make();
+      const picked = await folders.pick();
+      if (!picked) throw new Error('nothing picked');
+      expect(await folders.stamp(picked, 'a/b.jpg')).toBeNull();
+      await folders.write(picked, 'a/b.jpg', new Blob(['one']));
+      const first = await folders.stamp(picked, 'a/b.jpg');
+      expect(first).toMatchObject({ size: 3 });
+      expect(await folders.stamp(picked, 'a/b.jpg')).toEqual(first);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await folders.write(picked, 'a/b.jpg', new Blob(['two']));
+      expect(await folders.stamp(picked, 'a/b.jpg')).not.toEqual(first);
+      await expect(folders.stamp(picked, '../out.jpg')).rejects.toThrow();
+    });
+
     it('goes nowhere but in the folder', async () => {
       const { folders } = await make();
       const picked = await folders.pick();

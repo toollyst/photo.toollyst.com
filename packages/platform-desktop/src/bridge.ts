@@ -129,6 +129,7 @@ export type DesktopFolders = {
   /** Whether it was picked, and is there. */
   has(folder: string): Promise<boolean>;
   names(folder: string, inside: string | null): Promise<string[]>;
+  stamp(folder: string, path: string): Promise<PhotoStamp | null>;
   /** Starts writing a file in it, its folder made; its parts go by `parts`. */
   startWrite(folder: string, path: string): Promise<number>;
   show(folder: string, path: string | null): Promise<void>;

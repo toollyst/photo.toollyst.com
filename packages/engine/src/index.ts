@@ -1067,6 +1067,13 @@ export {
 export { straightenedSize, turnedSize } from './layers/transform/spec';
 export { wideAngleSettings } from './layers/wide-angle/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
+export { closeness, closest, LOOK_NUMBERS, lookSizes } from './looks/closeness';
+export {
+  alikeHashes,
+  isSamePicture,
+  SAME_SIDE,
+  type SmallLook,
+} from './looks/same';
 export type { ReadLut } from './lut-worker/protocol';
 export { MIX_RATE } from './media/mix';
 export { PEAKS } from './media/peaks';

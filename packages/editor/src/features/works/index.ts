@@ -12,6 +12,7 @@ export {
   renameDevelopPreset,
   saveDevelopPreset,
 } from './model/develop-presets';
+export { findDuplicates } from './model/duplicates';
 export {
   type EyesFound,
   type EyesLost,
@@ -64,6 +65,12 @@ export {
   virtualCopy,
   worksSpace,
 } from './model/library';
+export {
+  canFindByLook,
+  lookAtPhotos,
+  photosShowing,
+  photosUnseen,
+} from './model/looks';
 export { type MadePhoto, putMadePhoto } from './model/made-photo';
 export {
   forgetWork,
@@ -96,6 +103,7 @@ export {
   unnamePeopleFaces,
 } from './model/people';
 export { forgetOpenPhotoRefs, forgetUnusedRefs } from './model/refs';
+export { photoNames, renamePhotos } from './model/rename';
 export { useWorkSaving } from './model/save-state';
 export { startWorksOver } from './model/saved-over';
 export { editWorks } from './model/settings';

@@ -1083,6 +1083,12 @@ export {
   cullVerdict,
   faceReasons,
 } from './library/culling';
+export {
+  duplicateGroups,
+  type KeptPhoto,
+  mayBeOne,
+} from './library/duplicates';
+export { type RenamedPhoto, renamedPhotos } from './library/rename';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,
 // finding photos and collections; snapshots; syncing chosen settings.
 export { type FileFocus, type FocusPlace, focusNow } from './library/focus';

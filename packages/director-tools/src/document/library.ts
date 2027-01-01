@@ -448,6 +448,38 @@ export function libraryTools(
       },
     }),
     tool({
+      name: 'rename_photos',
+      title: 'Rename photos',
+      description:
+        'Names many photos at once by a rule, in the order given, as Lightroom’s Rename Photos: what they are called in the app and when exported. What a name ends with (.jpg) stays, and two that would be the same are told apart. The person’s files keep their names. Open photos and works in Recent alike. Done at once; the names they had are returned, to name them back.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          ids: Ids.describe('The photos, in the order they are numbered.'),
+          template: z
+            .string()
+            .min(1)
+            .describe(
+              'The name, with {name} (as it is) {n} {n:3} (a number, of three digits) {taken} {date} (today) {title} {caption} {rating} {camera} {width} {height}.',
+            ),
+          start: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .describe('The first number (default 1).'),
+        })
+        .describe('Which photos, and how they are called.'),
+      run: async ({ ids, template, start }, context) =>
+        jsonResult({
+          renamed: await deps.renamePhotos(context, ids, {
+            template,
+            start: start ?? 1,
+          }),
+        }),
+    }),
+    tool({
       name: 'get_metadata',
       title: 'Read photos’ metadata',
       description:

@@ -146,6 +146,13 @@ export function recentTools(
             .nullable()
             .default(null)
             .describe('Only the works in this collection (list_collections).'),
+          shows: z
+            .string()
+            .min(1)
+            .nullish()
+            .describe(
+              'Only works whose picture shows this, in words of any language ("a dog on a beach"), the closest first, as Lightroom’s Visual Search: looked at on the device by its model (models: looks).',
+            ),
           limit: z
             .number()
             .int()
@@ -154,7 +161,7 @@ export function recentTools(
             .describe('At most this many, newest first; null for 20.'),
         })
         .describe('What to list.'),
-      run: async ({ name, limit, filter, collection }, context) => {
+      run: async ({ name, limit, filter, collection, shows }, context) => {
         const words = (name ?? '').toLowerCase().split(/\s+/).filter(Boolean);
         const now = Date.now();
         let works = (await deps.recentWorks(context)).filter((work) =>
@@ -200,7 +207,13 @@ export function recentTools(
           );
           works = works.filter((work) => found.has(work.id));
         }
+        const look = shows ? await deps.worksShowing(context, shows) : null;
+        if (look) {
+          const byId = new Map(works.map((work) => [work.id, work]));
+          works = look.ids.flatMap((id) => byId.get(id) ?? []);
+        }
         return jsonResult({
+          ...(look?.unseen ? { notLookedAtYet: look.unseen } : {}),
           today: day(Date.now()),
           works: works.slice(0, limit ?? 20).map((work) => ({
             workId: work.id,

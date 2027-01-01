@@ -272,6 +272,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       again: async (id) =>
         (await bridge().folders.has(id)) ? { id, name: nameOf(id) } : null,
       names: ({ id }, inside) => bridge().folders.names(id, inside ?? null),
+      stamp: ({ id }, path) => bridge().folders.stamp(id, path),
       async write({ id }, path, data) {
         const started = await bridge()
           .folders.startWrite(id, path)

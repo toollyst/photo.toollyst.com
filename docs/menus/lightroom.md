@@ -43,11 +43,11 @@
 | New Folder, Synchronize Folder, Show in Finder | 있음 | 폴더를 열 때마다 새로 읽음 |
 | Find Missing Photos | 있음 | 옮긴 폴더 한 번에 찾기 |
 | Previews › Build, Discard Standard, 1:1, Smart Previews | 있음 | 미리보기는 저절로. 원본 없이 고치는 스마트 미리보기는 N-27 |
-| Rename Photo | N-26 | 파일의 이름을 한 번에 |
+| Rename Photo | 있음 | 규칙으로 한 번에(앱 안의 이름과 내보내는 이름). 사람의 파일 이름은 바꾸지 않음 |
 | Convert Photo to DNG, Update DNG Preview | 뺌 | 한 회사의 형식으로 다시 싸는 일. 원본을 그대로 둠 |
 | Filter Bar › Text, Attribute, Metadata | 있음 | 거르기 |
-| Visual Search | N-26 | 말로 사진 찾기 |
-| Find Duplicates | N-26 | |
+| Visual Search | 있음 | 찾기 칸에 적은 말로, 그림에 담긴 것까지(기기의 모델) |
+| Find Duplicates | 있음 | 크기를 줄이거나 다시 압축한 것까지 |
 | Quick Develop | 있음 | 고른 사진마다 지금 값에서 조금씩(홈의 D) |
 | Flat-Field Correction | N-30 | |
 | Enhance(Denoise, Raw Details, Super Resolution) | 있음 | AI 노이즈 제거, 크기 키우기. Raw Details는 RAW 현상이 늘 함 |

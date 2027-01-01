@@ -16,6 +16,7 @@ import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
+import type { SmallLook } from '../looks/same';
 import type { ColorsToFit, ReadLut } from '../lut-worker/protocol';
 import type {
   FaceRuntime,
@@ -313,6 +314,7 @@ const filePool = new WorkerPool({
       message.glance,
       message.picture,
       message.cull,
+      message.look,
     ].find((each) => each !== undefined);
     if (made !== undefined) asked?.resolve(made as never);
     else asked?.reject(new Error(message.error));
@@ -1004,6 +1006,16 @@ export const renderEngine = {
       [picture],
     ),
 
+  /**
+   * A picture (handed over) read to be compared with others, by a file
+   * worker (`smallLook`); the photo it is of is `longest` pixels long.
+   */
+  smallLook: (picture: ImageBitmap, longest?: number): Promise<SmallLook> =>
+    askFiles<SmallLook>(
+      (id) => ({ type: 'look', id, picture, longest }),
+      [picture],
+    ),
+
   /** How many files `glance` looks at at once. */
   glancesAtOnce: () => fileWorkerCount(navigator.hardwareConcurrency),
 
@@ -1061,6 +1073,34 @@ export const renderEngine = {
         reject,
       });
       postModels({ type: 'identities', id, image, runtime }, [image]);
+    });
+  },
+
+  /**
+   * What pictures show (handed over: the caller no longer has them), by the
+   * `looks` model in the model worker: `LOOK_NUMBERS` whole numbers each,
+   * one picture's after another's, to compare with words (`closeness`).
+   */
+  lookAt(images: ImageBitmap[]): Promise<Int8Array> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      modelPending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      postModels({ type: 'looks', id, images }, images);
+    });
+  },
+
+  /** What words say, in any language, as the same numbers. */
+  readWords(words: string): Promise<Float32Array> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      modelPending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      postModels({ type: 'words', id, words });
     });
   },
 

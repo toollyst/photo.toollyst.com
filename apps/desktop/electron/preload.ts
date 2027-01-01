@@ -90,6 +90,8 @@ const bridge: DesktopBridge = {
     has: (folder) => ipcRenderer.invoke(CHANNELS.folders.has, folder),
     names: (folder, inside) =>
       ipcRenderer.invoke(CHANNELS.folders.names, folder, inside),
+    stamp: (folder, path) =>
+      ipcRenderer.invoke(CHANNELS.folders.stamp, folder, path),
     startWrite: (folder, path) =>
       ipcRenderer.invoke(CHANNELS.folders.startWrite, folder, path),
     show: (folder, path) =>

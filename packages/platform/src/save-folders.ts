@@ -1,3 +1,5 @@
+import type { PhotoStamp } from './photo-sources';
+
 /** A folder the person picked for files to go in; only the implementation that gave it out reads `id`, which is kept between visits. */
 export type SaveFolder = { id: string; name: string };
 
@@ -18,6 +20,8 @@ export interface SaveFolders {
   again(id: string): Promise<SaveFolder | null>;
   /** The names of the files in it, or in a folder of it (none where there is no such folder). */
   names(folder: SaveFolder, inside?: string): Promise<string[]>;
+  /** Which file is at a path of it now, to tell whether someone changed it since; null when none is. */
+  stamp(folder: SaveFolder, path: string): Promise<PhotoStamp | null>;
   /**
    * Writes a whole file there, making its folder and taking the place of
    * one with that name: never a half one. Throws, saying why, when the

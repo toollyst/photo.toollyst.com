@@ -32,6 +32,7 @@ export const CHANNELS = {
     pick: 'folders:pick',
     has: 'folders:has',
     names: 'folders:names',
+    stamp: 'folders:stamp',
     startWrite: 'folders:start-write',
     show: 'folders:show',
   },

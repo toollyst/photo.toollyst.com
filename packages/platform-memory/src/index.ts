@@ -111,6 +111,8 @@ export function createMemorySaveFolders(): {
   fail(): void;
 } {
   const disk = new Map<string, Map<string, Blob>>();
+  const stamps = new WeakMap<Blob, number>();
+  let clock = 0;
   let isCanceled = false;
   let isFailing = false;
   const filesOf = ({ id }: SaveFolder) => {
@@ -144,6 +146,12 @@ export function createMemorySaveFolders(): {
         throw new NotSaved(new Error('ENOSPC'));
       }
       files.set(path, data);
+      stamps.set(data, ++clock);
+    },
+    async stamp(folder, path) {
+      savePath(path);
+      const file = filesOf(folder).get(path);
+      return file ? { size: file.size, modified: stamps.get(file) ?? 0 } : null;
     },
   };
   return {

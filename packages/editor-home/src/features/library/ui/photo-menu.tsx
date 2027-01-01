@@ -56,8 +56,10 @@ import {
 } from '../model/actions';
 import { askStack } from '../model/auto-stack';
 import { askName, putIn, useHandCollection } from '../model/collections';
+import { askDuplicates } from '../model/duplicates';
 import { pickAll, pickNone } from '../model/library';
 import { showPainter } from '../model/painter';
+import { askRename } from '../model/rename';
 
 const CONTEXT = {
   Item: ContextMenuItem,
@@ -137,6 +139,9 @@ export function PhotoMenuItems({
         }}
       >
         {line(t('Painter'), LIBRARY_KEYS.painter.id)}
+      </Item>
+      <Item onClick={() => askRename(ids)}>
+        <span className="whitespace-nowrap">{t('Rename…')}</span>
       </Item>
       <Item onClick={() => void duplicatePicked(ids)}>
         <span className="whitespace-nowrap">{t('Duplicate')}</span>
@@ -262,6 +267,11 @@ export function PhotoMenuItems({
       {ids.length > 1 ? (
         <Item onClick={() => askSearch(ids)}>
           {line(t('Find photos to set aside'), '')}
+        </Item>
+      ) : null}
+      {ids.length > 1 ? (
+        <Item onClick={() => void askDuplicates(ids)}>
+          {line(t('Find photos kept twice…'), '')}
         </Item>
       ) : null}
       {ids.length > 1 || inStack.length ? <Separator /> : null}

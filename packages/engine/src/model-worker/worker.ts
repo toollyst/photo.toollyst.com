@@ -10,6 +10,7 @@ import {
 } from './files';
 import { loadedModels } from './held';
 import { findIdentities } from './identities';
+import { lookAt, readWords } from './looks';
 import { openModel, runModel } from './onnx';
 import { findPeople } from './people';
 import type {
@@ -163,6 +164,34 @@ scope.onmessage = async ({ data }) => {
         });
       } finally {
         data.image.close();
+      }
+      break;
+    case 'looks':
+      try {
+        const value = await lookAt(data.images);
+        scope.postMessage({ type: 'reply', id: data.id, value }, [
+          value.buffer,
+        ]);
+      } catch (error) {
+        scope.postMessage({
+          type: 'reply',
+          id: data.id,
+          error: message(error),
+        });
+      } finally {
+        for (const image of data.images) image.close();
+      }
+      break;
+    case 'words':
+      try {
+        const value = await readWords(data.words);
+        scope.postMessage({ type: 'reply', id: data.id, value });
+      } catch (error) {
+        scope.postMessage({
+          type: 'reply',
+          id: data.id,
+          error: message(error),
+        });
       }
       break;
     case 'people':

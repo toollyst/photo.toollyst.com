@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-import { savePath } from '@photo/platform';
+import { type PhotoStamp, savePath } from '@photo/platform';
 
 import { startReplacing, type WholeWrite, writeWholeSync } from './index';
 
@@ -69,6 +69,19 @@ export function createFolderWriter({
       return entries.flatMap((entry) =>
         entry.isDirectory() ? [] : entry.name,
       );
+    },
+    /** Which file is there now; null when none is. */
+    async stamp(folder: string, path: string): Promise<PhotoStamp | null> {
+      const root = await allowed(folder);
+      const info = await stat(join(root, ...savePath(path))).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+          throw error;
+        },
+      );
+      return info?.isFile()
+        ? { size: info.size, modified: info.mtimeMs }
+        : null;
     },
     /** Starts writing a file there, its folder made: in its place once it is whole. */
     async start(folder: string, path: string): Promise<WholeWrite> {

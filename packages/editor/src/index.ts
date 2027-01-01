@@ -128,6 +128,7 @@ export {
   loadWorks,
   useCollectionsStore,
   useKeywordListStore,
+  useLooksStore,
   usePeopleStore,
   useStacksStore,
   useWorksStore,
@@ -378,6 +379,7 @@ export {
   type SaveFor,
   saveExportPreset,
   sliceBoxes,
+  today,
 } from './features/download-image';
 export {
   bakeLayers,
@@ -614,6 +616,7 @@ export { canStep, redoHere, undoHere } from './features/undo-redo';
 export {
   bringKeywordFile,
   broaderOf,
+  canFindByLook,
   changeEachInfo,
   changePhotoCollections,
   changePhotoInfo,
@@ -629,6 +632,7 @@ export {
   expandPhotoStack,
   eyesReady,
   facePicture,
+  findDuplicates,
   findOpenEyes,
   findPeopleInPhotos,
   flagPhotos,
@@ -640,6 +644,7 @@ export {
   keywordsAtHand,
   labelPhotos,
   loadKeywordSets,
+  lookAtPhotos,
   metadataPresets,
   nameFacesAs,
   noteEditedBy,
@@ -649,8 +654,11 @@ export {
   peopleByPhoto,
   photoCollections,
   photoMetadata,
+  photoNames,
   photoPeople,
   photoStacks,
+  photosShowing,
+  photosUnseen,
   putCollectionIn,
   ratePhotos,
   readForCulling,
@@ -661,6 +669,7 @@ export {
   removePeopleFaces,
   renameCollection,
   renamePeoplePerson,
+  renamePhotos,
   saveMetadataPreset,
   setKeywordSet,
   setLibraryKeyword,
@@ -866,6 +875,7 @@ export {
   collagePhotos,
   exportAgain,
   SlicesExport,
+  TokenField,
 } from './widgets/export-photos';
 // What the photo offers now (doc's featuresFor) and running one by id.
 export {

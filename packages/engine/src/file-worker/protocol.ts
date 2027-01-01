@@ -4,6 +4,7 @@ import type {
   FloatTiffLayout,
 } from '../codecs/float-tiff';
 import type { CullReading } from '../layers/face/culling';
+import type { SmallLook } from '../looks/same';
 import type { Joined } from '../models/fetch';
 import type { Drawn, Half } from '../retouch/quilt';
 import type { LiquifyField } from '../warp/field';
@@ -137,7 +138,9 @@ export type FileWork =
       id: number;
       picture: ImageBitmap;
       faces: readonly (readonly number[])[];
-    };
+    }
+  /** A picture (handed over), of a photo this long, read to be compared (`smallLook`): its `look`. */
+  | { type: 'look'; id: number; picture: ImageBitmap; longest?: number };
 
 /** A file worker tells the window. */
 export type FileWorkerMessage =
@@ -150,5 +153,6 @@ export type FileWorkerMessage =
       glance?: Glance | null;
       picture?: FilePicture | null;
       cull?: CullReading;
+      look?: SmallLook;
       error?: string;
     };

@@ -5,9 +5,11 @@ import { useEffect } from 'react';
 
 import { ImportDialog } from '../../../features/import-photos';
 import {
+  DuplicatesDialog,
   goToPlace,
   KeywordDialog,
   NameDialog,
+  RenameDialog,
   StackDialog,
 } from '../../../features/library';
 import { SearchDialog } from '../../../features/look';
@@ -20,7 +22,7 @@ import { InfoDialogs } from '../../../features/photo-info';
  * (⌘N and the desktop app's File › New Canvas reach it from the editor too),
  * Pick the photo again (a work whose photo can't be found), and Import (a
  * folder dropped on the editor asks there too), and what to look for in many
- * photos, what a collection or a keyword is called, and when photos were taken.
+ * photos, which photos are kept twice, what a collection or a keyword is called, and when photos were taken.
  */
 export function HomeDialogs() {
   // A tracklog dropped or opened, wherever: the map shows it.
@@ -42,6 +44,8 @@ export function HomeDialogs() {
       <NameDialog />
       <KeywordDialog />
       <StackDialog />
+      <DuplicatesDialog />
+      <RenameDialog />
       <InfoDialogs />
     </>
   );

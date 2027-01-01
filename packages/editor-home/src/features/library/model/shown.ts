@@ -22,6 +22,7 @@ import {
   tidyTakenWorks,
   useCollectionsStore,
   useKeywordListStore,
+  useLooksStore,
   usePeopleStore,
   useStacksStore,
   useWorksStore,
@@ -33,6 +34,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { isHere, useMap } from '../../../shared/model/map';
 import { handOf } from './collections';
 import { type LibraryPlace, rulesOn, useLibrary } from './library';
+import { findShowing, useVisualSearch } from './visual-search';
 
 /** A photo of Home's as the grid shows it. */
 export type ShownPhoto = StackedItem<Work>;
@@ -131,7 +133,11 @@ export function useShownPhotos(): ShownLibrary {
         : sortItems(those, order, space ?? undefined),
     [those, order, space, hand],
   );
-  const all = useMemo(() => findIn(sorted, filter), [sorted, filter]);
+  const showing = useShowing(filter.text);
+  const all = useMemo(
+    () => withShowing(findIn(sorted, filter), sorted, filter, showing),
+    [sorted, filter, showing],
+  );
   const found = useListed(all, place.kind === 'map');
   const shown = useMemo(
     () => stackedItems(found, stacks ?? []),
@@ -148,6 +154,32 @@ export function useShownPhotos(): ShownLibrary {
     facets,
     space,
   };
+}
+
+/** The photos that show what is looked for, the closest first; the device may not know. */
+function useShowing(text = ''): readonly string[] | null {
+  const count = useLooksStore((s) => s.count);
+  const found = useVisualSearch((s) => s.found);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again once what is kept of the photos was read
+  useEffect(() => findShowing(text), [text, count === null]);
+  return found && found.text === text.trim() ? found.ids : null;
+}
+
+/** Those the filter finds, then those that show what is looked for and follow its other rules. */
+function withShowing(
+  found: Work[],
+  works: Work[],
+  { text: _, ...rest }: PhotoFilter,
+  showing: readonly string[] | null,
+): Work[] {
+  if (!showing?.length) return found;
+  const has = new Set(found.map(({ id }) => id));
+  const others = new Map(
+    findIn(works, rest).flatMap((work) =>
+      has.has(work.id) ? [] : [[work.id, work] as const],
+    ),
+  );
+  return [...found, ...showing.flatMap((id) => others.get(id) ?? [])];
 }
 
 /** Those listed beside the map: on what it shows, and any picked; or with no place. */

@@ -25,6 +25,10 @@ export const worksBusy = () => turns.size > 0;
 /** How each list kept in one file is let go of: its list in memory, unread. */
 const forgets = new Map<string, () => void>();
 
+/** What goes from memory when the lists do, for what isn't kept in one file. */
+export const onForgetLists = (file: string, forget: () => void) =>
+  forgets.set(file, forget);
+
 /**
  * A change of a list kept in one file (the collections, the stacks, the
  * Keyword List, the people), in that file's turn: it reads what the change

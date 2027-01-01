@@ -550,4 +550,41 @@ export const editorHome: Messages = {
   'The 8th keyword at hand': '손에 둔 키워드 8',
   'The 9th keyword at hand': '손에 둔 키워드 9',
   'How to paint': '칠하는 법',
+  'Find photos by what they show too: “a dog on a beach”. It needs a model on this device: {size}. Your photos stay here.':
+    '사진에 담긴 것으로도 찾습니다: “바닷가의 개”. 이 기기에 모델이 있어야 합니다: {size}. 사진은 이 기기에 남습니다.',
+  'Looking at what photos show: {done} of {total}':
+    '사진에 담긴 것 보는 중: {total}장 중 {done}장',
+  'What photos show couldn’t be looked at.':
+    '사진에 담긴 것을 보지 못했습니다.',
+  '{count} photos aren’t looked at yet.':
+    '아직 보지 않은 사진이 {count}장 있습니다.',
+  'Go on': '이어서 하기',
+  'Find photos kept twice…': '같은 사진 찾기…',
+  'Photos kept twice': '같은 사진',
+  'The same picture in another file, smaller or packed again. Shots of a burst aren’t. Compared on this device.':
+    '다른 파일에 든 같은 그림입니다. 크기를 줄이거나 다시 압축한 것도 찾고, 이어 찍은 사진은 넣지 않습니다. 이 기기에서 견줍니다.',
+  'Looking at photos: {done} of {total}':
+    '사진 견주는 중: {total}장 중 {done}장',
+  'Photos looked at': '견준 사진',
+  'The photos couldn’t be compared. Try again.':
+    '사진을 견주지 못했습니다. 다시 해 보세요.',
+  '{count} photos are kept twice or more.':
+    '같은 것이 둘 넘게 있는 사진이 {count}장 있습니다.',
+  'None of {count} photos is kept twice.':
+    '사진 {count}장 중에 같은 것이 없습니다.',
+  'Remove {count} from Recent': '{count}장 최근에서 빼기',
+  'Flag {count} as rejected': '{count}장 제외로 표시',
+  'Keep {name}': '{name} 남기기',
+  'Keep this one': '남기기',
+  'Rename the photo': '사진 이름 바꾸기',
+  'Rename {count} photos': '사진 {count}장 이름 바꾸기',
+  'What they are called here and when exported. Your files keep their names.':
+    '앱과 내보낸 파일에서 쓰는 이름입니다. 원본 파일의 이름은 그대로입니다.',
+  'New name': '새 이름',
+  'What they will be called': '바뀔 이름',
+  '1 photo renamed': '사진 1장의 이름을 바꿨습니다',
+  '{count} photos renamed': '사진 {count}장의 이름을 바꿨습니다',
+  'Your files keep their names.': '원본 파일의 이름은 그대로입니다.',
+  '1 photo is kept twice or more.':
+    '같은 것이 둘 넘게 있는 사진이 1장 있습니다.',
 };

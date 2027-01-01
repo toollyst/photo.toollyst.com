@@ -86,15 +86,24 @@ saveFoldersContract('web', () => {
               }
               text += await data.text();
             },
-            close: async () => void folder.files.set(file, text),
+            close: async () => {
+              folder.files.set(file, text);
+              changed.set(file, ++clock);
+            },
             abort: async () => {},
           };
         },
+        getFile: async () => ({
+          size: folder.files.get(file)?.length ?? 0,
+          lastModified: changed.get(file) ?? 0,
+        }),
       };
     },
     removeEntry: async (file) => void folder.files.delete(file),
     requestPermission: async () => 'granted',
   });
+  const changed = new Map<string, number>();
+  let clock = 0;
   const kept = new Map<string, WriteHandle>();
   const store: WriteHandleStore = {
     get: async (ref) => kept.get(ref),

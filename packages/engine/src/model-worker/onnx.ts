@@ -39,7 +39,10 @@ type Ort = {
     create(
       model: Uint8Array,
       options?: {
-        executionProviders?: string[];
+        executionProviders?: (
+          | string
+          | { name: string; forceCpuNodeNames: readonly string[] }
+        )[];
         logSeverityLevel?: number;
         externalData?: { path: string; data: Uint8Array }[];
       },
@@ -108,12 +111,19 @@ async function openSession(
       runtimeFile(gpu),
     ),
   );
+  const cpuNodes = entry?.files[file]?.cpuNodes;
   const session = await inTurn(() =>
     ort.InferenceSession.create(bytes, {
       ...(external && weights
         ? { externalData: [{ path: external.path, data: weights }] }
         : {}),
-      executionProviders: gpu ? ['webgpu'] : ['wasm'],
+      executionProviders: [
+        !gpu
+          ? 'wasm'
+          : cpuNodes
+            ? { name: 'webgpu', forceCpuNodeNames: cpuNodes }
+            : 'webgpu',
+      ],
       // The graph's own notes (unused constants, CPU shape ops) are warnings
       // ONNX Runtime prints as console errors; only errors are.
       logSeverityLevel: 3,

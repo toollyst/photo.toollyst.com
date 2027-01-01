@@ -46,6 +46,12 @@ export {
   useKeywordListStore,
 } from './model/keywords';
 export {
+  keepLooks,
+  type Look,
+  loadLooks,
+  useLooksStore,
+} from './model/looks';
+export {
   type MovedPhotos,
   photosMoved,
   whenPhotosMoved,

@@ -107,6 +107,10 @@ export type ModelWorkerRequest =
       image: ImageBitmap;
       runtime: FaceRuntime;
     }
+  /** What pictures (transferred) show: each one's numbers (`closeness.ts`), in their order. */
+  | { type: 'looks'; id: number; images: ImageBitmap[] }
+  /** What words say, as numbers to compare with those. */
+  | { type: 'words'; id: number; words: string }
   /** Where MediaPipe loads from, for what the render worker's layers ask. */
   | { type: 'runtime'; mediapipe: FaceRuntime };
 

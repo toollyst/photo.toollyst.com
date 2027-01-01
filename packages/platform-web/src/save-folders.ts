@@ -26,7 +26,10 @@ export type WriteHandle = {
   getFileHandle(
     name: string,
     options?: { create: boolean },
-  ): Promise<{ createWritable(): Promise<Writing> }>;
+  ): Promise<{
+    createWritable(): Promise<Writing>;
+    getFile(): Promise<Pick<File, 'size' | 'lastModified'>>;
+  }>;
   removeEntry(name: string): Promise<void>;
   requestPermission?(descriptor: {
     mode: 'readwrite';
@@ -119,6 +122,21 @@ export function createWebSaveFolders({
         if (!isNone(error)) throw error;
       }
       return names;
+    },
+    async stamp(folder, path) {
+      const parts = savePath(path);
+      try {
+        let at = await handleOf(folder);
+        for (const part of parts.slice(0, -1)) {
+          at = await at.getDirectoryHandle(part);
+        }
+        const handle = await at.getFileHandle(parts[parts.length - 1]);
+        const { size, lastModified } = await handle.getFile();
+        return { size, modified: lastModified };
+      } catch (error) {
+        if (!isNone(error)) throw error;
+        return null;
+      }
     },
     async write(folder, path, data) {
       const parts = savePath(path);

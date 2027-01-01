@@ -51,6 +51,13 @@ AGENTS.md의 워크스페이스 구조 표에서 옮긴 자세한 설명입니�
 - **찍은 때**: 첫 사진을 정하고 나머지를 그만큼 옮기기, 시간 단위로 옮기기, 카메라가 적은 대로(`captureTimes`). 원본 파일은 그대로입니다.
 - **시간으로 스택 묶기**(메뉴): 간격을 고르는 동안 몇 묶음이 되는지 보입니다(`autoStack`).
 - **모음의 나머지**(N-26): 모음은 `doc`의 `library/collections.ts`입니다. 손으로 고른 것(`works`), 거르기(`smart`), 묶음(`set`)이 있고 `in`이 담긴 묶음입니다. 묶음의 사진은 담은 것 모두이고, 묶음을 지우면 담긴 것은 그 자리에 남습니다. 손으로 고른 모음의 `works`가 사람이 정한 차례입니다: 격자에서 끌어 놓거나(`lib/use-photo-drag.ts`) 메뉴의 "모음 안의 자리"로 정하고, 정렬이 "직접 정한 순서"면(`isOwn`) 그 차례로 보입니다. 내보내기, 인쇄, 책, 슬라이드쇼, 웹 갤러리는 보이는 차례(`asShown`)를 받습니다. 사진을 왼쪽의 모음으로, 모음을 묶음으로 끌어 넣습니다(`lib/use-row-drop.ts`).
+- **말로 사진 찾기**(N-26, 라이트룸의 Visual Search; 모델 항목 `looks`: SigLIP 2 base, 607 MB): 찾기 칸에 적은 말이 글(이름, 키워드 …)로 찾은 사진 뒤에 그림으로 찾은 사진을 가까운 차례로 더합니다. 백 개 넘는 말을 알고 사진은 기기를 떠나지 않습니다.
+  - 사진마다 한 번만 봅니다: 작은 그림(편집한 모습 그대로)을 열여섯 장씩 모델에 보여 768개의 수(바이트)로 바꾸고 `library/looks/<n>`에 512장씩 둡니다(`entities/work/model/looks.ts`). 고친 사진은 다시 봅니다. 홈이 쉬는 동안 뒤에서 하고 멈출 수 있습니다(`features/works/model/looks.ts`의 `lookAtPhotos`, 홈의 `model/visual-search.ts`).
+  - 견주기는 엔진의 `looks/closeness.ts`(같은 쪽을 가리키는 만큼), 말 쪼개기는 `looks/pieces.ts`(SentencePiece 파일을 바로 읽음). 모델은 모델 워커의 `looks.ts`: 두 쪽 모두 WebGPU이고, 글 쪽의 낱말 표 하나만 GPU 버퍼보다 커서 CPU에서 읽습니다(`ModelFile.cpuNodes`). GPU가 없으면 모두 CPU라 새 말 하나에 1초쯤 걸립니다. 견주기는 1,000장씩 끊어 해 화면이 기다리지 않습니다(50,000장에 0.13초).
+  - 8비트로 줄인 판은 쓰지 않습니다: 한국어로 찾는 힘이 반으로 떨어집니다(N-26의 조사).
+  - MCP `list_recent`의 `shows`. 시험: `packages/engine/test/looks`, E2E `home/visual-search.spec.ts`(대역 `looks-model.ts`).
+- **같은 사진 찾기**(N-26, 라이트룸의 Find Duplicates보다 넓게: 바이트가 같은 것만이 아니라 크기를 줄이거나 다시 압축한 것까지): 고른 사진마다 작은 흑백 그림과 63비트의 지문을 한 번 읽고(파일 워커, 엔진의 `looks/same.ts`), 지문이 가까운 것끼리만 겹쳐 봅니다. 이어 찍은 사진은 어딘가 움직여 걸러지고, 찍은 때가 다르거나 RAW와 JPEG이거나 한 파일의 가상 사본이면 처음부터 짝이 아닙니다(`doc`의 `duplicates.ts`). 남길 것은 손댄 것, 표시한 것, 큰 것의 차례로 권하고 사람이 바꿉니다. 나머지는 제외로 표시하거나 최근에서 뺍니다. 에디터의 `findDuplicates`, 홈의 `duplicates-dialog.tsx`, MCP `cull`의 `copies`.
+- **이름 한 번에 바꾸기**(N-26): 내보내는 이름과 같은 규칙(`{name}`, `{n:3}`, `{taken}` …)으로, 바뀔 이름을 모두 미리 보여 줍니다(`doc`의 `renamedPhotos`, 에디터의 `renamePhotos`). 앱 안의 이름과 내보낸 파일의 이름이고 사람의 파일은 그대로입니다. MCP `rename_photos`.
 - **칠하기**(`model/painter.ts`, `lib/use-painting.ts`, ⌥⌘K): 키워드, 별, 깃발, 라벨, 모음 가운데 하나를 쥐고 누르거나 끌고 지나간 사진에 붙입니다. ⌥로 뗍니다. 한 번 긋는 것이 Undo 하나입니다. 손가락은 끌면 스크롤이라 누른 것에만 붙입니다.
 - **손에 둔 키워드**(`doc`의 `keyword-sets.ts`, 에디터의 `features/works/model/keyword-sets.ts`, 정보 칸의 `hand-words.tsx`): 아홉 개까지 ⌥1–⌥9. 이름을 붙여 둔 묶음이거나, 고르지 않으면 최근에 쓴 것입니다. 기기의 설정에 둡니다.
 - **키워드 파일**(`doc`의 `readKeywordFile`·`writeKeywordFile`): 라이트룸의 글 파일(탭으로 아래, `{비슷한 말}`, `[내보내지 않음]`). 이미 있는 키워드는 그 자리에 두고 비슷한 말만 더합니다. 우리 목록은 이름이 하나뿐이라 두 곳에 있는 이름은 처음 자리에만 두고 말합니다. MCP `keywords`의 `bring`·`file`, `collection`의 `put_in`·`order`.

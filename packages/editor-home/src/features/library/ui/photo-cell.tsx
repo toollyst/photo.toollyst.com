@@ -140,6 +140,7 @@ export const PhotoCell = memo(function PhotoCell({
   const isPicked = useLibrary((s) => s.picked.has(id));
   const picking = useLibrary((s) => s.picked.size > 0);
   const isAt = useLibrary((s) => (s.at ?? s.first) === id);
+  const byMap = useLibrary((s) => s.place.kind === 'map');
   const busy = useOpening((s) => s.id === id);
   const isPainted = usePainter((s) => s.stroke.has(id));
   const isRedrawn = useRedrawn((s) => s.ids.has(id));
@@ -190,7 +191,8 @@ export const PhotoCell = memo(function PhotoCell({
           if (useLibrary.getState().at !== id) useLibrary.setState({ at: id });
         }}
         {...handlers}
-        draggable
+        // By the map it is pulled onto it instead.
+        draggable={!byMap}
         onDragStart={(event) => startPhotoDrag(event, id)}
         className="absolute inset-0 rounded-[inherit] text-left outline-none [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
       >

@@ -71,6 +71,7 @@ import {
   recordCommands,
   removeFromLibrary,
   removeKeyword,
+  renamedPhotos,
   renameKeywordIn,
   type SharedItems,
   type SlideshowSettings,
@@ -514,6 +515,8 @@ export type MemoryWindow = DocumentDeps &
     faces_: Record<string, { box: FaceBox; vector: number[] }[]>;
     /** What culling reads in each work (set by a test); those without one can't be read. */
     culling_: Record<string, CullReading>;
+    /** The photos kept twice (set by a test). */
+    duplicates_: string[][];
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -691,6 +694,7 @@ export function createMemoryWindow(
     people_: NO_PEOPLE,
     faces_: {},
     culling_: {},
+    duplicates_: [],
     snapshots_: new Map(),
     autoSync_: null,
     shareLocation_: true,
@@ -1087,6 +1091,13 @@ export function createMemoryWindow(
       window.developPresets_ = left;
       return gone;
     },
+    async worksShowing(_context, words) {
+      // As near as a name can tell.
+      const ids = window.recent
+        .filter((each) => each.name.toLowerCase().includes(words.toLowerCase()))
+        .map((each) => each.id);
+      return { ids, unseen: 0 };
+    },
     async nudgeWorks(_context, workIds, by) {
       window.nudgedWorks.push({ workIds, by });
       const known = (id: string) =>
@@ -1216,6 +1227,23 @@ export function createMemoryWindow(
         else readings[id] = faces ? found : { ...found, faces: [] };
       }
       return { readings, failed };
+    },
+    async findDuplicates(_context, ids) {
+      const among = window.duplicates_.map((group) =>
+        group.filter((id) => !ids || ids.includes(id)),
+      );
+      return {
+        groups: among.filter((group) => group.length > 1),
+        read: ids?.length ?? window.duplicates_.flat().length,
+        failed: [],
+      };
+    },
+    async renamePhotos(_context, ids, rule) {
+      return renamedPhotos(
+        ids.map((id) => ({ id, name: `${id}.jpg`, width: 1, height: 1 })),
+        rule,
+        '2027-01-01',
+      );
     },
     snapshots: (_context, photoId) => window.snapshots_.get(photoId) ?? [],
     saveSnapshots(_context, photoId, snapshots) {

@@ -864,7 +864,8 @@ export function rewriteWork(
     if (last) written.set(id, { ...last, record });
     const gone = closed.get(id);
     if (gone) {
-      closed.set(id, { ...gone, photo: { ...gone.photo, info: record.info } });
+      const { info, name } = record;
+      closed.set(id, { ...gone, photo: { ...gone.photo, info, name } });
     }
     putWork(record);
     return true;

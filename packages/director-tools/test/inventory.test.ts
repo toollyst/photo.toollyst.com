@@ -892,6 +892,16 @@ const CAPABILITIES: {
     names: ['workIds', 'eyes', 'focus'],
   },
   {
+    what: 'photos kept twice, smaller or packed again too',
+    tool: 'cull',
+    names: ['copies'],
+  },
+  {
+    what: 'many photos named at once by a rule',
+    tool: 'rename_photos',
+    names: ['ids', 'template', 'start', '{n:3}'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [
@@ -1256,7 +1266,7 @@ const CAPABILITIES: {
   {
     what: 'find works by stars, flag, label, keywords, camera, days, a collection',
     tool: 'list_recent',
-    names: ['filter', 'collection', 'minRating', 'takenFrom'],
+    names: ['filter', 'collection', 'minRating', 'takenFrom', 'shows'],
   },
   {
     what: 'rate, flag, label, tag and title photos',

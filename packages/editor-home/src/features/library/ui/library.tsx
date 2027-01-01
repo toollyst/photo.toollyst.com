@@ -45,10 +45,12 @@ import {
   useLibrary,
 } from '../model/library';
 import { type ShownPhoto, useShownPhotos } from '../model/shown';
+import { useVisualSearch } from '../model/visual-search';
 import { LibraryBar, usePlaceName } from './library-bar';
 import { PhotoCell } from './photo-cell';
 import { PhotoMenuItems } from './photo-menu';
 import { LibrarySides } from './sides';
+import { VisualSearch } from './visual-search';
 
 /** How high a row is until the person says otherwise. */
 const HEIGHT = 208;
@@ -111,6 +113,7 @@ export function Library({
   const { works, told, here, shown, all, found, facets, space } =
     useShownPhotos();
   const place = useLibrary((s) => s.place);
+  const isAsking = useVisualSearch((s) => s.asking);
   const name = usePlaceName();
   const own = useLibrary((s) => s.height);
   const at = useLibrary((s) => s.at);
@@ -242,6 +245,7 @@ export function Library({
         </div>
       </div>
       <LibrarySides works={told} info={info}>
+        <VisualSearch />
         {!works ? null : place.kind === 'faces' ? (
           faces
         ) : isMap ? (
@@ -279,7 +283,9 @@ export function Library({
         ) : !shown.length ? (
           <Empty className="border border-dashed border-border">
             <EmptyHeader>
-              <EmptyTitle>{t('No photo is like that')}</EmptyTitle>
+              <EmptyTitle role="status">
+                {isAsking ? t('Looking…') : t('No photo is like that')}
+              </EmptyTitle>
               <EmptyDescription>
                 {t('Take a filter off, or look at them all.')}
               </EmptyDescription>

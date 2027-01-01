@@ -38,6 +38,7 @@ import type {
   PhotoPorts,
   PhotoStack,
   Played,
+  RenamedPhoto,
   SharedItems,
   SkippedCommand,
   Snapshot,
@@ -283,6 +284,15 @@ export type RecentWork = {
 
 /** The works the person edited before, to find one and open it again. */
 export type RecentWorks = {
+  /**
+   * The works whose picture shows what the words say, the closest first, and
+   * how many aren't looked at yet. Throws, saying which, when the device
+   * hasn't its model.
+   */
+  worksShowing(
+    context: ToolContext,
+    words: string,
+  ): Promise<{ ids: string[]; unseen: number }>;
   /** Every kept work, newest first. */
   recentWorks(context: ToolContext): Promise<RecentWork[]>;
   /**
@@ -421,6 +431,21 @@ export type Library = {
     ids: string[] | null,
     faces: boolean,
   ): Promise<{ readings: Record<string, CullReading>; failed: string[] }>;
+  /**
+   * Photos kept twice or more among these (all with null), found by their
+   * pictures: the groups, each the one worth keeping first, how many were
+   * read, and those that couldn't be.
+   */
+  findDuplicates(
+    context: ToolContext,
+    ids: string[] | null,
+  ): Promise<{ groups: string[][]; read: number; failed: string[] }>;
+  /** Names photos (open or kept) by a rule, in their order; what each is called now. */
+  renamePhotos(
+    context: ToolContext,
+    ids: string[],
+    rule: { template: string; start: number },
+  ): Promise<RenamedPhoto[]>;
   /** The metadata presets kept on the device; none when it keeps nothing. */
   metadataPresets(context: ToolContext): MetadataPreset[];
   /** Keeps them as given; false when the device keeps nothing. */

@@ -48,6 +48,11 @@ export type ModelFile = {
    * that holds them, and the name the graph gives that file.
    */
   externalData?: { file: number; path: string };
+  /**
+   * The graph's steps that stay on the CPU when the rest runs on WebGPU, by
+   * name: they read a table that is more than a GPU buffer may hold.
+   */
+  cpuNodes?: readonly string[];
 };
 
 export type ModelEntry = {
@@ -488,6 +493,52 @@ export const OWLV2_WORDS: ModelEntry = {
   ],
 };
 
+/** SigLIP 2 base in squares of 32, pinned. */
+const SIGLIP2 =
+  'https://huggingface.co/onnx-community/siglip2-base-patch32-256-ONNX/resolve/7efccb86b5b6601bfe9e14326e1c11b40b68d44c';
+
+/**
+ * SigLIP 2 base (Google, Apache-2.0): what a picture shows and what words
+ * say as 768 numbers each, the closer the better they fit, in some hundred
+ * languages. One graph looks at pictures, in half floats; the other reads
+ * words. Not the files in 8 bits: of a thousand photos they find the right
+ * one in the first row for a Korean sentence half the time, these seven
+ * times in eight (docs/build/items/N-26.md).
+ */
+export const SIGLIP2_LOOKS: ModelEntry = {
+  id: 'siglip2-base-p32-256-f16-1',
+  item: 'looks',
+  model: 'SigLIP 2 base',
+  license: 'Apache-2.0',
+  licenseUrl: 'https://huggingface.co/google/siglip2-base-patch32-256',
+  runner: 'onnx',
+  faster: ['webgpu', 'f16'],
+  files: [
+    {
+      name: 'look.onnx',
+      url: `${SIGLIP2}/onnx/vision_model_fp16.onnx`,
+      sha256:
+        '44fcd984cf4ac4baba5b4776192c0b141a120c6981df49732c681d4fe8ddc718',
+      bytes: 189_374_263,
+    },
+    {
+      name: 'words.onnx',
+      url: `${SIGLIP2}/onnx/text_model_q4f16.onnx`,
+      sha256:
+        'e18f7ad811ff36a73dd349d3e5f8a820852256df40a895fa165ec45b664fadad',
+      bytes: 442_779_433,
+      cpuNodes: ['/text_model/embeddings/token_embedding/Gather'],
+    },
+    {
+      name: 'tokenizer.model',
+      url: `${SIGLIP2}/tokenizer.model`,
+      sha256:
+        '61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2',
+      bytes: 4_241_003,
+    },
+  ],
+};
+
 /**
  * ViTMatte small (hustvl, Apache-2.0), trained on Distinctions-646: how much
  * of each pixel is in, where a trimap says it is asked. In 32-bit floats:
@@ -662,6 +713,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     models: [SFACE],
   },
   {
+    id: 'looks',
+    name: 'What photos show',
+    does: 'Find photos by saying what is in them',
+    features: ['Visual Search'],
+    models: [SIGLIP2_LOOKS],
+  },
+  {
     id: 'depth',
     name: 'Depth',
     does: 'Select what is near or far',
@@ -695,7 +753,9 @@ export const canRun = (model: ModelEntry, can: ModelAbilities = {}) =>
 /** True when the model runs on WebGPU on a device with these abilities. */
 export const onWebgpu = (model: ModelEntry, can: ModelAbilities = {}) =>
   Boolean(model.needs?.includes('webgpu')) ||
-  Boolean(can.webgpu && model.faster?.includes('webgpu'));
+  Boolean(
+    model.faster?.includes('webgpu') && model.faster.every((each) => can[each]),
+  );
 
 /** The model an item uses now on a device with these abilities: the first it can run. */
 export const currentModel = (item: ModelItem, can: ModelAbilities = {}) =>

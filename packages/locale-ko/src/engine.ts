@@ -3293,4 +3293,6 @@ export const engine: Messages = {
   'Even to the eye': '눈에 고르게',
   'Plain mix': '그대로',
   'Drawn in': '그리는 색',
+  'What photos show': '사진에 담긴 것',
+  'Find photos by saying what is in them': '사진에 담긴 것을 말해서 찾기',
 };
