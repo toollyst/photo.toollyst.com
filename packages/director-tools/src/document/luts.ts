@@ -69,17 +69,22 @@ export function lutTools(deps: Editing & WindowPorts & KeptLuts): Tool[] {
       name: 'luts',
       title: 'LUTs',
       description:
-        'The LUTs (.cube) the person keeps on this device. "list" gives their names by folder (“V-Log / Film”; "" for those added one by one), those with every word of `find` in the name, title or folder. "use" puts the one of `name` (and `folder`, when two have it) on the photo as a press on it does: its own LUT (layer:lut), the next one in its place at the same strength (its opacity), or on top of all on an empty canvas. An edit; returns its stepId.',
+        'The LUTs (.cube) the person keeps on this device. "list" gives their names by folder (“V-Log / Film”; "" for those added one by one), those with every word of `find` in the name, title or folder. "use" puts the one of `name` (and `folder`, when two have it) on the photo as a press on it does: its own LUT (layer:lut), the next one in its place at the same strength (its opacity), or on top of all on an empty canvas. An edit; returns its stepId. "from_photo" makes the photo’s color corrections a LUT of `name`, `points` a side (33 or 64), kept with them or, with `file`, saved for the person as a .cube; `left` names those that can’t be in one: what goes by where a pixel is or by all of the photo (a mask, grain, clarity, automatic levels, a RAW’s development).',
       scope: 'read',
       readOnly: false,
       input: z.object({
         photoId: PhotoId,
-        action: z.enum(['list', 'use']),
+        action: z.enum(['list', 'use', 'from_photo']),
         find: z.string().nullable(),
         name: z.string().nullable(),
         folder: z.string().nullable(),
+        points: z.union([z.literal(33), z.literal(64)]).default(33),
+        file: z.boolean().default(false),
       }),
-      run: async ({ photoId, action, find, name, folder }, context) => {
+      run: async (
+        { photoId, action, find, name, folder, points, file },
+        context,
+      ) => {
         const luts = await deps.keptLuts();
         if (action === 'list') {
           const words = find?.trim();
@@ -89,11 +94,25 @@ export function lutTools(deps: Editing & WindowPorts & KeptLuts): Tool[] {
         }
         if (!context.caller.scopes.includes('propose')) {
           throw new Error(
-            'Not allowed: use needs permission to propose changes (Propose or Auto), which this connection does not have.',
+            'Not allowed: this needs permission to propose changes (Propose or Auto), which this connection does not have.',
           );
         }
-        const lut = lutNamed(luts, name, folder);
         const { photo } = photoOf(deps, context, photoId);
+        if (action === 'from_photo') {
+          if (!name) throw new Error('from_photo takes the `name` it gets.');
+          const left = await deps.lutFromPhoto(photo.id, {
+            name,
+            points,
+            to: file ? 'file' : 'luts',
+          });
+          if (!left) {
+            throw new Error(
+              'The photo has no color correction a LUT can hold.',
+            );
+          }
+          return jsonResult({ made: name, ...(left.length ? { left } : {}) });
+        }
+        const lut = lutNamed(luts, name, folder);
         const opened = await deps.openKeptLut(context, lut.id);
         if (!opened) {
           throw new Error(

@@ -578,6 +578,11 @@ export type KeptLuts = {
     context: ToolContext,
     id: string,
   ): Promise<{ lut: Lut; assets: Record<string, Blob> } | null>;
+  /** The photo's color corrections as a LUT kept among them, or a .cube file saved for the person; what can't be in one, null when nothing can. */
+  lutFromPhoto(
+    photoId: string,
+    made: { name: string; points: 33 | 64; to: 'luts' | 'file' },
+  ): Promise<string[] | null>;
   /** One was put on: it is among those used last. */
   lutUsed(id: string): void;
 };

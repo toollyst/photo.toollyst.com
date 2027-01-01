@@ -1396,6 +1396,7 @@ export {
   orderBodies,
   reshapeBody,
 } from './photo/body';
+export { type ColorTablePlan, colorTablePlan } from './photo/color-table';
 export {
   BLUR_TOOL,
   byDepth,

@@ -2788,4 +2788,20 @@ export const editorBeginner: Messages = {
     '모든 레이어 효과 병합, 레이어 스타일 래스터화',
   'flatten all masks, apply layer mask': '모든 마스크 병합, 레이어 마스크 적용',
   'create layers from layer style': '레이어 스타일에서 레이어 만들기',
+  'This photo’s color corrections as one .cube file, for other photos and other apps.':
+    '이 사진의 색 보정을 .cube 파일 하나로 만들어 다른 사진과 다른 앱에서 씁니다.',
+  'This photo has no color correction a LUT can hold.':
+    '이 사진에는 LUT에 담을 수 있는 색 보정이 없습니다.',
+  'Points a side': '한 변의 점',
+  'Not in it, as they go by more than a color: where it is, or what the whole photo is.':
+    '담기지 않는 것: 색만이 아니라 자리나 사진 전체를 따라 달라집니다.',
+  '{name} (its mask)': '{name} (마스크)',
+  'Save a .cube file': '.cube 파일로 저장',
+  'Keep in my LUTs': '내 LUT에 두기',
+  'This photo’s colors as a LUT': '이 사진의 색을 LUT로',
+  'From this photo': '이 사진에서',
+  'The LUT could not be made': 'LUT를 만들지 못했습니다',
+  'export color lookup tables, cube, 3D LUT':
+    '색상 검색 표 내보내기, cube, 3D LUT',
+  'Colors as a LUT': '색을 LUT로',
 };

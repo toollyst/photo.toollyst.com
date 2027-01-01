@@ -1,4 +1,4 @@
-import { addLayer, call, newCanvas, start } from '../engine/agent';
+import { addLayer, call, newCanvas, setValues, start } from '../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -34,6 +34,11 @@ export function copyByFinger({ widths }: { widths: number[] }) {
         await start(page, path);
         await newCanvas(page, 600, 400, '#ffffff', 'First');
         const star = await addLayer(page, 'layer:shape', { shape: 'star' });
+        // Its effects and mask have their own lines in the menu.
+        await setValues(page, star.layerId as string, {
+          styleShadow: true,
+          mask: 'linear',
+        });
         await call(page, 'select', {
           photoId: null,
           id: star.stepId,

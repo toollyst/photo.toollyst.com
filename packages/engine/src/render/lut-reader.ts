@@ -1,4 +1,6 @@
 import type {
+  ColorsToFit,
+  LutAsk,
   LutWorkerMessage,
   LutWorkerRequest,
   ReadLut,
@@ -39,10 +41,9 @@ export type ReadLutOptions = {
 };
 
 type Asked = {
-  file: Blob;
-  whole: boolean;
+  ask: LutAsk;
   first: boolean;
-  resolve: (read: ReadLut) => void;
+  resolve: (made: ReadLut | Blob) => void;
   reject: (error: Error) => void;
 };
 
@@ -77,16 +78,28 @@ export class LutReader {
     file: Blob,
     { whole = false, first = false, signal }: ReadLutOptions = {},
   ): Promise<ReadLut> {
+    return this.turn({ type: 'read', file, whole }, first, signal);
+  }
+
+  /** The `.cube` file of a table that does to colors what was done to these; the person waits for it. */
+  fit(colors: ColorsToFit): Promise<Blob> {
+    return this.turn({ type: 'fit', ...colors }, true);
+  }
+
+  private turn<Made extends ReadLut | Blob>(
+    ask: LutAsk,
+    first: boolean,
+    signal?: StopSignal,
+  ): Promise<Made> {
     if (signal?.aborted) return Promise.reject(new LutStoppedError());
-    return new Promise<ReadLut>((resolve, reject) => {
+    return new Promise<Made>((resolve, reject) => {
       const over = () => signal?.removeEventListener('abort', stop);
       const asked: Asked = {
-        file,
-        whole,
+        ask,
         first,
-        resolve: (read) => {
+        resolve: (made) => {
           over();
-          resolve(read);
+          resolve(made as Made);
         },
         reject: (error) => {
           over();
@@ -128,10 +141,8 @@ export class LutReader {
     this.reading = { ...asked, id };
     try {
       this.pool.start()[0].postMessage({
-        type: 'read',
         id,
-        file: asked.file,
-        whole: asked.whole,
+        ...asked.ask,
       } satisfies LutWorkerRequest);
     } catch (error) {
       this.reading = null;

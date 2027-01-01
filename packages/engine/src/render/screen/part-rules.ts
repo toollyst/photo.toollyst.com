@@ -44,8 +44,8 @@ const none: Reach = () => 0;
 const within = (reach: number, prop: string) =>
   reach > FURTHEST ? { prop } : Math.ceil(reach);
 
-const RULES: Partial<Record<LayerKind, Reach>> = {
-  // Each pixel from its own color alone.
+/** Each pixel from its own color alone. */
+const BY_COLOR: Partial<Record<LayerKind, Reach>> = {
   adjust: none,
   curve: none,
   lut: none,
@@ -65,6 +65,10 @@ const RULES: Partial<Record<LayerKind, Reach>> = {
   posterize: none,
   threshold: none,
   levels: (props) => (props.auto ? { prop: 'auto' } : 0),
+};
+
+const RULES: Partial<Record<LayerKind, Reach>> = {
+  ...BY_COLOR,
   // What the model drew of the whole picture, cut out: where it is the
   // first drawn on the part, so that picture is there.
   denoise: none,
@@ -127,6 +131,20 @@ function reachOf(
  */
 export const readsNear = (layer: LayerData, whole: Size): boolean =>
   typeof reachOf(layer, whole) === 'number';
+
+/**
+ * Whether what a layer makes of a pixel is told by its color alone, wherever
+ * it is and whatever is round it: then a color table can say it. What keeps
+ * it from that otherwise: where it is masked, or what it is.
+ */
+export function byColor({ kind, props }: LayerData): true | 'mask' | 'kind' {
+  const spec = getLayerSpec(kind);
+  const rule = BY_COLOR[kind as LayerKind];
+  if (!spec || !rule) return 'kind';
+  const values = normalizeProps(layerSchema(spec), props) as Props;
+  if (rule(values, { width: 1, height: 1 }) !== 0) return 'kind';
+  return (values.mask ?? 'none') === 'none' ? true : 'mask';
+}
 
 /** One of the photo's jobs on a part of it. */
 export type PartStep = {

@@ -13,6 +13,7 @@ export {
   type BakeOutcome,
   bakePhoto,
 } from './lib/bake';
+export { recolored } from './lib/color-table';
 export { colorView, pressHere } from './lib/color-view';
 export {
   type CreatePhotoOptions,

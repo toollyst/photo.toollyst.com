@@ -941,6 +941,12 @@ export function createMemoryWindow(
         assets: { [asset]: new Blob([id]) },
       };
     },
+    async lutFromPhoto(photoId, { name, to }) {
+      if (to === 'luts') {
+        window.luts.push({ id: `made-${photoId}`, name, folder: '' });
+      }
+      return ['Grain'];
+    },
     lutUsed: (id) => void window.lutsUsed.push(id),
     sharedLibrary: async () => libraryEntries(window.library),
     async sharedLibraryItems(ids) {

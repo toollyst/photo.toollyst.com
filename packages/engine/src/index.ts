@@ -263,6 +263,7 @@ export {
   parseCube,
   readLutFile,
 } from './core/color/lut';
+export { colorPicture } from './core/color/lut-fit';
 export {
   readSmallLut,
   type SmallLut,
@@ -1164,7 +1165,7 @@ export {
 } from './render/scene';
 export { fitSide, previewScaleOf } from './render/screen/copy-sizes';
 export type { DrawnOn } from './render/screen/drawn';
-export { partReaches } from './render/screen/part-rules';
+export { byColor, partReaches } from './render/screen/part-rules';
 export { soFarName } from './render/screen/so-far';
 export { readTipFile, tipAssets, tipFile } from './render/strokes/brush-tips';
 export type { PaintedStroke } from './render/strokes/live-brush';

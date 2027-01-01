@@ -18,16 +18,24 @@ export type ReadLut = {
   table?: Blob;
 };
 
-/** The window asks the LUT worker. */
-export type LutWorkerRequest = {
-  type: 'read';
-  id: number;
-  file: Blob;
-  /** The whole table too, to put on a photo or to keep. */
-  whole: boolean;
+/** Colors to make a `.cube` file of: what `colorPicture` became (`core/color/lut-fit.ts`). */
+export type ColorsToFit = {
+  pixels: Uint8ClampedArray<ArrayBuffer>;
+  /** Points a side of the table. */
+  size: number;
+  title: string;
 };
+
+/** What the window asks of the LUT worker. */
+export type LutAsk =
+  /** `whole`: the whole table too, to put on a photo or to keep. */
+  | { type: 'read'; file: Blob; whole: boolean }
+  | ({ type: 'fit' } & ColorsToFit);
+
+/** The window asks the LUT worker. */
+export type LutWorkerRequest = LutAsk & { id: number };
 
 /** The LUT worker answers; `error` is a message people can read. */
 export type LutWorkerMessage =
-  | { id: number; value: ReadLut }
+  | { id: number; value: ReadLut | Blob }
   | { id: number; error: string };

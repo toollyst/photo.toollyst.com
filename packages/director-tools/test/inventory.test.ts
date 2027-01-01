@@ -854,7 +854,7 @@ const CAPABILITIES: {
   {
     what: 'the LUTs kept on the device, found and put on by name',
     tool: 'luts',
-    names: ['"list"', '"use"', 'find', 'folder'],
+    names: ['"list"', '"use"', '"from_photo"', 'find', 'folder', 'points'],
   },
   {
     what: 'a lens’s measured profile: distortion, fringes and vignetting undone',

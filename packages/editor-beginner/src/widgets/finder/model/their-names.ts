@@ -105,6 +105,7 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   'tidy:masks': msg('flatten all masks, apply layer mask'),
   'layer:effects-to-layers': msg('create layers from layer style'),
   'edits.layers': msg('load files into stack, open as layers, image stack'),
+  'app:lut': msg('export color lookup tables, cube, 3D LUT'),
   'app:layer-files': msg('export layers to files, layers to files'),
   'edits.merge': msg('HDR, panorama, photomerge, focus stack, image stack'),
   'view.beside': msg('before/after, quick compare'),

@@ -80,11 +80,11 @@ import {
   ScissorsIcon,
   SliceIcon,
   SlidersHorizontalIcon,
+  SwatchBookIcon,
   Trash2Icon,
   WandSparklesIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-
 import {
   ADD_ITEMS,
   type AddItem,
@@ -96,6 +96,7 @@ import { BESIDE_KEY } from '../../../features/beside';
 import { COMBINE_WAYS } from '../../../features/combine-part';
 import { photoValues } from '../../../features/develop';
 import { LOOK_KEYS } from '../../../features/look-part';
+import { makeLut } from '../../../features/lut-browser';
 import { lineUp, PLACE_KEY, SIDES, SPACES } from '../../../features/place-part';
 import { SCREEN_KEYS } from '../../../features/screens';
 import {
@@ -848,6 +849,9 @@ const appCommands = (photoId: string): Command[] => [
     msg('Every layer to a file of its own'),
     SliceIcon,
     () => everyLayerAlone(photoId),
+  ),
+  app('app:lut', msg('This photo’s colors as a LUT'), SwatchBookIcon, () =>
+    makeLut(photoId),
   ),
   app('app:duplicate', msg('Duplicate the photo'), CopyPlusIcon, () =>
     duplicatePhoto(photoId),

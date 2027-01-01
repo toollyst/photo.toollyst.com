@@ -37,6 +37,7 @@ import {
 } from '../../../features/graph-part';
 import { ImageSizeDialog } from '../../../features/image-size';
 import { LibraryNews } from '../../../features/library-news';
+import { LutFromPhotoDialog } from '../../../features/lut-browser';
 import {
   MotionButton,
   MotionPanel,
@@ -465,6 +466,7 @@ export function BeginnerEditor({
           <SheetDialog photoId={photoId} />
           <LightsOut />
           <PrintSizeDialog photo={photo} />
+          <LutFromPhotoDialog photoId={photoId} />
           <SecondScreen photo={photo} />
           <AreaWorkSaid />
         </div>

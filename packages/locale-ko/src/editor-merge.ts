@@ -73,4 +73,5 @@ export const editorMerge: Record<string, string> = {
   '{done} of {total}': '{done}/{total}',
   'Couldn’t put the photos on layers': '사진을 레이어로 모으지 못했습니다',
   'None of the photos can be read.': '읽을 수 있는 사진이 없습니다.',
+  'My LUT': '내 LUT',
 };

@@ -708,6 +708,7 @@ export {
   formatBytes,
   formatDimensions,
   shortenMiddle,
+  stripExtension,
 } from './shared/lib/format';
 export { fromZero } from './shared/lib/from-zero';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
@@ -881,8 +882,12 @@ export {
   addLutFolder,
   findLutFile,
   LUT_BROWSER,
+  LUT_POINTS,
   type LutPlaceOf,
+  type LutPoints,
+  leftName,
   loadLutLibrary,
+  lutFromPhoto,
   noteLutUsed,
   openLut,
   putLutOn,

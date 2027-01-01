@@ -192,6 +192,23 @@ export function parseCube(file: string | Uint8Array): ParsedLut {
   };
 }
 
+/** A 3D table as a `.cube` file's text, as Photoshop and Resolve read it. */
+export function cubeText(table: LutTable, title: string): string {
+  const number = (v: number) => (Object.is(v, -0) ? 0 : v).toFixed(6);
+  const lines = [
+    `TITLE "${title.replace(/["\r\n]/g, ' ').trim()}"`,
+    `LUT_3D_SIZE ${table.size}`,
+    `DOMAIN_MIN ${table.min.map(number).join(' ')}`,
+    `DOMAIN_MAX ${table.max.map(number).join(' ')}`,
+  ];
+  for (let i = 0; i < table.data.length; i += 3) {
+    lines.push(
+      `${number(table.data[i])} ${number(table.data[i + 1])} ${number(table.data[i + 2])}`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /** Where `v` falls on a table's axis: the point below and how far past it. */
 function along(v: number, low: number, high: number, last: number) {
   const x = Math.min(Math.max((v - low) / (high - low), 0), 1) * last;

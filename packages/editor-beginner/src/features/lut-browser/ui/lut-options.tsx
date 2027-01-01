@@ -41,6 +41,7 @@ import {
   FolderXIcon,
   SearchIcon,
   StarIcon,
+  SwatchBookIcon,
 } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useState } from 'react';
 
@@ -69,6 +70,7 @@ import { LayerRow } from '../../../shared/ui/layer-row';
 import { PressedAlone } from '../../../shared/ui/pressed-alone';
 import { Stuck } from '../../../shared/ui/stuck';
 import { MOST_RATIO } from '../../../shared/ui/tile-picture';
+import { makeLut } from '../model/from-photo';
 
 /** What the folds of the LUTs' groups are kept under on this device. */
 const FOLDS = 'luts';
@@ -371,6 +373,15 @@ export function LutOptions({ photoId }: { photoId: string }) {
         >
           <FolderPlusIcon />
           {t('Add folder')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => makeLut(photoId)}
+          className="col-span-full pointer-coarse:h-11"
+        >
+          <SwatchBookIcon />
+          {t('From this photo')}
         </Button>
       </div>
       {refused ? (

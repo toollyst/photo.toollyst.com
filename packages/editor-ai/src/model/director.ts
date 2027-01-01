@@ -75,6 +75,7 @@ import {
   libraryNews,
   loadLutLibrary,
   loadWorks,
+  lutFromPhoto,
   measureSelected,
   measureSelection,
   metadataPresets,
@@ -494,6 +495,7 @@ const documentDeps: DocumentDeps = {
       context.signal.removeEventListener('abort', canceled),
     );
   },
+  lutFromPhoto,
   lutUsed: noteLutUsed,
   installedFonts,
   fontAxes: variableFontAxes,

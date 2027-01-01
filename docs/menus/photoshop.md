@@ -20,7 +20,7 @@
 | Export › Artboards to Files, Artboards to PDF | 있음 | 아트보드마다 파일 또는 한 PDF |
 | Export › Layer Comps to Files | 있음 | 레이어 구성의 내보내기 |
 | Export › Layers to Files | 있음 | 찾기 › 레이어마다 파일로(에셋으로 만들어 크기와 형식마다 저장) |
-| Export › Color Lookup Tables | N-23 | 지금의 보정을 .cube로 |
+| Export › Color Lookup Tables | 있음 | 찾기와 LUT 칸의 "이 사진의 색을 LUT로": 33점이나 64점, 담기지 않는 것을 먼저 말함. 내 LUT에 두거나 .cube로 저장 |
 | Export › Data Sets As Files | 있음 | 표로 여러 장 |
 | Export › Paths to Illustrator | 있음 | SVG로 내보내기 |
 | Export › Render Video | 있음 | 타임라인을 MP4로 |

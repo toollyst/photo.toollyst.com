@@ -361,7 +361,9 @@ test('Match exposure changes the other photos and no more', async ({
   await feature(page, 'match-exposure').click();
   // Said how many, and taken back from where it is said: this photo's own
   // undo knows nothing of it.
-  await expect(toasts(page)).toContainText('Matched the exposure of 1 photo');
+  await expect(
+    toasts(page).filter({ hasText: 'Matched the exposure of 1 photo' }),
+  ).toBeVisible();
   const other = ids[0];
   const layersOf = async (photoId: string) => {
     const { data: read } = await callTool(

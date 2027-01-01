@@ -16,7 +16,7 @@ import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
 import type { LivePaintDrawing } from '../layers/live-paint/graph';
 import { readLocalFontsWith } from '../layers/text/fonts';
-import type { ReadLut } from '../lut-worker/protocol';
+import type { ColorsToFit, ReadLut } from '../lut-worker/protocol';
 import type {
   FaceRuntime,
   FoundFace,
@@ -907,6 +907,9 @@ export const renderEngine = {
    */
   readLut: (file: Blob, options?: ReadLutOptions): Promise<ReadLut> =>
     luts.read(file, options),
+
+  /** What was done to `colorPicture`'s colors as a `.cube` file, worked out in the LUT worker. */
+  fitLut: (colors: ColorsToFit): Promise<Blob> => luts.fit(colors),
 
   /** Words looked up in a language's dictionary, and what a wrong one might be, in the spelling worker. */
   spelling: speller,
