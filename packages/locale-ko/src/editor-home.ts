@@ -505,4 +505,5 @@ export const editorHome: Messages = {
   'Latitude and longitude, or a link copied from a map.':
     '위도와 경도를 적거나 지도에서 복사한 링크를 붙여 넣으세요.',
   'Places kept': '저장한 장소',
+  'Open as layers of one': '한 사진의 레이어로 열기',
 };

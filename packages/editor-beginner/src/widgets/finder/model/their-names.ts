@@ -99,6 +99,8 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   'edits.export': msg('watermark, export presets, export with previous'),
   'edits.copy': msg('copy settings'),
   'edits.paste': msg('sync settings, paste settings, synchronize'),
+  'edits.layers': msg('load files into stack, open as layers, image stack'),
+  'app:layer-files': msg('export layers to files, layers to files'),
   'edits.merge': msg('HDR, panorama, photomerge, focus stack, image stack'),
   'view.beside': msg('before/after, quick compare'),
   'view.print': msg('soft proofing, proof colors, proof setup'),

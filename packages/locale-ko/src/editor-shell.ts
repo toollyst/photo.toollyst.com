@@ -468,4 +468,14 @@ export const editorShell: Messages = {
   'Nothing called that was found': '그런 이름의 것을 찾지 못했습니다',
   'Try another word for it, or press it with Object.':
     '다른 말로 찾거나, 물체 도구로 누르세요.',
+  'The layers show the file as it is now': '레이어가 지금의 파일을 보여 줍니다',
+  'The changed file couldn’t be read.': '바뀐 파일을 읽지 못했습니다.',
+  '{name} was changed in another app': '{name} 파일을 다른 앱에서 고쳤습니다',
+  '{count} files were changed in other apps':
+    '파일 {count}개를 다른 앱에서 고쳤습니다',
+  'Read it again to see it here: your layers stay on it.':
+    '다시 읽으면 여기에도 나타납니다. 레이어는 그대로입니다.',
+  'Read it again to see it here: its place and mask stay.':
+    '다시 읽으면 여기에도 나타납니다. 자리와 마스크는 그대로입니다.',
+  'Read again': '다시 읽기',
 };

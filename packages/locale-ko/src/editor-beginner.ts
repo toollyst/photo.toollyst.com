@@ -2763,4 +2763,11 @@ export const editorBeginner: Messages = {
   'Rulers show once the view is upright':
     '눈금자는 화면을 바로 세우면 보입니다',
   'Rulers are hidden': '눈금자를 숨겼습니다',
+  'The open photos as layers of one': '열린 사진을 한 사진의 레이어로',
+  'Every layer to a file of its own': '레이어마다 파일로',
+  'No layer that shows has anything of its own.':
+    '보이는 레이어 가운데 파일로 만들 것이 없습니다.',
+  'load files into stack, open as layers, image stack':
+    '파일을 스택으로 불러오기, 레이어로 열기, 이미지 스택',
+  'export layers to files, layers to files': '레이어를 파일로 내보내기',
 };

@@ -73,7 +73,8 @@ const PICTURE_SHARE = 0.6;
 /**
  * A picture (an asset, e.g. a file the person picked or pasted) put on the
  * photo on a layer of its own, as Pixels: in the middle, with its own shape,
- * at its own size or smaller, never more than 60% of the frame on a side.
+ * at its own size or smaller, never more than 60% of the frame on a side
+ * (`whole`: pixel for pixel, whatever it covers).
  * The result is the Pixels step's id.
  */
 export function placePicture(
@@ -83,17 +84,26 @@ export function placePicture(
     picture,
     frame,
     name,
-  }: { assetId: string; picture: Size; frame: Size; name: string },
+    whole = false,
+  }: {
+    assetId: string;
+    picture: Size;
+    frame: Size;
+    name: string;
+    whole?: boolean;
+  },
   others: string[],
 ): Edit<string> | null {
   if (!picture.width || !picture.height || !frame.width || !frame.height) {
     return null;
   }
-  const scale = Math.min(
-    1,
-    (PICTURE_SHARE * frame.width) / picture.width,
-    (PICTURE_SHARE * frame.height) / picture.height,
-  );
+  const scale = whole
+    ? 1
+    : Math.min(
+        1,
+        (PICTURE_SHARE * frame.width) / picture.width,
+        (PICTURE_SHARE * frame.height) / picture.height,
+      );
   const width = (picture.width * scale) / frame.width;
   const height = (picture.height * scale) / frame.height;
   return addBoard(photo, {

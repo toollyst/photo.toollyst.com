@@ -1,6 +1,14 @@
-import { addAssets, slicesOf } from '@photo/doc';
-import { type Photo, takeTool, usePhotoStore } from '@photo/editor';
+import { addAssets, isThingStep, slicesOf } from '@photo/doc';
+import {
+  layerTreeOf,
+  msg,
+  type Photo,
+  takeTool,
+  usePhotoStore,
+} from '@photo/editor';
 import { create } from 'zustand';
+
+import { say } from '../../lib/say';
 
 /** The tool slices are drawn and saved by. */
 export const SLICE_TOOL = 'slice';
@@ -24,6 +32,24 @@ export function usePickedSlices(photo: Photo): readonly string[] {
 }
 
 /** Layers made files of their own, or those they are already, in hand with the tool that saves them. */
+/** Every layer that shows a file of its own (Photoshop's Layers to Files), ready to be exported. */
+export function everyLayerAlone(photoId: string) {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const layers = photo
+    ? layerTreeOf(photo).flatMap(({ id, step, group }) =>
+        // What corrects the photo draws nothing of its own.
+        (group ?? step)?.enabled &&
+        (group ? group.board && !group.adjusts : step && isThingStep(step))
+          ? [id]
+          : [],
+      )
+    : [];
+  if (!layers.length) {
+    return say(msg('No layer that shows has anything of its own.'));
+  }
+  makeAssets(photoId, layers);
+}
+
 export function makeAssets(photoId: string, layers: readonly string[]) {
   const { photos, edit } = usePhotoStore.getState();
   let made: readonly string[] = slicesOf(photos[photoId])

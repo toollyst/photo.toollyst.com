@@ -6,6 +6,7 @@ import {
   copyEdits,
   copyShown,
   msg,
+  openAsLayers,
   pressFeature,
   RESELECT_KEY,
   reselect,
@@ -54,6 +55,10 @@ export const KEY_RUNS: Readonly<Record<string, (photoId: string) => unknown>> =
     [EDITS_KEYS.export.id]: (id) => askExport([id]),
     [EDITS_KEYS.pages.id]: (id) => askPages([id]),
     [EDITS_KEYS.merge.id]: () => askMerge(usePhotoStore.getState().tabs),
+    [EDITS_KEYS.layers.id]: () => {
+      const { tabs } = usePhotoStore.getState();
+      if (tabs.length > 1) void openAsLayers(tabs);
+    },
     [PASTE_KEYS.shown.id]: (id) => copyShown(id),
     [PASTE_KEYS.inside.id]: (id) => pasteKeyed(id, 'inside'),
     [PASTE_KEYS.outside.id]: (id) => pasteKeyed(id, 'outside'),

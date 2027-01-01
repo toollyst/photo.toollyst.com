@@ -25,6 +25,7 @@ import {
   handleSwatchFiles,
   openNewCanvas,
   openPhotoFiles,
+  startNoticingFiles,
   startOpeningUnseen,
   usePastePhotos,
 } from '../../../features/open-photo';
@@ -170,6 +171,8 @@ export function StudioShell({
   useEffect(() => startWorksOver(), []);
   useEffect(() => startWorksFollowing(), []);
   useEffect(() => startOpeningUnseen(), []);
+  // A picture changed in another app is said once the window is back.
+  useEffect(() => startNoticingFiles(), []);
 
   // Layers that waited on the network are drawn once it is back.
   useEffect(() => retryWhenOnline(), []);

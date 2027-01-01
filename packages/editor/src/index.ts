@@ -890,6 +890,8 @@ export {
   askMergeAgain,
   mergedOf,
   mergePhotos,
+  openAsLayers,
+  stackAsLayers,
 } from './widgets/merge-photos';
 export {
   type Look,

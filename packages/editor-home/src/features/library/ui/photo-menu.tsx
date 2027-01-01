@@ -11,6 +11,7 @@ import {
   cn,
   copyEdits,
   mergedOf,
+  openAsLayers,
   useCollectionsStore,
   useKeyLabels,
   useStacksStore,
@@ -138,6 +139,13 @@ export function PhotoMenuItems({
       {ids.length > 1 ? (
         <Item onClick={() => askMerge(ids)}>
           {line(t('Merge photos…'), LIBRARY_KEYS.merge.id)}
+        </Item>
+      ) : null}
+      {ids.length > 1 ? (
+        <Item onClick={() => void openAsLayers(ids)}>
+          <span className="whitespace-nowrap">
+            {t('Open as layers of one')}
+          </span>
         </Item>
       ) : null}
       {merged ? (

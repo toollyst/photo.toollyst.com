@@ -69,7 +69,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Add to Collection, Open in Loupe | 있음 | 모음에 넣기, 크게 보기 |
-| Edit In › Photoshop, Other Editor, Open as Layers | N-23 | 여러 장을 레이어로. 다른 앱으로 보내기는 PSD로 됨 |
+| Edit In › Photoshop, Other Editor, Open as Layers | 있음 | 여러 장은 한 사진의 레이어로 열기, 다른 앱으로 보내기는 PSD로 |
 | Photo Merge › HDR, Panorama | 있음 | 사진 합치기 |
 | Photo Merge › HDR Panorama | N-26 | 지금은 HDR로 합친 것들을 다시 파노라마로 |
 | Stacking › Group, Auto-Stack, Top, Up, Down | 있음 | 스택 |

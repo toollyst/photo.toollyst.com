@@ -48,6 +48,17 @@ export type MergeDeps = {
       leftOut: { photoId: string; name: string; why: string }[];
     }
   >;
+  /** Puts photos, open or in Recent, on the layers of a new one, the first on top. Throws, saying why, when none can be read. */
+  layerPhotos(
+    context: ToolContext,
+    photoIds: string[],
+  ): Promise<
+    MadePhotoView & {
+      /** The layers' steps, as the photos were given. */
+      stepIds: string[];
+      leftOut: { photoId: string; name: string; why: string }[];
+    }
+  >;
   /** Lays photos out in one new photo, or as many as the layout needs. */
   collagePhotos(
     context: ToolContext,
@@ -113,14 +124,14 @@ export const mergeTools = (deps: MergeDeps): Tool[] => [
     name: 'merge_photos',
     title: 'Merge photos',
     description:
-      'Merges photos of one scene into a NEW photo, lined up first: HDR from a bracket, a panorama from overlapping shots, a focus stack, or shots stacked. The originals stay as they are. Returns the new photo’s id and size, and the photos left out with why (e.g. no overlap): look at it with render_photo.',
+      'Merges photos of one scene into a NEW photo, lined up first: HDR from a bracket, a panorama from overlapping shots, a focus stack, or shots stacked; layers: nothing merged, each pixel for pixel on a layer of its own, the first on top (Load Files into Stack). The originals stay as they are. Returns the new photo’s id and size, and the photos left out with why (e.g. no overlap): look at it with render_photo.',
     scope: 'propose',
     readOnly: false,
     input: z
       .object({
         photoIds: PhotoIds,
         kind: z
-          .enum(MERGE_KINDS)
+          .enum([...MERGE_KINDS, 'layers'])
           .nullable()
           .describe('null: what they look to have been taken for.'),
         reference: z
@@ -134,11 +145,13 @@ export const mergeTools = (deps: MergeDeps): Tool[] => [
       .describe('Which photos, and how.'),
     run: async ({ photoIds, kind, reference, settings }, context) =>
       jsonResult(
-        await deps.mergePhotos(context, photoIds, {
-          kind,
-          reference,
-          settings: normalizeMerge(settings),
-        }),
+        kind === 'layers'
+          ? await deps.layerPhotos(context, photoIds)
+          : await deps.mergePhotos(context, photoIds, {
+              kind,
+              reference,
+              settings: normalizeMerge(settings),
+            }),
       ),
   }),
   tool({

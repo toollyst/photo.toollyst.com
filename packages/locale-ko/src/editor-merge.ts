@@ -68,4 +68,9 @@ export const editorMerge: Record<string, string> = {
   'Its shape, about': '전체 비율',
   'Like the first photo': '첫 사진처럼',
   'No photos to lay out.': '배치할 사진이 없습니다.',
+  '{name} in layers': '{name} 레이어',
+  'Putting the photos on layers…': '사진을 레이어로 모으는 중…',
+  '{done} of {total}': '{done}/{total}',
+  'Couldn’t put the photos on layers': '사진을 레이어로 모으지 못했습니다',
+  'None of the photos can be read.': '읽을 수 있는 사진이 없습니다.',
 };

@@ -134,7 +134,11 @@ import {
 
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
-import { collagePhotosForAgent, mergePhotosForAgent } from '../lib/merge';
+import {
+  collagePhotosForAgent,
+  layerPhotosForAgent,
+  mergePhotosForAgent,
+} from '../lib/merge';
 import {
   importedForAgent,
   importedSmallerWords,
@@ -417,6 +421,7 @@ const documentDeps: DocumentDeps = {
     return opened;
   },
   svgAssets: (_context, hrefs) => Promise.resolve(svgAssets(hrefs)),
+  layerPhotos: layerPhotosForAgent,
   mergePhotos: mergePhotosForAgent,
   collagePhotos: collagePhotosForAgent,
   async duplicatePhoto(context, photoId) {

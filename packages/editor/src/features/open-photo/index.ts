@@ -2,6 +2,13 @@ export { isDecodedHere } from './lib/decoded-file';
 export { usePastePhotos } from './lib/use-paste-photos';
 export { PhotoApart } from './model/apart';
 export { developRawPhoto } from './model/camera-raw';
+export {
+  type ChangedFile,
+  changedFiles,
+  readFilesAnew,
+  startNoticingFiles,
+} from './model/changed-files';
+export { openClearPhoto } from './model/clear-photo';
 export { finishedPhoto } from './model/finished-photo';
 export {
   CANVAS_PRESETS,

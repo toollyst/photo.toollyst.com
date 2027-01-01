@@ -19,7 +19,7 @@
 | Export › Save for Web | 있음 | 내보내기의 PNG-8, GIF, 용량 맞춤 |
 | Export › Artboards to Files, Artboards to PDF | 있음 | 아트보드마다 파일 또는 한 PDF |
 | Export › Layer Comps to Files | 있음 | 레이어 구성의 내보내기 |
-| Export › Layers to Files | N-23 | |
+| Export › Layers to Files | 있음 | 찾기 › 레이어마다 파일로(에셋으로 만들어 크기와 형식마다 저장) |
 | Export › Color Lookup Tables | N-23 | 지금의 보정을 .cube로 |
 | Export › Data Sets As Files | 있음 | 표로 여러 장 |
 | Export › Paths to Illustrator | 있음 | SVG로 내보내기 |
@@ -37,7 +37,7 @@
 | Automate › Lens Correction | 있음 | 렌즈 프로필을 여러 사진에 |
 | Scripts › Image Processor | 있음 | 여러 장 내보내기 |
 | Scripts › Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks | N-23 | |
-| Scripts › Load Files into Stack | N-23 | 여러 파일을 한 문서의 레이어로 |
+| Scripts › Load Files into Stack | 있음 | 홈에서 여럿 고르고 › 한 사진의 레이어로 열기 |
 | Scripts › Statistics | 있음 | 사진 합치기의 겹치기: 중간값, 평균, 밝은 쪽, 어두운 쪽 |
 | Scripts › Script Events Manager, Browse | 뺌 | 에이전트의 `run`이 스크립트를 대신함 |
 | Import › Variable Data Sets | 있음 | 표로 여러 장(CSV, 엑셀) |
@@ -138,7 +138,7 @@
 | Mask All Objects | 있음 | 사람과 물체를 골라 저마다 마스크로 |
 | Smart Objects › Convert, New via Copy, Edit Contents, Relink, Replace, Export Contents | 있음 | 판과 이어진 사본, 내용 바꾸기 |
 | Smart Objects › Embed, Convert to Linked | 있음 | 원본을 늘 참조. 사본은 프로젝트로 내보낼 때만 |
-| Smart Objects › Update Modified Content | N-23 | 다른 앱에서 고친 원본을 알리고 새로 읽기 |
+| Smart Objects › Update Modified Content | 있음 | 창에 돌아오면 바뀐 파일을 이름으로 알리고 다시 읽기 |
 | Smart Objects › Reset Transform, Convert to Layers, Rasterize | 있음 | 값을 처음으로, 판 풀기, 픽셀로 |
 | Smart Objects › Stack Mode | 있음 | 사진 합치기의 겹치기. 다시 열어 방법을 바꿈 |
 | Convert to Mockup | 있음 | 목업 |

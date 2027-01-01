@@ -70,6 +70,7 @@ import {
   PlusIcon,
   ScanSearchIcon,
   ScissorsIcon,
+  SliceIcon,
   SlidersHorizontalIcon,
   WandSparklesIcon,
 } from 'lucide-react';
@@ -123,6 +124,7 @@ import {
 import { lookAt } from '../../../shared/model/stage/looking';
 import { leaveViews, openForm } from '../../../shared/model/stage/opened-view';
 import { isOnArea } from '../../../shared/model/tools/area-work';
+import { everyLayerAlone } from '../../../shared/model/tools/slice-picks';
 import { controlEnding, type Find, reveal } from '../lib/reveal';
 import { THEIR_NAMES } from './their-names';
 import { LAYER_WHERE, TOOL_GROUPS, type Where, whereIs } from './where';
@@ -694,7 +696,9 @@ function whyKey(
     (id.startsWith('layer.') && id !== 'layer.find') ||
     id === SEEN_KEYS.only.id;
   if (layers && !layered) return FIRST.layer;
-  if (id === 'edits.merge' && photos < 2) return FIRST.photos;
+  if ((id === 'edits.merge' || id === 'edits.layers') && photos < 2) {
+    return FIRST.photos;
+  }
   const step = STEPS[id];
   if (step && !canStep(photo.id, step.way)) return step.why;
   if (id === SEEN_KEYS.inside.id && !insideOf(photo)) return NOT_CUT;
@@ -782,6 +786,12 @@ const app = (
 
 const appCommands = (photoId: string): Command[] => [
   app('app:export', msg('Export'), DownloadIcon, () => requestExport(photoId)),
+  app(
+    'app:layer-files',
+    msg('Every layer to a file of its own'),
+    SliceIcon,
+    () => everyLayerAlone(photoId),
+  ),
   app('app:duplicate', msg('Duplicate the photo'), CopyPlusIcon, () =>
     duplicatePhoto(photoId),
   ),

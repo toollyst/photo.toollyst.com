@@ -1395,6 +1395,18 @@ export function createMemoryWindow(
         leftOut: [],
       };
     },
+    async layerPhotos(_context, photoIds) {
+      open.push('layered');
+      committed.set('layered', EMPTY);
+      return {
+        photoId: 'layered',
+        name: `${photoIds[0]} in layers.png`,
+        width: 100,
+        height: 80,
+        stepIds: photoIds.map((_, at) => `layer-${at}`),
+        leftOut: [],
+      };
+    },
     async collagePhotos(_context, photoIds, settings) {
       window.collagesWith.push({ photoIds, settings });
       open.push('collage');

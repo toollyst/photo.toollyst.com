@@ -13,6 +13,7 @@ import {
   isRawPhoto,
   type KeyCommand,
   mergedOf,
+  openAsLayers,
   PhoneSheet,
   recordAction,
   useActionRecording,
@@ -39,6 +40,7 @@ import {
   CopyIcon,
   EllipsisIcon,
   ImagesIcon,
+  Layers2Icon,
   LayersPlusIcon,
   LayoutGridIcon,
   Link2Icon,
@@ -156,6 +158,11 @@ export function PhotoMore({ photoId }: { photoId: string }) {
             icon: LayersPlusIcon,
             command: EDITS_KEYS.merge,
             run: () => askMerge(tabs),
+          },
+          {
+            label: t('The open photos as layers of one'),
+            icon: Layers2Icon,
+            run: () => void openAsLayers(tabs),
           },
         ]
       : []),

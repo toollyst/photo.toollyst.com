@@ -1010,6 +1010,9 @@ export {
 export { onlyPicture } from './layers/only-picture';
 export { pasteElement, pasteInAreaFlow, pasteOnPages } from './layers/paste';
 export { placePath } from './layers/place';
+export {
+  readAnew,
+} from './layers/read-anew';
 export { replaceContents } from './layers/replace-contents';
 export { SAME_BY, type SameBy, sameAs } from './layers/same';
 export {
@@ -1025,6 +1028,7 @@ export {
   type SymbolismInput,
   sprayLayerSymbols,
 } from './layers/symbols';
+export { isThingStep } from './layers/thing-step';
 export { isTied, tiedWith, tieLayers, untieLayers } from './layers/ties';
 export {
   type GroupTransform,

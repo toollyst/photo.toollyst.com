@@ -428,3 +428,72 @@ test('a folder that moved: one photo picked again finds the others that went wit
   await openFromRecent(page, 'other.png');
   await expect(ask).toBeVisible();
 });
+
+test('a picture changed in another app is said once the window is back, and read again where it was', async ({
+  launch,
+}) => {
+  const { page } = await launch();
+  await openPhotos(page, [solidPhoto('calm.png', 200, 100, [240, 240, 240])]);
+  const [red] = onDisk(solidPhoto('red.png', 80, 60, RED));
+  await placeFromFiles(page, red);
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect.poll(async () => isRed(await middleColor(page))).toBe(true);
+
+  const back = () =>
+    page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const said = page.getByText('red.png was changed in another app');
+  // Nothing changed, nothing said.
+  await back();
+  await page.waitForTimeout(300);
+  await expect(said).toHaveCount(0);
+
+  writeFileSync(red, solidPhoto('red.png', 160, 120, BLUE).buffer);
+  await back();
+  await expect(said).toBeVisible({ timeout: 2000 });
+  // Said once, not at each look away.
+  await back();
+  await page.waitForTimeout(200);
+  await expect(said).toHaveCount(1);
+  await page.getByRole('button', { name: 'Read again' }).click();
+  await expect.poll(async () => isBlue(await middleColor(page))).toBe(true);
+  await expect(said).toHaveCount(0);
+  await expect(layerRows(page)).toHaveCount(2);
+});
+
+test('the photo itself changed in another app is opened anew, its layers on it', async ({
+  launch,
+  dataFolder,
+}) => {
+  const { page } = await launch();
+  const [blue] = onDisk(solidPhoto('calm.png', 200, 100, BLUE));
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /^Open a photo/ }).click(),
+  ]);
+  await chooser.setFiles(blue);
+  await expect(photoName(page)).toHaveText('calm.png');
+  const [small] = onDisk(solidPhoto('small.png', 4, 4, [0, 0, 0]));
+  await placeFromFiles(page, small);
+  await expect(layerRows(page)).toHaveCount(2);
+  await keptWork(dataFolder, 'calm.png', (work) =>
+    Object.values(work.linked).some(({ name }) => name === 'small.png'),
+  );
+
+  writeFileSync(blue, solidPhoto('calm.png', 300, 100, RED).buffer);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(
+    page.getByText('calm.png was changed in another app'),
+  ).toBeVisible({ timeout: 2000 });
+  await page.getByRole('button', { name: 'Read again' }).click();
+  await expect(layerRows(page)).toHaveCount(2);
+  const corner = () =>
+    page.locator('canvas[role="img"]').evaluateAll((canvases) => {
+      const [largest] = (canvases as HTMLCanvasElement[]).sort(
+        (a, b) => b.width * b.height - a.width * a.height,
+      );
+      const data = largest?.getContext('2d')?.getImageData(2, 2, 1, 1).data;
+      return data ? [...data].slice(0, 3) : null;
+    });
+  await expect.poll(async () => isRed(await corner())).toBe(true);
+  await expect(photoName(page)).toHaveText('calm.png');
+});

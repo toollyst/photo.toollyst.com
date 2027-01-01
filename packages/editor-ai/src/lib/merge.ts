@@ -4,6 +4,7 @@ import {
   collagePhotos,
   mergePhotos,
   shortenMiddle,
+  stackAsLayers,
   usePhotoStore,
   useWorksStore,
 } from '@photo/editor';
@@ -72,6 +73,31 @@ export const mergePhotosForAgent: MergeDeps['mergePhotos'] = async (
     ...size,
     kind: merged.kind,
     reference: merged.reference,
+    leftOut: leftOut.map((each) => ({
+      photoId: each.id,
+      name: each.name,
+      why: each.why ?? '',
+    })),
+  };
+};
+
+export const layerPhotosForAgent: MergeDeps['layerPhotos'] = async (
+  context,
+  photoIds,
+) => {
+  known(photoIds);
+  const { id, name, layerIds, leftOut } = await stackAsLayers(
+    photoIds,
+    (done, total) => context.progress(done, total),
+  );
+  tell(context, `put ${layerIds.length} photos on layers`, name);
+  const { width, height } = usePhotoStore.getState().photos[id].source;
+  return {
+    photoId: id,
+    name,
+    width,
+    height,
+    stepIds: layerIds,
     leftOut: leftOut.map((each) => ({
       photoId: each.id,
       name: each.name,

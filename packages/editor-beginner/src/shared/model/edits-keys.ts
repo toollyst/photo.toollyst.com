@@ -44,6 +44,11 @@ export const EDITS_KEYS = {
     what: msg('Merge the open photos…'),
     keys: ['shift+mod+m'],
   },
+  layers: {
+    id: 'edits.layers',
+    what: msg('The open photos as layers of one'),
+    keys: [],
+  },
 } as const satisfies Record<string, KeyCommand>;
 
 /** All that shows copied as one, and where else than in its place what is copied goes. */

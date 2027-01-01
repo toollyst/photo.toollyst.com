@@ -40,7 +40,7 @@
 | Define Pattern | 있음 | 무늬 만들기 |
 | Edit Colors › Recolor, Adjust Balance, Blend, Convert, Invert, Saturate | 있음 | 색 바꾸기, 보정 레이어 |
 | Edit Colors › Overprint Black | N-21 | |
-| Edit Original | N-23 | 다른 앱에서 고친 원본을 새로 읽기 |
+| Edit Original | 있음 | 다른 앱에서 고치고 돌아오면 알리고 다시 읽기 |
 | Transparency Flattener Presets | 뺌 | PDF/X-1a가 저절로 합침 |
 | Tracing Presets, Print Presets, SWF Presets | 있음 | 추적의 셋, 인쇄는 마지막 값을 기억 |
 | Perspective Grid Presets | 있음 | 원근 격자는 문서가 지님 |

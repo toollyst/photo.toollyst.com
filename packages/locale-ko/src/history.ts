@@ -409,4 +409,5 @@ export const history: Messages = {
   'Paste on every page': '모든 쪽에 붙이기',
   'Paste inside the selection': '선택 안에 붙이기',
   'Paste outside the selection': '선택 밖에 붙이기',
+  'Read changed files again': '바뀐 파일 다시 읽기',
 };
