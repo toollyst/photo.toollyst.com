@@ -198,14 +198,14 @@ function KeyLine({ row }: { row: KeyRow }) {
   const id = row.id;
   const changed = useKeymap((s) => id !== undefined && id in s.changed);
   return (
-    <div className="flex h-[30px] items-center gap-1.5">
+    <div className="flex min-h-[30px] flex-wrap items-center gap-x-1.5">
       <dt
         id={labelId}
         className="flex-1 whitespace-nowrap text-muted-foreground"
       >
         {t(row.what)}
       </dt>
-      <dd className="m-0 flex shrink-0 items-center gap-0.5">
+      <dd className="m-0 ml-auto flex shrink-0 items-center gap-0.5">
         {id === undefined ? (
           <span className="px-1">
             <Keys keys={row.keys} />
