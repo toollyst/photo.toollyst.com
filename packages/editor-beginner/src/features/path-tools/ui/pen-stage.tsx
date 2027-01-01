@@ -16,6 +16,7 @@ import {
   type Size,
   type Subpath,
   segmentCount,
+  type Touch,
   withHandle,
 } from '@photo/engine';
 import {
@@ -45,6 +46,7 @@ import {
   type Over,
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
+import { TouchMark } from '../../../shared/ui/stage/touch-mark';
 import {
   type Drawn,
   type DrawnPoint,
@@ -55,7 +57,7 @@ import {
   type Way,
 } from '../lib/drawn';
 import { endUnder, hitOn, shownHandles } from '../lib/hit';
-import { land, landingOf } from '../lib/landing';
+import { land, landingOf, touchOf } from '../lib/landing';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
 import { letPointsGo } from '../model/points';
@@ -81,6 +83,8 @@ const mirrored = (hand: XY, about: XY): XY => ({
 type Draft = Drawn & {
   /** The last point is only where the hand is: its segment is drawn faintly. */
   ahead?: boolean;
+  /** What its last point landed on. */
+  touch?: Touch | null;
 };
 
 /**
@@ -175,8 +179,18 @@ export function PenStage({
   };
 
   /** Where a press puts a point: on one of eight ways from the last, or on what is near. */
-  const placeOf = (at: XY, eighths: boolean, lands: number) =>
-    eighths && last ? toEighth(last, at, PIXELS) : land(at, landing, lands);
+  const placeOf = (at: XY, eighths: boolean, lands: number): XY | Touch =>
+    eighths && last
+      ? toEighth(last, at, PIXELS)
+      : // The next stretch is straight unless the last point's handle bends it.
+        land(
+          at,
+          landing,
+          lands,
+          way === 'pen' && last && !last.out ? [last] : [],
+        );
+  /** A point put there, and what it landed on kept to be said. */
+  const pointAt = ({ x, y }: XY | Touch): DrawnPoint => ({ x, y });
 
   const wants = (shift: boolean) => shift || usePathOptions.getState().eighths;
 
@@ -233,19 +247,22 @@ export function PenStage({
       ? { ...from.point, out: undefined }
       : { x: 0, y: 0 };
     let placed = !!from;
+    let touch: Touch | null = null;
     let was: XY | null = null;
     /** ⌥ was held: the handle goes alone from then on, let go of first or not. */
     let alone = usePathOptions.getState().alone;
     const move = (to: Moved): Draft => {
       const { shift, alt } = to.keys;
       if (!placed) {
-        made = { ...placeOf(to.at, wants(shift), lands) };
+        const place = placeOf(to.at, wants(shift), lands);
+        made = pointAt(place);
+        touch = touchOf(place);
         placed = true;
       }
       if (way === 'curvature') {
         // It goes with the hand until it is let go of.
         if (!from && (to.dragged || to.space)) {
-          made = { ...placeOf(to.at, wants(shift), lands) };
+          made = pointAt(placeOf(to.at, wants(shift), lands));
         }
         if (!from) made = { ...made, corner: alt || undefined };
       } else if (to.space && was && !from) {
@@ -262,7 +279,7 @@ export function PenStage({
         };
       }
       was = to.at;
-      return { ...drawn, points: [...drawn.points, made] };
+      return { ...drawn, points: [...drawn.points, made], touch };
     };
     drag(event, {
       slop,
@@ -441,6 +458,7 @@ export function PenStage({
             ...drawn,
             points: [...drawn.points, { x: next.x, y: next.y }],
             ahead: true,
+            touch: touchOf(next),
           },
     );
   };
@@ -544,6 +562,7 @@ export function PenStage({
           />
         </>
       ) : null}
+      <TouchMark touch={shown.touch} frame={frame} />
       <span
         hidden
         data-pen-points={drawn.points.length}

@@ -2930,4 +2930,17 @@ export const editorBeginner: Messages = {
     '이 사진의 글꼴 {count}개가 이 기기에 없습니다',
   'Pick others': '다른 글꼴 고르기',
   'Not on this device: {name}': '이 기기에 없음: {name}',
+  'Its edge as a line of few points, to edit.':
+    '가장자리를 점이 적은 선으로 만들어 고칩니다.',
+  'Touches the curve': '곡선에 닿음',
+  'At a right angle': '직각',
+  'The other piece': '나머지 조각',
+  'The whole ellipse': '온 타원',
+  'Columns made of': '막대를 채우는 그림',
+  'Series {number}': '계열 {number}',
+  'One for each series': '계열마다 하나씩',
+  'Trees & frames': '나무와 액자',
+  'fire, candle, burning, blaze': '불, 촛불, 타오르는, 불길, 화염',
+  'plant, leaves, forest, nature': '식물, 잎, 숲, 자연, 나무',
+  'border, mat, museum, gallery wall': '테두리, 액자, 매트, 미술관',
 };

@@ -17,6 +17,9 @@ const { isLibraryFile, isPhotoFile, isPressFile, isSwatchFile } = await import(
 const { isSvgFile } = await import(
   '../../src/features/open-photo/model/open-svg'
 );
+const { isDxfFile } = await import(
+  '../../src/features/open-photo/model/open-dxf'
+);
 const { isLutFile } = await import('../../src/shared/lib/lut-file');
 const { isAudioFile } = await import('../../src/shared/lib/audio');
 const { isVideoFile } = await import('../../src/shared/lib/video-frames');
@@ -26,6 +29,7 @@ const routed = (file: File) =>
   [
     isPhotoFile,
     isSvgFile,
+    isDxfFile,
     isPsdFile,
     isPdfFile,
     isLensFile,

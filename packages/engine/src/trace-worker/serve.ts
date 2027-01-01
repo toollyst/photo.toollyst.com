@@ -1,10 +1,12 @@
+import { readDxf } from '../dxf/read';
 import { maskOutline } from '../trace/outline';
 import { type SeenPicture, traceOf } from '../trace/trace';
 import type { TraceWorkerMessage, TraceWorkerRequest } from './protocol';
 
 /*
  * The trace worker's answers: a picture's bytes traced into shapes
- * (`trace/trace.ts`), and a mask's edge as a path (`trace/outline.ts`).
+ * (`trace/trace.ts`), a mask's edge as a path (`trace/outline.ts`), and a
+ * DXF file as a drawing (`dxf/read.ts`).
  */
 
 /** How long the last picture's colors are kept, in ms: one looked at with other settings is asked for again soon. */
@@ -26,7 +28,15 @@ export function serveTraces(
     const { id } = request;
     try {
       if (request.type === 'outline') {
-        post({ type: 'reply', id, value: maskOutline(request.mask) });
+        post({
+          type: 'reply',
+          id,
+          value: maskOutline(request.mask, request.within),
+        });
+        return;
+      }
+      if (request.type === 'dxf') {
+        post({ type: 'reply', id, value: readDxf(request.file.data) });
         return;
       }
       const { picture, settings } = request;

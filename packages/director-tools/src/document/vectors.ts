@@ -1071,7 +1071,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           (_after, made) => ({ stepIds: made.result as string[] }),
           {
             unchanged:
-              'They can’t blend: give two shapes, paths or texts (get_photo ids); a shape and a text, or outlines whose points don’t line up, don’t. A spine must be a path layer.',
+              'They can’t blend: give two shapes, paths or texts (get_photo ids); letters blend only with letters, and pictures and adjustments don’t. A spine must be a path layer.',
           },
         );
       },

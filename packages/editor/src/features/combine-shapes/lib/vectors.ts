@@ -261,7 +261,7 @@ export function joinWithScrub(photoId: string, drag: PathDrag): string | null {
 /**
  * Illustrator's Blend: `count` steps between two shapes, paths or texts,
  * just above the first (one undo). Their ids; null when the two can't
- * blend (a text and a shape, outlines whose points don't line up).
+ * blend (a text and a shape).
  */
 export function blendShapes(
   photoId: string,

@@ -126,6 +126,12 @@ export type StagePlace = Shown & {
         box: string;
         of: (props: Record<string, unknown>, box: Size) => RoundedCorner[];
       }
+    /**
+     * A piece of the ellipse its box holds: where on its edge it begins and
+     * where it ends, degrees counterclockwise from the right; all of it when
+     * the two are one place.
+     */
+    | { type: 'arc'; box: string; start: string; end: string }
     /** A `pins` prop: places, each with how much, 0–100. */
     | { type: 'pins'; prop: string }
     /** A `path` prop over the whole picture; `oneWay`: which way its lines go is seen. */

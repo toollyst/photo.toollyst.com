@@ -434,4 +434,7 @@ export const history: Messages = {
   List: '목록',
   'Sample words': '견본 글',
   'Change digits': '숫자 바꾸기',
+  'Path from selection': '선택을 경로로',
+  'Fill columns with a picture': '막대를 그림으로 채우기',
+  'Plain columns': '보통 막대로',
 };

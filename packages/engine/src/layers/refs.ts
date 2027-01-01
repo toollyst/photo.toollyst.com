@@ -9,7 +9,7 @@ import { mixFonts } from '../core/text/font-mix';
 import type { LayerData, Stroke } from '../core/types';
 import type { StepJob } from '../render/protocol';
 import { tipAssets } from '../render/strokes/brush-tips';
-import { brushArtIds, threeDArtIds } from './brushes';
+import { brushArtIds, graphArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
 import { faceArtIds, facePictureIds } from './live-paint/fills';
@@ -163,6 +163,7 @@ export function layerReads(layer: LayerData): string[] {
             ? [patternArtId(props)]
             : []),
           ...(layer.kind === 'live-paint' ? faceArtIds(props) : []),
+          ...(layer.kind === 'graph' ? graphArtIds(props) : []),
           ...(layer.kind === 'match' ? [props.layer, props.within] : []),
           ...(getLayerSpec(layer.kind)?.props.threeDArt
             ? threeDArtIds(props)

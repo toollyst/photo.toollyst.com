@@ -163,7 +163,7 @@ export type PhotoPorts = {
    * The edge of an area as a path in 0–1 units of the picture, where what
    * the worker draws of it is half in; empty when nothing is.
    */
-  areaOutline(job: AreaJob): Promise<PathData>;
+  areaOutline(job: AreaJob, within?: number): Promise<PathData>;
   /**
    * A picture (`job`: what shows, or a layer alone) traced into vector
    * shapes, in its own pixels.
@@ -591,6 +591,39 @@ export async function strokeSelectionFlow(
     { also: (now) => areaReads(now, area) },
     (now, others) =>
       strokeArea(now, { edge, width: share, color, location }, others),
+  );
+}
+
+/** How far a path made of a selection may lie from its edge when it isn't said, in pixels. */
+export const PATH_WITHIN = 1;
+
+/**
+ * Photoshop's Make Work Path: the selection's edge as a path layer of its
+ * own, off it by no more than `within` pixels, as few points as that takes;
+ * a soft one's where it is half in. Drawn as a line `width` (% of the
+ * picture's shorter side) wide. The selection stays; the result is the new
+ * step.
+ */
+export async function selectionPathFlow(
+  photo: PhotoDocument,
+  {
+    within = PATH_WITHIN,
+    width,
+    color,
+  }: { within?: number; width: number; color: string },
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'areaOutline'>,
+): Promise<Flow<string>> {
+  const { area } = photo;
+  const edge = area && (await areaEdgeFor(photo, ports, within));
+  if (!area || !edge) return { problem: 'nothing' };
+  if (!pathFits(edge)) return { problem: 'too-long' };
+  return guarded(
+    photo,
+    { also: (now) => areaReads(now, area) },
+    (now, others) => {
+      const made = strokeArea(now, { edge, width, color }, others);
+      return made && { ...made, label: 'Path from selection' };
+    },
   );
 }
 

@@ -491,4 +491,25 @@ export const editorShell: Messages = {
     '{total} 중 {size} 받음, 나머지는 필요할 때 받습니다',
   'Download all of the lens data': '렌즈 데이터 모두 받기',
   'Remove the lens data': '렌즈 데이터 지우기',
+  'Letters blend only with letters. Convert the text to a path.':
+    '글자는 글자와만 블렌드됩니다. 글자를 경로로 바꾸세요.',
+  'Only shapes, paths and texts blend.': '도형, 경로, 글자만 블렌드됩니다.',
+  '{name} is taken to be in inches': '{name}을 인치로 보았습니다',
+  '{name} is taken to be in millimeters': '{name}을 밀리미터로 보았습니다',
+  'The file doesn’t say its unit.': '파일에 단위가 적혀 있지 않습니다.',
+  'There is nothing drawn in this DXF file.':
+    '이 DXF 파일에는 그린 것이 없습니다.',
+  'It is not a DXF drawing, or it is damaged.':
+    'DXF 도면이 아니거나 파일이 손상되었습니다.',
+  'A DWG file opens once it is saved as DXF (in AutoCAD: Save As, DXF).':
+    'DWG 파일은 DXF로 저장하면 열립니다(AutoCAD의 다른 이름으로 저장에서 DXF).',
+  'things past the first two million': '이백만 개를 넘는 요소',
+  'layers that are turned off': '꺼 둔 도면층',
+  'dimensions without a picture': '그림이 없는 치수',
+  pictures: '그림',
+  solids: '입체',
+  'lines without an end': '끝이 없는 선',
+  'tables, callouts and multilines': '표, 지시선, 다중선',
+  'other things AutoCAD draws': '그 밖의 AutoCAD 요소',
+  'gradients of hatches': '해치의 그라디언트',
 };

@@ -11,7 +11,7 @@ import {
   useStageView,
   useT,
 } from '@photo/editor';
-import { snapPoint } from '@photo/engine';
+import { snapPoint, type Touch, touchNear } from '@photo/engine';
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
 
 import { pathD } from '../../../shared/lib/path-svg';
@@ -22,6 +22,7 @@ import {
   pictureUnder,
   type XY,
 } from '../../../shared/lib/stage/drag-on-stage';
+import { touchablesOf } from '../../../shared/lib/stage/touching';
 import { useFrame } from '../../../shared/lib/use/use-frame';
 import { type Ink, leaveInk } from '../../../shared/model/tools/ink';
 import { InkOver } from '../../../shared/ui/ink';
@@ -29,6 +30,7 @@ import {
   type Over,
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
+import { TouchMark } from '../../../shared/ui/stage/touch-mark';
 import { endsAt, endsOf, inputOf, useShapes } from '../model/shape';
 
 /** Shorter than this on the screen, it was a press. */
@@ -45,6 +47,8 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const view = useStageView((s) => s.views[photoId]);
   const [live, setLive] = useState<Ink | null>(null);
   const [marks, setMarks] = useState<SnapMarksState | null>(null);
+  /** What the line's end landed on. */
+  const [touch, setTouch] = useState<Touch | null>(null);
   /** Where the keyboard began one. */
   const [from, setFrom] = useState<XY | null>(null);
 
@@ -85,10 +89,19 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
   const landing = (scale: number) => {
     const photo = usePhotoStore.getState().photos[photoId];
     const scene = photo ? snapSceneOf(photo, frame) : null;
-    return (at: XY, { free, shift }: Held): XY => {
+    const outlines =
+      useShapes.getState().shape === 'line' ? touchablesOf(photo, frame) : [];
+    return (at: XY, { free, shift }: Held, from?: XY | null): XY => {
+      setTouch(null);
       if (!scene || free || shift) {
         setMarks(null);
         return at;
+      }
+      const met = from && touchNear(from, at, outlines, SNAP * scale);
+      if (met) {
+        setMarks(null);
+        setTouch(met);
+        return { x: met.x, y: met.y };
       }
       const { dx, dy, lines, gaps, slants } = snapPoint(
         at,
@@ -125,7 +138,7 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
           const by = { x: at.x - last.x, y: at.y - last.y };
           start = { x: start.x + by.x, y: start.y + by.y };
           hand = { x: hand.x + by.x, y: hand.y + by.y };
-        } else hand = land(at, keys);
+        } else hand = land(at, keys, start);
         last = at;
         ends = endsOf(start, hand, keys);
         setLive(inkOf(ends));
@@ -133,6 +146,7 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
       end: (done) => {
         setLive(null);
         setMarks(null);
+        setTouch(null);
         if (done) draw(ends ?? endsAt(pressed, frame));
       },
     });
@@ -168,6 +182,7 @@ export function ShapeStage({ photoId }: Pick<ToolStageProps, 'photoId'>) {
     >
       <InkOver photoId={photoId} frame={frame} live={live} />
       <SnapMarks marks={marks} />
+      <TouchMark touch={touch} frame={frame} />
     </PhotoSurface>
   );
 }

@@ -43,7 +43,12 @@ export const FILTER_GROUPS: readonly FilterGroup[] = [
   {
     id: 'light',
     name: msg('Light & clouds'),
-    of: ['lens-flare', 'lighting', 'clouds'],
+    of: ['lens-flare', 'lighting', 'clouds', 'flame'],
+  },
+  {
+    id: 'drawn',
+    name: msg('Trees & frames'),
+    of: ['tree', 'picture-frame'],
   },
   {
     id: 'other',

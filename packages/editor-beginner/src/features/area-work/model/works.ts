@@ -4,6 +4,7 @@ import {
   maskGoesOn,
   msg,
   type Photo,
+  pressFeature,
   sendSelection,
   type Translate,
   translate,
@@ -21,6 +22,8 @@ import {
   sayDone,
   showMade,
 } from '../../../shared/model/tools/area-work';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { usePathLook } from '../../../shared/model/tools/path-look';
 
 /*
  * What can be done with a selection by a press, the four done most first.
@@ -40,6 +43,7 @@ export type Work = {
     | 'background'
     | 'crop'
     | 'stroke'
+    | 'path'
     | 'paste-inside'
     | 'paste-outside';
   name: string;
@@ -139,6 +143,18 @@ export const WORKS: readonly Work[] = [
     id: 'stroke',
     name: msg('Stroke'),
     press: (photoId) => askFor(photoId, 'stroke-area'),
+  },
+  {
+    id: 'path',
+    name: msg('As path'),
+    about: (_, t) => t('Its edge as a line of few points, to edit.'),
+    press: async (photoId) => {
+      const { width } = usePathLook.getState();
+      const { color } = usePaint.getState();
+      if (await pressFeature(photoId, 'path-from-area', { width, color })) {
+        showMade(photoId);
+      }
+    },
   },
   {
     id: 'paste-inside',

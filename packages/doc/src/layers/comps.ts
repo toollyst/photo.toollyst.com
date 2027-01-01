@@ -49,6 +49,7 @@ const LOOK_TYPES: ReadonlySet<PropSpec['type']> = new Set([
 const LOOK_NAMES: ReadonlySet<string> = new Set([
   'fillPatternImage',
   'fillPatternArt',
+  'design',
   'brushArt',
   'brushOuterCorner',
   'brushInnerCorner',

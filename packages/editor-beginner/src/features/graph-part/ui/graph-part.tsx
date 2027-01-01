@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { GRAPH_TOOL, graphOf } from '../model/sheet';
+import { ColumnDesign } from './column-design';
 import { SheetBar } from './sheet-bar';
 import { SheetTable } from './sheet-table';
 import { TypeTiles } from './type-tiles';
@@ -24,6 +25,7 @@ function GraphPart({ photo, step }: { photo: Photo; step: Step }) {
       <TypeTiles {...on} />
       <SheetTable {...on} at={at} onAt={setAt} className="max-h-66" />
       <SheetBar {...on} at={at} onAt={setAt} />
+      <ColumnDesign photo={photo} step={step} graph={graph} />
     </div>
   );
 }
@@ -33,5 +35,5 @@ export const graphPart: OwnPart = {
   name: msg('Graph'),
   when: ({ toolId }) => toolId === GRAPH_TOOL,
   Part: GraphPart,
-  omit: ['graph', 'data', 'colors'],
+  omit: ['graph', 'data', 'colors', 'design'],
 };

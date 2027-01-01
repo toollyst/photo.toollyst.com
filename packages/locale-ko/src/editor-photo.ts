@@ -899,4 +899,7 @@ export const editorPhoto: Messages = {
   'Put together, wide': '붙인 뒤 너비',
   Overlap: '겹치는 폭',
   'Turn the paper to use fewer': '용지를 돌려 적게 쓰기',
+  'Cut a piece': '조각 내기',
+  'Where the piece begins': '조각이 시작하는 곳',
+  'Where the piece ends': '조각이 끝나는 곳',
 };

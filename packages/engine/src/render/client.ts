@@ -1749,12 +1749,17 @@ export const renderEngine = {
   /**
    * The edge of an area as a path, 0–1 of the picture, where it is half in:
    * the render worker draws the area, the trace worker finds its edge.
-   * Empty when nothing is in it.
+   * Empty when nothing is in it. `within`: how many pixels of the picture
+   * it may lie off; the more, the fewer its points.
    */
-  areaOutline: (photoId: string, area: AreaJob) =>
-    tracer.outline(() =>
-      ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+  areaOutline: (photoId: string, area: AreaJob, within?: number) =>
+    tracer.outline(
+      () => ask<MaskBytes>((id) => ({ type: 'area-mask', id, photoId, area })),
+      { within },
     ),
+
+  /** A DXF file as a drawing, read by the trace worker. */
+  readDrawing: (file: Blob) => tracer.drawing(file),
 
   /**
    * Traces a picture (what shows, or a layer alone) into vector shapes: the

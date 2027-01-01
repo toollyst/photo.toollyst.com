@@ -45,6 +45,7 @@ import { face } from './face/spec';
 import { fewColors } from './few-colors/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
+import { flame } from './flame/spec';
 import { framing } from './framing/spec';
 import { gallery } from './gallery/spec';
 import { glitch } from './glitch/spec';
@@ -89,6 +90,7 @@ import { pdf } from './pdf/spec';
 import { perspectiveCrop } from './perspective-crop/spec';
 import { perspectiveWarp } from './perspective-warp/spec';
 import { photoFilter } from './photo-filter/spec';
+import { pictureFrame } from './picture-frame/spec';
 import { pixelate } from './pixelate/spec';
 import { pointColor } from './point-color/spec';
 import { posterize } from './posterize/spec';
@@ -115,6 +117,7 @@ import { threshold } from './threshold/spec';
 import { timeline } from './timeline/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
+import { tree } from './tree/spec';
 import { trim } from './trim/spec';
 import { upscale } from './upscale/spec';
 import { video } from './video/spec';
@@ -233,6 +236,9 @@ export const layerSpecs = {
   image,
   instance,
   symbols,
+  tree,
+  'picture-frame': pictureFrame,
+  flame,
   bitmap,
   video,
   path,

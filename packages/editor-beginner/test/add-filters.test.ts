@@ -5,6 +5,7 @@ import {
   getLayerSpec,
   layerSchema,
   normalizeValue,
+  type PathData,
   type PropSpec,
 } from '@photo/engine';
 import { layerVariants, stepName } from '@photo/engine-tools';
@@ -47,6 +48,7 @@ const KINDS = [
   'displace',
   'distort',
   'filter',
+  'flame',
   'gallery',
   'glitch',
   'halftone',
@@ -55,11 +57,13 @@ const KINDS = [
   'mirror',
   'ntsc',
   'offset',
+  'picture-frame',
   'pixelate',
   'shear',
   'sketch',
   'stylize',
   'svg-filter',
+  'tree',
 ];
 
 const filters = ADD_TABS.find(({ id }) => id === 'filters');
@@ -79,14 +83,14 @@ const DOCUMENT: PhotoDocument = {
 };
 const now = () => usePhotoStore.getState().photos.p;
 
-const open = (width: number, height: number) =>
+const open = (width: number, height: number, document = DOCUMENT) =>
   usePhotoStore.setState({
     photos: {
       p: {
         id: 'p',
         name: 'p.png',
         source: { blob: new Blob(), url: '', width, height },
-        ...DOCUMENT,
+        ...document,
       } as Photo,
     },
     order: ['p'],
@@ -113,8 +117,8 @@ describe('the Filters tab', () => {
     expect([...new Set(filters.items.map(({ kind }) => kind))].sort()).toEqual(
       KINDS,
     );
-    expect(filters.items).toHaveLength(105);
-    expect(new Set(filters.items.map(({ id }) => id)).size).toBe(105);
+    expect(filters.items).toHaveLength(133);
+    expect(new Set(filters.items.map(({ id }) => id)).size).toBe(133);
     const elsewhere = ADD_TABS.filter(({ id }) => id !== 'filters')
       .flatMap(({ items }) => items)
       .filter(({ kind }) => KINDS.includes(kind ?? ''));
@@ -144,6 +148,8 @@ describe('the Filters tab', () => {
 
   test('every tile lays its one layer right over the selected one, called as the tile, and one undo takes it back', async () => {
     for (const item of filters.items) {
+      // A thing of its own, on a layer of its own (below).
+      if (item.on === 'placed') continue;
       open(800, 600);
       expect(await addItem('p', item), item.id).toBe(true);
       const { steps, selection } = now();
@@ -159,6 +165,48 @@ describe('the Filters tab', () => {
       expect(now().steps).toEqual(DOCUMENT.steps);
       expect(now().selection).toEqual(DOCUMENT.selection);
     }
+  });
+
+  test('a tree, a frame and a flame go on a layer of their own, on top, called as the tile', async () => {
+    const things = filters.items.filter(({ on }) => on === 'placed');
+    expect(things).toHaveLength(28);
+    for (const item of things) {
+      open(800, 600);
+      expect(await addItem('p', item), item.id).toBe(true);
+      const { steps, selection, groups } = now();
+      const added = steps.at(-1) as Step;
+      expect(steps.slice(0, 2)).toEqual(DOCUMENT.steps);
+      expect(selection, item.id).toEqual({ kind: 'step', stepId: added.id });
+      expect(added.toolId).toBe(`layer:${item.kind}`);
+      expect(stepName(added)).toBe(item.name);
+      expect(groups[added.groupId ?? '']?.board).toBe(true);
+      usePhotoStore.getState().undo('p');
+      expect(now().steps).toEqual(DOCUMENT.steps);
+    }
+  });
+
+  test('a flame added with a shape picked burns along its outline', async () => {
+    const box = { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 };
+    const shape: Step = {
+      ...step('ring', 'layer:shape'),
+      values: { shape: 'rect', placement: box },
+    };
+    open(800, 600, {
+      steps: [shape],
+      groups: {},
+      selection: { kind: 'step', stepId: 'ring' },
+    });
+    const along = itemById('effect:flame:along');
+    expect(along && (await addItem('p', along))).toBe(true);
+    const flame = now().steps.at(-1) as Step;
+    const [{ closed, points }] = flame.values.path as PathData;
+    expect(closed).toBe(true);
+    expect(points.map(({ x, y }) => `${x} ${y}`).sort()).toEqual([
+      '0.25 0.25',
+      '0.25 0.75',
+      '0.75 0.25',
+      '0.75 0.75',
+    ]);
   });
 
   test('starts with sizes grown to the photo, within what the layer takes', () => {

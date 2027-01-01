@@ -45,6 +45,7 @@ import { heifToPicture } from '../lib/heic';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
 import { openClipping } from './open-clipping';
+import { isDwgFile, isDxfFile, openDxfFiles, tellDwg } from './open-dxf';
 import { openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
@@ -399,7 +400,7 @@ export async function openBeside(files: Iterable<File>): Promise<string[]> {
  * Adds photos to the workspace and opens the last one. A `.cube` LUT file
  * among them goes on the photo shown, or among the LUTs kept; a project
  * file (.toollyst) opens as a photo with its layers, an SVG file as a
- * canvas with its drawing as layers, a Photoshop file (.psd) as a canvas
+ * canvas with its drawing as layers (a DXF too), a Photoshop file (.psd) as a canvas
  * with its layers, a PDF as a canvas a page with its drawing as layers, a
  * video as a canvas with its clip; a sound goes on the photo shown, on its
  * video timeline, and a font file is held by it for its text; a tracklog
@@ -422,6 +423,9 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const presses = all.filter(isPressFile);
   const projects = all.filter(isProjectFile);
   const svgs = all.filter(isSvgFile);
+  const drawings = all.filter(isDxfFile);
+  const dwgs = all.filter(isDwgFile);
+  if (dwgs.length) tellDwg(dwgs);
   const psds = all.filter(isPsdFile);
   const pdfs = all.filter(isPdfFile);
   const sounds = all.filter(isAudioFile);
@@ -438,6 +442,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
       !isSvgFile(file) &&
+      !isDxfFile(file) &&
+      !isDwgFile(file) &&
       !isPsdFile(file) &&
       !isPdfFile(file) &&
       !isVideoFile(file) &&
@@ -447,6 +453,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const opened = [
     ...(await openProjects(projects)),
     ...(await openSvgFiles(svgs)),
+    ...(await openDxfFiles(drawings)),
     ...(await openPsdFiles(psds)),
     ...(await openPdfFiles(pdfs)),
     ...(await openVideoFiles(videos)),

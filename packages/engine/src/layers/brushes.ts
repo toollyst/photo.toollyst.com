@@ -10,6 +10,7 @@ import {
   penReading,
 } from '../core/brush/pen-data';
 import { rgbOfHex } from '../core/color/color-space';
+import { COLUMN_GRAPHS, designsOf } from '../core/graph/graph-design';
 import type { Fill } from '../core/paint/paint-geometry';
 import {
   patternArtId,
@@ -471,11 +472,21 @@ export function brushArtIds(values: Values): string[] {
  */
 export function artIds(values: Values): string[] {
   const ids = brushArtIds(values);
-  for (const id of [patternArtId(values), ...threeDArtIds(values)]) {
+  for (const id of [
+    patternArtId(values),
+    ...threeDArtIds(values),
+    ...graphArtIds(values),
+  ]) {
     if (id && !ids.includes(id)) ids.push(id);
   }
   return ids;
 }
+
+/** The layers a graph's columns are made of. */
+export const graphArtIds = ({ graph, design }: Values): string[] =>
+  COLUMN_GRAPHS.includes(String(graph))
+    ? [...new Set(designsOf(design).filter((id) => id))]
+    : [];
 
 /** Every layer mapped on a 3D object: its front's, and its side's. */
 export const threeDArtIds = (values: Values): string[] =>

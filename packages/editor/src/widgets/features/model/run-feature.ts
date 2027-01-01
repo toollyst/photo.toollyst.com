@@ -33,6 +33,7 @@ import {
   BLEMISH_SENSITIVITY,
   type BlobInput,
   blemishStroke,
+  blendProblem,
   breakInstance,
   brushArea,
   type CanvasSize,
@@ -330,6 +331,7 @@ import {
   saveSelection,
   selectArea,
   selectEverything,
+  selectionToPath,
   strokeSelection,
   transformSelection,
 } from '../../../features/area-selection';
@@ -941,6 +943,8 @@ export type FeatureInputs = {
   'fill-area': AreaFill;
   /** A band `width` pixels wide along the selection's edge (Edit › Stroke). */
   'stroke-area': { width: number; color: string; location?: StrokeLocation };
+  /** A path along the selection's edge, off it by no more than `within` pixels, drawn so wide (% of the shorter side). */
+  'path-from-area': { within?: number; width: number; color: string };
   'retouch-area': AreaRetouch;
   /** Another open photo's sky in place of this one's, as Photoshop's dialog sets it. */
   'sky-replacement': SkyReplacement;
@@ -1849,6 +1853,7 @@ const RUNNERS: Runners = {
     edit(context.photo.id, (now) => partInFront(now, layerOf(context), around)),
   'fill-area': ({ photo }, input) => fillSelection(photo.id, input),
   'stroke-area': ({ photo }, input) => strokeSelection(photo.id, input),
+  'path-from-area': ({ photo }, input) => selectionToPath(photo.id, input),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'sky-replacement': ({ photo }, input) => putSky(photo.id, input),
   // As the Erase button does it, told by itself what it is on.
@@ -2019,6 +2024,21 @@ const RUNNERS: Runners = {
     const given = input ?? { from, to };
     if (!given.from)
       throw new FeatureNeeds(msg('Select the two shapes to blend first.'));
+    const { photo } = context;
+    const [a, b] = [given.from, given.to].map((id) =>
+      photo.steps.find((step) => step.id === id),
+    );
+    const problem =
+      a && b && (given.action ?? 'make') === 'make'
+        ? blendProblem(a, b, layerFrame(photo))
+        : null;
+    if (problem) {
+      throw new FeatureNeeds(
+        problem === 'text'
+          ? msg('Letters blend only with letters. Convert the text to a path.')
+          : msg('Only shapes, paths and texts blend.'),
+      );
+    }
     return liveBlend(context.photo.id, given);
   },
   'compound-path': (context) => {

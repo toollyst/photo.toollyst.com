@@ -14,12 +14,15 @@ describe('what a layer does by one of its props', () => {
       'blur',
       'distort',
       'filter',
+      'flame',
       'gallery',
       'lens-flare',
       'lighting',
       'mirror',
+      'picture-frame',
       'pixelate',
       'stylize',
+      'tree',
     ]);
     for (const kind of kinds) {
       const variants = layerVariants(kind);

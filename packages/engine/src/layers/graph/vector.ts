@@ -1,13 +1,32 @@
+import { hexOfRgb, rgbOfHex } from '../../core/color/color-space';
 import { parseGraphData } from '../../core/graph/graph-data';
 import {
+  type DesignOptions,
+  designFor,
+  designPlaces,
+  designsOf,
+} from '../../core/graph/graph-design';
+import {
+  type GraphItem,
   type GraphLayout,
   type GraphOptions,
   type GraphType,
   graphLayout,
 } from '../../core/graph/graph-layout';
-import { type PathData, tracePath } from '../../core/path/vector-path';
+import { type AlongMap, colorizeRgb } from '../../core/path/path-brushes';
+import {
+  type PathData,
+  type PathXY,
+  tracePath,
+} from '../../core/path/vector-path';
 import { placementBox } from '../../core/place/geometry';
-import type { Placement, Size } from '../../core/types';
+import type { Placement, Rect, Size } from '../../core/types';
+import {
+  artMarks,
+  type BrushArt,
+  type BrushArtLookup,
+  graphArtIds,
+} from '../brushes';
 import { googleFamily } from '../text/fonts';
 import { outlineWords } from '../text/labels';
 import { NO_FILL, type VectorLayer, type VectorMark } from '../vector';
@@ -73,31 +92,137 @@ export const writesWords = (props: Record<string, unknown>) =>
 /** The words' outlines a graph's vectors take (`load`): one per word, in order. */
 export type GraphWords = { words: PathData[] };
 
+/** What a graph's columns are made of: each series' picture, and how it fills one. */
+export type Design = DesignOptions & {
+  art: (series: number) => BrushArt | null;
+  /** In its series' color. */
+  tinted: boolean;
+};
+
+/** A graph's pictures, found by `art`; null when its columns are plain. */
+export function designOf(
+  props: Record<string, unknown>,
+  art?: BrushArtLookup,
+): Design | null {
+  if (!art || !graphArtIds(props).length) return null;
+  const designs = designsOf(props.design);
+  return {
+    fit: props.designFit as DesignOptions['fit'],
+    each: Number(props.designEach) || 0,
+    at: Number(props.designSlide ?? 50),
+    tinted: props.designTint === true,
+    art: (series) => {
+      const id = designFor(designs, series);
+      return id ? art(id) : null;
+    },
+  };
+}
+
+/** A column made of its series' picture; null when it has none (it is a plain one then). */
+function designMarks(
+  { stand, series = 0, fill }: GraphItem,
+  design: Design,
+  shift: (point: PathXY) => PathXY,
+): VectorMark[] | null {
+  const art = stand && design.art(series);
+  if (!stand || !art) return null;
+  const { width, height } = art.bounds;
+  const places = designPlaces(stand, width / (height || 1), design, height);
+  const color = rgbOfHex(String(fill ?? '#000000'));
+  const recolor = (own: string) =>
+    design.tinted && own.startsWith('#')
+      ? hexOfRgb(colorizeRgb(rgbOfHex(own), 'tints', color, color))
+      : own;
+  const whole: { map: AlongMap; rigid: boolean }[] = [];
+  const marks: VectorMark[] = [];
+  const painting = (
+    laid: { map: AlongMap; rigid: boolean }[],
+    picture: NonNullable<BrushArt['picture']>,
+  ): VectorMark => ({
+    trace: () => {},
+    fill: NO_FILL,
+    painted: {
+      type: 'picture',
+      picture,
+      places: laid,
+      colorize: design.tinted ? 'tints' : 'none',
+      stroke: String(fill ?? '#000000'),
+    },
+  });
+  // Pulled at one place its lines bend there; else it only moves and grows.
+  const rigid = design.fit !== 'slide';
+  for (const { map, scale, within } of places) {
+    const to: AlongMap = (u, v) => shift(map(u, v));
+    const clip = within && rectPath(within, shift);
+    if (art.marks) {
+      for (const mark of artMarks(art, to, rigid, scale, recolor)) {
+        marks.push(
+          clip
+            ? { ...mark, clip: (tracer) => tracePath(tracer, clip, (p) => p) }
+            : mark,
+        );
+      }
+    } else if (art.picture) {
+      if (!clip) whole.push({ map: to, rigid });
+      else {
+        marks.push({
+          ...painting([{ map: to, rigid }], art.picture),
+          clip: (tracer) => tracePath(tracer, clip, (p) => p),
+        });
+      }
+    }
+  }
+  if (whole.length && art.picture) marks.unshift(painting(whole, art.picture));
+  return marks;
+}
+
+const rectPath = (
+  { x, y, width, height }: Rect,
+  shift: (point: PathXY) => PathXY,
+): PathData => [
+  {
+    closed: true,
+    points: [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ].map(shift),
+  },
+];
+
 /** The layout's outlines as marks, in pixels around the box's middle. */
 export function graphMarks(
   layout: GraphLayout,
   box: Size,
   words: PathData[] | null,
   textColor: string,
+  design?: Design | null,
 ): VectorMark[] {
   const shift = (point: { x: number; y: number }) => ({
     x: point.x - box.width / 2,
     y: point.y - box.height / 2,
   });
-  const marks: VectorMark[] = layout.items.map((item) => ({
-    trace: (to) => tracePath(to, item.path, shift),
-    fill: item.fill ? { type: 'color', color: item.fill } : NO_FILL,
-    ...(item.stroke
-      ? {
-          stroke: {
-            color: item.stroke.color,
-            width: item.stroke.width,
-            ...(item.stroke.join ? { join: item.stroke.join } : {}),
-            ...(item.stroke.cap ? { cap: item.stroke.cap } : {}),
-          },
-        }
-      : {}),
-  }));
+  const marks: VectorMark[] = layout.items.flatMap((item): VectorMark[] => {
+    const filled = design && designMarks(item, design, shift);
+    if (filled) return filled;
+    return [
+      {
+        trace: (to) => tracePath(to, item.path, shift),
+        fill: item.fill ? { type: 'color', color: item.fill } : NO_FILL,
+        ...(item.stroke
+          ? {
+              stroke: {
+                color: item.stroke.color,
+                width: item.stroke.width,
+                ...(item.stroke.join ? { join: item.stroke.join } : {}),
+                ...(item.stroke.cap ? { cap: item.stroke.cap } : {}),
+              },
+            }
+          : {}),
+      },
+    ];
+  });
   // The words, a mark for each color they are in (most in the text color).
   const byColor = new Map<string, PathData>();
   words?.forEach((word, i) => {
@@ -115,7 +240,9 @@ export function graphMarks(
 }
 
 export const graphVector: VectorLayer = {
-  can: (props) => googleFamily(props.font) !== null || !writesWords(props),
+  can: (props, isVector) =>
+    (googleFamily(props.font) !== null || !writesWords(props)) &&
+    graphArtIds(props).every((id) => isVector?.(id) ?? false),
   async load(props, image): Promise<GraphWords | null> {
     const box = graphBox(props, image);
     const { labels } = layoutOf(props, box);
@@ -123,7 +250,7 @@ export const graphVector: VectorLayer = {
     const words = await outlineWords(props.font, GRAPH_WEIGHT, labels);
     return words ? { words } : null;
   },
-  draw(props, image, loaded) {
+  draw(props, image, loaded, art) {
     const box = graphBox(props, image);
     const layout = layoutOf(props, box);
     return {
@@ -137,6 +264,7 @@ export const graphVector: VectorLayer = {
         box,
         (loaded as GraphWords | undefined)?.words ?? null,
         String(props.textColor),
+        designOf(props, art),
       ),
     };
   },

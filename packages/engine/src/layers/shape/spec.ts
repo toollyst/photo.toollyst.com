@@ -51,6 +51,15 @@ export const shape = defineLayer({
       of: (props, box) =>
         shapeCorners(props as Parameters<typeof shapeCorners>[0], box),
     },
+    {
+      type: 'arc',
+      label: 'Piece of a pie',
+      box: 'placement',
+      visible: ({ shape: kind, threeD, warp }) =>
+        kind === 'ellipse' && threeD === 'none' && warp === 'none',
+      start: 'pieStart',
+      end: 'pieEnd',
+    },
   ],
   props: {
     shape: prop.select({

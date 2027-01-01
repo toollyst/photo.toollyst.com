@@ -59,6 +59,7 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.x3f': 'image/x-raw',
   // Drawings, Photoshop and Illustrator files and PDFs, opened as layers.
   '.svg': 'image/svg+xml',
+  '.dxf': 'image/vnd.dxf',
   '.psd': 'image/vnd.adobe.photoshop',
   '.psb': 'image/vnd.adobe.photoshop',
   '.pdf': 'application/pdf',

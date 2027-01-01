@@ -20,6 +20,8 @@ const cartesian = is(
 );
 const columns = is('column', 'stacked-column', 'bar', 'stacked-bar');
 const pointed = is('line', 'radar');
+const pictured = (values: Record<string, unknown>) =>
+  columns(values) && !!values.design;
 const outlined = (values: Record<string, unknown>) =>
   values.outline !== 'transparent' &&
   is('column', 'stacked-column', 'bar', 'stacked-bar', 'area', 'pie')(values);
@@ -91,6 +93,47 @@ export const graph = defineLayer({
       label: 'Show values',
       hint: 'Writes each number at its column, point or wedge; a pie’s as a percentage.',
       default: false,
+    }),
+    design: prop.text({
+      label: 'Picture in its columns',
+      hint: 'The stepId or layer id of the layer each column is made of, usually a hidden one; one for each series, apart by ";", or one for all. Change that layer and the graph changes.',
+      default: '',
+      maxLength: 2000,
+      visible: () => false,
+    }),
+    designFit: prop.select({
+      label: 'How it fills a column',
+      default: 'repeat',
+      options: [
+        { value: 'repeat', label: 'Stacked' },
+        { value: 'stretch', label: 'Stretched' },
+        { value: 'scale', label: 'Grown' },
+        { value: 'slide', label: 'Stretched at one place' },
+      ],
+      visible: pictured,
+    }),
+    designEach: prop.number({
+      label: 'Each stands for',
+      hint: 'How much one of a stack counts; 0 makes each as wide as its column.',
+      default: 0,
+      min: 0,
+      max: Number.POSITIVE_INFINITY,
+      visible: (values) => pictured(values) && values.designFit === 'repeat',
+    }),
+    designSlide: prop.number({
+      label: 'Stretched at',
+      hint: 'How far up the picture it is stretched; the rest keeps its shape.',
+      default: 50,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => pictured(values) && values.designFit === 'slide',
+    }),
+    designTint: prop.boolean({
+      label: 'In each series’ color',
+      default: false,
+      visible: pictured,
     }),
     prefix: prop.text({
       label: 'Prefix',

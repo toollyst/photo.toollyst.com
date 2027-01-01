@@ -111,6 +111,7 @@ export const FEATURE_STATE = {
   // What is done with it: buttons of their own, over how its edge is refined.
   'fill-area': 'button',
   'stroke-area': 'button',
+  'path-from-area': 'button',
   'retouch-area': 'button',
   'delete-area': 'button',
   'mask-from-area': 'button',

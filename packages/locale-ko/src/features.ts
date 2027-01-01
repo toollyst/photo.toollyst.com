@@ -583,4 +583,7 @@ export const features: Messages = {
     '이름이 같은 것을 한국어나 영어로 찾아 고릅니다: 모든 의자, 빨간 우산. 하나씩 빼거나 다시 넣을 수 있습니다.',
   'Paints a pattern where a brush goes (Pattern Stamp): strokes apart meet in one pattern, whose kind, color and size change after.':
     '붓이 지나는 곳에 패턴을 칠합니다(패턴 도장). 따로 그은 획도 한 패턴으로 이어지고, 종류와 색과 크기는 나중에도 바꿀 수 있습니다.',
+  'As path': '경로로',
+  'The selection’s edge as a path of few points, to edit, fill or draw along, on a new layer.':
+    '선택의 가장자리를 점이 적은 경로로 만들어 새 레이어에 놓습니다. 고치고, 칠하고, 따라 그릴 수 있습니다.',
 };

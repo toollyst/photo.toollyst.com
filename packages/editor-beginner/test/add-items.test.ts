@@ -53,9 +53,21 @@ describe('what the Add sheet offers', () => {
     const changes = ['adjustments', 'effects', 'filters', 'images'].flatMap(
       (id) => ADD_TABS.find((tab) => tab.id === id)?.items ?? [],
     );
-    // What is laid on it as itself, wherever it is put.
+    // What is laid on it as itself, wherever it is put: one tile for each
+    // tree, frame and flame.
+    const drawn = ['flame', 'tree', 'picture-frame'];
+    const placed = changes.filter(({ on }) => on === 'placed');
     expect(
-      changes.filter(({ on }) => on === 'placed').map(({ id }) => id),
+      new Set(
+        placed
+          .filter(({ kind }) => drawn.includes(`${kind}`))
+          .map((i) => i.kind),
+      ),
+    ).toEqual(new Set(drawn));
+    expect(
+      placed
+        .filter(({ kind }) => !drawn.includes(`${kind}`))
+        .map(({ id }) => id),
     ).toEqual([
       'image:file',
       'image:photo',

@@ -8,7 +8,7 @@ import { getTool } from '@photo/engine-tools';
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { SHAPE_KINDS } from '../../../shared/model/shape-kinds';
 import { FILL_KEYS, FillPart } from '../../../shared/ui/fill-part';
-import { BarTile } from '../../../shared/ui/glass';
+import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { OUTLINE_KEYS, OutlinePart } from '../../../shared/ui/outline-part';
 import { PointsButton } from '../../../shared/ui/points-button';
 
@@ -26,6 +26,9 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
       step.id,
       Object.entries(changes).map(([prop, value]) => [`layer.${prop}`, value]),
     );
+  const isPiece =
+    values.shape === 'ellipse' &&
+    (Number(values.pieEnd) - Number(values.pieStart)) % 360 !== 0;
   return (
     <div className="grid grid-cols-1 gap-3">
       <div role="toolbar" aria-label={t('Shape')} className="grid grid-cols-7">
@@ -40,6 +43,20 @@ function ShapePart({ photo, step }: { photo: Photo; step: Step }) {
           />
         ))}
       </div>
+      {isPiece ? (
+        <div className="flex flex-wrap gap-1">
+          <BarChip
+            onClick={() =>
+              set({ pieStart: values.pieEnd, pieEnd: values.pieStart })
+            }
+          >
+            {t('The other piece')}
+          </BarChip>
+          <BarChip onClick={() => set({ pieStart: 0, pieEnd: 360 })}>
+            {t('The whole ellipse')}
+          </BarChip>
+        </div>
+      ) : null}
       {values.shape === 'line' ? null : <FillPart photo={photo} step={step} />}
       <OutlinePart photo={photo} step={step} />
       <PointsButton photoId={photo.id} />

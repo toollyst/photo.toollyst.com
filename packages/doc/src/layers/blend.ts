@@ -1,4 +1,10 @@
-import type { PathData, PathPoint, PathXY, Size } from '@photo/engine';
+import {
+  matchPaths,
+  type PathData,
+  type PathPoint,
+  type PathXY,
+  type Size,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from '../document';
@@ -11,7 +17,7 @@ import type { Paced } from './blend-pace';
  * Illustrator's Blend: steps between two shapes, their boxes, colors,
  * strokes and outlines eased from one to the other. Two shapes of one
  * kind, two paths, or two texts blend as they are; other outlines blend as
- * paths when their points line up.
+ * paths, points added where one has fewer (`matchPaths`).
  */
 
 /** Illustrator's most Specified Steps. */
@@ -147,6 +153,35 @@ export function blendValue(
   return t < 0.5 ? a : b;
 }
 
+/** Two paths' values, each path with the points the other has. */
+function pointForPoint(
+  from: Record<string, unknown>,
+  to: Record<string, unknown>,
+): { from: Record<string, unknown>; to: Record<string, unknown> } | null {
+  const [p, q] = [from.path, to.path];
+  if (!isPath(p) || !isPath(q)) return null;
+  if (mixPath(p, q, 0)) return { from, to };
+  const both = matchPaths(p, q);
+  return (
+    both && { from: { ...from, path: both[0] }, to: { ...to, path: both[1] } }
+  );
+}
+
+/** Why two things can't blend: letters only with letters, and only what has an outline. */
+export type BlendProblem = 'text' | 'outline';
+
+/** What keeps two steps from blending; null when they do. */
+export function blendProblem(
+  a: Step,
+  b: Step,
+  frame: Size,
+): BlendProblem | null {
+  if (blendable(a, b, frame)) return null;
+  return a.toolId === 'layer:text' || b.toolId === 'layer:text'
+    ? 'text'
+    : 'outline';
+}
+
 /** The two steps' values as one kind can hold, or null when they can't blend. */
 export function blendable(
   a: Step,
@@ -161,7 +196,14 @@ export function blendable(
     a.toolId === b.toolId &&
     ['layer:shape', 'layer:path', 'layer:text'].includes(a.toolId) &&
     (a.toolId !== 'layer:shape' || a.values.shape === b.values.shape);
-  if (same) return { toolId: a.toolId, from: a.values, to: b.values };
+  if (same) {
+    const values = { from: a.values, to: b.values };
+    return {
+      toolId: a.toolId,
+      ...((a.toolId === PATH_TOOL && pointForPoint(a.values, b.values)) ||
+        values),
+    };
+  }
   const [p, q] = [a, b].map((step) => {
     if (step.toolId === PATH_TOOL) return step.values;
     const outline = outlineOf(step, frame);
@@ -169,16 +211,14 @@ export function blendable(
       ? pathValues(outline.props, outline.path, outline.box)
       : null;
   });
-  if (!p || !q || !isPath(p.path) || !isPath(q.path)) return null;
-  if (!mixPath(p.path, q.path, 0)) return null;
-  return { toolId: PATH_TOOL, from: p, to: q };
+  const both = p && q && pointForPoint(p, q);
+  return both && { toolId: PATH_TOOL, ...both };
 }
 
 /**
  * `count` steps between `from` and `to` (Illustrator's Blend, specified
  * steps), just above `from` on its layer. One undo; the new steps' ids.
- * Null when the two can't blend (a text and a shape, or outlines whose
- * points don't line up) or `count` is past Illustrator's most, 1000.
+ * Null when the two can't blend (a text and a shape) or `count` is past Illustrator's most, 1000.
  */
 export function blendSteps(
   photo: PhotoDocument,

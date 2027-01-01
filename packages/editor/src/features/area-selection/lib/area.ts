@@ -22,6 +22,7 @@ import {
   renameChannel as renameSaved,
   type StrokeLocation,
   saveChannel,
+  selectionPathFlow,
   selectArea as selectShape,
   strokeSelectionFlow,
   transformSelection as transformArea,
@@ -165,6 +166,25 @@ export async function strokeSelection(
   const outcome = commitFlow(
     photoId,
     await strokeSelectionFlow(photo, stroke, photoPorts(photoId)),
+  );
+  toldChanged(outcome);
+  return outcome.done ? outcome.result : null;
+}
+
+/**
+ * The selection's edge as a path layer, its points to be edited, off it by
+ * no more than `within` pixels; the selection stays. The new step's id;
+ * null when nothing is selected.
+ */
+export async function selectionToPath(
+  photoId: string,
+  look: { within?: number; width: number; color: string },
+): Promise<string | null> {
+  const photo = photoOf(photoId);
+  if (!photo) return null;
+  const outcome = commitFlow(
+    photoId,
+    await selectionPathFlow(photo, look, photoPorts(photoId)),
   );
   toldChanged(outcome);
   return outcome.done ? outcome.result : null;

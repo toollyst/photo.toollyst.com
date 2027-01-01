@@ -94,6 +94,7 @@ test('a point lands on another path’s, on a guide or the grid, and else stays'
     y: [],
     slants: [{ x: 200, y: 200, angle: 45 }],
     grid: 0,
+    outlines: [],
     zero: { x: 0, y: 0 },
   };
   expect(land({ x: 13, y: 12 }, landing, 6)).toEqual({ x: 10, y: 10 });

@@ -423,11 +423,12 @@ export function photoPorts(
     lineSet: async (line) =>
       renderEngine.lineSet({ ...line, installed: await uprightFaces() }),
     openedLevels: () => openedLevelsOf(photoId),
-    async areaOutline(job) {
+    async areaOutline(job, within) {
       await computed();
       return renderEngine.areaOutline(
         photoId,
         areaAsked(photoId, job, document),
+        within,
       );
     },
     async maskAsset(job) {

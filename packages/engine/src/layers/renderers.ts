@@ -43,6 +43,7 @@ import { renderFace } from './face/render';
 import { renderFewColors } from './few-colors/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
+import { renderFlame } from './flame/render';
 import { renderFraming } from './framing/render';
 import { renderGallery } from './gallery/render';
 import { renderGlitch } from './glitch/render';
@@ -88,6 +89,7 @@ import { renderPdf } from './pdf/render';
 import { renderPerspectiveCrop } from './perspective-crop/render';
 import { renderPerspectiveWarp } from './perspective-warp/render';
 import { renderPhotoFilter } from './photo-filter/render';
+import { renderPictureFrame } from './picture-frame/render';
 import { renderPixelate } from './pixelate/render';
 import { renderPointColor } from './point-color/render';
 import { renderPosterize } from './posterize/render';
@@ -113,6 +115,7 @@ import { renderThreshold } from './threshold/render';
 import { renderTimeline } from './timeline/render';
 import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
+import { renderTree } from './tree/render';
 import { renderTrim } from './trim/render';
 import { renderUpscale } from './upscale/render';
 import { renderVideo } from './video/render';
@@ -229,6 +232,9 @@ export const renderers: {
   image: renderImage,
   instance: renderInstance,
   symbols: renderSymbols,
+  tree: renderTree,
+  'picture-frame': renderPictureFrame,
+  flame: renderFlame,
   bitmap: renderBitmap,
   video: renderVideo,
   path: renderPath,

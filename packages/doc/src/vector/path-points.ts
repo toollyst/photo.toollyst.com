@@ -473,6 +473,23 @@ export function pathOnPicture(
   return isShapeStep(step) ? outlineInPixels(step, frame) : null;
 }
 
+/**
+ * The line of a path layer or a shape as 0–1 of the picture: for a layer
+ * whose own path lies on the picture itself (a flame) to start along it.
+ * Null for any other layer.
+ */
+export function lineOnPicture(
+  photo: PhotoDocument,
+  stepId: string,
+  frame: Size,
+): PathData | null {
+  const path = pathOnPicture(photo, stepId, frame);
+  return (
+    path &&
+    mapPath(path, ({ x, y }) => ({ x: x / frame.width, y: y / frame.height }))
+  );
+}
+
 /** A shape's outline in pixels of the picture; null for what has none. */
 export function outlineInPixels(step: Step, frame: Size): PathData | null {
   const outline = outlineOf(step, frame);

@@ -216,6 +216,12 @@ const NO_COUNTERPART: Record<string, string> = {
   threeDBevelWidth: 'Illustrator’s bevel width is a % of the object',
   threeDBevelHeight: 'Illustrator’s bevel height is a % of the object',
   textWrapOffset: 'Illustrator’s Text Wrap Offset has no documented most',
+  'picture-frame.size':
+    'a share of the picture: half its shorter side is already all frame',
+  'picture-frame.margin': 'as picture-frame.size',
+  'flame.width':
+    'a share of the picture: twice its shorter side is 600 000 px on the largest',
+  'flame.length': 'as flame.width',
   'live-paint.gap':
     'Illustrator’s Gap Detection sizes have no documented range',
 };

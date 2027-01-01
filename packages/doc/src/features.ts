@@ -1759,6 +1759,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'path-from-area',
+    name: 'As path',
+    description:
+      'The selection’s edge as a path of few points, to edit, fill or draw along, on a new layer.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
+  },
+  {
     id: 'heal-blemishes',
     name: 'Heal blemishes',
     description:

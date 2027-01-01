@@ -346,8 +346,44 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
       { label: msg('Vignette'), keys: ['vignette', 'midpoint'] },
     ],
   }),
+  tree: () => ({
+    top: ['species', 'seed', 'leaves', 'light'],
+    more: [
+      {
+        label: msg('Form'),
+        keys: ['branches', 'spread', 'thickness', 'leafSize'],
+      },
+      {
+        label: msg('Coloring'),
+        keys: ['colors', 'bark', 'leafFrom', 'leafTo'],
+      },
+    ],
+  }),
+  'picture-frame': () => ({
+    top: ['style', 'size', 'margin', 'detail', 'light', 'seed'],
+    more: [{ label: msg('Coloring'), keys: ['colors', 'color', 'second'] }],
+  }),
+  flame: () => ({
+    top: ['flame', 'path', 'width', 'length', 'tongues', 'direction', 'seed'],
+    more: [
+      { label: msg('Form'), keys: ['turbulence', 'detail', 'glow'] },
+      { label: msg('Coloring'), keys: ['hot', 'color', 'edge'] },
+    ],
+  }),
   graph: () => ({
-    top: ['graph', 'data', 'colors', 'legend', 'labels', 'values'],
+    top: [
+      'graph',
+      'data',
+      'colors',
+      'design',
+      'designFit',
+      'designEach',
+      'designSlide',
+      'designTint',
+      'legend',
+      'labels',
+      'values',
+    ],
     more: [
       {
         label: msg('Axis'),

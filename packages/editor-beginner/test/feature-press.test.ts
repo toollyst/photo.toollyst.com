@@ -38,6 +38,8 @@ test('every feature’s button is drawn in one place, and pressed one way', () =
     'features/area-tools/ui/change-buttons.tsx',
     // What their forms ask for, done.
     'features/area-work/model/ways.ts',
+    // As path, in the line the pen has now.
+    'features/area-work/model/works.ts',
     'features/area-work/ui/stroke-form.tsx',
     'features/artboard-tool/ui/canvas-size-form.tsx',
     'features/artboard-tool/ui/trim-marks-form.tsx',

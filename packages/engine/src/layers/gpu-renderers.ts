@@ -87,6 +87,7 @@ import { gpuPdf } from './pdf/gpu';
 import { gpuPerspectiveCrop } from './perspective-crop/gpu';
 import { gpuPerspectiveWarp } from './perspective-warp/gpu';
 import { gpuPhotoFilter } from './photo-filter/gpu';
+import { gpuPictureFrame } from './picture-frame/gpu';
 import { gpuPixelate } from './pixelate/gpu';
 import { gpuPointColor } from './point-color/gpu';
 import { gpuPosterize } from './posterize/gpu';
@@ -111,6 +112,7 @@ import { gpuThreshold } from './threshold/gpu';
 import { gpuTimeline } from './timeline/gpu';
 import { gpuTone } from './tone/gpu';
 import { gpuTransform } from './transform/gpu';
+import { gpuTree } from './tree/gpu';
 import { gpuTrim } from './trim/gpu';
 import { gpuUpscale } from './upscale/gpu';
 import { gpuVideo } from './video/gpu';
@@ -131,6 +133,8 @@ import { gpuWideAngle } from './wide-angle/gpu';
 export const NOT_ON_GPU_YET = {
   'few-colors':
     'mixes its colors pixel by pixel on the processor (`adjust/few-colors.ts`), in 8 bits: what it leaves is handed over as the engine switches',
+  flame:
+    'works its fire out on the processor (`core/drawn/flame.ts`), in 8 bits: what it draws is handed over as the engine switches',
   rub: 'rubs dab by dab on the processor (`retouch/rub.ts`), in 16 bits: what it reads and leaves is handed over as the engine switches',
   board: "is the pipeline's own work: its layers, drawn on a clear picture",
 } as const;
@@ -243,6 +247,8 @@ const byKind: {
   audio: gpuAudio,
   custom: gpuCustom,
   dimension: gpuDimension,
+  tree: gpuTree,
+  'picture-frame': gpuPictureFrame,
   encode: gpuEncode,
   gallery: gpuGallery,
   'gradient-mesh': gpuGradientMesh,

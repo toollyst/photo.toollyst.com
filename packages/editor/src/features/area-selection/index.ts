@@ -19,6 +19,7 @@ export {
   saveSelection,
   selectArea,
   selectionMask,
+  selectionToPath,
   strokeSelection,
   transformSelection,
 } from './lib/area';

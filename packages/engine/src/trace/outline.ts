@@ -37,14 +37,23 @@ function fieldOf({ data, width, height }: Mask, scale: number) {
   return { field, w, h };
 }
 
-/** The edge of what is in a mask, 0–1 of it; empty when nothing is, or the edge is nowhere. */
-export function maskOutline(mask: Mask): PathData {
+/**
+ * The edge of what is in a mask, 0–1 of it; empty when nothing is, or the
+ * edge is nowhere. `within`: how far the path may lie from it, in pixels of
+ * the mask (the more, the fewer its points); near enough for a line along
+ * it when left out.
+ */
+export function maskOutline(mask: Mask, within?: number): PathData {
   const long = Math.max(mask.width, mask.height);
-  const { field, w, h } = fieldOf(mask, Math.min(1, TRACE_SIDE.logo / long));
+  // Looked at so small that a pixel of it is half of what it may be off.
+  const fine = within ? 0.5 / within : 0;
+  const scale = Math.min(1, Math.max(fine, TRACE_SIDE.logo / long));
+  const { field, w, h } = fieldOf(mask, scale);
+  const tolerance = within ? Math.max(0.25, within * scale) : TOLERANCE;
   const path: PathData = [];
   for (const loop of contours(field, w, h)) {
     if (Math.abs(areaOf(loop)) < LEAST) continue;
-    const fitted = fitLoop(loop, { tolerance: TOLERANCE });
+    const fitted = fitLoop(loop, { tolerance });
     if (!fitted) continue;
     const at = (p: { x: number; y: number }) => ({ x: p.x / w, y: p.y / h });
     path.push({

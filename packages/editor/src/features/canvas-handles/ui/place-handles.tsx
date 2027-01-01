@@ -7,6 +7,7 @@ import { useT } from '../../../shared/i18n';
 import { boxOn, flatAt } from '../../../shared/lib/stage-turn';
 import { heldIn, hundredths, type Pixels } from '../lib/place-geometry';
 import { useStageRoom } from '../lib/use-stage-room';
+import { ArcHandles } from './arc-handles';
 import { CornerHandles } from './corner-handles';
 import { EndsHandles } from './ends-handles';
 import { aside } from './light-line';
@@ -182,6 +183,16 @@ export function PlaceHandles({
                   <CornerHandles
                     key={place.label}
                     rounded={place}
+                    image={image}
+                    at={at}
+                    {...holding}
+                  />
+                );
+              case 'arc':
+                return (
+                  <ArcHandles
+                    key={place.label}
+                    arc={place}
                     image={image}
                     at={at}
                     {...holding}

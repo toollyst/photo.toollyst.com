@@ -1,5 +1,6 @@
 import { placeContext } from '../../core/place/placement';
 import { createCanvas } from '../../render/canvas';
+import { brushArtOf } from '../brushes';
 import type { LayerRenderer } from '../define';
 import { paintMarks } from '../paint';
 import { ensureFont } from '../text/fonts';
@@ -7,6 +8,7 @@ import { wordTop } from '../text/labels';
 import { fontFamilyOf } from '../text/layout';
 import type { graph } from './spec';
 import {
+  designOf,
   GRAPH_WEIGHT,
   type GraphWords,
   graphBox,
@@ -23,7 +25,7 @@ import {
 export const renderGraph: LayerRenderer<typeof graph.props> = async (
   input,
   props,
-  _context,
+  context,
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   const values = props as unknown as Record<string, unknown>;
@@ -40,7 +42,13 @@ export const renderGraph: LayerRenderer<typeof graph.props> = async (
   placeContext(ctx, props.placement, input);
   paintMarks(
     ctx,
-    graphMarks(layout, box, loaded?.words ?? null, props.textColor),
+    graphMarks(
+      layout,
+      box,
+      loaded?.words ?? null,
+      props.textColor,
+      designOf(values, await brushArtOf(values, context.art)),
+    ),
   );
   if (loaded) return canvas;
   ctx.textBaseline = 'top';

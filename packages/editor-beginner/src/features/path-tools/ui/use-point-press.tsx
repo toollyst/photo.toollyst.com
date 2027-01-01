@@ -10,10 +10,13 @@ import {
 import {
   addPoint,
   bendSegment,
+  isStraight,
   type PathData,
   type PathPlaceAt,
   type PathPoint,
+  segmentCount,
   shiftPoints,
+  type Touch,
   withHandle,
 } from '@photo/engine';
 import {
@@ -33,6 +36,7 @@ import {
 } from '../../../shared/model/tools/photo-line';
 import { OnPicture } from '../../../shared/ui/stage/drawn-line';
 import { fingerGone, showUnder } from '../../../shared/ui/stage/finger-loupe';
+import { TouchMark } from '../../../shared/ui/stage/touch-mark';
 import {
   type Hit,
   hitOn,
@@ -42,7 +46,7 @@ import {
   samePlace,
   shownHandles,
 } from '../lib/hit';
-import { land, landingOf } from '../lib/landing';
+import { land, landingOf, touchOf } from '../lib/landing';
 import { Twice } from '../lib/twice';
 import { usePathOptions } from '../model/options';
 import {
@@ -55,6 +59,20 @@ import {
 import { PathMarks } from './path-marks';
 
 const PIXELS = { width: 1, height: 1 };
+
+/** The points beside one that a straight line goes to. */
+function straightTo(path: PathData, { subpath, point }: PathPlaceAt) {
+  const own = path[subpath];
+  if (!own) return [];
+  const count = segmentCount(own);
+  const before = own.closed && !point ? count - 1 : point - 1;
+  return [
+    ...(before >= 0 && isStraight(own, before) ? [own.points[before]] : []),
+    ...(point < count && isStraight(own, point)
+      ? [own.points[(point + 1) % own.points.length]]
+      : []),
+  ];
+}
 
 const withPoint = (
   path: PathData,
@@ -104,6 +122,7 @@ export function usePointPress(photoId: string): {
   );
   const [twice] = useState(() => new Twice());
   const [round, setRound] = useState<{ from: XY; to: XY } | null>(null);
+  const [touch, setTouch] = useState<Touch | null>(null);
 
   const press = (event: ReactPointerEvent<HTMLElement>) => {
     const photo = usePhotoStore.getState().photos[photoId];
@@ -163,6 +182,7 @@ export function usePointPress(photoId: string): {
         },
         end: (done, moved) => {
           fingerGone();
+          setTouch(null);
           if (moved) twice.forget();
           else if (done) still?.();
         },
@@ -224,6 +244,7 @@ export function usePointPress(photoId: string): {
       const taken = was ? picked : [...(more ? picked : []), hit.place];
       pickPoints(stepId, taken);
       const landing = landingOf(photo, frame, stepId);
+      const beside = taken.length === 1 ? straightTo(path, hit.place) : [];
       drag(
         (hand, { shift }) => {
           const to = {
@@ -232,7 +253,8 @@ export function usePointPress(photoId: string): {
           };
           const goal = shift
             ? toEighth(point, to, PIXELS)
-            : land(to, landing, lands);
+            : land(to, landing, lands, beside);
+          setTouch(touchOf(goal));
           return shiftPoints(path, taken, goal.x - point.x, goal.y - point.y);
         },
         // One of several, pressed alone.
@@ -286,6 +308,7 @@ export function usePointPress(photoId: string): {
           picked={picked}
           handles={handles}
         />
+        <TouchMark touch={touch} frame={line.frame} />
         {box ? (
           <OnPicture frame={line.frame}>
             <rect

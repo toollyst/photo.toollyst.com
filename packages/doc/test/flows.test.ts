@@ -23,6 +23,7 @@ import {
   type PhotoPorts,
   patternFlow,
   selectArea,
+  selectionPathFlow,
   strokeBand,
   strokeSelectionFlow,
   toPathFlow,
@@ -326,6 +327,41 @@ describe('flows through the window', () => {
     );
     expect(ports.asked).toEqual(['outline']);
     expect(after(boxed, round.edit).steps.at(-1)?.toolId).toBe('layer:path');
+  });
+
+  it('Make Work Path: the selection’s edge as a path, outlines as they are, one drawn by pixels found', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    const line = { width: 2, color: '#112233' };
+    expect(await selectionPathFlow(one.photo, line, ports)).toEqual({
+      problem: 'nothing',
+    });
+    const found = after(one.photo, selectArea(one.photo, { kind: 'subject' }));
+    const traced = await made(selectionPathFlow(found, line, ports), found);
+    expect(ports.asked).toEqual(['outline']);
+    expect(traced.edit?.label).toBe('Path from selection');
+    const done = after(found, traced.edit);
+    expect(done.area).toEqual(found.area);
+    expect(done.steps.at(-1)).toMatchObject({
+      toolId: 'layer:path',
+      values: {
+        fill: 'transparent',
+        stroke: '#112233',
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+      },
+    });
+    const round = after(
+      one.photo,
+      selectArea(one.photo, {
+        kind: 'ellipse',
+        rect: { x: 0.2, y: 0.2, width: 0.4, height: 0.4 },
+      }),
+    );
+    const own = await made(selectionPathFlow(round, line, ports), round);
+    expect(ports.asked).toEqual(['outline']);
+    expect(after(round, own.edit).steps.at(-1)).toMatchObject({
+      values: { path: [{ closed: true, points: { length: 4 } }] },
+    });
   });
 
   it('Edit › Stroke of a soft edge fills a band as soft along it', async () => {

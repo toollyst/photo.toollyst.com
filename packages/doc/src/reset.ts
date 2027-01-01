@@ -89,6 +89,7 @@ export const RESET_TEXTS: ReadonlySet<string> = new Set([
 export const KEPT_NAMES: ReadonlySet<string> = new Set([
   'text.text',
   'graph.data',
+  'graph.design',
   'custom.kernel',
   'svg-filter.filter',
   'instance.of',
@@ -132,6 +133,8 @@ export const BOX_STARTS: Readonly<
   graph: 'default',
   image: 'default',
   symbols: 'default',
+  tree: 'default',
+  'picture-frame': 'default',
   instance: 'default',
   bitmap: 'turn',
   path: 'turn',

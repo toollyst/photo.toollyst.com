@@ -60,6 +60,31 @@ const NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     prime105: '105 mm lens flare',
     movie: 'Movie lens flare',
   },
+  flame: {
+    along: 'Flame',
+    rising: 'Burning line',
+    candle: 'Candle flame',
+  },
+  tree: Object.fromEntries(
+    ['oak', 'maple', 'birch', 'poplar', 'willow', 'pine', 'spruce', 'palm'].map(
+      (each) => [each, `${each[0].toUpperCase()}${each.slice(1)} tree`],
+    ),
+  ),
+  'picture-frame': {
+    wood: 'Wood frame',
+    gilded: 'Gilded frame',
+    black: 'Black and gold frame',
+    mat: 'Mat frame',
+    lines: 'Line frame',
+    deco: 'Art deco frame',
+    vine: 'Vine frame',
+    garland: 'Garland frame',
+    flowers: 'Flower frame',
+    dots: 'Dotted frame',
+    waves: 'Wavy frame',
+    scrolls: 'Scroll frame',
+    stamp: 'Postage stamp frame',
+  },
   lighting: {
     spot: 'Spotlight',
     point: 'Point light',

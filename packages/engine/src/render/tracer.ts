@@ -1,4 +1,5 @@
 import type { PathData } from '../core/path/vector-path';
+import type { DxfDrawing } from '../dxf/read';
 import type { TraceSettings } from '../trace/settings';
 import type { TracedPicture } from '../trace/trace';
 import type {
@@ -103,15 +104,23 @@ export class Tracer {
     );
   }
 
-  /** The edge of the mask `draw` gives as a path, 0–1 of it, in its turn as a trace is. */
+  /** The edge of the mask `draw` gives as a path, 0–1 of it and off it by no more than `within` pixels, in its turn as a trace is. */
   outline(
     draw: () => Promise<MaskBytes>,
-    options?: TraceOptions,
+    { within, ...options }: TraceOptions & { within?: number } = {},
   ): Promise<PathData> {
     return this.inLine<MaskBytes, PathData>(
       draw,
-      (id, mask) => ({ type: 'outline', id, mask }),
+      (id, mask) => ({ type: 'outline', id, mask, within }),
       options,
+    );
+  }
+
+  /** The drawing a DXF file is, in its turn as a trace is. */
+  drawing(file: Blob): Promise<DxfDrawing> {
+    return this.inLine<{ data: Uint8Array }, DxfDrawing>(
+      async () => ({ data: new Uint8Array(await file.arrayBuffer()) }),
+      (id, read) => ({ type: 'dxf', id, file: read }),
     );
   }
 

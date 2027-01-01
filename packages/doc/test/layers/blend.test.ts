@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blendSteps, blendValue } from '../../src';
+import { blendProblem, blendSteps, blendValue, type Step } from '../../src';
 import { after, EMPTY, layered } from '../fixtures';
 
 const FRAME = { width: 1000, height: 1000 };
@@ -42,6 +42,25 @@ describe('blendValue', () => {
     // Words and kinds don't ease: the first half is a's.
     expect(blendValue('a', 'b', 0.4)).toBe('a');
     expect(blendValue('a', 'b', 0.6)).toBe('b');
+  });
+});
+
+describe('what blends with what', () => {
+  const step = (toolId: string, values = {}): Step => ({
+    id: toolId,
+    toolId,
+    values: { placement: box(0, 0, 0.2), ...values },
+    enabled: true,
+  });
+  const star = step('layer:shape', { shape: 'star' });
+  const circle = step('layer:shape', { shape: 'ellipse' });
+
+  it('any two outlines do, letters only with letters, and a photo’s setting with nothing', () => {
+    expect(blendProblem(star, circle, FRAME)).toBeNull();
+    const text = step('layer:text', { text: 'Hi' });
+    expect(blendProblem(star, text, FRAME)).toBe('text');
+    expect(blendProblem(text, { ...text, id: 'b' }, FRAME)).toBeNull();
+    expect(blendProblem(star, step('layer:adjust'), FRAME)).toBe('outline');
   });
 });
 

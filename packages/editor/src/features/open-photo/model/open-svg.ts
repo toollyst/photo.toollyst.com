@@ -1,5 +1,11 @@
-import { importSvgLayers, svgPictures } from '@photo/doc';
-import { MAX_CANVAS, readSvg, type Size, type SvgDrawing } from '@photo/engine';
+import { importSvgLayers, setMeasure, svgPictures } from '@photo/doc';
+import {
+  MAX_CANVAS,
+  readSvg,
+  type Size,
+  type SvgDrawing,
+  type Unit,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -68,7 +74,7 @@ export function svgAssets(
 export const picturesIn = (drawing: SvgDrawing) => svgPictures(drawing);
 
 const baseName = (name: string) =>
-  name.replace(/\.svg$/i, '').trim() || 'Drawing';
+  name.replace(/\.(svg|dxf)$/i, '').trim() || 'Drawing';
 
 export type SvgOpened = {
   photoId: string;
@@ -111,23 +117,31 @@ export function putSvgOnPhoto(
  * says when) with the drawing on it as layers. Throws when the text is
  * not SVG.
  */
-export async function openSvg(svg: {
+export const openSvg = (svg: {
   name: string;
   text: string;
   from?: File;
-}): Promise<SvgOpened> {
-  const drawing = readSvg(svg.text);
+}): Promise<SvgOpened> => openDrawing(readSvg(svg.text), svg);
+
+/** A drawing read from a file opened as a new photo (`openSvg`); `measured` is how it is measured, where the file says. */
+export async function openDrawing(
+  drawing: SvgDrawing,
+  svg: { name: string; from?: File },
+  measured?: { ppi: number; units: Unit },
+): Promise<SvgOpened> {
   const name = baseName(svg.name);
   const canvas = svgCanvas(drawing);
   const photo = await openClearPhoto(canvas, name);
   const assets = svgAssets(picturesIn(drawing), svg.from);
-  const made = usePhotoStore.getState().openWith(photo.id, (now) =>
-    importSvgLayers(now, drawing, {
+  const made = usePhotoStore.getState().openWith(photo.id, (now) => {
+    const edit = importSvgLayers(now, drawing, {
       frame: { width: now.source.width, height: now.source.height },
       name,
       assets,
-    }),
-  );
+    });
+    const layout = measured && setMeasure(now, measured)?.layout;
+    return edit && { ...edit, ...(layout ? { layout } : {}) };
+  });
   return {
     photoId: photo.id,
     layerIds: made?.layerIds ?? [],

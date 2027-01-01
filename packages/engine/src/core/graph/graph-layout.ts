@@ -11,6 +11,7 @@ import {
   niceAxis,
   stepDecimals,
 } from './graph-data';
+import type { Stand } from './graph-design';
 
 /*
  * A graph laid out in its box (Illustrator's nine graph types): what it
@@ -103,6 +104,8 @@ export type GraphItem = {
   /** The series it draws, and the row (category, or pie). */
   series?: number;
   row?: number;
+  /** A column: where it stands, for a picture in its place. */
+  stand?: Stand;
 };
 
 export type GraphLabel = {
@@ -484,6 +487,7 @@ function upright(s: Setup, out: GraphLayout) {
     plot.y +
     plot.height -
     ((clampTo(value, axis.min, axis.max) - axis.min) / span) * plot.height;
+  const per = plot.height / span;
   const base = yOf(clampTo(0, axis.min, axis.max));
   const end = plot.y + plot.height;
   // Grid and the value axis's words.
@@ -592,6 +596,7 @@ function upright(s: Setup, out: GraphLayout) {
             role: 'column',
             series,
             row: i,
+            stand: { way: 'up', base, tip: y, from: x, size: width, per },
           });
           valueLabel(
             value(v, series),
@@ -623,6 +628,7 @@ function upright(s: Setup, out: GraphLayout) {
           role: 'column',
           series,
           row: i,
+          stand: { way: 'up', base: y0, tip: y1, from: x, size: width, per },
         });
         valueLabel(
           value(v, series),
@@ -1031,6 +1037,7 @@ function sideways(s: Setup, out: GraphLayout) {
   const xOf = (value: number) =>
     plot.x +
     ((clampTo(value, axis.min, axis.max) - axis.min) / span) * plot.width;
+  const per = plot.width / span;
   const base = xOf(clampTo(0, axis.min, axis.max));
   const end = plot.y + plot.height;
   for (const { value, text } of ticks) {
@@ -1098,6 +1105,7 @@ function sideways(s: Setup, out: GraphLayout) {
           role: 'column',
           series,
           row: i,
+          stand: { way: 'across', base, tip: x, from: y, size: height, per },
         });
         if (options.values && size) {
           out.labels.push({
@@ -1132,6 +1140,7 @@ function sideways(s: Setup, out: GraphLayout) {
         role: 'column',
         series,
         row: i,
+        stand: { way: 'across', base: x0, tip: x1, from: y, size: height, per },
       });
       const text = s.value(v, series);
       const size = Math.min(

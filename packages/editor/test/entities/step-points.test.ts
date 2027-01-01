@@ -81,6 +81,23 @@ describe('the places a layer lets be dragged on the photo', () => {
     }
   });
 
+  test('an ellipse’s piece: where it begins and ends, and no other shape’s', () => {
+    const arcs = (values: object) =>
+      stepPlaces(step('layer:shape', values)).filter(
+        ({ type }) => type === 'arc',
+      );
+    expect(arcs({ shape: 'ellipse', pieStart: 30, pieEnd: 120 })).toMatchObject(
+      [
+        {
+          start: 30,
+          end: 120,
+          props: { start: 'layer.pieStart', end: 'layer.pieEnd' },
+        },
+      ],
+    );
+    expect(arcs({ shape: 'rect' })).toEqual([]);
+  });
+
   test('no other layer has any yet', () => {
     expect(
       layerTools
@@ -95,6 +112,7 @@ describe('the places a layer lets be dragged on the photo', () => {
       'layer:blur',
       'layer:dimension',
       'layer:distort',
+      'layer:flame',
       'layer:lens-flare',
       'layer:lighting',
       'layer:repeat',

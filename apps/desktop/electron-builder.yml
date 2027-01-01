@@ -51,6 +51,10 @@ fileAssociations:
     name: SVG drawing
     role: Editor
     mimeType: image/svg+xml
+  - ext: dxf
+    name: DXF drawing
+    role: Viewer
+    mimeType: image/vnd.dxf
   - ext: [psd, psb]
     name: Photoshop file
     role: Editor

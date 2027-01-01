@@ -4,6 +4,7 @@ import {
   DENOISE_TOOL,
   LENS_TOOL,
   type LibraryEntry,
+  lineOnPicture,
   MATCH_TOOL,
   ownStep,
   WIDE_ANGLE_TOOL,
@@ -28,6 +29,7 @@ import {
 import {
   type FormValues,
   getLayerSpec,
+  layerIs,
   type Placement,
   REGION_PROPS,
 } from '@photo/engine';
@@ -641,6 +643,24 @@ const addPlacedBlur =
     return added;
   };
 
+/**
+ * A flame, on a layer of its own: along the path or the outline picked as
+ * it is added, its line its own from then on; else where its layer has it.
+ */
+function addFlame(
+  photoId: string,
+  choice: Pick<LayerChoice, 'toolId' | 'name' | 'values'>,
+): boolean {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const path =
+    photo?.selection.kind === 'step' &&
+    lineOnPicture(photo, photo.selection.stepId, layerFrame(photo));
+  return addOnTop(photoId, {
+    ...choice,
+    values: { ...choice.values, ...(path ? { path } : {}) },
+  });
+}
+
 const blurVariant = (method: string) =>
   layerVariants('blur').find(({ value }) => value === method);
 
@@ -749,16 +769,29 @@ function overItem(
         ...sample,
       },
     },
-    on: 'here',
-    add: (photoId, _, here) =>
-      lay(
-        photoId,
-        {
-          toolId,
-          values: { ...values, ...filterValues(photoId, kind, variant) },
-        },
-        here,
-      ),
+    ...(layerIs(kind, 'content')
+      ? {
+          // A thing of its own, not a change of what is under it.
+          on: 'placed',
+          add: (photoId) =>
+            (kind === 'flame' ? addFlame : addOnTop)(photoId, {
+              toolId,
+              name: variant?.name ?? name,
+              values: { ...values, ...filterValues(photoId, kind, variant) },
+            }),
+        }
+      : {
+          on: 'here',
+          add: (photoId, _, here) =>
+            lay(
+              photoId,
+              {
+                toolId,
+                values: { ...values, ...filterValues(photoId, kind, variant) },
+              },
+              here,
+            ),
+        }),
     ...OWN_WAY[key],
   };
 }

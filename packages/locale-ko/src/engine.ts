@@ -3305,4 +3305,100 @@ export const engine: Messages = {
   'By its letters': '글자를 따라',
   'Justified Arabic is drawn longer where its letters join, rather than with wider spaces.':
     '양쪽 맞춤한 아랍어를 띄어쓰기를 넓히지 않고 글자가 이어진 곳을 늘여 맞춥니다.',
+  'Piece of a pie': '부채꼴',
+  'Picture in its columns': '막대를 채우는 그림',
+  'The stepId or layer id of the layer each column is made of, usually a hidden one; one for each series, apart by ";", or one for all. Change that layer and the graph changes.':
+    '막대마다 쓰는 레이어의 id입니다. 계열마다 하나씩 ";"로 나누거나, 모두에 하나를 씁니다. 그 레이어를 고치면 그래프도 바뀝니다.',
+  'How it fills a column': '채우는 방식',
+  Stretched: '늘이기',
+  Grown: '함께 키우기',
+  'Stretched at one place': '한 곳만 늘이기',
+  'Each stands for': '하나가 나타내는 값',
+  'How much one of a stack counts; 0 makes each as wide as its column.':
+    '쌓은 그림 하나가 얼마인지입니다. 0이면 막대의 너비에 맞춥니다.',
+  'Stretched at': '늘이는 자리',
+  'How far up the picture it is stretched; the rest keeps its shape.':
+    '그림의 어느 높이를 늘일지입니다. 나머지는 모양을 지킵니다.',
+  'In each series’ color': '계열의 색으로',
+  Tree: '나무',
+  'Grows a tree from a number, as Photoshop’s Render › Tree does, in outlines that stay sharp at any size: an oak, a maple, a birch, a poplar, a cherry in blossom, a willow, a pine, a spruce, a palm, bamboo, a shrub or a bare tree. It stands on the foot of its box.':
+    '번호로 나무를 키웁니다. 참나무, 단풍나무, 자작나무, 미루나무, 벚나무, 버드나무, 소나무, 가문비나무, 야자나무, 대나무, 관목, 겨울나무가 있고, 어느 크기에서나 또렷합니다. 상자의 바닥에 섭니다.',
+  Oak: '참나무',
+  Maple: '단풍나무',
+  Birch: '자작나무',
+  Poplar: '미루나무',
+  'Cherry blossom': '벚나무',
+  Willow: '버드나무',
+  Pine: '소나무',
+  Spruce: '가문비나무',
+  Palm: '야자나무',
+  Bamboo: '대나무',
+  Shrub: '관목',
+  'Bare tree': '겨울나무',
+  'Another number grows another tree of the kind.':
+    '번호를 바꾸면 같은 종류의 다른 나무가 자랍니다.',
+  'Leaf size': '잎 크기',
+  Branches: '가지',
+  'How far its branches reach.': '가지가 뻗는 폭입니다.',
+  'How thick its trunk and branches are.': '줄기와 가지의 굵기입니다.',
+  'Light from': '빛의 방향',
+  'Where the light comes from, counterclockwise from the right.':
+    '빛이 오는 쪽입니다. 오른쪽에서 반시계 방향으로 셉니다.',
+  'Its own': '기본색',
+  Bark: '줄기',
+  'Leaves in the shade': '그늘의 잎',
+  'Leaves in the light': '빛받은 잎',
+  'The box it grows in: it stands on its foot, as tall as fits.':
+    '나무가 자라는 상자입니다. 바닥에 서고, 들어가는 만큼 큽니다.',
+  'Picture frame': '액자',
+  'Draws a frame over the edges of the picture, as Photoshop’s Render › Picture Frame does, in outlines that stay sharp at any size: mouldings of wood, gold or black lacquer, a mat, lines, art deco, a vine, a garland, flowers, dots, waves, scrolls or a postage stamp. Its corners always meet.':
+    '사진의 가장자리에 액자를 그립니다. 나무, 금박, 검정과 금, 매트, 선, 아르데코, 덩굴, 잎 띠, 꽃, 점, 물결, 소용돌이, 우표가 있고, 어느 크기에서나 또렷하며 모서리가 늘 맞습니다.',
+  Wood: '나무',
+  Gilded: '금박',
+  'Black and gold': '검정과 금',
+  Mat: '매트',
+  'Art deco': '아르데코',
+  Vine: '덩굴',
+  Garland: '잎 띠',
+  Flowers: '꽃',
+  Scrolls: '소용돌이',
+  'Postage stamp': '우표',
+  'A share of the shorter side of the picture.':
+    '사진의 짧은 변에 대한 비율입니다.',
+  'How far in from the edge it begins.':
+    '가장자리에서 얼마나 안쪽에서 시작할지입니다.',
+  'Ornament size': '장식 크기',
+  'Second color': '둘째 색',
+  'Another number draws its leaves and its grain another way.':
+    '번호를 바꾸면 잎과 나뭇결이 달라집니다.',
+  'What it goes round: the whole picture by default.':
+    '액자를 두를 곳입니다. 처음에는 사진 전체입니다.',
+  Flame: '불꽃',
+  'Draws fire along a line, as Photoshop’s Render › Flame does: one flame whose body goes along it, many that rise from it (a burning edge, a word, a ring), or a candle’s. The line’s points are dragged on the picture.':
+    '선을 따라 불을 그립니다. 선을 따라 타는 불꽃 하나, 선에서 솟는 여러 불꽃(타는 가장자리, 글자, 고리), 촛불이 있습니다. 선의 점은 사진 위에서 끕니다.',
+  'Flame line': '불꽃의 선',
+  'Rising from the line': '선에서 솟기',
+  Candle: '촛불',
+  'The line it burns along, from its foot to its tip, or that it rises from: 0–1 of the picture.':
+    '불이 밑에서 끝까지 타는 선, 또는 솟아오르는 선입니다. 사진의 0–1입니다.',
+  'How wide a flame is, a share of the shorter side.':
+    '불꽃의 너비입니다. 짧은 변에 대한 비율입니다.',
+  'How high they rise, a share of the shorter side.':
+    '솟는 높이입니다. 짧은 변에 대한 비율입니다.',
+  'They rise to': '솟는 방향',
+  'Counterclockwise from the right; 90 is up.':
+    '오른쪽에서 반시계 방향이고, 90이 위입니다.',
+  Turbulence: '일렁임',
+  'How wild it is; 0 burns still.':
+    '얼마나 거칠게 타는지입니다. 0이면 잔잔합니다.',
+  'The light round it.': '둘레의 빛입니다.',
+  Hottest: '가장 뜨거운 곳',
+  'Flame color': '불꽃 색',
+  'Another number burns another way.': '번호를 바꾸면 다르게 탑니다.',
+  Thickness: '굵기',
+  'Chosen by you': '고른 색',
+  'Along a line': '선을 따라',
+  Foliage: '잎',
+  Flames: '불꽃 수',
+  Coloring: '배색',
 };

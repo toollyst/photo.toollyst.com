@@ -3,12 +3,14 @@ import { type Drawing, opaqueStyle, rgbaOfColor } from '../../render/drawing';
 import { drawnPicture } from '../../render/gpu/paint/drawing';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import type { PropsOf } from '../../schema';
+import { type ArtSources, brushArtOf } from '../brushes';
 import { drawMarks, placeTransform } from '../paint-ops';
 import { ensureFont } from '../text/fonts';
 import { wordTop } from '../text/labels';
 import { fontFamilyOf } from '../text/layout';
 import type { graph } from './spec';
 import {
+  designOf,
   GRAPH_WEIGHT,
   type GraphWords,
   graphBox,
@@ -27,19 +29,20 @@ import {
 export const gpuGraph: GpuRenderer<typeof graph.props> = async (
   input,
   props,
-  { device },
+  { device, art },
 ) =>
   drawnPicture(
     device,
     input.width,
     input.height,
-    await graphDrawing(input, props),
+    await graphDrawing(input, props, { art }),
   );
 
 /** What a graph draws on a picture `input` big, said to a sink. */
 export async function graphDrawing(
   input: Size,
   props: PropsOf<typeof graph.props>,
+  { art }: Pick<ArtSources, 'art'> = {},
 ): Promise<Drawing> {
   const values = props as unknown as Record<string, unknown>;
   const box = graphBox(values, input);
@@ -52,7 +55,13 @@ export async function graphDrawing(
   }
   const text = layout.labels.map((label) => label.text).join('');
   if (!loaded) await ensureFont(props.font, GRAPH_WEIGHT, text);
-  const marks = graphMarks(layout, box, loaded?.words ?? null, props.textColor);
+  const marks = graphMarks(
+    layout,
+    box,
+    loaded?.words ?? null,
+    props.textColor,
+    designOf(values, await brushArtOf(values, art ?? (async () => null))),
+  );
   const place = placeTransform(props.placement, input);
   return (sink, cover) => {
     drawMarks(sink, cover, marks, place);

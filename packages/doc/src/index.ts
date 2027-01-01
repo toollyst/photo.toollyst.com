@@ -702,6 +702,7 @@ export {
   type Prepared,
   patternFlow,
   type SkyPicture,
+  selectionPathFlow,
   strokeSelectionFlow,
   thenEdit,
   toPathFlow,
@@ -853,7 +854,12 @@ export {
   arrangeSteps,
   readingOrder,
 } from './layers/arrange';
-export { blendSteps, blendValue, MAX_BLEND_STEPS } from './layers/blend';
+export {
+  blendProblem,
+  blendSteps,
+  blendValue,
+  MAX_BLEND_STEPS,
+} from './layers/blend';
 export {
   EVEN,
   PACED,
@@ -1815,6 +1821,7 @@ export {
 export {
   type BrushArtKey,
   layBrushArt,
+  layGraphDesign,
 } from './retouch/brush-art';
 export {
   type BrushPreset,
@@ -2172,6 +2179,7 @@ export {
   joinAlong,
   joinPaths,
   type LiquifyDrag,
+  lineOnPicture,
   liquifyPaths,
   type PathDrag,
   type PathPointAt,

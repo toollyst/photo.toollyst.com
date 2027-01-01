@@ -995,11 +995,13 @@ export async function areaFillFor(
 /**
  * The edge of the selection as a path in 0–1 units of the picture, its
  * inversion folded in: outlines combined, or found where what the worker
- * draws of it is half in. Null when nothing is selected or left.
+ * draws of it is half in, `within` pixels of it. Null when nothing is
+ * selected or left.
  */
 export async function areaEdgeFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
   tools: Pick<PhotoPorts, 'frame' | 'combine' | 'areaOutline'>,
+  within?: number,
 ): Promise<PathData | null> {
   const { area } = photo;
   if (!area) return null;
@@ -1007,7 +1009,7 @@ export async function areaEdgeFor(
     inverted: true,
   });
   const job = path ? null : areaJob(photo, area);
-  const edge = path ?? (job ? await tools.areaOutline(job) : []);
+  const edge = path ?? (job ? await tools.areaOutline(job, within) : []);
   return edge.length ? edge : null;
 }
 

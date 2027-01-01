@@ -175,6 +175,14 @@ export type StepPlace = { /** What is there, in English. */ label: string } & (
         })[];
       };
     }
+  | {
+      type: 'arc';
+      box: Placement;
+      props: { start: string; end: string };
+      /** Degrees counterclockwise from the right. */
+      start: number;
+      end: number;
+    }
   | { type: 'pins'; prop: string; pins: readonly FieldPin[] }
   | { type: 'path'; prop: string; path: PathData; oneWay: boolean }
 );
@@ -341,6 +349,15 @@ export function stepPlaces(
           },
         };
       }
+      case 'arc':
+        return {
+          type: 'arc',
+          label,
+          box: props[place.box] as Placement,
+          props: { start: path(place.start), end: path(place.end) },
+          start: number(place.start),
+          end: number(place.end),
+        };
       case 'pins':
         return {
           type: 'pins',

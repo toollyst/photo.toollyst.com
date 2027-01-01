@@ -340,6 +340,7 @@ export {
   withSeries,
   withSeriesAt,
 } from './core/graph/graph-data';
+export { COLUMN_GRAPHS, designsOf } from './core/graph/graph-design';
 export { type GraphType, graphLayout } from './core/graph/graph-layout';
 export {
   type AreaMeasure,
@@ -468,6 +469,7 @@ export {
   deletePoints,
   extendSubpath,
   isSmooth,
+  isStraight,
   joinEnds,
   joinPoints,
   movePoints,
@@ -484,6 +486,7 @@ export {
   shiftPoints,
   withHandle,
 } from './core/path/path-edit';
+export { matchPaths } from './core/path/path-match';
 export {
   cleanOutline,
   combinePaths,
@@ -502,6 +505,12 @@ export {
   smoothPath,
 } from './core/path/path-ops';
 export { erasePathAlong, smoothPathAlong } from './core/path/path-tools';
+export {
+  type Touch,
+  type Touchable,
+  touchables,
+  touchNear,
+} from './core/path/path-touch';
 export {
   nearestAlong,
   type PathWalk,
@@ -835,6 +844,7 @@ export {
   cssRule,
   layerCss,
 } from './css/layer-css';
+export type { DxfUnit } from './dxf/read';
 export type { Glance, GlanceBox } from './file-worker/glance';
 export type {
   FilePicture,

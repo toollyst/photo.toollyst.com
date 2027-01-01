@@ -157,6 +157,7 @@ export const WHERE: Record<Own, Where> = {
   'sky-replacement': 'form',
   'fill-area': work('fill'),
   'stroke-area': work('stroke'),
+  'path-from-area': work('path'),
   'retouch-area': work('move'),
   'delete-area': work('erase'),
   'mask-from-area': work('mask'),
