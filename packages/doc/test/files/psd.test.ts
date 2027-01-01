@@ -1069,6 +1069,49 @@ describe('psdExportPlan', () => {
     };
   }
 
+  it('keeps what stays inside what is under it clipped, in a folder of the file', () => {
+    const base = add(EMPTY, 'layer:shape', { name: 'Base' });
+    const [holder] = base.steps;
+    const over = add(base, 'layer:shape', { name: 'Over' });
+    const top = over.steps.at(-2);
+    if (!holder.groupId || !top?.groupId) throw new Error('no board');
+    const both = {
+      id: 'both',
+      name: 'Both',
+      enabled: true,
+      board: true as const,
+    };
+    const photo: PhotoDocument = {
+      ...over,
+      steps: [
+        { ...holder, id: 'both-own', groupId: 'both' },
+        ...over.steps.map((step) =>
+          step === top
+            ? { ...step, values: { ...step.values, styleInside: true } }
+            : step,
+        ),
+      ],
+      groups: {
+        both,
+        ...Object.fromEntries(
+          Object.entries(over.groups).map(([id, group]) => [
+            id,
+            { ...group, parent: 'both' },
+          ]),
+        ),
+      },
+    };
+    const folder = psdExportPlan(photo).layers.find(
+      ({ name }) => name === 'Both',
+    );
+    expect(
+      folder?.children?.map(({ name, clipping }) => [name, !!clipping]),
+    ).toEqual([
+      ['Base', false],
+      ['Over', true],
+    ]);
+  });
+
   it('draws the picture under the layers, then each layer alone', () => {
     const photo = stack();
     const plan = psdExportPlan(photo);

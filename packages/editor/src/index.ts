@@ -381,6 +381,8 @@ export {
 } from './features/download-image';
 export {
   bakeLayers,
+  effectsToLayers,
+  flattenLayers,
   foldRows,
   LAYER_KEYS,
   type LayerAction,
@@ -392,6 +394,7 @@ export {
   selectedLayerIds,
   selectOne,
   showAlone,
+  tidyPhoto,
   useLayerShortcuts,
   useOpenedRuns,
   usePicked,

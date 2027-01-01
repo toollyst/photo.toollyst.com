@@ -910,6 +910,13 @@ export {
   setFit,
 } from './layers/fit-background';
 export {
+  effectLayersFlow,
+  type FlattenPart,
+  flattened,
+  flattenFlow,
+  hasEffectLayers,
+} from './layers/flatten-effects';
+export {
   fillFrame,
   frameOf,
   makeFrame,
@@ -959,6 +966,7 @@ export {
   mixLayers,
   mixOfLayer,
   mixOfNode,
+  nameFor,
   nameLayer,
   removeLayers,
   showLayers,
@@ -1010,9 +1018,7 @@ export {
 export { onlyPicture } from './layers/only-picture';
 export { pasteElement, pasteInAreaFlow, pasteOnPages } from './layers/paste';
 export { placePath } from './layers/place';
-export {
-  readAnew,
-} from './layers/read-anew';
+export { readAnew } from './layers/read-anew';
 export { replaceContents } from './layers/replace-contents';
 export { SAME_BY, type SameBy, sameAs } from './layers/same';
 export {
@@ -1029,6 +1035,7 @@ export {
   sprayLayerSymbols,
 } from './layers/symbols';
 export { isThingStep } from './layers/thing-step';
+export { type Tidied, tidyLayers, type Untidy, untidy } from './layers/tidy';
 export { isTied, tiedWith, tieLayers, untieLayers } from './layers/ties';
 export {
   type GroupTransform,
@@ -1732,6 +1739,7 @@ export {
 export {
   type Bake,
   type Baked,
+  type BakedEffect,
   type BakePlan,
   BITMAP_TOOL,
   bakeLayers,

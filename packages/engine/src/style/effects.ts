@@ -3,6 +3,7 @@ import type {
   LayerStyle,
   ShadowStyle,
   StrokePosition,
+  StyleEffect,
 } from '../layers/style';
 import {
   type Alpha,
@@ -320,6 +321,19 @@ export function styleReach(style: LayerStyle, unit: number): number {
 
 const blendsOf = (effects: { blend: string }[] = []) =>
   effects.map(({ blend }) => blend);
+
+/** One of the pictures a style is made of, drawn alone, and how it is laid there (`render/style.ts`). */
+export type EffectPart = {
+  effect: StyleEffect;
+  /** Which of a bevel's two, or of a stroke's two sides. */
+  part?: 'light' | 'shade' | 'inside';
+  /** Under what is on the layer, on it, or over it all. */
+  place: 'under' | 'on' | 'over';
+  opacity: number;
+  blend: string;
+  /** Painted only where what is under it draws (`styleInside`). */
+  inside?: true;
+};
 
 /** Whether any effect drawn over what is under the layer mixes other than normally. */
 export function blendsUnder(style: LayerStyle): boolean {

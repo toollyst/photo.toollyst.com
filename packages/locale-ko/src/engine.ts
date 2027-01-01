@@ -3259,4 +3259,7 @@ export const engine: Messages = {
   'Couldn’t load the model that knows names. Check your connection and try again.':
     '이름을 아는 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'This model of names is not supported.': '지원하지 않는 이름 모델입니다.',
+  'Stay inside what is under it': '아래 것 안에만',
+  'On another layer: painted only where what is under it there draws, edges and all, as Photoshop’s clipped layers are on their base.':
+    '다른 레이어 안에 있을 때, 그 안에서 아래에 그려진 곳에만 칠합니다. 포토샵의 클리핑 묶음처럼 가장자리까지 그대로 지킵니다.',
 };

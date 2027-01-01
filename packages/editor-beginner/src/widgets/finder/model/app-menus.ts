@@ -50,6 +50,7 @@ const MENUS: readonly { menu: AppMenuSection['menu']; lines: Lines }[] = [
       keys('layer.up', 'layer.down', 'layer.lock'),
       ids('layer:flip-horizontal', 'layer:flip-vertical'),
       keys('layer.find'),
+      ids('tidy:empty', 'tidy:hidden', 'tidy:effects', 'tidy:masks'),
       keys('layer.delete'),
     ],
   },

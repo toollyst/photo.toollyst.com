@@ -23,7 +23,6 @@ import { noiseIn } from './mask/area-edge';
 import { keepInside } from './mask/mask';
 import { readBands } from './mask/mask-bytes';
 import { askerFor, selecting } from './models/answering';
-import type { KnownAnswers } from './models/kept-answer';
 import { madeOf } from './models/model-answers';
 import { noiseSeen } from './noise';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
@@ -38,6 +37,7 @@ import type {
   Painted,
   PaintJob,
   StepJob,
+  WorkerRequest,
 } from './protocol';
 import { photoSideOf } from './scene';
 import { cutToDrawn, grownBox } from './screen/drawn';
@@ -46,6 +46,7 @@ import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 import { GivenRubs } from './strokes/area-rub';
 import { pictureKey, strokeKeys } from './strokes/stroke-cache';
+import type { DrawnEffect } from './style';
 
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
@@ -474,25 +475,108 @@ export async function areaFileOfMask(
   return { blob, frame: { width, height }, bounds, share };
 }
 
+/** How many rows are read at a time. */
+const LOOK_ROWS = 512;
+
+/** How much rounding can hide of how much is drawn, 0–1. */
+const MOST_ROUNDED = 4 / 255;
+
+/**
+ * `drawn` (layers on a clear picture) in the colors it has in `seen`, the
+ * same drawn over `below`: laid normally there, it looks as its blends made
+ * it. New pixels.
+ */
+function asSeenOver(
+  drawn: ImageBitmap,
+  seen: ImageBitmap,
+  below: ImageBitmap,
+): ImageBitmap {
+  const { width, height } = drawn;
+  const [canvas, context] = createCanvas(width, height);
+  const [, seenContext] = createCanvas(width, height);
+  const [, belowContext] = createCanvas(width, height);
+  context.drawImage(drawn, 0, 0);
+  seenContext.drawImage(seen, 0, 0);
+  belowContext.drawImage(below, 0, 0);
+  for (let top = 0; top < height; top += LOOK_ROWS) {
+    const rows = Math.min(LOOK_ROWS, height - top);
+    const band = context.getImageData(0, top, width, rows);
+    const over = seenContext.getImageData(0, top, width, rows).data;
+    const under = belowContext.getImageData(0, top, width, rows).data;
+    const { data } = band;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3]) continue;
+      const all = over[i + 3] / 255;
+      const there = under[i + 3] / 255;
+      let share = data[i + 3] / 255;
+      if (there === 1) {
+        // Rounded, a color can need a little more than is drawn to be had.
+        let needed = share;
+        for (let c = i; c < i + 3; c++) {
+          const room = over[c] < under[c] ? under[c] : 255 - under[c];
+          needed = Math.max(needed, Math.abs(over[c] - under[c]) / room || 0);
+        }
+        share = Math.min(1, share + MOST_ROUNDED, needed);
+        data[i + 3] = Math.ceil(share * 255 - 1e-6);
+        share = data[i + 3] / 255;
+      }
+      const rest = (1 - share) * there;
+      for (let c = i; c < i + 3; c++) {
+        data[c] = Math.round((over[c] * all - under[c] * rest) / share);
+      }
+    }
+    context.putImageData(band, 0, top);
+  }
+  return canvas.transferToImageBitmap();
+}
+
+/** A style's pictures as files, one at a time, from the lowest. */
+async function effectFiles(
+  drawn: DrawnEffect[],
+  { width, height }: Size,
+): Promise<NonNullable<BakeReply['effects']>> {
+  const made: NonNullable<BakeReply['effects']> = [];
+  for (const { part, picture, x, y } of drawn) {
+    const [canvas, context] = createCanvas(width, height);
+    context.drawImage(picture, x, y);
+    picture.close();
+    const whole = canvas.transferToImageBitmap();
+    try {
+      const report = await cutOut(whole);
+      if (report) made.push({ ...part, report });
+    } finally {
+      whole.close();
+    }
+  }
+  return made;
+}
+
 /**
  * Steps drawn into pixels of their own, at full size (see the `bake`
  * request), and which of them couldn't be drawn.
  */
 export async function bake(
   photo: PhotoState,
-  under: StepJob[],
-  draw: StepJob[],
-  clear: boolean,
-  area?: AreaJob,
-  /** What of models' answers the photo keeps is known for these steps: no model is asked again (`NOT_KEPT`). */
-  known?: KnownAnswers,
+  {
+    under,
+    draw,
+    clear,
+    area,
+    known,
+    over,
+    effects,
+  }: Omit<Extract<WorkerRequest, { type: 'bake' }>, 'type' | 'id' | 'photoId'>,
 ): Promise<BakeReply> {
   const failures = new Map<string, string>();
+  const drawnEffects: DrawnEffect[] = [];
   let smoothed = false;
   const work: Work = {
     live: () => !photo.dropped,
     status: () => {},
     failed: (stepId, why) => failures.set(stepId, why),
+    ...(effects
+      ? { effects: { of: effects, tell: (each) => drawnEffects.push(each) } }
+      : {}),
     ...(known
       ? {
           answers: {
@@ -509,11 +593,45 @@ export async function bake(
         }
       : {}),
   };
-  const report = await bakeWith(photo, under, draw, clear, area, work, cutOut);
+  let made: BakeReply['effects'];
+  const report = await bakeWith(
+    photo,
+    under,
+    draw,
+    clear,
+    area,
+    work,
+    async (drawn, base) => {
+      if (effects) {
+        made = await effectFiles(drawnEffects, drawn);
+        return null;
+      }
+      if (!over) return cutOut(drawn);
+      const below = over.length
+        ? await drawOnClear(over, base.bitmap, work, 1)
+        : base.bitmap;
+      const { bitmap: seen } = await reading([below], () =>
+        compose(
+          { bitmap: below, settings: base.settings },
+          draw,
+          sceneIn(photo, [...under, ...draw], work),
+        ),
+      );
+      const looked = asSeenOver(drawn, seen, below);
+      if (seen !== below) seen.close();
+      if (below !== base.bitmap) below.close();
+      try {
+        return await cutOut(looked);
+      } finally {
+        looked.close();
+      }
+    },
+  );
   return {
     report,
     failed: [...failures].map(([stepId, why]) => ({ stepId, why })),
     ...(smoothed ? { smoothed } : {}),
+    ...(made ? { effects: made } : {}),
   };
 }
 
@@ -525,7 +643,7 @@ async function bakeWith<T>(
   area: AreaJob | undefined,
   work: Work,
   /** What is wanted of the pixels, which are let go after. */
-  take: (drawn: ImageBitmap) => Promise<T>,
+  take: (drawn: ImageBitmap, base: Node) => Promise<T>,
 ): Promise<T> {
   // On a clear picture, what is under only gives its size.
   const base = await underOf(
@@ -545,13 +663,13 @@ async function bakeWith<T>(
             )
           ).bitmap;
       try {
-        if (!area) return await take(drawn);
+        if (!area) return await take(drawn, base.node);
         // What the selection looks at isn't in the pixels.
         const quiet: Work = { ...work, failed: undefined };
         const mask = await reading([drawn], () => areaMask(photo, area, quiet));
         const inside = keepInside(drawn, mask);
         try {
-          return await take(inside);
+          return await take(inside, base.node);
         } finally {
           inside.close();
         }

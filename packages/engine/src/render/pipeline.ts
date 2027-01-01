@@ -19,6 +19,7 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
 import {
+  blendInside,
   blendOver,
   decontaminated,
   knockedOut,
@@ -1069,6 +1070,7 @@ export async function computeBoard(
       drawn,
       style,
       String(props.blend) === 'source-over' ? backdrop : null,
+      work.effects?.of === first.id ? work.effects.tell : undefined,
     );
   }
   const blendIf = blendIfOf(props);
@@ -1078,6 +1080,16 @@ export async function computeBoard(
     const full = blendOver(backdrop, drawn, 100, String(props.blend), true);
     backdrop.close();
     const bitmap = mixedInto(base.bitmap, full, Number(props.opacity), mixMask);
+    return { bitmap, settings: buffer.settings, passthrough: false };
+  }
+  if (props.styleInside) {
+    const bitmap = blendInside(
+      base.bitmap,
+      drawn,
+      Number(props.opacity),
+      String(props.blend),
+      mixMask,
+    );
     return { bitmap, settings: buffer.settings, passthrough: false };
   }
   const bitmap = blendOver(

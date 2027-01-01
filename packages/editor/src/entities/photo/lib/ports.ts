@@ -2,6 +2,7 @@ import {
   ALL_SKY,
   areaJob,
   type Baked,
+  type BakedEffect,
   type BakePlan,
   type Flow,
   type FlowProblem,
@@ -21,6 +22,7 @@ import {
   type AreaExtent,
   type AreaJob,
   type AreaReport,
+  type BakeReport,
   combinePaths,
   type InstalledFace,
   isTraceStopped,
@@ -86,17 +88,24 @@ async function bakePixels(
     ...plan,
     area: withNoise({ ...photo, ...draft }, plan.area, photoSize(photo)),
   };
-  const { under, draw, clear, area } = drawn ?? plan;
+  const { under, draw, clear, area, over } = drawn ?? plan;
   // A moment looked back at: what models said of it before, and none asked.
   const known = plan.kept && (answersKnown(photoId, plan.kept) ?? NO_KNOWN);
   const report = await renderEngine
-    .bake(photoId, { under, draw, clear, area, known }, apart.failed)
+    .bake(photoId, { under, draw, clear, area, known, over }, apart.failed)
     .catch((error) => {
       throw asNotKept(error);
     });
   const lost = apart.layers();
   if (lost.length) throw new LayersNotDrawn(lost, photoId);
-  if (!report) return null;
+  return report && bakedOf(report, plan);
+}
+
+/** A bake's pixels kept as an asset, and where they lie. */
+function bakedOf(
+  report: BakeReport & { smoothed?: true },
+  plan: BakePlan,
+): Baked {
   const { frame } = report;
   return {
     assetId: addAsset(report.blob),
@@ -110,6 +119,27 @@ async function bakePixels(
     plan,
     ...(report.smoothed ? { smoothed: true } : {}),
   };
+}
+
+/** The pictures a layer's style is made of, as assets (`PhotoPorts.effects`); throws when what is on it can't be drawn. */
+async function bakeEffects(
+  photoId: string,
+  plan: BakePlan,
+  of: string,
+  draft?: Pick<PhotoDocument, 'steps' | 'groups'>,
+): Promise<BakedEffect[]> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  void renderEngine.open(photoId, photo.source.blob);
+  mustDraw(photoId, plan.draw, { draft: !!draft });
+  const apart = gatherNotDrawn({ ...photo, ...draft });
+  const made = await renderEngine.bakeEffects(photoId, plan, of, apart.failed);
+  const lost = apart.layers();
+  if (lost.length) throw new LayersNotDrawn(lost, photoId);
+  return made.map(({ report, ...part }) => ({
+    ...part,
+    baked: bakedOf(report, plan),
+  }));
 }
 
 /** How long a trace runs before a toast says what it is doing. */
@@ -378,6 +408,10 @@ export function photoPorts(
       // The worker draws on the photo's latest pixels.
       await computed();
       return bakePixels(photoId, plan, document);
+    },
+    async effects(plan, of) {
+      await computed();
+      return bakeEffects(photoId, plan, of, document);
     },
     cameraData: () => cameraData(photoId),
     cameraGain,

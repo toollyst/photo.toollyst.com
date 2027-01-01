@@ -3,6 +3,7 @@ import {
   areaAssets,
   assetRefs,
   type Brush,
+  type EffectPart,
   type FormValues,
   getLayerSpec,
   layerKindOf,
@@ -84,12 +85,17 @@ export type BakePlan = {
   clear: boolean;
   /** Keep only what is inside this area (a copy of an area selection). */
   area?: AreaJob;
+  /** With `clear`: in the colors it has over these there, or over the result of `under` when there are none, so what its blends make stays laid normally. */
+  over?: StepJob[];
   /**
    * A look back at the layers these are: what a model drew of them is taken
    * from what it answered before, and no model is asked again (`NotKept`).
    */
   kept?: Pick<PhotoDocument, 'steps' | 'groups'>;
 };
+
+/** One of the pictures a layer's style is made of, kept as an asset, and how it is laid. */
+export type BakedEffect = EffectPart & { baked: Baked };
 
 /** A picture can't be drawn again without a model, whose answer isn't kept. */
 export class NotKept extends Error {

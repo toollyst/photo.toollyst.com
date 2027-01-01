@@ -1,9 +1,11 @@
 import {
   bakePlan,
   type FlipAxis,
+  flattened,
   flipSteps,
   HOLDS,
   type Hold,
+  hasEffectLayers,
   holdLayers,
   holdsOf,
   isLayerLocked,
@@ -29,6 +31,8 @@ import {
   bakeLayers,
   copyAsCode,
   copyLayers,
+  effectsToLayers,
+  flattenLayers,
   LAYER_KEYS,
   type LayerAction,
   layerFrame,
@@ -57,6 +61,8 @@ import {
   Grid2x2CheckIcon,
   GroupIcon,
   ImageDownIcon,
+  Layers2Icon,
+  LayersIcon,
   LibraryBigIcon,
   LibraryIcon,
   Link2Icon,
@@ -100,6 +106,12 @@ export type LayerCommand = {
   behind?: string;
   run: () => void;
 };
+
+/** Effects and masks made pixels, in people's words. */
+export const FLATTEN_WORDS = {
+  effects: msg('Flatten the effects'),
+  masks: msg('Flatten the mask'),
+} as const;
 
 /** Layers copied as code, in people's words. */
 export const CODE_WORDS = {
@@ -241,6 +253,7 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
   const kept = ids.every((id) => isLayerLocked(photo, id));
   const [node] = one ? nodePath(layerTreeOf(photo), one).slice(-1) : [];
   const listed = one && listedAs(photo, one);
+  const listedIds = ids.map((id) => listedAs(photo, id));
   const thing =
     one &&
     (photo.groups[listed ?? '']
@@ -361,6 +374,30 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
             ids.map((id) => listedAs(photo, id)),
           ),
       },
+      ...(one && listed && hasEffectLayers(photo, listed)
+        ? [
+            {
+              id: 'effects-to-layers',
+              label: msg('Effects to layers'),
+              icon: LayersIcon,
+              behind: msg('Effects and mask'),
+              run: () => void effectsToLayers(photo.id, listed),
+            },
+          ]
+        : []),
+      ...(['effects', 'masks'] as const).flatMap((part): LayerCommand[] =>
+        flattened(photo, part, listedIds).length
+          ? [
+              {
+                id: `flatten-${part}`,
+                label: FLATTEN_WORDS[part],
+                icon: Layers2Icon,
+                behind: msg('Effects and mask'),
+                run: () => void flattenLayers(photo.id, part, listedIds),
+              },
+            ]
+          : [],
+      ),
       {
         id: 'show',
         label: shown ? msg('Hide') : msg('Show'),

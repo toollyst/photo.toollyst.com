@@ -1,5 +1,6 @@
 import {
   addLayer,
+  BOARD_TOOL,
   clipTo,
   FEATURES,
   mediaClips,
@@ -289,11 +290,21 @@ describe('finding a command by its name', () => {
       const edit = make(now);
       return edit ? settle(now, edit) : now;
     }, EMPTY);
+    // One shape hidden, the layer they are on with a shadow.
+    const untidied = asPhoto({
+      ...two,
+      steps: two.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? { ...step, values: { ...step.values, styleShadow: true } }
+          : { ...step, enabled: step.id !== over.id },
+      ),
+    });
     const all = commandsFor(asPhoto(EMPTY));
     const done = new Set<string>();
     for (const photo of [
       asPhoto(EMPTY),
       selected,
+      untidied,
       ...[
         'shape',
         'path',

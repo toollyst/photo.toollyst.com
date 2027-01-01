@@ -262,6 +262,7 @@ export {
   MAX_LUT_3D,
   parseCube,
   readLutFile,
+  sampleLut,
 } from './core/color/lut';
 export {
   readSmallLut,
@@ -1308,6 +1309,7 @@ export {
   CONTOURS,
   contourCurve,
 } from './style/contour';
+export type { EffectPart } from './style/effects';
 export {
   type FoundSurface,
   faceOutline,

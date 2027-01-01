@@ -3,7 +3,9 @@ import {
   type Feature,
   type FeatureContext,
   type FeatureTarget,
+  type FlattenPart,
   featuresFor,
+  flattened,
   GRAY_TOOL,
   getFeature,
   isCombinable,
@@ -11,6 +13,8 @@ import {
   ownStep,
   selectedThing,
   stepOf,
+  type Untidy,
+  untidy,
   viewsOf,
 } from '@photo/doc';
 import {
@@ -23,6 +27,7 @@ import {
   copyShown,
   duplicatePhoto,
   type FeatureId,
+  flattenLayers,
   goHome,
   heldTool,
   isPhone,
@@ -41,7 +46,9 @@ import {
   settingsSections,
   shownGroups,
   type Tool,
+  tidyPhoto,
   toolCommand,
+  translate,
   useHeldLayers,
   usePhotoStore,
   usePicked,
@@ -65,6 +72,7 @@ import {
   DownloadIcon,
   EyeIcon,
   HouseIcon,
+  Layers2Icon,
   type LucideIcon,
   MessageSquareIcon,
   PlusIcon,
@@ -72,6 +80,7 @@ import {
   ScissorsIcon,
   SliceIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
   WandSparklesIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -575,6 +584,54 @@ function copyCommands(photo: Photo): Command[] {
   ];
 }
 
+const TIDY: Record<Untidy, [name: string, none: string]> = {
+  empty: [msg('Remove empty layers'), msg('There is no empty layer.')],
+  hidden: [msg('Remove hidden layers'), msg('There is no hidden layer.')],
+};
+const FLATTEN: Record<FlattenPart, [name: string, none: string]> = {
+  effects: [msg('Flatten all effects'), msg('No layer has effects.')],
+  masks: [msg('Flatten all masks'), msg('No layer has a mask.')],
+};
+
+/** How many layers it would change, said before it is run. */
+const howMany = (count: number) =>
+  count === 0
+    ? undefined
+    : count === 1
+      ? translate('1 layer')
+      : translate('{count} layers', { count });
+
+/** All of the photo's layers tidied up. */
+const tidyCommands = (photo: Photo): Command[] => [
+  ...(['empty', 'hidden'] as const).map((what): Command => {
+    const { ids, kept } = untidy(photo, what);
+    return {
+      id: `tidy:${what}`,
+      kind: 'do',
+      name: TIDY[what][0],
+      words: words(`tidy:${what}`),
+      icon: Trash2Icon,
+      place: howMany(ids.length),
+      // With none to go it says which stay, and why.
+      why: ids.length || kept.length ? undefined : TIDY[what][1],
+      run: () => tidyPhoto(photo.id, what),
+    };
+  }),
+  ...(['effects', 'masks'] as const).map((part): Command => {
+    const count = flattened(photo, part).length;
+    return {
+      id: `tidy:${part}`,
+      kind: 'do',
+      name: FLATTEN[part][0],
+      words: words(`tidy:${part}`),
+      icon: Layers2Icon,
+      place: howMany(count),
+      why: count ? undefined : FLATTEN[part][1],
+      run: () => flattenLayers(photo.id, part),
+    };
+  }),
+];
+
 /** What the menu of the layers selected has. */
 function layerMenuCommands(photo: Photo, ids: string[]): Command[] {
   const [one] = ids;
@@ -828,6 +885,7 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
   const menu = [
     ...layerMenuCommands(photo, ids),
     ...copyCommands(photo),
+    ...tidyCommands(photo),
     ...effectCommands(photo, ids),
     ...togetherCommands(photo, picked),
     ...caseCommands(photo),

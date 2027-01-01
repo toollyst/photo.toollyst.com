@@ -10,6 +10,7 @@ import type { AnswerJob } from '../selection/answers';
 import type { CalcBlend } from '../selection/calculations';
 import type { Laying, PaintedTile } from '../selection/edging/strokes';
 import type { Laid } from '../selection/spread/lay';
+import type { EffectPart } from '../style/effects';
 import type { CanvasLimit } from './canvas';
 import type { ElsewhereKind } from './elsewhere';
 import type { PdfX } from './export/pdf-file';
@@ -412,6 +413,8 @@ export type BakeReply = {
   failed: StepFailure[];
   /** With `known`: an enlarging was drawn without its model, nothing being kept of it. */
   smoothed?: true;
+  /** With `effects`: each picture the style is made of, from the lowest; one that draws nothing is left out. */
+  effects?: (EffectPart & { report: BakeReport })[];
 };
 
 /** A node whose pixels can be fetched: the source or a step. */
@@ -635,6 +638,10 @@ export type WorkerRequest =
       clear: boolean;
       /** Keeps only what is inside this area (a copy of a selection). */
       area?: AreaJob;
+      /** Drawn on a clear picture, as it looks over these there, or over `under` when there are none: how its blends mix is in its colors. */
+      over?: StepJob[];
+      /** The layer's own step whose style is drawn as the pictures it is made of (`effects`), nothing else kept. */
+      effects?: string;
       /**
        * What of models' answers the photo keeps is known for these steps:
        * no model is asked. One that isn't kept fails it

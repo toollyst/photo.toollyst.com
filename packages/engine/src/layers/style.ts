@@ -826,6 +826,11 @@ const EFFECT_PROPS = {
       { value: 'deep', label: 'Deep' },
     ],
   }),
+  styleInside: prop.boolean({
+    label: 'Stay inside what is under it',
+    hint: 'On another layer: painted only where what is under it there draws, edges and all, as Photoshop’s clipped layers are on their base.',
+    default: false,
+  }),
   styleBlendIf: prop.boolean({
     label: 'Blend if',
     hint: 'Shows this layer only where it, and what is under it, are within a range of brightness or of one color.',
@@ -938,6 +943,7 @@ export const STYLE_PROPS = {
     label: 'Effects grow with the layer',
     hint: 'Made larger or smaller, the layer takes the lengths of its effects with it.',
     default: false,
+    visible: (values) => STYLE_SWITCHES.some((effect) => values[effect]),
   }),
   styleMore: prop.sets({
     label: 'More effects',

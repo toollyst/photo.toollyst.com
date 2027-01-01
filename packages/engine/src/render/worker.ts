@@ -333,8 +333,7 @@ scope.onmessage = ({ data }) => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
-        const { under, draw, clear, area, known } = data;
-        return bake(photo, under, draw, clear, area, known);
+        return bake(photo, data);
       });
       break;
     case 'paint':

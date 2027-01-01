@@ -1479,6 +1479,28 @@ export function createMemoryWindow(
               }
             : null;
         },
+        async effects(plan) {
+          window.baked.push({ photoId, plan });
+          return [
+            {
+              effect: 'styleShadow',
+              place: 'under',
+              opacity: 60,
+              blend: 'multiply',
+              baked: {
+                assetId: `asset-${window.baked.length}`,
+                placement: {
+                  x: 0.1,
+                  y: 0.1,
+                  width: 0.5,
+                  height: 0.5,
+                  rotation: 0,
+                },
+                plan,
+              },
+            },
+          ];
+        },
         // The box round it stands in for its edge.
         async areaOutline(job) {
           window.areas.push({ photoId, job });

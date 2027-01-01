@@ -112,17 +112,26 @@ function Range({
   );
 }
 
+type LaidKey =
+  | 'styleFill'
+  | 'styleKnockout'
+  | 'styleInside'
+  | 'styleBlendIfChannel';
+
 /** How a layer is laid but for its blend and opacity: how much of what is on it shows, what it cuts through, and where it shows by how light things are. */
 export function HowLaid({ photo, holder }: { photo: Photo; holder: string }) {
   const t = useT();
   const id = useId();
   const step = photo.steps.find((each) => each.id === holder);
   const values: Values = step?.values ?? {};
-  const now = (key: 'styleFill' | 'styleKnockout' | 'styleBlendIfChannel') =>
-    values[key] ?? STYLE_PROPS[key].default;
+  const now = (key: LaidKey) => values[key] ?? STYLE_PROPS[key].default;
+  const isOnAnother = !!photo.groups[step?.groupId ?? '']?.parent;
   const conditions = values.styleBlendIf === true;
   const changed =
-    now('styleFill') !== 100 || now('styleKnockout') !== 'none' || conditions;
+    now('styleFill') !== 100 ||
+    now('styleKnockout') !== 'none' ||
+    now('styleInside') === true ||
+    conditions;
   const [open, setOpen] = useState(changed);
   if (!step) return null;
   const put = (next: Record<string, unknown>) =>
@@ -133,7 +142,7 @@ export function HowLaid({ photo, holder }: { photo: Photo; holder: string }) {
         Object.entries(next).map(([key, value]) => [`layer.${key}`, value]),
       ),
     );
-  const row = (key: 'styleFill' | 'styleKnockout' | 'styleBlendIfChannel') => {
+  const row = (key: LaidKey) => {
     const spec = STYLE_PROPS[key];
     return (
       <ValueRow
@@ -169,6 +178,7 @@ export function HowLaid({ photo, holder }: { photo: Photo; holder: string }) {
           <SettingRows inset>
             {row('styleFill')}
             {row('styleKnockout')}
+            {isOnAnother || now('styleInside') ? row('styleInside') : null}
             <ValueRow
               id={`${id}-styleBlendIf`}
               field="styleBlendIf"

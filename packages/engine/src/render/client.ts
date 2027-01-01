@@ -1321,6 +1321,7 @@ export const renderEngine = {
       clear,
       area,
       known,
+      over,
     }: {
       under: StepJob[];
       draw: StepJob[];
@@ -1328,6 +1329,8 @@ export const renderEngine = {
       area?: AreaJob;
       /** What of models' answers the photo keeps is known for these steps: none is asked again. */
       known?: KnownAnswers;
+      /** How its blends mix over these, or over `under` when there are none, is in its colors. */
+      over?: StepJob[];
     },
     /** Hears the steps that couldn't be drawn: the pixels are without them. */
     onFailed?: (failed: StepFailure[]) => void,
@@ -1341,9 +1344,34 @@ export const renderEngine = {
       clear,
       ...(area ? { area } : {}),
       ...(known ? { known } : {}),
+      ...(over ? { over } : {}),
     })).then(({ report, failed, smoothed }) => {
       if (failed.length) onFailed?.(failed);
       return report && { ...report, ...(smoothed ? { smoothed } : {}) };
+    }),
+
+  /**
+   * The pictures a layer's style is made of, each at full size as it is laid
+   * before the layer's edge cuts it, from the lowest: `of` is the layer's own
+   * step, which `draw` draws alone on a clear picture.
+   */
+  bakeEffects: (
+    photoId: string,
+    { under, draw }: Pick<PaintJob, 'under' | 'draw'>,
+    of: string,
+    onFailed?: (failed: StepFailure[]) => void,
+  ): Promise<NonNullable<BakeReply['effects']>> =>
+    ask<BakeReply>((id) => ({
+      type: 'bake',
+      id,
+      photoId,
+      under,
+      draw,
+      clear: true,
+      effects: of,
+    })).then(({ failed, effects }) => {
+      if (failed.length) onFailed?.(failed);
+      return effects ?? [];
     }),
 
   /**

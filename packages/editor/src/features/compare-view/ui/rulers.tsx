@@ -137,7 +137,6 @@ export function Rulers({
         const flat = axis === 'x';
         const place = (at: number) => offset + at * scale;
         return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: a hand's way; keys add and set guides by number in their part
           <div
             key={axis}
             data-ruler={axis}
@@ -208,7 +207,6 @@ export function Rulers({
         if (at < (flat ? 0 : top) + RULER) return null;
         if (at > (flat ? stageSize.width : stageSize.height)) return null;
         return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: as the ruler it is on
           <span
             key={mark.id}
             data-guide-mark={mark.id}
@@ -239,7 +237,6 @@ export function Rulers({
         );
       })}
       {/* The corner where the rulers meet: their zero is pulled out of it. */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: as the rulers */}
       <span
         data-ruler-corner
         className={cn(

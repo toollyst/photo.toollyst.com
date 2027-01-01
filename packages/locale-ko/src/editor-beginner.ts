@@ -2770,4 +2770,22 @@ export const editorBeginner: Messages = {
   'load files into stack, open as layers, image stack':
     '파일을 스택으로 불러오기, 레이어로 열기, 이미지 스택',
   'export layers to files, layers to files': '레이어를 파일로 내보내기',
+  'Effects to layers': '효과를 레이어로 떼기',
+  'Flatten the effects': '효과 굳히기',
+  'Flatten the mask': '마스크 굳히기',
+  'Effects and mask': '효과와 마스크',
+  'Remove empty layers': '빈 레이어 지우기',
+  'There is no empty layer.': '빈 레이어가 없습니다.',
+  'Remove hidden layers': '숨긴 레이어 지우기',
+  'There is no hidden layer.': '숨긴 레이어가 없습니다.',
+  'Flatten all effects': '효과 모두 굳히기',
+  'No layer has effects.': '효과가 있는 레이어가 없습니다.',
+  'Flatten all masks': '마스크 모두 굳히기',
+  'No layer has a mask.': '마스크가 있는 레이어가 없습니다.',
+  'delete all empty layers': '빈 레이어 모두 삭제',
+  'delete hidden layers': '숨겨진 레이어 삭제',
+  'flatten all layer effects, rasterize layer style':
+    '모든 레이어 효과 병합, 레이어 스타일 래스터화',
+  'flatten all masks, apply layer mask': '모든 마스크 병합, 레이어 마스크 적용',
+  'create layers from layer style': '레이어 스타일에서 레이어 만들기',
 };

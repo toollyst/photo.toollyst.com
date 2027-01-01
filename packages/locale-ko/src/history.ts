@@ -410,4 +410,11 @@ export const history: Messages = {
   'Paste inside the selection': '선택 안에 붙이기',
   'Paste outside the selection': '선택 밖에 붙이기',
   'Read changed files again': '바뀐 파일 다시 읽기',
+  'Remove empty layers': '빈 레이어 지우기',
+  'Remove hidden layers': '숨긴 레이어 지우기',
+  'Flatten effects': '효과 굳히기',
+  'Flatten masks': '마스크 굳히기',
+  'Effects to layers': '효과를 레이어로 떼기',
+  'Bevel light': '경사의 빛',
+  'Bevel shade': '경사의 그늘',
 };

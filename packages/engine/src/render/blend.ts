@@ -3,6 +3,7 @@ import { canvasBlend } from '../core/color/blend-modes';
 import { decontaminate } from '../selection/decontaminate';
 import { letGoOf } from './cache';
 import { createCanvas, toBitmap, withPixels } from './canvas';
+import { keepInside } from './mask/mask';
 
 /*
  * Worker only. How a layer's pixels go over what is below them.
@@ -102,6 +103,37 @@ export function mixedInto(
     through = whole;
   }
   return blendOver(below, above, opacity, 'source-over', false, through);
+}
+
+/**
+ * `layer` painted onto `below` only where that has something drawn, its
+ * alpha kept: a clipped layer on its base (`styleInside`). Blended, it is cut
+ * back to it, as a style's overlays are. `layer` is closed.
+ */
+export function blendInside(
+  below: ImageBitmap,
+  layer: ImageBitmap,
+  opacity: number,
+  mode: string,
+  mask: OffscreenCanvas | null,
+): ImageBitmap {
+  const { width, height } = below;
+  const isNormal = mode === 'source-over';
+  let painted = layer;
+  if (mask) {
+    painted = keepInside(layer, mask);
+    letGoOf(layer);
+  }
+  if (!isNormal) painted = blendOver(below, painted, opacity, mode, true);
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(isNormal ? below : painted, 0, 0);
+  if (isNormal) context.globalAlpha = opacity / 100;
+  context.globalCompositeOperation = isNormal
+    ? 'source-atop'
+    : 'destination-in';
+  context.drawImage(isNormal ? painted : below, 0, 0, width, height);
+  letGoOf(painted);
+  return canvas.transferToImageBitmap();
 }
 
 /** A picture's RGBA, drawn at `width` × `height`. */

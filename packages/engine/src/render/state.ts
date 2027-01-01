@@ -16,6 +16,7 @@ import type {
 import type { Spill } from './scratch';
 import type { Pace } from './screen/part-pace';
 import type { GivenRubs } from './strokes/area-rub';
+import type { DrawnEffect } from './style';
 
 /*
  * Worker only. What the render worker holds: every open photo's pixels (the
@@ -288,6 +289,8 @@ export type Work = {
    * step's own failure.
    */
   failed?: (stepId: string, why: string) => void;
+  /** Hears the pictures the style of the layer whose own step is `of` is made of. */
+  effects?: { of: string; tell: (drawn: DrawnEffect) => void };
   /** Hears the photos a merge found no place for (`RenderContext.leftOut`). */
   leftOut?: RenderContext['leftOut'];
   /** Reports each preview computed for a step whose full-size result is out of date. */

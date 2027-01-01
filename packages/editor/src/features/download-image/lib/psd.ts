@@ -284,6 +284,7 @@ export async function psdFile(
           ? { blendingRanges: blendIfToPsd(layer.blendIf) }
           : {}),
         ...(layer.knockout ? { knockout: true } : {}),
+        ...(layer.clipping ? { clipping: true } : {}),
         // A shape layer: Photoshop draws it from these, its pixels too.
         ...(layer.shape ? (shapeToPsd(layer.shape, report.frame) ?? {}) : {}),
         ...(placedLayer ? { placedLayer } : {}),

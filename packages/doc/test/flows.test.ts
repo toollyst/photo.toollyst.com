@@ -83,6 +83,22 @@ function portsFor(): PhotoPorts & { asked: string[] } {
         plan,
       };
     },
+    effects: async (plan: BakePlan, of: string) => {
+      asked.push(`effects ${of}`);
+      return [
+        {
+          effect: 'styleShadow' as const,
+          place: 'under' as const,
+          opacity: 60,
+          blend: 'multiply',
+          baked: {
+            assetId: 'asset-shadow',
+            placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+            plan,
+          },
+        },
+      ];
+    },
     areaOutline: async (_job: AreaJob) => {
       asked.push('outline');
       return [

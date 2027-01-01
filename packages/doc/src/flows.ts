@@ -76,6 +76,7 @@ import type { SkyPixels } from './photo/sky-replacement';
 import {
   type Bake,
   type Baked,
+  type BakedEffect,
   type BakePlan,
   bakeLayers,
   bakePlan,
@@ -121,6 +122,8 @@ export type PhotoPorts = {
   ): Promise<TextOutline | OutlineProblem>;
   /** Draws a bake's plan into pixels kept as an asset; null when they draw nothing. */
   bake(plan: BakePlan): Promise<Baked | null>;
+  /** Draws the pictures the style of the layer whose own step is `of` is made of, each before the layer's edge cuts it, from the lowest; `plan` draws the layer alone. */
+  effects(plan: BakePlan, of: string): Promise<BakedEffect[]>;
   /** Draws an area (`areaJob`) as a mask kept as an asset, and the box round it; null when it is empty. */
   maskAsset(job: AreaJob): Promise<MaskPixels | null>;
   /** How much of the picture an area (`areaJob`) covers, however softly, where a fill would draw: 0–1 of its pixels. */

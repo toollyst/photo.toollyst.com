@@ -36,7 +36,7 @@
 | Automate › Merge to HDR Pro, Photomerge | 있음 | 사진 합치기 창 |
 | Automate › Lens Correction | 있음 | 렌즈 프로필을 여러 사진에 |
 | Scripts › Image Processor | 있음 | 여러 장 내보내기 |
-| Scripts › Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks | N-23 | |
+| Scripts › Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks | 있음 | 찾기(⌘K)와 앱 메뉴의 "빈 레이어 지우기", "효과 모두 굳히기", "마스크 모두 굳히기" |
 | Scripts › Load Files into Stack | 있음 | 홈에서 여럿 고르고 › 한 사진의 레이어로 열기 |
 | Scripts › Statistics | 있음 | 사진 합치기의 겹치기: 중간값, 평균, 밝은 쪽, 어두운 쪽 |
 | Scripts › Script Events Manager, Browse | 뺌 | 에이전트의 `run`이 스크립트를 대신함 |
@@ -123,10 +123,10 @@
 | New › Group, Layer via Copy, Layer via Cut | 있음 | 그룹(⌘G), 새 레이어로(⌘J), 옮기기 |
 | Copy CSS, Copy SVG | 있음 | 레이어의 메뉴 › 코드로 복사 |
 | Duplicate, Delete, Rename | 있음 | ⌘D 자리의 복제, ⌫, 두 번 누르기 |
-| Delete › Hidden Layers | N-23 | |
+| Delete › Hidden Layers | 있음 | "숨긴 레이어 지우기". 잠겼거나 다른 것이 쓰는 것은 남기고 까닭을 말함 |
 | Layer Style › 열 가지, Blending Options | 있음 | 레이어 스타일, 혼합 조건, 녹아웃 |
 | Layer Style › Copy, Paste, Clear, Global Light, Hide All, Scale Effects | 있음 | 레이어 효과 칸의 메뉴, 전역 빛 |
-| Layer Style › Create Layers | N-23 | 효과를 레이어로 떼기 |
+| Layer Style › Create Layers | 있음 | 레이어 메뉴의 효과와 마스크 › "효과를 레이어로 떼기" |
 | Smart Filter, Disable, Delete Filter Mask | 있음 | 판 위의 효과와 그 마스크 |
 | New Fill Layer, New Adjustment Layer | 있음 | 추가 시트 |
 | New Relight Layer | N-01 | |

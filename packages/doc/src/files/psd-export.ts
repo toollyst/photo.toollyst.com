@@ -76,6 +76,8 @@ export type PsdExportLayer = {
   blendIf?: BlendIf;
   /** It knocks out (the file says only whether). */
   knockout?: boolean;
+  /** Painted only on the layer under it (the file's clipping group). */
+  clipping?: true;
   /** How to draw it, alone; a group's is its layers drawn whole. */
   plan: BakePlan;
   /** A group of the file (a folder): its layers, bottom first. */
@@ -152,6 +154,7 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
               : {}),
             styleBlendIf: false,
             styleKnockout: 'none',
+            styleInside: false,
           },
         }
       : each,
@@ -318,7 +321,12 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
               !!layerKindOf(row.step.toolId),
               group.id,
             );
-      if (child) children.push(child);
+      if (!child) continue;
+      children.push(child);
+      const on = row.kind === 'group' ? ownStepOf(photo, row.group.id) : null;
+      if (!on?.values.styleInside) continue;
+      // Photoshop's clipping group: one at the bottom, all over it kept inside.
+      for (const each of children.slice(1)) each.clipping = true;
     }
     // A folder hides itself; the rest of how it mixes is its own.
     return {

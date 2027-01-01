@@ -17,10 +17,12 @@ import {
   cssOf,
   duplicate,
   type Edit,
+  effectLayersFlow,
   elementOf,
   fillFrame,
   fitLayerOf,
   fitToBackground,
+  flattenFlow,
   frameOf,
   HOLDS,
   holdLayers,
@@ -41,11 +43,13 @@ import {
   setPassThrough,
   setTextWrap,
   threadText,
+  tidyLayers,
   tieLayers,
   toggleLock,
   toPathFlow,
   ungroup,
   unthreadText,
+  untidy,
   untieLayers,
 } from '@photo/doc';
 import { pictureSize } from '@photo/engine';
@@ -98,7 +102,7 @@ export function layerTools(
       name: 'layer',
       title: 'A layer’s menu',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (nothing of a locked one changes, whoever asks, until it is unlocked; `name` locks a part alone: place, content (what is drawn on it) or clear (paint goes only where something is drawn)), link: it goes with the layers in `with` whenever one of them is moved, scaled or turned, each still in its own place in the order; unlink, reset_transform: its turn, mirror, slant, perspective and warp off, duplicate it (the copy goes right above and is selected), copy_to: put it, as it is, on the open photo (photoId) in `with`, over what is selected there (Copy and Paste between photos, or on its own photo; pixel for pixel, smaller only if it wouldn’t fit), or where `name` says; css: its shapes, paths and texts as CSS (Copy CSS; nothing changes), ungroup a layer (keeps what is on it) or rename it (a step too); mark: the color (name) its row in the list is marked with, null for none. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. frame: a shape, path or text (id) as a frame (Photoshop’s Frame tool, Convert to Frame) the open photo in `with` fills, clipped by it; on a frame, that photo goes in instead (frame ids: the layer moves both, the fill moves inside). replace: a smart object (a layer moved as one picture) or Pixels shows the picture in `with` (a data: address, base64 PNG, JPEG, WebP or GIF) instead, fitted to it, its transform, mask and style kept (Replace Contents). wrap: area text, over it or under, flows around it (a shape, path, picture or text; a layer: what is on it) (Illustrator’s Text Wrap; its textWrapOffset and textWrapInvert are set_values); unwrap: no more. fit_background: a layer with a picture on it made to belong in the photo: harmonize, match-grain and light-wrap put on it where it has none (each a step to set_values; add_layer with its layerId for layer:match-focus, as blurred as what is behind, and layer:cast-shadow). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (nothing of a locked one changes, whoever asks, until it is unlocked; `name` locks a part alone: place, content (what is drawn on it) or clear (paint goes only where something is drawn)), link: it goes with the layers in `with` whenever one of them is moved, scaled or turned, each still in its own place in the order; unlink, reset_transform: its turn, mirror, slant, perspective and warp off, duplicate it (the copy goes right above and is selected), copy_to: put it, as it is, on the open photo (photoId) in `with`, over what is selected there (Copy and Paste between photos, or on its own photo; pixel for pixel, smaller only if it wouldn’t fit), or where `name` says; css: its shapes, paths and texts as CSS (Copy CSS; nothing changes), ungroup a layer (keeps what is on it) or rename it (a step too); mark: the color (name) its row in the list is marked with, null for none. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. frame: a shape, path or text (id) as a frame (Photoshop’s Frame tool, Convert to Frame) the open photo in `with` fills, clipped by it; on a frame, that photo goes in instead (frame ids: the layer moves both, the fill moves inside). replace: a smart object (a layer moved as one picture) or Pixels shows the picture in `with` (a data: address, base64 PNG, JPEG, WebP or GIF) instead, fitted to it, its transform, mask and style kept (Replace Contents). wrap: area text, over it or under, flows around it (a shape, path, picture or text; a layer: what is on it) (Illustrator’s Text Wrap; its textWrapOffset and textWrapInvert are set_values); unwrap: no more. flatten_effects, flatten_masks: what its effects, or its mask, draw made its own pixels, looking the same (Rasterize Layer Style, Apply Layer Mask); effects_to_layers: each effect on a layer of its own, all of them on one layer together (Layer Style › Create Layers); tidy: all of the photo’s layers, not this one (id: any): `name` empty or hidden takes those away, effects or masks flattens every one; those locked, used by another layer or shown by a layer comp stay and are told. fit_background: a layer with a picture on it made to belong in the photo: harmonize, match-grain and light-wrap put on it where it has none (each a step to set_values; add_layer with its layerId for layer:match-focus, as blurred as what is behind, and layer:cast-shadow). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -132,6 +136,10 @@ export function layerTools(
               'wrap',
               'unwrap',
               'fit_background',
+              'flatten_effects',
+              'flatten_masks',
+              'effects_to_layers',
+              'tidy',
               'frame',
               'replace',
             ])
@@ -147,7 +155,7 @@ export function layerTools(
             .min(1)
             .nullable()
             .describe(
-              'For rename: the layer’s new name; for lock and unlock: place, content or clear, null for all of it; for mark: red, orange, yellow, green, blue, violet or gray; for copy_to: under (what is selected), inside or outside (the selection there, which masks it) or pages (every page, as far from its corner). Otherwise null.',
+              'For rename: the layer’s new name; for lock and unlock: place, content or clear, null for all of it; for mark: red, orange, yellow, green, blue, violet or gray; for copy_to: under (what is selected), inside or outside (the selection there, which masks it) or pages (every page, as far from its corner); for tidy: empty, hidden, effects or masks. Otherwise null.',
             ),
         })
         .describe('The step or group, and what to do to it.'),
@@ -220,6 +228,55 @@ export function layerTools(
             }
             return made;
           });
+        }
+        if (action === 'tidy' && (name === 'empty' || name === 'hidden')) {
+          const { photo } = photoOf(deps, context, photoId);
+          const { kept } = untidy(photo.document, name);
+          const stay: JsonObject = kept.length ? { kept } : {};
+          return edit(
+            context,
+            photo.id,
+            (now) => tidyLayers(now, name),
+            (_after, made): JsonObject => ({ removed: made.result, ...stay }),
+            { unchanged: `There is no ${name} layer to take away.` },
+          );
+        }
+        if (
+          action === 'tidy' ||
+          action === 'flatten_effects' ||
+          action === 'flatten_masks' ||
+          action === 'effects_to_layers'
+        ) {
+          if (action === 'tidy' && name !== 'effects' && name !== 'masks') {
+            throw new Error('Give empty, hidden, effects or masks in `name`.');
+          }
+          const { photo } = photoOf(deps, context, photoId);
+          const ports = deps.ports(context, photo.id);
+          const listed = listedAs(photo.document, id);
+          const part =
+            name === 'masks' || action === 'flatten_masks'
+              ? 'masks'
+              : 'effects';
+          const ready = preparedOr(
+            action === 'effects_to_layers'
+              ? await effectLayersFlow(photo.document, listed, ports)
+              : await flattenFlow(
+                  photo.document,
+                  part,
+                  ports,
+                  action === 'tidy' ? undefined : [listed],
+                ),
+            ({ problem }) =>
+              problem === 'empty'
+                ? 'They draw nothing: there are no pixels to keep.'
+                : `No layer that shows and is unlocked has ${part} there.`,
+          );
+          return edit(
+            context,
+            photo.id,
+            ready.make,
+            (_after, made): JsonObject => ({ layerIds: made.result }),
+          );
         }
         if (action === 'css') {
           const { photo } = photoOf(deps, context, photoId);

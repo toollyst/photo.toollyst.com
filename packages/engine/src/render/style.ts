@@ -12,6 +12,7 @@ import {
   blendsUnder,
   covered,
   dropShadowMask,
+  type EffectPart,
   glowPixels,
   innerGlowMask,
   innerShadowMask,
@@ -225,17 +226,27 @@ function keepCovered(out: OffscreenCanvas, cover: OffscreenCanvas) {
   context.putImageData(pixels, 0, 0);
 }
 
+/** One of a style's pictures as it is laid, before the layer's edge cuts it, and where it is on the layer's. */
+export type DrawnEffect = {
+  part: EffectPart;
+  picture: ImageBitmap;
+  x: number;
+  y: number;
+};
+
 /**
  * `buffer` (a layer's content on a clear picture) with `style` drawn from
  * it: new pixels, the buffer closed. As it is when nothing is drawn.
  * Given what is under the layer (`backdrop`, for a layer mixed normally),
  * an effect's blend mixes with it as in Photoshop: the effects are drawn
- * over it, and what they make kept where they are.
+ * over it, and what they make kept where they are. `tell` hears each
+ * effect as it is laid, from the lowest: its picture is the hearer's.
  */
 export function styled(
   buffer: ImageBitmap,
   style: LayerStyle,
   backdrop: ImageBitmap | null = null,
+  tell?: (drawn: DrawnEffect) => void,
 ): ImageBitmap {
   const { width, height } = buffer;
   const [, wholeContext] = createCanvas(width, height);
@@ -276,7 +287,21 @@ export function styled(
     ? createCanvas(area.width, area.height)
     : [null, null];
   if (under) outContext.drawImage(under, -area.x, -area.y);
-  const put = (source: OffscreenCanvas, opacity: number, blend: string) => {
+  /** Tells of an effect's picture: a copy, as what is drawn goes on. */
+  const told = (part: EffectPart, source: OffscreenCanvas) => {
+    if (!tell) return;
+    const [copy, copyContext] = createCanvas(area.width, area.height);
+    copyContext.drawImage(source, 0, 0);
+    const picture = copy.transferToImageBitmap();
+    tell({ part, picture, x: area.x, y: area.y });
+  };
+  const put = (
+    source: OffscreenCanvas,
+    opacity: number,
+    blend: string,
+    as?: Pick<EffectPart, 'effect' | 'part' | 'place'>,
+  ) => {
+    if (as) told({ ...as, opacity, blend }, source);
     draw(outContext, source, opacity, blendOp(blend));
     if (coverContext) draw(coverContext, source, 100, 'source-over');
   };
@@ -333,6 +358,7 @@ export function styled(
       dropShadow.knockout === false ? shadow : outside(shadow),
       dropShadow.opacity,
       dropShadow.blend,
+      { effect: 'styleShadow', place: 'under' },
     );
   }
   if (outerGlow) {
@@ -340,6 +366,7 @@ export function styled(
       outside(glowing(outerGlowMask(caster, outerGlow, unit), outerGlow)),
       outerGlow.opacity,
       outerGlow.blend,
+      { effect: 'styleGlow', place: 'under' },
     );
   }
   // A stroke's color, or its gradient across what is drawn, or its pattern
@@ -379,6 +406,7 @@ export function styled(
         outside(painted(ring, paintOfStroke(stroke))),
         stroke.opacity,
         stroke.blend,
+        { effect: 'styleStroke', place: 'under' },
       );
     }
   }
@@ -388,6 +416,7 @@ export function styled(
   if (shape) put(content, fill, 'source-over');
   /** An effect inside the shape: on the content (normal), or blended, kept to the shape. */
   const inside = (
+    as: Pick<EffectPart, 'effect' | 'part'>,
     mask: Alpha,
     color: Paint | ((mask: Alpha) => OffscreenCanvas),
     opacity: number,
@@ -395,25 +424,34 @@ export function styled(
   ) => {
     const paint = (each: Alpha) =>
       typeof color === 'function' ? color(each) : painted(each, color);
+    const on = { ...as, place: 'on' as const };
     if (!shape && blend === 'source-over') {
-      draw(faceContext, paint(mask), opacity, 'source-atop');
-    } else if (shape) {
-      put(paint(within(mask, alpha)), opacity, blend);
-    } else {
-      draw(faceContext, paint(within(mask, alpha)), opacity, blendOp(blend));
+      const shown = paint(mask);
+      told({ ...on, opacity, blend, inside: true }, shown);
+      draw(faceContext, shown, opacity, 'source-atop');
+      return;
+    }
+    const shown = paint(within(mask, alpha));
+    if (shape) put(shown, opacity, blend, on);
+    else {
+      told({ ...on, opacity, blend }, shown);
+      draw(faceContext, shown, opacity, blendOp(blend));
     }
   };
   /** An overlay's paint over the shape. */
-  const overlay = (paint: OverlayPaint) => {
+  const overlay = (effect: EffectPart['effect'], paint: OverlayPaint) => {
+    const as = { effect, place: 'on' } as const;
+    const { opacity, blend } = paint;
+    const [painted, paintedContext] = createCanvas(area.width, area.height);
+    paintedContext.fillStyle = paint.color;
+    if (shape || tell) paintedContext.fillRect(0, 0, area.width, area.height);
     if (!shape) {
+      told({ ...as, opacity, blend, inside: true }, painted);
       overlaid(content, paint);
       return;
     }
-    const [painted, paintedContext] = createCanvas(area.width, area.height);
-    paintedContext.fillStyle = paint.color;
-    paintedContext.fillRect(0, 0, area.width, area.height);
     draw(paintedContext, shape, 100, 'destination-in');
-    put(painted, paint.opacity, paint.blend);
+    put(painted, opacity, blend, as);
   };
   if (style.patternOverlay) {
     const { patternOverlay } = style;
@@ -429,10 +467,10 @@ export function styled(
       // From the picture's corner, so it stays put as the layer moves.
       { side, angle: patternOverlay.angle, origin: { x: -area.x, y: -area.y } },
     );
-    if (paint) overlay({ ...patternOverlay, color: paint });
+    if (paint) overlay('stylePattern', { ...patternOverlay, color: paint });
   }
   for (const gradientOverlay of upwards(style.gradientOverlay)) {
-    overlay({
+    overlay('styleGradient', {
       ...gradientOverlay,
       color: gradientPaint(
         faceContext,
@@ -441,23 +479,30 @@ export function styled(
       ),
     });
   }
-  for (const colorOverlay of upwards(style.colorOverlay)) overlay(colorOverlay);
+  for (const colorOverlay of upwards(style.colorOverlay)) {
+    overlay('styleOverlay', colorOverlay);
+  }
   if (style.satin) {
     const { satin } = style;
     // Its mask is inside the shape already.
     const sheen = colored(satinMask(alpha, satin, unit), satin.color);
-    if (shape) put(sheen, satin.opacity, satin.blend);
+    const { opacity, blend } = satin;
+    const as = { effect: 'styleSatin', place: 'on' } as const;
+    if (shape) put(sheen, opacity, blend, as);
     else {
+      const isNormal = blend === 'source-over';
+      told({ ...as, opacity, blend, ...(isNormal && { inside: true }) }, sheen);
       draw(
         faceContext,
         sheen,
-        satin.opacity,
-        satin.blend === 'source-over' ? 'source-atop' : blendOp(satin.blend),
+        opacity,
+        isNormal ? 'source-atop' : blendOp(blend),
       );
     }
   }
   if (innerGlow) {
     inside(
+      { effect: 'styleInnerGlow' },
       innerGlowMask(alpha, innerGlow, unit),
       (mask) => glowing(mask, innerGlow),
       innerGlow.opacity,
@@ -466,6 +511,7 @@ export function styled(
   }
   for (const innerShadow of upwards(style.innerShadow)) {
     inside(
+      { effect: 'styleInnerShadow' },
       specks(innerShadowMask(alpha, innerShadow, unit), innerShadow.noise),
       innerShadow.color,
       innerShadow.opacity,
@@ -473,7 +519,14 @@ export function styled(
     );
   }
   for (const { stroke, inside: rim } of strokes) {
-    if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
+    if (!rim) continue;
+    inside(
+      { effect: 'styleStroke', part: 'inside' },
+      rim,
+      paintOfStroke(stroke),
+      stroke.opacity,
+      stroke.blend,
+    );
   }
   if (!shape) put(content, 100, 'source-over');
   // The bevel's light and shade over everything, inside or out as its kind says.
@@ -484,11 +537,13 @@ export function styled(
       colored(highlight, bevel.highlightColor),
       bevel.highlightOpacity,
       bevel.highlightBlend,
+      { effect: 'styleBevel', part: 'light', place: 'over' },
     );
     put(
       colored(shadow, bevel.shadowColor),
       bevel.shadowOpacity,
       bevel.shadowBlend,
+      { effect: 'styleBevel', part: 'shade', place: 'over' },
     );
   }
   if (cover) keepCovered(out, cover);
