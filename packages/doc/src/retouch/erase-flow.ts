@@ -190,7 +190,7 @@ export async function takeBackFlow(
     stroke,
     on,
   }: {
-    kind: 'heal' | 'clone' | 'dodge' | 'inpaint' | 'patch';
+    kind: 'heal' | 'clone' | 'dodge' | 'rub' | 'inpaint' | 'patch';
     stroke: Pick<Stroke, 'size' | 'points' | 'soft' | 'pressure'>;
     on: RetouchOn;
   },

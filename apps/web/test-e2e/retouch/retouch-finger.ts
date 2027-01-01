@@ -38,6 +38,7 @@ const NAMES = {
     clone: 'Clone stamp',
     patch: 'Patch',
     dodge: 'Dodge and burn',
+    rub: 'Rubbing',
   },
   '/ko': {
     erase: '지우기',
@@ -45,6 +46,7 @@ const NAMES = {
     clone: '복제 도장',
     patch: '패치',
     dodge: '닷지·번',
+    rub: '문지르기',
   },
 } as const satisfies Record<string, Record<RetouchTool, string>>;
 
@@ -182,6 +184,17 @@ export function retouchedByFinger(widths: readonly number[]) {
         ]);
         await expect
           .poll(async () => (await strokesOf(page, 'dodge')).length)
+          .toBe(1);
+        await drawn(page);
+
+        await take('rub');
+        await looked('rub');
+        await drag([
+          [500, 180],
+          [560, 200],
+        ]);
+        await expect
+          .poll(async () => (await strokesOf(page, 'rub')).length)
           .toBe(1);
         await drawn(page);
 

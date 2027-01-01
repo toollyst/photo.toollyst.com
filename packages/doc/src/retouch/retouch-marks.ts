@@ -71,7 +71,7 @@ export function strokeMarks(
   const { width, height } = frame;
   const box = strokeBounds(stroke, width, height);
   const painted = [box];
-  if (kind === 'dodge' || kind === 'liquify') {
+  if (kind === 'dodge' || kind === 'liquify' || kind === 'rub') {
     return { painted, reads: painted };
   }
   const { from, points, fromTransform } = stroke;

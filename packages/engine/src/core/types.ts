@@ -85,6 +85,9 @@ export type Artboard = {
 /** A line from (x1, y1) to (x2, y2), in 0–1 units of the image it sits on. */
 export type Line = { x1: number; y1: number; x2: number; y2: number };
 
+/** What a stroke that rubs the picture does (`retouch/rub.ts`). */
+export type RubMode = 'smudge' | 'blur' | 'sharpen';
+
 /** What dodge and burn (and the sponge) does under its brush. */
 export type ToneMode = 'dodge' | 'burn' | 'desaturate' | 'saturate';
 /** The tones dodge and burn changes most. */
@@ -124,8 +127,10 @@ export type Stroke = {
   fromTransform?: CloneTransform;
   /** Liquify only: what the brush does to the picture under it. */
   mode?: LiquifyMode;
-  /** Liquify only: 1–100, how strongly. */
+  /** Liquify and rubbing: 1–100, how strongly. */
   strength?: number;
+  /** Rubbing only: what the stroke does. With `color`, a smudge starts with that on the finger. */
+  rub?: RubMode;
   /**
    * Masks and retouching: how much of what is under it a stroke takes at
    * the most (1–99, %; a brush's opacity). It is no more where it crosses itself, and

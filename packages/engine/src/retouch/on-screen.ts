@@ -4,7 +4,14 @@ import {
   IDENTITY_AFFINE,
   invertAffine,
 } from '../core/place/affine';
-import type { Rect, Size, Stroke, ToneMode, ToneRange } from '../core/types';
+import type {
+  Rect,
+  RubMode,
+  Size,
+  Stroke,
+  ToneMode,
+  ToneRange,
+} from '../core/types';
 import { EDGE, FAINT } from '../layers/heal/reach';
 import { FIRST_REACH, INSIDE, nearColors } from '../selection/decontaminate';
 import type { EdgeView } from '../selection/edge';
@@ -21,8 +28,19 @@ import {
   withRound,
 } from './lifted';
 import { healPatch } from './membrane';
-import type { PixelBox, Pixels } from './pixels';
+import { clipBox, type PixelBox, type Pixels } from './pixels';
 import { isFlatPlane, type PlaneEdges, strokeMover } from './plane';
+import {
+  blurred,
+  dryOf,
+  fingerOf,
+  goThrough,
+  rubReach,
+  type Smudge,
+  sharpened,
+  type Wet,
+  wetOf,
+} from './rub';
 import { strokeBounds, strokeShift } from './strokes';
 import { toneBrush } from './tone';
 
@@ -49,6 +67,8 @@ export type StrokeLook =
   | ({ kind: 'copy' } & Copies)
   | ({ kind: 'heal' } & Copies)
   | { kind: 'tone'; tone: ToneMode; range: ToneRange }
+  /** What is there rubbed, as the stroke says how. */
+  | { kind: 'rub' }
   /** Another picture of the whole photo, through the brush. */
   | {
       kind: 'picture';
@@ -168,6 +188,20 @@ type Sprite = {
   y: number;
 };
 
+/** A stroke that smudges, as far as it has gone: what it makes of the screen's pixels goes from there. */
+type Finger = {
+  of: string;
+  /** The pixels of the whole canvas, those there that it came near. */
+  wet: Wet;
+  there: Set<number>;
+  finger: Smudge;
+  /** How many of its points it went through. */
+  done: number;
+  /** The last of those. */
+  last: readonly number[];
+  on: Desk;
+};
+
 /** The whole pixels a box is on, and one more each way. */
 function wholeRound({ x, y, width, height }: Rect): Rect {
   const [left, top] = [Math.floor(x) - 1, Math.floor(y) - 1];
@@ -210,6 +244,18 @@ const bare = ({ stroke, look, under, quiet, within }: StrokeOnScreen) => {
   return JSON.stringify([rest, look, under, quiet, within?.box, first]);
 };
 
+/** All that a stroke's brush is over, as hard as it goes. */
+const wholeTip = ({ stroke }: StrokeOnScreen): { stroke: Stroke } => {
+  const { soft: _, cover: _cover, brush, ...rest } = stroke;
+  return {
+    stroke: {
+      ...rest,
+      size: stroke.size * 1.02,
+      ...(brush ? { brush: { pressureSize: brush.pressureSize } } : {}),
+    },
+  };
+};
+
 /** Nothing is drawn. */
 const BARE: SceneOnScreen = {
   view: { width: 0, height: 0, left: 0, top: 0, scaleX: 1, scaleY: 1 },
@@ -233,6 +279,7 @@ export class OnScreen {
   private pale: Desk | null = null;
   private tinted = false;
   private readonly toned = new Map<string, { on: Desk; there: Set<number> }>();
+  private finger: Finger | null = null;
 
   private scene: SceneOnScreen = BARE;
   private laid: readonly (StrokeOnScreen | BoxesOnScreen)[] = [];
@@ -282,6 +329,7 @@ export class OnScreen {
     this.waits = [];
     this.tinted = false;
     this.toned.clear();
+    this.finger = null;
     this.ground = null;
     this.over = null;
     this.brush = null;
@@ -373,6 +421,7 @@ export class OnScreen {
     const { width, height } = this.scene.view;
     this.laid = [];
     this.toned.clear();
+    this.finger = null;
     for (const each of [this.ground, this.over]) {
       each?.context.clearRect(0, 0, width, height);
     }
@@ -987,36 +1036,173 @@ export class OnScreen {
     };
   }
 
-  /** The picture toned as a stroke has it, where `part` is. */
-  private tonedIn(tone: ToneMode, range: ToneRange, part: Rect): Desk | null {
+  /** The picture as `make` has it, where `part` is, worked out a square at a time and kept by `key`. */
+  private filteredIn(
+    key: string,
+    part: Rect,
+    make: (ground: Desk['context'], square: Rect) => ImageData,
+  ): Desk | null {
     const { view } = this.scene;
     if (!this.ground) return null;
-    const key = `${tone} ${range}`;
     let toned = this.toned.get(key);
     if (!toned) {
       toned = { on: desk(view.width, view.height), there: new Set() };
       this.toned.set(key, toned);
     }
-    const across = Math.ceil(view.width / TILE);
-    const [x0, y0] = [Math.floor(part.x / TILE), Math.floor(part.y / TILE)];
-    const x1 = Math.floor((part.x + part.width - 1) / TILE);
-    const y1 = Math.floor((part.y + part.height - 1) / TILE);
-    for (let ty = y0; ty <= y1; ty++) {
-      for (let tx = x0; tx <= x1; tx++) {
-        const at = ty * across + tx;
-        if (toned.there.has(at)) continue;
-        toned.there.add(at);
-        const pixels = this.ground.context.getImageData(
-          tx * TILE,
-          ty * TILE,
-          Math.min(TILE, view.width - tx * TILE),
-          Math.min(TILE, view.height - ty * TILE),
-        );
-        toneBrush(pixels.data, tone, range, 1);
-        toned.on.context.putImageData(pixels, tx * TILE, ty * TILE);
-      }
+    for (const { at, ...square } of this.squaresOf(part)) {
+      if (toned.there.has(at)) continue;
+      toned.there.add(at);
+      const pixels = make(this.ground.context, square);
+      toned.on.context.putImageData(pixels, square.x, square.y);
     }
     return toned.on;
+  }
+
+  /** The squares of the canvas a part of it is in, each by its number. */
+  private squaresOf(part: Rect): (Rect & { at: number })[] {
+    const { view } = this.scene;
+    const across = Math.ceil(view.width / TILE);
+    const squares: (Rect & { at: number })[] = [];
+    const x1 = Math.floor((part.x + part.width - 1) / TILE);
+    const y1 = Math.floor((part.y + part.height - 1) / TILE);
+    for (let ty = Math.floor(part.y / TILE); ty <= y1; ty++) {
+      for (let tx = Math.floor(part.x / TILE); tx <= x1; tx++) {
+        const [x, y] = [tx * TILE, ty * TILE];
+        squares.push({
+          at: ty * across + tx,
+          x,
+          y,
+          width: Math.min(TILE, view.width - x),
+          height: Math.min(TILE, view.height - y),
+        });
+      }
+    }
+    return squares;
+  }
+
+  /** The picture toned as a stroke has it, where `part` is. */
+  private tonedIn(tone: ToneMode, range: ToneRange, part: Rect): Desk | null {
+    return this.filteredIn(
+      `${tone} ${range}`,
+      part,
+      (ground, { x, y, width, height }) => {
+        const pixels = ground.getImageData(x, y, width, height);
+        toneBrush(pixels.data, tone, range, 1);
+        return pixels;
+      },
+    );
+  }
+
+  /** The picture blurred or sharpened as a stroke has it, where `part` is. */
+  private rubbedIn(
+    mode: Exclude<RubMode, 'smudge'>,
+    strength: number,
+    part: Rect,
+  ): Desk | null {
+    const { view } = this.scene;
+    const { width: across, height: down } = this.whole();
+    const short = Math.min(across, down);
+    const past = rubReach(mode, strength, short, view.scaleX);
+    return this.filteredIn(
+      `${mode} ${strength}`,
+      part,
+      (ground, { x, y, width, height }) => {
+        const from = clipBox(
+          {
+            x: x - past,
+            y: y - past,
+            width: width + 2 * past,
+            height: height + 2 * past,
+          },
+          view.width,
+          view.height,
+        ) ?? { x, y, width, height };
+        const wet = wetOf(
+          ground.getImageData(from.x, from.y, from.width, from.height).data,
+          from,
+        );
+        const by = mode === 'blur' ? blurred : sharpened;
+        const made = by(wet, strength, short, view.scaleX);
+        return new ImageData(
+          dryOf(made, { x, y, width, height }),
+          width,
+          height,
+        );
+      },
+    );
+  }
+
+  /** What is there with a stroke smudged into it: only what it changed is there. It goes on from where it was. */
+  private smudged(each: StrokeOnScreen): Desk | null {
+    const { ground } = this;
+    const { view } = this.scene;
+    if (!ground) return null;
+    const of = bare(each);
+    const points = each.stroke.points.length / 2;
+    const whole = this.whole();
+    let now = this.finger;
+    const goesOn =
+      now?.of === of &&
+      now.done <= points &&
+      now.last.every((v, i, { length }) => {
+        const at = 2 * (now?.done ?? 0) - length + i;
+        return v === each.stroke.points[at];
+      });
+    if (!now || !goesOn) {
+      const { width, height } = view;
+      const wet: Wet = {
+        x: 0,
+        y: 0,
+        width,
+        height,
+        data: new Uint16Array(width * height * 4),
+      };
+      const there = new Set<number>();
+      const reads = (box: PixelBox) => {
+        for (const { at, ...square } of this.squaresOf(box)) {
+          if (there.has(at)) continue;
+          there.add(at);
+          const { x, y } = square;
+          const { data } = ground.context.getImageData(
+            x,
+            y,
+            square.width,
+            square.height,
+          );
+          const part = wetOf(data, square);
+          for (let row = 0; row < square.height; row++) {
+            const from = row * square.width * 4;
+            wet.data.set(
+              part.data.subarray(from, from + square.width * 4),
+              ((y + row) * width + x) * 4,
+            );
+          }
+        }
+      };
+      now = {
+        of,
+        wet,
+        there,
+        finger: fingerOf(
+          wet,
+          each.stroke,
+          Math.min(whole.width, whole.height),
+          reads,
+        ),
+        done: 0,
+        last: [],
+        on: desk(width, height),
+      };
+      this.finger = now;
+    }
+    const boxes = goThrough(now.finger, each.stroke, now.done, whole, view);
+    now.done = points;
+    now.last = each.stroke.points.slice(-2);
+    for (const box of boxes) {
+      const pixels = new ImageData(dryOf(now.wet, box), box.width, box.height);
+      now.on.context.putImageData(pixels, box.x, box.y);
+    }
+    return now.on;
   }
 
   /** Whether a stroke shows a picture, or only where it goes. */
@@ -1027,7 +1213,7 @@ export class OnScreen {
     if (look.kind === 'paint') return !!each.cover;
     if (look.kind === 'lifted') return !!(look.picture ?? this.scene.base);
     if (!this.scene.base) return false;
-    return look.kind === 'tone' || !!this.copyOf(each);
+    return look.kind === 'tone' || look.kind === 'rub' || !!this.copyOf(each);
   }
 
   /** What a stroke paints, on the desk, in `part`: the picture it has there through its brush. */
@@ -1067,8 +1253,11 @@ export class OnScreen {
       context.restore();
       return on;
     }
+    const { rub = 'smudge', strength = 50 } = each.stroke;
+    const drags = look.kind === 'rub' && rub === 'smudge';
     brush.context.clearRect(x, y, width, height);
-    this.paint(brush.context, each, part);
+    // What was dragged is as soft as it is already: all of it shows.
+    this.paint(brush.context, drags ? wholeTip(each) : each, part);
     if (each.within) this.cutTo(brush.context, each.within, part);
     if (look.kind === 'paint' && !under?.length) return brush;
     context.save();
@@ -1079,6 +1268,12 @@ export class OnScreen {
     if (look.kind === 'tone') {
       const toned = this.tonedIn(look.tone, look.range, part);
       if (toned) context.drawImage(toned.canvas, 0, 0);
+    } else if (look.kind === 'rub') {
+      const rubbed =
+        rub === 'smudge'
+          ? this.smudged(each)
+          : this.rubbedIn(rub, strength, part);
+      if (rubbed) context.drawImage(rubbed.canvas, 0, 0);
     } else if (look.kind === 'picture') {
       this.drawPicture(context, look.picture);
     } else if (look.kind === 'paint') {
@@ -1118,10 +1313,15 @@ export class OnScreen {
 
   /** A stroke let go of, on what the next ones are painted on. */
   private lay(each: StrokeOnScreen | BoxesOnScreen) {
+    this.layOn(each);
+    // The picture under what comes next is another one now.
+    this.toned.clear();
+    this.finger = null;
+  }
+
+  private layOn(each: StrokeOnScreen | BoxesOnScreen) {
     const { ground, over } = this;
     if (!ground || !over) return;
-    // The picture under a tone is another one now.
-    this.toned.clear();
     if (isBoxes(each)) {
       for (const { context } of [ground, over]) this.drawBoxes(context, each);
       return;

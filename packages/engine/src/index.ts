@@ -503,6 +503,7 @@ export {
   LIQUIFY_MODES,
   normalizeBrush,
   normalizeStroke,
+  RUB_MODES,
   STROKE_SIZE,
   TEXTURE_MODES,
 } from './core/path/stroke';
@@ -771,6 +772,7 @@ export type {
   Lut,
   Placement,
   Rect,
+  RubMode,
   Size,
   Stroke,
   TextureMode,

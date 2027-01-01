@@ -97,6 +97,7 @@ import { raw } from './raw/spec';
 import { redEye } from './red-eye/spec';
 import { repeat } from './repeat/spec';
 import { resize } from './resize/spec';
+import { rub } from './rub/spec';
 import { selectiveColor } from './selective-color/spec';
 import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
@@ -210,6 +211,7 @@ export const layerSpecs = {
   inpaint,
   patch,
   dodge,
+  rub,
   denoise,
   colorize,
   body,

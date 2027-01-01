@@ -128,6 +128,7 @@ describe('flags', () => {
       'inpaint',
       'patch',
       'dodge',
+      'rub',
     ]);
     expect(isRetouchStep({ toolId: 'layer:sharpen' })).toBe(false);
     withSpec('sharpen', { retouch: true }, () => {

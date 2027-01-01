@@ -1,5 +1,5 @@
 import { editStroke } from '@photo/editor';
-import type { CloneTransform, Stroke } from '@photo/engine';
+import type { CloneTransform, RubMode, Stroke } from '@photo/engine';
 import type { Brushing } from '../../../shared/lib/stage/hand-stroke';
 import { isStraight } from '../lib/turned';
 import type { PickedStroke } from './marks';
@@ -10,10 +10,16 @@ import type { PickedStroke } from './marks';
  * does.
  */
 
-/** How a stroke was painted, as the brush's lines say it. */
-export const brushingOf = ({ soft, cover, brush }: Stroke): Brushing => ({
+/** How a stroke was painted, as the brush's lines say it: one that rubs is as strong as it rubs. */
+export const brushingOf = ({
+  soft,
+  cover,
+  brush,
+  rub,
+  strength,
+}: Stroke): Brushing => ({
   soft: soft ?? 0,
-  cover: cover ?? 100,
+  cover: rub ? (strength ?? 50) : (cover ?? 100),
   flow: brush?.flow ?? 100,
 });
 
@@ -26,7 +32,7 @@ export function withBrushing(stroke: Stroke, set: Partial<Brushing>): Stroke {
   return {
     ...rest,
     ...(soft ? { soft } : {}),
-    ...(cover < 100 ? { cover } : {}),
+    ...(stroke.rub ? { strength: cover } : cover < 100 ? { cover } : {}),
     ...(Object.keys(now).length ? { brush: now } : {}),
   };
 }
@@ -69,6 +75,28 @@ export const setStrokeTone = (
   change(photoId, picked, null, (stroke) => ({
     ...stroke,
     ...tone,
+  }));
+
+export const setStrokeRub = (
+  photoId: string,
+  picked: PickedStroke,
+  rub: RubMode,
+) =>
+  change(photoId, picked, null, ({ color, ...stroke }) => ({
+    ...stroke,
+    rub,
+    ...(color && rub === 'smudge' ? { color } : {}),
+  }));
+
+/** The color on the finger as the stroke began; null: what was under it. */
+export const setStrokeInk = (
+  photoId: string,
+  picked: PickedStroke,
+  color: string | null,
+) =>
+  change(photoId, picked, color && 'color', ({ color: _, ...stroke }) => ({
+    ...stroke,
+    ...(color ? { color } : {}),
   }));
 
 export const turnStroke = (

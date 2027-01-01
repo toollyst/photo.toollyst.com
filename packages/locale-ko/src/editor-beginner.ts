@@ -2804,4 +2804,10 @@ export const editorBeginner: Messages = {
   'export color lookup tables, cube, 3D LUT':
     '색상 검색 표 내보내기, cube, 3D LUT',
   'Colors as a LUT': '색을 LUT로',
+  'Smudge drags what is under the brush along, as a finger in paint.':
+    '밀기는 물감을 손가락으로 밀듯 붓 아래의 것을 끌고 갑니다.',
+  'Hold ⌥ to blur instead of sharpen, or to smudge with a color.':
+    '⌥를 누르고 있으면 흐림과 선명이 서로 바뀌고, 밀기는 색을 묻혀 시작합니다.',
+  'Start with a color': '색을 묻혀서',
+  'Color on the finger': '묻힐 색',
 };

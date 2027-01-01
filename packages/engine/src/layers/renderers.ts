@@ -96,6 +96,7 @@ import { renderRaw } from './raw/render';
 import { renderRedEye } from './red-eye/render';
 import { renderRepeat } from './repeat/render';
 import { renderResize } from './resize/render';
+import { renderRub } from './rub/render';
 import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
 import { renderSharpen } from './sharpen/render';
@@ -213,6 +214,7 @@ export const renderers: {
   inpaint: renderInpaint,
   patch: renderPatch,
   dodge: renderDodge,
+  rub: renderRub,
   denoise: renderDenoise,
   colorize: renderColorize,
   body: renderBody,

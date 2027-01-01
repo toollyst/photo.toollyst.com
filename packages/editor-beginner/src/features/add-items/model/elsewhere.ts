@@ -32,6 +32,7 @@ export const ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
   'S-95': ['assign-profile'],
   'N-11': ['animation', 'timeline'],
   'N-12': ['video', 'audio'],
+  'N-24': ['rub'],
 };
 
 const KINDS = new Set(Object.values(ELSEWHERE).flat());

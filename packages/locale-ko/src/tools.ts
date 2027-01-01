@@ -357,7 +357,7 @@ export const tools: Messages = {
   'Wet wash': '번진 수채',
   Gouache: '과슈',
   'Oil that mixes': '섞이는 유화',
-  Smudge: '문지르기',
+  Smudge: '밀기',
   Airbrush: '에어브러시',
   'Spray paint': '스프레이 페인트',
   Splatter: '튀긴 물감',

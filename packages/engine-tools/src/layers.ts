@@ -11,6 +11,7 @@ import {
   type PropSpec,
   STYLE_PROPS,
   STYLE_SWITCHES,
+  type Stroke,
   stableStringify,
   type ToolDefinition,
   type Translate,
@@ -77,6 +78,7 @@ import {
   PenToolIcon,
   PersonStandingIcon,
   PipetteIcon,
+  PointerIcon,
   RainbowIcon,
   Repeat2Icon,
   ReplaceIcon,
@@ -213,6 +215,13 @@ const strokeCount = (values: FormValues, t: Translate) => {
   return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
 };
 
+/** What each way of rubbing is called. */
+const RUBS: Record<NonNullable<Stroke['rub']>, string> = {
+  smudge: 'Smudge',
+  blur: 'Blur',
+  sharpen: 'Sharpen',
+};
+
 const LOOKS: Partial<Record<string, Look>> = {
   board: { name: 'Layer', icon: SquareStackIcon },
   raw: { name: 'Camera RAW', icon: ApertureIcon },
@@ -263,6 +272,18 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: SunMoonIcon,
     lead: (values, t) =>
       t(optionLabel(layerSpecs.dodge.props.mode, values.mode)),
+  },
+  rub: {
+    name: 'Rubbing',
+    icon: PointerIcon,
+    lead: (values, t) => {
+      const modes = new Set(
+        (values.strokes as Stroke[])
+          .filter(({ erase }) => !erase)
+          .map((stroke) => stroke.rub ?? 'smudge'),
+      );
+      return [...modes].map((mode) => t(RUBS[mode])).join(', ');
+    },
   },
   text: { name: 'Text', icon: TypeIcon },
   image: {

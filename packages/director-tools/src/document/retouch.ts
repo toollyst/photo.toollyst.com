@@ -49,6 +49,9 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
   burn: { kind: 'dodge' },
   desaturate: { kind: 'dodge' },
   saturate: { kind: 'dodge' },
+  smudge: { kind: 'rub' },
+  blur: { kind: 'rub' },
+  sharpen: { kind: 'rub' },
   patch: { kind: 'patch', values: { mode: 'patch' } },
   move: { kind: 'patch', values: { mode: 'move' } },
   extend: { kind: 'patch', values: { mode: 'extend' } },
@@ -95,6 +98,17 @@ const StrokeInput = strokeInput({
     .describe(
       'clone, heal: the source scaled (%, − flips) and turned (° clockwise).',
     ),
+  strength: z
+    .number()
+    .min(1)
+    .max(100)
+    .nullish()
+    .describe('smudge, blur, sharpen: how strongly (50).'),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullish()
+    .describe('smudge: starts with this color on the finger.'),
 }).describe('A stroke.');
 
 export function retouchTools(deps: Editing & WindowPorts): Tool[] {
@@ -105,7 +119,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from` (of `fromPhoto`, another open photo, if given); heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it (`put`: larger, turned, its light); dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units), under the photo’s adjustments unless `on` says else; the next ones go on the same layer. clone copies from `from` (of `fromPhoto`, another open photo, if given); heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it (`put`: larger, turned, its light); dodge, burn, desaturate, saturate; smudge drags what is under the brush along, blur and sharpen rub there. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -198,6 +212,15 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
           points: stroke.points.slice(0, stroke.points.length & ~1),
           soft: SOFT,
           ...(toned ? { tone: kind as Stroke['tone'] } : {}),
+          ...(way.kind === 'rub'
+            ? {
+                rub: kind as Stroke['rub'],
+                strength: stroke.strength ?? 50,
+                ...(kind === 'smudge' && stroke.color
+                  ? { color: stroke.color }
+                  : {}),
+              }
+            : {}),
           ...(stroke.from && copies
             ? {
                 from: { x: stroke.from[0], y: stroke.from[1] },

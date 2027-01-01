@@ -25,7 +25,9 @@ import {
   CLONE,
   DODGE,
   HEAL,
+  isCopyTool,
   type PaintTool,
+  RUB,
   takesBack,
   useRetouch,
 } from '../model/settings';
@@ -33,6 +35,8 @@ import {
   BrushLines,
   PaintOrBack,
   PaintPlane,
+  RubLines,
+  RubMenu,
   ScopeSwitch,
   SetSource,
   SourceLine,
@@ -105,9 +109,13 @@ const ABOUT: Readonly<Record<PaintTool, readonly string[]>> = {
     msg('Paint over the same place again and it builds up.'),
     msg('Hold ⌥ for the opposite.'),
   ],
+  [RUB]: [
+    msg('Smudge drags what is under the brush along, as a finger in paint.'),
+    msg('Hold ⌥ to blur instead of sharpen, or to smudge with a color.'),
+  ],
 };
 
-/** The options of a tool that heals, copies or dodges. */
+/** The options of a tool that heals, copies, dodges or rubs. */
 export function PaintOptions({
   photoId,
   tool,
@@ -133,16 +141,17 @@ export function PaintOptions({
           ))}
         </HelpTip>
       </div>
-      {tool === DODGE ? null : (
+      {isCopyTool(tool) ? (
         <div className="grid grid-cols-1 gap-1">
           <SourceLine photo={photo} tool={tool} />
           <PaintPlane photo={photo} tool={tool} />
         </div>
-      )}
+      ) : null}
       <StrokeNotes photo={photo} />
-      {tool === DODGE ? null : <SpotsLines />}
+      {isCopyTool(tool) ? <SpotsLines /> : null}
       <ScopeSwitch photo={photo} tool={tool} />
       {tool === DODGE ? <ToneLines photo={photo} /> : null}
+      {tool === RUB ? <RubLines photo={photo} /> : null}
       <BrushLines photo={photo} tool={tool} />
       <InsideSwitch photo={photo} />
       <PaintOrBack tool={tool} paints={t('Paint')} />
@@ -166,6 +175,8 @@ export function PaintRow({
       <BrushSizeRow frame={layerFrame(photo)} tool={tool} />
       {tool === DODGE ? (
         <ToneMenu />
+      ) : tool === RUB ? (
+        <RubMenu />
       ) : (
         <SetSource photoId={photoId} tool={tool} brief />
       )}

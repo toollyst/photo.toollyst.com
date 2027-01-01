@@ -61,7 +61,10 @@ import { wayOf, waysTouch } from './stroke-touch';
  */
 
 /** The kinds whose strokes a hand paints. */
-export type PaintKind = Extract<RetouchKind, 'heal' | 'clone' | 'dodge'>;
+export type PaintKind = Extract<
+  RetouchKind,
+  'heal' | 'clone' | 'dodge' | 'rub'
+>;
 /** Those, and the one whose strokes move the picture. */
 export type StrokeKind = PaintKind | 'liquify';
 
@@ -138,7 +141,7 @@ function goingAt(
   };
   const { top, bottom } = plane ?? FLAT;
   const copies =
-    kind === 'dodge'
+    kind === 'dodge' || kind === 'rub'
       ? {}
       : { planeTop: top, planeBottom: bottom, photos: [] as string[] };
   return {

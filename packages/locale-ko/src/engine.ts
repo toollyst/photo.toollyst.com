@@ -3262,4 +3262,9 @@ export const engine: Messages = {
   'Stay inside what is under it': '아래 것 안에만',
   'On another layer: painted only where what is under it there draws, edges and all, as Photoshop’s clipped layers are on their base.':
     '다른 레이어 안에 있을 때, 그 안에서 아래에 그려진 곳에만 칠합니다. 포토샵의 클리핑 묶음처럼 가장자리까지 그대로 지킵니다.',
+  Rubbing: '문지르기',
+  'Rubbed by a brush: smudge drags what is under it along like wet paint, blur softens, sharpen brings out detail without a halo. Each stroke works on what those before it left.':
+    '붓으로 문지릅니다. 밀기는 밑의 색을 젖은 물감처럼 끌고, 흐림은 부드럽게, 선명은 테 없이 또렷하게 합니다. 획마다 앞의 획이 남긴 것 위에 일합니다.',
+  'Where to rub, each stroke its own way (rub) and strength.':
+    '문지를 곳입니다. 획마다 하는 일(rub)과 세기를 지닙니다.',
 };

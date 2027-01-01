@@ -44,6 +44,7 @@ import {
   PATTERNS,
   type PropSpec,
   parseCube,
+  RUB_MODES,
   STROKE_ALIGNS,
   STROKE_SIZE,
   TEXT_ALIGNS,
@@ -899,6 +900,17 @@ const WARP_FIELDS = {
     .describe('How strongly, 1–100.'),
 };
 
+/** What a stroke that rubs holds. */
+const RUB_FIELDS = {
+  rub: z
+    .enum(RUB_MODES)
+    .nullish()
+    .describe(
+      'smudge (default; with a color, that on the finger), blur, sharpen.',
+    ),
+  strength: WARP_FIELDS.strength,
+};
+
 /** A stroke as the engine keeps it: no nulls, `erase` false, `from` a point. */
 function strokeOut(value: Record<string, unknown>): Record<string, unknown> {
   const { from, ...rest } = withoutNulls(value);
@@ -1165,6 +1177,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               ),
             ...(spec.holds?.includes('source') ? SOURCE_FIELDS : {}),
             ...(spec.holds?.includes('warp') ? WARP_FIELDS : {}),
+            ...(spec.holds?.includes('rub') ? RUB_FIELDS : {}),
           })
             .transform(strokeOut)
             .describe('One brush stroke.'),

@@ -220,7 +220,7 @@ export type StrokesProp = Base<Stroke[]> & {
   /**
    * What its strokes carry besides where they go: a copying brush's source
    * (`from`, `fromTransform`), Liquify's way and strength (`mode`,
-   * `strength`). What a prop does not hold, nothing sets.
+   * `strength`), what rubbing does and how strongly (`rub`, `strength`). What a prop does not hold, nothing sets.
    */
   holds?: readonly StrokeHolds[];
   /** The `photos` setting that says whose places its strokes copy from: while it names another photo, those stay as this one is cropped or turned. */
@@ -228,7 +228,7 @@ export type StrokesProp = Base<Stroke[]> & {
 };
 
 /** What a kind of stroke may carry besides its points, size and color. */
-export type StrokeHolds = 'source' | 'warp';
+export type StrokeHolds = 'source' | 'warp' | 'rub';
 
 /** How far past its box (in its units) a box's strokes reach: a thin box's pins go well beyond it. */
 const BOX_REACH = [-50, 51] as const;

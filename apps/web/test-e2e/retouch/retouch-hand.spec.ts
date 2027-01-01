@@ -53,6 +53,7 @@ test('each of the five is a press or two away, or its key, and the photo never m
     clone: 'Clone stamp',
     patch: 'Patch',
     dodge: 'Dodge and burn',
+    rub: 'Rubbing',
   };
   const { editor, column } = ui(page);
   const tile = editor

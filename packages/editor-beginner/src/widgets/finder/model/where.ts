@@ -349,6 +349,7 @@ export const LAYER_WHERE: Readonly<Record<string, Where>> = {
   inpaint: { tool: 'erase' },
   patch: { tool: 'patch' },
   dodge: { tool: 'dodge' },
+  rub: { tool: 'rub' },
   liquify: { tool: 'liquify' },
   puppet: { tool: 'pins' },
   'perspective-warp': { tool: 'planes' },

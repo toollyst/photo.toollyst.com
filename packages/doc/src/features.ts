@@ -198,7 +198,7 @@ const ADJUSTMENTS = new Set([
 ]);
 
 /** Retouching layers painted on the photo, the liquify among them. */
-const BRUSHED = new Set(['clone', 'heal', 'dodge', 'liquify']);
+const BRUSHED = new Set(['clone', 'heal', 'dodge', 'rub', 'liquify']);
 
 /** Retouching put on as a layer and set by its frame, not painted. */
 const FRAMED = new Set(['red-eye']);

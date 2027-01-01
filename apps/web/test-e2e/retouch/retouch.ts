@@ -55,7 +55,13 @@ export async function openPixels(
 
 export const openWall = (page: Page) => openPixels(page, WALL, wallAt);
 
-export type RetouchTool = 'erase' | 'heal' | 'clone' | 'patch' | 'dodge';
+export type RetouchTool =
+  | 'erase'
+  | 'heal'
+  | 'clone'
+  | 'patch'
+  | 'dodge'
+  | 'rub';
 const KEYS: Partial<Record<RetouchTool, string>> = {
   erase: 'j',
   heal: 'Shift+J',

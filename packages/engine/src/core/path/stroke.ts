@@ -8,6 +8,7 @@ import type {
   CloneTransform,
   DualBlend,
   LiquifyMode,
+  RubMode,
   Stroke,
   TextureMode,
   ToneMode,
@@ -54,6 +55,9 @@ export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'thaw',
   'invert',
 ];
+
+/** What a stroke that rubs the picture can do. */
+export const RUB_MODES: readonly RubMode[] = ['smudge', 'blur', 'sharpen'];
 
 /** What a dodge and burn stroke can do, and to which tones. */
 export const TONE_MODES: readonly ToneMode[] = [
@@ -272,6 +276,7 @@ export function normalizeStroke(
     fromTransform,
     tone,
     range,
+    rub,
     mode,
     strength,
     cover,
@@ -330,6 +335,7 @@ export function normalizeStroke(
     ...(TONE_RANGES.includes(range as ToneRange)
       ? { range: range as ToneRange }
       : {}),
+    ...(RUB_MODES.includes(rub as RubMode) ? { rub: rub as RubMode } : {}),
     ...(LIQUIFY_MODES.includes(mode as LiquifyMode)
       ? { mode: mode as LiquifyMode }
       : {}),

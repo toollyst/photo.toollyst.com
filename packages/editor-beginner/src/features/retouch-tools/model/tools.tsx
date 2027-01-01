@@ -3,6 +3,7 @@ import {
   BandageIcon,
   EraserIcon,
   LassoSelectIcon,
+  PointerIcon,
   ScanEyeIcon,
   SmileIcon,
   StampIcon,
@@ -15,7 +16,7 @@ import { BlemishStage } from '../ui/blemish-stage';
 import { EraseOptions, EraseRow } from '../ui/erase-options';
 import { EraseStage } from '../ui/erase-stage';
 import { PaintOptions, PaintRow, RetouchMore } from '../ui/options';
-import { CloneStage, DodgeStage, HealStage } from '../ui/paint-stage';
+import { CloneStage, DodgeStage, HealStage, RubStage } from '../ui/paint-stage';
 import { PatchOptions, PatchRow } from '../ui/patch-options';
 import { PatchStage } from '../ui/patch-stage';
 import { RedEyeMore, RedEyeOptions, RedEyeRow } from '../ui/red-eye-options';
@@ -35,6 +36,7 @@ import {
   PATCH,
   type PaintTool,
   RED_EYE,
+  RUB,
   startPainting,
 } from './settings';
 
@@ -128,6 +130,12 @@ export const RETOUCH_TOOLS: readonly HeldTool[] = [
     // Gone round and taken nowhere, there is nothing to lay.
     drops: true,
   },
+  painting(RUB, {
+    name: msg('Rubbing'),
+    icon: PointerIcon,
+    keys: [],
+    Stage: RubStage,
+  }),
   painting(DODGE, {
     name: msg('Dodge and burn'),
     icon: SunMoonIcon,

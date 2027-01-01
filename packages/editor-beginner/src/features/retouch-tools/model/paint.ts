@@ -46,12 +46,13 @@ import {
   HEAL,
   isPaintTool,
   type PaintTool,
+  RUB,
   useRetouch,
 } from './settings';
 import { showFirst } from './show';
 
 /*
- * What a hand paints with the tools that heal, copy and dodge, put on the
+ * What a hand paints with the tools that heal, copy, dodge and rub, put on the
  * photo in the order it was painted, each one undo. A stroke that has to
  * look first (for a place that fits, or for what is selected) waits in the
  * hand, seen where it goes; Undo takes back the last that waits, and an
@@ -104,7 +105,7 @@ function take(photoId: string, item: Waiting) {
 }
 
 /** What a stroke shows as once it is let go of. */
-const lookOf = (
+export const lookOf = (
   tool: PaintTool,
   { tone, range }: Stroke,
   { other, plane }: CopyingOf,
@@ -113,7 +114,9 @@ const lookOf = (
     ? { kind: 'heal', other, plane }
     : tool === CLONE
       ? { kind: 'copy', other, plane }
-      : { kind: 'tone', tone: tone ?? 'dodge', range: range ?? 'midtones' };
+      : tool === RUB
+        ? { kind: 'rub' }
+        : { kind: 'tone', tone: tone ?? 'dodge', range: range ?? 'midtones' };
 
 /** What a stroke says of itself, and what it shows as, once nothing is looked for any more. */
 type Ready = { stroke: Stroke; within: Area | null; look: StrokeLook };

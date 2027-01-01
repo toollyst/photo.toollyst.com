@@ -2135,7 +2135,12 @@ function runLayer(
     const on = layerHolding(photo, targets);
     return on ? (edit(photo.id, (now) => addMatting(now, on)) ?? null) : null;
   }
-  if (kind === 'clone' || kind === 'heal' || kind === 'dodge') {
+  if (
+    kind === 'clone' ||
+    kind === 'heal' ||
+    kind === 'dodge' ||
+    kind === 'rub'
+  ) {
     if (!input?.stroke) throw new Error('Paint a stroke first.');
     return retouchStroke(photo, kind, input.stroke, input.values);
   }

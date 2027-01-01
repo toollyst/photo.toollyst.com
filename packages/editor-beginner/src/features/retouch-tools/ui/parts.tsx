@@ -9,7 +9,7 @@ import {
   useKeyLabels,
   useT,
 } from '@photo/editor';
-import type { PlaneEdges, ToneMode, ToneRange } from '@photo/engine';
+import type { PlaneEdges, RubMode, ToneMode, ToneRange } from '@photo/engine';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +32,8 @@ import {
   Undo2Icon,
 } from 'lucide-react';
 import { useId } from 'react';
+import { usePaint } from '../../../shared/model/tools/paint';
+import { ColorPicks } from '../../../shared/ui/color/paint-colors';
 import { BarChip, BarTile } from '../../../shared/ui/glass';
 import { PenChips } from '../../../shared/ui/pen-chips';
 import { BrushSizeLine } from '../../../shared/ui/px-brush-size';
@@ -45,6 +47,8 @@ import { STRAIGHT } from '../lib/turned';
 import {
   brushingOf,
   setStrokeBrushing,
+  setStrokeInk,
+  setStrokeRub,
   setStrokeSize,
   setStrokeTone,
   turnStroke,
@@ -62,6 +66,7 @@ import {
   DODGE,
   HEAL,
   type PaintTool,
+  RUB,
   setBrushing,
   takesBack,
   useRetouch,
@@ -234,7 +239,9 @@ export function BrushLines({ photo, tool }: { photo: Photo; tool: PaintTool }) {
         name={t('Strength', undefined, 'brush')}
         least={1}
       />
-      <ShareLine {...line} of="flow" name={t('Flow')} least={1} />
+      {tool === RUB ? null : (
+        <ShareLine {...line} of="flow" name={t('Flow')} least={1} />
+      )}
       <SourceTurn photo={photo} tool={tool} changed={changed} />
       <PenChips />
     </div>
@@ -508,33 +515,38 @@ export function ToneLines({ photo }: { photo: Photo }) {
   );
 }
 
-/** The tone brush's way in a phone's row: a menu of the four. */
-export function ToneMenu() {
+/** One of the ways of a brush in a phone's row: a menu of them. */
+function WayMenu<W extends string>({
+  ways,
+  now,
+  onPick,
+  ...rest
+}: {
+  ways: readonly { mode: W; name: string }[];
+  now: W;
+  onPick: (way: W) => void;
+}) {
   const t = useT();
-  const tone = useRetouch((s) => s.tone);
-  const now = MODES.find(({ mode }) => mode === tone) ?? MODES[0];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <BarChip
-            data-tone-menu
+            {...rest}
             aria-label={t('What the brush does')}
             className="h-11 shrink-0 gap-1 px-2"
           />
         }
       >
-        {t(now.name)}
+        {t((ways.find(({ mode }) => mode === now) ?? ways[0]).name)}
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44">
         <DropdownMenuRadioGroup
-          value={tone}
-          onValueChange={(next) =>
-            useRetouch.setState({ tone: next as ToneMode })
-          }
+          value={now}
+          onValueChange={(next) => onPick(next as W)}
         >
-          {MODES.map(({ mode, name }) => (
+          {ways.map(({ mode, name }) => (
             <DropdownMenuRadioItem
               key={mode}
               value={mode}
@@ -547,6 +559,103 @@ export function ToneMenu() {
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The tone brush's way in a phone's row. */
+export const ToneMenu = () => (
+  <WayMenu
+    data-tone-menu
+    ways={MODES}
+    now={useRetouch((s) => s.tone)}
+    onPick={(tone) => useRetouch.setState({ tone })}
+  />
+);
+
+const RUBS: { mode: RubMode; name: string }[] = [
+  { mode: 'smudge', name: msg('Smudge') },
+  { mode: 'blur', name: msg('Blur') },
+  { mode: 'sharpen', name: msg('Sharpen') },
+];
+
+/** How the brush rubs in a phone's row. */
+export const RubMenu = () => (
+  <WayMenu
+    data-rub-menu
+    ways={RUBS}
+    now={useRetouch((s) => s.rub)}
+    onPick={(rub) => useRetouch.setState({ rub })}
+  />
+);
+
+/** How the brush rubs, and whether smudging begins with a color on the finger. */
+export function RubLines({ photo }: { photo: Photo }) {
+  const t = useT();
+  const id = useId();
+  const next = useRetouch();
+  const paint = usePaint((s) => s.color);
+  const changed = useChangedStroke(photo, RUB);
+  const { stroke } = changed ?? {};
+  const rub = stroke ? (stroke.rub ?? 'smudge') : next.rub;
+  const inks = stroke ? !!stroke.color : next.inks;
+  const color = stroke?.color ?? paint;
+  const ink = (to: string) => {
+    usePaint.setState({ color: to });
+    if (changed) setStrokeInk(photo.id, changed, to);
+  };
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      <fieldset
+        aria-label={t('What the brush does')}
+        className="m-0 flex min-w-0 gap-1 border-0 p-0"
+      >
+        {RUBS.map(({ mode, name }) => (
+          <BarChip
+            key={mode}
+            data-rub={mode}
+            pressed={rub === mode}
+            onClick={() =>
+              changed
+                ? setStrokeRub(photo.id, changed, mode)
+                : useRetouch.setState({ rub: mode })
+            }
+            className="min-w-0 flex-1 px-1.5"
+          >
+            {t(name)}
+          </BarChip>
+        ))}
+      </fieldset>
+      {rub === 'smudge' ? (
+        <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
+          <label
+            htmlFor={id}
+            className="text-(length:--text-ui) whitespace-nowrap"
+          >
+            {t('Start with a color')}
+          </label>
+          <Switch
+            id={id}
+            data-rub-ink
+            checked={inks}
+            onCheckedChange={(on) =>
+              changed
+                ? setStrokeInk(photo.id, changed, on ? color : null)
+                : useRetouch.setState({ inks: on })
+            }
+          />
+        </div>
+      ) : null}
+      {rub === 'smudge' && inks ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <ColorPicks
+            photoId={photo.id}
+            label={t('Color on the finger')}
+            color={color}
+            onPick={ink}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

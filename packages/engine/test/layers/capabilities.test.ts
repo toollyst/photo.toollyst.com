@@ -72,6 +72,7 @@ describe('capability flags', () => {
       'inpaint',
       'patch',
       'dodge',
+      'rub',
     ]);
     expect(kindsWith('content')).toEqual([
       'gradient-mesh',

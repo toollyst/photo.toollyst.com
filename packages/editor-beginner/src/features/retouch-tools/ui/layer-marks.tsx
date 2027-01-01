@@ -8,7 +8,7 @@ import { dotsOf } from '../lib/marks';
 import { hearMarks } from '../model/mark-keys';
 import { pickedLayer, pickStroke, usePickedStroke } from '../model/marks';
 import { dragSource, useMovingSource } from '../model/move-source';
-import { DODGE } from '../model/settings';
+import { isCopyTool } from '../model/settings';
 import { StrokeMarks } from './stroke-marks';
 
 /**
@@ -18,7 +18,7 @@ import { StrokeMarks } from './stroke-marks';
 export function LayerMarks({ photo }: { photo: Photo }) {
   const held = useHeldTool(photo.id);
   const layer = held === SELECT ? pickedLayer(photo) : null;
-  return layer && layer.kind !== DODGE ? (
+  return layer && isCopyTool(layer.kind) ? (
     <Marks key={layer.step.id} photo={photo} stepId={layer.step.id} />
   ) : null;
 }

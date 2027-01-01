@@ -4,6 +4,7 @@ import { cloneStroke } from '../layers/clone/render';
 import { dodgeStroke } from '../layers/dodge/render';
 import { EDGE } from '../layers/heal/reach';
 import { healedHole, healStroke, sourceFor } from '../layers/heal/render';
+import { rubStroke } from '../layers/rub/render';
 import type { PixelBox, Pixels } from '../retouch/pixels';
 import type { PlaneEdges } from '../retouch/plane';
 import { onUnder } from './bake';
@@ -138,6 +139,7 @@ async function paintBefore(
     await retouch.again(stableStringify([kind, props, stroke]), kept, () => {
       if (kind === 'heal') return healStroke(retouch, stroke, planeOf(props));
       if (kind === 'clone') return cloneStroke(retouch, stroke, planeOf(props));
+      if (kind === 'rub') return rubStroke(retouch, stroke);
       dodgeStroke(retouch, stroke, {
         mode: String(props.mode),
         range: String(props.range),

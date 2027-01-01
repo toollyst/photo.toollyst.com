@@ -417,4 +417,5 @@ export const history: Messages = {
   'Effects to layers': '효과를 레이어로 떼기',
   'Bevel light': '경사의 빛',
   'Bevel shade': '경사의 그늘',
+  'Rubbing stroke': '문지르기 획',
 };
