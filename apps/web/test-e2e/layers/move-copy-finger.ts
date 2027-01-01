@@ -136,7 +136,8 @@ export function movedByFinger(widths: readonly number[]) {
         await expect.poll(async () => (await lift(page))?.mode).toBe('extend');
         if (phone) await closeValues(page);
         await drawn(page);
-        expect(await photoBox(page)).toEqual(place);
+        // It glides back as the sheet goes.
+        await expect.poll(() => photoBox(page)).toEqual(place);
       });
     }
   }
