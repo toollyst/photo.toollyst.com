@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { cmykProfile } from '../../src/color/ink';
 import { pdfxFor } from '../../src/color/pdfx';
+import type { SpotInks } from '../../src/color/spots';
 import type { VectorMark } from '../../src/layers/vector';
 import { PdfPathWriter } from '../../src/pdf/path-writer';
-import { PdfVectors, pdfRgb, pdfWrites } from '../../src/pdf/vectors';
+import { PdfVectors, pdfWrites } from '../../src/pdf/vectors';
 import {
   pageUnit,
   pdfImage,
+  pdfRgb,
   pdfText,
   photoPageScale,
   rgbaPlanes,
@@ -813,5 +815,86 @@ describe('pdf file', () => {
     const { text: pdfx } = await objects(pressed);
     expect(pdfx).not.toContain('/UserUnit');
     expect(pdfx).toContain('/MediaBox [0 0 14400 4800]');
+  });
+});
+
+describe('inks of their own in a vector PDF', () => {
+  const INKS: SpotInks = {
+    inks: [
+      { name: 'Brand Red 24/C', cmyk: [0, 1, 0.8, 0.1], solid: '#c8102f' },
+      { name: '금색', cmyk: [0.2, 0.3, 0.8, 0], solid: '#c9a02d' },
+    ],
+    marks: {
+      '#c8102f': { ink: 0, tint: 1 },
+      '#e48898': { ink: 0, tint: 0.5 },
+      '#c9a02d': { ink: 1, tint: 1, over: true },
+    },
+  };
+  const shape = (fill: string, x: number, more = {}) =>
+    drawn('shape', {
+      shape: 'rectangle',
+      placement: { x, y: 0.2, width: 0.15, height: 0.6, rotation: 0 },
+      fill,
+      ...more,
+    });
+  const file = (layers: LayerDrawing[], pdfx?: ReturnType<typeof pdfxFor>) => {
+    const vectors = new PdfVectors(pdfx, undefined, INKS);
+    return vectors.page(
+      IMAGE,
+      layers.map((layer) => vectors.part(one(layer), IMAGE)),
+    );
+  };
+
+  it('go on a plate by their name, as much as their tint says', async () => {
+    const blob = file([
+      shape('#c8102f', 0.2),
+      shape('#e48898', 0.5),
+      shape('#3366cc', 0.8),
+    ]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text).toContain(
+      '[/Separation /Brand#20Red#2024#2FC /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0.8 0.1] /N 1 >>]',
+    );
+    expect(text).toContain('/Ink0 cs 1 scn');
+    expect(text).toContain('/Ink0 cs 0.5 scn');
+    // Mixed colors stay as they were, and an ink not used isn't there.
+    expect(text).toContain('0.2 0.4 0.8 rg');
+    expect(text).not.toContain('/Ink1');
+    expect(text.match(/\/Separation/g)).toHaveLength(1);
+  });
+
+  it('are laid over what is under them where the layer says so', async () => {
+    const blob = file([shape('#c8102f', 0.4), shape('#c9a02d', 0.5)]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text).toContain('/Separation /#EA#B8#88#EC#83#89');
+    expect(text).toContain('/OP true /op true /OPM 1');
+    expect(text).toMatch(/\/GS\d+ gs \/Ink1 cs 1 scn/);
+    expect(text).toContain('q /Ink0 cs 1 scn');
+  });
+
+  it('go along a gradient of one ink, paper being none of it', async () => {
+    const graded = (end: string) =>
+      shape('#c8102f', 0.5, {
+        fillStyle: 'gradient',
+        fillEnd: end,
+      });
+    const { text } = await objects(file([graded('#ffffff')]));
+    expect(text).toMatch(
+      /\/ColorSpace \d+ 0 R \/Function << [^>]*\/C0 \[1\] \/C1 \[0\]/,
+    );
+    const mixed = await objects(file([graded('#3366cc')]));
+    expect(mixed.text).toContain('/ColorSpace /DeviceRGB /Function');
+  });
+
+  it('are in PDF/X-4 beside the colors of its own space', async () => {
+    const blob = file(
+      [shape('#c8102f', 0.3), shape('#3366cc', 0.7)],
+      pdfxFor({}, 'Card', 0),
+    );
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text).toMatch(/\/ColorSpace << \/RGB \[.*\] \/Ink0 \d+ 0 R >>/);
   });
 });

@@ -1,3 +1,4 @@
+import type { SpotInks } from '../color/spots';
 import { pdfBlend } from '../core/color/blend-modes';
 import { type Fill, paintStops } from '../core/paint/paint-geometry';
 import { MITER_LIMIT } from '../core/path/stroke-style';
@@ -19,6 +20,7 @@ import {
   type PdfX,
   pdfCatalog,
   pdfNumber,
+  pdfRgb,
   photoPageScale,
 } from '../render/export/pdf-file';
 
@@ -42,16 +44,6 @@ import { PdfPathWriter } from './path-writer';
 const n = (value: number) => pdfNumber(value);
 /** Colors, and the turn of a box, need finer steps than positions. */
 const fine = (value: number) => pdfNumber(value, 4);
-
-/** A `#rrggbb` color as PDF's 0–1 `r g b`; null for `transparent`. */
-export function pdfRgb(color: string): string | null {
-  const match = /^#([0-9a-f]{6})$/i.exec(color);
-  if (!match) return null;
-  const value = Number.parseInt(match[1], 16);
-  return [value >> 16, (value >> 8) & 255, value & 255]
-    .map((channel) => pdfNumber(channel / 255, 3))
-    .join(' ');
-}
 
 const drawsWithShadow = ({ drawing }: LayerDrawing) =>
   drawing.marks.some((mark) => mark.shadow);
@@ -82,15 +74,15 @@ function strokeState(
   stroke: VectorStroke,
   width = stroke.width,
 ): string | null {
-  const rgb = pdfRgb(stroke.color);
-  if (!rgb) return null;
+  const color = resources.color(stroke.color, true);
+  if (!color) return null;
   // A dot's near-zero dash would round to none.
   const dashes = (stroke.dashes ?? [])
     .map((value) => (value < 0.01 ? String(value) : n(value)))
     .join(' ');
   const limit =
     stroke.join === 'miter' ? ` ${n(stroke.miterLimit ?? MITER_LIMIT)} M` : '';
-  return `${n(width)} w ${JOINS[stroke.join ?? 'miter']} j${limit} ${stroke.cap ? CAPS[stroke.cap] : 0} J [${dashes}] 0 d ${resources.paint(rgb, true)}`;
+  return `${n(width)} w ${JOINS[stroke.join ?? 'miter']} j${limit} ${stroke.cap ? CAPS[stroke.cap] : 0} J [${dashes}] 0 d ${color}`;
 }
 
 type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
@@ -137,13 +129,14 @@ export class PdfVectors {
   readonly resources: PdfResources;
   private readonly states = new Map<string, string>();
 
-  /** With `pdfx`, a PDF/X-4 file for that press; pages at `ppi` when given. */
+  /** With `pdfx`, a PDF/X-4 file for that press; pages at `ppi` when given; `inks` of their own on their plates. */
   constructor(
     pdfx?: PdfX,
     private readonly ppi?: number,
+    inks?: SpotInks,
   ) {
     this.file = new PdfFile(pdfx);
-    this.resources = new PdfResources(this.file);
+    this.resources = new PdfResources(this.file, inks);
   }
 
   /** A graphics state, by its entries, named once. */
@@ -210,10 +203,33 @@ export class PdfVectors {
     return `q ${state}${name} Do Q`;
   }
 
+  /** The ink a gradient goes along, when all its colors are of one, or paper (white); how much of it each is. */
+  private inkOfStops(stops: readonly PaintStop[]) {
+    const marks = stops.map(({ color }) => this.resources.markOf(color));
+    const first = marks.find((mark) => mark);
+    const isOne =
+      first &&
+      stops.every(({ color }, i) =>
+        marks[i] ? marks[i].ink === first.ink : color === '#ffffff',
+      );
+    return isOne
+      ? {
+          space: this.resources.inkSpace(first.ink),
+          tint: (color: string) => this.resources.markOf(color)?.tint ?? 0,
+        }
+      : null;
+  }
+
   /** A gradient shading, in colors or (`gray`) in how much shows. */
   private shading(fill: Gradient, gray: boolean) {
-    const colors = stopsFunction(paintStops(fill.stops), (stop) =>
-      gray ? String(stop.alpha) : (pdfRgb(stop.color) ?? '0 0 0'),
+    const stops = paintStops(fill.stops);
+    const ink = gray ? null : this.inkOfStops(stops);
+    const colors = stopsFunction(stops, (stop) =>
+      gray
+        ? String(stop.alpha)
+        : ink
+          ? pdfNumber(ink.tint(stop.color), 4)
+          : (pdfRgb(stop.color) ?? '0 0 0'),
     );
     const coords =
       fill.type === 'linear'
@@ -222,7 +238,7 @@ export class PdfVectors {
           // from its focal point.
           `3 /Coords [${fine(fill.fx ?? 0)} ${fine(fill.fy ?? 0)} 0 0 0 1]`;
     const id = this.file.add(
-      `/ShadingType ${coords} /ColorSpace ${gray ? '/DeviceGray' : this.file.rgbSpace()} /Function ${colors} /Extend [true true]`,
+      `/ShadingType ${coords} /ColorSpace ${gray ? '/DeviceGray' : ink ? `${ink.space} 0 R` : this.file.rgbSpace()} /Function ${colors} /Extend [true true]`,
     );
     return this.resources.name('Shading', id);
   }
@@ -270,14 +286,13 @@ export class PdfVectors {
     const stroke =
       plain && !aligned ? strokeState(this.resources, plain) : null;
     const { fill } = mark;
-    const color = fill.type === 'color' ? pdfRgb(fill.color) : null;
+    const color =
+      fill.type === 'color' ? this.resources.color(fill.color) : null;
     const out: string[] = [];
     if (color) {
       // Filled, then outlined over it, in one go.
       const paint = stroke ? (evenOdd ? 'B*' : 'B') : evenOdd ? 'f*' : 'f';
-      out.push(
-        `q ${this.resources.paint(color)}${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`,
-      );
+      out.push(`q ${color}${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`);
     } else {
       if (fill.type === 'linear' || fill.type === 'radial') {
         out.push(this.gradient(fill, path, bounds, evenOdd));
@@ -471,6 +486,14 @@ export class PdfVectors {
     const name = this.resources.name('XObject', imageId);
     // An image fills the unit square from its last row up: flipped back.
     return `q ${n(box.width)} 0 0 ${n(-box.height)} ${n(box.x)} ${n(box.y + box.height)} cm ${name} Do Q`;
+  }
+
+  /**
+   * How much of an ink (an image in its space) goes over what is under it:
+   * multiplied, where it has none that stays, on its plate and the others.
+   */
+  ink(imageId: number, box: Parameters<PdfVectors['picture']>[1]) {
+    return `q ${this.state('/BM /Multiply')} gs ${this.picture(imageId, box)} Q`;
   }
 
   /** A plain color over the whole picture, at `alpha` (0–1). */

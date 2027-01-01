@@ -7,6 +7,7 @@
  */
 
 import { type Deflate, deflate } from '../../codecs/deflate';
+import type { SpotInks } from '../../color/spots';
 
 export type PdfImage = {
   /** Its bytes, or its file: many of them aren't all read at once. */
@@ -61,9 +62,31 @@ export type PdfPlacement = {
 
 const encoder = new TextEncoder();
 
+/** Text as a PDF name: what isn't a plain letter by its bytes. */
+const pdfName = (text: string) =>
+  `/${[...encoder.encode(text)]
+    .map((byte) =>
+      (byte >= 48 && byte <= 57) ||
+      (byte >= 65 && byte <= 90) ||
+      (byte >= 97 && byte <= 122)
+        ? String.fromCharCode(byte)
+        : `#${byte.toString(16).padStart(2, '0').toUpperCase()}`,
+    )
+    .join('')}`;
+
 /** A number as PDF writes it: at most `digits` decimals, never an exponent. */
 export const pdfNumber = (value: number, digits = 2) =>
   String(Number(value.toFixed(digits)));
+
+/** A `#rrggbb` color as PDF's 0–1 `r g b`; null for `transparent`. */
+export function pdfRgb(color: string): string | null {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return null;
+  const value = Number.parseInt(match[1], 16);
+  return [value >> 16, (value >> 8) & 255, value & 255]
+    .map((channel) => pdfNumber(channel / 255, 3))
+    .join(' ');
+}
 
 /** "Same as photo" pages are 96 pixels to the inch, as screens show them. */
 const PHOTO_SCALE = 0.75;
@@ -265,6 +288,13 @@ export class PdfFile {
     return id;
   }
 
+  /** A new object that is a value of its own (an array), no dictionary; its number. */
+  addValue(value: string): number {
+    const id = this.reserve();
+    this.objects[id] = [encoder.encode(`${id} 0 obj\n${value}\nendobj\n`)];
+    return id;
+  }
+
   /** A content stream (page or form) as bytes. */
   static content(text: string): Uint8Array {
     return encoder.encode(text);
@@ -334,9 +364,60 @@ export class PdfResources {
   };
 
   private rgbUsed = false;
+  /** The color space of each ink used, by its index. */
+  private readonly inkSpaces = new Map<number, number>();
+  private overState = 0;
 
-  constructor(private readonly file: PdfFile) {
+  constructor(
+    private readonly file: PdfFile,
+    private readonly inks?: SpotInks,
+  ) {
     this.id = file.reserve();
+  }
+
+  /** What a color stands for when it is of an ink. */
+  markOf(color: string) {
+    return this.inks?.marks[color.toLowerCase()];
+  }
+
+  /** The color space of an ink: how much of it, and the four that stand for it. */
+  inkSpace(ink: number): number {
+    let space = this.inkSpaces.get(ink);
+    if (!space) {
+      const { name, cmyk } = this.inks?.inks[ink] ?? {
+        name: 'Spot',
+        cmyk: [0, 0, 0, 1],
+      };
+      const whole = cmyk.map((v) => pdfNumber(v, 4)).join(' ');
+      space = this.file.addValue(
+        `[/Separation ${pdfName(name)} /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [${whole}] /N 1 >>]`,
+      );
+      this.inkSpaces.set(ink, space);
+    }
+    return space;
+  }
+
+  /** Lays inks over what is under them: what is there stays on its plates. */
+  private over(): string {
+    this.overState ||= this.file.add(
+      '/Type /ExtGState /OP true /op true /OPM 1',
+    );
+    return this.name('ExtGState', this.overState);
+  }
+
+  /**
+   * Sets the fill (or `stroke`) color to a drawn one (`#rrggbb`): its ink at
+   * its tint where it stands for one; null for a color that isn't one.
+   */
+  color(color: string, stroke = false): string | null {
+    const mark = this.markOf(color);
+    if (!mark) {
+      const rgb = pdfRgb(color);
+      return rgb && this.paint(rgb, stroke);
+    }
+    this.inkSpace(mark.ink);
+    const over = mark.over ? `${this.over()} gs ` : '';
+    return `${over}/Ink${mark.ink} ${stroke ? 'CS' : 'cs'} ${pdfNumber(mark.tint, 4)} ${stroke ? 'SCN' : 'scn'}`;
   }
 
   /** Sets the fill (or `stroke`) color to `rgb` (PDF's 0–1 `r g b`). */
@@ -367,9 +448,11 @@ export class PdfResources {
             .map(([id, name]) => `${name} ${id} 0 R`)
             .join(' ')} >>`,
       );
-    if (this.rgbUsed) {
-      kinds.push(`/ColorSpace << /RGB ${this.file.rgbSpace()} >>`);
-    }
+    const spaces = [
+      ...(this.rgbUsed ? [`/RGB ${this.file.rgbSpace()}`] : []),
+      ...[...this.inkSpaces].map(([ink, id]) => `/Ink${ink} ${id} 0 R`),
+    ];
+    if (spaces.length) kinds.push(`/ColorSpace << ${spaces.join(' ')} >>`);
     this.file.set(this.id, kinds.join(' '));
   }
 }
@@ -379,7 +462,8 @@ export type PdfImageData = {
   width: number;
   height: number;
   filter: 'DCTDecode' | 'FlateDecode';
-  colorSpace: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK';
+  /** One of the plain ones, or the object of an ink's. */
+  colorSpace: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK' | number;
   bytes: PdfStream;
   /** An image (DeviceGray) of its alpha. */
   smask?: number;
@@ -388,7 +472,7 @@ export type PdfImageData = {
 /** Writes an image XObject; its number. */
 export const pdfImage = (file: PdfFile, image: PdfImageData) =>
   file.add(
-    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${image.colorSpace === 'DeviceRGB' ? file.rgbSpace() : `/${image.colorSpace}`} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
+    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${typeof image.colorSpace === 'number' ? `${image.colorSpace} 0 R` : image.colorSpace === 'DeviceRGB' ? file.rgbSpace() : `/${image.colorSpace}`} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
     image.bytes,
   );
 

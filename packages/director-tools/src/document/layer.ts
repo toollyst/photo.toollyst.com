@@ -40,6 +40,7 @@ import {
   putTextOnPath,
   replaceContents,
   resetTransform,
+  setOverprint,
   setPassThrough,
   setTextWrap,
   threadText,
@@ -133,6 +134,8 @@ export function layerTools(
               'break',
               'pass_through',
               'isolate',
+              'overprint',
+              'knock_out',
               'wrap',
               'unwrap',
               'fit_background',
@@ -513,6 +516,9 @@ export function layerTools(
                 }
                 return markLayers(photo, [id], mark);
               }
+              case 'overprint':
+              case 'knock_out':
+                return setOverprint(photo, [id], action === 'overprint');
               case 'pass_through':
               case 'isolate': {
                 const layer = needGroup();

@@ -5,10 +5,12 @@ import {
   layerKindOf,
   layerSchema,
 } from '@photo/engine';
-import type { DocumentLibrary, PhotoDocument, Step, Swatch } from '../document';
+import type { PhotoDocument, Step, Swatch, SwatchInk } from '../document';
 import type { Edit } from '../edit';
 import { styleText } from '../text/text-style';
 import { colorsOf, mapColors } from './colors';
+import { type InkChange, inkColor, newInk, setSwatchInk } from './spot-inks';
+import { followed, swatchesOf, withSwatches } from './swatch-links';
 
 /*
  * Swatches, as Illustrator keeps them: colors by name in the document. A
@@ -16,13 +18,6 @@ import { colorsOf, mapColors } from './colors';
  * the swatch changed, they change too, all as one undo. A value someone
  * changed by hand since is theirs: it no longer follows (the link goes).
  */
-
-const swatchesOf = (photo: PhotoDocument) => photo.library?.swatches ?? [];
-
-const withSwatches = (
-  photo: PhotoDocument,
-  swatches: Swatch[],
-): DocumentLibrary => ({ ...photo.library, swatches });
 
 /** The color values a layer has, by name: what a swatch can be put on. */
 export function colorKeys(step: Step): string[] {
@@ -34,12 +29,21 @@ export function colorKeys(step: Step): string[] {
     .map(([key]) => key);
 }
 
-/** A new swatch; its id. */
+/** A new swatch; its id. With `ink`, one of that ink: as the ink is when the photo has it, else `color` whole. */
 export function addSwatch(
   photo: PhotoDocument,
-  swatch: { name: string; color: string; global?: boolean; group?: string },
+  swatch: {
+    name: string;
+    color?: string;
+    global?: boolean;
+    group?: string;
+    ink?: InkChange;
+  },
 ): Edit<string> | null {
-  if (!swatch.color) return null;
+  const ink = swatch.ink && newInk(photo, swatch.ink, swatch);
+  if (ink === null) return null;
+  const color = ink ? inkColor(ink) : swatch.color;
+  if (!color) return null;
   const id = crypto.randomUUID();
   return {
     label: 'Add swatch',
@@ -49,9 +53,16 @@ export function addSwatch(
       ...swatchesOf(photo),
       {
         id,
-        name: swatch.name || swatch.color,
-        color: swatch.color,
-        global: swatch.global === true,
+        name:
+          swatch.name ||
+          (ink
+            ? ink.tint < 100
+              ? `${ink.name} ${ink.tint}%`
+              : ink.name
+            : color),
+        color,
+        global: swatch.global === true || !!ink,
+        ...(ink ? { ink } : {}),
         ...(swatch.group ? { group: swatch.group } : {}),
       },
     ]),
@@ -72,6 +83,7 @@ export function addSwatches(
     color: string;
     global?: boolean;
     group?: string;
+    spot?: Pick<SwatchInk, 'cmyk'>;
   }[],
 ): Edit<string[]> | null {
   const kept = [...swatchesOf(photo)];
@@ -92,6 +104,9 @@ export function addSwatches(
       name,
       color,
       global: swatch.global === true,
+      ...(swatch.spot
+        ? { ink: { name, solid: color, tint: 100, ...swatch.spot } }
+        : {}),
       ...(swatch.group ? { group: swatch.group } : {}),
     });
   }
@@ -105,25 +120,18 @@ export function addSwatches(
   };
 }
 
-/**
- * The steps with what follows swatch `id` given its new color (or let go
- * when `color` is null), wherever in a layer it is: colors still its old
- * one change, those changed by hand since stop following.
- */
-const followed = (
-  steps: Step[],
-  id: string,
-  old: string,
-  color: string | null,
-): Step[] =>
-  steps.map((step) =>
-    mapColors(step, (place) => {
-      if (place.swatch !== id) return null;
-      return color !== null && place.color === old
-        ? { color, swatch: id }
-        : { color: place.color, swatch: null };
-    }),
-  );
+/** Two changes as one: what either does, when one does anything. */
+function both(
+  photo: PhotoDocument,
+  first: (photo: PhotoDocument) => Edit<true> | null,
+  then: (photo: PhotoDocument) => Edit<true> | null,
+): Edit<true> | null {
+  const made = first(photo);
+  const now = made
+    ? { ...photo, steps: made.steps, library: made.library ?? photo.library }
+    : photo;
+  return then(now) ?? made;
+}
 
 /**
  * A swatch renamed, recolored, or made global or not. A global swatch's
@@ -139,14 +147,33 @@ export function changeSwatch(
     global?: boolean;
     /** Its color group; "" takes it out of one. */
     group?: string;
+    /** The ink of its own it is printed with; null: the press's four. */
+    ink?: InkChange | null;
   },
 ): Edit<true> | null {
   const swatches = swatchesOf(photo);
   const swatch = swatches.find((each) => each.id === id);
   if (!swatch) return null;
+  // An ink's color is the ink's, on every swatch of it.
+  const ink =
+    change.ink !== undefined || !swatch.ink || change.global === false
+      ? change.ink
+      : change.color && { solid: change.color };
+  if (ink !== undefined && ink !== '') {
+    const { ink: _ink, color, ...rest } = change;
+    return both(
+      photo,
+      (now) =>
+        setSwatchInk(now, id, ink && color ? { solid: color, ...ink } : ink),
+      (now) => changeSwatch(now, id, ink || !color ? rest : { ...rest, color }),
+    );
+  }
   const { group: _, ...ungrouped } = swatch;
+  const { ink: _ink, ...inkless } = change.group === '' ? ungrouped : swatch;
   const next: Swatch = {
-    ...(change.group === '' ? ungrouped : swatch),
+    ...(change.global === false
+      ? inkless
+      : { ...inkless, ...(_ink ? { ink: _ink } : {}) }),
     ...(change.name ? { name: change.name } : {}),
     ...(change.color ? { color: change.color } : {}),
     ...(change.global !== undefined ? { global: change.global } : {}),

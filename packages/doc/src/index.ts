@@ -463,6 +463,7 @@ export type {
   SliceScale,
   Step,
   StepGroup,
+  Swatch,
   VariableKind,
 } from './document';
 export { HOLDS, type Hold, LAYER_MARKS } from './document';
@@ -2178,6 +2179,16 @@ export {
   recolorSteps,
 } from './vector/recolor';
 export { REPEAT_TOOL, repeatLayer, repeatOn } from './vector/repeat';
+export {
+  addInkTint,
+  type InkChange,
+  inkColor,
+  inksOf,
+  isOverprinted,
+  markInks,
+  setOverprint,
+  setSwatchInk,
+} from './vector/spot-inks';
 export {
   pathStrokes,
   type StrokePathInput,

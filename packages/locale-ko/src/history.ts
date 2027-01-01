@@ -423,4 +423,10 @@ export const history: Messages = {
   'Painted pattern': '칠한 패턴',
   'Changed a little': '조금 바꿈',
   'Swapped with before': '전과 바꿈',
+  'Spot color': '별색',
+  'Mixed color': '섞는 색',
+  'Change ink': '잉크 바꾸기',
+  'Add tint': '농도 추가',
+  Overprint: '겹쳐 찍기',
+  'Knock out': '파내고 찍기',
 };

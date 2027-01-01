@@ -88,6 +88,25 @@ describe('swatch files', () => {
     expect(readSwatchFile(writeAse([a, b, c, d]))).toEqual([b, a, d, c]);
   });
 
+  it('keeps an ink of its own, and the four that stand for it', () => {
+    const red = {
+      name: 'Brand Red',
+      color: '#c8102f',
+      global: true,
+      spot: {},
+    };
+    const gold = {
+      name: 'Gold',
+      color: '#cca333',
+      global: true,
+      spot: { cmyk: [0, 20, 75, 20] as [number, number, number, number] },
+    };
+    const read = readSwatchFile(writeAse([red, gold]));
+    expect(read?.[0]).toEqual(red);
+    expect(read?.[1].name).toBe('Gold');
+    expect(read?.[1].spot).toEqual(gold.spot);
+  });
+
   it('reads CMYK, Lab and gray, spot as global, in groups', () => {
     const group = new Bytes().u16(6).utf16('Group').bytes;
     const blocks = [
@@ -103,6 +122,11 @@ describe('swatch files', () => {
       ...blocks,
     ]);
     const read = readSwatchFile(file);
+    expect(read?.map(({ spot }) => spot)).toEqual([
+      { cmyk: [0, 100, 100, 0] },
+      undefined,
+      undefined,
+    ]);
     expect(read?.map((s) => [s.name, s.color, s.global])).toEqual([
       ['Ink', '#ff0000', true],
       ['Mid', '#777777', false],

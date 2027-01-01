@@ -189,6 +189,7 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
       : { note: 'This element is not available.' }),
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
     ...(step.enabled && isGrayedOut(photo, step) ? { note: GRAYED } : {}),
+    ...(step.overprint ? { overprint: true } : {}),
     ...(isStepLocked(photo, step) ? { locked: true } : {}),
     ...(isStepLocked(photo, step)
       ? {}

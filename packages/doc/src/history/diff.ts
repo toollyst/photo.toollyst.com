@@ -149,6 +149,7 @@ export function diffDocuments(
       ...(old.name !== step.name ||
       old.mark !== step.mark ||
       old.tie !== step.tie ||
+      old.overprint !== step.overprint ||
       !sameData(old.holds, step.holds)
         ? { said: true }
         : {}),

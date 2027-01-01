@@ -33,11 +33,11 @@ export function importSwatches(
   return store().edit(photoId, (photo) => addSwatches(photo, swatches)) ?? null;
 }
 
-/** A swatch renamed, recolored, or made global or not; whether it changed. */
+/** A swatch renamed, recolored, made global or not, or printed with an ink of its own; whether it changed. */
 export function editSwatch(
   photoId: string,
   id: string,
-  change: { name?: string; color?: string; global?: boolean; group?: string },
+  change: Parameters<typeof changeSwatch>[2],
 ): boolean {
   return (
     store().edit(photoId, (photo) => changeSwatch(photo, id, change)) === true

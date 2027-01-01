@@ -8,6 +8,7 @@ import type {
 } from '../answer-worker/questions';
 import type { GifPlan } from '../codecs/gif';
 import type { OpenedBytes } from '../codecs/opened-file';
+import type { SpotInks } from '../color/spots';
 import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
@@ -1329,10 +1330,11 @@ export const renderEngine = {
    * The photo's last run as a vector PDF, after the run finishes: what the
    * SVG file keeps as vectors, as vectors. One page the size of the photo,
    * or a page per artboard; with `pdfx`, PDF/X-4 for that press. At the
-   * document's resolution (`ppi`) when it has one, as it prints.
+   * document's resolution (`ppi`) when it has one, as it prints. What is
+   * drawn in colors that stand for `inks` is on their plates.
    */
-  vectorPdf: (photoId: string, pdfx?: PdfX, ppi?: number) =>
-    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx, ppi })),
+  vectorPdf: (photoId: string, pdfx?: PdfX, ppi?: number, inks?: SpotInks) =>
+    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx, ppi, inks })),
 
   /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or

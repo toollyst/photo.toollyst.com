@@ -1,4 +1,5 @@
 import type { PressReading } from '../color/inks';
+import type { SpotInks } from '../color/spots';
 import type { AreaModify, AreaOp, AreaShape, Sampled } from '../core/area/area';
 import type { ClipView, LevelCounts, MeanColor } from '../core/color/histogram';
 import type { ScopeAsk, Within } from '../core/color/scopes';
@@ -612,6 +613,8 @@ export type WorkerRequest =
       pdfx?: PdfX;
       /** The document's resolution: the pages that big. */
       ppi?: number;
+      /** What is drawn that stands for an ink, on a plate of its own. */
+      inks?: SpotInks;
     }
   /**
    * Pixels kept apart from the steps (an asset), by id, for the layers that

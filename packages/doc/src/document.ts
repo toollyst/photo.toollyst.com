@@ -76,6 +76,8 @@ export type Step = ToolRequest & {
   name?: string;
   /** The color its row in the layers' list is marked with. */
   mark?: LayerMark;
+  /** Its inks are laid over what is under it, which isn't left out there (Illustrator's Overprint). */
+  overprint?: true;
   /** A History brush's layer: which picture of the photo it holds, so more strokes of the same go on it (`history-brush.ts`). */
   paintsBack?: string;
 };
@@ -420,12 +422,26 @@ export type CountGroup = {
   points: { x: number; y: number }[];
 };
 
+/** An ink of its own: what a swatch is printed with. Swatches of one name are one ink, each at its tint. */
+export type SwatchInk = {
+  /** What the press knows it by. */
+  name: string;
+  /** What it looks like laid on whole, `#rrggbb`. */
+  solid: string;
+  /** How much of it, 1–100 %. */
+  tint: number;
+  /** What stands for it where it can't be printed: %, each of four; worked out from `solid` when left out. */
+  cmyk?: [number, number, number, number];
+};
+
 /** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */
 export type Swatch = {
   id: string;
   name: string;
   color: string;
   global: boolean;
+  /** Printed with an ink of its own (a spot color), on a plate of its own. */
+  ink?: SwatchInk;
   /** The color group it is in (Illustrator's color groups), by name. */
   group?: string;
   /** The library's it is a copy of. */

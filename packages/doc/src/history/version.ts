@@ -50,6 +50,7 @@ import type { LiveBlend } from '../layers/live-blend';
 import { cleanParents } from '../read';
 import { type CustomShape, readCustomShape } from '../vector/custom-shapes';
 import type { ObjectsOnPath } from '../vector/objects-on-path';
+import { inkOf } from '../vector/spot-inks';
 
 /*
  * A document kept outside the editor (a work, a project file) carries the
@@ -141,6 +142,7 @@ export function libraryOf(kept: unknown): DocumentLibrary {
           name: nameOf(item, item.color),
           color: item.color,
           global: item.global === true,
+          ...(inkOf(item.ink) ? { ink: inkOf(item.ink) ?? undefined } : {}),
           ...(typeof item.group === 'string' && item.group
             ? { group: item.group }
             : {}),

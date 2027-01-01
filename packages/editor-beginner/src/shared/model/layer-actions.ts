@@ -8,7 +8,9 @@ import {
   hasEffectLayers,
   holdLayers,
   holdsOf,
+  inksOf,
   isLayerLocked,
+  isOverprinted,
   isTied,
   isTurned,
   type LayerNode,
@@ -21,6 +23,7 @@ import {
   SAME_BY,
   type SameBy,
   sameAs,
+  setOverprint,
   showLayers,
   tiedWith,
   tieLayers,
@@ -63,6 +66,7 @@ import {
   ImageDownIcon,
   Layers2Icon,
   LayersIcon,
+  LayersPlusIcon,
   LibraryBigIcon,
   LibraryIcon,
   Link2Icon,
@@ -143,6 +147,23 @@ const HOLD_WORDS: Record<Hold, [lock: string, unlock: string]> = {
   content: [msg('Lock what is on it'), msg('Unlock what is on it')],
   clear: [msg('Lock the clear parts'), msg('Unlock the clear parts')],
 };
+
+/** Laying the inks of layers over what is under them; nothing for a photo with no ink of its own. */
+function inkCommands(photo: Photo, ids: string[]): LayerCommand[] {
+  if (!inksOf(photo).length) return [];
+  const on = isOverprinted(photo, ids);
+  return [
+    {
+      id: 'overprint',
+      label: on ? msg('Knock out what is under') : msg('Overprint'),
+      icon: LayersPlusIcon,
+      run: () =>
+        usePhotoStore
+          .getState()
+          .edit(photo.id, (now) => setOverprint(now, ids, !on)),
+    },
+  ];
+}
 
 /** Locking a part of layers, and linking them so they go together. */
 function stateCommands(photo: Photo, ids: string[]): LayerCommand[] {
@@ -413,6 +434,7 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
         locked ? LockOpenIcon : LockIcon,
       ),
       ...stateCommands(photo, ids),
+      ...inkCommands(photo, ids),
     ],
     ...(turns && !kept
       ? [

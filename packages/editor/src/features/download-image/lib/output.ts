@@ -4,6 +4,7 @@ import { toast } from '@photo/ui/components/toast';
 import {
   computedPhoto,
   failureSaid,
+  inkedPhoto,
   notDrawn,
   notDrawnSaid,
   outputOf,
@@ -82,9 +83,16 @@ async function vectorFileOf(
   // What was said about it goes in the file, as in its pictures.
   const said = async (blob: Blob) =>
     withInfo(blob, latest.photo.info, await loadKeywordList());
+  // Spot colors on plates of their own, drawn apart so they are known.
+  const pdf = async (pdfx?: ReturnType<typeof pdfxFor>) =>
+    said(
+      (await inkedPhoto(latest.photo, (id, spots) =>
+        renderEngine.vectorPdf(id, pdfx, ppi, spots),
+      )) ?? (await renderEngine.vectorPdf(photoId, pdfx, ppi)),
+    );
   if (format === 'pdf') {
     return {
-      blob: await said(await renderEngine.vectorPdf(photoId, undefined, ppi)),
+      blob: await pdf(),
       name: `${base}.pdf`,
     };
   }
@@ -97,7 +105,7 @@ async function vectorFileOf(
       { bleed: photo.layout?.bleed },
     );
     return {
-      blob: await said(await renderEngine.vectorPdf(photoId, pdfx, ppi)),
+      blob: await pdf(pdfx),
       name: `${base}-x4.pdf`,
     };
   }

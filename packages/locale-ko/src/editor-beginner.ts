@@ -2861,4 +2861,12 @@ export const editorBeginner: Messages = {
     '카메라가 이미 편 것은 그대로 둡니다: {parts}',
   'The camera undid this already: {parts}': '카메라가 이미 폈습니다: {parts}',
   'Undo it all the same': '그래도 펴기',
+  'Spot color': '별색',
+  'Ink name': '잉크 이름',
+  'Amount of ink': '잉크 농도',
+  'Printed without it': '이 잉크가 없을 때',
+  '{ink} instead of it': '대신 찍는 {ink}',
+  'Add a tint': '농도 추가',
+  Overprint: '겹쳐 찍기',
+  'Knock out what is under': '아래를 파내고 찍기',
 };

@@ -1,7 +1,8 @@
-import { PdfVectors, pdfRgb, pdfWrites } from '../../pdf/vectors';
+import type { SpotInks } from '../../color/spots';
+import { PdfVectors, pdfWrites } from '../../pdf/vectors';
 import { deflateOnFiles as deflate } from '../files';
 import type { PhotoState } from '../state';
-import { type PdfX, pdfImage, rgbaPlanes } from './pdf-file';
+import { type PdfX, pdfImage, pdfRgb, rgbaPlanes } from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -51,8 +52,12 @@ async function jpegOf(canvas: OffscreenCanvas) {
 const hex = (value: number) => value.toString(16).padStart(2, '0');
 
 /** PDF content for one file. */
-function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
-  const vectors = new PdfVectors(pdfx, ppi);
+function pdfWriter(
+  pdfx?: PdfX,
+  ppi?: number,
+  inks?: SpotInks,
+): VectorWriter<string> {
+  const vectors = new PdfVectors(pdfx, ppi, inks);
   return {
     async base(base, image) {
       if (base.type === 'color') {
@@ -74,6 +79,17 @@ function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
       if (!cut) return '';
       return vectors.picture(await losslessImage(vectors, cut.data()), cut.box);
     },
+    inks,
+    async ink({ ink, amounts, box }) {
+      const id = pdfImage(vectors.file, {
+        width: box.width,
+        height: box.height,
+        filter: 'FlateDecode',
+        colorSpace: vectors.resources.inkSpace(ink),
+        bytes: await deflate(amounts),
+      });
+      return vectors.ink(id, box);
+    },
     vectors: (part, image) => vectors.part(part, image),
     writes: pdfWrites,
     file: (image, marks, pages) => vectors.page(image, marks, pages),
@@ -83,10 +99,12 @@ function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
 /**
  * The photo's last run as a vector PDF, at full size (see `vectorPlan`): a
  * page, or a page per artboard; with `pdfx`, PDF/X-4 for that press; its
- * pages as big as `ppi` makes the pixels, when given.
+ * pages as big as `ppi` makes the pixels, when given; with `inks`, what
+ * they mark on plates of their own.
  */
 export const encodeVectorPdf = (
   photo: PhotoState,
   pdfx?: PdfX,
   ppi?: number,
-): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx, ppi));
+  inks?: SpotInks,
+): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx, ppi, inks));

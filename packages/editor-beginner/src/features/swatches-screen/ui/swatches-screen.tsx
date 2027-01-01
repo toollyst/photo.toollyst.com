@@ -29,6 +29,7 @@ import { BarChip } from '../../../shared/ui/glass';
 import { KeepOwn } from '../../../shared/ui/keep-own';
 import { NameField } from '../../../shared/ui/name-field';
 import { ColorGuide } from './color-guide';
+import { InkFields } from './ink-fields';
 
 const NEW = '#3366ff';
 
@@ -103,7 +104,7 @@ function SwatchesScreen({ photo }: { photo: Photo }) {
           <div className="flex items-center gap-1.5">
             <ColorButton
               label={t('Color')}
-              value={now.color}
+              value={now.ink?.solid ?? now.color}
               onChange={(color) => editSwatch(photo.id, now.id, { color })}
             />
             <NameField
@@ -118,6 +119,7 @@ function SwatchesScreen({ photo }: { photo: Photo }) {
             empty
             onChange={(group) => editSwatch(photo.id, now.id, { group })}
           />
+          <InkFields photo={photo} swatch={now} onPick={setPicked} />
           <div className="flex flex-wrap gap-1">
             <BarChip
               pressed={now.global}

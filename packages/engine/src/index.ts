@@ -115,6 +115,7 @@ export {
   inkLimitOf,
   resolveColor,
 } from './color/settings';
+export type { SpotInks } from './color/spots';
 export {
   type ColorShow,
   colorViewAsset,

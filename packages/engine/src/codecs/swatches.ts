@@ -17,6 +17,8 @@ export type SwatchEntry = {
   color: string;
   /** Global (or spot): what is set from it follows it. */
   global: boolean;
+  /** An ink of its own (an .ase's spot colors), and the four inks (%) that stand for it when the file says. */
+  spot?: { cmyk?: [number, number, number, number] };
   /** The group it is in; an .aco has none. */
   group?: string;
 };
@@ -25,6 +27,15 @@ export type SwatchEntry = {
 const COLOR = 0x0001;
 const GROUP_START = 0xc001;
 const GROUP_END = 0xc002;
+
+/** How a color of an .ase is used: a global one, an ink of its own, or any. */
+const GLOBAL = 0;
+const SPOT = 1;
+const PLAIN = 2;
+
+type Inks = [number, number, number, number];
+/** A share of ink as % to a tenth: a file's floats aren't whole. */
+const percent = (share: number) => Math.round(share * 1000) / 10;
 
 const hex2 = (n: number) =>
   Math.round(Math.min(255, Math.max(0, n)))
@@ -109,6 +120,14 @@ function readAse(view: DataView): SwatchEntry[] {
       name: name || color,
       color,
       global: kind !== 2,
+      ...(kind === SPOT
+        ? {
+            spot:
+              model === 'CMYK'
+                ? { cmyk: [f(0), f(1), f(2), f(3)].map(percent) as Inks }
+                : {},
+          }
+        : {}),
       ...(group ? { group } : {}),
     });
   }
@@ -204,22 +223,24 @@ function nameBytes(name: string): Uint8Array {
 
 type Block = { type: number; bytes: Uint8Array };
 
-function colorBlock({ name, color, global }: SwatchEntry): Block {
+function colorBlock({ name, color, global, spot }: SwatchEntry): Block {
   const named = nameBytes(name);
-  const bytes = new Uint8Array(named.length + 4 + 12 + 2);
+  const inks = spot?.cmyk?.map((v) => v / 100);
+  const values = inks ?? rgbOfHex(color).map((v) => v / 255);
+  const bytes = new Uint8Array(named.length + 4 + values.length * 4 + 2);
   bytes.set(named);
   const data = new DataView(bytes.buffer);
   let at = named.length;
-  for (const c of 'RGB ') data.setUint8(at++, c.charCodeAt(0));
-  for (const v of rgbOfHex(color)) {
-    data.setFloat32(at, v / 255);
+  for (const c of inks ? 'CMYK' : 'RGB ') data.setUint8(at++, c.charCodeAt(0));
+  for (const v of values) {
+    data.setFloat32(at, v);
     at += 4;
   }
-  data.setUint16(at, global ? 0 : 2);
+  data.setUint16(at, spot ? SPOT : global ? GLOBAL : PLAIN);
   return { type: COLOR, bytes };
 }
 
-/** Swatches as an Adobe Swatch Exchange file (.ase): RGB, global or plain, those in no group first, then each group's. */
+/** Swatches as an Adobe Swatch Exchange file (.ase): RGB (an ink of its own as the four that stand for it, when it says), global, spot or plain, those in no group first, then each group's. */
 export function writeAse(swatches: readonly SwatchEntry[]): Uint8Array {
   const alone = swatches.filter(({ group }) => !group);
   const groups = [...new Set(swatches.flatMap(({ group }) => group || []))];

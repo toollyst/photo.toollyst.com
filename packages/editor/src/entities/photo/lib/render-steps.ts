@@ -473,7 +473,7 @@ export const renderPieces = (
 ): Promise<RenderedFile[]> => ofPieces(key, source, document, options);
 
 /** As `renderPieces`, and with `ask` what the worker says of the picture (its box, its SVG) while it has it. */
-async function ofPieces(
+export async function ofPieces(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,

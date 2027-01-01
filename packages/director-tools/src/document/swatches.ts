@@ -22,6 +22,7 @@ import {
   defineTextStyle,
   type Edit,
   fillWithPattern,
+  type InkChange,
   makePattern,
   type PhotoDocument,
   placeCustomShape,
@@ -50,6 +51,19 @@ import type { Editing, PhotoOpening, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 import { chosen, fontValue } from './text';
+
+/** An ink as it is asked for. */
+const inkChange = ({
+  cmyk,
+  ...ink
+}: {
+  name?: string;
+  tint?: number;
+  cmyk?: number[];
+}): InkChange => ({
+  ...ink,
+  ...(cmyk ? { cmyk: cmyk as [number, number, number, number] } : {}),
+});
 
 export function swatchTools(
   deps: Editing & WindowPorts & Pick<PhotoOpening, 'svgAssets'>,
@@ -96,6 +110,20 @@ export function swatchTools(
                 .optional()
                 .describe(
                   'Adds a color group of five that go with `color` by this rule (Color Guide), named `name` or for them.',
+                ),
+              ink: z
+                .object({
+                  name: z.string().optional(),
+                  tint: z.number().min(1).max(100).optional(),
+                  cmyk: z
+                    .array(z.number().min(0).max(100))
+                    .length(4)
+                    .optional()
+                    .describe('What stands for it.'),
+                })
+                .nullish()
+                .describe(
+                  'A spot color: on a plate of its own in a PDF. The same `name`, the same ink; null mixes it again.',
                 ),
               group: z
                 .string()
@@ -359,8 +387,11 @@ export function swatchTools(
                 );
               }
               if (!id) {
-                if (!swatch.color) throw new Error('A swatch takes a color.');
+                if (!swatch.color && !swatch.ink) {
+                  throw new Error('A swatch takes a color.');
+                }
                 return addSwatch(now, {
+                  ...(swatch.ink ? { ink: inkChange(swatch.ink) } : {}),
                   ...(swatch.group ? { group: swatch.group } : {}),
                   name: input.name ?? '',
                   color: swatch.color,
@@ -374,6 +405,9 @@ export function swatchTools(
                   ? { global: swatch.global }
                   : {}),
                 ...(swatch.group !== undefined ? { group: swatch.group } : {}),
+                ...(swatch.ink !== undefined
+                  ? { ink: swatch.ink && inkChange(swatch.ink) }
+                  : {}),
               });
             }
             if (action === 'remove') return removeSwatch(now, needId());

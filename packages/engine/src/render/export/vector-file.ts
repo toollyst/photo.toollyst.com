@@ -1,12 +1,21 @@
+import type { SpotInks } from '../../color/spots';
 import { artboardPieces, type Piece } from '../../core/pixels/pieces';
 import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
 import { drawOnClear, pixelsAt } from '../pipeline';
+import type { StepJob } from '../protocol';
 import { type CutPicture, cutPictureOf } from '../screen/drawn';
 import type { PhotoState, Work } from '../state';
 import { type BasePicture, basePicture } from './base-picture';
+import { inkJobs, inksIn } from './ink-jobs';
+import {
+  type DrawSteps,
+  type InkPicture,
+  inkedSteps,
+  inkPictures,
+} from './ink-pictures';
 
 /*
  * Worker only. The photo's last run as a vector file, whatever its format:
@@ -32,6 +41,14 @@ export type VectorWriter<Mark, File = Blob> = {
    * draw; null when they draw nothing.
    */
   picture(cut: CutPicture | null): Promise<Mark>;
+  /**
+   * The inks of their own in what is drawn, when the format keeps them
+   * apart: a picture of theirs comes with none of it, each ink's amounts
+   * (`InkPicture`) after it.
+   */
+  inks?: SpotInks;
+  /** An ink in a picture, over what is under it. */
+  ink?(picture: InkPicture): Promise<Mark>;
   /**
    * A vector part, drawn: its layers' marks (outlines traced through a
    * `VectorTracer`, with their fills, strokes and shadows), each layer's
@@ -76,38 +93,69 @@ export async function writeVectorFile<Mark, File>(
   const base = await pixelsAt(photo, plan.base, work);
   return reading([base.bitmap], async () => {
     const image = { width: base.bitmap.width, height: base.bitmap.height };
-    /** Steps `start`–`end` (one step or a whole board) on a clear picture. */
-    const picture = async (start: number, end: number) => {
-      const jobs = photo.jobs.slice(start, end + 1);
-      // What they lie on: the last run's pixels just under them.
-      const under = await pixelsAt(photo, start - 1, work);
-      const drawn = await reading([under.bitmap], () =>
-        drawOnClear(jobs, under.bitmap, work, 1),
-      );
-      try {
-        return await writer.picture(cutPictureOf(drawn));
-      } finally {
-        drawn.close();
+    /**
+     * What steps draw, as the writer keeps a picture; the inks of their own
+     * in it after it, and none of them in it, when it keeps those apart.
+     */
+    const apart = async (
+      jobs: StepJob[],
+      draw: DrawSteps,
+      place: (bitmap: ImageBitmap) => Promise<Mark>,
+    ): Promise<Mark[]> => {
+      const { inks, ink } = writer;
+      if (!inks || !ink || !inksIn(jobs, inks).length) {
+        return [await draw(jobs, place)];
       }
+      const made = [await draw(inkJobs(jobs, inks, null), place)];
+      for (const each of await inkPictures(jobs, inks, draw)) {
+        made.push(await ink(each));
+      }
+      return made;
+    };
+    /** Steps `start`–`end` (one step or a whole board) on a clear picture. */
+    const picture = (start: number, end: number) =>
+      apart(
+        photo.jobs.slice(start, end + 1),
+        async (jobs, use) => {
+          // What they lie on: the last run's pixels just under them.
+          const under = await pixelsAt(photo, start - 1, work);
+          const drawn = await reading([under.bitmap], () =>
+            drawOnClear(jobs, under.bitmap, work, 1),
+          );
+          try {
+            return await use(drawn);
+          } finally {
+            drawn.close();
+          }
+        },
+        (drawn) => writer.picture(cutPictureOf(drawn)),
+      );
+    /** The picture under every part. */
+    const bottom = async () => {
+      const place = (bitmap: ImageBitmap) =>
+        writer.base(basePicture(bitmap, photo.sourceType), image);
+      const inked =
+        writer.inks && (await inkedSteps(photo, plan.base, writer.inks, work));
+      return inked
+        ? apart(inked.jobs, inked.draw, place)
+        : [await place(base.bitmap)];
     };
     // Under an opaque fill over everything, no picture shows.
-    const marks: Mark[] = plan.covered
-      ? []
-      : [await writer.base(basePicture(base.bitmap, photo.sourceType), image)];
+    const marks: Mark[] = plan.covered ? [] : await bottom();
     for (const part of plan.parts) {
       if (part.type === 'picture') {
-        marks.push(await picture(part.start, part.end));
+        marks.push(...(await picture(part.start, part.end)));
         continue;
       }
       // What a layer loads to draw (text's outlines) may fail, or the
       // format may not say what it draws: a picture.
       const drawn = await drawPart(part, image);
       marks.push(
-        drawn && (writer.writes?.(drawn) ?? true)
-          ? writer.vectors(drawn, image)
+        ...(drawn && (writer.writes?.(drawn) ?? true)
+          ? [writer.vectors(drawn, image)]
           : part.type === 'vector'
             ? await picture(part.index, part.index)
-            : await picture(part.start, part.end),
+            : await picture(part.start, part.end)),
       );
     }
     return writer.file(image, marks, await pagesOf(photo, work, image));
