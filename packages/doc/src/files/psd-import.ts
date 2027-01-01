@@ -5,6 +5,7 @@ import {
   GLOBAL_LIGHT,
   GOOGLE_FONTS,
   hasItalics,
+  LINE_SEPARATOR,
   lutFileBytes,
   type PathData,
   type PathXY,
@@ -403,8 +404,11 @@ function textOf(
   ) {
     return { reason: 'text styles this app doesn’t have (as pixels)' };
   }
-  // Photoshop ends paragraphs with a carriage return.
-  const content = text.text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  // Photoshop ends paragraphs with a carriage return, and lines within one with \u0003.
+  const content = text.text
+    .replace(/\r\n?/g, '\n')
+    .replaceAll('\u0003', LINE_SEPARATOR)
+    .replace(/\n+$/, '');
   const justification = text.paragraphStyle?.justification ?? 'left';
   const anchor = /center/.test(justification)
     ? 'middle'

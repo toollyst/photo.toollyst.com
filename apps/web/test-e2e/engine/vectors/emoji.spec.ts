@@ -36,7 +36,7 @@ function boxFont(): Buffer {
   return Buffer.from(font.toArrayBuffer());
 }
 
-test('an emoji is the same picture on any device, in the picture and an SVG', async ({
+test('an emoji is the same picture on any device, in the picture, an SVG and a PDF', async ({
   page,
 }) => {
   const body = boxFont();
@@ -85,4 +85,7 @@ test('an emoji is the same picture on any device, in the picture and an SVG', as
   expect(asked.some((family) => family.startsWith('Noto Color Emoji'))).toBe(
     true,
   );
+  // In a PDF it is a picture too: its colors are no outline's.
+  const pdf = await exported(page, { format: 'pdf' });
+  expect(pdf.bytes.toString('latin1')).toContain('/Subtype /Image');
 });

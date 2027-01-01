@@ -275,6 +275,20 @@ describe('psdLayers', () => {
     expect(made.skipped).toEqual(['warped, vertical or path text (as pixels)']);
   });
 
+  it('keeps a new line within a paragraph one (⇧Enter)', () => {
+    const made = imported({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          ...pixelLayer('Lines', { left: 0, top: 0, width: 60, height: 30 }),
+          text: { ...TEXT, text: 'One\u0003two\rthree' },
+        },
+      ],
+    });
+    expect(made.steps[1].values.text).toBe('One\u2028two\nthree');
+  });
+
   it('keeps layer masks, vector masks and clipping masks', () => {
     const psd: PsdFile = {
       width: 100,
