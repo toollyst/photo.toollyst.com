@@ -5,6 +5,7 @@ import { expect, notBusy, openWithPicker, settle, test, ui } from './fixtures';
 import { beforeOn, compareBar, compareButton, stageOf } from './photo/compare';
 import { at100, photoBox } from './photo/detail';
 import { openGroup, put } from './screens/column';
+import { turnView } from './screens/turned';
 
 /*
  * 100 % is a pixel of the photo on one of the screen's
@@ -40,11 +41,14 @@ export const idle = async (page: Page) => {
 /**
  * How many pixels of the screen are not the coded photo's own there, of a
  * piece of what is seen of `picture` clear of what floats over it: where the
- * page says that lies, a pixel to a pixel.
+ * page says that lies, a pixel to a pixel, a quarter turned or mirrored too.
  */
 export async function offPhoto(page: Page, picture: Locator) {
   await idle(page);
-  const { photo, seen, stage } = await picture.evaluate((picture) => {
+  const { photo, seen, stage, turned } = await picture.evaluate((picture) => {
+    const box = picture.closest('[data-stage-now]') ?? picture;
+    const { a, b, c, d } = new DOMMatrix(getComputedStyle(box).transform);
+    const turned = [a, b, c, d].map(Math.round);
     const rect = (of: Element) => {
       const { left, top, right, bottom } = of.getBoundingClientRect();
       return { left, top, right, bottom };
@@ -60,7 +64,9 @@ export async function offPhoto(page: Page, picture: Locator) {
       seen.top = Math.max(seen.top, cut.top);
       seen.right = Math.min(seen.right, cut.right);
       seen.bottom = Math.min(seen.bottom, cut.bottom);
-      if (around.matches('[data-stage]')) return { photo, seen, stage: cut };
+      if (around.matches('[data-stage]')) {
+        return { photo, seen, stage: cut, turned };
+      }
     }
     throw new Error('not on the stage');
   });
@@ -76,7 +82,7 @@ export async function offPhoto(page: Page, picture: Locator) {
   expect(clip.y + clip.height).toBeLessThan(seen.bottom);
   const png = await page.screenshot({ clip, scale: 'device' });
   return page.evaluate(
-    async ({ base64, clip, photo }) => {
+    async ({ base64, clip, photo, turned }) => {
       const url = `data:image/png;base64,${base64}`;
       const picture = await createImageBitmap(await (await fetch(url)).blob());
       const { width, height } = picture;
@@ -87,10 +93,17 @@ export async function offPhoto(page: Page, picture: Locator) {
       const ratio = window.devicePixelRatio;
       const x0 = Math.round(clip.x * ratio) - Math.round(photo.left * ratio);
       const y0 = Math.round(clip.y * ratio) - Math.round(photo.top * ratio);
+      // Of the photo from the middle of it, as the view is turned.
+      const [a, b, c, d] = turned;
+      const wide = Math.round((photo.right - photo.left) * ratio);
+      const high = Math.round((photo.bottom - photo.top) * ratio);
+      const [width0, height0] = a ? [wide, high] : [high, wide];
       let off = 0;
       for (let j = 0; j < height; j++) {
         for (let i = 0; i < width; i++) {
-          const [x, y] = [x0 + i, y0 + j];
+          const [u, v] = [x0 + i + 0.5 - wide / 2, y0 + j + 0.5 - high / 2];
+          const x = Math.floor(a * u + b * v + width0 / 2);
+          const y = Math.floor(c * u + d * v + height0 / 2);
           const at = (j * width + i) * 4;
           if (
             data[at] !== ((x * 97 + y * 57) & 255) ||
@@ -103,7 +116,7 @@ export async function offPhoto(page: Page, picture: Locator) {
       }
       return { off, of: width * height };
     },
-    { base64: png.toString('base64'), clip, photo },
+    { base64: png.toString('base64'), clip, photo, turned },
   );
 }
 
@@ -164,6 +177,26 @@ const [LARGE, SMALL] = [
 ] as const;
 
 export function pixelsTrue(ratio: number) {
+  test('a quarter turned and mirrored, 100 % is still the photo pixel for pixel', async ({
+    page,
+  }) => {
+    const [width, height] = LARGE;
+    await openCoded(page, width, height);
+    await openGroup(page, 'Sharpness');
+    await at100(page).click();
+    for (const [turn, mirrored] of [
+      [0, true],
+      [90, false],
+      [-90, true],
+      [180, false],
+    ] as const) {
+      await turnView(page, turn, mirrored);
+      await expectZoom(page, '100%');
+      const { off } = await offPhoto(page, ui(page).stage);
+      expect(off, `${turn}°${mirrored ? ', mirrored' : ''}`).toBe(0);
+    }
+  });
+
   for (const [width, height] of [LARGE, SMALL]) {
     test(`${width} × ${height} at 100 % is the photo pixel for pixel, moved and beside how it was too`, async ({
       page,

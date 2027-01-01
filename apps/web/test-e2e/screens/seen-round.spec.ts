@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { addLayer, call, newCanvas, start } from '../engine/agent';
 import {
   expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
   openWithPicker,
   settle,
   solidPhoto,
@@ -206,4 +208,34 @@ test('another open photo over it, so much of it seen; the middle and the safe ar
     'd',
     /M31.5 21h837v558.*M1014 21h372v558.*M1020 30h360v540/,
   );
+});
+
+test('in a narrow window in Korean, the bar on top, its menu and what they say all fit', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/ko');
+  await openWithPicker(page, [
+    solidPhoto('red.png', 900, 600, [200, 40, 40]),
+    solidPhoto('blue.png', 900, 600, [40, 60, 200]),
+  ]);
+  await settle(page);
+  const fits = async (where: string) => {
+    await settle(page);
+    await expectNoCutText(page, where);
+    await expectNoHorizontalOverflow(page);
+  };
+  const ways = page.getByRole('button', { name: '보는 방법' });
+  for (const name of ['이어 붙인 모습으로 보기', '다른 사진을 얹어 보기']) {
+    await ways.click();
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  for (const key of ['Shift+H', 'Alt+p']) await page.keyboard.press(key);
+  for (const width of [1024, 767, 640]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fits(`${width} px`);
+    await ways.click();
+    await fits(`the menu, ${width} px`);
+    await page.keyboard.press('Escape');
+  }
 });

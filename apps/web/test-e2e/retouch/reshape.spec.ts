@@ -170,9 +170,6 @@ test('the ring round a pin turns what is under it, and Escape leaves it as it wa
   await expect.poll(async () => (await pinsOf(page))[2].points.length).toBe(8);
   await bentDrawn(page);
   await page.mouse.move(5, 300);
-  await page.screenshot({
-    path: '/tmp/claude-0/s/322906848813/scratchpad/s31/shots/turned.png',
-  });
   // The line lies near level through the pin now, not down through it.
   const column = (x: number) =>
     Array.from({ length: 24 }, (_, i): XY => [x, 352 + i * 4]);

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 import { addLayer, call, newCanvas, start } from '../engine/agent';
-import { expect, settle, test, ui } from '../fixtures';
+import {
+  expect,
+  openWithPicker,
+  settle,
+  solidPhoto,
+  test,
+  ui,
+} from '../fixtures';
 import { selectedNow } from '../selection/selection';
 import { steps } from './add-sheet';
 import { dragThrough, seenAt, turnView } from './turned';
@@ -287,9 +294,6 @@ for (const [name, hand, { layer, within = 0.003, but } = {}] of HANDS) {
       if (turn) await turnView(page, turn, mirrored);
       await hand(page);
       made.push(await photoNow(page));
-      await page.screenshot({
-        path: `/tmp/claude-0/s/322906848813/scratchpad/n16/t-${name.replaceAll(' ', '-')}${turn}.png`,
-      });
     }
     const [upright, ...turned] = made;
     // Something was done at all.
@@ -385,4 +389,49 @@ test('the view is turned by a drag, by steps with ⇧, and stood upright; the ph
   await bar.getByRole('button', { name: 'Stand the view upright' }).click();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('[data-turned]')).toHaveCount(0);
+});
+
+test('a photo of 24 megapixels is turned as it lies: nothing of it is drawn again', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('large.png', 6000, 4000, [90, 120, 60]),
+  ]);
+  await settle(page);
+  await page.keyboard.press('Shift+H');
+  const [middle] = await seenAt(page, [[0.5, 0.5]]);
+  await page.evaluate(() => {
+    const drawn = { times: 0 };
+    Object.assign(window, { drawn });
+    const { prototype } = CanvasRenderingContext2D;
+    for (const name of ['drawImage', 'putImageData'] as const) {
+      const own = prototype[name] as (...of: unknown[]) => void;
+      Object.assign(prototype, {
+        [name](this: CanvasRenderingContext2D, ...of: unknown[]) {
+          drawn.times++;
+          return own.apply(this, of);
+        },
+      });
+    }
+  });
+  await page.mouse.move(middle.x + 200, middle.y);
+  await page.mouse.down();
+  for (let at = 1; at <= 30; at++) {
+    const angle = (at / 30) * 2.4;
+    await page.mouse.move(
+      middle.x + 200 * Math.cos(angle),
+      middle.y + 200 * Math.sin(angle),
+    );
+  }
+  await expect(
+    page.locator('[data-turn-bar]').getByRole('textbox'),
+  ).toHaveValue('137.5');
+  await page.mouse.up();
+  await settle(page);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { drawn: { times: number } }).drawn.times,
+    ),
+  ).toBe(0);
 });

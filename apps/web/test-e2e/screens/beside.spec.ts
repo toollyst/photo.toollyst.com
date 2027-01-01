@@ -109,6 +109,46 @@ test('another photo is put beside, goes along with this one, and is swapped with
   expect(moved?.[0]).toBe((main?.[0] ?? 0) - 50);
   expect(await placeOf(page, 'main')).toEqual(moved);
 
+  // In the same frame, every one of them.
+  const frames = page.evaluate(
+    () =>
+      new Promise<number[][]>((done) => {
+        const stages = [
+          document.querySelector('[data-beside] [data-stage]'),
+          [...document.querySelectorAll('[data-stage]')].find(
+            (each) =>
+              !each.closest('[data-beside]') && !each.closest('[inert]'),
+          ),
+        ];
+        const seen: number[][] = [];
+        const from = performance.now();
+        const look = () => {
+          seen.push(
+            stages.flatMap((stage) => {
+              const room = stage?.getBoundingClientRect();
+              const own = stage
+                ?.querySelector('[data-stage-now]')
+                ?.getBoundingClientRect();
+              return room && own
+                ? [own.left - room.left - room.width / 2, own.top - room.top]
+                : [];
+            }),
+          );
+          if (performance.now() - from < 1200) requestAnimationFrame(look);
+          else done(seen);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(i % 2 ? -9 : 7, 5);
+  const each = await frames;
+  expect(new Set(each.map(String)).size).toBeGreaterThan(5);
+  for (const [x, y, mainX, mainY] of each) {
+    expect(Math.abs(x - mainX)).toBeLessThan(1);
+    expect(Math.abs(y - mainY)).toBeLessThan(1);
+  }
+  const left = await placeOf(page, 'beside');
+
   // Each by its own.
   await bar(page)
     .getByRole('button', { name: 'Zoom and move the two together' })
@@ -117,7 +157,7 @@ test('another photo is put beside, goes along with this one, and is swapped with
   await expect
     .poll(async () => (await placeOf(page, 'main'))?.[2])
     .toBeLessThan(stage.width * 1.1);
-  expect(await placeOf(page, 'beside')).toEqual(moved);
+  expect(await placeOf(page, 'beside')).toEqual(left);
 
   await bar(page).getByRole('button', { name: 'Work on this one' }).click();
   await expect(ui(page).topBar.getByRole('heading')).toHaveText('blue.png');
