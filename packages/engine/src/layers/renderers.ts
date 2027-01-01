@@ -27,6 +27,7 @@ import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCustom } from './custom/render';
 import { renderCutout } from './cutout/render';
+import { renderDeblur } from './deblur/render';
 import { renderDecontaminate } from './decontaminate/render';
 import type { LayerRenderer } from './define';
 import { renderDeinterlace } from './deinterlace/render';
@@ -220,6 +221,7 @@ export const renderers: {
   patch: renderPatch,
   dodge: renderDodge,
   rub: renderRub,
+  deblur: renderDeblur,
   denoise: renderDenoise,
   colorize: renderColorize,
   body: renderBody,

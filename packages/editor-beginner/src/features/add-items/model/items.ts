@@ -1,7 +1,6 @@
 import {
   BLUR_TOOL,
   type CustomShapePreset,
-  DENOISE_TOOL,
   LENS_TOOL,
   type LibraryEntry,
   lineOnPicture,
@@ -62,15 +61,16 @@ import {
   showPhotoValues,
 } from '../../../shared/lib/photo-layers';
 import { FRAMING_TOOL } from '../../../shared/lib/size-steps';
-import {
-  AI_NOISE_STRENGTH,
-  askAiNoise,
-  NOISE_MODELS,
-} from '../../../shared/model/ai-noise';
 import { showColumnForLayer } from '../../../shared/model/column';
 import { DEVELOP_FOLDS } from '../../../shared/model/develop-folds';
 import { openImageSize } from '../../../shared/model/image-size';
 import { pickLutFor } from '../../../shared/model/lut-pick';
+import {
+  AI_NOISE,
+  AI_SHAKE,
+  askOwnModel,
+  type OwnModel,
+} from '../../../shared/model/own-model';
 import { BLUR_METHODS, takeFirstTool } from '../../../shared/model/stage/blur';
 import { isBlankBottom } from '../../../shared/model/stage/counted-picture';
 import {
@@ -841,35 +841,35 @@ const colorizeItem: AddItem = {
 };
 
 /**
- * The photo's noise taken out by a model: the photo's own when it has none,
- * under everything, else over what is selected as any other. Without the
- * model on this device, the photo's values open where it is to be got. No
- * small picture of it either.
+ * What a model does to the photo itself (its noise or its shake taken out):
+ * the photo's own when it has none, under everything, else over what is
+ * selected as any other. Without the model on this device, the photo's
+ * values open where it is to be got. No small picture of it either.
  */
-const aiNoiseItem: AddItem = {
-  id: 'adjustment:denoise',
-  kind: 'denoise',
-  name: msg('AI noise reduction'),
-  icon: getTool(DENOISE_TOOL)?.icon,
-  draggable: false,
-  words: WORDS.denoise,
-  on: 'whole',
-  async add(photoId) {
-    const photo = usePhotoStore.getState().photos[photoId];
-    if (!photo) return false;
-    const choice = {
-      toolId: DENOISE_TOOL,
-      values: { strength: AI_NOISE_STRENGTH },
-    };
-    if (ownStep(photo, DENOISE_TOOL) || (await isBlankBottom(photo))) {
-      return addOver(photoId, choice);
-    }
-    if (await modelsHere(NOISE_MODELS)) return addOwn(photoId, choice);
-    showPhotoValues(photoId);
-    setGroupsOpen(DEVELOP_FOLDS, ['noise'], true);
-    askAiNoise(photoId);
-    return true;
-  },
+const ownModelItem = (model: OwnModel, group: string): AddItem => {
+  const kind = model.toolId.slice('layer:'.length) as 'denoise' | 'deblur';
+  return {
+    id: `adjustment:${kind}`,
+    kind,
+    name: model.name,
+    icon: getTool(model.toolId)?.icon,
+    draggable: false,
+    words: WORDS[kind],
+    on: 'whole',
+    async add(photoId) {
+      const photo = usePhotoStore.getState().photos[photoId];
+      if (!photo) return false;
+      const choice = { toolId: model.toolId, values: { ...model.values } };
+      if (ownStep(photo, model.toolId) || (await isBlankBottom(photo))) {
+        return addOver(photoId, choice);
+      }
+      if (await modelsHere(model.items)) return addOwn(photoId, choice);
+      showPhotoValues(photoId);
+      setGroupsOpen(DEVELOP_FOLDS, [group], true);
+      askOwnModel(model, photoId);
+      return true;
+    },
+  };
 };
 
 /** The Add sheet's tabs. */
@@ -880,7 +880,13 @@ export const ADD_TABS: AddTab[] = [
   {
     id: 'adjustments',
     name: msg('Adjustments'),
-    items: [rawItem, ...overItems('Adjustment'), colorizeItem, aiNoiseItem],
+    items: [
+      rawItem,
+      ...overItems('Adjustment'),
+      colorizeItem,
+      ownModelItem(AI_NOISE, 'noise'),
+      ownModelItem(AI_SHAKE, 'shake'),
+    ],
   },
   { id: 'effects', name: msg('Effects'), items: overItems('Effect') },
   {

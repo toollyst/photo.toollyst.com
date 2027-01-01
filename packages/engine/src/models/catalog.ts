@@ -295,6 +295,32 @@ const SCUNET_GAN: ModelEntry = {
 };
 
 /**
+ * NAFNet, width 64, taught on GoPro's shaken frames (MIT, its authors' code
+ * and weights): a blurred photo drawn sharp, any size of 384 px or more a
+ * side, RGB 0–1 in and out. The ONNX export is OpenCV's (MIT, the LICENSE
+ * beside it), its weights in 8 bits and its counting in floats.
+ */
+const NAFNET_GOPRO: ModelEntry = {
+  id: 'nafnet-gopro-w64-i8-1',
+  item: 'deblur',
+  model: 'NAFNet GoPro (width 64, 8-bit weights)',
+  license: 'MIT',
+  licenseUrl:
+    'https://huggingface.co/opencv/deblurring_nafnet/blob/f1f255116cdb628a311d2b5749871189a4639d84/LICENSE',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/opencv/deblurring_nafnet/resolve/f1f255116cdb628a311d2b5749871189a4639d84/deblurring_nafnet_2025may.onnx',
+      sha256:
+        '07263f416febecce10193dd648e950b22e397cf521eedab1a114ef77b2bc9587',
+      bytes: 91_736_251,
+    },
+  ],
+};
+
+/**
  * DDColor tiny (Apache-2.0, of its authors' code and weights): the colors
  * of a black-and-white photo, as CIELAB's a and b, from its 512 × 512 gray
  * copy; the photo keeps its own lightness. The ONNX export is Edge Tools'
@@ -662,6 +688,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Clean up grainy low-light photos and blocky JPEGs',
     features: ['Reduce Noise', 'Denoise'],
     models: [SCUNET_GAN],
+  },
+  {
+    id: 'deblur',
+    name: 'Shake',
+    does: 'Make photos blurred by a shaking hand sharp again',
+    features: ['Shake Reduction'],
+    models: [NAFNET_GOPRO],
   },
   {
     id: 'colorize',

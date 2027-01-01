@@ -18,10 +18,10 @@ import { normalizeProps } from '../../src/schema';
 /** A photo a model has cleaned, narrower than a real one: its bytes are all there. */
 const CLEANED = { width: 2600, height: 2400 };
 const cleaned = vi.hoisted(() => ({ whole: new Uint8ClampedArray() }));
-vi.mock('../../src/layers/denoise/cleaning', async (original) => ({
+vi.mock('../../src/render/models/redraw/redrawing', async (original) => ({
   ...(await original<object>()),
-  cleanedOf: async () => CLEANED,
-  tellCleaned: () => {},
+  redrawnOf: async () => CLEANED,
+  tellRedrawn: () => {},
 }));
 vi.mock('../../src/filters/small-blur', async (original) => {
   const own = await original<typeof import('../../src/filters/small-blur')>();

@@ -5,10 +5,10 @@ import { maskOf, ownStep } from './own-steps';
 
 /*
  * The one order of what is done to the photo itself, under everything laid
- * over it: Camera RAW, the model that takes its noise out, the lens and
+ * over it: Camera RAW, the models that take its noise and its shake out, the lens and
  * wide angle corrections, the perspective crop, turns, the crop, what trims
- * or frames what is left, and the size. The model works for minutes on the
- * photo as it was taken, so nothing done to it after has it run again; a
+ * or frames what is left, and the size. The models work for minutes on the
+ * photo as it was taken, so nothing done to it after has them run again; a
  * lens is worked out from the whole picture it drew, and four corners are
  * places in the picture as it was taken, so each is the same whichever was
  * set first. Kept where a document is settled (`settle`), as steps come in
@@ -19,6 +19,7 @@ import { maskOf, ownStep } from './own-steps';
 type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 export const DENOISE_TOOL = 'layer:denoise';
+export const DEBLUR_TOOL = 'layer:deblur';
 export const LENS_TOOL = 'layer:lens-correction';
 export const WIDE_ANGLE_TOOL = 'layer:wide-angle';
 export const PERSPECTIVE_CROP_TOOL = 'layer:perspective-crop';
@@ -31,6 +32,7 @@ export const CROP_TOOL = 'layer:crop';
 const PHOTO_SIDE: ReadonlySet<string> = new Set([
   ASSIGN_TOOL,
   DENOISE_TOOL,
+  DEBLUR_TOOL,
   LENS_TOOL,
   WIDE_ANGLE_TOOL,
 ]);
@@ -46,6 +48,8 @@ const RANK: Readonly<Record<string, number>> = {
   // What the file's numbers mean, under all that works with colors.
   [ASSIGN_TOOL]: 0.5,
   [DENOISE_TOOL]: 1,
+  // On the picture without its noise, which it would take for detail.
+  [DEBLUR_TOOL]: 1.5,
   [LENS_TOOL]: 2,
   [WIDE_ANGLE_TOOL]: 2,
   [PERSPECTIVE_CROP_TOOL]: 3,

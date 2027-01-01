@@ -1,4 +1,5 @@
 import {
+  DEBLUR_TOOL,
   DENOISE_TOOL,
   GRADING_TOOL,
   GRAIN_TOOL,
@@ -40,6 +41,7 @@ export const PHOTO_LAYERS = {
   lut: LUT_TOOL,
   levels: 'layer:levels',
   curve: 'layer:curve',
+  deblur: DEBLUR_TOOL,
   denoise: DENOISE_TOOL,
   noise: NOISE_TOOL,
   sharpen: SHARPEN_TOOL,

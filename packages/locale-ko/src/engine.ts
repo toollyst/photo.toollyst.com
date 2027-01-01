@@ -3419,4 +3419,14 @@ export const engine: Messages = {
   'Highlights start': '하이라이트 시작',
   'Where a RAW’s highlights were rolled off from: evened in the light before that.':
     'RAW의 하이라이트가 눌리기 시작하는 밝기입니다. 눌리기 전의 빛에서 고르게 합니다.',
+  'Shake reduction': '흔들림 줄이기',
+  'Makes a photo blurred by a shaking hand or a moving thing sharp again with an AI model that runs on the device. For blur from a lens out of focus, sharpen instead.':
+    '손이 떨렸거나 움직여서 번진 사진을 기기에서 도는 AI 모델로 다시 또렷하게 합니다. 초점이 나간 흐림에는 선명하게를 쓰세요.',
+  'Lower keeps some of the photo as it was, its fine texture too.':
+    '낮추면 원래 사진이 더 남고, 고운 질감도 남습니다.',
+  Shake: '흔들림',
+  'How far things are smeared in the photo’s own pixels: Small up to about 30, Medium up to 50, Large past that. A larger one than there is loses detail.':
+    '사진의 원래 픽셀로 얼마나 번졌는지. 작게는 30픽셀쯤까지, 보통은 50까지, 크게는 그보다 넓을 때. 실제보다 크게 고르면 세부가 사라집니다.',
+  'Make photos blurred by a shaking hand sharp again':
+    '손이 떨려 번진 사진을 다시 또렷하게',
 };

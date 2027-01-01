@@ -82,6 +82,8 @@ const lookAtPhoto = (page: Page) =>
 async function take(page: Page) {
   await page.keyboard.press('c');
   await expect(stage(page)).toBeVisible();
+  // The photo goes to its place under it.
+  await settle(page);
 }
 const putDown = async (page: Page) => {
   await page.keyboard.press('Escape');

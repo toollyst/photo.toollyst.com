@@ -1,7 +1,7 @@
-import { discreteGaussian } from '../../filters/small-blur';
+import { discreteGaussian } from '../../../filters/small-blur';
 
 /*
- * The broad color of a cleaned tile put back to the picture's own. The
+ * The broad color of a tile a model drew again put back to the picture's own. The
  * model moves whole areas a little: a face with no noise in it comes back
  * 2 to 3 levels brighter, each channel its own, and one lifted two stops
  * out of the dark looks yellow. Noise is even over an area, so the mean of

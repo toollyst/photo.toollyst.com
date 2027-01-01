@@ -102,6 +102,7 @@ describe('what the Add sheet offers', () => {
       'adjustment:lens-correction',
       'adjustment:wide-angle',
       'adjustment:denoise',
+      'adjustment:deblur',
       'effect:blur:depth',
       'image:cutout',
       'image:frame',
@@ -121,6 +122,7 @@ describe('what the Add sheet offers', () => {
       ...rest('Adjustment'),
       'colorize',
       'denoise',
+      'deblur',
     ]);
     expect(kindsOn('effects')).toEqual(
       rest('Effect').filter((kind) => kind !== 'repeat' && kind !== 'matting'),
@@ -140,6 +142,7 @@ describe('what the Add sheet offers', () => {
         'raw',
         'colorize',
         'denoise',
+        'deblur',
       ].sort(),
     );
     expect(menuKinds('Effect')).toEqual(
@@ -203,6 +206,7 @@ describe('what the Add sheet offers', () => {
         'content-aware-scale',
         'colorize',
         'denoise',
+        'deblur',
       ].includes(item.kind ?? ''),
     );
     expect(items.map((item) => item.name)).toEqual([
@@ -212,6 +216,7 @@ describe('what the Add sheet offers', () => {
       'Content-aware scale',
       'Colorize',
       'AI noise reduction',
+      'Shake reduction',
     ]);
     expect(items.filter((item) => item.preview || !item.icon)).toEqual([]);
     expect(ELSEWHERE['S-34']).toEqual(['upscale']);

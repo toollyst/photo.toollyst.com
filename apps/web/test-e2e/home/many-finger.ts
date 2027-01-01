@@ -47,6 +47,21 @@ const keepFolder = (page: Page) =>
 
 /** Every button of it a finger can press: 44 px high; but the cross every dialog has, which Escape and a press outside do too. */
 async function expectReach(page: Page, selector: string) {
+  // As it stands once it has come in: it grows to its size meanwhile.
+  await page
+    .locator(selector)
+    .first()
+    .evaluate((opened) =>
+      Promise.all(
+        opened
+          .getAnimations({ subtree: true })
+          // Not one that never ends: what it waits on turns.
+          .filter(({ effect }) =>
+            Number.isFinite(effect?.getComputedTiming().activeDuration),
+          )
+          .map(({ finished }) => finished.then(() => true)),
+      ),
+    );
   const low = await page
     .locator(`${selector} button:not([data-slot="dialog-close"]):visible`)
     .evaluateAll((all) =>

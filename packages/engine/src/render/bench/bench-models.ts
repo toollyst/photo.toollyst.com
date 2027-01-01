@@ -19,7 +19,9 @@ import {
   refineRadius,
   shadowCoverage,
 } from '../../layers/cutout/edge';
-import { denoiseInto } from '../../layers/denoise/model';
+import { DEBLURRER, passesFor } from '../../layers/deblur/model';
+import type { Shake } from '../../layers/deblur/spec';
+import { DENOISER } from '../../layers/denoise/model';
 import { faceField } from '../../layers/face/field';
 import { FACE_POINT_COUNT, faceParts } from '../../layers/face/points';
 import { skinArea } from '../../layers/face/skin-mask';
@@ -51,6 +53,8 @@ import {
 } from '../gpu/picture';
 import type { GpuContext } from '../gpu/renderer';
 import type { MaskValues } from '../mask/mask';
+import { drawInto } from '../models/redraw/pixel-model';
+import { addSmoothly, smallerBy } from '../models/redraw/redrawn';
 import { NO_SETTINGS } from '../state';
 import { displacePixels } from '../strokes/liquify';
 import { brightPicture } from './bench-bright';
@@ -216,6 +220,11 @@ export const MODEL_CASES: Record<string, Case[]> = {
     { input: 'photo', given: { strength: 100 } },
     { input: 'subject', given: { strength: 40 } },
     { input: 'bright', given: { strength: 70 } },
+  ],
+  deblur: [
+    { input: 'photo', given: { strength: 100 } },
+    { input: 'bright', given: { strength: 60, shake: 'medium' } },
+    { input: 'subject', given: { strength: 100, shake: 'large' } },
   ],
   inpaint: [
     { input: 'photo', given: { ...HOLE, seed: 3 } },
@@ -492,7 +501,8 @@ async function exactDenoise(props: Props, from: From) {
   const amount = Number(props.strength) / 100;
   if (amount <= 0) return floats;
   const sink = levelSink(width, height);
-  await denoiseInto(
+  await drawInto(
+    DENOISER,
     { width, height, data: await levelsOf(device, input) },
     sink,
     { status: () => {} },
@@ -503,6 +513,46 @@ async function exactDenoise(props: Props, from: From) {
     for (let c = 0; c < 3; c++) {
       out[i + c] += (clean[i + c] / 255 - clip(floats[i + c])) * amount;
     }
+  }
+  return out;
+}
+
+/** The exact shake reduction: each pass's tiles laid unrounded, its change laid back at the picture's own size. */
+async function exactDeblur(props: Props, from: From) {
+  const { device, input, floats, width, height, scale } = from;
+  const amount = Number(props.strength) / 100;
+  if (amount <= 0) return floats;
+  const passes = passesFor(props.shake as Shake, scale);
+  const now = floats.slice();
+  for (const times of passes) {
+    const levels = new Float32Array(now.length);
+    for (let i = 0; i < now.length; i++) levels[i] = now[i] * 255;
+    const picture = { width, height, data: levels };
+    const of = times > 1 ? smallerBy(picture, times) : { width, height };
+    const small =
+      times > 1 ? bicubic(picture, of.width, of.height).data : levels;
+    // The very bytes the GPU reads of the layer's own picture.
+    const seen =
+      passes[0] === 1
+        ? await levelsOf(device, input)
+        : Uint8ClampedArray.from(small);
+    const sink = levelSink(of.width, of.height);
+    await drawInto(DEBLURRER, { ...of, data: seen }, sink, {
+      status: () => {},
+    });
+    const change = new Float32Array(of.width * of.height * 3);
+    for (let i = 0; i < change.length / 3; i++) {
+      for (let c = 0; c < 3; c++) {
+        change[i * 3 + c] =
+          sink.pixels.data[i * 4 + c] / 255 - clip(small[i * 4 + c] / 255);
+      }
+    }
+    addSmoothly(now, { x: 0, y: 0, width, height }, picture, change, of);
+  }
+  const out = floats.slice();
+  for (let i = 0; i < out.length; i += 4) {
+    for (let c = 0; c < 3; c++)
+      out[i + c] += (now[i + c] - out[i + c]) * amount;
   }
   return out;
 }
@@ -680,6 +730,7 @@ const EXACT: Record<
   cutout: exactCutout,
   framing: exactFraming,
   upscale: exactUpscale,
+  deblur: exactDeblur,
   denoise: exactDenoise,
   inpaint: exactInpaint,
   decontaminate: exactDecontaminate,
@@ -730,6 +781,7 @@ export async function exactModels(
   width: number,
   height: number,
   layers: CompositeLayers,
+  only?: ReadonlySet<string>,
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
   const out: Record<string, number> = {};
@@ -740,6 +792,7 @@ export async function exactModels(
     const { pictures, close, contextOf } = await picturesOf(device, w, h);
     try {
       for (const [kind, cases] of Object.entries(MODEL_CASES)) {
+        if (only && !only.has(kind)) continue;
         const render = gpuRenderers[kind as LayerKind];
         if (!render) throw new Error(`"${kind}" has no GPU renderer yet.`);
         for (const [n, entry] of cases.entries()) {

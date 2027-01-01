@@ -153,6 +153,7 @@ describe('what keeps the scene', () => {
       'colorize',
       'convert-profile',
       'curve',
+      'deblur',
       'denoise',
       'dodge',
       'duotone',

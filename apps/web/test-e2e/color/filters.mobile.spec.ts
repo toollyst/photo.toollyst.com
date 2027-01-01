@@ -40,7 +40,7 @@ for (const [path, theme, tab, kinds, name] of [
     const chips = sheet
       .getByRole('navigation', { name: kinds })
       .getByRole('button');
-    await expect(chips).toHaveCount(10);
+    await expect(chips).toHaveCount(11);
     for (const chip of await chips.all()) {
       await chip.click();
       await expect(chip).toHaveAttribute('aria-current', 'true');

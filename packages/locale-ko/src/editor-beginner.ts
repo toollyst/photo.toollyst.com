@@ -2963,4 +2963,15 @@ export const editorBeginner: Messages = {
   'Go on with the dust': '먼지 계속 지우기',
   'By the lens values in the photo’s own file: {parts}':
     '사진 파일에 적힌 렌즈 값으로: {parts}',
+  Shake: '흔들림',
+  'Shake reduction': '흔들림 줄이기',
+  'Shake reduction strength': '흔들림 줄이기 세기',
+  'How far it is smeared': '번진 정도',
+  Smeared: '번짐',
+  'There is no photo under the layers to make sharp.':
+    '레이어 아래에 또렷하게 할 사진이 없습니다.',
+  'For a photo a shaking hand or a moving thing blurred. One out of focus stays so.':
+    '손이 떨렸거나 움직여서 번진 사진에 씁니다. 초점이 나간 사진은 그대로입니다.',
+  'shake, camera shake, motion blur, blurry, deblur':
+    '흔들림, 손떨림, 모션 블러, 흐림, 번짐',
 };

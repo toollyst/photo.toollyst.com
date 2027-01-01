@@ -394,4 +394,5 @@ export const tools: Messages = {
   Form: '생김새',
   Coloring: '배색',
   'Ranges of tones': '톤의 범위',
+  'Shake reduction': '흔들림 줄이기',
 };

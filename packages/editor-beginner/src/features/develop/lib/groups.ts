@@ -20,8 +20,8 @@ import { getTool } from '@photo/engine-tools';
 import type { ComponentType } from 'react';
 
 import { PHOTO_LAYERS } from '../../../shared/lib/photo-layers';
-import { AI_NOISE_STRENGTH } from '../../../shared/model/ai-noise';
 import type { LayerValues } from '../../../shared/model/layer-values';
+import { AI_NOISE, AI_SHAKE } from '../../../shared/model/own-model';
 import type { End } from '../../../shared/model/stage/clipping';
 import {
   CURVE_SHOWN,
@@ -42,7 +42,12 @@ import {
   MixerEditor,
 } from '../../../shared/ui/color/mixer-editor';
 import { POINT_SHOWN } from '../../../shared/ui/color/point-editor';
-import { NoiseLead, OwnEdges, SharpnessLead } from '../ui/detail-parts';
+import {
+  NoiseLead,
+  OwnEdges,
+  ShakeLead,
+  SharpnessLead,
+} from '../ui/detail-parts';
 import { FitFaces } from '../ui/fit-faces';
 import { LensLead } from '../ui/lens-profile';
 import { PerspectiveLead } from '../ui/perspective-lead';
@@ -126,6 +131,7 @@ const {
   curve,
   grading,
   lut,
+  deblur,
   denoise,
   noise,
   sharpen,
@@ -355,7 +361,7 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
         key: 'strength',
         name: msg('AI noise reduction strength'),
         short: msg('Strength'),
-        start: AI_NOISE_STRENGTH,
+        start: AI_NOISE.values.strength,
         switched: true,
       },
       { toolId: noise, key: 'luminance' },
@@ -375,6 +381,31 @@ const groupsFor = (raw: boolean, inGray: boolean): readonly DevelopGroup[] => [
             'jpeg',
           ]),
         },
+      },
+    ],
+  },
+  {
+    id: 'shake',
+    label: msg('Shake'),
+    open: false,
+    Lead: ShakeLead,
+    switched: deblur,
+    goes: true,
+    rows: [
+      {
+        toolId: deblur,
+        key: 'strength',
+        name: msg('Shake reduction strength'),
+        short: msg('Strength'),
+        start: AI_SHAKE.values.strength,
+        switched: true,
+      },
+      {
+        toolId: deblur,
+        key: 'shake',
+        name: msg('How far it is smeared'),
+        short: msg('Smeared'),
+        switched: true,
       },
     ],
   },

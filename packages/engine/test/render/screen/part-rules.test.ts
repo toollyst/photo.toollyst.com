@@ -209,6 +209,7 @@ describe('what may be drawn on a part', () => {
         "color-grading",
         "crop",
         "curve",
+        "deblur",
         "denoise",
         "duotone",
         "encode",

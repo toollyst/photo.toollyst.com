@@ -1,5 +1,6 @@
 import {
   cutOrFilled,
+  DEBLUR_TOOL,
   DENOISE_TOOL,
   isStepOn,
   jobsOf,
@@ -137,8 +138,12 @@ async function countedBy(
   return counted;
 }
 
-/** Canvas steps that move nothing: Camera RAW, and the noise reduction on the photo's side. */
-const STILL: ReadonlySet<string> = new Set([RAW_TOOL, DENOISE_TOOL]);
+/** Canvas steps that move nothing: Camera RAW, and the noise and shake reduction on the photo's side. */
+const STILL: ReadonlySet<string> = new Set([
+  RAW_TOOL,
+  DENOISE_TOOL,
+  DEBLUR_TOOL,
+]);
 
 /** Whether the canvas steps of a document that move the picture are the photo's own: the same places. */
 function sameCanvas(document: Document, photo: Photo): boolean {
@@ -252,13 +257,14 @@ async function drawn(
 /** Steps that take noise away or sharpen: a few pixels' mean is the same under them. */
 const DETAIL: ReadonlySet<string> = new Set([
   DENOISE_TOOL,
+  DEBLUR_TOOL,
   NOISE_TOOL,
   SHARPEN_TOOL,
 ]);
 
 /**
  * The step whose picture says what color a place is after step `after`,
- * while AI noise reduction is still at work under it: the one under that,
+ * while AI noise or shake reduction is still at work under it: the one under that,
  * as long as nothing but detail comes between, so no one waits minutes for
  * the mean of a few pixels. Undefined when none is at work.
  */
@@ -269,7 +275,9 @@ function underWork(
   if (!usePhotoStore.getState().progress[photo.id]) return undefined;
   const { steps } = photo;
   const at = steps.findIndex(
-    (step) => step.toolId === DENOISE_TOOL && isStepOn(photo, step),
+    (step) =>
+      (step.toolId === DENOISE_TOOL || step.toolId === DEBLUR_TOOL) &&
+      isStepOn(photo, step),
   );
   const end = steps.findIndex(({ id }) => id === after);
   if (at < 0) return undefined;

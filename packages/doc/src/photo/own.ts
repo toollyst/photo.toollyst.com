@@ -11,7 +11,12 @@ import {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
-import { DENOISE_TOOL, goesOnPhotoSide, photoSideIndex } from './photo-side';
+import {
+  DEBLUR_TOOL,
+  DENOISE_TOOL,
+  goesOnPhotoSide,
+  photoSideIndex,
+} from './photo-side';
 
 export {
   GRAY_TOOL,
@@ -26,7 +31,7 @@ export {
   ownStepsOf,
   POINT_COLOR_TOOL,
 } from './own-steps';
-export { DENOISE_TOOL } from './photo-side';
+export { DEBLUR_TOOL, DENOISE_TOOL } from './photo-side';
 
 /*
  * The photo's own settings: what its develop panel, Auto, the white balance
@@ -54,6 +59,7 @@ const OWN_ORDER: readonly string[] = [
   // Under all of them, on the photo's side (`photo-side.ts`), so that none
   // of them has its model run again.
   DENOISE_TOOL,
+  DEBLUR_TOOL,
   // Then what takes noise out and sharpens, on the picture as it was
   // taken: over a strong curve its halos would be stronger too.
   NOISE_TOOL,
@@ -87,13 +93,14 @@ const COLOR_TOOLS: readonly string[] = [
 
 /**
  * Kinds turned on and off by a button of their own (Black & white, the eye
- * of a picked color, AI noise reduction): one that is off is as it is meant
+ * of a picked color, AI noise reduction, shake reduction): one that is off is as it is meant
  * to be, not held.
  */
 const SWITCHED: ReadonlySet<string> = new Set([
   GRAY_TOOL,
   POINT_COLOR_TOOL,
   DENOISE_TOOL,
+  DEBLUR_TOOL,
 ]);
 
 /**
@@ -102,6 +109,7 @@ const SWITCHED: ReadonlySet<string> = new Set([
  */
 const FINE_TOOLS: ReadonlySet<string> = new Set([
   DENOISE_TOOL,
+  DEBLUR_TOOL,
   SHARPEN_TOOL,
   GRAIN_TOOL,
 ]);

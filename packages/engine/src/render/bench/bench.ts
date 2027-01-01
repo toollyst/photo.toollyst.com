@@ -1200,6 +1200,8 @@ async function exactLayers(
       closePicture(device, other.picture);
     }
   }
+  // The layers that use the device's models, over their stand-ins.
+  Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS, only));
   if (only) return out;
   // The layers that put one picture with another, over what is under them.
   Object.assign(out, await exactComposites(width, height, COMPOSITE_LAYERS));
@@ -1207,8 +1209,6 @@ async function exactLayers(
   Object.assign(out, await exactRetouches(width, height, COMPOSITE_LAYERS));
   // And the layers that merge shots.
   Object.assign(out, await exactMerges(width, height, COMPOSITE_LAYERS));
-  // And the layers that use the device's models, over their stand-ins.
-  Object.assign(out, await exactModels(width, height, COMPOSITE_LAYERS));
   // And the layers that draw a picture again: instances, Repeat.
   Object.assign(out, await exactCopies(width, height, COMPOSITE_LAYERS));
   return out;

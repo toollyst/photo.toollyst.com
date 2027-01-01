@@ -72,6 +72,7 @@ const RULES: Partial<Record<LayerKind, Reach>> = {
   // What the model drew of the whole picture, cut out: where it is the
   // first drawn on the part, so that picture is there.
   denoise: none,
+  deblur: (props) => (props.shake === 'small' ? 0 : { prop: 'shake' }),
   // By where it lies in the whole, or by a small map of all of it.
   tone: none,
   vignette: none,
@@ -194,7 +195,7 @@ export function partReaches(
           continue;
         }
         const needed =
-          layer.kind === 'denoise' && position > 0
+          (layer.kind === 'denoise' || layer.kind === 'deblur') && position > 0
             ? { kind: layer.kind }
             : reachOf(layer, on);
         if (typeof needed !== 'number') {
@@ -247,6 +248,7 @@ export function boxesUnder(
  */
 const SHOWN_IN_PIXELS: ReadonlySet<string> = new Set([
   'denoise',
+  'deblur',
   'noise-reduction',
   'sharpen',
   'grain',

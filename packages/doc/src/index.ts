@@ -1634,6 +1634,7 @@ export {
   openedEyesStep,
 } from './photo/open-eyes';
 export {
+  DEBLUR_TOOL,
   DENOISE_TOOL,
   GRADING_TOOL,
   GRAIN_TOOL,
@@ -1642,6 +1643,7 @@ export {
   heldOwn,
   isGrayedOut,
   isOwnTool,
+  isSwitched,
   LUT_TOOL,
   MIXER_TOOL,
   maskOf,

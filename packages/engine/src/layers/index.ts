@@ -29,6 +29,7 @@ import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
+import { deblur } from './deblur/spec';
 import { decontaminate } from './decontaminate/spec';
 import { type LayerSpec, layerSchema } from './define';
 import { deinterlace } from './deinterlace/spec';
@@ -217,6 +218,7 @@ export const layerSpecs = {
   patch,
   dodge,
   rub,
+  deblur,
   denoise,
   colorize,
   body,

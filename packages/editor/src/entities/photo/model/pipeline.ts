@@ -263,8 +263,13 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
-/** The layers that say how far they are as they work (`RenderContext.progress`): AI noise reduction, a fill, a thing moved. */
-const LONG: ReadonlySet<string> = new Set(['denoise', 'inpaint', 'patch']);
+/** The layers that say how far they are as they work (`RenderContext.progress`): AI noise reduction, shake reduction, a fill, a thing moved. */
+const LONG: ReadonlySet<string> = new Set([
+  'denoise',
+  'deblur',
+  'inpaint',
+  'patch',
+]);
 const takesLong = ({ enabled, layers }: StepJob) =>
   enabled && layers.some(({ kind }) => LONG.has(kind));
 

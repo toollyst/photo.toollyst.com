@@ -14,6 +14,7 @@ import {
 } from '../fixtures';
 import { parts, takeMask } from '../masks/mask';
 import {
+  DRAWN,
   FILTER_ICONS,
   largeScene,
   openAdd,
@@ -147,9 +148,12 @@ for (const ratio of [1, 2]) {
       await openFilters(page);
       const { shown, plain } = await tilePictures(page, FILTER_ICONS);
       expect(plain.sort()).toEqual([...FILTER_ICONS].sort());
-      expect(shown).toHaveLength(105 - FILTER_ICONS.length);
-      for (const { name, apart, varied } of shown) {
-        expect.soft(apart, name).toBeGreaterThanOrEqual(SEEN);
+      expect(shown).toHaveLength(133 - FILTER_ICONS.length);
+      for (const { name, apart, most, varied } of shown) {
+        // A tree or a frame leaves most of the photo as it is.
+        if (/ (tree|frame)$|^flame/i.test(name) && apart < SEEN) {
+          expect.soft(most, name).toBeGreaterThanOrEqual(DRAWN);
+        } else expect.soft(apart, name).toBeGreaterThanOrEqual(SEEN);
         expect.soft(varied, name).toBeGreaterThanOrEqual(VARIED);
       }
       const prints = shown.map(({ print }) => print);

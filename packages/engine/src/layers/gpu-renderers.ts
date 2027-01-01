@@ -29,6 +29,7 @@ import { gpuCrop } from './crop/gpu';
 import { gpuCurve } from './curve/gpu';
 import { gpuCustom } from './custom/gpu';
 import { gpuCutout } from './cutout/gpu';
+import { gpuDeblur } from './deblur/gpu';
 import { gpuDecontaminate } from './decontaminate/gpu';
 import { gpuDeinterlace } from './deinterlace/gpu';
 import { gpuDenoise } from './denoise/gpu';
@@ -173,6 +174,7 @@ const byKind: {
   curve: gpuCurve,
   cutout: gpuCutout,
   decontaminate: gpuDecontaminate,
+  deblur: gpuDeblur,
   denoise: gpuDenoise,
   displace: gpuDisplace,
   distort: gpuDistort,

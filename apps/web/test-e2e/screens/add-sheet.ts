@@ -173,6 +173,9 @@ export const FILTER_ICONS = ['Glass', 'Wind', 'De-interlace', 'NTSC colors'];
 /** How far a picture is from the photo's small copy, of 255, to be seen. */
 export const SEEN = 3;
 
+/** The same of a thing drawn on the photo (a tree, a frame), where it is drawn. */
+export const DRAWN = 30;
+
 /**
  * How much a picture's light varies (its standard deviation, of 255), at the
  * least: less is one flat color, which shows nothing however far from the
@@ -190,6 +193,8 @@ export type Shown = {
   name: string;
   /** How far the picture is from the photo's small copy, 0–255. */
   apart: number;
+  /** As far, over the fiftieth of it that is farthest: what a thing drawn on it shows by. */
+  most: number;
   /** How much its light varies: the standard deviation, 0–255. */
   varied: number;
   /** Its bytes, told apart: two tiles that show the same have the same. */
@@ -238,9 +243,11 @@ export async function tilePictures(page: Page, icons: readonly string[]) {
       const now = await pixels(picture);
       const before = await pixels(Object.values(sources).at(-1) as Blob);
       let sum = 0;
+      const far: number[] = [];
       const same = now.width === before.width && now.height === before.height;
       if (same) {
         for (let p = 0; p < now.data.length; p += 4) {
+          const was = sum;
           for (let c = 0; c < 3; c++) {
             // Over the same gray, so what became clear counts.
             const on = (data: Uint8ClampedArray) => {
@@ -249,8 +256,11 @@ export async function tilePictures(page: Page, icons: readonly string[]) {
             };
             sum += Math.abs(on(now.data) - on(before.data));
           }
+          far.push((sum - was) / 3);
         }
       }
+      far.sort((a, b) => b - a);
+      const top = far.slice(0, Math.ceil(far.length / 50));
       const light: number[] = [];
       for (let p = 0; p < now.data.length; p += 4) {
         const [r, g, b, a] = now.data.subarray(p, p + 4);
@@ -268,6 +278,7 @@ export async function tilePictures(page: Page, icons: readonly string[]) {
         varied,
         print,
         apart: same ? sum / ((now.data.length / 4) * 3) : -1,
+        most: top.reduce((all, one) => all + one, 0) / (top.length || 1),
         picture: [picture.naturalWidth, picture.naturalHeight],
         box: [
           Number.parseFloat(width) * devicePixelRatio,

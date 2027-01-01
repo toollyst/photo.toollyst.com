@@ -40,12 +40,12 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 
 ## denoise 레이어
 
-`denoise` 레이어는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(업스케일과 같은 `core/pixels/tiles.ts`의 `runTiles`, `fixed`: 모델은 늘 512 × 512를 보고 작은 그림은 거울로 채움), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 화면 이름은 AI noise reduction / AI 노이즈 제거입니다(모델 없는 `noise-reduction`은 Noise reduction / 노이즈 감소). 타일마다 넓은 곳(약 64 px)의 평균색은 들어온 그림의 것으로 되돌립니다(`layers/denoise/color.ts`: 모델이 채널마다 2–3씩 밝혀 어두운 얼굴을 밝히면 누렇게 보였음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
+`denoise` 레이어는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(업스케일과 같은 `core/pixels/tiles.ts`의 `runTiles`, `fixed`: 모델은 늘 512 × 512를 보고 작은 그림은 거울로 채움), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 화면 이름은 AI noise reduction / AI 노이즈 제거입니다(모델 없는 `noise-reduction`은 Noise reduction / 노이즈 감소). 타일마다 넓은 곳(약 64 px)의 평균색은 들어온 그림의 것으로 되돌립니다(`render/models/redraw/broad-color.ts`: 모델이 채널마다 2–3씩 밝혀 어두운 얼굴을 밝히면 누렇게 보였음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
 
 **긴 작업**(사용자, 2026-10-26: "긴 작업으로"): 픽셀마다 약 1.1M MAC이라 24 MP는 GPU 최대로도 13초 넘게, ONNX Runtime Web으로는 몇 분 걸려 G5의 "레이어마다 1초"에서 빠지는 하나의 예외입니다(모델과 품질은 그대로; docs/high-bit-pipeline.md §7 "G5"). 큰 사진은 2048 px 사본(타일 15개)과 원본 크기(24 MP에 타일 117개)에 한 번씩 돕니다.
 
 - **그린 것은 기억합니다**(S-14, `render/models/model-pictures.ts`): 들어온 픽셀의 SHA-256과 모델로 찾고, 타일마다 지닙니다. 세기를 바꾸거나 껐다 켜거나 Undo하거나 제안을 보거나 복제해도 다시 섞기만 합니다. 메모리 예산에 셈하고, 밀려나면 디스크 스크래치에 두었다가 읽습니다(원본보다 작게 잃지 않고 묶은 형식 `codecs/packed-picture.ts`, 파일 워커). 디스크에도 자리가 없으면 지금 쓰는 것과 사진마다 마지막에 쓴 둘은 예산을 넘어도 메모리에 둡니다(버리면 그리기 전에 또 모델이 돎). 다른 모델 레이어도 같은 자리를 씁니다(위의 "모델의 답은 사진에 남습니다").
-- **차례**(`layers/denoise/tile-order.ts`): 100% 이상이면 보이는 곳을 덮는 타일, 그다음 사본, 그다음 나머지. 보이는 곳을 옮기면 다음 타일부터 그곳. 위에 잘라 그릴 수 없는 것이 있으면 사본부터.
+- **차례**(`render/models/redraw/tile-order.ts`): 100% 이상이면 보이는 곳을 덮는 타일, 그다음 사본, 그다음 나머지. 보이는 곳을 옮기면 다음 타일부터 그곳. 위에 잘라 그릴 수 없는 것이 있으면 사본부터.
 - **지금까지의 그림**: 화면에는 된 타일만 깨끗한 채로 바로 나오고(`Desk.unfinished`·`again`, 이름은 `soFarName`), 위의 값은 그 위에 그려져 아무것도 기다리지 않습니다. 단계의 결과와 파일은 다 된 것만 씁니다. 위에 모델 단계(누끼 …)가 있으면 타일마다가 아니라 크기마다 다 된 뒤 한 번만 다시 돕니다.
 - **진행**: 두 크기를 합친 타일 수와 남은 시간(처음 타일은 빼고 최근 여덟의 빠르기로)을 `RenderContext.progress`로 말합니다. 기다리는 에이전트에게는 그 호출의 진행 알림(`export`·`render_photo`·`check`가 끝날 때까지 기다림).
 - **멈추기**: 레이어를 끄거나 지우거나 아래가 바뀌면 다음 타일을 보내지 않습니다(모델에 있는 하나는 끝까지 돌고 기억됨). 위의 레이어를 고치는 것은 멈추지 않습니다. 다만 손으로 값을 끄는 동안(1초 쉴 때까지, `render/screen/hand.ts`)은 다음 타일을 보내지 않고, 모델에 있던 타일도 쉽니다: 타일 하나가 GPU를 몇 초 붙잡아 그림이 뚝뚝 끊깁니다. ONNX Runtime은 타일 하나를 약 300번으로 나눠 GPU에 보내므로 그 사이에서 멈췄다가 하던 데서 이어 가고(`model-worker/gpu-line.ts`: 모델 워커의 `GPUQueue`·`GPUBuffer`가 먼저 여기에 묻고, 보낸 차례와 결과의 비트는 그대로), 쉰 시간은 남은 시간의 셈에서 뺍니다. 이렇게 쉬는 것은 `run`에 `patient`를 준 모델(지금은 이것 하나)뿐입니다. 다시 켜면 된 타일부터 이어 갑니다.
@@ -54,6 +54,15 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(얼굴·몸 다듬기
 - **자르고 돌리고 렌즈를 켜도 다시 돌지 않습니다**(S-15): 새로 켠 것은 RAW 바로 뒤, 렌즈·자르기·돌리기·크기보다 앞에 놓입니다([photo.md](photo.md)의 "사진 쪽 단계의 차례"). 받는 픽셀이 사진 전체라 자른 사진에서도 자르지 않은 만큼 걸립니다. 100%로 볼 때 자르기는 넘어서 보이는 곳만 원본 픽셀로 그리고(`render/screen/part.ts`), 돌리거나 기울인 사진은 2048 사본입니다.
 
 다른 사진은 기다리지 않습니다(모델은 모델 워커에서). 시험: `engine/models/denoise-long.spec.ts`·`denoise-kept.spec.ts`, `noise.spec.ts`, Vitest `test/render/long-layers.test.ts`·`test/core/pixels/tiles.test.ts`.
+
+
+## 흔들림 줄이기(deblur, N-30)
+
+`deblur` 레이어는 모델 항목 `deblur`(NAFNet GoPro width 64, 가중치 8비트, 92 MB, MIT)로 손이 떨렸거나 움직여서 번진 사진을 다시 또렷하게 합니다. 초점이 나간 흐림은 하지 않습니다. 사진 자신의 것은 노이즈 제거 바로 위, 렌즈 아래입니다(`photo-side.ts`의 1.5).
+
+- **노이즈 제거와 같은 길**(`render/models/redraw/`): 사진을 같은 크기로 다시 그리는 모델은 `PixelModel` 하나(항목, 타일, 겹침, 말)이고 타일의 차례·멈춤·답 남기기·이어 그리기·진행·GPU가 모두 같습니다. 새 모델은 레이어 폴더의 `model.ts`에 이것 하나와 `redrawn`·`redrawnOnGpu`를 부르는 몇 줄입니다.
+- **번진 정도**(`shake`): 모델은 30 px쯤까지의 번짐으로 배웠습니다. 보통은 반으로, 크게는 1/4과 반으로 줄인 그림에서 차례로 고치고 바뀐 만큼만 원래 크기에 얹습니다(`addSmoothly`). 미리보기 사본은 그만큼 덜 줄입니다(`passesFor`). 잰 것은 [기획서](../build/items/N-30.md).
+- **화면**: 사진의 값의 "흔들림" 묶음(`ShakeLead`), 추가 시트의 보정. 에이전트는 `add_layer`의 `layer:deblur`.
 
 ## colorize 레이어
 

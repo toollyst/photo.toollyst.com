@@ -62,6 +62,8 @@ export const OLD_IS_WRONG: Record<string, string> = {
     "rounds the model's grid to bytes and stretches it by the canvas's smoothing; blurs the shadow by a shrunk copy",
   denoise:
     'rounds each tile to bytes, then their overlaps again, up to 2 levels',
+  deblur:
+    "rounds each tile to bytes, then their overlaps again; shrinks by the canvas's smoothing, not bicubic",
   decontaminate:
     'rounds its mask to bytes: a pixel at the edge’s last half level is recolored fully or not at all by that rounding',
   dimension:
@@ -135,6 +137,12 @@ export const LONG_RUNNING: Record<string, LongRunning> = {
       '2026-10-26, the user: "긴 작업으로" (a long-running layer: the model and its quality kept, the 2048 px preview right away, full size in the background with progress)',
     previewMs: 1000,
   },
+  deblur: {
+    why: 'NAFNet takes about 1M multiply-adds a pixel, as the noise model does',
+    decided:
+      'as the noise model, which it is as large as (2026-10-26, the user: "긴 작업으로"); the user was not asked again of this one',
+    previewMs: 1000,
+  },
 };
 
 /**
@@ -156,7 +164,7 @@ export async function startWithModels(page: Page) {
 }
 
 /** The items whose stand-ins `startWithModels` keeps. */
-const STAND_INS = ['cutout', 'erase', 'upscale', 'denoise'];
+const STAND_INS = ['cutout', 'erase', 'upscale', 'denoise', 'deblur'];
 
 /**
  * Waits until the stand-ins' files are kept on the device. The stubs keep

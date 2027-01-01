@@ -117,6 +117,7 @@ const PART_OF: Record<string, SyncPart> = {
   filter: 'color',
   match: 'color',
   sharpen: 'detail',
+  deblur: 'detail',
   denoise: 'detail',
   'noise-reduction': 'detail',
   'lens-correction': 'lens',

@@ -167,21 +167,22 @@ describe('liquify, stroke by stroke', () => {
 
   it('adds the 1000th stroke about as fast as the 50th', () => {
     const strokes = Array.from({ length: 1_000 }, (_, i) => pushed(i, 0.4));
-    /** The least CPU time of adding one more stroke to the first `n - 1`. */
-    const adding = (n: number) => {
+    /** The CPU time of adding one more stroke to the first `n - 1`. */
+    const adding = (n: number, rep: number) => {
       liquifyField(strokes.slice(0, n - 1), W, H);
-      let best = Number.POSITIVE_INFINITY;
-      for (let rep = 0; rep < 5; rep++) {
-        // A new last stroke each time: drawn over the n − 1 kept.
-        const last = { ...strokes[n - 1], strength: 30 + rep };
-        const start = cpuNow();
-        liquifyField([...strokes.slice(0, n - 1), last], W, H);
-        best = Math.min(best, cpuNow() - start);
-      }
-      return best;
+      // A new last stroke each time: drawn over the n − 1 kept.
+      const last = { ...strokes[n - 1], strength: 30 + rep };
+      const start = cpuNow();
+      liquifyField([...strokes.slice(0, n - 1), last], W, H);
+      return cpuNow() - start;
     };
-    const fiftieth = adding(50);
-    const thousandth = adding(1_000);
+    // The least of each, turn about: a busy machine is busy for both.
+    let fiftieth = Number.POSITIVE_INFINITY;
+    let thousandth = Number.POSITIVE_INFINITY;
+    for (let rep = 0; rep < 10; rep++) {
+      fiftieth = Math.min(fiftieth, adding(50, rep));
+      thousandth = Math.min(thousandth, adding(1_000, rep));
+    }
     // Drawing all of them again would take some twenty times as long.
     expect(thousandth).toBeLessThan(Math.max(fiftieth, 5) * 4);
   }, 120_000);

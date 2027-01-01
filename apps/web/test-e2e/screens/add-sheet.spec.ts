@@ -48,6 +48,7 @@ import {
 const ICONS = [
   'Colorize',
   'AI noise reduction',
+  'Shake reduction',
   'LUT',
   'Camera RAW',
   'Blur by depth',
@@ -123,7 +124,7 @@ for (const ratio of [1, 2]) {
 test.describe('over a photo', () => {
   test.beforeEach(async ({ page }) => {
     // Every tile is added below; two run their model.
-    await stubDenoiseModel(page, { also: ['colorize'] });
+    await stubDenoiseModel(page, { also: ['colorize', 'deblur'] });
     await page.goto('/');
     await openWithPicker(page, [photo('photo.png', 640, 400)]);
   });

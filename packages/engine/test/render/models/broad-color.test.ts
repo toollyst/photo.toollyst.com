@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keepBroadColor } from '../../src/layers/denoise/color';
-import { seededRandom } from '../../src/render/random';
+import { keepBroadColor } from '../../../src/render/models/redraw/broad-color';
+import { seededRandom } from '../../../src/render/random';
 
 const W = 128;
 const H = 96;
@@ -12,7 +12,7 @@ const mean = (planes: ArrayLike<number>, c: number) => {
   return sum / COUNT;
 };
 
-describe('the broad color of what the noise model drew', () => {
+describe('the broad color of what a model drew again', () => {
   it('is the picture’s own again, however each channel was moved', () => {
     const next = seededRandom(5);
     const clean = Float32Array.from(

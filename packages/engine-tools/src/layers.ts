@@ -113,6 +113,7 @@ import {
   TvIcon,
   TypeIcon,
   VibrateIcon,
+  VibrateOffIcon,
   WandSparklesIcon,
   WavesIcon,
   WaypointsIcon,
@@ -529,6 +530,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: PaintbrushVerticalIcon,
     does: (values, t) =>
       values.auto === false ? t('Focal points') : t('Auto color image'),
+  },
+  deblur: {
+    name: 'Shake reduction',
+    icon: VibrateOffIcon,
+    does: (values, t) =>
+      change(layerSpecs.deblur.props.strength, values.strength, t),
   },
   denoise: {
     name: 'AI noise reduction',

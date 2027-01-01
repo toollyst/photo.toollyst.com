@@ -1,6 +1,6 @@
 import {
-  DENOISE_TOOL,
   isStepOn,
+  isSwitched,
   removeStep,
   toggleStep,
   turnOffAll,
@@ -52,10 +52,10 @@ export function useLongLayer(photoId: string): LongLayer | null {
     : null;
 }
 
-/** Turns AI noise reduction off as its switch does: what it is set to kept, one undo. */
-const stopDenoise = (photoId: string) =>
+/** Turns AI noise or shake reduction off as its switch does: what it is set to kept, one undo. */
+const switchOff = (photoId: string, toolId: string) =>
   usePhotoStore.getState().edit(photoId, (photo) => {
-    const edit = turnOffAll(photo, DENOISE_TOOL);
+    const edit = turnOffAll(photo, toolId);
     if (!edit) triedHeld();
     return edit;
   });
@@ -75,7 +75,7 @@ export function stopLongLayer(photoId: string) {
     photo?.steps.findIndex(({ id }) => id === progress[photoId]?.step) ?? -1;
   const step = photo?.steps[index];
   if (!step) return;
-  if (step.toolId === DENOISE_TOOL) return stopDenoise(photoId);
+  if (isSwitched(step.toolId)) return switchOff(photoId, step.toolId);
   if (stopErasing(photoId, step.id)) return;
   if (!drawnFirst(photoId, step.id)) {
     return store.edit(photoId, (now) => toggleStep(now, index));

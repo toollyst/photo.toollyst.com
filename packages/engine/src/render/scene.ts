@@ -56,7 +56,12 @@ const isRetouch = ({ kind }: LayerData) => layerIs(kind, 'retouch');
  * Kinds that change no color, but by where a place lies on the canvas or
  * only from pixel to pixel: they say nothing of what is off it.
  */
-const NO_COLOR: ReadonlySet<string> = new Set(['vignette', 'grain', 'denoise']);
+const NO_COLOR: ReadonlySet<string> = new Set([
+  'vignette',
+  'grain',
+  'denoise',
+  'deblur',
+]);
 
 /**
  * The same with color layers between as well, and those (`through`), in

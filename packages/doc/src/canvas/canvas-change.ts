@@ -5,7 +5,7 @@ import {
   sameData,
 } from '@photo/engine';
 import type { PhotoDocument, Step } from '../document';
-import { DENOISE_TOOL } from '../photo/photo-side';
+import { DEBLUR_TOOL, DENOISE_TOOL } from '../photo/photo-side';
 import { isStepOn, RAW_TOOL, zoneSpans } from '../read';
 import { stepLayers } from '../step-layers';
 import { canvasMap, mapThrough, onlyScales } from './canvas-map';
@@ -24,7 +24,10 @@ type Steps = Pick<PhotoDocument, 'steps' | 'groups'>;
 
 /** Whether a canvas step says where the picture is, or how large; else (Camera RAW, the noise a model takes out, a lens that only lightens) how it looks. */
 export const movesCanvas = (step: Step): boolean =>
-  step.toolId !== RAW_TOOL && step.toolId !== DENOISE_TOOL && bends(step);
+  step.toolId !== RAW_TOOL &&
+  step.toolId !== DENOISE_TOOL &&
+  step.toolId !== DEBLUR_TOOL &&
+  bends(step);
 
 /** The canvas steps that are on and move the picture, sizes at the end aside: a layer keeps its share of a picture made larger. */
 export function movingSteps(photo: Steps): Step[] {

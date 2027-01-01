@@ -29,6 +29,7 @@ export const EVERY_ITEM = [
   'erase',
   'upscale',
   'denoise',
+  'deblur',
   'colorize',
   'people',
   'sky',
@@ -127,6 +128,11 @@ const denoise = ({ input }) => {
   }
   return { output: { data, dims: input.dims } };
 };
+const deblur = ({ lq }) => {
+  const { data } = denoise({ input: lq }).output;
+  for (let i = 0; i < data.length; i++) data[i] = 2 * lq.data[i] - data[i];
+  return { output: { data, dims: lq.dims } };
+};
 const colorize = ({ input }) => {
   const [, , h, w] = input.dims;
   const plane = w * h;
@@ -151,6 +157,7 @@ const MODELS = {
   'realesrgan-plus-x2-x4-f16-1#1': plain('upscale', larger(4)),
   'realesr-general-x4v3-1': plain('upscale', larger(4)),
   'scunet-real-gan-1': plain('denoise', denoise),
+  'nafnet-gopro-w64-i8-1': { name: 'deblur', inputNames: ['lq'], outputNames: ['output'], run: deblur },
   'ddcolor-tiny-512-f16-1': plain('colorize', colorize),
 };
 export const InferenceSession = {

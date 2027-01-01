@@ -4,14 +4,14 @@ import {
   runTiles,
   type Tile,
   tilesOf,
-} from '../../src/core/pixels/tiles';
-import { layTile } from '../../src/layers/denoise/cleaning';
+} from '../../../src/core/pixels/tiles';
+import { layTile } from '../../../src/render/models/redraw/redrawing';
 import {
   nextTile,
   TilePace,
   type Wanted,
-} from '../../src/layers/denoise/tile-order';
-import { seededRandom } from '../../src/render/random';
+} from '../../../src/render/models/redraw/tile-order';
+import { seededRandom } from '../../../src/render/random';
 
 /** Every tile of the asks in the order they go to the model; `then` changes what is wanted after so many. */
 function order(

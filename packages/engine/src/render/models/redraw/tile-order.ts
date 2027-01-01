@@ -1,8 +1,8 @@
-import type { Tile } from '../../core/pixels/tiles';
-import type { PixelBox } from '../../retouch/pixels';
+import type { Tile } from '../../../core/pixels/tiles';
+import type { PixelBox } from '../../../retouch/pixels';
 
 /*
- * Which of the noise model's tiles goes next, and how long is left: what is
+ * Which of a model's tiles goes next, and how long is left: what is
  * on the screen in its own pixels first, then the smaller copy of the
  * photo, then the rest of it. Pure.
  */

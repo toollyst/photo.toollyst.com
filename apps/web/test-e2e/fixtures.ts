@@ -448,7 +448,7 @@ export const HELD_RUN = 'https://held-run.test';
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile; the colorize model refuses a copy that isn't gray, and colors
+ * each tile, the deblur model sharpens it; the colorize model refuses a copy that isn't gray, and colors
  * the left half red (a 40, b 30) and the right half blue (a 20, b −60).
  * Like the real runtime, a session takes one run at a time.
  * `delay` holds the runtime back; `hold` makes each run hold its
@@ -553,6 +553,12 @@ async function standInOnnx(
             }
             return { output: { data, dims: input.dims } };
           };
+          // Deblur: what that blur takes away put on once more, so an edge is steeper.
+          const deblur = ({ lq }) => {
+            const { data } = denoise({ input: lq }).output;
+            for (let i = 0; i < data.length; i++) data[i] = 2 * lq.data[i] - data[i];
+            return { output: { data, dims: lq.dims } };
+          };
           // Colorize: a and b of Lab, 512 × 512 as the model takes.
           const colorize = ({ input }) => {
             const [, , h, w] = input.dims;
@@ -580,6 +586,7 @@ async function standInOnnx(
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
             'scunet-real-gan-1': { inputNames: ['input'], outputNames: ['output'], run: denoise },
+            'nafnet-gopro-w64-i8-1': { inputNames: ['lq'], outputNames: ['output'], run: deblur },
             'ddcolor-tiny-512-f16-1': { inputNames: ['input'], outputNames: ['output'], run: colorize },
           };
           export const InferenceSession = {
@@ -711,6 +718,22 @@ export async function stubDenoiseModel(
   return { downloads };
 }
 
+/** The deblur model, kept on the device, over the stand-in runtime: each tile sharpened. */
+export async function stubDeblurModel(
+  page: Page,
+  {
+    ran,
+    kept = true,
+  }: {
+    ran?: (run: ModelRun) => Promise<void> | void;
+    /** It is on the device already; else it is to be downloaded (`standInDownloads`). */
+    kept?: boolean;
+  } = {},
+) {
+  await standInOnnx(page, 0, 0, ran);
+  await keepModelFiles(page, kept ? keptItem('deblur') : []);
+}
+
 /**
  * Every model a layer runs through ONNX Runtime, kept on the device, over
  * the stand-in runtime. The models' host answers nothing: a model missing
@@ -725,7 +748,9 @@ export async function stubEveryModel(page: Page) {
     );
   await keepModelFiles(
     page,
-    ['cutout', 'erase', 'upscale', 'denoise', 'colorize'].flatMap(keptItem),
+    ['cutout', 'erase', 'upscale', 'denoise', 'deblur', 'colorize'].flatMap(
+      keptItem,
+    ),
   );
 }
 

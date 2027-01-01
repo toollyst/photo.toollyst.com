@@ -100,6 +100,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   sharpen: msg('unsharp mask, crisp, detail'),
   'noise-reduction': msg('denoise, smooth noise, clean up'),
   denoise: msg('denoise, high ISO, night, grain, clean up'),
+  deblur: msg('shake, camera shake, motion blur, blurry, deblur'),
   'high-pass': msg('edges, sharpen with overlay'),
   grain: msg('film grain, noise, add noise'),
   vignette: msg('dark corners, darken edges'),

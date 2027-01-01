@@ -14,6 +14,7 @@ import {
 } from '@photo/director-mcp';
 import {
   artboardsOf,
+  DEBLUR_TOOL,
   DENOISE_TOOL,
   inGroup,
   type LayoutFinding,
@@ -256,9 +257,11 @@ function samplerAt(place: { x: number; y: number }, size: number, frame: Size) {
 
 const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
-/** Whether a step may have changed how the picture looks close up: a layer, and the model that took the photo's noise out under them. */
+/** Whether a step may have changed how the picture looks close up: a layer, and the models that took the photo's noise and shake out under them. */
 const isLaid = (step: Step) =>
-  stepZone(step) === 'layer' || step.toolId === DENOISE_TOOL;
+  stepZone(step) === 'layer' ||
+  step.toolId === DENOISE_TOOL ||
+  step.toolId === DEBLUR_TOOL;
 
 /** The photo without its layers: what the picture had before them. Null when it has none on. */
 function photoOnly(document: PhotoDocument): PhotoDocument | null {

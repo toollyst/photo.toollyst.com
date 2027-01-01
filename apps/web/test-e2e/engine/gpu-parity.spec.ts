@@ -800,7 +800,7 @@ test('the GPU engine runs the model layers round the same models (G2, G3)', asyn
   const apart = await page.evaluate(() =>
     (window as unknown as Hook).__photoE2E.parityPart('models', 512, 384),
   );
-  // Cutout, center subject, upscale, reduce noise, Content-Aware Fill and
+  // Cutout, center subject, upscale, reduce noise and shake, Content-Aware Fill and
   // Remove, Decontaminate Colors, Matting, face and body, each in several
   // settings. Each is held to the same steps worked out in floats round
   // what the model gave in `exact-layers`; against the 8-bit step to a
@@ -813,6 +813,7 @@ test('the GPU engine runs the model layers round the same models (G2, G3)', asyn
     'framing',
     'upscale',
     'denoise',
+    'deblur',
     'inpaint',
     'decontaminate',
     'matting',
