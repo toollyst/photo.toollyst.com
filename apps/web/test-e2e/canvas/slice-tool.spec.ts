@@ -40,12 +40,12 @@ const written = (page: Page): Promise<[string, number, number][]> =>
         .getFile()
         .catch(() => null);
       if (!file) continue;
+      // Its bytes: a file written over as it is read has no address any more.
+      const bytes = await file.arrayBuffer().catch(() => null);
+      if (!bytes) continue;
+      const type = file.name.endsWith('.svg') ? 'image/svg+xml' : file.type;
       const image = new Image();
-      image.src = URL.createObjectURL(
-        file.name.endsWith('.svg')
-          ? new Blob([await file.text()], { type: 'image/svg+xml' })
-          : file,
-      );
+      image.src = URL.createObjectURL(new Blob([bytes], { type }));
       // One still being written isn't a picture yet.
       const isWhole = await image.decode().then(
         () => true,
