@@ -112,7 +112,8 @@
 | Variables, Apply Data Set | 있음 | 변수, 데이터 세트 |
 | Trap | N-21 | |
 | Analysis › Ruler, Count, Record Measurements, Select Data Points | 있음 | 자, 세기, 측정 기록 |
-| Analysis › Set Measurement Scale, Place Scale Marker | N-22 | 사진의 길이를 실제 길이로 |
+| Analysis › Set Measurement Scale | 있음 | 측정의 "실제 길이" |
+| Analysis › Place Scale Marker | N-22 | 길이의 자를 사진에 넣기 |
 
 ## Layer
 
