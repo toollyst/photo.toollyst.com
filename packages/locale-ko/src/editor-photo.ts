@@ -749,4 +749,5 @@ export const editorPhoto: Messages = {
   'The library has all of it already': '라이브러리에 이미 모두 있습니다',
   'Add has them, under Library.': '추가의 라이브러리에 있습니다.',
   'No sky was found in this photo.': '이 사진에서 하늘을 찾지 못했습니다.',
+  'Few colors (PNG-8)': '적은 색 (PNG-8)',
 };

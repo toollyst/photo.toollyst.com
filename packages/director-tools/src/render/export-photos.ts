@@ -81,6 +81,16 @@ const Settings = z
       z.number().int().min(0).max(50000),
       'Keep each file at or under this many KB (0: no limit)',
     ),
+    colors: z
+      .number()
+      .int()
+      .min(0)
+      .max(256)
+      .nullable()
+      .optional()
+      .describe(
+        'A PNG of at most this many colors, 2–256 (PNG-8; 0: all it has); null keeps the preset’s.',
+      ),
     fit: nullable(
       z.enum([
         'none',
@@ -222,6 +232,9 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
       ...(given.quality ? { quality: given.quality } : {}),
       ...(given.limitKB !== undefined
         ? { limitKB: given.limitKB || null }
+        : {}),
+      ...(typeof given.colors === 'number'
+        ? { colors: given.colors || null }
         : {}),
       size: {
         ...base.size,

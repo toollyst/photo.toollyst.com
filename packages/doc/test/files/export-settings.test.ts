@@ -146,6 +146,24 @@ describe('export settings', () => {
     ).toBe('srgb');
   });
 
+  it('makes a PNG of few colors, and only a PNG', () => {
+    expect(DEFAULT_EXPORT.colors).toBeNull();
+    expect(settings({ colors: 16 }).colors).toBe(16);
+    expect(settings({ colors: 1000 }).colors).toBe(256);
+    // A preset saved before it reads as all the colors there are.
+    const { colors: _, ...old } = DEFAULT_EXPORT;
+    expect(
+      normalizeExportSettings({}, old as typeof DEFAULT_EXPORT).colors,
+    ).toBeNull();
+    const fileOf = (value: unknown) =>
+      exportSteps(settings(value), WIDE, { own: null }).at(-1)?.values;
+    const few = fileOf({ format: 'png', colors: 16, bits: 16 });
+    expect(few).toMatchObject({ format: 'image/png', png8: true, colors: 16 });
+    expect(few).not.toHaveProperty('depth');
+    expect(fileOf({ format: 'jpeg', colors: 16 })).not.toHaveProperty('png8');
+    expect(fileOf({ format: 'png' })).not.toHaveProperty('png8');
+  });
+
   it('writes the file at the bit depth asked, Auto as the photo’s own file has it', () => {
     expect(DEFAULT_EXPORT.bits).toBe('auto');
     expect(settings({ bits: 16 }).bits).toBe(16);

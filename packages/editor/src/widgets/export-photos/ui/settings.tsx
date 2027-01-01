@@ -53,8 +53,10 @@ const BITS = {
 
 function FilePart({ settings, onChange }: Part) {
   const t = useT();
-  const { format, quality, limitKB, colorSpace, bits } = settings;
-  const depths = format === 'png' || format === 'tiff' ? BITS[format] : null;
+  const { format, quality, limitKB, colors, colorSpace, bits } = settings;
+  const isFew = format === 'png' && colors !== null;
+  const depths =
+    !isFew && (format === 'png' || format === 'tiff') ? BITS[format] : null;
   const hasSpace = ['jpeg', 'keep', 'png', 'avif', 'tiff'].includes(format);
   return (
     <Section title={t('File')}>
@@ -90,6 +92,22 @@ function FilePart({ settings, onChange }: Part) {
               />
             ) : null}
           </>
+        ) : null}
+        {format === 'png' ? (
+          <SwitchRow
+            label={t('Few colors (PNG-8)')}
+            checked={isFew}
+            onChange={(on) => onChange({ colors: on ? 256 : null })}
+          />
+        ) : null}
+        {isFew ? (
+          <NumberRow
+            label={t('How many colors')}
+            value={colors}
+            min={2}
+            max={256}
+            onChange={(next) => onChange({ colors: next })}
+          />
         ) : null}
         {depths ? (
           <ChoiceRow

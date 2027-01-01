@@ -164,6 +164,8 @@ export type ExportSettings = {
   quality: number;
   /** Keep files at or under this many KB (lossy formats); null for no limit. */
   limitKB: number | null;
+  /** A PNG of at most this many colors, 2–256 (PNG-8); null for all it has. */
+  colors: number | null;
   size: ExportSize;
   /** Pixels an inch: written in the file, and what inches and cm are at. */
   ppi: number;
@@ -212,6 +214,7 @@ export const DEFAULT_EXPORT: ExportSettings = {
   format: 'jpeg',
   quality: 92,
   limitKB: null,
+  colors: null,
   size: {
     fit: 'none',
     width: 2048,
@@ -442,6 +445,12 @@ export function normalizeExportSettings(
         : given.limitKB === undefined
           ? base.limitKB
           : Math.round(num(given.limitKB, base.limitKB ?? 500, 5, 50000)),
+    colors:
+      given.colors === null
+        ? null
+        : given.colors === undefined
+          ? (base.colors ?? null)
+          : Math.round(num(given.colors, base.colors ?? 256, 2, 256)),
     size: sizeOf(given.size, base.size),
     ppi: Math.round(num(given.ppi, base.ppi, 1, 2400)),
     colorSpace: oneOf(
@@ -808,7 +817,12 @@ export function exportSteps(
           quality: settings.quality,
         }),
     // Auto: as the photo's own file has it, else the original's.
-    ...(settings.bits !== 'auto' ? { depth: settings.bits } : {}),
+    // In few colors a PNG is 8 bits, whatever was asked.
+    ...(settings.format === 'png' && settings.colors !== null
+      ? { png8: true, colors: settings.colors }
+      : settings.bits !== 'auto'
+        ? { depth: settings.bits }
+        : {}),
     // The file says the space the numbers were put in.
     ...(space ? { profile: space } : {}),
   };

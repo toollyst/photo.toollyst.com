@@ -63,6 +63,7 @@ async function make(
               ...settings,
               format: 'png',
               bits: 8 as const,
+              colors: null,
               colorSpace: 'srgb' as const,
             }),
           ]),

@@ -18,7 +18,7 @@ export const isLossy = ({ format }: Pick<ExportSettings, 'format'>) =>
 
 /** Settings in a line: "JPEG 80 · 2048 px". */
 export function summaryOf(settings: ExportSettings, t: Translate): string {
-  const { format, quality, size } = settings;
+  const { format, quality, size, colors } = settings;
   const px = (value: number) => `${value} ${size.unit}`;
   const large = {
     none: t('Full size'),
@@ -30,7 +30,9 @@ export function summaryOf(settings: ExportSettings, t: Translate): string {
     percent: `${size.percent}%`,
   }[size.fit];
   return [
-    `${FORMAT_NAMES[format]}${isLossy(settings) ? ` ${quality}` : ''}`,
+    format === 'png' && colors !== null
+      ? `PNG-8 ${colors}`
+      : `${FORMAT_NAMES[format]}${isLossy(settings) ? ` ${quality}` : ''}`,
     settings.screens?.length
       ? settings.screens.map(({ scale }) => `${scale}×`).join(' ')
       : large,

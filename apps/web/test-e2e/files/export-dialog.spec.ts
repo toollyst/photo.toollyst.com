@@ -359,6 +359,34 @@ test('a watermark goes where the picture is pressed, and is there in the file', 
   expect(clear[0]).toBe(40);
 });
 
+test('a PNG in few colors has as many as asked', async ({ page }) => {
+  await withFolder(page);
+  await page.goto('/');
+  await importDrawn(page, [{ name: 'busy.jpg', width: 640, height: 420 }]);
+  const made = await asked(page);
+  const { dialog } = made;
+  await made.pickFolder();
+  await made.choose('Format', 'PNG');
+  await dialog.getByRole('switch', { name: 'Few colors (PNG-8)' }).click();
+  await dialog.getByRole('spinbutton', { name: 'How many colors' }).fill('3');
+  await page.keyboard.press('Tab');
+  await expect(
+    dialog.getByRole('combobox', { name: 'Bits a channel' }),
+  ).toHaveCount(0);
+  await made.ready();
+  await made.submit('Export 1 photo').click();
+  await expect(notice(page, '1 file exported')).toBeVisible();
+  const [file] = await written(page);
+  const spots = Array.from({ length: 400 }, (_, i): [number, number] => [
+    ((i % 40) + 0.5) / 40,
+    (Math.floor(i / 40) + 0.5) / 10,
+  ]);
+  const names = new Set(
+    (await colorOf(page, file.path, spots)).map((color) => color.join(' ')),
+  );
+  expect(names.size).toBe(3);
+});
+
 test('settings are kept as a preset, called otherwise, deleted and brought back, and there after a reload', async ({
   page,
 }) => {
