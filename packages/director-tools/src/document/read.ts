@@ -321,6 +321,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',
+  'layer:rub': 'retouch',
   'layer:inpaint': 'retouch',
   'layer:patch': 'retouch',
   'layer:liquify': 'liquify',
