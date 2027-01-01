@@ -1,6 +1,6 @@
 'use client';
 
-import { layerMaskId, placedBox, type Step } from '@photo/doc';
+import { layerMaskId, onlyThings, placedBox, type Step } from '@photo/doc';
 import {
   cn,
   type HeldTool,
@@ -343,7 +343,7 @@ function CombineMany({ photo }: { photo: Photo }) {
       <AlignPart key={ids.join(' ')} photo={photo} ids={ids} />
       <PlacePart photo={photo} ids={ids} />
       <ManyValues photo={photo} ids={ids} omit={formLeavesOut(photo)} />
-      <LaidTogether photo={photo} ids={ids} />
+      <LaidTogether photo={photo} ids={onlyThings(photo, ids)} />
       <CombinePart photo={photo} ids={ids} />
       <EffectsOfMany photo={photo} ids={ids} />
     </>

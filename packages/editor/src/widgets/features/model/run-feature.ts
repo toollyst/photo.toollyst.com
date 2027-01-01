@@ -132,6 +132,7 @@ import {
   normalizeWebGallerySettings,
   type OffsetSettings,
   type OnPathOptions,
+  onlyThings,
   orderFaces,
   overrideInstance,
   type PatchMode,
@@ -1122,6 +1123,10 @@ function severalOf({ targets }: Context): string[] {
   return [...targets.several];
 }
 
+/** The things picked together, those alone on their layer as themselves. */
+const thingsIn = (context: Context) =>
+  onlyThings(context.photo, severalOf(context));
+
 const NEEDS_ONE = {
   picture: msg('Select a picture first.'),
   text: msg('Select a text first.'),
@@ -1952,9 +1957,9 @@ const RUNNERS: Runners = {
     );
   },
   'auto-align-layers': (context, input) =>
-    autoAlignLayers(context.photo.id, severalOf(context), input?.reference),
+    autoAlignLayers(context.photo.id, thingsIn(context), input?.reference),
   'auto-blend-layers': (context, input) =>
-    autoBlendLayers(context.photo.id, severalOf(context), input?.method),
+    autoBlendLayers(context.photo.id, thingsIn(context), input?.method),
   'transform-again': (context, input) => {
     if (!transformAgain(context.photo.id, placedOf(context), input)) {
       throw new FeatureNeeds(msg('Move, scale or turn something first.'));
@@ -1971,7 +1976,7 @@ const RUNNERS: Runners = {
     );
   },
   'objects-on-path': (context, input) => {
-    const ids = severalOf(context);
+    const ids = thingsIn(context);
     if (input && 'release' in input) {
       return edit(context.photo.id, (now) =>
         releaseFromPath(now, ids[0] ?? ''),
@@ -1998,20 +2003,20 @@ const RUNNERS: Runners = {
     return edit(context.photo.id, (now) => makeWithTopObject(now, ids));
   },
   'live-blend': (context, input) => {
-    const [from, to] = severalOf(context);
+    const [from, to] = thingsIn(context);
     const given = input ?? { from, to };
     if (!given.from)
       throw new FeatureNeeds(msg('Select the two shapes to blend first.'));
     return liveBlend(context.photo.id, given);
   },
   'compound-path': (context) => {
-    const ids = severalOf(context);
+    const ids = thingsIn(context);
     return edit(context.photo.id, (now) =>
       makeCompoundPath(now, ids, layerFrame(now)),
     );
   },
   'make-live-paint': (context) => {
-    const ids = severalOf(context);
+    const ids = thingsIn(context);
     return edit(context.photo.id, (now) =>
       makeLivePaint(now, ids, layerFrame(now)),
     );

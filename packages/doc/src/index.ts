@@ -1692,6 +1692,7 @@ export {
   keepIndex,
   listedAs,
   onlyThingOn,
+  onlyThings,
   ownStepOf,
   RAW_TOOL,
   type StepRow,

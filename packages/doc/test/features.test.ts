@@ -254,6 +254,30 @@ describe('what a photo offers', () => {
     expect(ids(two.photo, { picked: [one.id] })).not.toContain('align');
   });
 
+  it('takes layers picked in the list as the one thing each holds', () => {
+    let photo = EMPTY;
+    for (const shape of ['rect', 'ellipse']) {
+      photo = after(
+        photo,
+        addBoard(photo, {
+          name: shape,
+          contents: [{ toolId: 'layer:shape', values: { shape } }],
+          others: [],
+        }),
+      );
+    }
+    const boards = photo.steps.filter((step) => step.toolId === BOARD_TOOL);
+    const shapes = photo.steps.filter((step) => step.toolId === 'layer:shape');
+    const picked = boards.map((step) => step.id);
+    const offered = ids(photo, { picked });
+    for (const id of ['combine', 'live-blend', 'compound-path', 'merge']) {
+      expect(offered).toContain(id);
+    }
+    const targets = featureTargets(photo, { picked });
+    expect(targets.several).toEqual(picked);
+    expect(targets.things).toEqual(shapes.map((step) => step.id));
+  });
+
   it('with other photos open: what takes several', () => {
     const offered = ids(EMPTY, { photos: 3 });
     expect(offered).toEqual(

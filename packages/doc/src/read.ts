@@ -329,6 +329,18 @@ export function onlyThingOn(
   return things.length === 1 ? things[0] : undefined;
 }
 
+/** The things `ids` name: a layer that holds a single thing (by its own step or its group) is that thing. */
+export const onlyThings = (
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  ids: readonly string[],
+): string[] =>
+  ids.map((id) => {
+    const step = stepOf(photo, id);
+    const layer = step?.toolId === BOARD_TOOL ? step.groupId : id;
+    const thing = layer && photo.groups[layer] && onlyThingOn(photo, layer);
+    return thing ? thing.id : id;
+  });
+
 const alone = new WeakMap<
   readonly Step[],
   { groups: PhotoDocument['groups']; found: ReadonlyMap<string, string> }

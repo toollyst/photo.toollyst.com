@@ -35,6 +35,7 @@ import {
   boardOf,
   groupSteps,
   onlyThingOn,
+  onlyThings,
   selectedThing,
   TEXT_TOOL,
 } from './read';
@@ -108,6 +109,8 @@ export type FeatureTargets = {
   area?: true;
   /** Steps picked together, two or more. */
   several?: readonly string[];
+  /** The same, a layer that holds a single thing being that thing. */
+  things?: readonly string[];
   /** How many photos are open, when more than this one. */
   photos?: number;
   /** Whether an open photo's file can be see-through; none is known to be when left out. */
@@ -1937,8 +1940,8 @@ const EDITS: readonly Feature[] = [
     on: 'several',
     group: 'arrange',
     use: 'bar',
-    applies: (photo, { several = [] }) =>
-      several.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
+    applies: (photo, { things = [] }) =>
+      things.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
   },
   {
     id: 'symbolism',
@@ -1980,8 +1983,8 @@ const EDITS: readonly Feature[] = [
     on: 'several',
     group: 'arrange',
     use: 'edit',
-    applies: (photo, { several = [] }) =>
-      several.some((id) => {
+    applies: (photo, { things = [] }) =>
+      things.some((id) => {
         const step = stepOf(photo, id);
         return (
           !!step && (!!outlineOf(step, UNIT_FRAME) || isLivePaintStep(step))
@@ -1996,8 +1999,8 @@ const EDITS: readonly Feature[] = [
     on: 'several',
     group: 'arrange',
     use: 'edit',
-    applies: (photo, { several = [] }) =>
-      several.filter((id) => isBendable(photo, id)).length > 1,
+    applies: (photo, { things = [] }) =>
+      things.filter((id) => isBendable(photo, id)).length > 1,
   },
   {
     id: 'auto-blend-layers',
@@ -2007,8 +2010,8 @@ const EDITS: readonly Feature[] = [
     on: 'several',
     group: 'arrange',
     use: 'edit',
-    applies: (photo, { several = [] }) =>
-      several.filter((id) => isBendable(photo, id)).length > 1,
+    applies: (photo, { things = [] }) =>
+      things.filter((id) => isBendable(photo, id)).length > 1,
   },
   {
     id: 'compound-path',
@@ -2018,8 +2021,8 @@ const EDITS: readonly Feature[] = [
     on: 'several',
     group: 'arrange',
     use: 'edit',
-    applies: (photo, { several = [] }) =>
-      several.filter((id) => isCombinable(stepOf(photo, id))).length > 1,
+    applies: (photo, { things = [] }) =>
+      things.filter((id) => isCombinable(stepOf(photo, id))).length > 1,
   },
   {
     id: 'merge',
@@ -2263,7 +2266,10 @@ export function featureTargets(
   }
   if (photo.area) targets.area = true;
   const known = picked.filter((id) => stepOf(photo, id));
-  if (known.length >= 2) targets.several = known;
+  if (known.length >= 2) {
+    targets.several = known;
+    targets.things = onlyThings(photo, known);
+  }
   if (photos >= 2) targets.photos = photos;
   return targets;
 }
