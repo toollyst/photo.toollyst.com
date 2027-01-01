@@ -22,6 +22,8 @@ import {
   usePeopleStore,
   usePublishedStore,
   useT,
+  useWatchedStore,
+  useWatchStates,
   type Work,
 } from '@photo/editor';
 import {
@@ -39,6 +41,7 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   FolderIcon,
+  FolderInputIcon,
   FolderPlusIcon,
   FolderSyncIcon,
   ImagesIcon,
@@ -79,6 +82,7 @@ import {
   type LibraryPlace,
   useLibrary,
 } from '../model/library';
+import { askToWatch, askWatched, canWatch } from '../model/watched';
 
 /** How wide a name is, in Latin letters, before its middle goes. */
 const NAME = 22;
@@ -86,9 +90,13 @@ const NAME = 22;
 type Row =
   | { kind: 'all'; count: number }
   | { kind: 'map' }
-  | { kind: 'head'; of: 'collections' | 'published' | 'people' | 'keywords' }
+  | {
+      kind: 'head';
+      of: 'collections' | 'watched' | 'published' | 'people' | 'keywords';
+    }
   | ({ kind: 'collection'; count: number } & CollectionRow)
   | { kind: 'published'; id: string; name: string; count: number }
+  | { kind: 'watched'; id: string; name: string; count: number | '!' }
   | { kind: 'person'; name: string; count: number }
   | { kind: 'faces' }
   | { kind: 'keyword'; row: KeywordRow };
@@ -114,7 +122,9 @@ const placeOf = (row: Row): LibraryPlace | null => {
 const keyOf = (row: Row) => {
   if (row.kind === 'head') return `head:${row.of}`;
   if (row.kind === 'collection') return `collection:${row.collection.id}`;
-  if (row.kind === 'published') return `published:${row.id}`;
+  if (row.kind === 'published' || row.kind === 'watched') {
+    return `${row.kind}:${row.id}`;
+  }
   if (row.kind === 'person') return `person:${row.name}`;
   if (row.kind === 'keyword') return `keyword:${row.row.name}`;
   return row.kind;
@@ -276,6 +286,7 @@ function KeywordMenu({ row }: { row: KeywordRow }) {
 const ICONS: Partial<Record<Row['kind'], LucideIcon>> = {
   all: ImagesIcon,
   map: MapIcon,
+  watched: FolderInputIcon,
   published: FolderSyncIcon,
   person: UserIcon,
   faces: ScanFaceIcon,
@@ -299,6 +310,8 @@ export function LibrarySide({
   const list = useKeywordListStore((s) => s.list);
   const people = usePeopleStore((s) => s.people);
   const published = usePublishedStore((s) => s.published);
+  const watched = useWatchedStore((s) => s.watched);
+  const watches = useWatchStates((s) => s.states);
   const place = useLibrary((s) => s.place);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -346,11 +359,27 @@ export function LibrarySide({
         : [],
     [published, works],
   );
+  // Each says how many are coming in, or that it can't be looked in.
+  const inboxes: Row[] = canWatch()
+    ? [
+        { kind: 'head', of: 'watched' },
+        ...(watched ?? []).map(({ id, folder }) => {
+          const is = watches[id];
+          return {
+            kind: 'watched' as const,
+            id,
+            name: folder.name,
+            count: is && is.state !== 'here' ? ('!' as const) : is?.coming || 0,
+          };
+        }),
+      ]
+    : [];
   const rows: Row[] = [
     { kind: 'all', count: works.length },
     { kind: 'map' },
     { kind: 'head', of: 'collections' },
     ...counted,
+    ...inboxes,
     ...folders,
     { kind: 'head', of: 'people' },
     ...named,
@@ -414,6 +443,7 @@ export function LibrarySide({
 
   const heads = {
     collections: t('Collections'),
+    watched: t('Watched folders'),
     published: t('Exported folders'),
     people: t('People'),
     keywords: t('Keywords'),
@@ -448,6 +478,14 @@ export function LibrarySide({
                 className="pointer-coarse:size-11"
               />
             </>
+          ) : row.of === 'watched' ? (
+            <IconButton
+              label={t('Watch a folder…')}
+              icon={<PlusIcon />}
+              size="icon-xs"
+              onClick={() => void askToWatch()}
+              className="pointer-coarse:size-11"
+            />
           ) : row.of === 'keywords' ? (
             <>
               <IconButton
@@ -483,7 +521,9 @@ export function LibrarySide({
             ? t('Name the faces')
             : row.kind === 'collection'
               ? row.collection.name
-              : row.kind === 'person' || row.kind === 'published'
+              : row.kind === 'person' ||
+                  row.kind === 'published' ||
+                  row.kind === 'watched'
                 ? row.name
                 : row.row.name;
     const depth =
@@ -506,7 +546,7 @@ export function LibrarySide({
     const count =
       row.kind === 'faces' ||
       row.kind === 'map' ||
-      (row.kind === 'published' && !row.count)
+      ((row.kind === 'published' || row.kind === 'watched') && !row.count)
         ? null
         : row.kind === 'keyword'
           ? row.row.count
@@ -578,6 +618,7 @@ export function LibrarySide({
           onClick={() => {
             if (here) goToPlace(here);
             else if (row.kind === 'published') askPublished(row.id);
+            else if (row.kind === 'watched') askWatched(row.id);
             onGo?.();
           }}
           className={cn(

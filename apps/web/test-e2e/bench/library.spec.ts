@@ -170,7 +170,7 @@ test('importing 24 MP photos: how many a second, and whether Home stays quick', 
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('menuitem', { name: 'A folder' }).click(),
+    page.getByRole('menuitem', { name: 'A folder', exact: true }).click(),
   ]);
   await chooser.setFiles(at);
   const go = page.getByRole('button', { name: `Import ${COUNT} photos` });

@@ -12,9 +12,11 @@ import {
   readPublished,
   readSnapshots,
   readStacks,
+  readWatched,
   type SavedDocument,
   type SavedSnapshot,
   type Snapshot,
+  type WatchedFolder,
 } from '@photo/doc';
 import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
@@ -348,6 +350,20 @@ export const writeWorkPublished = (published: readonly PublishedFolder[]) =>
   files().write(PUBLISHED, JSON.stringify(published));
 
 /*
+ * Folders looked in for photos that come there (Lightroom's Auto Import),
+ * with what was seen in each:
+ *   library/watched.json
+ */
+
+const WATCHED = `${LIBRARY}/watched.json`;
+
+export const readWorkWatched = (): Promise<LibraryRead<WatchedFolder[]>> =>
+  readLibraryFile(WATCHED, isList, readWatched, []);
+
+export const writeWorkWatched = (watched: readonly WatchedFolder[]) =>
+  files().write(WATCHED, JSON.stringify(watched));
+
+/*
  * Stacks (Lightroom's): works of one moment under the one on top, by id
  * (a work is in one at most):
  *   library/stacks.json
@@ -388,3 +404,23 @@ export const readWorkPeople = (): Promise<LibraryRead<PeopleIndex>> =>
 
 export const writeWorkPeople = (people: PeopleIndex) =>
   files().write(PEOPLE, JSON.stringify(people));
+
+/*
+ * What was last written in the `.xmp` beside each photo, by its work:
+ *   library/beside.json
+ */
+
+const BESIDE = `${LIBRARY}/beside.json`;
+
+export const readWorkBeside = (): Promise<
+  LibraryRead<Record<string, unknown>>
+> =>
+  readLibraryFile(
+    BESIDE,
+    isRecord,
+    (raw) => raw as Record<string, unknown>,
+    {},
+  );
+
+export const writeWorkBeside = (beside: Readonly<Record<string, unknown>>) =>
+  files().write(BESIDE, JSON.stringify(beside));

@@ -478,4 +478,10 @@ export const editorShell: Messages = {
   'Read it again to see it here: its place and mask stay.':
     '다시 읽으면 여기에도 나타납니다. 자리와 마스크는 그대로입니다.',
   'Read again': '다시 읽기',
+  'Write .xmp files beside my photos': '사진 옆에 .xmp 파일 적기',
+  'Stars, labels, words, keywords, time and place, for other programs to read. Your photos themselves are never changed, nor what others wrote there.':
+    '다른 프로그램이 읽을 별, 라벨, 글, 키워드, 때와 자리입니다. 사진 파일은 바꾸지 않고, 남이 적어 둔 것도 그대로 둡니다.',
+  '{count} still to write': '{count}장 남음',
+  '1 couldn’t be written.': '1장을 적지 못했습니다.',
+  '{count} couldn’t be written.': '{count}장을 적지 못했습니다.',
 };

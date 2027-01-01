@@ -200,7 +200,7 @@ export function measureTools(
     }),
     tool({
       name: 'measurements',
-      title: 'Measurement record',
+      title: 'Measurements',
       description:
         'What is measured, kept with the photo as lines of a table (Photoshop’s Measurement Log). "line" `from`–`to` (0–1); "selection": its area, perimeter, circularity, bounds, grays; "parts": a line for each separate place selected, of `least` pixels or more; "counts": each count group; "rename" `ids[0]` to `name`; "remove" `ids` (null all); "scale": `scale.pixels` are `scale.length` `scale.unit` for real (null: the photo’s units), said so from then on; "bar": a scale bar on the photo, `length` in that unit long (null: a round one); "list". Returns the records, as CSV text with `csv`.',
       scope: 'propose',

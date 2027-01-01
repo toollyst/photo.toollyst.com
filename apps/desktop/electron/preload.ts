@@ -97,6 +97,26 @@ const bridge: DesktopBridge = {
     show: (folder, path) =>
       ipcRenderer.invoke(CHANNELS.folders.show, folder, path),
   },
+  watched: {
+    pick: () => ipcRenderer.invoke(CHANNELS.watched.pick),
+    has: (folder) => ipcRenderer.invoke(CHANNELS.watched.has, folder),
+    files: (folder, options) =>
+      ipcRenderer.invoke(CHANNELS.watched.files, folder, options),
+    ready: (folder, path) =>
+      ipcRenderer.invoke(CHANNELS.watched.ready, folder, path),
+    watch(folder, changed) {
+      const handler = (_: unknown, which: string) => {
+        if (which === folder) changed();
+      };
+      ipcRenderer.on(CHANNELS.watched.changed, handler);
+      ipcRenderer.send(CHANNELS.watched.watch, folder);
+      return () => {
+        ipcRenderer.off(CHANNELS.watched.changed, handler);
+        ipcRenderer.send(CHANNELS.watched.unwatch, folder);
+      };
+    },
+    forget: (folder) => ipcRenderer.invoke(CHANNELS.watched.forget, folder),
+  },
   photos: {
     // A dropped or picked file's path is read here, never named by the
     // window; otherwise only a path the app itself opened (main checks).
@@ -116,6 +136,10 @@ const bridge: DesktopBridge = {
     stamp: (path) => ipcRenderer.invoke(CHANNELS.photos.stamp, path),
     moved: (from, to) => ipcRenderer.invoke(CHANNELS.photos.moved, from, to),
     forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
+    readBeside: (path, name) =>
+      ipcRenderer.invoke(CHANNELS.photos.readBeside, path, name),
+    writeBeside: (path, name, text) =>
+      ipcRenderer.invoke(CHANNELS.photos.writeBeside, path, name, text),
   },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
   writeClipboardImage: (png) =>

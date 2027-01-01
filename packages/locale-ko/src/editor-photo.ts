@@ -792,4 +792,11 @@ export const editorPhoto: Messages = {
   'This is not a picture file that is read here.':
     '읽을 수 있는 그림 파일이 아닙니다.',
   'This picture can’t be decoded.': '이 그림을 풀 수 없습니다.',
+  'Your watched folders couldn’t be read': '지켜보는 폴더를 읽지 못했습니다',
+  'The preset {name} is gone': '{name} 프리셋이 없습니다',
+  'Photos of {folder} come in without it.':
+    '{folder}의 사진은 프리셋 없이 들어옵니다.',
+  '1 photo came in from {folder}': '{folder}에서 사진 1장이 들어왔습니다',
+  '{count} photos came in from {folder}':
+    '{folder}에서 사진 {count}장이 들어왔습니다',
 };

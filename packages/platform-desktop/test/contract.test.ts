@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-
+import type { WatchedFolders } from '@photo/platform';
 import {
   documentFilesContract,
   fileStoreContract,
@@ -10,12 +10,15 @@ import {
   openedFilesContract,
   photoSourcesContract,
   saveFoldersContract,
+  sidecarsContract,
+  watchedFoldersContract,
 } from '@photo/platform/contract';
 import { expect, it, vi } from 'vitest';
 
 import {
   createDiskFiles,
   createDocumentWriter,
+  createFolderWatcher,
   createFolderWriter,
   createMachineInfo,
   createPhotoKeeper,
@@ -489,4 +492,77 @@ it('remembers photos across launches', async () => {
   const again = await createPhotoKeeper(list).open(photo);
   expect([...(again?.data ?? [])]).toEqual([1, 2]);
   expect(again?.name).toBe('beach.jpg');
+});
+
+// Folders watched by the main process, the folder dialog standing in as a
+// new folder each time.
+watchedFoldersContract('desktop', () => {
+  const root = mkdtempSync(join(tmpdir(), 'photo-watched-'));
+  let isCanceled = false;
+  let count = 0;
+  const keeper = createPhotoKeeper(join(root, 'photo-sources.json'));
+  const app = () => {
+    const watcher = createFolderWatcher({
+      listFile: join(root, 'watched-folders.json'),
+      async pick() {
+        if (isCanceled) {
+          isCanceled = false;
+          return null;
+        }
+        const folder = join(root, `inbox ${++count}`);
+        mkdirSync(folder);
+        return folder;
+      },
+      remember(path) {
+        keeper.opened(path);
+        return keeper.remember(path, 'opened');
+      },
+    });
+    const bridge = {
+      watched: watcher,
+      photos: {
+        ...keeper,
+        remember: async (_file: File, openedPath: string | null) =>
+          openedPath ? keeper.remember(openedPath, 'opened') : null,
+      },
+    } as unknown as DesktopBridge;
+    return createDesktopPlatform(() => bridge);
+  };
+  const { watched, photos } = app();
+  if (!watched) throw new Error('no folders');
+  return {
+    watched,
+    photos,
+    async put({ id }, path, data) {
+      await mkdir(dirname(join(id, path)), { recursive: true });
+      await writeFile(join(id, path), data);
+    },
+    take: ({ id }, path) => rm(join(id, path)),
+    gone: ({ id }) => rm(id, { recursive: true }),
+    cancel: () => {
+      isCanceled = true;
+    },
+    reopened: () => app().watched as WatchedFolders,
+  };
+});
+
+// The .xmp beside a photo the keeper remembers.
+sidecarsContract('desktop', () => {
+  const root = mkdtempSync(join(tmpdir(), 'photo-beside-'));
+  const keeper = createPhotoKeeper(join(root, 'photo-sources.json'));
+  const { sidecars } = createDesktopPlatform(
+    () => ({ photos: keeper }) as unknown as DesktopBridge,
+  );
+  if (!sidecars) throw new Error('no sidecars');
+  return {
+    sidecars,
+    async photo(name) {
+      const path = join(root, name);
+      await writeFile(path, 'a photo');
+      return (await keeper.remember(path, 'picked')) ?? '';
+    },
+    beside: (ref, name) =>
+      readFile(join(dirname(ref), name), 'utf8').catch(() => null),
+    put: (ref, name, text) => writeFile(join(dirname(ref), name), text),
+  };
 });

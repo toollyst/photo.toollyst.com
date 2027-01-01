@@ -2,8 +2,8 @@ import { NO_INFO } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import { withInfo } from '../../src/features/download-image/lib/file-info';
-import { xmpPacket } from '../../src/features/download-image/lib/xmp';
 import { readFileMetadata } from '../../src/shared/lib/file-metadata';
+import { xmpPacket } from '../../src/shared/lib/xmp';
 
 const JPEG = new Uint8Array([
   0xff, 0xd8, 0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xda, 0, 2, 1,

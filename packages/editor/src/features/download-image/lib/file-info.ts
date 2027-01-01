@@ -2,10 +2,6 @@ import type { ExportedShot, KeywordEntry, PhotoInfo } from '@photo/doc';
 import { avifHeadLength, avifSaying } from '@photo/engine';
 
 import { md5, md5Hex } from '../../../shared/lib/md5';
-import { crc32 } from '../../../shared/lib/zip';
-import { exifOf, shotEntries } from './exif';
-import { iptcRecords } from './iptc';
-import { intoTiff } from './tiff-info';
 import {
   described,
   extendedNote,
@@ -14,7 +10,11 @@ import {
   type Said,
   saidOf,
   xmpParts,
-} from './xmp';
+} from '../../../shared/lib/xmp';
+import { crc32 } from '../../../shared/lib/zip';
+import { exifOf, shotEntries } from './exif';
+import { iptcRecords } from './iptc';
+import { intoTiff } from './tiff-info';
 
 /*
  * What was said about a photo, and how it was taken where that is asked for,

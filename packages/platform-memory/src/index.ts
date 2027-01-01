@@ -20,15 +20,18 @@ import type {
   SaveFolder,
   SaveFolders,
   Settings,
+  WatchedFolders,
 } from '@photo/platform';
 import {
   byPath,
   droppedEntries,
+  endsInNothing,
   inPickedFolder,
   movedRoots,
   NotSaved,
   openedFilesQueue,
   savePath,
+  WATCHED_TAIL,
 } from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
@@ -567,6 +570,88 @@ export function createMemoryPhotoSources(): {
     nextFolder(files) {
       next = files;
     },
+  };
+}
+
+/** Folders on a pretend disk to watch: the person picks a new one each time, unless told to cancel, and a hand puts files in them. */
+export function createMemoryWatchedFolders(): {
+  watched: WatchedFolders;
+  photos: PhotoSources;
+  put(folder: SaveFolder, path: string, data: Uint8Array): Promise<void>;
+  take(folder: SaveFolder, path: string): Promise<void>;
+  gone(folder: SaveFolder): Promise<void>;
+  cancel(): void;
+  reopened(): WatchedFolders;
+} {
+  type Kept = { data: Uint8Array; modified: number };
+  const { sources, opened } = createMemoryPhotoSources();
+  const disk = new Map<string, Map<string, Kept>>();
+  const picked = new Set<string>();
+  const listeners = new Map<string, Set<() => void>>();
+  let clock = 0;
+  let count = 0;
+  let isCanceled = false;
+  const filesOf = (id: string) => (picked.has(id) ? disk.get(id) : undefined);
+  const say = (id: string) => {
+    for (const changed of listeners.get(id) ?? []) changed();
+  };
+  const watched: WatchedFolders = {
+    async pick() {
+      if (isCanceled) {
+        isCanceled = false;
+        return null;
+      }
+      const id = `/watched-${++count}`;
+      disk.set(id, new Map());
+      picked.add(id);
+      return { id, name: id.slice(1) };
+    },
+    state: async (id) => (filesOf(id) ? 'here' : 'missing'),
+    allow: async (id) => !!filesOf(id),
+    async files(id, options) {
+      const files = filesOf(id);
+      if (!files) return null;
+      return [...files].flatMap(([path, { data, modified }]) =>
+        inPickedFolder(`folder/${path}`, options)
+          ? { path, size: data.byteLength, modified }
+          : [],
+      );
+    },
+    async open(id, path) {
+      const kept = filesOf(id)?.get(path);
+      if (!kept || endsInNothing(kept.data.slice(-WATCHED_TAIL))) return null;
+      return opened(path.slice(path.lastIndexOf('/') + 1), kept.data);
+    },
+    watch(id, changed) {
+      const all = listeners.get(id) ?? new Set();
+      listeners.set(id, all.add(changed));
+      return () => {
+        all.delete(changed);
+      };
+    },
+    async forget(id) {
+      picked.delete(id);
+    },
+  };
+  return {
+    watched,
+    photos: sources,
+    async put({ id }, path, data) {
+      disk.get(id)?.set(path, { data, modified: ++clock });
+      say(id);
+    },
+    async take({ id }, path) {
+      disk.get(id)?.delete(path);
+      say(id);
+    },
+    async gone({ id }) {
+      disk.delete(id);
+      say(id);
+    },
+    cancel: () => {
+      isCanceled = true;
+    },
+    reopened: () => watched,
   };
 }
 

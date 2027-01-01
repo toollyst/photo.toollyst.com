@@ -612,4 +612,19 @@ export const editorHome: Messages = {
   'They are in Recent, each on the scan’s own file. The scan stays.':
     '최근에 있고, 저마다 스캔 파일을 그대로 씁니다. 스캔도 남습니다.',
   'Split a scan…': '스캔한 사진 나누기…',
+  'The folder can’t be read': '폴더를 읽을 수 없습니다',
+  'Watched folders': '지켜보는 폴더',
+  'Watch a folder…': '폴더 지켜보기…',
+  'Watch {folder}': '{folder} 지켜보기',
+  'Photos that come to this folder show in Recent by themselves. The files stay where they are.':
+    '이 폴더에 들어오는 사진이 저절로 최근에 나옵니다. 파일은 있던 자리에 그대로 있습니다.',
+  'The folder isn’t there now. It is looked for again.':
+    '지금은 폴더가 없습니다. 다시 찾아봅니다.',
+  'The browser asks again before it reads the folder.':
+    '폴더를 읽으려면 브라우저가 다시 묻습니다.',
+  'Watch it': '지켜보기',
+  'Bring in the 1 photo there now': '지금 있는 사진 1장도 들이기',
+  'Bring in the {count} photos there now': '지금 있는 사진 {count}장도 들이기',
+  'Stop watching': '그만 지켜보기',
+  Watch: '지켜보기',
 };

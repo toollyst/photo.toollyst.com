@@ -36,6 +36,18 @@ export const CHANNELS = {
     startWrite: 'folders:start-write',
     show: 'folders:show',
   },
+  watched: {
+    pick: 'watched:pick',
+    has: 'watched:has',
+    files: 'watched:files',
+    ready: 'watched:ready',
+    /** window → main: say when something in a folder changes, or no longer. */
+    watch: 'watched:watch',
+    unwatch: 'watched:unwatch',
+    /** main → window: something in the folder may have changed. */
+    changed: 'watched:changed',
+    forget: 'watched:forget',
+  },
   opened: {
     /** main → window: files the app was asked to open. */
     files: 'opened:files',
@@ -52,6 +64,8 @@ export const CHANNELS = {
     stamp: 'photos:stamp',
     moved: 'photos:moved',
     forget: 'photos:forget',
+    readBeside: 'photos:read-beside',
+    writeBeside: 'photos:write-beside',
   },
   writeClipboard: 'clipboard:write',
   writeClipboardImage: 'clipboard:write-image',

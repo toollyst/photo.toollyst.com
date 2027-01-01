@@ -22,7 +22,13 @@ import {
 } from 'react';
 
 import { ImportButton } from '../../../features/import-photos';
-import { goToPlace, Library, openPicked } from '../../../features/library';
+import {
+  askToWatch,
+  canWatch,
+  goToPlace,
+  Library,
+  openPicked,
+} from '../../../features/library';
 import { PhotoLook } from '../../../features/look';
 import { MapEmpty, MapScreen } from '../../../features/map';
 import { People } from '../../../features/people';
@@ -190,7 +196,9 @@ export function HomeScreen({ content }: { content: ReactNode }) {
               <MapScreen {...on}>{list ?? <MapEmpty />}</MapScreen>
             )}
           >
-            <ImportButton />
+            <ImportButton
+              onWatch={canWatch() ? () => void askToWatch() : null}
+            />
           </Library>
         </div>
 

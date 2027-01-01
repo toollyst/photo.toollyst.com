@@ -1337,6 +1337,11 @@ const CAPABILITIES: {
     names: ['"list"', '"take"', '"restore"', '"paint"', '"rename"', '"remove"'],
   },
   {
+    what: 'folders whose new photos come in by themselves',
+    tool: 'watch_folder',
+    names: ['"list"', '"add"', '"change"', '"stop"', 'bring', 'preset'],
+  },
+  {
     what: 'a virtual copy of a photo, or each photo on a scan',
     tool: 'virtual_copy',
     names: ['"find"', '"split"', 'turn'],

@@ -1,4 +1,4 @@
-import type { Said } from './xmp';
+import type { Said } from '../../../shared/lib/xmp';
 
 /*
  * What was said about a photo as IPTC's own records (IIM), which older

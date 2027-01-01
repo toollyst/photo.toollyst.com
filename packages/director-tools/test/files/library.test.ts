@@ -771,6 +771,36 @@ describe('the Keyword List', () => {
   });
 });
 
+test('folders are watched, changed and let go', async () => {
+  const window = createMemoryWindow();
+  const { call } = await connect(window);
+  expect((await call('watch_folder', { action: 'list' })).data).toEqual({
+    folders: [],
+  });
+  const { id } = (
+    await call('watch_folder', {
+      action: 'add',
+      keywords: ['scan'],
+      preset: 'Soft',
+    })
+  ).data as unknown as { id: string };
+  const changed = await call('watch_folder', {
+    action: 'change',
+    id,
+    preset: '',
+    subfolders: false,
+  });
+  expect(changed.data).toEqual({
+    folders: [
+      { id, folder: 'inbox', subfolders: false, keywords: ['scan'], cameIn: 0 },
+    ],
+  });
+  await call('watch_folder', { action: 'stop', id });
+  expect(window.watched_).toEqual([]);
+  const again = await call('watch_folder', { action: 'stop', id });
+  expect(again.result.isError).toBe(true);
+});
+
 describe('virtual copies', () => {
   test('of an open photo open; of a kept work go to Recent', async () => {
     const window = createMemoryWindow();

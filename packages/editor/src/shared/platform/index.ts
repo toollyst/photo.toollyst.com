@@ -16,6 +16,8 @@ import type {
   Printer,
   SaveFolders,
   Settings,
+  Sidecars,
+  WatchedFolders,
   WindowCapture,
   WindowClosing,
 } from '@photo/platform';
@@ -52,6 +54,12 @@ export const saver = (): FileSaver => {
 
 /** Folders the person picks for an export; undefined where the device can't write in one. */
 export const saveFolders = (): SaveFolders | undefined => get().folders;
+
+/** Folders the app looks in for photos that come there; undefined where the device can't list one again. */
+export const watchedFolders = (): WatchedFolders | undefined => get().watched;
+
+/** The `.xmp` beside each photo; undefined where nothing can be written there (the web). */
+export const sidecars = (): Sidecars | undefined => get().sidecars;
 
 /** The system's print dialog; undefined where the page can't be printed. */
 export const printer = (): Printer | undefined => get().printer;

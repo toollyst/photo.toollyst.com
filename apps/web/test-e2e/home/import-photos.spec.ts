@@ -47,7 +47,7 @@ async function importFolder(page: Page, at: string) {
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('menuitem', { name: 'A folder' }).click(),
+    page.getByRole('menuitem', { name: 'A folder', exact: true }).click(),
   ]);
   await chooser.setFiles(at);
   const dialog = page.getByRole('dialog', { name: 'Import photos' });
@@ -90,7 +90,7 @@ async function importOwnFolder(page: Page, name: string, files: Named[]) {
     },
   );
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'A folder' }).click();
+  await page.getByRole('menuitem', { name: 'A folder', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import photos' });
   await expect(dialog).toBeVisible();
   return dialog;

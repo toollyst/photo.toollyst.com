@@ -18,9 +18,12 @@ import { useEffect, useState } from 'react';
 import { loadWorks, useWorksStore, worksKept } from '../../../entities/work';
 import {
   answersKeptSize,
+  canWriteBeside,
   clearHistories,
   historiesSize,
   turnRecent,
+  useBesideStore,
+  writeBeside,
 } from '../../../features/works';
 import { hostWords } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
@@ -109,6 +112,40 @@ function KeepWork() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </SettingsRow>
+  );
+}
+
+/** Writing what is said of photos beside their files, for other programs. */
+function BesidePhotos() {
+  const t = useT();
+  const { on, left, failed } = useBesideStore();
+  if (!canWriteBeside()) return null;
+  return (
+    <SettingsRow className="py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <label htmlFor="settings-beside" className="whitespace-nowrap">
+          {t('Write .xmp files beside my photos')}
+        </label>
+        <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {t(
+            'Stars, labels, words, keywords, time and place, for other programs to read. Your photos themselves are never changed, nor what others wrote there.',
+          )}
+        </p>
+        {on && (left || failed) ? (
+          <p
+            role="status"
+            className="m-0 text-xs tabular-nums [overflow-wrap:anywhere]"
+          >
+            {left
+              ? t('{count} still to write', { count: left })
+              : failed === 1
+                ? t('1 couldn’t be written.')
+                : t('{count} couldn’t be written.', { count: failed })}
+          </p>
+        ) : null}
+      </div>
+      <Switch id="settings-beside" checked={on} onCheckedChange={writeBeside} />
     </SettingsRow>
   );
 }
@@ -228,6 +265,7 @@ export function WorkPane() {
       <KeepWork />
       <KeptAnswers />
       <KeptHistories />
+      <BesidePhotos />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   RenameDialog,
   ScanDialog,
   StackDialog,
+  WatchDialog,
 } from '../../../features/library';
 import { SearchDialog } from '../../../features/look';
 import { showTrack } from '../../../features/map';
@@ -48,6 +49,7 @@ export function HomeDialogs() {
       <DuplicatesDialog />
       <RenameDialog />
       <ScanDialog />
+      <WatchDialog />
       <InfoDialogs />
     </>
   );

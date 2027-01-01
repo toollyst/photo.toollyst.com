@@ -45,6 +45,8 @@ import type {
   Speller,
   Stood,
   SyncPart,
+  WatchedFolder,
+  WatchSettings,
 } from '@photo/doc';
 import type {
   AreaMeasured,
@@ -334,6 +336,22 @@ export type RecentWorks = {
     duplicates: string[];
     failed: string[];
   }>;
+  /** The folders the app looks in for photos that come there (Lightroom's Auto Import), and whether each is there now. */
+  watchedFolders(
+    context: ToolContext,
+  ): Promise<(WatchedFolder & { state?: string })[]>;
+  /** Has the person pick a folder to watch; its id, or null when they cancel. Throws where no folder can be watched. */
+  watchFolder(
+    context: ToolContext,
+    settings: Partial<WatchSettings> & { bring: boolean },
+  ): Promise<string | null>;
+  setWatched(
+    context: ToolContext,
+    id: string,
+    change: Partial<WatchSettings>,
+  ): Promise<void>;
+  /** Watches a folder no more; what came in stays. */
+  unwatchFolder(context: ToolContext, id: string): Promise<void>;
 };
 
 /** A photo of someone with their eyes open: their face in it, and what may show of its eyes elsewhere. */

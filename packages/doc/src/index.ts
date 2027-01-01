@@ -1236,6 +1236,15 @@ export {
   unstack,
 } from './library/stacks';
 export {
+  type ArrivingFile,
+  arrivalsIn,
+  readWatched,
+  WATCH_SETTINGS,
+  type WatchedFolder,
+  type WatchSettings,
+  WHOLE_MS,
+} from './library/watched';
+export {
   clippedBy,
   clippedLayers,
   clipSourceId,

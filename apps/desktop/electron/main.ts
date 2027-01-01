@@ -10,6 +10,7 @@ import type { AppCommand, WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createFolderWatcher,
   createFolderWriter,
   createMachineInfo,
   createPhotoKeeper,
@@ -47,6 +48,7 @@ import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 import { addPartWrite, handlePartWrites } from './part-writes';
 import { printWindow } from './print';
 import { testEnv } from './test-env';
+import { handleWatched } from './watches';
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://photo`;
@@ -177,19 +179,33 @@ const documents = createDocumentWriter({
   },
 });
 
+/** Asks the person for a folder, in the system's dialog; null when they cancel. */
+async function pickFolder(
+  ...more: Electron.OpenDialogOptions['properties'] & string[]
+): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    defaultPath: app.getPath('pictures'),
+    properties: ['openDirectory', ...more],
+  };
+  const { canceled, filePaths } = main
+    ? await dialog.showOpenDialog(main, options)
+    : await dialog.showOpenDialog(options);
+  return canceled ? null : (filePaths[0] ?? null);
+}
+
+/** Folders the person has the app watch for photos that come there. */
+const watched = createFolderWatcher({
+  listFile: join(app.getPath('userData'), 'watched-folders.json'),
+  pick: () => pickFolder(),
+  remember(path) {
+    photos.opened(path);
+    return photos.remember(path, 'opened');
+  },
+});
 /** Where the person sends their exports: folders they picked, and no other. */
 const folders = createFolderWriter({
   listFile: join(app.getPath('userData'), 'export-folders.json'),
-  async pick() {
-    const options: Electron.OpenDialogOptions = {
-      defaultPath: app.getPath('pictures'),
-      properties: ['openDirectory', 'createDirectory'],
-    };
-    const { canceled, filePaths } = main
-      ? await dialog.showOpenDialog(main, options)
-      : await dialog.showOpenDialog(options);
-    return canceled ? null : (filePaths[0] ?? null);
-  },
+  pick: () => pickFolder('createDirectory'),
 });
 
 function handleBridge() {
@@ -273,6 +289,7 @@ function handleBridge() {
       } else shell.showItemInFolder(place);
     },
   );
+  handleWatched(watched);
   handle(
     CHANNELS.photos.remember,
     (_, path: string, how: 'picked' | 'opened') =>
@@ -293,6 +310,15 @@ function handleBridge() {
   );
   handle(CHANNELS.photos.forget, (_, path: string) =>
     photos.forget(String(path)),
+  );
+  const beside = (name: unknown) => (name === 'after' ? 'after' : 'instead');
+  handle(CHANNELS.photos.readBeside, (_, path: string, name: string) =>
+    photos.readBeside(String(path), beside(name)),
+  );
+  handle(
+    CHANNELS.photos.writeBeside,
+    (_, path: string, name: string, text: string) =>
+      photos.writeBeside(String(path), beside(name), String(text)),
   );
   handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));

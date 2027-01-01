@@ -3,6 +3,7 @@ export {
   hasWorkAnswer,
   readWorkAnswer,
   readWorkAsset,
+  readWorkBeside,
   readWorkCollections,
   readWorkDocument,
   readWorkPeople,
@@ -18,6 +19,7 @@ export {
   workFileSize,
   writeWork,
   writeWorkAnswer,
+  writeWorkBeside,
   writeWorkCollections,
   writeWorkPeople,
   writeWorkStacks,
@@ -103,3 +105,8 @@ export {
   type WorkRecord,
   type WorkSource,
 } from './model/types';
+export {
+  changeWatched,
+  loadWatched,
+  useWatchedStore,
+} from './model/watched';

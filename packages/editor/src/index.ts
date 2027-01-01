@@ -126,6 +126,7 @@ export {
   loadPeople,
   loadPublished,
   loadStacks,
+  loadWatched,
   loadWorks,
   useCollectionsStore,
   useKeywordListStore,
@@ -133,6 +134,7 @@ export {
   usePeopleStore,
   usePublishedStore,
   useStacksStore,
+  useWatchedStore,
   useWorksStore,
   useWorkThumb,
   type Work,
@@ -892,15 +894,22 @@ export {
   useFeatures,
 } from './widgets/features';
 export {
+  allowWatched,
   closeImport,
   duplicateFinder,
   type FileLook,
+  type FolderToWatch,
   importFromFiles,
   importFromFolder,
   importPhotos,
   Looker,
+  pickFolderToWatch,
   runImport,
+  setWatched,
+  unwatchFolder,
   useImportAsk,
+  useWatchStates,
+  watchFolder,
 } from './widgets/import-photos';
 export {
   addLutFiles,

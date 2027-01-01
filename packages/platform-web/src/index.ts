@@ -13,10 +13,17 @@ import { createOpfsFileStore } from './file-store';
 import { createWebLocalFonts } from './local-fonts';
 import { createWebMachine } from './machine';
 import { createWebOpenedFiles } from './opened-files';
-import { createWebPhotoSources } from './photo-sources';
+import {
+  createIndexedDbHandleStore,
+  createWebPhotoSources,
+} from './photo-sources';
 import { createWebPrinter } from './printer';
 import { createWebSaveFolders } from './save-folders';
 import { createWebSettings } from './settings';
+import {
+  createWebWatchedFolders,
+  type ReadHandleStore,
+} from './watched-folders';
 
 export {
   createOpfsFileStore,
@@ -39,6 +46,11 @@ export function createWebPlatform(): Platform {
     files: createOpfsFileStore(),
     saver,
     folders: createWebSaveFolders(),
+    watched: createWebWatchedFolders({
+      // A folder's handle beside the photos', under a name none of them has.
+      store: createIndexedDbHandleStore() as unknown as ReadHandleStore,
+      hold: photos.hold,
+    }),
     printer: createWebPrinter(),
     clipboard: createWebClipboard(),
     opened: createWebOpenedFiles(photos.hold),

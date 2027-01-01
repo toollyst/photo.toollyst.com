@@ -8,10 +8,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
-import { FolderIcon, ImagesIcon, ImportIcon } from 'lucide-react';
+import {
+  FolderIcon,
+  FolderInputIcon,
+  ImagesIcon,
+  ImportIcon,
+} from 'lucide-react';
 
-/** Brings photos in: a folder of them, or some picked. */
-export function ImportButton() {
+/** Brings photos in: a folder of them, or some picked; or by themselves, from a folder that is watched. */
+export function ImportButton({
+  onWatch,
+}: {
+  /** Null where the device can't look in a folder again. */
+  onWatch: (() => void) | null;
+}) {
   const t = useT();
   return (
     <DropdownMenu>
@@ -37,6 +47,12 @@ export function ImportButton() {
           <ImagesIcon aria-hidden />
           <span className="whitespace-nowrap">{t('Photos')}</span>
         </DropdownMenuItem>
+        {onWatch ? (
+          <DropdownMenuItem onClick={onWatch}>
+            <FolderInputIcon aria-hidden />
+            <span className="whitespace-nowrap">{t('Watch a folder…')}</span>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

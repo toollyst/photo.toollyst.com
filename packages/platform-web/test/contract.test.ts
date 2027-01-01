@@ -4,6 +4,7 @@ import {
   machineContract,
   photoSourcesContract,
   saveFoldersContract,
+  watchedFoldersContract,
 } from '@photo/platform/contract';
 import { expect, it } from 'vitest';
 
@@ -20,6 +21,10 @@ import {
   type WriteHandle,
   type WriteHandleStore,
 } from '../src/save-folders';
+import {
+  createWebWatchedFolders,
+  type ReadHandle,
+} from '../src/watched-folders';
 
 // Documents over the browser's downloads, with the download recorded in
 // place of the link: each save is a download of that name.
@@ -279,4 +284,131 @@ it('reads the memory and the free disk the browser tells', async () => {
   expect(await machine.memory()).toBe(1024 ** 3 / 2);
   expect(await machine.freeDisk()).toBe(600);
   expect(await machine.scratch()).toBeNull();
+});
+
+// Folders to watch over directory handles, with stand-ins for the browser:
+// one that says what changes, and one that has to be looked in.
+for (const says of [true, false]) {
+  watchedFoldersContract(says ? 'web' : 'web, looked in', () => {
+    type Kept = { data: Uint8Array; modified: number };
+    const disk = new Map<string, Map<string, Kept>>();
+    const heard = new Map<string, Set<() => void>>();
+    const none = () => new DOMException('None.', 'NotFoundError');
+    let clock = 0;
+    let isCanceled = false;
+    const fileAt = (root: string, path: string): PhotoHandle => ({
+      kind: 'file',
+      name: path.split('/').at(-1) ?? path,
+      async getFile() {
+        const kept = disk.get(root)?.get(path);
+        if (!kept) throw none();
+        return new File(
+          [kept.data as Uint8Array<ArrayBuffer>],
+          path.split('/').at(-1) ?? path,
+          { lastModified: kept.modified },
+        );
+      },
+    });
+    const folderAt = (root: string, inside: string): ReadHandle => ({
+      kind: 'directory',
+      name: inside ? (inside.split('/').at(-2) ?? '') : root,
+      async *values() {
+        const files = disk.get(root);
+        if (!files) throw none();
+        const names = new Set<string>();
+        for (const path of files.keys()) {
+          if (!path.startsWith(inside)) continue;
+          const [name, ...rest] = path.slice(inside.length).split('/');
+          if (names.has(name)) continue;
+          names.add(name);
+          yield rest.length
+            ? folderAt(root, `${inside}${name}/`)
+            : fileAt(root, inside + name);
+        }
+      },
+      getDirectoryHandle: async (name) => folderAt(root, `${inside}${name}/`),
+      async getFileHandle(name) {
+        if (!disk.get(root)?.has(inside + name)) throw none();
+        return fileAt(root, inside + name);
+      },
+      queryPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+    });
+    class Observer {
+      private root = '';
+      constructor(private readonly changed: () => void) {}
+      async observe(handle: ReadHandle) {
+        this.root = handle.name;
+        const all = heard.get(this.root) ?? new Set();
+        heard.set(this.root, all.add(this.changed));
+      }
+      disconnect() {
+        heard.get(this.root)?.delete(this.changed);
+      }
+    }
+    const say = (root: string) => {
+      for (const changed of heard.get(root) ?? []) changed();
+    };
+    const keep = <T>() => {
+      const kept = new Map<string, T>();
+      return {
+        get: async (ref: string) => kept.get(ref),
+        set: async (ref: string, handle: T) => void kept.set(ref, handle),
+        delete: async (ref: string) => void kept.delete(ref),
+      };
+    };
+    const store = keep<ReadHandle>();
+    const photos = createWebPhotoSources({ store: keep<PhotoHandle>() });
+    const app = () => {
+      const watched = createWebWatchedFolders({
+        store,
+        hold: photos.hold,
+        ...(says ? { observer: Observer } : {}),
+        picker: () => async () => {
+          if (isCanceled) {
+            isCanceled = false;
+            throw new DOMException('No.', 'AbortError');
+          }
+          const root = `inbox ${disk.size + 1}`;
+          disk.set(root, new Map());
+          return folderAt(root, '');
+        },
+      });
+      if (!watched) throw new Error('no folders');
+      return watched;
+    };
+    return {
+      watched: app(),
+      photos,
+      async put({ name }, path, data) {
+        disk.get(name)?.set(path, { data, modified: ++clock });
+        say(name);
+      },
+      async take({ name }, path) {
+        disk.get(name)?.delete(path);
+        say(name);
+      },
+      async gone({ name }) {
+        disk.delete(name);
+        say(name);
+      },
+      cancel: () => {
+        isCanceled = true;
+      },
+      reopened: app,
+    };
+  });
+}
+
+it('watches no folder where a page can’t read one again', () => {
+  expect(
+    createWebWatchedFolders({
+      store: {
+        get: async () => undefined,
+        set: async () => {},
+        delete: async () => {},
+      },
+      hold: () => {},
+    }),
+  ).toBeUndefined();
 });

@@ -85,6 +85,8 @@ import {
   slideshowLength,
   slideshowSlides,
   standByGathered,
+  WATCH_SETTINGS,
+  type WatchedFolder,
   type WebGallerySettings,
   withEdit,
   withKeptLogo,
@@ -519,6 +521,7 @@ export type MemoryWindow = DocumentDeps &
     culling_: Record<string, CullReading>;
     /** The photos kept twice (set by a test). */
     duplicates_: string[][];
+    watched_: WatchedFolder[];
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -698,6 +701,7 @@ export function createMemoryWindow(
     faces_: {},
     culling_: {},
     duplicates_: [],
+    watched_: [],
     snapshots_: new Map(),
     autoSync_: null,
     shareLocation_: true,
@@ -1265,6 +1269,26 @@ export function createMemoryWindow(
       const copy = { ...work, id: `${id}-copy`, name: `${work.name} copy` };
       window.recent.unshift(copy);
       return { id: copy.id, open: false };
+    },
+    watchedFolders: async () => window.watched_,
+    async watchFolder(_context, { bring: _, ...settings }) {
+      const id = `watched-${window.watched_.length + 1}`;
+      window.watched_.push({
+        ...WATCH_SETTINGS,
+        ...settings,
+        id,
+        folder: { id: '/inbox', name: 'inbox' },
+        seen: [],
+      });
+      return id;
+    },
+    async setWatched(_context, id, change) {
+      window.watched_ = window.watched_.map((each) =>
+        each.id === id ? { ...each, ...change } : each,
+      );
+    },
+    async unwatchFolder(_context, id) {
+      window.watched_ = window.watched_.filter((each) => each.id !== id);
     },
     async scanPhotos() {
       return [

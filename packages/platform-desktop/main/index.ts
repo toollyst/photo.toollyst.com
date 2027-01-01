@@ -24,9 +24,9 @@ import {
   rm,
   stat,
 } from 'node:fs/promises';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 
-import { movedRoots, type PhotoStamp } from '@photo/platform';
+import { movedRoots, type PhotoStamp, type SidecarName } from '@photo/platform';
 
 import { type DesktopFiles, type DiskFile, PART } from '../src/bridge';
 
@@ -44,6 +44,7 @@ export {
 } from './menu-items';
 export { menuAccelerator, menuAccelerators, windowKey } from './menu-keys';
 export { createFolderWriter } from './save-folders';
+export { createFolderWatcher } from './watched-folders';
 
 /**
  * A file as it is now with at most a part of it, from byte `from`: what is
@@ -398,6 +399,21 @@ export function createDocumentWriter({
   };
 }
 
+/** Where the `.xmp` beside a photo is, or would be: one there is stays as its ending is written. */
+async function besidePhoto(
+  photo: string,
+  name: SidecarName,
+): Promise<{ there: string | null; ours: string }> {
+  const end = extname(photo);
+  const base =
+    name === 'instead' ? photo.slice(0, -end.length || undefined) : photo;
+  for (const ending of ['.xmp', '.XMP']) {
+    const info = await stat(base + ending).catch(() => null);
+    if (info?.isFile()) return { there: base + ending, ours: base + ending };
+  }
+  return { there: null, ours: `${base}.xmp` };
+}
+
 /**
  * Where the person's photos are on disk (PhotoSources): paths the window may
  * open again, kept in `listFile` across launches. The window never names a
@@ -514,6 +530,21 @@ export function createPhotoKeeper(listFile: string) {
     async forget(path: string) {
       const paths = await load();
       if (paths.delete(resolve(String(path)))) await save(paths);
+    },
+    /** What is in the `.xmp` beside a remembered photo; null when there is none. */
+    async readBeside(path: string, name: SidecarName): Promise<string | null> {
+      const full = await found(path);
+      const place = full && (await besidePhoto(full, name)).there;
+      return place ? readFile(place, 'utf8').catch(() => null) : null;
+    },
+    /** Writes the `.xmp` beside a remembered photo: no other file, and nowhere else. */
+    async writeBeside(path: string, name: SidecarName, text: string) {
+      const full = await found(path);
+      if (!full) throw new Error('The photo isn’t there.');
+      const { there, ours } = await besidePhoto(full, name);
+      const whole = await startReplacing(there ?? ours);
+      await whole.write(text);
+      await whole.finish();
     },
   };
 }

@@ -6,6 +6,8 @@ import type {
   Closing,
   MenuItemWithKey,
   PhotoStamp,
+  SidecarName,
+  WatchedFile,
   WindowPicture,
 } from '@photo/platform';
 
@@ -91,6 +93,8 @@ export type DesktopBridge = {
   ): Promise<{ id: number; path: string } | null>;
   /** Folders the person picks for an export's files. */
   folders: DesktopFolders;
+  /** Folders the person picked for the app to watch. */
+  watched: DesktopWatched;
   writeClipboard(text: string): Promise<void>;
   /** Puts a PNG picture on the system clipboard. */
   writeClipboardImage(png: Uint8Array): Promise<void>;
@@ -133,6 +137,21 @@ export type DesktopFolders = {
   /** Starts writing a file in it, its folder made; its parts go by `parts`. */
   startWrite(folder: string, path: string): Promise<number>;
   show(folder: string, path: string | null): Promise<void>;
+};
+
+/** Folders the person picked to be watched, by their paths: the app lists and reads in no other. */
+export type DesktopWatched = {
+  /** Asks with the system's folder dialog; its path, or null when canceled. */
+  pick(): Promise<string | null>;
+  has(folder: string): Promise<boolean>;
+  files(
+    folder: string,
+    options: { extensions: string[]; subfolders: boolean },
+  ): Promise<WatchedFile[] | null>;
+  /** Where a photo of it is once it is all there, remembered (`photos`); null until then. */
+  ready(folder: string, path: string): Promise<string | null>;
+  watch(folder: string, changed: () => void): () => void;
+  forget(folder: string): Promise<void>;
 };
 
 /** A file as it crosses from the app to the window. */
@@ -183,6 +202,9 @@ export type DesktopPhotos = {
   /** The remembered ones gone from where the one at `from` was and there now beside `to` (PhotoSources.moved). */
   moved(from: string, to: string): Promise<Record<string, string>>;
   forget(path: string): Promise<void>;
+  /** The `.xmp` beside it; null when there is none. */
+  readBeside(path: string, name: SidecarName): Promise<string | null>;
+  writeBeside(path: string, name: SidecarName, text: string): Promise<void>;
 };
 
 declare global {

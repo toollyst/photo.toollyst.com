@@ -1,5 +1,11 @@
 export { answersKeptSize } from './model/answers';
 export {
+  canWriteBeside,
+  startBeside,
+  useBesideStore,
+  writeBeside,
+} from './model/beside';
+export {
   cullLibraryPhotos,
   cullPicture,
   readForCulling,

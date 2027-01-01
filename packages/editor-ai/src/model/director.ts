@@ -82,6 +82,7 @@ import {
   littleMaking,
   loadLutLibrary,
   loadPublished,
+  loadWatched,
   loadWorks,
   lookAtPhotos,
   lutFromPhoto,
@@ -115,6 +116,7 @@ import {
   photoStacks,
   photosShowing,
   photosUnseen,
+  pickFolderToWatch,
   playActionOnPhoto,
   presetEdits,
   profileProblemText,
@@ -133,6 +135,7 @@ import {
   selectionKept,
   setAutoSync,
   setLibraryKeyword,
+  setWatched,
   sharedLibrary,
   sharedLibraryItems,
   shortenMiddle,
@@ -142,13 +145,16 @@ import {
   svgAssets,
   tellPasted,
   today,
+  unwatchFolder,
   usePhotoStore,
   useProposalStore,
+  useWatchStates,
   variableFontAxes,
   virtualCopy,
+  watchFolder,
 } from '@photo/editor';
 
-import { agentHost } from '@photo/editor/platform';
+import { agentHost, watchedFolders } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
   collagePhotosForAgent,
@@ -739,6 +745,34 @@ const documentDeps: DocumentDeps = {
         : 'It is in Recent.',
     });
     return { id: copy, open };
+  },
+  async watchedFolders() {
+    const { states } = useWatchStates.getState();
+    return (await loadWatched()).map((each) => ({
+      ...each,
+      state: states[each.id]?.state,
+    }));
+  },
+  async watchFolder(context, settings) {
+    if (!watchedFolders()) {
+      throw new Error(
+        'No folder can be watched here: this browser can’t look in one again.',
+      );
+    }
+    const picked = await pickFolderToWatch();
+    if (!picked) return null;
+    const id = await watchFolder(picked.folder, settings);
+    toast.add({
+      title: `${context.caller.client.name} watches a folder`,
+      description: shortenMiddle(picked.folder.name),
+    });
+    return id;
+  },
+  async setWatched(_context, id, change) {
+    await setWatched(id, change);
+  },
+  async unwatchFolder(_context, id) {
+    await unwatchFolder(id);
   },
   async scanPhotos(_context, id) {
     const found = await findOnScan(id);

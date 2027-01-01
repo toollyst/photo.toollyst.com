@@ -9,6 +9,7 @@ import {
   droppedEntries,
   type FileStore,
   NotSaved,
+  OPENABLE_TYPES,
   openedFilesQueue,
   type Platform,
   type Settings,
@@ -230,6 +231,10 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       request: async () => true,
       forget: (ref) => bridge().photos.forget(ref),
     },
+    sidecars: {
+      read: (ref, name) => bridge().photos.readBeside(ref, name),
+      write: (ref, name, text) => bridge().photos.writeBeside(ref, name, text),
+    },
     saver: {
       async save(data, fileName) {
         const id = await bridge().saveFile(fileName).catch(notSaved);
@@ -280,6 +285,37 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         await sendParts(parts, started, data);
       },
       show: ({ id }, path) => bridge().folders.show(id, path ?? null),
+    },
+    watched: {
+      async pick() {
+        const path = await bridge().watched.pick();
+        return path === null ? null : { id: path, name: nameOf(path) };
+      },
+      state: async (id) =>
+        (await bridge().watched.has(id)) ? 'here' : 'missing',
+      // An app reads what the person let it, without asking again.
+      allow: (id) => bridge().watched.has(id),
+      files: (id, options) => bridge().watched.files(id, options),
+      async open(id, path) {
+        const full = await bridge().watched.ready(id, path);
+        if (!full) return null;
+        const read = await wholeFile(
+          () => bridge().photos.open(full),
+          (at, modified) => bridge().photos.read(full, at, modified),
+        );
+        if (!read) return null;
+        const ending = /\.[^.]+$/.exec(read.name)?.[0].toLowerCase() ?? '';
+        // Its type as the system would say it: a picker's file has one.
+        const file = new File([read], read.name, {
+          type: OPENABLE_TYPES[ending] ?? '',
+          lastModified: read.lastModified,
+        });
+        // A work it comes into refers to it there.
+        paths.set(file, full);
+        return file;
+      },
+      watch: (id, changed) => bridge().watched.watch(id, changed),
+      forget: (id) => bridge().watched.forget(id),
     },
     printer: {
       async print(paper) {

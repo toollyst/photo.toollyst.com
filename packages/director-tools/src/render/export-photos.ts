@@ -329,7 +329,7 @@ function presetOf(deps: ExportDeps, name: string | null): ExportSettings {
 export const exportTools = (deps: ExportDeps) => [
   tool({
     name: 'export_photos',
-    title: 'Export photos with settings',
+    title: 'Export photos',
     description:
       'Lightroom’s Export: photos made into files the same way, from a preset (export_presets lists them; default: full size JPEG) changed by settings: size, output sharpening, a watermark, file names, metadata. One file, or a ZIP of them, as an embedded resource, with each file’s name and size.',
     scope: 'render',

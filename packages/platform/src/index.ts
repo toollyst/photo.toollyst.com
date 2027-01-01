@@ -43,6 +43,13 @@ export { byPath, inPickedFolder, movedRoots } from './photo-sources';
 export type { Printer } from './printer';
 export { type SaveFolder, type SaveFolders, savePath } from './save-folders';
 export type { Settings } from './settings';
+export type { SidecarName, Sidecars } from './sidecars';
+export {
+  endsInNothing,
+  WATCHED_TAIL,
+  type WatchedFile,
+  type WatchedFolders,
+} from './watched-folders';
 export type { WindowCapture, WindowPicture } from './window-capture';
 export type { Closing, WindowClosing } from './window-closing';
 
@@ -53,6 +60,10 @@ export type Platform = {
   saver: import('./file-saver').FileSaver;
   /** Folders the person picks for many files to go in: only where they can be written in. */
   folders?: import('./save-folders').SaveFolders;
+  /** Folders the app looks in for photos that come there: only where it can list them again. */
+  watched?: import('./watched-folders').WatchedFolders;
+  /** The `.xmp` beside each photo: only where it can be written there. */
+  sidecars?: import('./sidecars').Sidecars;
   /** The system's print dialog: only where the page can be printed. */
   printer?: import('./printer').Printer;
   clipboard: import('./file-saver').Clipboard;

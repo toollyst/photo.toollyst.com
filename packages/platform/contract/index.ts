@@ -24,3 +24,8 @@ export {
   saveFoldersContract,
 } from './save-folders';
 export { settingsContract } from './settings';
+export { type SidecarsUnderTest, sidecarsContract } from './sidecars';
+export {
+  type WatchedFoldersUnderTest,
+  watchedFoldersContract,
+} from './watched-folders';

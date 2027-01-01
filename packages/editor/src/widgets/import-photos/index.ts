@@ -15,3 +15,14 @@ export {
 } from './model/import-photos';
 export { Looker } from './model/looker';
 export { runImport } from './model/run';
+export {
+  allowWatched,
+  type FolderToWatch,
+  pickFolderToWatch,
+  setWatched,
+  startWatchedFolders,
+  unwatchFolder,
+  useWatchStates,
+  type WatchState,
+  watchFolder,
+} from './model/watched';

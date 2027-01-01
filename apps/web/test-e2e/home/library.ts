@@ -253,7 +253,7 @@ export async function importFiles(
 /** Imports what is in the folder that stands for the person's. */
 async function importMine(page: Page) {
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'A folder' }).click();
+  await page.getByRole('menuitem', { name: 'A folder', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import photos' });
   await dialog.getByRole('button', { name: /^Import \d+ photos?$/ }).click();
   await expect(page.getByText(/^\d+ photos? imported$/)).toBeVisible({

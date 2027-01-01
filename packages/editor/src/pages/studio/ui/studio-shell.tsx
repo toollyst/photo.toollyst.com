@@ -37,6 +37,7 @@ import {
 import { importSwatches } from '../../../features/swatches';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
 import {
+  startBeside,
   startWorkSync,
   startWorksFollowing,
   startWorksOver,
@@ -55,7 +56,10 @@ import {
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
 import { openBrushFiles } from '../../../widgets/brushes';
-import { askToImport } from '../../../widgets/import-photos';
+import {
+  askToImport,
+  startWatchedFolders,
+} from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { openLutFiles } from '../../../widgets/luts';
 import { useHistoryKeys } from '../lib/history-keys';
@@ -169,6 +173,10 @@ export function StudioShell({
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
   useEffect(() => startWorksOver(), []);
+  // What is said of photos, beside their files, where the person wants it.
+  useEffect(() => startBeside(), []);
+  // Photos that come to the folders the person has watched.
+  useEffect(() => startWatchedFolders(), []);
   useEffect(() => startWorksFollowing(), []);
   useEffect(() => startOpeningUnseen(), []);
   // A picture changed in another app is said once the window is back.
