@@ -237,6 +237,7 @@ export function Rulers({
         );
       })}
       {/* The corner where the rulers meet: their zero is pulled out of it. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: as the rulers */}
       <span
         data-ruler-corner
         className={cn(
