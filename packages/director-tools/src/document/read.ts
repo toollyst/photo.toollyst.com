@@ -288,6 +288,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'export-photos': 'export_photos',
   print: 'print_photos',
   slideshow: 'slideshow_photos',
+  'work-video': 'work_video',
   book: 'book_photos',
   'web-gallery': 'web_gallery',
   'before-after': 'before_after',

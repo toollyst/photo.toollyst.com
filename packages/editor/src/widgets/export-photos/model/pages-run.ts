@@ -5,66 +5,13 @@ import { showPhoto } from '../../../features/open-photo';
 import { asOne, type MadeFiles } from '../../../features/print-photos';
 import { msg, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { going } from '../../../shared/lib/going';
 import { saveFolders, saver } from '../../../shared/platform';
 import { collagePhotos } from './collage';
 import { folderName } from './export';
 import { type KindId, kindOf, type PageSettings } from './page-kinds';
-import { photoOf, why } from './photo-of';
+import { photoOf } from './photo-of';
 import { printOnPaper } from './print-paper';
-
-const isAborted = (error: unknown, signal: AbortSignal) =>
-  signal.aborted ||
-  (error instanceof DOMException && error.name === 'AbortError');
-
-/** Does what takes long, saying how far it is with Stop; null when it was stopped, or failed and was told. */
-async function going<Result>(
-  title: string,
-  failed: string,
-  work: (how: {
-    signal: AbortSignal;
-    onDone: (done: number, total: number) => void;
-  }) => Promise<Result>,
-): Promise<Result | null> {
-  const stop = new AbortController();
-  const { signal } = stop;
-  const busy = toast.add({
-    type: 'loading',
-    title,
-    timeout: 0,
-    actionProps: { children: translate('Stop'), onClick: () => stop.abort() },
-  });
-  let told = 0;
-  try {
-    const result = await holdingLeave('export', () =>
-      work({
-        signal,
-        onDone: (done, total) => {
-          const at = performance.now();
-          if (at - told < 100) return;
-          told = at;
-          toast.update(busy, {
-            title,
-            description: translate('{done} of {total}', { done, total }),
-          });
-        },
-      }),
-    );
-    toast.close(busy);
-    return result;
-  } catch (error) {
-    toast.close(busy);
-    if (!isAborted(error, signal)) {
-      toast.add({
-        type: 'error',
-        title: failed,
-        description: why(error),
-        timeout: 0,
-      });
-    }
-    return null;
-  }
-}
 
 /** Tells that they are there, and what isn't as asked. */
 function tell(

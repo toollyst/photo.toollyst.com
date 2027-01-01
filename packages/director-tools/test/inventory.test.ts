@@ -1207,6 +1207,11 @@ const CAPABILITIES: {
     names: ['adjust', 'brightness', 'contrast'],
   },
   {
+    what: 'How a photo was made as a video of a length (Photoshop’s Timelapse), closer to each edit',
+    tool: 'work_video',
+    names: ['seconds', 'follow', 'short', 'quality'],
+  },
+  {
     what: 'Lightroom’s slideshow music, fitted to it or fading out',
     tool: 'slideshow_photos',
     names: ['music', 'musicVolume', 'fitToMusic'],

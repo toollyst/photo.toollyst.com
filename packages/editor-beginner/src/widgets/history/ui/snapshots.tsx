@@ -7,6 +7,7 @@ import {
   snapshotNow,
 } from '@photo/doc';
 import {
+  askWorkVideo,
   clearHistory,
   cn,
   drawSnapshotPicture,
@@ -37,12 +38,14 @@ import { IconButton } from '@photo/ui-fields';
 import {
   CameraIcon,
   EllipsisIcon,
+  FilmIcon,
   ImageIcon,
   PencilIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 
+import { useColumn } from '../../../shared/model/column';
 import { useMomentActions } from '../model/moment-actions';
 
 const NONE: Snapshot[] = [];
@@ -219,6 +222,17 @@ function HistoryMenu({ photoId }: { photoId: string }) {
         }
       />
       <DropdownMenuContent align="end" className="w-max whitespace-nowrap">
+        <DropdownMenuItem
+          disabled={isEmpty}
+          onClick={() => {
+            // On a phone, out of the way of what is asked.
+            useColumn.setState({ stack: false });
+            askWorkVideo(photoId);
+          }}
+        >
+          <FilmIcon />
+          {t('Video of the work…')}
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={isEmpty}
           onClick={() => clearHistory(photoId)}

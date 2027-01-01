@@ -24,7 +24,7 @@
 | Export › Data Sets As Files | 있음 | 표로 여러 장 |
 | Export › Paths to Illustrator | 있음 | SVG로 내보내기 |
 | Export › Render Video | 있음 | 타임라인을 MP4로 |
-| Export › Export Timelapse | N-29 | 작업 기록을 영상으로 |
+| Export › Export Timelapse | 있음 | 기록의 ⋯ › 작업 과정을 영상으로. 미리 켜지 않아도 됨 |
 | Generate › Image Assets | 있음 | 분할과 에셋: 레이어마다 파일 |
 | Place Embedded, Place Linked | 있음 | 추가 › 이미지. 원본은 늘 참조 |
 | Search Adobe Stock | 뺌 | 유료 소재 가게. 사람의 사진과 우리 모음만 씀 |

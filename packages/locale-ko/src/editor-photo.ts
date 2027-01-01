@@ -902,4 +902,24 @@ export const editorPhoto: Messages = {
   'Cut a piece': '조각 내기',
   'Where the piece begins': '조각이 시작하는 곳',
   'Where the piece ends': '조각이 끝나는 곳',
+  'Nothing was done to this photo yet.': '이 사진에 아직 한 일이 없습니다.',
+  '1 edit isn’t in it: what a model drew for it isn’t kept any more.':
+    '편집 1개는 빠졌습니다. 모델이 그린 것이 남아 있지 않습니다.',
+  '{count} edits aren’t in it: what a model drew for them isn’t kept any more.':
+    '편집 {count}개는 빠졌습니다. 모델이 그린 것이 남아 있지 않습니다.',
+  'Making the video…': '영상을 만드는 중…',
+  'Couldn’t make the video': '영상을 만들지 못했습니다',
+  'The video is saved': '영상을 저장했습니다',
+  'Video of the work': '작업 과정 영상',
+  '{count} edits, about {each} a second.': '편집 {count}개, 1초에 약 {each}개.',
+  '{count} edits, about {each} seconds each.':
+    '편집 {count}개, 하나에 약 {each}초.',
+  Length: '길이',
+  Shows: '보이는 것',
+  Quality: '품질',
+  '1080p': '1080p',
+  '4K': '4K',
+  'All of the photo': '사진 전체',
+  'Closer to each edit': '고치는 곳으로',
+  'Save the video': '영상 저장',
 };

@@ -29,9 +29,12 @@ import {
   type RenderTelling,
   renderDocument,
   renderSteps,
+  saveWorkVideo,
   slideshowPhotos,
   spotPlates,
   usePhotoStore,
+  workVideo,
+  workVideoSaid,
 } from '@photo/editor';
 import { saver } from '@photo/editor/platform';
 import {
@@ -402,6 +405,30 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
     slides: made.slides,
     seconds: made.seconds,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
+  };
+};
+
+/** How a photo was made, as a video, for an agent. */
+export const workVideoForAgent: RenderDeps['workVideo'] = async (
+  context,
+  photoId,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await saveWorkVideo(photoId, settings)
+    : await workVideo(photoId, settings);
+  if (!made) throw new Error('The video was stopped, or not saved.');
+  const blob = await handedTo(context, made.blob);
+  const said = workVideoSaid(made);
+  return {
+    name: made.name,
+    mimeType: blob.type,
+    data: await base64Of(blob),
+    bytes: blob.size,
+    seconds: made.seconds,
+    edits: made.edits,
+    ...(said ? { note: said.note } : {}),
   };
 };
 

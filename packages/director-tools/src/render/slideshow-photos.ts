@@ -177,7 +177,7 @@ function settingsFrom(base: SlideshowSettings, input: SettingsInput | null) {
 export const slideshowTools = (deps: SlideshowDeps) => [
   tool({
     name: 'slideshow_photos',
-    title: 'Slideshow',
+    title: 'Slideshow photos',
     description: `Lightroom’s Slideshow, to a file: open photos a slide each, from a template (${SLIDESHOW_TEMPLATES.map((each) => each.name).join(', ')}) changed by settings: slide size, margins, Zoom to Fill, border, a photo behind, words on each (templates), title slides, seconds a slide and a fade. An MP4 (or a PDF a page a slide) as an embedded resource, with slides and seconds.`,
     scope: 'render',
     readOnly: true,

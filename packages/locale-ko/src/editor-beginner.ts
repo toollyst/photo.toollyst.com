@@ -2943,4 +2943,5 @@ export const editorBeginner: Messages = {
   'fire, candle, burning, blaze': '불, 촛불, 타오르는, 불길, 화염',
   'plant, leaves, forest, nature': '식물, 잎, 숲, 자연, 나무',
   'border, mat, museum, gallery wall': '테두리, 액자, 매트, 미술관',
+  'Video of the work…': '작업 과정을 영상으로…',
 };

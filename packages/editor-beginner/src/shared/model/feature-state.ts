@@ -171,6 +171,7 @@ export const FEATURE_STATE = {
   'web-gallery': 'screen',
   'before-after': 'screen',
   slideshow: 'screen',
+  'work-video': 'screen',
 
   // Tools of their own; points put on one level or above each other are its options.
   pen: 'screen',

@@ -427,6 +427,11 @@ import {
 } from '../../../features/sync-settings';
 import { transformAgain } from '../../../features/transform-again';
 import {
+  DEFAULT_WORK_VIDEO,
+  saveWorkVideo,
+  type WorkVideoSettings,
+} from '../../../features/work-video';
+import {
   applyMetadataPreset,
   cullLibraryPhotos,
   type EyesFound,
@@ -1051,6 +1056,8 @@ export type FeatureInputs = {
   book: { photos?: string[]; settings?: unknown } | undefined;
   'web-gallery': { photos?: string[]; settings?: unknown } | undefined;
   'before-after': { photos?: string[]; settings?: unknown } | undefined;
+  /** Left out: as they start. */
+  'work-video': Partial<WorkVideoSettings> | undefined;
 };
 
 /**
@@ -2122,6 +2129,8 @@ const RUNNERS: Runners = {
       input?.photos ?? usePhotoStore.getState().order,
       normalizeBeforeAfter(input?.settings),
     ),
+  'work-video': ({ photo }, input) =>
+    saveWorkVideo(photo.id, { ...DEFAULT_WORK_VIDEO, ...input }),
   slideshow: (_context, input) => {
     const base = SLIDESHOW_TEMPLATES.find(
       (each) => each.name === input?.template,

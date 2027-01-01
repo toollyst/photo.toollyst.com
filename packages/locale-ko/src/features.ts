@@ -586,4 +586,7 @@ export const features: Messages = {
   'As path': '경로로',
   'The selection’s edge as a path of few points, to edit, fill or draw along, on a new layer.':
     '선택의 가장자리를 점이 적은 경로로 만들어 새 레이어에 놓습니다. 고치고, 칠하고, 따라 그릴 수 있습니다.',
+  'Video of the work': '작업 과정 영상',
+  'How the photo was made, as a video as long as asked: every edit its history has, strokes as they were drawn and moves as they went, of all of it or closer to each edit.':
+    '사진을 만든 과정을 정한 길이의 영상으로. 기록에 있는 편집마다, 그린 획은 그려지는 대로, 옮긴 것은 지나가며, 전체를 보이거나 고치는 곳으로 다가갑니다.',
 };

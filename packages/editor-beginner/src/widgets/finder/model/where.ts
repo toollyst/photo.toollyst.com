@@ -3,6 +3,7 @@ import {
   askPages,
   askPaste,
   askPlay,
+  askWorkVideo,
   changeTogether,
   copyEdits,
   type FeatureId,
@@ -231,6 +232,7 @@ export const WHERE: Record<Own, Where> = {
   'web-gallery': pages('gallery'),
   'before-after': pages('before-after'),
   slideshow: pages('slideshow'),
+  'work-video': { opens: askWorkVideo },
 
   pen: { tool: 'pen' },
   curvature: { tool: 'curvature' },

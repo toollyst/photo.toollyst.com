@@ -27,6 +27,7 @@ import { type ExportDeps, exportTools } from './export-photos';
 import { type PrintDeps, printTools } from './print-photos';
 import { type SlideshowDeps, slideshowTools } from './slideshow-photos';
 import { type WebGalleryDeps, webGalleryTools } from './web-gallery';
+import { type WorkVideoDeps, workVideoTool } from './work-video';
 
 /** A rendered photo, as an image the model can read. */
 export type RenderedPhoto = {
@@ -57,6 +58,7 @@ export type RenderDeps = PhotoAccess &
   ExportDeps &
   PrintDeps &
   SlideshowDeps &
+  WorkVideoDeps &
   BookDeps &
   BeforeAfterDeps &
   WebGalleryDeps & {
@@ -403,6 +405,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     ...exportTools(deps),
     ...printTools(deps),
     ...slideshowTools(deps),
+    workVideoTool(deps),
     ...bookTools(deps),
     ...webGalleryTools(deps),
     ...beforeAfterTools(deps),

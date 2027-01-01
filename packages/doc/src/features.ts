@@ -2249,6 +2249,15 @@ const EDITS: readonly Feature[] = [
     group: 'photos',
     use: 'bar',
   },
+  {
+    id: 'work-video',
+    name: 'Video of the work',
+    description:
+      'How the photo was made, as a video as long as asked: every edit its history has, strokes as they were drawn and moves as they went, of all of it or closer to each edit.',
+    on: 'photo',
+    group: 'export',
+    use: 'bar',
+  },
 ];
 
 /** Every feature: the engine's layers, then the edits. */

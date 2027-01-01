@@ -1951,6 +1951,16 @@ export function createMemoryWindow(
         files: photos * 3 + 2,
       };
     },
+    async workVideo(_context, photoId, settings, save) {
+      return {
+        name: 'making.mp4',
+        mimeType: 'video/mp4',
+        data: btoa(JSON.stringify({ photoId, settings, save })),
+        bytes: 1000,
+        seconds: settings.seconds,
+        edits: 3,
+      };
+    },
     async slideshowPhotos(_context, photoIds, settings, save) {
       window.slideshowsWith.push({ photoIds, settings, save });
       const slides = slideshowSlides(

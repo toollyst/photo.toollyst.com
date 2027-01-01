@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkVideoDialog } from '../../../features/work-video';
 import {
   ExportDialog,
   PagesDialog,
@@ -26,6 +27,7 @@ export function StudioDialogs() {
       <PublishedDialog />
       <PagesDialog />
       <MergeDialog />
+      <WorkVideoDialog />
       <PhotosFileDialog />
     </>
   );

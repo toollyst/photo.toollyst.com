@@ -186,6 +186,7 @@ import {
   printPhotosForAgent,
   renderForAgent,
   slideshowPhotosForAgent,
+  workVideoForAgent,
 } from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
 import { agentCaller, currentAgent, sharesLocation, useAgents } from './agents';
@@ -974,6 +975,7 @@ export function windowDirector(): DirectorServer {
         galleryPhotos: galleryPhotosForAgent,
         beforeAfterPhotos: beforeAfterForAgent,
         slideshowPhotos: slideshowPhotosForAgent,
+        workVideo: workVideoForAgent,
         exportPresets,
         saveExportPreset,
         removeExportPreset,

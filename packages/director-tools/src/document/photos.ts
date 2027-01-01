@@ -75,7 +75,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
   return [
     tool({
       name: 'new_canvas',
-      title: 'Start a blank canvas',
+      title: 'New canvas',
       description:
         'Opens a new, blank photo to compose on (a poster, a thumbnail, a card), as New canvas does: a size in pixels and a background color or transparent. Common sizes: Instagram post 1080×1080, portrait 1080×1350, Story 1080×1920, YouTube thumbnail 1280×720, A4 at 300 dpi 2480×3508, Full HD 1920×1080, business card 1050×600. With pages, that size is each page (an artboard) side by side on one canvas: a carousel, a card’s two sides; export then gives a file or PDF page per page. Then add text, shapes, images and fills with add_layer. Returns the new photo’s id (it becomes the one being edited) and the pages, each with its box in 0–1 of the canvas.',
       scope: 'propose',
