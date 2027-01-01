@@ -315,6 +315,7 @@ describe('finding a command by its name', () => {
       many(['layer:shape', { styleShadow: true, styleShadowGlobal: true }]),
       many(['layer:path', { path: [ring(0.1), ring(0.3)] }]),
       { ...holding('layer:shape'), area: selected.area },
+      { ...holding('layer:shape'), layout: { bleed: 10 } },
       clipped,
       many(['layer:shape', { strokeWidth: 4, threeD: 'extrude' }]),
       ...['radial', 'depth', 'path', 'field', 'tilt'].map((method) =>

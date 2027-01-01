@@ -18,6 +18,7 @@ import {
 import { startMaskSession } from '../../../features/area-tools';
 import { AreaWorkSaid } from '../../../features/area-work';
 import {
+  BESIDE_KEY,
   BesideStage,
   useBeside,
   useBesideKeys,
@@ -53,10 +54,17 @@ import {
   closeSecond,
   LeaveFull,
   LightsOut,
+  SCREEN_KEYS,
   SecondScreen,
   useScreenKeys,
   useScreens,
 } from '../../../features/screens';
+import {
+  PrintSizeDialog,
+  SeenBar,
+  useSeenKeys,
+  ViewsButton,
+} from '../../../features/seen-as';
 import {
   BARE,
   TurnBar,
@@ -160,6 +168,9 @@ export type BeginnerEditorProps = {
   className?: string;
 };
 
+/** The ways to see the photo that are about the window. */
+const MORE_VIEWS = [BESIDE_KEY, ...Object.values(SCREEN_KEYS)];
+
 /** Two photos stand side by side in this much room, in px; in less, one over the other. */
 const TWO = 680;
 
@@ -191,6 +202,7 @@ export function BeginnerEditor({
   useCompareKeys(photoId);
   useBesideKeys(photoId);
   useScreenKeys(photoId);
+  useSeenKeys(photoId);
   // Gone with the editor, not with the photo in it.
   useEffect(() => closeSecond, []);
   const full = useScreens((s) => s.full);
@@ -275,6 +287,9 @@ export function BeginnerEditor({
                   )}
                   <span className="-mx-1.5 flex gap-0.5">
                     <CompareButton photoId={photoId} />
+                    {phone ? null : (
+                      <ViewsButton photo={photo} more={MORE_VIEWS} />
+                    )}
                     {phone ? null : <PrintButton photoId={photoId} />}
                     <MotionButton />
                   </span>
@@ -397,6 +412,7 @@ export function BeginnerEditor({
                     <LongLayerPill photoId={photoId} />
                     <LookSaid photo={photo} />
                     <TurnBar photoId={photoId} />
+                    <SeenBar photo={photo} />
                     <CompareBar photo={photo} />
                     <PrintBar photo={photo} />
                     <PatternBar photo={photo} />
@@ -448,6 +464,7 @@ export function BeginnerEditor({
           <ImageSizeDialog photoId={photoId} />
           <SheetDialog photoId={photoId} />
           <LightsOut />
+          <PrintSizeDialog photo={photo} />
           <SecondScreen photo={photo} />
           <AreaWorkSaid />
         </div>

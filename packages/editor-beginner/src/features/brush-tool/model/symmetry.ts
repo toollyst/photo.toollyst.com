@@ -2,12 +2,16 @@ import { msg } from '@photo/editor';
 import type { Symmetry, SymmetryKind } from '@photo/engine';
 import { create } from 'zustand';
 
+import { useSeenAs } from '../../../shared/model/stage/seen-as';
+
 /*
  * What the brush paints is painted again across this: the same on every
  * photo, for this visit. A stroke keeps the one it was painted with.
  */
 
-export const FIRST_SYMMETRY: Symmetry = {
+type Chosen = Symmetry & { kind: SymmetryKind };
+
+export const FIRST_SYMMETRY: Chosen = {
   kind: 'none',
   x: 0.5,
   y: 0.5,
@@ -16,12 +20,15 @@ export const FIRST_SYMMETRY: Symmetry = {
   size: 0.5,
 };
 
-export const useSymmetry = create<Symmetry>(() => FIRST_SYMMETRY);
+export const useSymmetry = create<Chosen>(() => FIRST_SYMMETRY);
 
-/** What the next stroke is painted across; null for nothing. */
+/** What the next stroke is painted across; null for nothing. On a photo seen repeated, every one round it. */
 export const symmetryNow = (): Symmetry | null => {
   const { kind, x, y, angle, segments, size } = useSymmetry.getState();
-  return kind === 'none' ? null : { kind, x, y, angle, segments, size };
+  if (kind !== 'none') return { kind, x, y, angle, segments, size };
+  return useSeenAs.getState().tiled
+    ? { ...FIRST_SYMMETRY, kind: 'tile' }
+    : null;
 };
 
 export const SYMMETRY_NAMES: Readonly<Record<SymmetryKind, string>> = {

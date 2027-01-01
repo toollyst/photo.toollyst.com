@@ -8,7 +8,7 @@ import {
   type Photo,
   usePhotoStore,
 } from '@photo/editor';
-import type { Stroke, StrokeOnScreen } from '@photo/engine';
+import { type Stroke, type StrokeOnScreen, tiledStrokes } from '@photo/engine';
 
 import { say } from '../../../shared/lib/say';
 import { OUTSIDE } from '../../../shared/model/stage/aim-words';
@@ -145,7 +145,12 @@ function put(
   const assets = filesOfStroke(stroke);
   const made = byHand(photoId, () =>
     usePhotoStore.getState().edit(photoId, (now, others) => {
-      const edit = paintStroke(now, stroke, { name: 'Paint', others });
+      const { width, height } = layerFrame(now as Photo);
+      const [first = stroke, ...more] =
+        stroke.symmetry?.kind === 'tile'
+          ? tiledStrokes(stroke, width, height)
+          : [stroke];
+      const edit = paintStroke(now, first, { name: 'Paint', others, more });
       return edit && { ...edit, assets };
     }),
   );

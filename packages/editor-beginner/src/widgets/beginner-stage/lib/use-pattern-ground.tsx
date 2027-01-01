@@ -10,17 +10,17 @@ import {
   useStageView,
 } from '@photo/editor';
 import { previewScaleOf, type Rect } from '@photo/engine';
-import { useEffect, useRef, useState } from 'react';
 
+import { useSoonPicture } from '../../../shared/lib/use/use-soon-picture';
 import {
   laidAs,
   outlineBounds,
   patternBounds,
   useEditedPattern,
 } from '../../../shared/model/tools/pattern-edit';
-import { Drawn } from '../ui/ground';
+import { Drawn } from '../../../shared/ui/stage/drawn';
 
-type Repeated = { swatch: string; picture: ImageBitmap; bounds: Rect };
+type Repeated = { picture: ImageBitmap; bounds: Rect };
 
 /**
  * What the stage shows while a pattern is changed: it, repeated over all of
@@ -36,29 +36,13 @@ export function usePatternGround(photo: Photo): StageGround | null {
   const full = useStageView(
     (s) => (s.zooms[photoId] ?? 0) > previewScaleOf(source),
   );
-  const [drawn, setDrawn] = useState<Repeated | null>(null);
-  const work = useRef<{ busy: boolean; next: (() => Promise<void>) | null }>({
-    busy: false,
-    next: null,
-  });
-
-  /** What is asked for: a picture of anything else is dropped. */
-  const wanted = useRef<string | null>(null);
-  useEffect(() => {
-    wanted.current = swatch;
-    return () => {
-      wanted.current = null;
-    };
-  }, [swatch]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another state of the photo's layers is another picture
-  useEffect(() => {
-    if (!swatch) return;
-    const queue = work.current;
-    queue.next = async () => {
+  const drawn = useSoonPicture<Repeated>(
+    swatch,
+    [photoId, from, steps, groups, full],
+    async (wanted) => {
       const now = usePhotoStore.getState().photos[photoId];
-      let bounds = now ? await patternBounds(now, swatch) : null;
-      if (!bounds) return;
+      let bounds = now && swatch ? await patternBounds(now, swatch) : null;
+      if (!bounds || !swatch) return null;
       const picture = await pictureWithSoon(
         photoId,
         (at) => {
@@ -73,42 +57,14 @@ export function usePatternGround(photo: Photo): StageGround | null {
             })
           );
         },
-        () => wanted.current === swatch,
+        wanted,
         { keptOnly: true, full, apart: true },
       );
-      const at = bounds;
-      if (!picture) return;
-      setDrawn((before) => {
-        before?.picture.close();
-        return { swatch, picture, bounds: at };
-      });
-    };
-    const run = async () => {
-      if (queue.busy) return;
-      queue.busy = true;
-      try {
-        while (queue.next) {
-          const next = queue.next;
-          queue.next = null;
-          await next().catch((error: unknown) => console.warn(error));
-        }
-      } finally {
-        queue.busy = false;
-      }
-    };
-    void run();
-  }, [photoId, swatch, from, steps, groups, full]);
+      return picture && { picture, bounds };
+    },
+  );
 
-  // Done: nothing of it is kept.
-  useEffect(() => {
-    if (swatch) return;
-    setDrawn((before) => {
-      before?.picture.close();
-      return null;
-    });
-  }, [swatch]);
-
-  if (!swatch || drawn?.swatch !== swatch) return null;
+  if (!drawn) return null;
   const { bounds } = drawn;
   const size = layerFrame(photo);
   return {

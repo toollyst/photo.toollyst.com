@@ -813,6 +813,7 @@ export function ImageStage({
               <div
                 key="image"
                 data-image
+                data-seen-by
                 className={cn('contents', covered && 'invisible')}
               >
                 <StageLayer

@@ -12,7 +12,7 @@ import { sameData } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
 import { useMaskCover } from '../../../features/area-tools';
-import { Drawn } from '../ui/ground';
+import { Drawn } from '../../../shared/ui/stage/drawn';
 
 type Bare = NonNullable<ReturnType<typeof withoutMask>>;
 

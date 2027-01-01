@@ -54,7 +54,16 @@ export const strokesOn = (step: Step | null): readonly Stroke[] =>
 export function paintStroke(
   photo: PhotoDocument,
   stroke: Stroke,
-  { name, others }: { name: string; others: string[] },
+  {
+    name,
+    others,
+    more = [],
+  }: {
+    name: string;
+    others: string[];
+    /** Painted with it, after it: the rest of one that goes over an edge. */
+    more?: readonly Stroke[];
+  },
 ): Edit<string> | null {
   const step = paintedOn(photo);
   if (!step) {
@@ -62,7 +71,7 @@ export function paintStroke(
     const paint = {
       toolId: PAINT_TOOL,
       name,
-      values: { strokes: [stroke] },
+      values: { strokes: [stroke, ...more] },
     };
     const on = selectedThing(photo);
     if (!on || !isHeld(photo, on, 'clear')) {
@@ -96,7 +105,12 @@ export function paintStroke(
     photo,
     step.id,
     'layer.strokes',
-    [...strokesOn(step), clear ? { ...stroke, onPaint: true } : stroke],
+    [
+      ...strokesOn(step),
+      ...[stroke, ...more].map((each) =>
+        clear ? { ...each, onPaint: true } : each,
+      ),
+    ],
     { separate: true },
   );
   return edit && { ...edit, result: step.id };

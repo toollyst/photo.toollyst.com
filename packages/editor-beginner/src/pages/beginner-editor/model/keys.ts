@@ -15,6 +15,7 @@ import { MOTION_KEY, SPLIT_KEY } from '../../../features/motion';
 import { PRINT_KEY } from '../../../features/print-preview';
 import { RETOUCH_KEYS } from '../../../features/retouch-tools';
 import { SCREEN_KEYS } from '../../../features/screens';
+import { SEEN_KEYS } from '../../../features/seen-as';
 import { VIEW_KEYS } from '../../../features/view-zoom';
 import { NEXT_TOOL_KEY } from '../../../shared/lib/tool-order';
 import { COLUMN_KEY } from '../../../shared/model/column-key';
@@ -52,6 +53,7 @@ export const BEGINNER_KEYS: KeyGroup[] = [
       ...Object.values(COMPARE_KEYS),
       BESIDE_KEY,
       ...Object.values(SCREEN_KEYS),
+      ...Object.values(SEEN_KEYS),
       PRINT_KEY,
       MOTION_KEY,
       SPLIT_KEY,

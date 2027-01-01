@@ -7,6 +7,12 @@ export {
   setSampleSize,
 } from './canvas/color-samples';
 export {
+  removeView,
+  renameView,
+  saveView,
+  viewsOf,
+} from './canvas/saved-views';
+export {
   type AbrFile,
   type AbrLeft,
   type BrushGiven,
@@ -450,6 +456,7 @@ export type {
   PlacedGuide,
   PlacedSlant,
   SavedChannel,
+  SavedView,
   Selection,
   Slice,
   SliceScale,
@@ -1000,6 +1007,7 @@ export {
   setMockup,
   takeOffFace,
 } from './layers/mockup';
+export { onlyPicture } from './layers/only-picture';
 export { placePath } from './layers/place';
 export { replaceContents } from './layers/replace-contents';
 export { SAME_BY, type SameBy, sameAs } from './layers/same';
@@ -1033,6 +1041,7 @@ export {
   transformOf,
   transformOne,
 } from './layers/transform-each';
+export { toWholePixels } from './layers/whole-pixels';
 export {
   type CullReason,
   type CullRules,
@@ -2027,6 +2036,12 @@ export {
   putOnPath,
   releaseFromPath,
 } from './vector/objects-on-path';
+export {
+  type LayerLines,
+  type LoadedLines,
+  layerLines,
+  linesToLoad,
+} from './vector/outlines';
 export {
   type CleanUpParts,
   cleanUp,

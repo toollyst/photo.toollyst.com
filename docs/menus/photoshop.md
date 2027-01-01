@@ -179,7 +179,7 @@
 | --- | --- | --- |
 | All, Deselect, Reselect, Inverse | 있음 | ⌘A, ⌘D, ⇧⌘D, ⇧⌘I |
 | All Layers, Deselect Layers, Find Layers | 있음 | 레이어 목록의 여럿 고르기와 찾기 |
-| Isolate Layers | N-22 | 고른 것만 보며 고치기 |
+| Isolate Layers | 있음 | 고른 것만 보기(⌥I) |
 | Color Range, Focus Area, Subject, Sky | 있음 | 영역의 찾기 단추와 도구 |
 | Select and Mask | 있음 | 선택 다듬기 |
 | Modify › Border, Smooth, Expand, Contract, Feather | 있음 | 테두리와 다듬기 |
@@ -218,13 +218,13 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Proof Setup, Proof Colors, Gamut Warning | 있음 | 인쇄 미리보기(⇧Y) |
-| Proof Setup › Color Blindness | N-22 | |
+| Proof Setup › Color Blindness | 있음 | 적색맹, 녹색맹, 청색맹으로 보기 |
 | Pixel Aspect Ratio | 뺌 | 네모가 아닌 픽셀은 옛 방송 규격 |
 | 32-bit Preview Options | E-09 | |
 | Zoom In, Out, Fit, 100%, 200% | 있음 | ⌘+, ⌘-, ⌘0, ⌘1 |
-| Print Size, Actual Size | N-22 | |
+| Print Size, Actual Size | 있음 | 인쇄 크기로 보기(화면을 카드로 한 번 맞춤), 100% |
 | Flip Horizontal(보기) | 있음 | 화면 뒤집어 보기 |
-| Pattern Preview | N-22 | 이어 붙인 모습으로 보며 그리기 |
+| Pattern Preview | 있음 | 이어 붙인 모습으로 보기: 붓이 가장자리를 넘으면 반대편에 이어짐 |
 | Quick Compare | 있음 | 전후 비교(Y, `\`) |
 | Screen Mode | 있음 | 사진만 화면 가득(⇧⌘↵) |
 | Extras, Show › 열여섯 가지 | 있음 | 안내선, 격자, 분할, 경계의 보기 |

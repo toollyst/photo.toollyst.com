@@ -319,6 +319,21 @@ export type DocumentLayout = {
   blends?: LiveBlend[];
   /** Illustrator's Objects on Path: things kept spread along a path. */
   onPath?: ObjectsOnPath[];
+  /** Views kept by name (Illustrator's New View), to look at the same part again. */
+  views?: SavedView[];
+};
+
+/** How the canvas is looked at: what is in the middle, in its pixels, how close, and turned or mirrored. */
+export type SavedView = {
+  id: string;
+  name: string;
+  /** The screen's pixels for one of the canvas's. */
+  zoom: number;
+  x: number;
+  y: number;
+  /** Clockwise, in degrees. */
+  turn?: number;
+  flipped?: true;
 };
 
 /** Places pinned in the canvas's pixels, and how large a square of them each color is the mean of. */

@@ -44,12 +44,22 @@ import {
   SpotsOver,
   useSpotsShown,
 } from '../../../features/retouch-tools';
+import {
+  EyesFilter,
+  InsideCover,
+  PageMarks,
+  PhotoOver,
+  TiledRound,
+  useEyesClass,
+  useSeenGround,
+} from '../../../features/seen-as';
 import { TextRoomOver } from '../../../features/text-layout';
 import { typeInSelected } from '../../../features/text-tool';
 import { selectPhoto } from '../../../shared/lib/photo-layers';
 import { useComparing } from '../../../shared/model/stage/compare';
 import { lookAt } from '../../../shared/model/stage/looking';
 import { usePrint } from '../../../shared/model/stage/print';
+import { useSeenAs, useSeenWay } from '../../../shared/model/stage/seen-as';
 import { useShownEdge } from '../../../shared/model/stage/shown-edge';
 import {
   useEditedPattern,
@@ -142,13 +152,17 @@ export function BeginnerStage({
     preview: selecting || compared,
     picks: !Tool || !dragging,
   });
-  // While a pattern is changed, nothing but what is in it is there.
-  const edit = pattern
+  const way = useSeenWay(photo);
+  /** While a pattern is changed, or only some layers are seen, nothing but those is there. */
+  const there = pattern ? [pattern] : way?.of === 'only' ? way.ids : null;
+  const edit = there
     ? {
         ...all,
         pickable: all.pickable.filter(({ stepId }) =>
           photo.steps.some(
-            (step) => step.id === stepId && inGroup(photo, step, pattern),
+            (step) =>
+              step.id === stepId &&
+              there.some((id) => id === stepId || inGroup(photo, step, id)),
           ),
         ),
       }
@@ -167,7 +181,11 @@ export function BeginnerStage({
   );
   const bare = useMaskGround(photo);
   const repeated = usePatternGround(photo);
-  const ground = framed ?? (still ? null : (bare ?? repeated));
+  const seen = useSeenGround(photo);
+  const inside = useSeenAs((s) => s.inside);
+  const tiled = useSeenAs((s) => s.tiled);
+  const eyes = useEyesClass();
+  const ground = framed ?? (still ? null : (bare ?? repeated ?? seen));
   const frame = edit.shownFrame;
   const look = useStageLook(photo, frame);
   const compare = useStageCompare(photo, frame);
@@ -207,7 +225,12 @@ export function BeginnerStage({
       hand={HANDS[lent ?? held] ?? null}
       // Its own layer: what floats over it (the dock) stays over the hand.
       // On a phone the photo stands clear of the ruler beside it.
-      className={cn('isolate bg-dots', className, rulers && 'max-sm:pl-7')}
+      className={cn(
+        'isolate bg-dots',
+        className,
+        rulers && 'max-sm:pl-7',
+        eyes,
+      )}
       style={style}
       overlay={
         // Where things dragged from the Add sheet land.
@@ -244,7 +267,7 @@ export function BeginnerStage({
            * with a thin scrollbar that says there is more.
            */}
           <p
-            data-under-bar={printing || undefined}
+            data-under-bar={printing || tiled || undefined}
             className="data-under-bar:invisible absolute right-0 bottom-full left-0 m-0 mb-2.5 flex max-h-[3lh] flex-wrap pr-(--name-end,0px) items-baseline gap-x-2.5 overflow-y-auto text-xs leading-tight text-muted-foreground scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent transition-opacity duration-100 in-data-comparing:invisible in-data-full:hidden in-data-turned:hidden in-data-gliding:opacity-0 max-sm:max-h-[2lh] motion-reduce:transition-none"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -263,6 +286,14 @@ export function BeginnerStage({
           {/* Not over another picture that is looked at in its place. */}
           <div className="contents in-data-comparing:invisible in-data-looking:invisible">
             <ClippingMarks photo={photo} away={away} />
+            {still || gone ? null : (
+              <>
+                <TiledRound photo={photo} />
+                <PhotoOver photoId={photo.id} />
+                <InsideCover photo={photo} />
+                <PageMarks photo={photo} />
+              </>
+            )}
             {still ? null : <DepthOver photo={photo} />}
             {/* On the photo without the mask, too. */}
             <MaskOver photo={photo} away={gone} />
@@ -303,7 +334,7 @@ export function BeginnerStage({
                 <FocusOver photo={photo} />
                 <CountMarks photo={photo} frame={frame} />
                 <SampleMarks photo={photo} frame={frame} />
-                <Guides photo={photo} frame={frame} />
+                {inside ? null : <Guides photo={photo} frame={frame} />}
               </>
             )}
             {still || coming || moment ? null : Tool ? (
@@ -384,6 +415,7 @@ export function BeginnerStage({
         </section>
       }
     >
+      <EyesFilter />
       {/* Off the photo: nothing selected. */}
       <div
         aria-hidden="true"

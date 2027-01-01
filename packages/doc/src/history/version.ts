@@ -34,6 +34,7 @@ import type {
   PlacedGuide,
   PlacedSlant,
   SavedChannel,
+  SavedView,
   Selection,
   Slice,
   SliceScale,
@@ -253,6 +254,7 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
     ...samplesKept(kept.samples),
+    ...viewsKept(kept.views),
     ...slicesOf(kept.slices, kept.sliceScales),
     ...lightOf(kept.light),
     ...liveBlendsOf(kept.blends),
@@ -496,6 +498,26 @@ function samplesKept(kept: unknown): Pick<DocumentLayout, 'samples'> {
   );
   const size = finite(kept.size) ? sampleSizeOf(kept.size) : 1;
   return points.length || size !== 1 ? { samples: { points, size } } : {};
+}
+
+/** Views as kept: those that say where they look and how close. */
+function viewsKept(kept: unknown): Pick<DocumentLayout, 'views'> {
+  const views = namedOf<SavedView>(
+    kept,
+    ({ id, name, zoom, x, y, turn, flipped }) =>
+      finite(zoom) && zoom > 0 && finite(x) && finite(y)
+        ? {
+            id: id as string,
+            name: typeof name === 'string' && name ? name : 'View',
+            zoom,
+            x,
+            y,
+            ...(finite(turn) && turn ? { turn } : {}),
+            ...(flipped === true ? { flipped } : {}),
+          }
+        : null,
+  );
+  return views.length ? { views } : {};
 }
 
 /** Color settings as kept, when any read. */

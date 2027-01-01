@@ -356,6 +356,7 @@ export {
   useDocumentShown,
   useShownPixels,
   useStageView,
+  viewOf,
   ZOOM_LEVELS,
   type ZoomTo,
   zoomStage,

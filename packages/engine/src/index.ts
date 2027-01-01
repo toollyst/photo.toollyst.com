@@ -526,6 +526,7 @@ export {
   type Symmetry,
   type SymmetryKind,
   symmetryLines,
+  tiledStrokes,
 } from './core/path/symmetry';
 export {
   isVariableWidth,
@@ -1375,7 +1376,7 @@ export type {
   LineSet,
   TypeRequest,
 } from './type-worker/protocol';
-export { vectorArt } from './vector/drawing';
+export { markPath, placedPath, vectorArt } from './vector/drawing';
 export {
   type BrushPiece,
   layerBrushPieces,

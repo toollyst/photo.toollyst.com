@@ -22,6 +22,7 @@ import {
   showLayers,
   tiedWith,
   tieLayers,
+  toWholePixels,
   untieLayers,
 } from '@photo/doc';
 import {
@@ -34,6 +35,7 @@ import {
   msg,
   type Photo,
   pickSame,
+  pictureAspect,
   runLayerAction,
   translate,
   usePhotoStore,
@@ -48,6 +50,7 @@ import {
   EyeOffIcon,
   FlipHorizontal2Icon,
   FlipVertical2Icon,
+  Grid2x2CheckIcon,
   GroupIcon,
   ImageDownIcon,
   LibraryBigIcon,
@@ -370,6 +373,26 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
                         .getState()
                         .edit(photo.id, (now) =>
                           resetTransform(now, ids, layerFrame(now)),
+                        ),
+                  },
+                ]
+              : []),
+            ...(toWholePixels(photo, ids, layerFrame(photo), pictureAspect)
+              ? [
+                  {
+                    id: 'whole-pixels',
+                    label: msg('Fit to pixels'),
+                    icon: Grid2x2CheckIcon,
+                    run: () =>
+                      usePhotoStore
+                        .getState()
+                        .edit(photo.id, (now) =>
+                          toWholePixels(
+                            now,
+                            ids,
+                            layerFrame(now),
+                            pictureAspect,
+                          ),
                         ),
                   },
                 ]

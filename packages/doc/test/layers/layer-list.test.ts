@@ -13,6 +13,7 @@ import {
   mixLayers,
   mixOfLayer,
   nameLayer,
+  onlyPicture,
   type PhotoDocument,
   removeLayers,
   showLayers,
@@ -97,6 +98,26 @@ describe('several layers at once, as one edit', () => {
     const grouped = after(photo, groupIntoBoard(photo, ids.slice(0, 2), 'G'));
     const only = after(grouped, showOnly(grouped, [ids[0]]));
     expect(shown(only, ids)).toEqual([true, false, false]);
+  });
+});
+
+describe('only some layers, to look at', () => {
+  it('over the photo with its own settings, or by themselves', () => {
+    const own = layered(EMPTY, 'layer:adjust', { values: { exposure: 1 } });
+    const a = thing(own.photo, 'A');
+    const b = thing(a.photo, 'B');
+    const { document, alone } = onlyPicture(b.photo, [a.id]);
+    const on = (id: string) =>
+      isStepOn(document, stepOf({ ...b.photo, ...document }, id));
+    expect([own.id, a.id, b.id].map(on)).toEqual([true, true, false]);
+    const drawn = alone?.filter(({ enabled }) => enabled) ?? [];
+    expect(drawn.map(({ id }) => id)).toContain(a.id);
+    expect(drawn.map(({ id }) => id)).not.toContain(b.id);
+    expect(alone?.some(({ id }) => id === own.id)).toBe(false);
+    // The photo is as it was.
+    expect(shown(b.photo, [a.id, b.id])).toEqual([true, true]);
+    // A correction by itself draws nothing.
+    expect(onlyPicture(b.photo, [own.id]).alone).toBeNull();
   });
 });
 

@@ -128,6 +128,18 @@ function shownMaps(
   });
 }
 
+/** Where a point a step draws at (pixels of the frame) shows, on layers that move what is on them; null on none. */
+export function shownPoint(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  step: Step,
+  frame: Size,
+): ((point: Point) => Point) | null {
+  const maps = shownMaps(photo, step, frame);
+  return maps.length
+    ? (point) => maps.reduce((at, map) => map(at), point)
+    : null;
+}
+
 /**
  * A box on layers that move what is on them (smart objects), where it
  * shows: its corners through each one's transform, the innermost first,

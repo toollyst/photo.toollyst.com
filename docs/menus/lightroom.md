@@ -111,7 +111,7 @@
 | Show Clipping, Vectorscope, Histogram | 있음 | J, 히스토그램 |
 | HDR Edit, HDR Output | E-09 | |
 | Process Version | 있음 | 작업이 셈의 판을 지님(RAW 현상) |
-| Loupe Overlay › Grid, Guides, Layout Image | N-22 | 격자와 안내선은 있음. 표지 위에 얹어 보기 |
+| Loupe Overlay › Grid, Guides, Layout Image | 있음 | 격자, 안내선, 다른 사진을 얹어 보기 |
 | Focus Points | 있음 | 초점 위치 보기(⌥F) |
 | Targeted Adjustment | 있음 | 사진에서 끌기 |
 | Edit in Firefly | G-08 | |

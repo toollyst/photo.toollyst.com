@@ -77,6 +77,17 @@ it('all a layout has is read back as it was kept', () => {
         frame,
       },
     ],
+    views: [
+      {
+        id: 'view',
+        name: 'Eye',
+        zoom: 2,
+        x: 40,
+        y: 50,
+        turn: 30,
+        flipped: true,
+      },
+    ],
     onPath: [
       {
         id: 'o',

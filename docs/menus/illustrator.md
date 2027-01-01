@@ -58,7 +58,7 @@
 | Create Gradient Mesh, Create Object Mosaic | 있음 | 메시. 모자이크는 효과 |
 | Create Trim Marks | 있음 | 재단 표시 |
 | Flatten Transparency | 뺌 | 내보낼 때만 필요하고 저절로 함 |
-| Make Pixel Perfect | N-22 | 픽셀 미리보기와 함께 |
+| Make Pixel Perfect | 있음 | 픽셀에 맞추기(⋯ 메뉴) |
 | Slice | 있음 | 분할 도구 |
 | Path › Join, Average, Outline Stroke, Offset, Reverse, Simplify, Smooth, Add Anchor Points | 있음 | 경로 명령. 점의 평균은 점 정렬로 |
 | Path › Divide Objects Below, Split Into Grid, Clean Up | 있음 | 경로 명령 |
@@ -75,7 +75,7 @@
 | Text Wrap | 있음 | 둘러 흐르기 |
 | Clipping Mask, Compound Path, Compound Shape | 있음 | 클리핑, 겹친 경로 |
 | Artboards › Convert, Fit, Rearrange, Duplicate, Lock | 있음 | 아트보드 도구 |
-| Artboard Options › Center Mark, Cross Hairs, Video Safe Areas | N-22 | |
+| Artboard Options › Center Mark, Cross Hairs, Video Safe Areas | 있음 | 가운데와 안전 영역(SMPTE ST 2046-1: 93%, 90%) |
 | Graph › Type, Data, Design, Marker | 있음 | 그래프. 그림으로 막대를 채우는 Design은 N-28 |
 | Collect for Export | 있음 | 에셋에 더하기 |
 | Release to Layers | N-23 | |
@@ -130,11 +130,11 @@
 
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
-| Outline | N-22 | |
+| Outline | 있음 | 윤곽만 보기(⌥O) |
 | Overprint Preview, Separations Preview | N-21 | |
-| Pixel Preview | N-22 | |
+| Pixel Preview | 있음 | 파일의 픽셀로 보기(⌥P). 크기는 막대에 침 |
 | Presentation Mode, Screen Mode | 있음 | 사진만 화면 가득(⇧⌘↵) |
-| Trim View | N-22 | |
+| Trim View | 있음 | 재단선 안만 보기 |
 | Proof Setup, Proof Colors | 있음 | 인쇄 미리보기 |
 | Zoom, Fit Artboard, Fit All, Actual Size | 있음 | 확대와 맞춤 |
 | Rotate View | 있음 | 화면 돌려 보기(⇧H), 두 손가락 |
@@ -143,7 +143,7 @@
 | Smart Guides, Perspective Grid, Rulers, Grid, Guides | 있음 | 자, 격자, 안내선 |
 | Snap to Grid, Pixel, Point, Glyph | 있음 | 붙기. 글자에 붙기는 Type의 줄 |
 | Snap Perpendicular, Tangent | N-28 | |
-| New View, Edit Views | N-22 | |
+| New View, Edit Views | 있음 | 이 보기 저장, 이름 바꾸기와 지우기(눈 단추) |
 
 ## Window
 

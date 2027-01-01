@@ -55,6 +55,7 @@ export const editorFinder: Messages = {
   'Unlock the clear parts': '빈 곳 잠금 풀기',
   'Link layers': '서로 잇기',
   Unlink: '잇기 풀기',
+  'Fit to pixels': '픽셀에 맞추기',
   'Reset transform': '변형 되돌리기',
   'Locked: {parts}': '잠김: {parts}',
   'its place': '자리',
@@ -222,6 +223,22 @@ export const editorFinder: Messages = {
   'screen mode, full screen, presentation mode':
     '화면 모드, 전체 화면, 프레젠테이션 모드',
   'lights out, lights dim': '조명 끄기, 조명 어둡게',
+  'isolation mode, isolate layers, solo':
+    '격리 모드, 레이어 격리, 솔로, 하나만',
+  'outline, wireframe, GPU preview': '윤곽선 보기, 와이어프레임, GPU 미리보기',
+  'color blindness, protanopia, proof setup': '색맹, 적색맹, 교정쇄 설정',
+  'color blindness, deuteranopia, proof setup': '색맹, 녹색맹, 교정쇄 설정',
+  'color blindness, tritanopia': '색맹, 청색맹',
+  'pattern preview, seamless, tile': '패턴 미리보기, 이음매 없이, 타일',
+  'center mark, cross hairs, video safe areas':
+    '중심 표시, 십자선, 비디오 안전 영역',
+  'layout image, loupe overlay, onion skin':
+    '레이아웃 이미지, 확대경 오버레이, 겹쳐 보기',
+  'pixel preview': '픽셀 미리보기',
+  'trim view': '트림 보기, 재단 보기',
+  'print size, actual size': '인쇄 크기, 실제 크기',
+  'new view, save view': '새 보기, 보기 저장',
+  'make pixel perfect, snap to pixel': '픽셀에 맞게 만들기, 픽셀에 물리기',
   'secondary display': '보조 디스플레이',
   'reference view, new window, arrange documents, tile':
     '참조 보기, 새 창, 문서 정돈, 바둑판식 배열',

@@ -11,6 +11,7 @@ import {
   ownStep,
   selectedThing,
   stepOf,
+  viewsOf,
 } from '@photo/doc';
 import {
   AREA_KEYS,
@@ -84,6 +85,12 @@ import { photoValues } from '../../../features/develop';
 import { LOOK_KEYS } from '../../../features/look-part';
 import { lineUp, PLACE_KEY, SIDES, SPACES } from '../../../features/place-part';
 import { SCREEN_KEYS } from '../../../features/screens';
+import {
+  insideOf,
+  NOT_CUT,
+  SEEN_KEYS,
+  seeView,
+} from '../../../features/seen-as';
 import { CASES } from '../../../features/text-part';
 import { featureFormOf } from '../../../shared/lib/feature-forms';
 import { pressFeatureNamed } from '../../../shared/lib/feature-press';
@@ -637,12 +644,33 @@ const STEPS: Readonly<
 /** What shows a second picture: a phone has no room for it. */
 const NEEDS_ROOM = new Set<string>([BESIDE_KEY.id, SCREEN_KEYS.second.id]);
 
+/** Why what a key does can't be done now. */
+function whyKey(
+  id: string,
+  layered: boolean,
+  photos: number,
+  photo: Photo,
+): string | undefined {
+  const layers =
+    (id.startsWith('layer.') && id !== 'layer.find') ||
+    id === SEEN_KEYS.only.id;
+  if (layers && !layered) return FIRST.layer;
+  if (id === 'edits.merge' && photos < 2) return FIRST.photos;
+  const step = STEPS[id];
+  if (step && !canStep(photo.id, step.way)) return step.why;
+  if (id === SEEN_KEYS.inside.id && !insideOf(photo)) return NOT_CUT;
+  if (id === SEEN_KEYS.over.id && photos < 2) return FIRST.photos;
+  return NEEDS_ROOM.has(id) && isPhone()
+    ? msg('There is room for it in a wider window.')
+    : undefined;
+}
+
 /** What a key does that nothing above does. */
 function keyCommands(
   has: ReadonlySet<string>,
   layered: boolean,
   photos: number,
-  photoId: string,
+  photo: Photo,
 ): Command[] {
   const own = (row: KeyRow): row is KeyRow & { id: string } =>
     !!row.id &&
@@ -654,7 +682,6 @@ function keyCommands(
   return keyRows()
     .filter(own)
     .map(({ id, what }) => {
-      const layers = id.startsWith('layer.') && id !== 'layer.find';
       const features = keyFeatures(id);
       return {
         id: `key:${id}`,
@@ -668,20 +695,22 @@ function keyCommands(
         icon: id.startsWith('view.') ? EyeIcon : WandSparklesIcon,
         key: id,
         features: features.map((feature) => feature.id),
-        why:
-          layers && !layered
-            ? FIRST.layer
-            : id === 'edits.merge' && photos < 2
-              ? FIRST.photos
-              : STEPS[id] && !canStep(photoId, STEPS[id].way)
-                ? STEPS[id].why
-                : NEEDS_ROOM.has(id) && isPhone()
-                  ? msg('There is room for it in a wider window.')
-                  : undefined,
+        why: whyKey(id, layered, photos, photo),
         run: () => pressCommand(id),
       };
     });
 }
+
+/** The views kept of a photo, each by its name. */
+const viewCommands = (photo: Photo): Command[] =>
+  viewsOf(photo).map((view) => ({
+    id: `saved-view:${view.id}`,
+    kind: 'view',
+    name: view.name,
+    words: [],
+    icon: EyeIcon,
+    run: () => seeView(photo, view),
+  }));
 
 /** Why an item of the Add sheet can't be added here. */
 const addWhy = (item: AddItem, photo: Photo, photos: number) =>
@@ -769,7 +798,8 @@ export function commandsFor(photo: Photo, context: Context = {}): Command[] {
     ...tools,
     ...values,
     ...features.filter(({ id }) => !isLayer(id)),
-    ...keyCommands(keyed, ids.length > 0, photos, photo.id),
+    ...keyCommands(keyed, ids.length > 0, photos, photo),
+    ...viewCommands(photo),
     // What another screen lays, after what is done.
     ...features.filter(({ id }) => isLayer(id)),
     ...appCommands(photo.id),

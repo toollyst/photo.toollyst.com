@@ -11,6 +11,7 @@ import {
   placedBounds,
   putOnPath,
   releaseFromPath,
+  toWholePixels,
   transformEach,
   transformSteps,
 } from '@photo/doc';
@@ -202,11 +203,30 @@ export function placeTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'Transform Each instead: every item about its own point (to, by, scale, rotate unused).',
             ),
+          pixels: z
+            .boolean()
+            .optional()
+            .describe(
+              'true: only puts their edges on whole pixels, sharp in a small file (the rest unused).',
+            ),
         })
         .describe('The items, and where they go.'),
-      run: async ({ photoId, ids, to, by, scale, rotate, each }, context) => {
+      run: async (
+        { photoId, ids, to, by, scale, rotate, each, pixels },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const size = { width: photo.width, height: photo.height };
+        if (pixels) {
+          return edit(context, photoId, (document) =>
+            toWholePixels(
+              document,
+              ids,
+              size,
+              pictureAspectIn(deps.photos(context).photos),
+            ),
+          );
+        }
         if (each) {
           return edit(context, photoId, (document) =>
             transformEach(

@@ -13,6 +13,7 @@ export {
   turnStageBy,
   uprightStage,
   useStageView,
+  viewOf,
   type ZoomTo,
   zoomStage,
 } from './model/view';

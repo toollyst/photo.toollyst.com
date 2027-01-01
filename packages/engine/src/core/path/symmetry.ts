@@ -42,7 +42,8 @@ export const SYMMETRY_KINDS: readonly SymmetryKind[] = [
  * lines.
  */
 export type Symmetry = {
-  kind: SymmetryKind;
+  /** `tile`: on every picture round this one, as if it repeats; only while a stroke is painted (`tiledStrokes`). */
+  kind: SymmetryKind | 'tile';
   x: number;
   y: number;
   angle: number;
@@ -79,7 +80,19 @@ export function normalizeSymmetry(value: unknown): Symmetry | null {
  * degrees (clockwise from across), or across the symmetry's curve (which
  * of them: parallel lines are two).
  */
-type Copy = { turn: number } | { mirror: number } | { curve: number };
+type Copy =
+  | { turn: number }
+  | { mirror: number }
+  | { curve: number }
+  | { across: number; down: number };
+
+/** The pictures round one that repeats, itself first. */
+const TILES: Copy[] = [
+  [0, 0],
+  ...[-1, 0, 1].flatMap((down) =>
+    [-1, 0, 1].flatMap((across) => (down || across ? [[across, down]] : [])),
+  ),
+].map(([across, down]) => ({ across, down }));
 
 export const MIN_SEGMENTS = 2;
 export const MAX_SEGMENTS = 12;
@@ -117,6 +130,8 @@ function copiesOf({ kind, angle, segments }: Symmetry): Copy[] {
         { turn: (k * 360) / n },
         { mirror: 90 + angle + (k * 180) / n },
       ]).flat();
+    case 'tile':
+      return TILES;
     default:
       return [{ turn: 0 }];
   }
@@ -275,6 +290,40 @@ export function symmetricStrokes(
   });
 }
 
+/** How far what a brush paints may stray from its line, in its sizes: scattered, grown. */
+const STRAYS = 3;
+
+/**
+ * A stroke on a picture that repeats: itself, and what of it goes over an
+ * edge once more from the other side, each a stroke of its own. Strokes
+ * that show nowhere on the picture aren't there.
+ */
+export function tiledStrokes(
+  { symmetry: _tile, ...stroke }: Stroke,
+  width: number,
+  height: number,
+): Stroke[] {
+  const reach = ((STRAYS * stroke.size) / 100) * Math.min(width, height);
+  const [rx, ry] = [reach / width, reach / height];
+  const shows = ({ points }: Stroke) => {
+    const along = (from: 0 | 1) => points.filter((_, i) => i % 2 === from);
+    const [xs, ys] = [along(0), along(1)];
+    const over = (values: number[], r: number) => {
+      const [least, most] = values.reduce(
+        ([a, b], value) => [Math.min(a, value), Math.max(b, value)],
+        [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY],
+      );
+      return most + r > 0 && least - r < 1;
+    };
+    return over(xs, rx) && over(ys, ry);
+  };
+  return copier(
+    { kind: 'tile', x: 0, y: 0, angle: 0, segments: 2, size: 1 },
+    width,
+    height,
+  )(stroke).filter(shows);
+}
+
 /** What copies a stroke across a symmetry on a picture. */
 function copier(
   symmetry: Symmetry,
@@ -286,7 +335,7 @@ function copier(
   const cy = symmetry.y * height;
   const curves = curveMirrors(symmetry, cx, cy, Math.min(width, height));
   const maps = copies.map((copy) => {
-    if ('curve' in copy) return [1, 0, 0, 1];
+    if ('curve' in copy || 'across' in copy) return [1, 0, 0, 1];
     if ('turn' in copy) {
       const t = (copy.turn * Math.PI) / 180;
       return [Math.cos(t), -Math.sin(t), Math.sin(t), Math.cos(t)];
@@ -297,6 +346,17 @@ function copier(
   return (stroke) =>
     copies.map((copy, index) => {
       if (index === 0 && 'turn' in copy && copy.turn === 0) return stroke;
+      if ('across' in copy) {
+        const { across, down } = copy;
+        return across || down
+          ? {
+              ...stroke,
+              points: stroke.points.map(
+                (at, i) => at + (i % 2 ? down : across),
+              ),
+            }
+          : stroke;
+      }
       if ('curve' in copy) {
         const points = stroke.points.slice();
         let way = 0;
