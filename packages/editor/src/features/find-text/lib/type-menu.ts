@@ -1,5 +1,7 @@
 import {
   changeCase,
+  changeDigits,
+  type Digits,
   fontsInText,
   replaceFont,
   type SmartPunctuation,
@@ -32,6 +34,21 @@ export const changeTextCase = (
       .getState()
       .edit(photoId, (photo) =>
         changeCase(photo, to, stepIds, { range, frame: layerFrame(photo) }),
+      ),
+  );
+
+/** Digits of a photo's text (or only `stepIds`, or `range` of their letters) in another writing's: how many layers changed. */
+export const changeTextDigits = (
+  photoId: string,
+  to: Digits,
+  stepIds?: string[],
+  range?: SomeLetters['range'],
+): number =>
+  counted(
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) =>
+        changeDigits(photo, to, stepIds, { range, frame: layerFrame(photo) }),
       ),
   );
 

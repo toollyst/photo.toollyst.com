@@ -111,4 +111,32 @@ describe('find_text', () => {
     });
     expect(swapped.data.layers).toBe(1);
   });
+
+  test('writes digits as another writing does, fills a text, and says which font isn’t here', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const { stepId } = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:text',
+        values: { text: 'عام 2024', font: 'l:Gone-Bold' },
+        layerId: null,
+      })
+    ).data;
+    await call('find_text', { ...ASK, action: 'digits', to: 'arabic' });
+    expect(textOf(window, stepId)).toBe('عام ٢٠٢٤');
+    const fonts = await call('find_text', { ...ASK, action: 'fonts' });
+    expect(fonts.data.fonts).toEqual([
+      { font: 'l:Gone-Bold', stepIds: [stepId], missing: true },
+    ]);
+    await call('find_text', {
+      ...ASK,
+      action: 'fill',
+      to: 'korean',
+      stepIds: [stepId],
+    });
+    expect(textOf(window, stepId)).toMatch(/^이 자리에/);
+    const lacks = await call('font_axes', { font: 'g:Inter', letters: 'AB한' });
+    expect(lacks.data).toMatchObject({ letters: 26, lacks: '한' });
+  });
 });

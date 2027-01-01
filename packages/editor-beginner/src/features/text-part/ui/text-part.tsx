@@ -40,6 +40,8 @@ import {
   ItalicIcon,
   LetterTextIcon,
   type LucideIcon,
+  OmegaIcon,
+  PilcrowIcon,
   StrikethroughIcon,
   SubscriptIcon,
   SuperscriptIcon,
@@ -49,6 +51,11 @@ import {
 import type { OwnPart } from '../../../shared/lib/own-parts';
 import { usePhotoPalette } from '../../../shared/lib/use/use-photo-palette';
 import { windowLayout } from '../../../shared/model/column';
+import {
+  openLetters,
+  showHidden,
+  useLettersKept,
+} from '../../../shared/model/letters-kept';
 import { useTabs } from '../../../shared/model/tabs';
 import {
   isBold,
@@ -78,7 +85,9 @@ import { putMix } from '../model/mix';
 import { Axes } from './axes';
 import { EastAsian } from './east-asian';
 import { Layout } from './layout';
+import { LetterPicker } from './letter-picker';
 import { LikeFonts } from './like-fonts';
+import { Lists, saysWay } from './lists';
 import { MixedFonts } from './mixed-fonts';
 import { Styles } from './styles';
 import { Tabs } from './tabs';
@@ -150,6 +159,7 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
   const vertical = step.values.orientation === 'vertical';
   const align = shownParagraph(step, here, 'align');
   const tabs = useTabs((s) => s.on);
+  const { open: glyphs, hidden } = useLettersKept();
   const ruler = tabs || wordsOf(step).includes('\t');
   const frame = layerFrame(photo);
   const short = Math.min(frame.width, frame.height);
@@ -414,6 +424,20 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
           ))}
         </div>
         <WordsMenu photo={photo} step={step} typing={here} />
+        <Tile
+          label={t('Letters of the font')}
+          pressed={glyphs}
+          icon={<OmegaIcon />}
+          onClick={() => openLetters(!glyphs)}
+        />
+        {here ? (
+          <Tile
+            label={t('Show spaces and breaks')}
+            pressed={hidden}
+            icon={<PilcrowIcon />}
+            onClick={() => showHidden(!hidden)}
+          />
+        ) : null}
         {here ? (
           <Tile
             data-text-tabs
@@ -444,6 +468,8 @@ function TextPart({ photo, step }: { photo: Photo; step: Step }) {
           }
         />
       </div>
+      {glyphs ? <LetterPicker photo={photo} step={step} typing={here} /> : null}
+      <Lists photo={photo} step={step} typing={here} />
       {here && ruler ? <Tabs photo={photo} step={step} typing={here} /> : null}
       <Layout photo={photo} step={step} />
       <EastAsian photo={photo} step={step} typing={here} />
@@ -496,13 +522,18 @@ const SHOWN = [
   'areaColumns',
   'areaAlign',
   'areaGutter',
+  'kashida',
 ];
 
 export const textPart: OwnPart = {
   id: 'text',
   when: (step) => step.toolId === 'layer:text',
   Part: TextPart,
-  omit: (step) => [...SHOWN, ...eastAsianIn(step)],
+  omit: (step) => [
+    ...SHOWN,
+    ...eastAsianIn(step),
+    ...(saysWay(step) ? ['direction'] : []),
+  ],
   controls: {
     size: 'letters-size',
     letterSpacing: 'letters-spacing',

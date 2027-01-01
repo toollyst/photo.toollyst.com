@@ -17,6 +17,8 @@ import {
   BRUSH_TEXTURES,
   CANVAS_BLEND_MODES,
   CURVE_CHANNELS,
+  DEEPEST_LIST,
+  DIRECTIONS,
   DUAL_BLENDS,
   type DualBlend,
   EFFECT_FIELDS,
@@ -28,6 +30,7 @@ import {
   LINE_CAPS,
   LINE_JOINS,
   LIQUIFY_MODES,
+  LISTS,
   lutAsset,
   MAX_ALTERNATE,
   MAX_APPEARANCE_DASHES,
@@ -510,6 +513,32 @@ export const ParagraphStyleInput = {
     .max(LATIN_GAP[1])
     .optional()
     .describe('Room between Korean and Latin, % of size.'),
+  direction: z
+    .enum(DIRECTIONS)
+    .optional()
+    .describe('rtl runs from the right; auto goes by its first letter.'),
+  kashida: z
+    .boolean()
+    .optional()
+    .describe('Justified Arabic drawn longer at its joins (on).'),
+  list: z
+    .enum(LISTS)
+    .optional()
+    .describe('A list’s item; its number is counted, never in the text.'),
+  listMark: z
+    .string()
+    .optional()
+    .describe(
+      'A bullet, or how the first number is written: 1. (1) 01 a. A. i. I. 가. ①',
+    ),
+  listLevel: z
+    .number()
+    .int()
+    .min(0)
+    .max(DEEPEST_LIST)
+    .optional()
+    .describe('How deep, from 0.'),
+  listFrom: z.number().int().min(0).optional().describe('Number it starts at.'),
   hyphenCapitalized: z
     .boolean()
     .optional()

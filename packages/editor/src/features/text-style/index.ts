@@ -1,4 +1,5 @@
 export { installedFonts, variableFontAxes } from './lib/installed-fonts';
+export { missingFonts } from './lib/missing-fonts';
 export {
   deleteTextStyle,
   putTextStyle,

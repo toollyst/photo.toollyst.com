@@ -11,6 +11,7 @@ export {
 } from './lib/find-text';
 export {
   changeTextCase,
+  changeTextDigits,
   fontsInPhoto,
   punctuateText,
   replaceFontIn,

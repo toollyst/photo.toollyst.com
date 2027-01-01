@@ -1,6 +1,9 @@
 import {
   atItsSize,
   editStepProps,
+  indentItem,
+  listItemAt,
+  makeList,
   type Step,
   type StyleChange,
   setLetterSize,
@@ -13,6 +16,8 @@ import {
   type CharacterStyle,
   ensureFont,
   type FormValues,
+  type ListKind,
+  type ListStyle,
   type ParagraphStyle,
   parseFontMix,
   styleAt,
@@ -25,6 +30,7 @@ import { lettersAt, typedOver } from '../../lib/typed-units';
 import {
   lettersHere,
   likeNext,
+  pauseTyping,
   styledPicked,
   styleNext,
   type Typing,
@@ -320,7 +326,14 @@ function paragraphsOf(step: Step, typing: Typing | null): number[] | null {
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
-type ParagraphKey = 'align' | 'breaks' | 'wideMarks' | 'latinGap';
+type ParagraphKey =
+  | 'align'
+  | 'breaks'
+  | 'wideMarks'
+  | 'latinGap'
+  | 'direction'
+  | 'kashida'
+  | keyof ListStyle;
 type ParagraphValue<K extends ParagraphKey> = NonNullable<ParagraphStyle[K]>;
 /** What a paragraph setting is where neither the layer nor its letters say. */
 const PLAIN_PARAGRAPH: { [K in ParagraphKey]: ParagraphValue<K> } = {
@@ -328,6 +341,12 @@ const PLAIN_PARAGRAPH: { [K in ParagraphKey]: ParagraphValue<K> } = {
   breaks: 'words',
   wideMarks: 'full',
   latinGap: 0,
+  direction: 'auto',
+  kashida: true,
+  list: 'none',
+  listMark: '',
+  listLevel: 0,
+  listFrom: 1,
 };
 
 /** How the paragraphs a hand is in are set. */
@@ -394,6 +413,43 @@ export function putParagraph<K extends ParagraphKey>(
       ...held,
     };
   });
+}
+
+/** Makes the paragraphs a hand is in a list, or no longer one. */
+export function putList(
+  photoId: string,
+  stepId: string,
+  kind: ListKind,
+  mark?: string,
+) {
+  const photo = usePhotoStore.getState().photos[photoId];
+  const step = photo?.steps.find(({ id }) => id === stepId);
+  if (!photo || !step) return;
+  const chosen = paragraphsOf(step, typingNow()) ?? [];
+  const frame = layerFrame(photo);
+  pauseTyping();
+  usePhotoStore
+    .getState()
+    .edit(photoId, (now) => makeList(now, stepId, chosen, kind, frame, mark));
+}
+
+/** The item of a list the caret is in; null when it is in none, or letters are picked. */
+export function itemHere(typing: Typing) {
+  const photo = usePhotoStore.getState().photos[typing.photoId];
+  const step = photo?.steps.find(({ id }) => id === typing.stepId);
+  return step ? listItemAt(step, typing.start) : null;
+}
+
+/** The list's item the caret is in goes further in, or out; out of the list from its first level. */
+export function moveItem(typing: Typing, by: number) {
+  const { photoId, stepId, start } = typing;
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return;
+  const frame = layerFrame(photo);
+  pauseTyping();
+  usePhotoStore
+    .getState()
+    .edit(photoId, (now) => indentItem(now, stepId, start, by, frame));
 }
 
 const BOLD = 600;

@@ -8,7 +8,7 @@ import {
   undoHere,
   useT,
 } from '@photo/editor';
-import type { TextLetters } from '@photo/engine';
+import { LINE_SEPARATOR, type TextLetters } from '@photo/engine';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -23,7 +23,12 @@ import {
   typedOver,
   unitsAt,
 } from '../../../shared/lib/typed-units';
-import { growLetters, toggleStyle } from '../../../shared/model/tools/letters';
+import {
+  growLetters,
+  itemHere,
+  moveItem,
+  toggleStyle,
+} from '../../../shared/model/tools/letters';
 import {
   compose,
   pauseTyping,
@@ -125,6 +130,30 @@ export function TypingField({
     return () => document.removeEventListener('selectionchange', heard);
   }, []);
 
+  // Enter in an item with nothing in it, and ⌫ where one starts, take it a
+  // level out, in the end out of the list: on a phone's keyboard too.
+  const onBeforeInput = useEffectEvent((event: InputEvent) => {
+    if (start !== end || composing.current) return;
+    const item = itemHere(typing);
+    if (!item || start !== item.start) return;
+    const breaks =
+      event.inputType === 'insertLineBreak' ||
+      event.inputType === 'insertParagraph';
+    if (
+      (breaks && item.start === item.end) ||
+      event.inputType === 'deleteContentBackward'
+    ) {
+      event.preventDefault();
+      moveItem(typing, -1);
+    }
+  });
+  useEffect(() => {
+    const own = field.current;
+    const heard = (event: InputEvent) => onBeforeInput(event);
+    own?.addEventListener('beforeinput', heard);
+    return () => own?.removeEventListener('beforeinput', heard);
+  }, []);
+
   /** The caret goes there, what is picked reaching to it with ⇧. */
   const goTo = (
     index: number,
@@ -180,10 +209,20 @@ export function TypingField({
       growLetters(typing, key === '>' ? 1 : -1);
       return;
     }
-    if (key === 'Tab' && !mod && !altKey) {
-      // A tab is a letter here, as in a layout program.
+    if (key === 'Enter' && reach) {
+      // On a new line of the same paragraph.
       event.preventDefault();
-      if (!reach) {
+      type({ start, end }, LINE_SEPARATOR, start + 1);
+      return;
+    }
+    if (key === 'Tab' && !mod && !altKey) {
+      // A tab is a letter here, as in a layout program; where an item of a
+      // list starts it takes it further in.
+      event.preventDefault();
+      const item = itemHere(typing);
+      if (item && (reach || (start === end && start === item.start))) {
+        moveItem(typing, reach ? -1 : 1);
+      } else if (!reach) {
         type({ start, end }, '\t', start + 1);
       }
       return;
@@ -197,7 +236,8 @@ export function TypingField({
     const edge = (last: boolean) => {
       const row = letters.rows[letters.rowOf(index, before)];
       if (!row) return;
-      const broken = last && Array.from(text)[row.to - 1] === '\n';
+      const broken =
+        last && ['\n', LINE_SEPARATOR].includes(Array.from(text)[row.to - 1]);
       const to = last ? row.to - (broken ? 1 : 0) : row.from;
       goTo(to, reach, { before: last && !broken });
     };
@@ -214,7 +254,9 @@ export function TypingField({
       !altKey &&
       (arrow === backward || arrow === forth)
     ) {
-      edge(arrow === forth);
+      // To the side of it the arrow says, whichever way the line is read.
+      const row = letters.rowOf(index, before);
+      edge((arrow === forth) !== letters.fromRight(row));
     } else if (vertical && plain && (arrow === forth || arrow === backward)) {
       const by = arrow === forth ? 1 : -1;
       if (!reach && start !== end) goTo(by > 0 ? end : start, false);
@@ -232,6 +274,8 @@ export function TypingField({
       defaultValue={text}
       wrap="off"
       rows={1}
+      // Each paragraph the way its letters run: the arrows go where they say.
+      dir="auto"
       autoCapitalize="sentences"
       autoComplete="off"
       spellCheck={false}

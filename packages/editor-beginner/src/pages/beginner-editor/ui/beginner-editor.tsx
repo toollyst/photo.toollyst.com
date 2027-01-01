@@ -14,7 +14,6 @@ import {
   useRef,
   useState,
 } from 'react';
-
 import { startMaskSession } from '../../../features/area-tools';
 import { AreaWorkSaid } from '../../../features/area-work';
 import {
@@ -30,6 +29,7 @@ import {
   useCompareKeys,
 } from '../../../features/compare';
 import { SheetDialog } from '../../../features/data-sheet';
+import { useSayMissing } from '../../../features/find-words';
 import {
   GraphSheetLarge,
   LARGE_SHEET,
@@ -210,6 +210,7 @@ export function BeginnerEditor({
   usePrintKeys(photoId);
   useMotionKeys(photoId);
   useToolChanges(photoId);
+  useSayMissing(photoId);
   useEffect(() => startMaskSession(photoId), [photoId]);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   usePrintView(photo);

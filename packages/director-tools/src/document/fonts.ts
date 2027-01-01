@@ -59,9 +59,28 @@ export function fontTools(deps: InstalledFonts): Tool[] {
           font: z
             .string()
             .describe('A text’s font value, e.g. "l:Avenir-Book" or "a:…".'),
+          letters: z
+            .string()
+            .nullish()
+            .describe(
+              'Say instead which of these letters it lacks (any font).',
+            ),
         })
         .describe('Which font.'),
-      run: async ({ font }) => {
+      run: async ({ font, letters }) => {
+        if (letters) {
+          const has = await deps.fontLetters(font);
+          if (!has)
+            throw new Error(`The letters of ${font} can’t be read here.`);
+          const all = new Set(has);
+          return jsonResult({
+            font,
+            letters: has.length,
+            lacks: [...new Set(letters)]
+              .filter((letter) => !all.has(letter.codePointAt(0) ?? 0))
+              .join(''),
+          });
+        }
         const found = await deps.fontAxes(font);
         if (!found) {
           throw new Error(

@@ -7,19 +7,24 @@
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import {
   changeCase,
+  changeDigits,
   checkSpelling,
+  DIGITS,
+  fillWords,
   findText,
   fontsInText,
+  installedFontValue,
   type PhotoDocument,
   replaceFont,
   replaceText,
+  SAMPLE_WORDS,
   smartPunctuation,
   type TextPlace,
 } from '@photo/doc';
 import { SPELLING_LANGUAGES, type SpellingLanguage } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, TextChecking } from './deps';
+import type { Editing, InstalledFonts, TextChecking } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
@@ -45,14 +50,18 @@ const LANGUAGES = SPELLING_LANGUAGES.map((each) => each.value) as [
   ...SpellingLanguage[],
 ];
 
-export function findTextTools(deps: Editing & TextChecking): Tool[] {
+const CASES = ['upper', 'lower', 'title', 'sentence'] as const;
+
+export function findTextTools(
+  deps: Editing & TextChecking & InstalledFonts,
+): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
       name: 'find_text',
       title: 'Find and replace, check spelling',
       description:
-        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once). The Type menu: "case" changes the letters to `to` (Change Case), "punctuation" curls quotes and makes dashes, ellipses, fractions and one space after a full stop (Smart Punctuation), "fonts" lists the fonts the text is set in, "replace_font" sets text in font `find` in font `replace` (Find Font); all in `stepIds` when given.',
+        'A photo’s text as a whole (Illustrator’s Find and Replace and Check Spelling): every text layer that shows and isn’t locked, top first, places as letter ranges (text_style’s). "find" lists where `find` is; "replace" puts `replace` there everywhere (or in `stepIds`), one edit; "spelling" lists words not in the dictionary and words said twice, each with suggestions (replace one with text_style "edit"); "learn" and "forget" teach the device’s dictionary `words` (Propose or Auto, done at once). The Type menu: "case" changes the letters to `to` (Change Case), "punctuation" curls quotes and makes dashes, ellipses, fractions and one space after a full stop (Smart Punctuation), "digits" writes its digits as `to` does, "fill" puts sample words in a text (all its box holds), "fonts" lists the fonts the text is set in (`missing`: not on this device), "replace_font" sets text in font `find` in font `replace` (Find Font); all in `stepIds` when given.',
       scope: 'read',
       readOnly: false,
       input: z.object({
@@ -67,6 +76,8 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           'punctuation',
           'fonts',
           'replace_font',
+          'digits',
+          'fill',
         ]),
         find: z.string().nullable().describe('What to find.'),
         replace: z.string().nullable().describe('What it becomes.'),
@@ -87,9 +98,21 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
           ),
         words: z.array(z.string()).nullable(),
         to: z
-          .enum(['upper', 'lower', 'title', 'sentence'])
+          .enum([
+            'upper',
+            'lower',
+            'title',
+            'sentence',
+            'latin',
+            'arabic',
+            'persian',
+            'devanagari',
+            'korean',
+          ])
           .nullable()
-          .describe('case: the case.'),
+          .describe(
+            'case: the case. digits: whose (latin, arabic ١, persian ۱, devanagari १). fill: sample words, latin or korean.',
+          ),
       }),
       run: async (
         {
@@ -139,19 +162,69 @@ export function findTextTools(deps: Editing & TextChecking): Tool[] {
         }
         const some = stepIds ?? undefined;
         if (action === 'fonts') {
+          const here = (await deps.installedFonts()).map(({ name }) =>
+            installedFontValue(name),
+          );
           return jsonResult({
             photoId: photo.id,
-            fonts: fontsInText(photo.document),
+            fonts: fontsInText(photo.document).map((used) => ({
+              ...used,
+              // Installed where the text was made, and not on this device.
+              ...(used.font.startsWith('l:') &&
+              here.length &&
+              !here.includes(used.font)
+                ? { missing: true }
+                : {}),
+            })),
           });
         }
-        if (action === 'case' || action === 'punctuation') {
-          if (action === 'case' && !to) throw new Error('case takes `to`.');
+        if (action === 'digits') {
+          const whose = DIGITS.find((each) => each === to);
+          if (!whose) throw new Error(`digits takes \`to\`: ${DIGITS}.`);
+          return edit(
+            context,
+            photo.id,
+            (now) => changeDigits(now, whose, some),
+            (_after, made) => ({ layers: made.result as number }),
+            { unchanged: 'No digit in the text would change.' },
+          );
+        }
+        if (action === 'fill') {
+          const [stepId] = stepIds ?? [];
+          const said = SAMPLE_WORDS.find((each) => each === to);
+          if (!stepId || !said) {
+            throw new Error(
+              'fill takes one of `stepIds` and `to`: latin or korean.',
+            );
+          }
           return edit(
             context,
             photo.id,
             (now) =>
-              action === 'case' && to
-                ? changeCase(now, to, some)
+              fillWords(
+                now,
+                stepId,
+                { start: 0, end: Number.MAX_SAFE_INTEGER },
+                said,
+                photo.frame,
+              ),
+            (_after, made) => ({
+              letters: (made.result as { end: number }).end,
+            }),
+            { unchanged: `${stepId} is no text layer.` },
+          );
+        }
+        if (action === 'case' || action === 'punctuation') {
+          const cased = CASES.find((each) => each === to);
+          if (action === 'case' && !cased) {
+            throw new Error(`case takes \`to\`: ${CASES}.`);
+          }
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              cased
+                ? changeCase(now, cased, some)
                 : smartPunctuation(now, {}, some),
             (_after, made) => ({ layers: made.result as number }),
             { unchanged: 'Nothing in the text would change.' },

@@ -16,6 +16,7 @@ import {
 } from '@photo/editor';
 import {
   ensureFont,
+  localFontName,
   SPELLING_LANGUAGES,
   spellingLanguage,
 } from '@photo/engine';
@@ -46,6 +47,7 @@ import {
   useFound,
   useSpelling,
 } from '../model/found';
+import { useMissingFonts } from '../model/missing';
 
 const WAYS: readonly WayOf<WordsWay>[] = [
   { way: 'find', name: msg('Find'), icon: SearchIcon, says: '' },
@@ -353,6 +355,7 @@ function Spelling({ photo }: { photo: Photo }) {
 function Fonts({ photo }: { photo: Photo }) {
   const t = useT();
   const fonts = fontsInText(photo);
+  const missing = useMissingFonts(photo);
   const change = async (from: string, to: string, ids: readonly string[]) => {
     // Here before the letters are set in it: they would be measured in another.
     await Promise.all(
@@ -376,6 +379,13 @@ function Fonts({ photo }: { photo: Photo }) {
               sample={wordsOf(photo.steps.find(({ id }) => id === stepIds[0]))}
               onChange={(to) => void change(font, to, stepIds)}
             />
+            {missing.includes(font) ? (
+              <span data-font-missing className="text-2xs text-warning">
+                {t('Not on this device: {name}', {
+                  name: localFontName(font) ?? font,
+                })}
+              </span>
+            ) : null}
             <span className="text-2xs text-muted-foreground tabular-nums">
               {stepIds.length === 1
                 ? t('In one text')

@@ -415,6 +415,7 @@ export {
 // Find Font through a photo's text. No screen yet.
 export {
   changeTextCase,
+  changeTextDigits,
   forgetWord,
   keepSpellingLanguage,
   learnedWords,
@@ -625,6 +626,7 @@ export {
 export { pickWhiteBalance } from './features/sync-settings';
 export {
   installedFonts,
+  missingFonts,
   variableFontAxes,
 } from './features/text-style';
 // Undo and Redo as a person means them: what is still being done first.

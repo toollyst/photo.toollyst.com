@@ -809,6 +809,12 @@ const CAPABILITIES: {
       'breaks',
       'wideMarks',
       'latinGap',
+      '"rtl"',
+      'kashida',
+      '"bullet"',
+      'listMark',
+      'listLevel',
+      'listFrom',
     ],
   },
   {
@@ -1166,7 +1172,15 @@ const CAPABILITIES: {
   {
     what: 'Change Case, Smart Punctuation and Find Font',
     tool: 'find_text',
-    names: ['"case"', '"punctuation"', '"fonts"', '"replace_font"', 'to'],
+    names: [
+      '"case"',
+      '"punctuation"',
+      '"digits"',
+      '"fill"',
+      '"fonts"',
+      '"replace_font"',
+      'to',
+    ],
   },
   {
     what: 'Photoshop’s Magnetic Pen',
@@ -1696,7 +1710,7 @@ describe('every engine layer', () => {
     // Text's own folds (only its page): the paragraph, OpenType, area
     // type, type on a path, vertical type and its ranges.
     const textTopicOf = (key: string) =>
-      /^(wordSpacing|letterSpacing(Min|Desired|Max)|glyphScaling|hyphen)|^(tabStops|composer|hangPunctuation|breaks|wideMarks|latinGap)$/.test(
+      /^(wordSpacing|letterSpacing(Min|Desired|Max)|glyphScaling|hyphen)|^(tabStops|composer|hangPunctuation|breaks|wideMarks|latinGap|direction|kashida)$/.test(
         key,
       )
         ? 'paragraph'

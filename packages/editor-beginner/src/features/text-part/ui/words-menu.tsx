@@ -1,8 +1,17 @@
 'use client';
 
-import type { Step, TextCase } from '@photo/doc';
+import {
+  DIGITS,
+  type Digits,
+  hasDigits,
+  SAMPLE_WORDS,
+  type SampleWords,
+  type Step,
+  type TextCase,
+} from '@photo/doc';
 import {
   changeTextCase,
+  changeTextDigits,
   heldTool,
   msg,
   type Photo,
@@ -11,6 +20,7 @@ import {
   useKeyLabels,
   useT,
 } from '@photo/editor';
+import { isComplex } from '@photo/engine';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,8 +36,10 @@ import {
   focusTyping,
   type Typing,
   typingNow,
+  wordsOf,
 } from '../../../shared/model/tools/typing';
 import { FIND_WORDS, openWords } from '../../../shared/model/words';
+import { putSample } from '../model/put-letter';
 import { Tile } from './tile';
 
 export const CASES: readonly { to: TextCase; name: string }[] = [
@@ -36,6 +48,17 @@ export const CASES: readonly { to: TextCase; name: string }[] = [
   { to: 'title', name: msg('Each Word Capital') },
   { to: 'sentence', name: msg('First of a sentence') },
 ];
+
+const DIGITS_SAID: Readonly<Record<Digits, string>> = {
+  latin: '123',
+  arabic: '١٢٣',
+  persian: '۱۲۳',
+  devanagari: '१२३',
+};
+const SAMPLES: Readonly<Record<SampleWords, string>> = {
+  latin: msg('Fill with Latin words'),
+  korean: msg('Fill with Korean words'),
+};
 
 /** What is done to the words themselves: their case, their punctuation, and looking through all of the photo's. */
 export function WordsMenu({
@@ -50,6 +73,7 @@ export function WordsMenu({
   const t = useT();
   const label = useKeyLabels();
   const range = pickedOf(step, typing) ?? undefined;
+  const words = wordsOf(step);
   const item = 'whitespace-nowrap pointer-coarse:h-11';
   return (
     <DropdownMenu>
@@ -87,6 +111,27 @@ export function WordsMenu({
         >
           {t('Smart punctuation')}
         </DropdownMenuItem>
+        {hasDigits(words) && isComplex(words)
+          ? DIGITS.map((to) => (
+              <DropdownMenuItem
+                key={to}
+                onClick={() => changeTextDigits(photo.id, to, [step.id], range)}
+                className={item}
+              >
+                {t('Digits as {digits}', { digits: DIGITS_SAID[to] })}
+              </DropdownMenuItem>
+            ))
+          : null}
+        <DropdownMenuSeparator />
+        {SAMPLE_WORDS.map((said) => (
+          <DropdownMenuItem
+            key={said}
+            onClick={() => putSample(photo.id, step, said)}
+            className={item}
+          >
+            {t(SAMPLES[said])}
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => openWords(photo.id, 'find')}

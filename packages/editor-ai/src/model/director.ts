@@ -161,8 +161,8 @@ import {
   virtualCopy,
   watchFolder,
 } from '@photo/editor';
-
 import { agentHost, watchedFolders } from '@photo/editor/platform';
+import { fontLetters } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   collagePhotosForAgent,
@@ -530,6 +530,7 @@ const documentDeps: DocumentDeps = {
   lutUsed: noteLutUsed,
   installedFonts,
   fontAxes: variableFontAxes,
+  fontLetters: (font) => fontLetters(font, 400),
   async lensProfile(photoId, lens) {
     const found = await photoLensProfile(photoId, lens);
     return typeof found === 'string'

@@ -431,4 +431,7 @@ export const history: Messages = {
   'Knock out': '파내고 찍기',
   'Clipping path': '오려내기 경로',
   'No clipping path': '오려내기 경로 없앰',
+  List: '목록',
+  'Sample words': '견본 글',
+  'Change digits': '숫자 바꾸기',
 };

@@ -678,6 +678,8 @@ export type InstalledFonts = {
   installedFonts(): Promise<InstalledFontView[]>;
   /** A font's axes and named instances (a font file's or an installed font's); null when it can't be read. */
   fontAxes(font: string): Promise<FontAxes | null>;
+  /** Every letter a font has (code points); null when it can't be read. */
+  fontLetters(font: string): Promise<number[] | null>;
 };
 
 /** A photo's lens as measured (lensfun's database), found by the window. */

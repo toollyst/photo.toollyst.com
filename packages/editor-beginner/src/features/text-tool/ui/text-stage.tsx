@@ -34,6 +34,7 @@ import {
   wordAt,
 } from '../../../shared/lib/typed-units';
 import { useFrame } from '../../../shared/lib/use/use-frame';
+import { useLettersKept } from '../../../shared/model/letters-kept';
 import { useTabs } from '../../../shared/model/tabs';
 import { lineUnder } from '../../../shared/model/tools/photo-line';
 import { startOn } from '../../../shared/model/tools/text-room';
@@ -65,6 +66,7 @@ import {
   PhotoSurface,
 } from '../../../shared/ui/stage/photo-surface';
 import { typeInMiddle } from '../model/start';
+import { HiddenLetters } from './hidden-letters';
 import { PickedEnds } from './picked-ends';
 import { TabRuler } from './tab-ruler';
 import { TypingField } from './typing-field';
@@ -95,6 +97,7 @@ export function TextStage({ photoId }: ToolStageProps) {
   const picture = useShownPicture(photoId, true);
   const typing = useTyping(photoId);
   const tabs = useTabs((s) => s.on);
+  const hidden = useLettersKept((s) => s.hidden);
   const over = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   /** The line a press would put a text on. */
@@ -391,6 +394,9 @@ export function TextStage({ photoId }: ToolStageProps) {
             composing={typing.composing}
             styled={typing.styled}
           />
+          {hidden ? (
+            <HiddenLetters text={words} letters={letters} frame={frame} />
+          ) : null}
           {tabs || words.includes('\t') ? (
             <TabRuler
               photo={photo}

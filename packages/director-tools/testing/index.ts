@@ -877,6 +877,9 @@ export function createMemoryWindow(
       },
     ],
     // Installed Avenir varies by weight; Georgia doesn't; nothing else is read.
+    // Inter has the capitals; nothing else is read.
+    fontLetters: async (font) =>
+      font === 'g:Inter' ? Array.from({ length: 26 }, (_, i) => 65 + i) : null,
     fontAxes: async (font) =>
       font === 'l:Avenir-Book'
         ? {
