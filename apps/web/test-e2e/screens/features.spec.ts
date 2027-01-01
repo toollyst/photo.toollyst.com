@@ -77,6 +77,7 @@ test('lists what works on what is selected, and what else that could be', async 
     'canvas-size',
     'add-artboard',
     'guides',
+    'scale-bar',
     'grid',
     'document-settings',
     'stamp',

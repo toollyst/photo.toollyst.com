@@ -140,7 +140,7 @@ export const numberOf = (page: Page, name: string) =>
 /** Whether a value waits for a RAW's camera data: nothing can be done with it. */
 export const waits = (page: Page, key: string) =>
   panelOf(page)
-    .locator(`input[type="number"][id$="-raw-${key}"]`)
+    .locator(`input[role="spinbutton"][id$="-raw-${key}"]`)
     .evaluate((input) => !!input.closest('[inert]'));
 
 /** Types a value into the panel. */

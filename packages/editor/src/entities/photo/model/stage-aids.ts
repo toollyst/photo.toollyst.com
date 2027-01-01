@@ -1,4 +1,4 @@
-import { groupChain, type PhotoDocument, snapSceneOf } from '@photo/doc';
+import { type PhotoDocument, snapSceneOf } from '@photo/doc';
 import type { Size, SnapScene } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -65,14 +65,7 @@ export function shownScene(
 ): SnapScene | null {
   const scene = snapSceneOf(photo, canvas, moving, pictureAspect);
   if (!scene) return null;
-  const going = new Set(moving);
-  const letters = lettersOn(
-    photo,
-    canvas,
-    (step) =>
-      going.has(step.id) ||
-      groupChain(photo.groups, step.groupId).some((id) => going.has(id)),
-  );
+  const letters = lettersOn(photo, canvas, moving);
   return {
     ...scene,
     ...(letters.length ? { letters } : {}),

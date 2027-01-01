@@ -118,10 +118,11 @@ export function StageHandles({
   const { width, height } = shownFrame;
   const mayMove =
     photo.layout?.snap !== false && (!!group || handles?.type === 'transform');
+  const moving = group?.ids ?? (node.kind === 'step' ? [node.step.id] : NONE);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for what is selected, not at each move of it
   useEffect(() => {
-    if (mayMove) readLetters(photo, { width, height });
-  }, [mayMove, node.kind === 'step' ? node.step.id : null, width, height]);
+    if (mayMove) readLetters(photo, { width, height }, moving);
+  }, [mayMove, moving.join(), width, height]);
   const step = node.kind === 'step' ? node.step : null;
   const editProp = (path: string, value: unknown, separate = false) => {
     if (!step) return;

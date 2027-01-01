@@ -10,10 +10,10 @@ import { type EveryModel, scene } from './every-model';
  * its work, and the project file the person saves (S-36).
  */
 
-/** Nothing is at work, for whoever looks at the stage. */
+/** Nothing is at work, for whoever looks at the stage. The widest fill takes three quarters of a minute on a machine with no GPU. */
 export const idle = (page: Page) =>
   notBusy(page, {
-    timeout: 45_000,
+    timeout: 90_000,
   });
 
 /** The layers that couldn't be drawn, as an agent reads the photo. */

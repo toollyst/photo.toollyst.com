@@ -154,7 +154,7 @@ test('marks what differs from the defaults, set by hand or by an agent, and noth
   const panel = panelOf(page);
   await settle(page);
   const places = () =>
-    panel.locator('label, input[type="number"], h3 button').evaluateAll((all) =>
+    panel.locator('label, input[role="spinbutton"], h3 button').evaluateAll((all) =>
       all.map((one) => {
         const { x, y, width, height } = one.getBoundingClientRect();
         return [x, y, width, height].map(Math.round).join();

@@ -1,4 +1,5 @@
 import {
+  groupChain,
   isStepOn,
   type PhotoDocument,
   type Step,
@@ -36,9 +37,23 @@ const textsOf = (photo: PhotoDocument): Step[] =>
 const isSame = (a: Size, b: Size) =>
   a.width === b.width && a.height === b.height;
 
-/** Reads the letters of the texts that aren't read yet. */
-export function readLetters(photo: PhotoDocument, frame: Size) {
-  for (const step of textsOf(photo)) {
+/** The photo's texts that stay where they are while `moving` (layers and groups) is dragged. */
+function stayingTexts(photo: PhotoDocument, moving: readonly string[]) {
+  const going = new Set(moving);
+  return textsOf(photo).filter(
+    (step) =>
+      !going.has(step.id) &&
+      !groupChain(photo.groups, step.groupId).some((id) => going.has(id)),
+  );
+}
+
+/** Reads the letters `moving` may line up with that aren't read yet: a font's file is asked for only then. */
+export function readLetters(
+  photo: PhotoDocument,
+  frame: Size,
+  moving: readonly string[],
+) {
+  for (const step of stayingTexts(photo, moving)) {
     const there = known.get(step);
     if ((there && isSame(there.frame, frame)) || asked.has(step)) continue;
     const [layer] = withWraps(photo, step, stepLayers(step) ?? []);
@@ -60,13 +75,11 @@ export function readLetters(photo: PhotoDocument, frame: Size) {
 export function lettersOn(
   photo: PhotoDocument,
   frame: Size,
-  moves: (step: Step) => boolean,
+  moving: readonly string[],
 ): SnapLetters[] {
-  readLetters(photo, frame);
-  return textsOf(photo).flatMap((step) => {
+  readLetters(photo, frame, moving);
+  return stayingTexts(photo, moving).flatMap((step) => {
     const there = known.get(step);
-    return !moves(step) && there?.lines && isSame(there.frame, frame)
-      ? [there.lines]
-      : [];
+    return there?.lines && isSame(there.frame, frame) ? [there.lines] : [];
   });
 }
