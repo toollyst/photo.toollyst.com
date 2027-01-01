@@ -11,15 +11,21 @@ export type SmallPicture = {
 /** A share of a picture. */
 type Part = { x: number; y: number; width: number; height: number };
 
-/** A picture's pixels, white where it is clear. */
-export function smallOf(picture: ImageBitmap): SmallPicture | null {
-  const { width, height } = picture;
+/** A picture's pixels with its longer side `most` long, white where it is clear. */
+export function smallOf(
+  picture: ImageBitmap,
+  most: number,
+): SmallPicture | null {
+  const by = Math.min(1, most / Math.max(picture.width, picture.height));
+  const width = Math.max(1, Math.round(picture.width * by));
+  const height = Math.max(1, Math.round(picture.height * by));
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, width, height);
-  context.drawImage(picture, 0, 0);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(picture, 0, 0, width, height);
   const { data } = context.getImageData(0, 0, width, height);
   return { width, height, data };
 }

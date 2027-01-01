@@ -1,14 +1,14 @@
 import {
   documentBetween,
+  followedView,
   NotKept,
   type PhotoDocument,
   type ReplayMoment,
   type ReplayView,
   replayFrames,
   replayMoments,
-  replayViews,
 } from '@photo/doc';
-import type { Size } from '@photo/engine';
+import { PREVIEW_SIDE, type Size } from '@photo/engine';
 
 import {
   historyOf,
@@ -114,7 +114,8 @@ class Moments {
       try {
         return await pictureWith(this.photoId, document, {
           keptOnly: true,
-          full: true,
+          // No larger than the preview of a large photo is, that is enough.
+          full: side > PREVIEW_SIDE,
           side,
           signal: this.signal,
         });
@@ -140,7 +141,7 @@ class Moments {
     made.catch(() => {});
     this.kept.set(key, made);
     for (const [old, picture] of this.kept) {
-      if (this.kept.size <= 3) break;
+      if (this.kept.size <= 4) break;
       this.kept.delete(old);
       picture.then((bitmap) => bitmap?.close()).catch(() => {});
     }
@@ -187,24 +188,25 @@ class Moments {
   }
 }
 
-/** Where each of the moments shown changed something, found in small pictures of them. */
-async function changesOf(
-  moments: Moments,
-  shown: readonly number[],
-  count: number,
-): Promise<(ReplayView | null)[]> {
-  const changed: (ReplayView | null)[] = new Array(count).fill(null);
-  let last: SmallPicture | null = null;
-  for (const index of shown) {
-    const picture = await moments.at(index, SMALL);
-    const small: SmallPicture | null = picture && smallOf(picture);
-    if (last && small) changed[index] = changedPart(last, small);
-    last = small;
-  }
-  return changed;
-}
 /** The longer side of the pictures changes are found in. */
 const SMALL = 192;
+
+/** Where each moment asked for, one after another, is another than the one asked for before it. */
+function changesIn(moments: Moments, side: number) {
+  let at = -1;
+  let last: SmallPicture | null = null;
+  let changed: ReplayView | null = null;
+  return async (index: number): Promise<ReplayView | null> => {
+    // Asked for at every frame, it stays among those kept.
+    const picture = await moments.at(index, side);
+    if (index === at) return changed;
+    at = index;
+    const small = picture && smallOf(picture, SMALL);
+    changed = last && small && changedPart(last, small);
+    last = small;
+    return changed;
+  };
+}
 
 /** How a photo was made, as an MP4 of the length asked for. Throws, saying why, when there is nothing to show or the device makes no video. */
 export async function workVideo(
@@ -230,10 +232,8 @@ export async function workVideo(
   const side = Math.ceil(settings.follow ? long * CLOSER : long);
   let drawn = '';
   try {
-    const shown = [...new Set(frames.flatMap(({ from, to }) => [from, to]))];
-    const views = settings.follow
-      ? replayViews(frames, await changesOf(moments, shown, list.length))
-      : null;
+    const changeOf = changesIn(moments, side);
+    const viewAt = settings.follow ? followedView(frames) : null;
     const blob = await encodeVideo({
       ...size,
       fps: FPS,
@@ -243,7 +243,7 @@ export async function workVideo(
         signal?.throwIfAborted();
         onDone?.(f + 1, frames.length);
         const { from, to, way } = frames[f];
-        const view = views?.[f] ?? null;
+        const view = viewAt?.(f, await changeOf(to)) ?? null;
         const step = Math.round(way * STEPS) / STEPS;
         const key = `${from} ${to} ${way} ${view ? Object.values(view) : ''}`;
         // What stays is on the canvas still.

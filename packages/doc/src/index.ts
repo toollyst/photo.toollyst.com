@@ -829,11 +829,11 @@ export {
 } from './history/without';
 export {
   documentBetween,
+  followedView,
   type ReplayMoment,
   type ReplayView,
   replayFrames,
   replayMoments,
-  replayViews,
 } from './history/work-video';
 export {
   aloneJobs,

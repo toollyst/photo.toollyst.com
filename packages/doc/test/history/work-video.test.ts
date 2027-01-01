@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   documentBetween,
+  followedView,
   type PhotoDocument,
   replayFrames,
   replayMoments,
-  replayViews,
   type Step,
 } from '../../src';
 
@@ -141,9 +141,16 @@ describe('a photo between two moments', () => {
 describe('where it is looked at from', () => {
   const small = { x: 0.8, y: 0.8, width: 0.1, height: 0.1 };
   const frames = replayFrames(4, { seconds: 20, fps: 30 });
+  /** The view of every frame, by where each moment changed. */
+  const viewsOf = (
+    changed: Parameters<ReturnType<typeof followedView>>[1][],
+  ) => {
+    const view = followedView(frames);
+    return frames.map(({ to }, f) => view(f, changed[to]));
+  };
 
   it('goes to what changed, smoothly and inside the picture, and is all of it at both ends', () => {
-    const views = replayViews(frames, [null, small, small, null]);
+    const views = viewsOf([null, small, small, null]);
     const whole = { x: 0, y: 0, width: 1, height: 1 };
     expect(views[0]).toEqual(whole);
     expect(views[views.length - 1]).toMatchObject({ width: 1, height: 1 });
@@ -161,7 +168,7 @@ describe('where it is looked at from', () => {
 
   it('stays at all of it for what changed all over', () => {
     const all = { x: 0, y: 0, width: 1, height: 1 };
-    for (const view of replayViews(frames, [null, all, all, all])) {
+    for (const view of viewsOf([null, all, all, all])) {
       expect(view.width).toBe(1);
     }
   });

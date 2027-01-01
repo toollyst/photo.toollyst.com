@@ -1239,7 +1239,11 @@ export {
   photoLies,
   photoSideOf,
 } from './render/scene';
-export { fitSide, previewScaleOf } from './render/screen/copy-sizes';
+export {
+  fitSide,
+  PREVIEW_SIDE,
+  previewScaleOf,
+} from './render/screen/copy-sizes';
 export type { DrawnOn } from './render/screen/drawn';
 export { byColor, partReaches } from './render/screen/part-rules';
 export { soFarName } from './render/screen/so-far';

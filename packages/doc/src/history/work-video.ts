@@ -252,7 +252,7 @@ const ROOM = 0.35;
 const PACE = 0.02;
 
 /** The view that shows where a moment's picture is another than the last one's (null: nowhere, or all of it). */
-export function viewOf(changed: ReplayView | null): ReplayView {
+function viewOf(changed: ReplayView | null): ReplayView {
   if (!changed) return WHOLE;
   const side = Math.min(
     1,
@@ -273,30 +273,26 @@ export function viewOf(changed: ReplayView | null): ReplayView {
 }
 
 /**
- * Where each frame is looked at from, by where its moments changed: on the
- * way there as they come, never faster than `PACE` a frame, and back to all
- * of the picture by the end.
+ * Where each frame is looked at from, asked for one after another with
+ * where the moment it goes to changed: on the way there, never faster than
+ * `PACE` a frame, and back to all of the picture by the end.
  */
-export function replayViews(
+export function followedView(
   frames: readonly ReplayFrame[],
-  changed: readonly (ReplayView | null)[],
-): ReplayView[] {
-  const last = changed.length - 1;
-  const targets = changed.map((each, i) =>
-    i === last || i === 0 ? WHOLE : viewOf(each),
-  );
-  // Back at all of it as the last moment comes: how long that takes at most.
-  const back = Math.ceil(CLOSEST / PACE);
+): (frame: number, changed: ReplayView | null) => ReplayView {
+  const last = frames[frames.length - 1]?.to ?? 0;
   const end = frames.findIndex(({ from }) => from === last);
+  // Back at all of it as the last moment comes: how long that takes at most.
+  const back = end - Math.ceil(CLOSEST / PACE);
   let now = WHOLE;
-  return frames.map(({ to }, f) => {
+  const towards = (a: number, b: number) =>
+    a + Math.max(-PACE, Math.min(PACE, (b - a) * 0.12));
+  return (frame, changed) => {
+    const { to } = frames[frame];
     const goal =
-      end >= 0 && f >= end - back ? WHOLE : targets[Math.min(to, last)];
-    const towards = (a: number, b: number) =>
-      a + Math.max(-PACE, Math.min(PACE, (b - a) * 0.12));
+      frame >= back || to === 0 || to === last ? WHOLE : viewOf(changed);
     const width = towards(now.width, goal.width);
-    const near = Math.abs(goal.width - width) < 0.001;
-    const side = near ? goal.width : width;
+    const side = Math.abs(goal.width - width) < 0.001 ? goal.width : width;
     const inside = (value: number) => Math.min(1 - side, Math.max(0, value));
     now = {
       x: inside(towards(now.x, goal.x)),
@@ -305,5 +301,5 @@ export function replayViews(
       height: side,
     };
     return now;
-  });
+  };
 }
