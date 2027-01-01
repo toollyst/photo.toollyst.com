@@ -36,7 +36,9 @@ export const gradientCss = (
   colors: readonly { at: number; color: string }[],
   between = 'plain',
 ) =>
-  `linear-gradient(to right${between === 'even' ? ' in oklab' : ''}, ${[...colors]
+  `linear-gradient(to right${between === 'even' ? ' in oklab' : ''}, ${[
+    ...colors,
+  ]
     .sort((a, b) => a.at - b.at)
     .map(({ at, color }) => `${paintOf(color)} ${at}%`)
     .join(', ')})`;
