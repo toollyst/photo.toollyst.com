@@ -1,4 +1,11 @@
-import { developRaw, packRawPixels, type RawPixels } from '@photo/engine';
+import {
+  developRaw,
+  isSmallRaw,
+  packRawPixels,
+  type RawPixels,
+  renderEngine,
+  unpackRawPixels,
+} from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
 import { canvasToBlob } from './image';
@@ -88,6 +95,24 @@ async function decode(
   });
 }
 
+/** Whether it stands in for a RAW that is away: the camera data made small, kept with its work. */
+const isSmall = async (file: Blob) =>
+  isSmallRaw(
+    new Uint8Array(
+      await file
+        .slice(0, 32)
+        .arrayBuffer()
+        .catch(() => new ArrayBuffer(0)),
+    ),
+  );
+
+async function fromSmall(file: Blob): Promise<RawPixels> {
+  const linear = await renderEngine.largeRaw(file);
+  const raw = unpackRawPixels(await linear.arrayBuffer());
+  if (!raw) throw new Error('The small copy is damaged.');
+  return raw;
+}
+
 /**
  * A RAW file's camera data: its linear 16-bit pixels as a file to keep
  * (`packRawPixels`), which Camera RAW develops again. The worker makes the
@@ -95,6 +120,7 @@ async function decode(
  * so it never stops. Throws `RawFileGone` when the file can't be read.
  */
 export async function rawCameraData(file: Blob): Promise<Blob> {
+  if (await isSmall(file)) return renderEngine.largeRaw(file);
   const { width, height, data } = await decode(file, true);
   const head = packRawPixels({ width, height, data: new Uint16Array(0) });
   return new Blob([head, data], { type: 'application/octet-stream' });
@@ -108,7 +134,9 @@ export async function rawCameraData(file: Blob): Promise<Blob> {
 export async function rawToPng(
   file: Blob,
 ): Promise<{ blob: Blob; bits: number; original?: undefined }> {
-  const raw = await decode(file);
+  const raw = (await isSmall(file))
+    ? await fromSmall(file)
+    : await decode(file);
   const canvas = new OffscreenCanvas(raw.width, raw.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No canvas to develop the RAW onto.');

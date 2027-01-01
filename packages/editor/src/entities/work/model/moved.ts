@@ -9,7 +9,11 @@ import type { PhotoRef } from '@photo/platform';
 export type MovedPhotos = Readonly<Record<PhotoRef, PhotoRef>>;
 
 /** Refers to what moved; how many other photos were found so. */
-type Mover = (moved: MovedPhotos, but: string) => Promise<number>;
+type Mover = (
+  moved: MovedPhotos,
+  but: string,
+  same?: ReadonlySet<PhotoRef>,
+) => Promise<number>;
 
 let mover: Mover | null = null;
 
@@ -17,6 +21,13 @@ export function whenPhotosMoved(next: Mover | null) {
   mover = next;
 }
 
-/** Tells the works what moved, all but the one asked about (`but`): how many photos were found. */
-export const photosMoved = async (moved: MovedPhotos, but: string) =>
-  (await mover?.(moved, but)) ?? 0;
+/**
+ * Tells the works what moved, all but the one asked about (`but`): how many
+ * photos were found. `same`: those known to be the very file, written anew
+ * since, so a later time says nothing of it.
+ */
+export const photosMoved = async (
+  moved: MovedPhotos,
+  but: string,
+  same?: ReadonlySet<PhotoRef>,
+) => (await mover?.(moved, but, same)) ?? 0;

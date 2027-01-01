@@ -165,3 +165,11 @@ const SIXTEEN_BIT_CUT = msg(
 
 /** A 16-bit file of a picture with values past 0–1, which it cuts. */
 export const sixteenBitCut = (): Smaller => both((t) => t(SIXTEEN_BIT_CUT));
+
+const SMALL_COPY = msg(
+  'It is made from the small copy, {side} px a side: the photo’s own file isn’t here. Export it again once it is.',
+);
+
+/** A file made while the photo's own is away, from the copy kept small. */
+export const smallCopySaid = (side: number): Smaller =>
+  both((t) => t(SMALL_COPY, { side }));

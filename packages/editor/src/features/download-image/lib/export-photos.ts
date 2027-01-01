@@ -58,6 +58,7 @@ import { bringKeptLogo, rememberExportSettings } from '../model/export-presets';
 import { withInfo } from './file-info';
 import { exportedFile } from './output';
 import { outputSettingsOf } from './save-for';
+import { standInSaid } from './stand-in';
 
 /*
  * Lightroom's Export: several photos at once, each made from its finished
@@ -289,6 +290,7 @@ export async function photoFiles(
       const lacks = [
         notDrawnSaid(missing, { photos: several }) ?? [],
         mark.smaller ?? [],
+        standInSaid(photoId) ?? [],
       ].flat();
       const entries: ExportEntry[] = [];
       for (const { settings: each, suffix } of screenRuns(settings)) {

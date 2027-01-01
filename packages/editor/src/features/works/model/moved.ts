@@ -1,4 +1,4 @@
-import type { PhotoRef } from '@photo/platform';
+import type { PhotoRef, PhotoStamp } from '@photo/platform';
 
 import {
   assetOrigins,
@@ -23,23 +23,28 @@ import { rewriteClosedRecord, saveOpenWorks } from './sync';
  * it is now, when it is the same file still (its size says).
  */
 
-async function follow(moved: MovedPhotos, but: string): Promise<number> {
-  const sizes = new Map<PhotoRef, Promise<number | null>>();
+async function follow(
+  moved: MovedPhotos,
+  but: string,
+  same?: ReadonlySet<PhotoRef>,
+): Promise<number> {
+  const stamps = new Map<PhotoRef, Promise<PhotoStamp | null>>();
   /** Where what `ref` found is now; null when it isn't one that moved, or another file is there. */
-  const now = async (ref: PhotoRef | null, size: number | null) => {
+  const now = async (
+    ref: PhotoRef | null,
+    size: number | null,
+  ): Promise<{ ref: PhotoRef; modified?: number } | null> => {
     const to = ref ? moved[ref] : undefined;
-    if (!to) return null;
+    if (!ref || !to) return null;
     const there =
-      sizes.get(to) ??
+      stamps.get(to) ??
       photoSources()
         .stamp(to)
-        .then(
-          (stamp) => stamp?.size ?? null,
-          () => null,
-        );
-    sizes.set(to, there);
+        .catch(() => null);
+    stamps.set(to, there);
     const is = await there;
-    return is !== null && (size === null || is === size) ? to : null;
+    if (!is || (size !== null && is.size !== size)) return null;
+    return same?.has(ref) ? { ref: to, modified: is.modified } : { ref: to };
   };
   let found = 0;
 
@@ -55,7 +60,7 @@ async function follow(moved: MovedPhotos, but: string): Promise<number> {
   ]) {
     const to = await now(await refOf(origin), stampOf(origin).size);
     if (!to) continue;
-    origin.ref = to;
+    origin.ref = to.ref;
     isOpenMoved = true;
   }
 
@@ -70,7 +75,7 @@ async function follow(moved: MovedPhotos, but: string): Promise<number> {
       let isLinkMoved = false;
       for (const [asset, link] of Object.entries(record.linked)) {
         const to = await now(link.ref, link.size);
-        linked[asset] = to ? { ...link, ref: to } : link;
+        linked[asset] = to ? { ...link, ...to } : link;
         isLinkMoved ||= !!to;
       }
       if (!own && !isLinkMoved) return null;
@@ -80,7 +85,7 @@ async function follow(moved: MovedPhotos, but: string): Promise<number> {
           ...record,
           linked,
           ...(own && source.kind === 'file'
-            ? { source: { ...source, ref: own } }
+            ? { source: { ...source, ...own } }
             : {}),
         },
       };

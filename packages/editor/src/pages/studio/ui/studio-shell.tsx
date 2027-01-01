@@ -61,6 +61,7 @@ import {
   startWatchedFolders,
 } from '../../../widgets/import-photos';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
+import { openPhotosFile, PHOTOS_FILE } from '../../../widgets/library-file';
 import { openLutFiles } from '../../../widgets/luts';
 import { useHistoryKeys } from '../lib/history-keys';
 import { useOpeningKeys } from '../lib/opening-keys';
@@ -75,6 +76,11 @@ function putSwatches(swatches: SwatchEntry[]): number {
 /** Library files brought into the library here, said how many of what they hold are new. */
 async function openLibraries(files: File[]) {
   for (const file of files) {
+    if (file.name.toLowerCase().endsWith(PHOTOS_FILE)) {
+      // One at a time: it asks before anything comes in.
+      void openPhotosFile(file);
+      continue;
+    }
     try {
       const count = await openLibraryFile(file);
       toast.add({

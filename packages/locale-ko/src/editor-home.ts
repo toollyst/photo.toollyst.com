@@ -627,4 +627,10 @@ export const editorHome: Messages = {
   'Bring in the {count} photos there now': '지금 있는 사진 {count}장도 들이기',
   'Stop watching': '그만 지켜보기',
   Watch: '지켜보기',
+  'Keep small copies': '작은 사본 두기',
+  'Remove the small copies': '작은 사본 지우기',
+  'A library’s file…': '라이브러리 파일…',
+  'Find missing photos…': '없어진 사진 찾기…',
+  'Export as a library…': '라이브러리로 내보내기…',
+  'Export the library…': '라이브러리 내보내기…',
 };

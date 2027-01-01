@@ -522,6 +522,10 @@ export type MemoryWindow = DocumentDeps &
     /** The photos kept twice (set by a test). */
     duplicates_: string[][];
     watched_: WatchedFolder[];
+    /** The works kept small too. */
+    small_: Set<string>;
+    /** Library files brought in, and made: which works. */
+    libraries_: unknown[];
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -702,6 +706,8 @@ export function createMemoryWindow(
     culling_: {},
     duplicates_: [],
     watched_: [],
+    small_: new Set(),
+    libraries_: [],
     snapshots_: new Map(),
     autoSync_: null,
     shareLocation_: true,
@@ -1304,6 +1310,13 @@ export function createMemoryWindow(
       }
       return made;
     },
+    async smallCopy(_context, id, keep) {
+      if (!window.recent.some((each) => each.id === id)) {
+        throw new Error(`No work ${id}.`);
+      }
+      if (keep) window.small_.add(id);
+      else window.small_.delete(id);
+    },
     async recentWorks() {
       return window.recent.map(({ lost: _, ...work }) => ({
         ...work,
@@ -1311,6 +1324,10 @@ export function createMemoryWindow(
         broader: broaderKeywords(window.keywords_, work.info.keywords),
         open: open.includes(work.id),
       }));
+    },
+    async bringLibrary(_context, { name }) {
+      window.libraries_.push(name);
+      return { came: ['a'], changed: [], copies: [], same: 1, missing: ['a'] };
     },
     async importPhotos(_context, files, { preset, info, duplicates }) {
       if (
@@ -1805,6 +1822,16 @@ export function createMemoryWindow(
         mimeType: 'image/jpeg',
         data: '/9j/4AAQ',
         bytes: 6,
+      };
+    },
+    async exportLibrary(_context, ids, save) {
+      window.libraries_.push({ ids, save });
+      return {
+        name: 'Toollyst photos.toollyst-photos',
+        mimeType: 'application/vnd.toollyst.photos+zip',
+        data: 'UEsDBA==',
+        bytes: 4,
+        photos: ids?.length ?? window.recent.length,
       };
     },
     async exportPhotos(_context, photoIds, settings, save) {

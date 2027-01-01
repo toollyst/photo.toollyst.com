@@ -35,6 +35,9 @@ const PHOTO_TYPES = [
   'image/x-raw',
 ] as const;
 
+/** A library's file, as export_photos makes one. */
+const LIBRARY_TYPE = 'application/vnd.toollyst.photos+zip';
+
 /** The most of one photo, and of one import, in bytes. */
 const MAX_PHOTO = 16 * 1024 * 1024;
 const MAX_IMPORT = 64 * 1024 * 1024;
@@ -241,7 +244,7 @@ export function recentTools(
       name: 'import_photos',
       title: 'Import photos',
       description:
-        'Lightroom’s Import: photos you bring (base64, at most 16 MB each) into Recent as works, none opened, with a develop preset (copy_to_all_photos list_presets) and keywords, creator, copyright and stars put on as they come in. A file a work has already is left out (Don’t Import Suspected Duplicates) unless duplicates. Returns each work’s id, then list_recent or open_recent.',
+        'Lightroom’s Import: photos you bring (base64, at most 16 MB each) into Recent as works, none opened, with a develop preset (copy_to_all_photos list_presets) and keywords, creator, copyright and stars put on as they come in. A file a work has already is left out (Don’t Import Suspected Duplicates) unless duplicates. Returns each work’s id, then list_recent or open_recent. A library’s file (export_photos’ library) is joined to Recent, nothing of either lost: a photo edited in both is there as the one edited last and a copy; missing: whose files the person still has to find (Import › Find missing photos).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -254,8 +257,8 @@ export function recentTools(
                   .min(1)
                   .describe('Its file name, e.g. "IMG_0412.jpg".'),
                 mimeType: z
-                  .enum(PHOTO_TYPES)
-                  .describe('What kind of photo it is.'),
+                  .enum([...PHOTO_TYPES, LIBRARY_TYPE])
+                  .describe('What kind of photo it is, or a library’s file.'),
                 data: z
                   .string()
                   .min(1)
@@ -286,11 +289,22 @@ export function recentTools(
         if (bytes > MAX_IMPORT) {
           throw new Error('Bring at most 64 MB at once: import the rest next.');
         }
-        return jsonResult(
-          importedOut(
-            await deps.importPhotos(context, clean, importOptions(fields)),
-          ),
+        const libraries = [];
+        for (const file of clean) {
+          if (file.mimeType !== LIBRARY_TYPE) continue;
+          libraries.push(await deps.bringLibrary(context, file));
+        }
+        const photos = clean.filter(
+          ({ mimeType }) => mimeType !== LIBRARY_TYPE,
         );
+        return jsonResult({
+          ...(libraries.length ? { libraries } : {}),
+          ...(photos.length
+            ? importedOut(
+                await deps.importPhotos(context, photos, importOptions(fields)),
+              )
+            : {}),
+        });
       },
     }),
     tool({

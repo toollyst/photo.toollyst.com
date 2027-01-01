@@ -22,6 +22,7 @@ import { FLOAT_TIFF_TYPE, isFloatTiff } from '@photo/engine';
 
 import { eachOf } from '../../../shared/lib/each-of';
 import { files } from '../../../shared/platform';
+import type { SmallCopies } from '../model/small';
 import type { WorkRecord } from '../model/types';
 import { workRefs } from './assets';
 import {
@@ -424,3 +425,30 @@ export const readWorkBeside = (): Promise<
 
 export const writeWorkBeside = (beside: Readonly<Record<string, unknown>>) =>
   files().write(BESIDE, JSON.stringify(beside));
+
+/*
+ * A photo made small, kept with its work for when its file is away
+ * (Lightroom's Smart Previews), and what is known of each:
+ *   works/<id>/small
+ *   library/small.json
+ */
+
+const smallPath = (id: string) => `${dirOf(id)}/small`;
+
+export const readWorkSmall = async (id: string): Promise<File | null> => {
+  const file = await files().read(smallPath(id));
+  return file?.size ? file : null;
+};
+
+export const writeWorkSmall = (id: string, file: Blob) =>
+  files().write(smallPath(id), file);
+
+export const removeWorkSmall = (id: string) => files().remove(smallPath(id));
+
+const SMALL = `${LIBRARY}/small.json`;
+
+export const readWorkSmalls = (): Promise<LibraryRead<SmallCopies>> =>
+  readLibraryFile(SMALL, isRecord, (raw) => raw as SmallCopies, {});
+
+export const writeWorkSmalls = (small: SmallCopies) =>
+  files().write(SMALL, JSON.stringify(small));

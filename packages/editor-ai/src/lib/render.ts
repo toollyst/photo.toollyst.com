@@ -21,6 +21,7 @@ import {
   galleryPhotos,
   type NotDrawn,
   notDrawnSaid,
+  photosFile,
   pictureWithSoon,
   pressHere,
   printPhotos,
@@ -31,6 +32,7 @@ import {
   slideshowPhotos,
   usePhotoStore,
 } from '@photo/editor';
+import { saver } from '@photo/editor/platform';
 import {
   type ColorShow,
   inkLimitOf,
@@ -370,6 +372,35 @@ export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
     slides: made.slides,
     seconds: made.seconds,
     ...(made.smaller ? { smaller: made.smaller.note } : {}),
+  };
+};
+
+/** The largest file handed to an agent (the tools' own). */
+const MAX_HANDED = 20 * 1024 * 1024;
+
+/**
+ * A library's file for an agent. Who is in the photos never goes to one,
+ * and where they were taken only to one the person shares it with.
+ */
+export const exportLibraryForAgent: RenderDeps['exportLibrary'] = async (
+  context,
+  ids,
+  save,
+) => {
+  if (!sharesLocation(context)) {
+    throw new Error(
+      'The file says where the photos were taken, which the person doesn’t share with you: they can export it themselves (Import › Export the library).',
+    );
+  }
+  const made = await photosFile({ ids, people: false });
+  if (!made.count) throw new Error('There are no such works in Recent.');
+  if (save) await saver().save(made.file, made.name);
+  return {
+    name: made.name,
+    mimeType: 'application/vnd.toollyst.photos+zip',
+    data: made.file.size > MAX_HANDED ? '' : await base64Of(made.file),
+    bytes: made.file.size,
+    photos: made.count,
   };
 };
 

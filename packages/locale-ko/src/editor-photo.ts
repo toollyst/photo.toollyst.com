@@ -799,4 +799,91 @@ export const editorPhoto: Messages = {
   '1 photo came in from {folder}': '{folder}에서 사진 1장이 들어왔습니다',
   '{count} photos came in from {folder}':
     '{folder}에서 사진 {count}장이 들어왔습니다',
+  'The list of small copies couldn’t be read':
+    '작은 사본 목록을 읽지 못했습니다',
+  '{name} is on its small copy': '{name}을(를) 작은 사본으로 열었습니다',
+  'Its file isn’t here now, so it shows {side} px a side. Your edits go on the photo itself once it is back.':
+    '지금은 원본 파일이 없어 긴 변 {side}px로 보입니다. 원본이 돌아오면 편집이 원본에 그대로 들어갑니다.',
+  '{name} is here again': '{name} 원본이 돌아왔습니다',
+  'Your edits go on the photo itself.': '편집이 원본에 그대로 들어갑니다.',
+  'Use the photo': '원본으로 열기',
+  'It is made from the small copy, {side} px a side: the photo’s own file isn’t here. Export it again once it is.':
+    '원본 파일이 없어 긴 변 {side}px인 작은 사본으로 만들었습니다. 원본이 있을 때 다시 내보내세요.',
+  'Making small copies…': '작은 사본을 만드는 중…',
+  '1 photo is kept small too': '사진 1장의 작은 사본을 두었습니다',
+  '{count} photos are kept small too':
+    '사진 {count}장의 작은 사본을 두었습니다',
+  'You can edit them while their files are away.':
+    '원본 파일이 없을 때도 고칠 수 있습니다.',
+  'The small copies couldn’t be kept': '작은 사본을 두지 못했습니다',
+  'The photos couldn’t be brought in': '사진을 들여오지 못했습니다',
+  'Looking for photos…': '사진 찾는 중…',
+  'Looking at the file…': '파일 보는 중…',
+  'Bringing photos in…': '사진 들여오는 중…',
+  'Each place they were is looked at.': '사진이 있던 자리를 하나씩 봅니다.',
+  'Export the library': '라이브러리 내보내기',
+  'Export as a library': '라이브러리로 내보내기',
+  '1 photo with its edits, stars, keywords, collections and history, in one file to bring in on another computer.':
+    '사진 1장의 편집, 별, 키워드, 모음, 기록을 파일 하나에 담아 다른 컴퓨터에서 들여옵니다.',
+  '{count} photos with their edits, stars, keywords, collections and history, in one file to bring in on another computer.':
+    '사진 {count}장의 편집, 별, 키워드, 모음, 기록을 파일 하나에 담아 다른 컴퓨터에서 들여옵니다.',
+  'The photos themselves too': '사진 파일도 함께',
+  '{size}, in a folder beside the file.': '{size}, 파일 옆의 폴더에 둡니다.',
+  'In a folder beside the file.': '파일 옆의 폴더에 둡니다.',
+  'The photos themselves don’t go in it. Take them along as they are, and find them there once.':
+    '사진 파일은 담기지 않습니다. 따로 옮긴 뒤 거기서 한 번만 찾아 주세요.',
+  'Who is in them': '사진 속 사람',
+  'The names you gave and the faces they are known by.':
+    '지어 준 이름과 알아보는 데 쓰는 얼굴입니다.',
+  'Choose a folder…': '폴더 고르기…',
+  'Exporting the library…': '라이브러리 내보내는 중…',
+  '1 photo is in the library’s file': '사진 1장을 라이브러리 파일에 담았습니다',
+  '{count} photos are in the library’s file':
+    '사진 {count}장을 라이브러리 파일에 담았습니다',
+  '{name} isn’t where it was, so the photo itself stayed.':
+    '{name}이(가) 있던 자리에 없어 사진 파일은 담지 못했습니다.',
+  '{count} aren’t where they were, so the photos themselves stayed.':
+    '{count}장이 있던 자리에 없어 사진 파일은 담지 못했습니다.',
+  'Couldn’t export the library': '라이브러리를 내보내지 못했습니다',
+  'Keep both': '둘 다 두기',
+  'The one edited last, and the other beside it as a copy.':
+    '나중에 고친 것을 쓰고, 다른 것은 사본으로 둡니다.',
+  'The one edited last': '나중에 고친 것',
+  'The one here': '여기 있는 것',
+  'Bring in 1 photo': '사진 1장 들여오기',
+  'Bring in {count} photos': '사진 {count}장 들여오기',
+  'All are new here.': '모두 여기 없던 사진입니다.',
+  '{fresh} new here, {known} here already.':
+    '{fresh}장은 새 사진, {known}장은 이미 있습니다.',
+  '1 was edited both here and there. Keep:':
+    '1장을 양쪽에서 고쳤습니다. 둘 것:',
+  '{count} were edited both here and there. Keep:':
+    '{count}장을 양쪽에서 고쳤습니다. 둘 것:',
+  'Bring in': '들여오기',
+  '1 photo came in.': '사진 1장이 들어왔습니다.',
+  '{count} photos came in.': '사진 {count}장이 들어왔습니다.',
+  '1 here is now as it was there.':
+    '여기 있던 1장이 그쪽 편집대로 바뀌었습니다.',
+  '{count} here are now as they were there.':
+    '여기 있던 {count}장이 그쪽 편집대로 바뀌었습니다.',
+  '1 is kept as a copy too.': '1장은 사본으로도 두었습니다.',
+  '{count} are kept as copies too.': '{count}장은 사본으로도 두었습니다.',
+  '1 stayed as it is.': '1장은 그대로입니다.',
+  '{count} stayed as they are.': '{count}장은 그대로입니다.',
+  '1 photo isn’t where it was': '사진 1장이 제자리에 없습니다',
+  '{count} photos aren’t where they were': '사진 {count}장이 제자리에 없습니다',
+  'The library is here': '라이브러리를 들여왔습니다',
+  'Every photo is where it was': '모든 사진이 제자리에 있습니다',
+  'This browser can’t find photos in a folder again.':
+    '이 브라우저는 폴더의 사진을 다시 찾지 못합니다.',
+  '1 was found.': '1장을 찾았습니다.',
+  '{count} were found.': '{count}장을 찾았습니다.',
+  'None of them was in that folder.': '그 폴더에는 찾는 사진이 없었습니다.',
+  'Pick the folder they are in, or the disk: each is found by its name and size.':
+    '사진이 든 폴더나 디스크를 고르세요. 이름과 크기로 하나씩 찾습니다.',
+  'Look in a folder…': '폴더에서 찾기…',
+  'It is not a library of photos.': '사진 라이브러리 파일이 아닙니다.',
+  'The file is damaged.': '파일이 손상되었습니다.',
+  'Recent is turned off on this device: turn it on to import.':
+    '이 기기에서 최근이 꺼져 있습니다. 들여오려면 켜세요.',
 };

@@ -44,6 +44,7 @@ import {
 import {
   type AssetLink,
   inWorkTurn,
+  loadSmall,
   type MovedPhotos,
   madeAsset,
   photosMoved,
@@ -52,8 +53,10 @@ import {
   readWorkDocument,
   readWorkHistory,
   readWorkRecordOf,
+  readWorkSmall,
   readWorkSnapshots,
   readWorkThumb,
+  useWorksStore,
   type WorkRecord,
   type WorkSource,
 } from '../../../entities/work';
@@ -296,13 +299,83 @@ async function fileAt(ref: string): Promise<File | null> {
   return found instanceof File ? found : null;
 }
 
+/** What stands in for a work's file while it is away: the small copy kept of it. */
+type StandIn = {
+  origin: PhotoOrigin & { kind: 'file' };
+  picture: () => Promise<Blob>;
+};
+
+/** The small copy of a work's photo, or of another work's on the same file; null when none was kept. */
+async function standInOf(record: WorkRecord): Promise<StandIn | null> {
+  const { source } = record;
+  if (source.kind !== 'file' || source.project) return null;
+  const small = await loadSmall().catch(() => null);
+  if (!small) return null;
+  const of = small[record.id]
+    ? record.id
+    : source.ref &&
+      useWorksStore
+        .getState()
+        .works?.find(
+          (each) =>
+            small[each.id] &&
+            each.source.kind === 'file' &&
+            each.source.ref === source.ref,
+        )?.id;
+  const kept = of ? await readWorkSmall(of).catch(() => null) : null;
+  if (!of || !kept) return null;
+  const { name, type, ref } = source;
+  const now = {
+    size: source.size ?? kept.size,
+    modified: source.modified ?? 0,
+  };
+  const file = new File([kept], name, { type, lastModified: now.modified });
+  return {
+    origin: { kind: 'file', file, ref, now, small: small[of].side },
+    // As large as the photo is: every size and place on it is the same.
+    picture: async () =>
+      isRaw(file)
+        ? converted(await rawToPng(file))
+        : renderEngine.smallPicture(
+            kept,
+            record.width,
+            record.height,
+            smallAs(type, 0.95),
+          ),
+  };
+}
+
+/**
+ * The file a photo is kept small as, and large again for its pixels: one
+ * that may be see-through stays so.
+ */
+export const smallAs = (type: string, quality: number) => ({
+  type: /png|webp|avif|gif|tiff/.test(type) ? 'image/webp' : 'image/jpeg',
+  quality,
+});
+
+/** Says that a photo's file is away, and what is worked on instead. */
+function tellStandIn(name: string, side: number) {
+  toast.add({
+    type: 'info',
+    title: translate('{name} is on its small copy', {
+      name: shortenMiddle(name),
+    }),
+    description: translate(
+      'Its file isn’t here now, so it shows {side} px a side. Your edits go on the photo itself once it is back.',
+      { side },
+    ),
+    timeout: 8000,
+  });
+}
+
 /**
  * The pixels of the work's linked assets, read from the person's files
  * again, and the files that aren't where they were (or no longer have the
  * part). Assets here already (another open photo uses them) are skipped,
  * and those only its history draws: they are read when it is gone back to.
  */
-async function findLinked(record: WorkRecord) {
+async function findLinked(record: WorkRecord, standIn?: StandIn | null) {
   const byFile = new Map<string, [string, AssetLink][]>();
   const past = new Set(record.history?.past.assets);
   for (const [id, link] of Object.entries(record.linked)) {
@@ -312,14 +385,23 @@ async function findLinked(record: WorkRecord) {
   const found = new Map<string, Found>();
   const missing: MissingFile[] = [];
   for (const [ref, links] of byFile) {
-    const file = await fileAt(ref).catch(() => null);
+    const own = standIn?.origin.ref === ref ? standIn.origin : null;
+    const file = own?.file ?? (await fileAt(ref).catch(() => null));
     const read = file
       ? await readLinkedParts(file, links).catch(() => new Map<string, Blob>())
       : new Map<string, Blob>();
     for (const [id, link] of links) {
       const blob = read.get(id);
       if (file && blob) {
-        found.set(id, { blob, origin: { file, part: link.part, ref } });
+        found.set(id, {
+          blob,
+          origin: {
+            file,
+            part: link.part,
+            ref,
+            ...(own?.now ? { now: own.now } : {}),
+          },
+        });
       }
     }
     const left = links.filter(([id]) => !read.has(id));
@@ -391,8 +473,11 @@ async function photoOf(
   });
   setPhotoOrigin(photo.id, origin);
   // As it was left: its files, and the layers its answers were kept with.
+  const small = (await loadSmall().catch(() => null))?.[record.id];
   const same =
     isOnSameFiles(record, origin) &&
+    // What was drawn on its small copy is not the photo's own.
+    !(small?.used && origin.kind === 'file' && !origin.small) &&
     (!record.answers ||
       record.answers.of === layersDigest(written as SavedDocument));
   // What models answered for it: none is asked again.
@@ -441,7 +526,15 @@ async function foundPhoto(id: string): Promise<Photo | null> {
   const record = await inWorkTurn(id, () => readWorkRecordOf(id));
   if (!record) return null;
   const { source } = record;
-  const { found } = await findLinked(record);
+  const kept =
+    source.kind === 'file' && source.ref
+      ? await photoSources().open(source.ref)
+      : null;
+  const standIn =
+    source.kind === 'file' && !(kept instanceof File)
+      ? await standInOf(record)
+      : null;
+  const { found } = await findLinked(record, standIn);
   if (source.kind === 'canvas') {
     const picture = await blankCanvas(
       record.width,
@@ -454,7 +547,10 @@ async function foundPhoto(id: string): Promise<Photo | null> {
     const { picture, origin } = await madePicture(record, source);
     return photoOf(record, picture, origin, found, { quiet: true });
   }
-  const kept = source.ref ? await photoSources().open(source.ref) : null;
+  if (standIn) {
+    const picture = await standIn.picture();
+    return photoOf(record, picture, standIn.origin, found, { quiet: true });
+  }
   if (!(kept instanceof File)) return null;
   const file = typed(kept, record);
   const picture = await pictureOf(file, inProjectOf(record));
@@ -619,8 +715,9 @@ async function openOn(
   picture: Blob,
   origin: PhotoOrigin,
   { ask = true, behind = false }: OpenHow = {},
+  standIn: StandIn | null = null,
 ): Promise<WorkOpening> {
-  const { found, missing } = await findLinked(record);
+  const { found, missing } = await findLinked(record, standIn);
   if (!missing.length || !ask) {
     return { opened: await putOn(record, picture, origin, found, behind) };
   }
@@ -851,6 +948,21 @@ export async function openWork(
       if ('opened' in opening) {
         const photo = usePhotoStore.getState().photos[opening.opened];
         if (photo && !behind) tellDifferences(record, photo.source, file);
+      }
+      return opening;
+    }
+    const standIn = await standInOf(record);
+    if (standIn) {
+      const { origin } = standIn;
+      const opening = await openOn(
+        record,
+        await standIn.picture(),
+        origin,
+        { ask, behind },
+        standIn,
+      );
+      if ('opened' in opening && !behind) {
+        tellStandIn(record.name, origin.small ?? 0);
       }
       return opening;
     }

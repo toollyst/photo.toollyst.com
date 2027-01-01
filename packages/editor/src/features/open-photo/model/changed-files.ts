@@ -184,6 +184,40 @@ async function readAgain(photoId: string) {
   });
 }
 
+/** Photos on their small copy whose own file is said to be back. */
+const back = new Map<string, string>();
+
+/** A photo worked on from its small copy: once its own file is here again, it is opened on it. */
+async function noticeBack(photoId: string) {
+  const origin = photoOrigin(photoId);
+  if (origin?.kind !== 'file' || !origin.small || !origin.ref) return;
+  const isHere = await photoSources()
+    .has(origin.ref)
+    .catch(() => false);
+  if (!isHere || back.has(photoId)) return;
+  const notice = toast.add({
+    type: 'info',
+    title: translate('{name} is here again', {
+      name: shortenMiddle(origin.file.name, 32),
+    }),
+    description: translate('Your edits go on the photo itself.'),
+    timeout: 0,
+    onClose: () => back.delete(photoId),
+    actionProps: {
+      children: translate('Use the photo'),
+      onClick: async () => {
+        toast.close(notice);
+        usePhotoStore.getState().removePhoto(photoId);
+        await openWork(photoId);
+      },
+    },
+  });
+  back.set(photoId, notice);
+}
+
+/** How often a photo on its small copy is looked for. */
+const BACK_MS = 5000;
+
 /** Looks whether the files of the photo shown were changed elsewhere, and says so once. */
 export async function noticeChangedFiles(photoId: string | null) {
   if (!photoId) return;
@@ -231,12 +265,18 @@ export function startNoticingFiles(): () => void {
       console.warn('Files changed elsewhere', error);
     });
   };
+  const lookBack = () => {
+    const { activeId } = usePhotoStore.getState();
+    if (activeId) void noticeBack(activeId);
+  };
+  const timer = setInterval(lookBack, BACK_MS);
   const stop = usePhotoStore.subscribe((now, before) => {
     if (now.activeId !== before.activeId) look();
   });
   window.addEventListener('focus', look);
   return () => {
     stop();
+    clearInterval(timer);
     window.removeEventListener('focus', look);
   };
 }

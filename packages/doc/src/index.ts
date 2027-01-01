@@ -1152,6 +1152,14 @@ export {
   uniqueKeywords,
 } from './library/library';
 export {
+  joinCollections,
+  joinKeywords,
+  joinPeople,
+  joinStacks,
+  type LibraryLists,
+  listsOf,
+} from './library/library-file';
+export {
   type KeywordRow,
   keywordRows,
   keywordsLike,

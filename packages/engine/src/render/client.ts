@@ -11,7 +11,11 @@ import type { OpenedBytes } from '../codecs/opened-file';
 import type { Rect, Size } from '../core/types';
 import type { Glance, GlanceBox } from '../file-worker/glance';
 import type { FilePicture, PictureWanted } from '../file-worker/picture';
-import type { FileWork, FileWorkerMessage } from '../file-worker/protocol';
+import type {
+  FileWork,
+  FileWorkerMessage,
+  PictureAs,
+} from '../file-worker/protocol';
 import type { ScannedPhoto } from '../filters/scan-photos';
 import type { BlemishFace, FaceBlemish } from '../layers/face/blemishes';
 import type { CullReading } from '../layers/face/culling';
@@ -928,6 +932,14 @@ export const renderEngine = {
   ): Promise<Questions[Want]['answer']> =>
     askApart(answerWorker, want, picture),
 
+  /** A RAW's camera data made small, its long side at most `side`, in a worker of its own. */
+  smallRaw: (linear: Blob, side: number): Promise<Blob> =>
+    askApart(answerWorker, 'smallRaw', { linear, side }),
+
+  /** A small one as camera data again, as large as its RAW. */
+  largeRaw: (small: Blob): Promise<Blob> =>
+    askApart(answerWorker, 'largeRaw', small),
+
   /** The photos on a scan, in its pixels, looked for in a worker of its own. It is handed over: the worker closes it. */
   scannedPhotos: (
     picture: ImageBitmap,
@@ -972,11 +984,11 @@ export const renderEngine = {
 
   /**
    * A picture file made `width` × `height` by a file worker (a WebP where
-   * the browser encodes it, else a PNG): one of 24 MP would hold the
-   * window for over 50 ms.
+   * the browser encodes it, else a PNG; or `as` another file): one of
+   * 24 MP would hold the window for over 50 ms.
    */
-  smallPicture: (file: Blob, width: number, height: number) =>
-    askFiles<Blob>((id) => ({ type: 'small', id, file, width, height })),
+  smallPicture: (file: Blob, width: number, height: number, as?: PictureAs) =>
+    askFiles<Blob>((id) => ({ type: 'small', id, file, width, height, as })),
 
   /**
    * What a picture file looks like without opening it (`glanceAt`): made

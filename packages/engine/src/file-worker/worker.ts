@@ -41,7 +41,14 @@ function holdOnce() {
 const make = async (asked: FileWork) => {
   if (asked.type === 'join') return { joined: await joinParts(asked.parts) };
   if (asked.type === 'small') {
-    return { small: await smallPicture(asked.file, asked.width, asked.height) };
+    return {
+      small: await smallPicture(
+        asked.file,
+        asked.width,
+        asked.height,
+        asked.as,
+      ),
+    };
   }
   if (asked.type === 'picture') {
     return { picture: await filePicture(asked.file, asked.raw, asked.want) };

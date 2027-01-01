@@ -831,6 +831,59 @@ describe('virtual copies', () => {
   });
 });
 
+test('a work is kept small too, and let go', async () => {
+  const window = createMemoryWindow();
+  const { call } = await connect(window);
+  const id = 'work-rooftop';
+  const kept = await call('virtual_copy', { id, small: 'keep' });
+  expect(kept.data).toEqual({ workId: id, small: true });
+  expect([...window.small_]).toEqual([id]);
+  await call('virtual_copy', { id, small: 'remove' });
+  expect([...window.small_]).toEqual([]);
+  const none = await call('virtual_copy', { id: 'nobody', small: 'keep' });
+  expect(none.result.isError).toBe(true);
+});
+
+describe('a library’s file', () => {
+  const type = 'application/vnd.toollyst.photos+zip';
+
+  test('of works, or of all of Recent, handed over and saved for the person', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const made = await call('export_photos', {
+      photoIds: ['work-rooftop'],
+      library: true,
+      preset: null,
+      settings: null,
+      save: true,
+    });
+    expect(made.result.isError).toBeFalsy();
+    expect(made.result.content[0]).toMatchObject({
+      resource: { mimeType: type },
+    });
+    expect(window.libraries_).toEqual([{ ids: ['work-rooftop'], save: true }]);
+  });
+
+  test('comes in beside the photos it is brought with', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const done = await call('import_photos', {
+      files: [
+        { name: 'x.toollyst-photos', mimeType: type, data: 'UEsDBA==' },
+        { name: 'new.jpg', mimeType: 'image/jpeg', data: '/9j/4AAQ' },
+      ],
+      preset: null,
+      amount: null,
+      duplicates: null,
+    });
+    expect(done.data).toMatchObject({
+      libraries: [{ came: ['a'], same: 1, missing: ['a'] }],
+      imported: [{ name: 'new.jpg' }],
+    });
+    expect(window.libraries_).toEqual(['x.toollyst-photos']);
+  });
+});
+
 describe('syncing settings', () => {
   test('copies only the parts chosen, to the photos chosen', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);

@@ -8,13 +8,17 @@ import {
   askMergeAgain,
   askPages,
   askPaste,
+  askPhotosFile,
   askPlay,
   cn,
   copyEdits,
   mergedOf,
   openAsLayers,
+  removeSmall,
+  runKeepSmall,
   useCollectionsStore,
   useKeyLabels,
+  useSmallStore,
   useStacksStore,
   useT,
 } from '@photo/editor';
@@ -37,6 +41,7 @@ import {
 import { LABELS, STAR_WORDS } from '../../../shared/lib/words';
 import { askSearch } from '../../../shared/model/look';
 import {
+  kept,
   LABEL_KEYS,
   LIBRARY_KEYS,
   markPhotos,
@@ -96,6 +101,7 @@ export function PhotoMenuItems({
   const stacks = useStacksStore((s) => s.stacks) ?? [];
   const menu = kind === 'context' ? CONTEXT : DROPDOWN;
   const { Item, Separator, Shortcut, Sub, SubContent, SubTrigger } = menu;
+  const small = useSmallStore((s) => s.small);
   const collections = useCollectionsStore((s) => s.collections) ?? [];
   const here = useHandCollection();
   const inStack = showing.list.filter(
@@ -147,6 +153,17 @@ export function PhotoMenuItems({
       <Item onClick={() => void duplicatePicked(ids)}>
         <span className="whitespace-nowrap">{t('Duplicate')}</span>
       </Item>
+      {ids.every((id) => small?.[id]) ? (
+        <Item onClick={() => void kept(removeSmall(ids))}>
+          <span className="whitespace-nowrap">
+            {t('Remove the small copies')}
+          </span>
+        </Item>
+      ) : (
+        <Item onClick={() => void runKeepSmall(ids)}>
+          <span className="whitespace-nowrap">{t('Keep small copies')}</span>
+        </Item>
+      )}
       <Item onClick={() => void askScans(ids)}>
         <span className="whitespace-nowrap">{t('Split a scan…')}</span>
       </Item>
@@ -155,6 +172,9 @@ export function PhotoMenuItems({
       </Item>
       <Item onClick={() => askExport(ids)}>
         {line(t('Export…'), LIBRARY_KEYS.export.id)}
+      </Item>
+      <Item onClick={() => askPhotosFile(ids)}>
+        <span className="whitespace-nowrap">{t('Export as a library…')}</span>
       </Item>
       <Item onClick={() => askPages(ids)}>
         {line(t('Print, book, slideshow…'), LIBRARY_KEYS.pages.id)}

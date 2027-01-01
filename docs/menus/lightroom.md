@@ -7,7 +7,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | New Catalog, Open Catalog, Optimize, Rename, Backup | 뺌 | 카탈로그가 없음. 작업이 저마다 파일이고 고칠 것이 없음 |
-| Export as Catalog, Import from Another Catalog | N-27 | 다른 컴퓨터로 라이브러리를 옮기기 |
+| Export as Catalog, Import from Another Catalog | 있음 | 가져오기 › 라이브러리 내보내기, 라이브러리 파일: 편집, 기록, 모음, 스택, 키워드, 사람까지. 양쪽에서 고친 사진은 둘 다 남김 |
 | Import Photos and Video | 있음 | 폴더 열기. 사본은 만들지 않음 |
 | Import › 옮기거나 복사하며 넣기 | 뺌 | 사용자의 결정: 앱이 사람의 파일을 복사해 두지 않음 |
 | Import › Assisted Culling, Auto Stack | 있음 | 골라내기, 스택 묶기 |
@@ -42,7 +42,7 @@
 | Collection Set | 있음 | 모음을 담는 묶음. 지우면 담긴 모음은 남음 |
 | New Folder, Synchronize Folder, Show in Finder | 있음 | 폴더를 열 때마다 새로 읽음 |
 | Find Missing Photos | 있음 | 옮긴 폴더 한 번에 찾기 |
-| Previews › Build, Discard Standard, 1:1, Smart Previews | 있음 | 미리보기는 저절로. 원본 없이 고치는 스마트 미리보기는 N-27 |
+| Previews › Build, Discard Standard, 1:1, Smart Previews | 있음 | 미리보기는 저절로. 원본 없이 고치는 작은 사본은 사진 메뉴의 Keep small copies |
 | Rename Photo | 있음 | 규칙으로 한 번에(앱 안의 이름과 내보내는 이름). 사람의 파일 이름은 바꾸지 않음 |
 | Convert Photo to DNG, Update DNG Preview | 뺌 | 한 회사의 형식으로 다시 싸는 일. 원본을 그대로 둠 |
 | Filter Bar › Text, Attribute, Metadata | 있음 | 거르기 |

@@ -51,6 +51,22 @@ export type ExportDeps = PhotoAccess & {
     bytes: number;
     files: ExportedPhotoFile[];
   }>;
+  /**
+   * Works of Recent (every one when null) in one file for another computer,
+   * with all done to them and said of them but who is in them; with `save`,
+   * also saved for the person. Base64.
+   */
+  exportLibrary(
+    context: ToolContext,
+    ids: string[] | null,
+    save: boolean,
+  ): Promise<{
+    name: string;
+    mimeType: string;
+    data: string;
+    bytes: number;
+    photos: number;
+  }>;
   /** The presets: the app's (`builtIn`), then the person's. */
   exportPresets(): (ExportPreset & { builtIn: boolean })[];
   /**
@@ -340,7 +356,15 @@ export const exportTools = (deps: ExportDeps) => [
           .array(z.string())
           .min(1)
           .nullable()
-          .describe('The open photos, in order; null: every open photo.'),
+          .describe(
+            'The open photos, in order; null: every open photo. With library, photoIds or workIds; null: all of Recent.',
+          ),
+        library: z
+          .boolean()
+          .default(false)
+          .describe(
+            'true: no pictures but one file of the photos’ edits, stars, keywords, collections and history for another computer (Lightroom’s Export as Catalog), which import_photos brings in there. Without the photos’ files, and without who is in them.',
+          ),
         preset: z.string().nullable().describe('A preset’s name, or null.'),
         settings: Settings.nullable().describe(
           'Changes to the preset’s settings; null for none.',
@@ -353,7 +377,36 @@ export const exportTools = (deps: ExportDeps) => [
           ),
       })
       .describe('Which photos, and how.'),
-    run: async ({ photoIds, preset, settings, save }, context) => {
+    run: async ({ photoIds, library, preset, settings, save }, context) => {
+      if (library) {
+        const { data, ...told } = await deps.exportLibrary(
+          context,
+          photoIds,
+          save === true,
+        );
+        if (told.bytes > MAX_EXPORT && save !== true) {
+          throw new Error(
+            `The library is ${Math.round(told.bytes / 1024 / 1024)} MB, more than can be handed back: save it for the person, or fewer photos.`,
+          );
+        }
+        return {
+          content: [
+            ...(told.bytes > MAX_EXPORT
+              ? []
+              : [
+                  {
+                    type: 'resource' as const,
+                    resource: {
+                      uri: `photo://export/${encodeURIComponent(told.name)}`,
+                      mimeType: told.mimeType,
+                      blob: data,
+                    },
+                  },
+                ]),
+            { type: 'text', text: JSON.stringify(told) },
+          ],
+        };
+      }
       const ids =
         photoIds ?? deps.photos(context).photos.map((photo) => photo.id);
       for (const id of ids) photoOf(deps, context, id);

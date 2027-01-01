@@ -18,6 +18,7 @@ import {
   loadKeywordList,
   loadPeople,
   loadPublished,
+  loadSmall,
   loadStacks,
   loadWatched,
   loadWorks,
@@ -54,6 +55,7 @@ function useKept() {
     void loadPeople().catch(() => {});
     void loadCollections().catch(() => {});
     void loadPublished().catch(() => {});
+    void loadSmall().catch(() => {});
     void loadWatched().catch(() => {});
   }, []);
 }

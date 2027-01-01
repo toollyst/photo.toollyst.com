@@ -1,6 +1,8 @@
 import { fittedFileName } from '@photo/doc';
 import { renderEngine } from '@photo/engine';
 
+import { eachOf } from './each-of';
+
 /*
  * A minimal ZIP writer and reader. Images are already compressed, so files
  * are stored as they are (method 0), which keeps this small and fast. The ZIP is a Blob
@@ -31,8 +33,16 @@ export function crc32Of(bytes: Uint8Array): number {
   return (crcOver(0xffffffff, bytes) ^ 0xffffffff) >>> 0;
 }
 
+/** A file read at once rather than a chunk at a time, bytes. */
+const SMALL = 1024 * 1024;
+/** How many files' CRCs are made at once: the device answers many small ones sooner. */
+const AT_ONCE = 32;
+
 /** Reads the file a chunk at a time, so a large one is never in memory twice. */
 export async function crc32(blob: Blob): Promise<number> {
+  if (blob.size <= SMALL) {
+    return crc32Of(new Uint8Array(await blob.arrayBuffer()));
+  }
   let c = 0xffffffff;
   const reader = blob.stream().getReader();
   for (;;) {
@@ -201,15 +211,11 @@ export function zipParts(
   };
 }
 
-export async function createZip(entries: ZipEntry[]): Promise<Blob> {
+export async function createZip(entries: readonly ZipEntry[]): Promise<Blob> {
   const files: ZipFile[] = [];
-  for (const entry of entries) {
-    files.push({
-      name: entry.name,
-      size: entry.blob.size,
-      crc: await crc32(entry.blob),
-    });
-  }
+  await eachOf(entries, AT_ONCE, async ({ name, blob }, index) => {
+    files[index] = { name, size: blob.size, crc: await crc32(blob) };
+  });
   const { locals, directory } = zipParts(files);
   return new Blob(
     [...entries.flatMap((entry, i) => [locals[i], entry.blob]), directory],
@@ -338,41 +344,47 @@ export async function listZip(zip: Blob): Promise<ZipListing[]> {
 }
 
 /**
- * The files in a ZIP, by name (those `wanted`, all unless said): stored
- * ones, and deflated ones as other apps write them. Each is checked against
- * its CRC and the size its directory says, so none unpacks past it. Throws
- * when it isn't a ZIP this reads.
+ * One file of a ZIP: a stored one, or a deflated one as other apps write
+ * them. It is checked against its CRC and the size the directory says, so
+ * it never unpacks past it.
+ */
+export async function readZipped(
+  zip: Blob,
+  { method, crc, packed, unpacked, offset }: ZipListing,
+): Promise<Blob> {
+  // Stored is as packed; deflate never packs past its most.
+  if (method === 0 ? unpacked !== packed : unpacked > packed * MOST_DEFLATED) {
+    throw damaged();
+  }
+  const local = new DataView(
+    await zip.slice(offset, offset + 30).arrayBuffer(),
+  );
+  if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) {
+    throw damaged();
+  }
+  const from =
+    offset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+  const data = zip.slice(from, from + packed);
+  const file =
+    method === 0 ? data : method === 8 ? await inflate(data, unpacked) : null;
+  if (!file) throw new Error('This ZIP file is packed in a way not read here.');
+  if ((await crc32(file)) !== crc) throw damaged();
+  return file;
+}
+
+/**
+ * The files in a ZIP, by name (those `wanted`, all unless said), each as
+ * `readZipped` reads it. Throws when it isn't a ZIP this reads.
  */
 export async function readZip(
   zip: Blob,
   wanted: (name: string) => boolean = () => true,
 ): Promise<Map<string, Blob>> {
   const files = new Map<string, Blob>();
-  for (const { name, method, crc, packed, unpacked, offset } of await listZip(
-    zip,
-  )) {
+  for (const listing of await listZip(zip)) {
+    const { name } = listing;
     if (name.endsWith('/') || !wanted(name)) continue;
-    // Stored is as packed; deflate never packs past its most.
-    if (
-      method === 0 ? unpacked !== packed : unpacked > packed * MOST_DEFLATED
-    ) {
-      throw damaged();
-    }
-    const local = new DataView(
-      await zip.slice(offset, offset + 30).arrayBuffer(),
-    );
-    if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) {
-      throw damaged();
-    }
-    const from =
-      offset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
-    const data = zip.slice(from, from + packed);
-    const file =
-      method === 0 ? data : method === 8 ? await inflate(data, unpacked) : null;
-    if (!file)
-      throw new Error('This ZIP file is packed in a way not read here.');
-    if ((await crc32(file)) !== crc) throw damaged();
-    files.set(name, file);
+    files.set(name, await readZipped(zip, listing));
   }
   return files;
 }

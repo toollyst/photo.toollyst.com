@@ -44,6 +44,10 @@ export type Questions = {
   gathered: { asked: ImageBitmap; answer: Gathered };
   /** The photos laid on a scanner's glass (`photosOnScan`). */
   scanned: { asked: ImageBitmap; answer: ScannedPhoto[] };
+  /** A RAW's camera data (`packRawPixels`) made small, its long side at most `side` (`packSmallRaw`). */
+  smallRaw: { asked: { linear: Blob; side: number }; answer: Blob };
+  /** A small one as camera data again, as large as its RAW (`unpackSmallRaw`). */
+  largeRaw: { asked: Blob; answer: Blob };
   /** A selection's numbers, by each pixel of it. */
   measure: { asked: MeasureRequest; answer: AreaMeasured };
   /** The faces and edges the lines of a drawing close off (`livePaintGraph`). */

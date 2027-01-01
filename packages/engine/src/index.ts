@@ -65,6 +65,7 @@ export {
 } from './codecs/psd-deep';
 export { encodePsd, PSD_SIDE } from './codecs/psd-file';
 export { readPsdProfile } from './codecs/psd-float';
+export { isSmallRaw } from './codecs/small-raw';
 export {
   readSwatchFile,
   type SwatchEntry,
@@ -281,6 +282,7 @@ export {
   type RawDevelop,
   type RawPixels,
   rawGain,
+  unpackRawPixels,
   whiteBalanceGains,
 } from './core/color/raw-develop';
 export {

@@ -37,6 +37,7 @@ import {
   type SaveFor,
 } from './save-for';
 import { sliceFiles } from './slices';
+import { standInSaid } from './stand-in';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
 import { type Making, timelineFile } from './timeline';
@@ -258,7 +259,9 @@ export async function exportedFile(
   // What the hand did and the photo doesn't have yet is in the file too.
   await settled(photoId);
   if (format === 'project') {
-    return projectFile(photoId, { place, answers });
+    const project = await projectFile(photoId, { place, answers });
+    const smaller = standInSaid(photoId);
+    return smaller ? { ...project, smaller } : project;
   }
   const made = await madeFile(photoId, saveFor, format, bits, {
     signal,
@@ -270,6 +273,7 @@ export async function exportedFile(
     : allSaid(
         notDrawnSaid(notDrawn(photoId), { photos: several }),
         made.smaller,
+        standInSaid(photoId),
       );
   const file = smaller ? { ...made, smaller } : made;
   return place ? file : { ...file, blob: await fileWithoutPlace(file.blob) };

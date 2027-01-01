@@ -13,7 +13,9 @@ import type {
 
 type Answers = {
   [Q in Question]: () => Promise<
-    (asked: Questions[Q]['asked']) => Questions[Q]['answer']
+    (
+      asked: Questions[Q]['asked'],
+    ) => Questions[Q]['answer'] | Promise<Questions[Q]['answer']>
   >;
 };
 
@@ -21,6 +23,8 @@ const ANSWERS: Answers = {
   lean: async () => (await import('./lines')).leanIn,
   gathered: async () => (await import('./lines')).gatheredIn,
   scanned: async () => (await import('./scanned')).scannedIn,
+  smallRaw: async () => (await import('./small-raw')).madeSmall,
+  largeRaw: async () => (await import('./small-raw')).madeLarge,
   measure: async () => (await import('./measure')).measured,
   faces: async () => {
     const [{ livePaintGraph }, { pack }] = await Promise.all([
@@ -47,7 +51,7 @@ const scope = self as unknown as {
 scope.onmessage = async ({ data: { question, asked } }) => {
   try {
     const work = (await ANSWERS[question]()) as (asked: unknown) => unknown;
-    const answer = work(asked);
+    const answer = await work(asked);
     scope.postMessage({ answer }, handedOver(answer));
   } catch (error) {
     scope.postMessage({

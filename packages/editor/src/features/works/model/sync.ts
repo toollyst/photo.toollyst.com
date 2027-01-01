@@ -54,9 +54,11 @@ import {
 } from '../../../entities/photo';
 import {
   type AssetLink,
+  changeSmall,
   forgetHistoryLog,
   forgetHistoryLogs,
   inWorkTurn as inTurn,
+  loadSmall,
   logHistory,
   madeAsset,
   putWork,
@@ -75,6 +77,7 @@ import {
   worksBusy,
   worksKept,
   workThumbnail,
+  writeWholeWork,
   writeWork,
 } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
@@ -245,6 +248,18 @@ type NewWork = {
   /** The device had no room for it a moment ago: what could go did. */
   again?: boolean;
 };
+
+/** Notes whether a work with a small copy was last saved on it, or on the photo itself. */
+async function noteSmall(id: string, origin: PhotoOrigin | null) {
+  const used = origin?.kind === 'file' && !!origin.small;
+  const small = await loadSmall().catch(() => null);
+  if (!small?.[id] || !!small[id].used === used) return;
+  await changeSmall((all) => {
+    if (!all[id]) return null;
+    const { used: _, ...rest } = all[id];
+    return { ...all, [id]: used ? { ...rest, used: true } : rest };
+  }).catch(() => {});
+}
 
 async function saveWork(
   photo: Photo,
@@ -422,6 +437,7 @@ async function saveWork(
     snapshots: photo.snapshots ?? last?.snapshots,
   });
   put(record, thumb?.blob);
+  void noteSmall(photo.id, origin);
   if (record.answers) {
     keepAnswers(photo.id, {
       record: () =>
@@ -905,6 +921,27 @@ export const rewriteClosedRecord = (
     });
     if (last) written.set(id, { ...last, record });
     putWork(record);
+  });
+
+/**
+ * Keeps a work with every file of it, from another device or a copy of one
+ * here, in place of the one of its id. False when its photo is open:
+ * nothing is written then. Whoever asks puts it in the list (`putWorks`).
+ */
+export const keepWholeWork = (
+  record: WorkRecord,
+  files: ReadonlyMap<string, Blob>,
+): Promise<boolean> =>
+  inTurn(record.id, async () => {
+    const { id } = record;
+    const isOpen = () => !!usePhotoStore.getState().photos[id];
+    if (isOpen()) return false;
+    await writeClosed(id);
+    await writeWholeWork(record, files);
+    written.delete(id);
+    forgotten.delete(id);
+    forgetClosed(id);
+    return true;
   });
 
 /** The work of a photo that closed is written: nothing more is held for it. */

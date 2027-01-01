@@ -109,9 +109,9 @@ export function handleLibraryFiles(handler: (files: File[]) => unknown) {
   };
 }
 
-/** A library kept as a file. */
+/** A library kept as a file: of colors and styles, or of photos. */
 export const isLibraryFile = (file: File) =>
-  /\.toollyst-library$/i.test(file.name);
+  /\.toollyst-(library|photos)$/i.test(file.name);
 
 /** A printer's profile. */
 export const isPressFile = (file: File) => /\.(icc|icm)$/i.test(file.name);

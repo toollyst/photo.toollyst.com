@@ -336,6 +336,17 @@ export type RecentWorks = {
     duplicates: string[];
     failed: string[];
   }>;
+  /** Joins a library's file (base64) to Recent: what came, what here changed, the copies kept, and whose files aren't here. */
+  bringLibrary(
+    context: ToolContext,
+    file: { name: string; data: string },
+  ): Promise<{
+    came: string[];
+    changed: string[];
+    copies: string[];
+    same: number;
+    missing: string[];
+  }>;
   /** The folders the app looks in for photos that come there (Lightroom's Auto Import), and whether each is there now. */
   watchedFolders(
     context: ToolContext,
@@ -515,6 +526,8 @@ export type Library = {
     id: string,
     boxes: readonly Placement[],
   ): Promise<string[]>;
+  /** Keeps a work's photo small too, or lets that copy go. Throws when its file can't be read. */
+  smallCopy(context: ToolContext, id: string, keep: boolean): Promise<void>;
 };
 
 /**

@@ -116,12 +116,22 @@ export type FileWorkerRequest =
   | { type: 'hold'; ms: number }
   | FileWork;
 
+/** The file a picture is made, and how well (0–1). */
+export type PictureAs = { type: string; quality: number };
+
 /** What the window asks of a file worker itself: it answers with a `made`. */
 export type FileWork =
   /** A download's parts (handed over) made one file, its SHA-256 told (`joinParts`): its `joined`. */
   | { type: 'join'; id: number; parts: Uint8Array[] }
   /** A picture file made small (`smallPicture`): its `small`. */
-  | { type: 'small'; id: number; file: Blob; width: number; height: number }
+  | {
+      type: 'small';
+      id: number;
+      file: Blob;
+      width: number;
+      height: number;
+      as?: PictureAs;
+    }
   /** A look at a picture file without opening it (`glanceAt`): its `glance`. */
   | { type: 'glance'; id: number; file: Blob; box: GlanceBox; raw: boolean }
   /** A picture file for the screen (`filePicture`): its `picture`. */

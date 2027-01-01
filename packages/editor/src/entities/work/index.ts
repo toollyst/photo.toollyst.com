@@ -1,4 +1,5 @@
 export { madeAsset, workAssets, workRefs } from './lib/assets';
+export { readWorkRecord } from './lib/record';
 export {
   hasWorkAnswer,
   readWorkAnswer,
@@ -8,6 +9,7 @@ export {
   readWorkDocument,
   readWorkPeople,
   readWorkRecordOf,
+  readWorkSmall,
   readWorkSnapshots,
   readWorkStacks,
   readWorkThumb,
@@ -15,6 +17,7 @@ export {
   removeWorkAnswer,
   removeWorkAsset,
   removeWorkFiles,
+  removeWorkSmall,
   workAnswerSize,
   workFileSize,
   writeWork,
@@ -22,6 +25,7 @@ export {
   writeWorkBeside,
   writeWorkCollections,
   writeWorkPeople,
+  writeWorkSmall,
   writeWorkStacks,
 } from './lib/repository';
 export { keepTable, letTableGo, readTable } from './lib/tables';
@@ -35,6 +39,7 @@ export {
   editedText,
   whenText,
 } from './lib/when';
+export { readWholeWork, workPaths, writeWholeWork } from './lib/whole';
 export {
   changeKeptCollections,
   loadCollections,
@@ -73,6 +78,12 @@ export {
   loadPublished,
   usePublishedStore,
 } from './model/published';
+export {
+  changeSmall,
+  loadSmall,
+  type SmallCopies,
+  useSmallStore,
+} from './model/small';
 export {
   changeKeptStacks,
   loadStacks,

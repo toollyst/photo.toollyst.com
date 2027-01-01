@@ -1008,7 +1008,7 @@ export function libraryTools(
       name: 'virtual_copy',
       title: 'Make a virtual copy',
       description:
-        'A virtual copy, as Lightroom’s: a second photo on the same file with its own layers to develop another way (the file is never copied). An open photo’s copy opens with its layers; a work in Recent gets a copy there. Returns the copy’s id (a photoId when open, else a workId). With scan, Photoshop’s Crop and Straighten Photos: a scan of several photos becomes one work in Recent each, cut and straight.',
+        'A virtual copy, as Lightroom’s: a second photo on the same file with its own layers to develop another way (the file is never copied). An open photo’s copy opens with its layers; a work in Recent gets a copy there. Returns the copy’s id (a photoId when open, else a workId). With scan, Photoshop’s Crop and Straighten Photos: a scan of several photos becomes one work in Recent each, cut and straight. With small, Lightroom’s Smart Preview of a work: a 2560 px copy kept beside it, so it opens and is edited while its file is away.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -1041,9 +1041,20 @@ export function libraryTools(
             .describe(
               '"find" the photos on a scan (boxes only, nothing made), "split" it where they are found, or split it at your own boxes. null: a plain copy.',
             ),
+          small: z
+            .enum(['keep', 'remove'])
+            .nullable()
+            .default(null)
+            .describe(
+              '"keep" a small copy of the work to edit while its file is away, or "remove" it. null: a plain copy.',
+            ),
         })
         .describe('Which photo.'),
-      run: async ({ id, scan }, context) => {
+      run: async ({ id, scan, small }, context) => {
+        if (small) {
+          await deps.smallCopy(context, id, small === 'keep');
+          return jsonResult({ workId: id, small: small === 'keep' });
+        }
         if (scan) {
           const boxes =
             typeof scan === 'string'

@@ -130,6 +130,7 @@ export {
   flushWorks,
   type KeptWork,
   keepNewWork,
+  keepWholeWork,
   keepWorkThumb,
   linkOf,
   noteEditedBy,

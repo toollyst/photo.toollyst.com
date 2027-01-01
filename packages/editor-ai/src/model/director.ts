@@ -28,6 +28,7 @@ import {
   autoSync,
   behind,
   bringKeywordFile,
+  bringPhotosFile,
   broaderOf,
   canFindByLook,
   changeAction,
@@ -70,6 +71,7 @@ import {
   keepLayers,
   keepMetadataPresets,
   keepPhotoSnapshots,
+  keepSmall,
   keepUp,
   keptLuts,
   keywordList,
@@ -85,6 +87,7 @@ import {
   loadWatched,
   loadWorks,
   lookAtPhotos,
+  lookAtPhotosFile,
   lutFromPhoto,
   measureSelected,
   measureSelection,
@@ -123,11 +126,13 @@ import {
   proposedDocument,
   putOnPhotos,
   readForCulling,
+  readPhotosFile,
   removeAction,
   removeDevelopPreset,
   removeExportPreset,
   removeFromSharedLibrary,
   removeLibraryKeyword,
+  removeSmall,
   renamePhotos,
   savedAction,
   savedActions,
@@ -170,6 +175,7 @@ import {
   beforeAfterForAgent,
   bookPhotosForAgent,
   exportForAgent,
+  exportLibraryForAgent,
   exportPhotosForAgent,
   galleryPhotosForAgent,
   pixelsForAgent,
@@ -787,6 +793,21 @@ const documentDeps: DocumentDeps = {
     });
     return made;
   },
+  async smallCopy(context, id, keep) {
+    if (keep) {
+      const { failed } = await keepSmall([id]);
+      if (failed.length) {
+        throw new Error(
+          `No small copy of ${id}: it isn’t a work in Recent, or its file isn’t there.`,
+        );
+      }
+    } else await removeSmall([id]);
+    toast.add({
+      title: keep
+        ? `${context.caller.client.name} kept a small copy`
+        : `${context.caller.client.name} removed a small copy`,
+    });
+  },
   async importPhotos(context, files, options) {
     const done = await importPhotos(
       files.map(
@@ -817,6 +838,19 @@ const documentDeps: DocumentDeps = {
       duplicates: done.duplicates,
       failed: done.failed,
     };
+  },
+  async bringLibrary(context, { data }) {
+    const file = new Blob([
+      Uint8Array.from(atob(data), (char) => char.charCodeAt(0)),
+    ]);
+    const { stopped: _, ...done } = await bringPhotosFile(
+      await lookAtPhotosFile(await readPhotosFile(file)),
+    );
+    toast.add({
+      title: `${context.caller.client.name} brought in a library`,
+      description: `New in Recent: ${done.came.length}. Changed: ${done.changed.length}. Kept as copies: ${done.copies.length}.`,
+    });
+    return done;
   },
   async openRecent(context, workId) {
     const opened = await openWork(workId);
@@ -916,6 +950,7 @@ export function windowDirector(): DirectorServer {
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
         exportPhotos: exportPhotosForAgent,
+        exportLibrary: exportLibraryForAgent,
         printPhotos: printPhotosForAgent,
         bookPhotos: bookPhotosForAgent,
         galleryPhotos: galleryPhotosForAgent,

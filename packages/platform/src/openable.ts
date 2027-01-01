@@ -68,6 +68,7 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.icc': '',
   '.icm': '',
   '.toollyst-library': '',
+  '.toollyst-photos': '',
   '.ase': '',
   '.aco': '',
   '.css': '',

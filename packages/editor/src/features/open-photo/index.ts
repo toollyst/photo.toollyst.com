@@ -59,6 +59,7 @@ export {
   pictureOf as pictureOfFile,
   readLinkedAsset,
   showPhoto,
+  smallAs,
   startOpeningUnseen,
 } from './model/open-work';
 export { MEDIA_ACCEPT, placeMedia } from './model/place-media';

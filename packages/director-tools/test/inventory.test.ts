@@ -1347,6 +1347,21 @@ const CAPABILITIES: {
     names: ['"find"', '"split"', 'turn'],
   },
   {
+    what: 'a library of photos in one file for another computer',
+    tool: 'export_photos',
+    names: ['library'],
+  },
+  {
+    what: 'a library of another computer joined to this one',
+    tool: 'import_photos',
+    names: ['"application/vnd.toollyst.photos+zip"'],
+  },
+  {
+    what: 'a small copy of a photo to edit while its file is away',
+    tool: 'virtual_copy',
+    names: ['"keep"', '"remove"'],
+  },
+  {
     what: 'place photos: by hand, by a GPX tracklog, and find them near a place',
     tool: 'geotag',
     names: ['gpx', 'offsetMinutes', 'replace'],

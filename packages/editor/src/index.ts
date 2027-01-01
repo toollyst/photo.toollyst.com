@@ -125,6 +125,7 @@ export {
   loadKeywordList,
   loadPeople,
   loadPublished,
+  loadSmall,
   loadStacks,
   loadWatched,
   loadWorks,
@@ -133,6 +134,7 @@ export {
   useLooksStore,
   usePeopleStore,
   usePublishedStore,
+  useSmallStore,
   useStacksStore,
   useWatchedStore,
   useWorksStore,
@@ -912,6 +914,15 @@ export {
   watchFolder,
 } from './widgets/import-photos';
 export {
+  askMissing,
+  askPhotosFile,
+  bringPhotosFile,
+  lookAtPhotosFile,
+  photosFile,
+  pickPhotosFile,
+  readPhotosFile,
+} from './widgets/library-file';
+export {
   addLutFiles,
   addLutFolder,
   findLutFile,
@@ -979,4 +990,9 @@ export {
   useTogether,
 } from './widgets/put-on-photos';
 export { settingsSections } from './widgets/settings-dialog';
+export {
+  keepSmall,
+  removeSmall,
+  runKeepSmall,
+} from './widgets/small-copies';
 export { findOnScan, type ScanFound, splitScan } from './widgets/split-scan';

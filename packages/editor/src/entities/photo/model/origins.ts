@@ -13,6 +13,8 @@ import { fileMetadata } from '../../../shared/lib/file-metadata';
  *   `inProject`: one of the other photos a project file carries (the
  *   photos its layers read), by its id in the file. `now`: which file is
  *   there since a project was saved over the one it was opened from.
+ *   `small`: the file is away, and `file` stands in for it: a copy kept
+ *   with its work, this long a side (`now`: which file it was).
  * - `canvas`: made by the app, so made again: a blank canvas of one color
  *   (`background`), or clear (null) as drawings and Photoshop files open.
  * - `made`: pixels the app made that no file has (several shots merged),
@@ -27,6 +29,7 @@ export type PhotoOrigin =
       ref?: PhotoRef | null;
       inProject?: string;
       now?: PhotoStamp;
+      small?: number;
     }
   | { kind: 'canvas'; background: string | null }
   | {

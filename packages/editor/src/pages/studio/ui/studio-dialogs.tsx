@@ -5,6 +5,7 @@ import {
   PagesDialog,
   PublishedDialog,
 } from '../../../widgets/export-photos';
+import { PhotosFileDialog } from '../../../widgets/library-file';
 import { MergeDialog } from '../../../widgets/merge-photos';
 import {
   LittlePanel,
@@ -25,6 +26,7 @@ export function StudioDialogs() {
       <PublishedDialog />
       <PagesDialog />
       <MergeDialog />
+      <PhotosFileDialog />
     </>
   );
 }
