@@ -5,9 +5,11 @@ import {
   NO_PEOPLE,
   type PeopleIndex,
   type PhotoStack,
+  type PublishedFolder,
   readCollections,
   readKeywordList,
   readPeople,
+  readPublished,
   readSnapshots,
   readStacks,
   type SavedDocument,
@@ -330,6 +332,20 @@ export const readWorkCollections = (): Promise<LibraryRead<Collection[]>> =>
 
 export const writeWorkCollections = (collections: readonly Collection[]) =>
   files().write(COLLECTIONS, JSON.stringify(collections));
+
+/*
+ * Folders photos were exported to and are kept up with (Lightroom's
+ * Publish to a Hard Drive):
+ *   library/published.json
+ */
+
+const PUBLISHED = `${LIBRARY}/published.json`;
+
+export const readWorkPublished = (): Promise<LibraryRead<PublishedFolder[]>> =>
+  readLibraryFile(PUBLISHED, isList, readPublished, []);
+
+export const writeWorkPublished = (published: readonly PublishedFolder[]) =>
+  files().write(PUBLISHED, JSON.stringify(published));
 
 /*
  * Stacks (Lightroom's): works of one moment under the one on top, by id

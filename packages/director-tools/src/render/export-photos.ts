@@ -62,6 +62,20 @@ export type ExportDeps = PhotoAccess & {
   saveExportPreset(name: string, settings: ExportSettings): Promise<boolean>;
   /** Forgets a preset of the person's; false when there is none. Throws, saying why, when it can't. */
   removeExportPreset(name: string): Promise<boolean>;
+  /** The folders photos were exported to and are kept up with, and how many of each's photos were edited since. */
+  exportFolders(): Promise<
+    { id: string; name: string; photos: number; edited: number }[]
+  >;
+  /**
+   * Exports a folder's photos edited since to it again. Files something
+   * else changed there are told and nothing is done (`ask`), written over
+   * or left. Throws, saying why, when the folder can't be written in.
+   */
+  keepUpFolder(
+    context: ToolContext,
+    id: string,
+    existing: 'ask' | 'replace' | 'leave',
+  ): Promise<{ changed: string[] } | { files: number; failed: string[] }>;
 };
 
 /** The largest file handed back in a result, in bytes. */
@@ -377,17 +391,21 @@ export const exportTools = (deps: ExportDeps) => [
     name: 'export_presets',
     title: 'Export presets',
     description:
-      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs (Propose or Auto). A picture watermark’s logo is kept with the preset (watermark.logo), so it marks photos once that photo is closed. Not an edit: done at once.',
+      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs (Propose or Auto). folders: the folders the person exported to and keeps up with, with how many photos were edited since; keep_up (Auto) exports those to it again. A picture watermark’s logo is kept with the preset (watermark.logo), so it marks photos once that photo is closed. Not an edit: done at once.',
     scope: 'read',
     readOnly: false,
     input: z
       .object({
-        action: z.enum(['list', 'save', 'remove']).describe('What to do.'),
+        action: z
+          .enum(['list', 'save', 'remove', 'folders', 'keep_up'])
+          .describe('What to do.'),
         name: z
           .string()
           .min(1)
           .nullable()
-          .describe('save, remove: the preset’s name.'),
+          .describe(
+            'save, remove: the preset’s name; keep_up: the folder’s id.',
+          ),
         from: z
           .string()
           .nullable()
@@ -395,9 +413,42 @@ export const exportTools = (deps: ExportDeps) => [
         settings: Settings.nullable().describe(
           'save: changes to `from`’s settings; null for none.',
         ),
+        changedThere: z
+          .enum(['ask', 'replace', 'leave'])
+          .nullable()
+          .optional()
+          .describe(
+            'keep_up: files something else changed in the folder are told and nothing is done (ask, the default), written over, or left.',
+          ),
       })
       .describe('What to do with which preset.'),
-    run: async ({ action, name, from, settings }, context) => {
+    run: async ({ action, name, from, settings, changedThere }, context) => {
+      if (action === 'folders') {
+        return jsonResult({ folders: await deps.exportFolders() });
+      }
+      if (action === 'keep_up') {
+        // The person's own files are written over.
+        if (!context.caller.scopes.includes('write')) {
+          throw new Error(
+            'Not allowed: keep_up writes files in the person’s folder, which needs Auto.',
+          );
+        }
+        if (!name)
+          throw new Error('Give the folder’s id (folders lists them).');
+        const done = await deps.keepUpFolder(
+          context,
+          name,
+          changedThere ?? 'ask',
+        );
+        return jsonResult(
+          'changed' in done
+            ? {
+                ...done,
+                note: 'Nothing was exported: something else changed these files there. Ask the person, then call again with changedThere replace or leave.',
+              }
+            : done,
+        );
+      }
       if (action !== 'list') {
         // Listing is reading; keeping and forgetting change the device.
         if (!context.caller.scopes.includes('propose')) {

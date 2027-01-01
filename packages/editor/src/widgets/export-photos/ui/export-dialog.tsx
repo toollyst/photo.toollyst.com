@@ -1,6 +1,7 @@
 'use client';
 
 import type { SaveFolder } from '@photo/platform';
+import { toast } from '@photo/ui/components/toast';
 import { useEffect, useMemo, useState } from 'react';
 
 import { rememberExportSettings } from '../../../features/download-image';
@@ -10,9 +11,10 @@ import { saveFolders } from '../../../shared/platform';
 import { SplitDialog, SplitScreen } from '../../../shared/ui/split-dialog';
 import { plannedNames } from '../lib/planned';
 import { closeExport, useExportAsk } from '../model/ask';
-import { type Existing, folderName } from '../model/export';
+import { type Existing, folderName, messageOf } from '../model/export';
 import { keepHow, keptHow } from '../model/kept';
 import { placeFor } from '../model/place';
+import { canKeepUp, editedNow, keepUpWith } from '../model/published';
 import { runExport } from '../model/run';
 import { useChoice } from '../model/use-choice';
 import { Presets } from './presets';
@@ -69,6 +71,8 @@ function ExportScreen({ ids }: { ids: readonly string[] }) {
   const folders = saveFolders();
   const [folder, setFolder] = useState(folders ? before.folder : null);
   const [existing, setExisting] = useState<Existing>(before.existing);
+  const [keepsUp, setKeepsUp] = useState(before.keepUp);
+  const isKept = canKeepUp(ids, runs);
   const there = useThere(ids, runs, folder);
   const files = useMemo(() => ids.length * runs.length, [ids, runs]);
 
@@ -79,10 +83,21 @@ function ExportScreen({ ids }: { ids: readonly string[] }) {
       on: choice.on.slice(),
       folder: to.kind === 'folder' ? to.folder : null,
       existing,
+      keepUp: keepsUp,
     });
     void rememberExportSettings(settings);
     closeExport();
-    void runExport({ ids, runs, to });
+    const edited = editedNow();
+    const exported = await runExport({ ids, runs, to });
+    if (exported && to.kind === 'folder' && keepsUp && isKept) {
+      await keepUpWith(to.folder, runs, ids, edited, exported).catch((error) =>
+        toast.add({
+          type: 'error',
+          title: t('The folder can’t be kept up with'),
+          description: t(messageOf(error)),
+        }),
+      );
+    }
   };
 
   return (
@@ -109,6 +124,8 @@ function ExportScreen({ ids }: { ids: readonly string[] }) {
         onExisting={setExisting}
         there={there}
         isShared={phone}
+        keepsUp={isKept ? keepsUp : null}
+        onKeepsUp={setKeepsUp}
       />
       <ExportSettingsForm settings={settings} onChange={change} />
     </SplitScreen>

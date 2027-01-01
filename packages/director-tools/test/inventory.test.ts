@@ -1226,6 +1226,11 @@ const CAPABILITIES: {
     names: ['"list"', '"save"', '"remove"'],
   },
   {
+    what: 'folders exported to, brought up to date',
+    tool: 'export_presets',
+    names: ['"folders"', '"keep_up"', 'changedThere', '"leave"'],
+  },
+  {
     what: 'swatches saved as Adobe Swatch Exchange',
     tool: 'export',
     names: ['"ase"'],

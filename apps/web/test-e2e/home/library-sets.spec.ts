@@ -153,6 +153,16 @@ test('photos are dragged into an order of their own, which their files go by', a
   await page.getByRole('button', { name: /^Order/ }).click();
   await page.getByRole('menuitem', { name: 'Own order' }).click();
   await expect.poll(() => shown(page)).toEqual(own);
+  // What is done with them goes by it: their numbers, as an export's and a book's pages.
+  await cells.first().locator('[data-photo-press]').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Rename…' }).click();
+  const names = page.getByRole('dialog', { name: 'Rename 3 photos' });
+  await names.getByRole('textbox', { name: 'New name' }).fill('{n}');
+  await expect(names.getByRole('listitem')).toHaveText(
+    own.map((each, n) => new RegExp(`^IMG_000${each}.*${n + 1}\\.\\w+$`)),
+  );
 });
 
 test('photos dragged onto a collection are in it', async ({ page }) => {

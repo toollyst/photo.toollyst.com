@@ -337,3 +337,32 @@ describe('export with settings', () => {
     expect(refused.result.isError).toBe(true);
   });
 });
+
+test('folders kept up with are told, and brought up to date once what changed there is answered', async () => {
+  const window = createMemoryWindow();
+  const { call, attempt } = await connectAgent(window, 'auto');
+  const preset = { from: null, settings: null };
+  const told = await call('export_presets', {
+    action: 'folders',
+    name: null,
+    ...preset,
+  });
+  expect(told.data.folders).toEqual([
+    { id: 'prints', name: 'Prints', photos: 3, edited: 1 },
+  ]);
+  const keepUp = { action: 'keep_up', name: 'prints', ...preset };
+  window.changedThere = ['a.jpg'];
+  expect((await call('export_presets', keepUp)).data).toMatchObject({
+    changed: ['a.jpg'],
+  });
+  expect(
+    (await call('export_presets', { ...keepUp, changedThere: 'leave' })).data,
+  ).toEqual({ files: 1, failed: [] });
+  const gone = await attempt('export_presets', { ...keepUp, name: 'x' });
+  expect(gone.result.isError).toBe(true);
+
+  // Files of the person's are written over: not by one that only suggests.
+  const asked = await connectAgent(window, 'propose');
+  const no = await asked.attempt('export_presets', keepUp);
+  expect(no.text).toContain('Auto');
+});

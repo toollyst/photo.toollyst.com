@@ -2,6 +2,7 @@
 
 import type { SaveFolder } from '@photo/platform';
 import { Button } from '@photo/ui/components/button';
+import { Checkbox } from '@photo/ui/components/checkbox';
 import { FolderIcon } from 'lucide-react';
 
 import { msg, useT } from '../../../shared/i18n';
@@ -24,6 +25,8 @@ export function Where({
   onExisting,
   there,
   isShared,
+  keepsUp,
+  onKeepsUp,
 }: {
   folder: SaveFolder | null;
   onFolder: (folder: SaveFolder) => void;
@@ -33,6 +36,9 @@ export function Where({
   there: number;
   /** A phone's: they go to the share sheet. */
   isShared: boolean;
+  /** Whether the folder is kept up with from now on; null: what goes there can't be. */
+  keepsUp?: boolean | null;
+  onKeepsUp?: (on: boolean) => void;
 }) {
   const t = useT();
   const folders = saveFolders();
@@ -85,6 +91,21 @@ export function Where({
                         count: there,
                       })}
                 </p>
+              ) : null}
+              {keepsUp !== null && onKeepsUp ? (
+                // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox is in it
+                <label className="flex items-start gap-2.5 text-(length:--text-ui) pointer-coarse:min-h-11">
+                  <Checkbox
+                    checked={keepsUp}
+                    onCheckedChange={onKeepsUp}
+                    className="mt-0.5"
+                  />
+                  <span className="[overflow-wrap:anywhere]">
+                    {t(
+                      'Keep up with this folder: photos edited later can be exported to it again at a press.',
+                    )}
+                  </span>
+                </label>
               ) : null}
             </>
           ) : null}

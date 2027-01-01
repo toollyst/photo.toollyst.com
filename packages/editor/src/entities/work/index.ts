@@ -62,6 +62,11 @@ export {
   usePeopleStore,
 } from './model/people';
 export {
+  changePublished,
+  loadPublished,
+  usePublishedStore,
+} from './model/published';
+export {
   changeKeptStacks,
   loadStacks,
   useStacksStore,

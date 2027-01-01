@@ -587,4 +587,5 @@ export const editorHome: Messages = {
   'Your files keep their names.': '원본 파일의 이름은 그대로입니다.',
   '1 photo is kept twice or more.':
     '같은 것이 둘 넘게 있는 사진이 1장 있습니다.',
+  'Exported folders': '내보낸 폴더',
 };

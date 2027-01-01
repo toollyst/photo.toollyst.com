@@ -15,9 +15,16 @@ export type KeptHow = {
   /** The folder it went in; null: the downloads. */
   folder: SaveFolder | null;
   existing: Existing;
+  /** The folder was to be kept up with. */
+  keepUp: boolean;
 };
 
-const NONE: KeptHow = { on: [], folder: null, existing: 'rename' };
+const NONE: KeptHow = {
+  on: [],
+  folder: null,
+  existing: 'rename',
+  keepUp: false,
+};
 
 export function keptHow(): KeptHow {
   try {
@@ -35,6 +42,7 @@ export function keptHow(): KeptHow {
       existing: ['replace', 'skip'].includes(kept.existing)
         ? kept.existing
         : 'rename',
+      keepUp: kept.keepUp === true,
     };
   } catch {
     return NONE;

@@ -26,6 +26,7 @@ import {
   actionFromHistory,
   actionMaking,
   autoSync,
+  behind,
   bringKeywordFile,
   broaderOf,
   canFindByLook,
@@ -68,6 +69,7 @@ import {
   keepLayers,
   keepMetadataPresets,
   keepPhotoSnapshots,
+  keepUp,
   keptLuts,
   keywordList,
   type LookFor,
@@ -78,6 +80,7 @@ import {
   libraryNews,
   littleMaking,
   loadLutLibrary,
+  loadPublished,
   loadWorks,
   lookAtPhotos,
   lutFromPhoto,
@@ -872,6 +875,30 @@ export function windowDirector(): DirectorServer {
         exportPresets,
         saveExportPreset,
         removeExportPreset,
+        async exportFolders() {
+          const [folders, works] = [await loadPublished(), await loadWorks()];
+          return folders.map((folder) => ({
+            id: folder.id,
+            name: folder.folder.name,
+            photos: folder.photos.length,
+            edited: behind(folder, works),
+          }));
+        },
+        async keepUpFolder(_context, id, existing) {
+          const done = await keepUp(id, { existing });
+          if (done === 'gone') {
+            throw new Error(
+              'There is no such folder, or it may not be written in: the person exports to it again.',
+            );
+          }
+          if ('changed' in done) return done;
+          const { exported } = done;
+          return {
+            files: exported?.files ?? 0,
+            failed:
+              exported?.failed.map(({ name, why }) => `${name}: ${why}`) ?? [],
+          };
+        },
       }),
       createCheckProvider({
         photos: documentDeps.photos,

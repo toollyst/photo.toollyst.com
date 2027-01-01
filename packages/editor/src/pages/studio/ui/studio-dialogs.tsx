@@ -1,6 +1,10 @@
 'use client';
 
-import { ExportDialog, PagesDialog } from '../../../widgets/export-photos';
+import {
+  ExportDialog,
+  PagesDialog,
+  PublishedDialog,
+} from '../../../widgets/export-photos';
 import { MergeDialog } from '../../../widgets/merge-photos';
 import {
   LittlePanel,
@@ -18,6 +22,7 @@ export function StudioDialogs() {
       <PlayDialog />
       <LittlePanel />
       <ExportDialog />
+      <PublishedDialog />
       <PagesDialog />
       <MergeDialog />
     </>

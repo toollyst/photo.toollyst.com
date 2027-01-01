@@ -19,7 +19,7 @@
 | Plug-in Manager | 뺌 | 확장은 에이전트의 길로 |
 | Page Setup, Print | 있음 | 인쇄 |
 | Publish Services | 뺌 | 로그인이 드는 서비스 연결 |
-| Publish Services › Hard Drive | N-26 | 내보낸 폴더를 지금의 편집으로 다시 맞추기 |
+| Publish Services › Hard Drive | 있음 | 내보낸 폴더를 지금의 편집으로 다시 맞추기(고친 사진만, 다른 곳이 바꾼 파일은 물음) |
 | Import › Photoshop Elements, Export › CD | 뺌 | 옛 앱과 옛 매체 |
 | Share for Comments | 뺌 | 서버의 검토. 웹 갤러리 파일로 보냄 |
 

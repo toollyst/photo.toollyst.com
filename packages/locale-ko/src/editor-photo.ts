@@ -762,4 +762,27 @@ export const editorPhoto: Messages = {
   '{count} photos changed a little': '사진 {count}장을 조금씩 바꿈',
   'No other photo was open before this one': '이 사진 전에 연 사진이 없습니다',
   '{name} has no edits to paste': '{name}에는 붙일 편집이 없습니다',
+  'Your exported folders couldn’t be read':
+    '내보낸 폴더의 목록을 읽지 못했습니다',
+  'The folder is gone, or may not be written in.':
+    '폴더가 없거나 쓸 수 없습니다.',
+  '1 of {total} photos was edited since it was exported.':
+    '사진 {total}장 가운데 1장을 내보낸 뒤에 고쳤습니다.',
+  '{count} of {total} photos were edited since they were exported.':
+    '사진 {total}장 가운데 {count}장을 내보낸 뒤에 고쳤습니다.',
+  'Its {count} photos are as they are here.':
+    '사진 {count}장이 모두 지금 모습 그대로입니다.',
+  'These files were changed in the folder by something else. Write over them?':
+    '폴더에서 다른 곳이 바꾼 파일입니다. 덮어쓸까요?',
+  'Files changed in the folder': '폴더에서 바뀐 파일',
+  'Write over them': '덮어쓰기',
+  'Leave them': '그대로 두기',
+  'Keep up no more': '그만 맞추기',
+  'Show the folder': '폴더 보기',
+  'Export all again': '모두 다시 내보내기',
+  'Export 1 photo again': '1장 다시 내보내기',
+  'Export {count} photos again': '{count}장 다시 내보내기',
+  'Keep up with this folder: photos edited later can be exported to it again at a press.':
+    '이 폴더를 계속 맞추기: 나중에 고친 사진만 한 번에 다시 내보낼 수 있습니다.',
+  'The folder can’t be kept up with': '폴더를 계속 맞출 수 없습니다',
 };

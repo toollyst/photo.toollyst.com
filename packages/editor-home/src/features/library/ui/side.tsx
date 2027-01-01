@@ -13,11 +13,14 @@ import {
   peopleList,
 } from '@photo/doc';
 import {
+  askPublished,
+  behind,
   cn,
   useCollectionsStore,
   useIsPhone,
   useKeywordListStore,
   usePeopleStore,
+  usePublishedStore,
   useT,
   type Work,
 } from '@photo/editor';
@@ -37,6 +40,7 @@ import {
   EllipsisIcon,
   FolderIcon,
   FolderPlusIcon,
+  FolderSyncIcon,
   ImagesIcon,
   LibraryIcon,
   type LucideIcon,
@@ -82,8 +86,9 @@ const NAME = 22;
 type Row =
   | { kind: 'all'; count: number }
   | { kind: 'map' }
-  | { kind: 'head'; of: 'collections' | 'people' | 'keywords' }
+  | { kind: 'head'; of: 'collections' | 'published' | 'people' | 'keywords' }
   | ({ kind: 'collection'; count: number } & CollectionRow)
+  | { kind: 'published'; id: string; name: string; count: number }
   | { kind: 'person'; name: string; count: number }
   | { kind: 'faces' }
   | { kind: 'keyword'; row: KeywordRow };
@@ -109,6 +114,7 @@ const placeOf = (row: Row): LibraryPlace | null => {
 const keyOf = (row: Row) => {
   if (row.kind === 'head') return `head:${row.of}`;
   if (row.kind === 'collection') return `collection:${row.collection.id}`;
+  if (row.kind === 'published') return `published:${row.id}`;
   if (row.kind === 'person') return `person:${row.name}`;
   if (row.kind === 'keyword') return `keyword:${row.row.name}`;
   return row.kind;
@@ -270,6 +276,7 @@ function KeywordMenu({ row }: { row: KeywordRow }) {
 const ICONS: Partial<Record<Row['kind'], LucideIcon>> = {
   all: ImagesIcon,
   map: MapIcon,
+  published: FolderSyncIcon,
   person: UserIcon,
   faces: ScanFaceIcon,
 };
@@ -291,6 +298,7 @@ export function LibrarySide({
   const collections = useCollectionsStore((s) => s.collections);
   const list = useKeywordListStore((s) => s.list);
   const people = usePeopleStore((s) => s.people);
+  const published = usePublishedStore((s) => s.published);
   const place = useLibrary((s) => s.place);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -322,11 +330,28 @@ export function LibrarySide({
     () => keywordRows(list ?? [], works, open),
     [list, works, open],
   );
+  // Each says how many of its photos were edited since.
+  const folders = useMemo(
+    (): Row[] =>
+      published?.length && works.length
+        ? [
+            { kind: 'head', of: 'published' },
+            ...published.map((each) => ({
+              kind: 'published' as const,
+              id: each.id,
+              name: each.folder.name,
+              count: behind(each, works),
+            })),
+          ]
+        : [],
+    [published, works],
+  );
   const rows: Row[] = [
     { kind: 'all', count: works.length },
     { kind: 'map' },
     { kind: 'head', of: 'collections' },
     ...counted,
+    ...folders,
     { kind: 'head', of: 'people' },
     ...named,
     { kind: 'faces' },
@@ -389,6 +414,7 @@ export function LibrarySide({
 
   const heads = {
     collections: t('Collections'),
+    published: t('Exported folders'),
     people: t('People'),
     keywords: t('Keywords'),
   };
@@ -457,7 +483,7 @@ export function LibrarySide({
             ? t('Name the faces')
             : row.kind === 'collection'
               ? row.collection.name
-              : row.kind === 'person'
+              : row.kind === 'person' || row.kind === 'published'
                 ? row.name
                 : row.row.name;
     const depth =
@@ -478,7 +504,9 @@ export function LibrarySide({
               : FolderIcon
         : (ICONS[row.kind] ?? TagIcon);
     const count =
-      row.kind === 'faces' || row.kind === 'map'
+      row.kind === 'faces' ||
+      row.kind === 'map' ||
+      (row.kind === 'published' && !row.count)
         ? null
         : row.kind === 'keyword'
           ? row.row.count
@@ -549,6 +577,7 @@ export function LibrarySide({
           title={name}
           onClick={() => {
             if (here) goToPlace(here);
+            else if (row.kind === 'published') askPublished(row.id);
             onGo?.();
           }}
           className={cn(

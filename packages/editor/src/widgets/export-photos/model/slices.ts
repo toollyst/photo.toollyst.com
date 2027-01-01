@@ -49,7 +49,13 @@ export async function saveSlices(
     timeout: 0,
     actionProps: { children: translate('Stop'), onClick: () => stop.abort() },
   });
-  const exported: Exported = { files: 0, skipped: 0, failed: [], entries: [] };
+  const exported: Exported = {
+    files: 0,
+    made: new Map(),
+    skipped: 0,
+    failed: [],
+    entries: [],
+  };
   try {
     await holdingLeave('export', async () => {
       await usePhotoStore.getState().computePhoto(photoId);

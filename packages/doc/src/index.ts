@@ -1191,6 +1191,13 @@ export {
   zoomMap,
 } from './library/map';
 export { readPlace } from './library/place-text';
+export {
+  changedSince,
+  type PublishedFolder,
+  type PublishedPhoto,
+  readPublished,
+  withPublished,
+} from './library/published';
 export { type RenamedPhoto, renamedPhotos } from './library/rename';
 export {
   followLibrary,

@@ -33,6 +33,8 @@ export type ExportPlan = {
   places?: ReadonlyMap<string, number>;
   runs: readonly ExportRun[];
   to: ExportTo;
+  /** Files of the folder that are other photos', by their paths: none of these takes the name of one. */
+  others?: readonly string[];
 };
 
 /** A photo that gave no file, and why. */
@@ -41,6 +43,8 @@ export type ExportFailure = { id: string; name: string; why: string };
 export type Exported = {
   /** Files that are there now, whole. */
   files: number;
+  /** Those each photo made, by their paths: one PDF of several is none of theirs. */
+  made: ReadonlyMap<string, readonly string[]>;
   /** Photos left out: their files are there already. */
   skipped: number;
   failed: ExportFailure[];
@@ -69,6 +73,14 @@ export const nameOf = (id: string) =>
 export const messageOf = (error: unknown) =>
   notSavedSaid(error) ??
   (error instanceof Error ? error.message : String(error));
+
+/** The names, in small letters, of those of these paths that are in the folder itself (null) or the one in it. */
+const inFolder = (paths: readonly string[], inside: string | null) =>
+  paths.flatMap((path) => {
+    const at = path.lastIndexOf('/');
+    const folder = at < 0 ? null : path.slice(0, at);
+    return folder === inside ? path.slice(at + 1).toLowerCase() : [];
+  });
 
 /** Where files are put one after another, and what is done once the last one is. */
 type Sink = {
@@ -122,7 +134,7 @@ export function sinkFor(to: ExportTo, zip = 'photos.zip'): Sink {
  * `onDone` hears how many photos are done.
  */
 export async function exportFiles(
-  { ids, runs, to, places }: ExportPlan,
+  { ids, runs, to, places, others = [] }: ExportPlan,
   {
     onDone,
     signal,
@@ -142,19 +154,35 @@ export async function exportFiles(
         inside,
         taken,
         // One that is there takes a name of its own only when that is asked.
-        used: new Set(existing === 'rename' ? taken : []),
+        used: new Set([
+          ...(existing === 'rename' ? taken : []),
+          ...inFolder(others, inside),
+        ]),
         mark: await pictureMark(settings),
         /** Those that become one PDF. */
         pages: [] as ExportEntry[],
       };
     }),
   );
-  const exported: Exported = { files: 0, skipped: 0, failed: [], entries: [] };
-  const put = async (inside: string | null, name: string, blob: Blob) => {
+  const paths = new Map<string, string[]>();
+  const exported: Exported = {
+    files: 0,
+    made: paths,
+    skipped: 0,
+    failed: [],
+    entries: [],
+  };
+  const put = async (
+    inside: string | null,
+    name: string,
+    blob: Blob,
+    id?: string,
+  ) => {
     const path = inside ? `${inside}/${name}` : name;
     await sink.put(path, blob);
     exported.files++;
     exported.first ??= path;
+    if (id !== undefined) paths.set(id, [...(paths.get(id) ?? []), path]);
   };
   /** The files of the photo before are put as the next one is made. */
   let writing: Promise<void> = Promise.resolve();
@@ -204,7 +232,7 @@ export async function exportFiles(
           for (const { name, blob } of entries) {
             if (existing === 'skip' && taken.has(name.toLowerCase())) {
               isSkipped = true;
-            } else await put(inside, name, blob);
+            } else await put(inside, name, blob, id);
           }
         }
         if (isSkipped) exported.skipped++;

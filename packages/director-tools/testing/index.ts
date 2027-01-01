@@ -426,6 +426,8 @@ export type MemoryWindow = DocumentDeps &
     exportLogos: Map<string, string>;
     /** Why keeping export presets fails, as a full disk; null when it doesn't. */
     exportPresetsFailing: string | null;
+    /** The files something else changed in the folder kept up with. */
+    changedThere: string[];
     /** The LUTs kept on the device; `gone`: its file isn't where it was. */
     luts: (KeptLutView & { gone?: boolean })[];
     /** Those used, by id, in order. */
@@ -627,6 +629,7 @@ export function createMemoryWindow(
     presets: [],
     exportLogos: new Map(),
     exportPresetsFailing: null,
+    changedThere: [],
     luts: [],
     lutsUsed: [],
     blanks: new Set(),
@@ -1931,6 +1934,15 @@ export function createMemoryWindow(
       const before = window.presets.length;
       window.presets = window.presets.filter((preset) => preset.name !== name);
       return window.presets.length < before;
+    },
+    exportFolders: async () => [
+      { id: 'prints', name: 'Prints', photos: 3, edited: 1 },
+    ],
+    async keepUpFolder(_context, id, existing) {
+      if (id !== 'prints') throw new Error('The folder is gone.');
+      return existing === 'ask' && window.changedThere.length
+        ? { changed: window.changedThere }
+        : { files: 1, failed: [] };
     },
     async render({ photoId, document, longestSide, region, keptOnly }) {
       const own = window.drafts.get(photoId) ?? window.committed.get(photoId);
