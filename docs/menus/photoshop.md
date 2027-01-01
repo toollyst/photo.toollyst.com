@@ -31,7 +31,7 @@
 | Package | 있음 | 프로젝트 파일 하나에 사본까지 모두 담음 |
 | Automate › Batch, Create Droplet | 있음 | 액션의 일괄 처리. 드롭릿은 뺌: 바탕 화면의 실행 파일은 서명과 안전 문제 |
 | Automate › Conditional Mode Change | 뺌 | 색 모드로 문서를 나누지 않음 |
-| Automate › Crop and Straighten Photos | N-27 | 스캔 한 장에 든 여러 사진 |
+| Automate › Crop and Straighten Photos | 있음 | 홈의 사진 메뉴 › 스캔한 사진 나누기: 찾은 테두리를 보고 고친 뒤 사진마다 |
 | Automate › Fit Image | 있음 | 이미지 크기, 내보내기의 긴 변 |
 | Automate › Merge to HDR Pro, Photomerge | 있음 | 사진 합치기 창 |
 | Automate › Lens Correction | 있음 | 렌즈 프로필을 여러 사진에 |
