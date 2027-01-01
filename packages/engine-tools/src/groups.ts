@@ -505,13 +505,13 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
     more: [
       {
         label: msg('Position and mix'),
-        keys: ['x', 'y', 'moveX', 'moveY', 'reach', 'mix'],
+        keys: ['x', 'y', 'moveX', 'moveY', 'reach', 'mix', 'between'],
       },
       NOISE_GRADIENT,
     ],
   }),
   'gradient-map': () => ({
-    top: ['gradientType', 'from', 'to', 'stops', 'reverse'],
+    top: ['gradientType', 'from', 'to', 'stops', 'reverse', 'between'],
     more: [NOISE_GRADIENT],
   }),
   adjust: () => ({

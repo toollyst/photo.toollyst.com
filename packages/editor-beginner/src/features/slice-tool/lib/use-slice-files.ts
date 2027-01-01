@@ -56,6 +56,18 @@ export function useSliceFiles(photo: Photo): SliceShown {
   }, [photo, drawn]);
 }
 
+/**
+ * A picture as its own address. It is small, and one of a blob's could be
+ * let go of before the picture it was given to had read it.
+ */
+const dataUrlOf = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
 /** An asset's own picture, small; null until it is there, and when it draws nothing. */
 export function useAssetPicture(photo: Photo, id: string, side: number) {
   const [url, setUrl] = useState<string | null>(null);
@@ -63,8 +75,9 @@ export function useAssetPicture(photo: Photo, id: string, side: number) {
     let live = true;
     const timer = setTimeout(() => {
       assetPicture(photo, id, side).then(
-        (blob) => {
-          if (live) setUrl(blob && URL.createObjectURL(blob));
+        async (blob) => {
+          const made = blob && (await dataUrlOf(blob));
+          if (live) setUrl(made);
         },
         () => {},
       );
@@ -74,6 +87,5 @@ export function useAssetPicture(photo: Photo, id: string, side: number) {
       clearTimeout(timer);
     };
   }, [photo, id, side]);
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
   return url;
 }

@@ -69,8 +69,8 @@ export const fewColors = defineLayer({
       hint: 'How what the colors lack is mixed of them.',
       default: 'even',
       options: [
-        { value: 'even', label: 'Even grain' },
-        { value: 'spread', label: 'Handed on' },
+        { value: 'even', label: 'Even' },
+        { value: 'spread', label: 'Scatter' },
         { value: 'woven', label: 'Woven' },
         { value: 'none', label: 'None' },
       ],

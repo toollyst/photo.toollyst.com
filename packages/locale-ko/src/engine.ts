@@ -3284,8 +3284,6 @@ export const engine: Messages = {
   'Shades between': '사이의 색',
   'How what the colors lack is mixed of them.':
     '색 표에 없는 색을 어떻게 섞어 내는지입니다.',
-  'Even grain': '고른 점',
-  'Handed on': '번지게',
   Woven: '무늬',
   'How much of a shade is mixed: less leaves flatter colors.':
     '사이의 색을 얼마나 섞는지입니다. 줄이면 색이 평평해집니다.',

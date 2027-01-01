@@ -98,7 +98,7 @@ function Colors({
       aria-label={t('Color table')}
       onKeyDown={go}
       // The first and last rows' rings are inside what scrolls.
-      className="-m-1 grid max-h-54 min-w-0 scrollbar-thin grid-cols-8 gap-1 overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent p-1 pointer-coarse:max-h-72 pointer-coarse:grid-cols-7"
+      className="-m-1 grid max-h-54 min-w-0 scrollbar-thin grid-cols-8 gap-1 overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent p-1 pointer-coarse:max-h-72 pointer-coarse:grid-cols-6"
     >
       {shown.map((color) => {
         const as = drawnOf(kept, color);
