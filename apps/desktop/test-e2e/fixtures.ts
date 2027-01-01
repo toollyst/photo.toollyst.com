@@ -235,6 +235,9 @@ export async function openPhotos(
     writeFileSync(path, buffer);
     return path;
   });
+  // A dialog still closing over Home takes the press, and Playwright scrolls
+  // Home to get round it: its ways in have faded away by then.
+  await expect(page.locator('[data-slot$="dialog-overlay"]')).toHaveCount(0);
   // Right after the window loads the button may not be wired yet: click again.
   let chooser: FileChooser | null = null;
   await expect(async () => {
