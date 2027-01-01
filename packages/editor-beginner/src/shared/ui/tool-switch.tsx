@@ -60,7 +60,7 @@ export function ToolSwitch({ photoId, tool, group, label }: Switching) {
           pressed={id === tool}
           onClick={() => takeTool(photoId, id)}
           icon={<Icon className={ICON} />}
-          className="h-9 min-w-0 flex-1 pointer-coarse:h-11"
+          className="h-9 w-full min-w-0 flex-1 pointer-coarse:h-11"
         />
       ))}
     </div>
