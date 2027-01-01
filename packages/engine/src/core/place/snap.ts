@@ -53,6 +53,13 @@ export type SnapGrid = {
 
 export type SnapRect = { x: number; y: number; width: number; height: number };
 
+/** A text's letters to line up with: upright lines at `x`, level ones at `y`, and the ink's box. */
+export type SnapLetters = {
+  box: SnapRect;
+  x: readonly number[];
+  y: readonly number[];
+};
+
 /** What there is to snap to. */
 export type SnapScene = {
   canvas: Size;
@@ -62,6 +69,8 @@ export type SnapScene = {
   artboards?: readonly SnapRect[];
   /** Other objects' boxes (not the one moving). */
   objects?: readonly SnapRect[];
+  /** Letters that are there: where their ink begins and ends, and how high their lines are. */
+  letters?: readonly SnapLetters[];
   /** Snapping to the grid, when on. */
   grid?: SnapGrid | null;
 };
@@ -69,6 +78,7 @@ export type SnapScene = {
 export type SnapKind =
   | 'guide'
   | 'object'
+  | 'letters'
   | 'spacing'
   | 'artboard'
   | 'canvas'
@@ -99,6 +109,7 @@ export type Snapped = {
 const ORDER: SnapKind[] = [
   'guide',
   'object',
+  'letters',
   'spacing',
   'artboard',
   'canvas',
@@ -134,6 +145,16 @@ function targets(scene: SnapScene, axis: Axis): Target[] {
     }
   };
   for (const rect of scene.objects ?? []) edges(rect, 'object');
+  for (const { box, ...lines } of scene.letters ?? []) {
+    const cross = crossOf(box, axis);
+    for (const at of lines[axis]) {
+      out.push({
+        at,
+        kind: 'letters',
+        across: [cross.start, cross.start + cross.size],
+      });
+    }
+  }
   for (const rect of scene.artboards ?? []) edges(rect, 'artboard');
   for (const at of [0, size / 2, size]) {
     out.push({ at, kind: 'canvas', across: [0, across] });

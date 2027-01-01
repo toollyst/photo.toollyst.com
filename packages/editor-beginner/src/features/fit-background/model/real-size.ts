@@ -15,6 +15,7 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import type { Rect } from '@photo/engine';
+import type { UnitOf } from '@photo/ui-fields';
 import { create } from 'zustand';
 
 import { triedHeld } from '../../../shared/model/tools/held';
@@ -84,6 +85,10 @@ const UNITS: Record<string, number> = {
   '"': FOOT / 12,
   '″': FOOT / 12,
 };
+
+/** One number with its unit, in meters. */
+export const unitMeters: UnitOf = (value, unit) =>
+  unit in UNITS ? value * UNITS[unit] : null;
 
 /** A length said with its unit, or in feet and inches ("170 cm", 5'7"), in meters; null for a number alone. */
 export function readMeters(text: string): number | null {

@@ -30,6 +30,7 @@ export const THEIR_NAMES: Readonly<Record<string, string>> = {
   'view.upright': msg('reset view'),
   'view.full': msg('screen mode, full screen, presentation mode'),
   'view.lights': msg('lights out, lights dim'),
+  'scale-bar': msg('place scale marker, scale marker'),
   'view.only': msg('isolation mode, isolate layers, solo'),
   'view.lines': msg('outline, wireframe, GPU preview'),
   'view.pixels': msg('pixel preview'),

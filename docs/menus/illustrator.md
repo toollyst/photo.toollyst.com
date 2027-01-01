@@ -100,7 +100,7 @@
 | Show Hidden Characters | N-28 | |
 | Type Orientation, Legacy Text | 있음 | 세로 쓰기. 옛 글 형식은 열 때 새 형식으로 |
 | Middle Eastern, Indic Composer | N-28 | |
-| Snap to Glyph | N-22 | 글자의 윤곽과 높이에 붙기 |
+| Snap to Glyph | 있음 | 글자의 시작과 끝, 밑줄, 소문자와 대문자 높이에 붙음(붙기가 켜져 있으면) |
 
 ## Select
 

@@ -41,7 +41,7 @@ export function LengthNumber({
   onChange: (px: number) => void;
   className?: string;
 }) {
-  const { unit, step, show, pixels, read } = lengthsOf(photo, frame, axis, {
+  const { unit, step, show, pixels, unitOf } = lengthsOf(photo, frame, axis, {
     place,
   });
   const said = value === null ? null : show(value);
@@ -55,7 +55,7 @@ export function LengthNumber({
       min={Math.min(show(min), said ?? Number.POSITIVE_INFINITY)}
       max={Math.max(show(max), said ?? Number.NEGATIVE_INFINITY)}
       step={step}
-      read={read}
+      unitOf={unitOf}
       onChange={(next) => onChange(Math.min(max, Math.max(min, pixels(next))))}
       className={className}
     />

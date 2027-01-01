@@ -7,6 +7,7 @@ import {
   toPixels,
   type Unit,
 } from '@photo/engine';
+import type { UnitOf } from '@photo/ui-fields';
 
 /*
  * Lengths and places of a photo as its document measures them: numbers in
@@ -33,8 +34,8 @@ export type Lengths = {
   show: (px: number) => number;
   /** A number in the unit, in pixels. */
   pixels: (value: number) => number;
-  /** What was typed with a unit of its own, as a number in this one; null when there is none. */
-  read: (text: string) => number | null;
+  /** A number said with a unit of its own, in this one; null when there is none such. */
+  unitOf: UnitOf;
 };
 
 /**
@@ -60,9 +61,8 @@ export function lengthsOf(
       return Math.round(said(px - zero) * by) / by + 0;
     },
     pixels: (value) => (toPixels(value, unit, ppi, side) ?? value) + zero,
-    read: (text) => {
-      if (!/[a-z%]\s*$/i.test(text)) return null;
-      const px = parseLength(text.toLowerCase().replace(',', '.'), ppi, side);
+    unitOf: (value, unit) => {
+      const px = parseLength(`${value}${unit}`, ppi, side);
       return px === null ? null : said(px);
     },
   };

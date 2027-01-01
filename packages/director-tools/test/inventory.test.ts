@@ -811,7 +811,15 @@ const CAPABILITIES: {
   {
     what: 'measurements kept with the photo: lines, the selection and each place of it, counts; a real length; as a table',
     tool: 'measurements',
-    names: ['"line"', '"parts"', '"counts"', '"scale"', 'csv', 'least'],
+    names: [
+      '"line"',
+      '"parts"',
+      '"counts"',
+      '"scale"',
+      '"bar"',
+      'csv',
+      'least',
+    ],
   },
   {
     what: 'the Count tool, and a mark on each separate place selected',

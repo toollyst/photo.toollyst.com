@@ -12,6 +12,7 @@ export {
   saveView,
   viewsOf,
 } from './canvas/saved-views';
+export { addScaleBar } from './canvas/scale-bar';
 export {
   type AbrFile,
   type AbrLeft,

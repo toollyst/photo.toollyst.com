@@ -229,7 +229,7 @@ function Line({
         disabled={disabled}
         onChange={onChange}
         className={cn(
-          'w-13 shrink-0 [&>input]:px-1.5 [&>input]:text-right [&>input]:[appearance:textfield] [&>input]:[&::-webkit-inner-spin-button]:hidden pointer-coarse:[&>input]:h-11',
+          'w-13 shrink-0 [&>input]:px-1.5 [&>input]:text-right pointer-coarse:[&>input]:h-11',
         )}
       />
       {unit ? (

@@ -31,6 +31,25 @@ describe('snapping', () => {
     expect(far).toEqual({ dx: 0, dy: 0, lines: [], gaps: [] });
   });
 
+  it('lands an edge on a text’s baseline, not only on its box', () => {
+    const letters = [
+      {
+        box: { x: 100, y: 200, width: 300, height: 90 },
+        x: [100, 400],
+        y: [200, 230, 270],
+      },
+    ];
+    const snapped = snapRect(
+      { x: 600, y: 223, width: 60, height: 50 },
+      { canvas, letters },
+      5,
+    );
+    expect(snapped.dy).toBe(-3);
+    expect(snapped.lines).toEqual([
+      { axis: 'y', at: 270, from: 100, to: 660, kind: 'letters' },
+    ]);
+  });
+
   it('lands middles on the canvas’s and edges on another object’s', () => {
     const snapped = snapRect(
       { x: 448, y: 402, width: 100, height: 50 },

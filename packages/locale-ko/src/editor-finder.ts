@@ -234,6 +234,7 @@ export const editorFinder: Messages = {
     '중심 표시, 십자선, 비디오 안전 영역',
   'layout image, loupe overlay, onion skin':
     '레이아웃 이미지, 확대경 오버레이, 겹쳐 보기',
+  'place scale marker, scale marker': '비율 마커 놓기, 축척 표시',
   'pixel preview': '픽셀 미리보기',
   'trim view': '트림 보기, 재단 보기',
   'print size, actual size': '인쇄 크기, 실제 크기',

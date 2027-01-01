@@ -7,6 +7,7 @@ import {
   isOutlinable,
   isOutlineProblem,
   type OutlineFace,
+  snapLettersOf,
   type TextOutline,
   textOutline,
   topToBaseline,
@@ -79,6 +80,29 @@ describe('text outlines', () => {
     expect(at.right).toBeCloseTo(100 + 30 + 25, 6);
     expect(at.top).toBeCloseTo(50 + 40 - 35, 6);
     expect(at.bottom).toBeCloseTo(50 + 40, 6);
+  });
+
+  it('says where its letters begin and end, and how high its lines are, to line up with', () => {
+    const tall = standInFont({ H: 600, i: 300, x: 500 });
+    const made = textOutline(text({ text: 'HH\nHH' }), IMAGE, [
+      { font: tall, ranges: null },
+    ]);
+    if (isOutlineProblem(made)) throw new Error(made.problem);
+    const letters = snapLettersOf(made);
+    expect(letters?.x.map(Math.round)).toEqual([105, 155]);
+    // Two lines, each with its baseline (90, 150) and how high letters go.
+    expect(letters?.y).toContainEqual(expect.closeTo(90, 6));
+    expect(letters?.y).toContainEqual(expect.closeTo(150, 6));
+    expect(letters?.y).toContainEqual(expect.closeTo(55, 6));
+    expect(
+      snapLettersOf(
+        outlineOf(
+          text({
+            placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 9 },
+          }),
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('closes every letter’s outline, as a font’s contours are', () => {

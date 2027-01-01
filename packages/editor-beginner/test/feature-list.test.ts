@@ -156,7 +156,7 @@ describe('the features the column lists', () => {
   test('is short of nothing: every feature on shows for what it is on', () => {
     const on = FEATURES.filter(({ id }) => isOn(id));
     for (const [target, count] of [
-      ['photo', 11],
+      ['photo', 12],
       ['area', 3],
       ['photos', 1],
       ['many', 10],

@@ -2,10 +2,12 @@
 
 import { placeLeaningMask } from '@photo/doc';
 import { fitAspect, type Placement, type Stroke } from '@photo/engine';
+import { useEffect } from 'react';
 
 import {
   inputAt,
   type Photo,
+  readLetters,
   shownScene,
   stepHandles,
   usePhotoStore,
@@ -111,6 +113,15 @@ export function StageHandles({
       )
     : NONE;
   const name = t(tool?.name ?? msg('Layer'));
+  // What is selected may be dragged next: the letters it lines up with are
+  // read by then.
+  const { width, height } = shownFrame;
+  const mayMove =
+    photo.layout?.snap !== false && (!!group || handles?.type === 'transform');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for what is selected, not at each move of it
+  useEffect(() => {
+    if (mayMove) readLetters(photo, { width, height });
+  }, [mayMove, node.kind === 'step' ? node.step.id : null, width, height]);
   const step = node.kind === 'step' ? node.step : null;
   const editProp = (path: string, value: unknown, separate = false) => {
     if (!step) return;

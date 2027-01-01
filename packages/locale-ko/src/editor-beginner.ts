@@ -34,6 +34,7 @@ export const editorBeginner: Messages = {
   'All colors again': '원래 색으로',
   Repeated: '이어 붙인 모습',
   'Once again': '한 장으로 보기',
+  'Put a scale bar on the photo': '사진에 길이 자 넣기',
   'Safe areas': '안전 영역',
   'Hide the safe areas': '안전 영역 숨기기',
   'As large as it prints': '인쇄 크기로 보기',

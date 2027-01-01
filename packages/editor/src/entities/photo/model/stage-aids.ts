@@ -1,9 +1,10 @@
-import { type PhotoDocument, snapSceneOf } from '@photo/doc';
+import { groupChain, type PhotoDocument, snapSceneOf } from '@photo/doc';
 import type { Size, SnapScene } from '@photo/engine';
 import { create } from 'zustand';
 
 import { settings } from '../../../shared/platform';
 import { pictureAspect } from '../lib/frame';
+import { lettersOn } from './letter-lines';
 
 /*
  * What is shown round the photo to measure and line up by: how a person
@@ -63,7 +64,18 @@ export function shownScene(
   moving: readonly string[] = [],
 ): SnapScene | null {
   const scene = snapSceneOf(photo, canvas, moving, pictureAspect);
-  return scene && !useStageAids.getState().guides
-    ? { ...scene, guides: [], slants: [] }
-    : scene;
+  if (!scene) return null;
+  const going = new Set(moving);
+  const letters = lettersOn(
+    photo,
+    canvas,
+    (step) =>
+      going.has(step.id) ||
+      groupChain(photo.groups, step.groupId).some((id) => going.has(id)),
+  );
+  return {
+    ...scene,
+    ...(letters.length ? { letters } : {}),
+    ...(useStageAids.getState().guides ? {} : { guides: [], slants: [] }),
+  };
 }

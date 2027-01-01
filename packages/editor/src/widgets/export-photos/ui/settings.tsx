@@ -11,6 +11,7 @@ import { sameData } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { Input } from '@photo/ui/components/input';
 import { toast } from '@photo/ui/components/toast';
+import { NumberInput } from '@photo/ui-fields';
 
 import { logoOfFile } from '../../../features/download-image';
 import { msg, translate, useT } from '../../../shared/i18n';
@@ -289,18 +290,15 @@ function NumberInputs({
 }) {
   const t = useT();
   const field = (key: 'columns' | 'rows', label: string) => (
-    <Input
-      type="number"
-      aria-label={label}
+    <NumberInput
+      label={label}
       min={1}
       max={10}
       value={split[key]}
-      onChange={(event) => {
-        const count = Math.max(1, Math.min(10, Number(event.target.value)));
-        const next = { ...split, [key]: Math.round(count) };
-        onChange({ split: next });
-      }}
-      className="h-8 min-w-0 pointer-coarse:h-11"
+      onChange={(count) =>
+        onChange({ split: { ...split, [key]: Math.round(count) } })
+      }
+      className="min-w-0 pointer-coarse:[&>input]:h-11"
     />
   );
   return (

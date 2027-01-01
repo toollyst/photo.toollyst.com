@@ -31,6 +31,7 @@ export const FEATURE_STATE = {
   stamp: 'on',
   'smart-punctuation': 'on',
   'clean-up': 'on',
+  'scale-bar': 'on',
   'reveal-all': 'on',
   'add-artboard': 'on',
   'auto-settings': 'on',

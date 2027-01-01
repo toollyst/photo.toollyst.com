@@ -21,6 +21,7 @@ import {
   addMatting,
   addMotion,
   addSamples,
+  addScaleBar,
   addSlice,
   addTransition,
   alignSteps,
@@ -980,6 +981,8 @@ export type FeatureInputs = {
   'visualize-spots': { sensitivity?: number; most?: number } | undefined;
   deselect: undefined;
   'record-measurements': undefined;
+  /** Of a length in that scale; a round one when none is given. */
+  'scale-bar': { length?: number } | undefined;
   align: { how: Alignment; options?: AlignOptions };
   'transform-each': EachTransform;
   'transform-again': { copy?: boolean } | undefined;
@@ -1940,6 +1943,10 @@ const RUNNERS: Runners = {
   'visualize-spots': ({ photo }, input) => photoSpots(photo.id, input),
   deselect: ({ photo }) => deselect(photo.id),
   'record-measurements': ({ photo }) => recordSelection(photo.id),
+  'scale-bar': ({ photo }, input) =>
+    edit(photo.id, (now, others) =>
+      addScaleBar(now, layerFrame(now), { length: input?.length, others }),
+    ),
   align: (context, { how, options }) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) =>

@@ -709,6 +709,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'scale-bar',
+    name: 'Scale bar',
+    description:
+      'A bar on the photo that says how long a round length is for real, in the measured scale or the document’s unit.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+  },
+  {
     id: 'slices',
     name: 'Slices',
     description:

@@ -198,6 +198,9 @@ export const features: Messages = {
   Actions: '액션',
   'Edits recorded by name, as they are made or from the last undo steps, and played again on this photo or on many, open or in Recent (Batch).':
     '편집을 이름으로 기록합니다. 하면서 기록하거나 마지막 실행 취소 단계에서 가져오고, 이 사진이나 열린 사진·최근 작업 여러 장에 다시 재생합니다(일괄 처리).',
+  'Scale bar': '길이 자 넣기',
+  'A bar on the photo that says how long a round length is for real, in the measured scale or the document’s unit.':
+    '사진에 실제 길이를 나타내는 막대를 넣습니다. 잰 축척이나 문서의 단위로 적습니다.',
   'Record measurements': '측정값 기록',
   'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.':
     '선택 영역의 넓이, 둘레, 원형도, 크기와 회색 값을 문서의 단위로 알려 줍니다.',

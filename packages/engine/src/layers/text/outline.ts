@@ -2,8 +2,10 @@ import {
   bendPath,
   type PathData,
   type PathXY,
+  pathExtent,
 } from '../../core/path/vector-path';
 import { placementExtras } from '../../core/place/placement';
+import type { SnapLetters } from '../../core/place/snap';
 import type { Placement, Rect, Size } from '../../core/types';
 import { PathRecorder } from '../shape/to-path';
 import { isDeviceFont } from './device-faces';
@@ -91,6 +93,8 @@ export type TextOutline = {
   block?: Rect;
   /** Text in more than one color: its letters by color (`path` has them all). */
   parts?: { path: PathData; color: string }[];
+  /** How high its lines' baselines, small letters and capitals are, from the top down; none for text that is bent. */
+  levels?: number[];
 };
 
 /**
@@ -458,6 +462,17 @@ export function layoutOutline(
     recorder.closePath();
   }
   const bend = warpPoint(plan);
+  const levels = new Set<number>();
+  for (const { y, m, s } of bend ? [] : pieces) {
+    if (m.some((each, i) => each !== STRAIGHT[i])) continue;
+    const style = s !== undefined ? plan.styles?.[s] : undefined;
+    const { font } = setterOf(style?.props ?? props).faces[0];
+    levels.add(y);
+    for (const letter of ['x', 'H']) {
+      const ink = glyphInk(font, letter, style?.px ?? px);
+      if (ink) levels.add(y - ink.top);
+    }
+  }
   const step = px / 8;
   const map = (point: PathXY) => {
     const [x, y] = bend ? bend(point.x, point.y) : [point.x, point.y];
@@ -492,8 +507,24 @@ export function layoutOutline(
     background: backgroundPath ? null : plan.background,
     ...(backgroundPath ? { backgroundPath } : {}),
     block: plan.block,
+    ...(levels.size ? { levels: [...levels].sort((a, b) => a - b) } : {}),
     ...(parts && new Set(parts.map((part) => part.color)).size > 1
       ? { parts }
       : {}),
+  };
+}
+
+/** What of its letters others line up with, in the picture's pixels; null for text turned aslant, or with no ink. */
+export function snapLettersOf(outline: TextOutline): SnapLetters | null {
+  if (Math.abs(Math.sin(outline.angle)) > 1e-6 || Math.cos(outline.angle) < 0) {
+    return null;
+  }
+  const { x, y, width, height } = pathExtent(outline.path);
+  if (!(width > 0) || !(height > 0)) return null;
+  const box = { x: x + outline.cx, y: y + outline.cy, width, height };
+  return {
+    box,
+    x: [box.x, box.x + width],
+    y: (outline.levels ?? [y, y + height]).map((each) => each + outline.cy),
   };
 }

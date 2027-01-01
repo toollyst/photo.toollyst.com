@@ -23,6 +23,7 @@ import { DownloadIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 import type { FeatureScreen } from '../../../shared/lib/feature-forms';
+import { pressFeatureNamed } from '../../../shared/lib/feature-press';
 import { BarChip } from '../../../shared/ui/glass';
 import { NameField } from '../../../shared/ui/name-field';
 import { SettledNumber } from '../../../shared/ui/settled-number';
@@ -324,6 +325,13 @@ function RecordScreen({ photo }: { photo: Photo }) {
     <div className="grid grid-cols-1 gap-4">
       <MeasureArea photo={photo} />
       <RealLength photo={photo} />
+      <BarChip
+        data-scale-bar
+        onClick={() => void pressFeatureNamed(photo.id, 'scale-bar')}
+        className="justify-self-start"
+      >
+        {t('Put a scale bar on the photo')}
+      </BarChip>
       {photo.layout?.records?.length ? (
         <Records photo={photo} />
       ) : (

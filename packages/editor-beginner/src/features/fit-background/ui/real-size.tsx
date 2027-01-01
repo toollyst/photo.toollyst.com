@@ -25,6 +25,7 @@ import {
   roundMeters,
   showRealSize,
   tallNow,
+  unitMeters,
   useRealSize,
 } from '../model/real-size';
 
@@ -122,6 +123,7 @@ function Sizes({ photo, layerId }: { photo: Photo; layerId: string }) {
             max={TALL_RANGE[1]}
             step={0.01}
             read={readMeters}
+            unitOf={unitMeters}
             onChange={(meters) => box && makeTall(photo, layerId, box, meters)}
             className="w-20"
           />
@@ -143,6 +145,7 @@ function Sizes({ photo, layerId }: { photo: Photo; layerId: string }) {
           max={CAMERA_RANGE[1]}
           step={0.1}
           read={readMeters}
+          unitOf={unitMeters}
           onChange={(camera) => putGround(photo, { camera })}
           className="w-20"
         />

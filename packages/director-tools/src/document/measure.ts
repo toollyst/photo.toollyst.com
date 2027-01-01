@@ -14,6 +14,7 @@ import {
   addCounts,
   addRecords,
   addSamples,
+  addScaleBar,
   areaValues,
   changeCountGroup,
   clearCounts,
@@ -201,7 +202,7 @@ export function measureTools(
       name: 'measurements',
       title: 'Measurement record',
       description:
-        'What is measured, kept with the photo as lines of a table (Photoshop’s Measurement Log). "line" `from`–`to` (0–1); "selection": its area, perimeter, circularity, bounds, grays; "parts": a line for each separate place selected, of `least` pixels or more; "counts": each count group; "rename" `ids[0]` to `name`; "remove" `ids` (null all); "scale": `scale.pixels` are `scale.length` `scale.unit` for real (null: the photo’s units), said so from then on; "list". Returns the records, as CSV text with `csv`.',
+        'What is measured, kept with the photo as lines of a table (Photoshop’s Measurement Log). "line" `from`–`to` (0–1); "selection": its area, perimeter, circularity, bounds, grays; "parts": a line for each separate place selected, of `least` pixels or more; "counts": each count group; "rename" `ids[0]` to `name`; "remove" `ids` (null all); "scale": `scale.pixels` are `scale.length` `scale.unit` for real (null: the photo’s units), said so from then on; "bar": a scale bar on the photo, `length` in that unit long (null: a round one); "list". Returns the records, as CSV text with `csv`.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -214,6 +215,7 @@ export function measureTools(
           'rename',
           'remove',
           'scale',
+          'bar',
           'list',
         ]),
         from: Point.nullable().optional(),
@@ -229,6 +231,7 @@ export function measureTools(
           })
           .nullable()
           .optional(),
+        length: z.number().positive().nullable().optional(),
         csv: z.boolean().nullable().optional(),
       }),
       run: async (input, context) => {
@@ -292,6 +295,10 @@ export function measureTools(
                 return removeRecords(now, input.ids ?? null);
               case 'scale':
                 return setMeasureScale(now, input.scale ?? null);
+              case 'bar':
+                return addScaleBar(now, photo.frame, {
+                  length: input.length ?? undefined,
+                });
               default:
                 return addRecords(now, lines);
             }

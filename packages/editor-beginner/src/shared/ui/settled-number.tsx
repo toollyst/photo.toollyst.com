@@ -1,9 +1,8 @@
 'use client';
 
 import { cn } from '@photo/editor';
+import { counted, type UnitOf } from '@photo/ui-fields';
 import { useState } from 'react';
-
-import { counted } from '../lib/counted';
 
 /**
  * A number typed whole before it does anything: Enter, or leaving it, sets
@@ -19,6 +18,7 @@ export function SettledNumber({
   max,
   step = 1,
   read,
+  unitOf,
   onChange,
   className,
 }: {
@@ -33,15 +33,17 @@ export function SettledNumber({
   max: number;
   /** What an arrow key adds, ten of it with Shift. */
   step?: number;
-  /** Reads what a number alone doesn't say ("20mm"), before it is counted. */
+  /** Reads the whole of what no number and no sum says (5'7"), first. */
   read?: (text: string) => number | null;
+  /** What a number said with a unit ("20mm") is in the field's own. */
+  unitOf?: UnitOf;
   onChange: (value: number) => void;
   className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const settle = (text: string) => {
     setDraft(null);
-    const next = read?.(text) ?? counted(text, value ?? 0);
+    const next = read?.(text) ?? counted(text, value ?? 0, unitOf);
     if (next === null) return;
     const kept = Math.min(max, Math.max(min, next));
     if (kept !== value) onChange(kept);

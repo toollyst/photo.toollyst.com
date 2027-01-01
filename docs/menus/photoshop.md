@@ -113,7 +113,7 @@
 | Trap | N-21 | |
 | Analysis › Ruler, Count, Record Measurements, Select Data Points | 있음 | 자, 세기, 측정 기록 |
 | Analysis › Set Measurement Scale | 있음 | 측정의 "실제 길이" |
-| Analysis › Place Scale Marker | N-22 | 길이의 자를 사진에 넣기 |
+| Analysis › Place Scale Marker | 있음 | 길이 자 넣기(기능과 측정 칸) |
 
 ## Layer
 
@@ -310,7 +310,7 @@
 | Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 섞어 정하기는 N-19 |
 | Image Size › Columns | 뺌 | 신문 단의 너비로 세는 옛 단위 |
 | Arabic, Hebrew, Indic Type | N-28 | |
-| Number Fields › 셈하기 | N-22 | 값 칸에 "1200/2"처럼 |
+| Number Fields › 셈하기 | 있음 | 값 칸에 "1200/2", "+20", "(40+8)*3", "50%", 길이는 "2in+5mm" |
 | Plugins, UXP, MATLAB, Generator | 뺌 | 확장은 에이전트의 길로 |
 | Firefly Boards, Adobe Express, Projects | 뺌 | 서버와 로그인이 없음 |
 | AI Assistant | A-02 | |

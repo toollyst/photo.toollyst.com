@@ -674,6 +674,7 @@ export {
   type Slant,
   type SnapGap,
   type SnapGrid,
+  type SnapLetters,
   type SnapLine,
   type Snapped,
   type SnapRect,
@@ -1033,6 +1034,7 @@ export {
   isOutlinable,
   isOutlineProblem,
   type OutlineProblem,
+  snapLettersOf,
   type TextOutline,
 } from './layers/text/outline';
 export {

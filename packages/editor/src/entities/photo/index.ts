@@ -199,6 +199,7 @@ export {
 export { openClosedWith } from './model/closed-photos';
 export { type Drag, inDrag } from './model/drag';
 export { drawnFirst } from './model/first-drawing';
+export { readLetters } from './model/letter-lines';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { documentDrawn, onStepsMade, stepIsOf } from './model/made-from';
 export { editedSinceOpen } from './model/opened';
