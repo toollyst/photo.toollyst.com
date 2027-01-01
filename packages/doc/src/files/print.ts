@@ -61,9 +61,12 @@ export type PrintSettings = {
    * `grid`: `rows` × `columns` cells filling the page inside its margins,
    * `spacing` between them. `all`: a grid that takes every photo on one
    * page, each as large as it can be (a contact sheet). `cells`: the cells
-   * given.
+   * given. `tiles`: each photo larger than a page, across as many as it
+   * takes (`tiles`), to be put together (Illustrator's Tile).
    */
-  layout: 'grid' | 'all' | 'cells';
+  layout: 'grid' | 'all' | 'cells' | 'tiles';
+  /** How wide each photo is when put together, and how far its sheets lie over each other, in `page.unit`. */
+  tiles: { width: number; overlap: number };
   rows: number;
   columns: number;
   /** Between cells, across and down, in `page.unit`. */
@@ -104,6 +107,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   ppi: 300,
   margins: { top: 0.5, right: 0.5, bottom: 0.5, left: 0.5 },
   layout: 'grid',
+  tiles: { width: 24, overlap: 0.5 },
   rows: 1,
   columns: 1,
   spacing: { x: 0.25, y: 0.25 },
@@ -202,7 +206,11 @@ export const PRINT_TEMPLATES: readonly PrintTemplate[] = [
 ];
 
 /** Inches in a unit. */
-const INCH: Record<PrintUnit, number> = { in: 1, cm: 1 / 2.54, mm: 1 / 25.4 };
+export const INCH: Record<PrintUnit, number> = {
+  in: 1,
+  cm: 1 / 2.54,
+  mm: 1 / 25.4,
+};
 
 const UNITS: readonly PrintUnit[] = ['in', 'cm', 'mm'];
 const SHARPEN_FOR = ['none', 'matte', 'glossy'] as const;
@@ -315,6 +323,7 @@ export function normalizePrintSettings(
     num(v, fallback, min, most);
   const margins = isObject(given.margins) ? given.margins : {};
   const spacing = isObject(given.spacing) ? given.spacing : {};
+  const tiles = isObject(given.tiles) ? given.tiles : {};
   const sharpen = isObject(given.sharpen) ? given.sharpen : {};
   const adjust = isObject(given.adjust) ? given.adjust : {};
   const border = given.border;
@@ -333,7 +342,20 @@ export function normalizePrintSettings(
       bottom: length(margins.bottom, base.margins.bottom),
       left: length(margins.left, base.margins.left),
     },
-    layout: oneOf(['grid', 'all', 'cells'] as const, given.layout, base.layout),
+    layout: oneOf(
+      ['grid', 'all', 'cells', 'tiles'] as const,
+      given.layout,
+      base.layout,
+    ),
+    tiles: {
+      width: num(
+        tiles.width,
+        base.tiles.width,
+        0.5 / INCH[unit],
+        Number.POSITIVE_INFINITY,
+      ),
+      overlap: length(tiles.overlap, base.tiles.overlap),
+    },
     // Any rows and columns (RT-139; was 20 × 20): Lightroom's cells are
     // "as many as you want"; past what the page holds there are none.
     rows: Math.round(num(given.rows, base.rows, 1, Number.POSITIVE_INFINITY)),
@@ -419,6 +441,10 @@ export function onPaper(
       left: as(margins.left),
     },
     spacing: { x: as(spacing.x), y: as(spacing.y) },
+    tiles: {
+      width: as(settings.tiles.width),
+      overlap: as(settings.tiles.overlap),
+    },
   };
   const roomOf = (each: PrintSettings) => ({
     width: each.page.width - each.margins.left - each.margins.right,
@@ -447,7 +473,7 @@ export function onPaper(
 /** A photo to print: its id, its finished picture's size, and what its caption can say. */
 export type PrintPhoto = { id: string; size: Size; facts: NameFacts };
 
-type Box = { x: number; y: number; width: number; height: number };
+export type Box = { x: number; y: number; width: number; height: number };
 
 /** A cell of a page, in the page's pixels. */
 export type PrintSlot = Box & { photo: number };
@@ -542,7 +568,7 @@ export function gridOfAll(
 }
 
 /** A line of words `size` points large takes, in pixels. */
-const lineOf = (size: number, ppi: number) => (size / 72) * ppi * 1.5;
+export const lineOf = (size: number, ppi: number) => (size / 72) * ppi * 1.5;
 
 /** The cells of a page, in its pixels, before anything is in them; `photos`: what a page for all of them is laid out by. */
 export function printCells(
@@ -716,7 +742,7 @@ export function borderSteps(
 }
 
 /** Lines through the page along the cells' edges, or short marks at their corners. */
-function guideSteps(
+export function guideSteps(
   cells: Box[],
   page: Size & { ppi: number },
   kind: PrintSettings['guides'],
@@ -806,12 +832,12 @@ function plateBox(
 }
 
 /**
- * The pages a print makes of `photos`, in order: each page's cells take
+ * The pages a print makes of `photos` in cells, in order: each page's take
  * the next photos (or, repeating, one photo each page); a caption's band
  * comes out of the bottom of its cell. Empty when there is nothing to
  * print or no cell fits the page.
  */
-export function printPages(
+export function cellPages(
   settings: PrintSettings,
   photos: readonly PrintPhoto[],
 ): PrintPage[] {

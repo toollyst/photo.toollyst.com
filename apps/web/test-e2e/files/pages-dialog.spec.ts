@@ -167,6 +167,29 @@ test('a contact sheet: what is shown is the PDF, in the order the hand and the k
   await isAsShown(page, shown, sheet);
 });
 
+test('a photo across sheets to be put together: as many as its size takes', async ({
+  page,
+}) => {
+  await toDownloads(page);
+  await page.goto('/');
+  await importDrawn(page, drawn(1));
+  const made = await asked(page);
+  await made.choose('Size', 'A4');
+  await made.choose('Photos', 'Across sheets');
+  await made.number('Put together, wide', 594);
+  await made.number('Overlap', 10);
+  // 184.6 mm of it on a sheet (12.7 mm of margins), 174.6 on: four; 396 down, 271.6: two.
+  await expect(made.pages).toHaveCount(8);
+  await made.dialog
+    .getByRole('switch', { name: 'Turn the paper to use fewer' })
+    .click();
+  // Lying they would be three by three: it stays standing.
+  await expect(made.pages).toHaveCount(8);
+  await made.ready();
+  const { bytes } = await saved(page, 'Save as a file…');
+  expect(boxesOf(bytes, 'MediaBox')).toHaveLength(8);
+});
+
 test('it goes to the print dialog as large as the paper, a page a sheet', async ({
   page,
 }) => {

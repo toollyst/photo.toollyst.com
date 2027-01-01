@@ -134,6 +134,13 @@ test('a spot color is on a plate of its own, by its name and how much of it', as
     expect(text.match(/0\.784 0\.063 0\.184 (rg|sc)/g)).toHaveLength(1);
     expect(text).not.toContain('/OP true');
   }
+  expect(
+    await platesAt(page, [
+      { x: 0.2, y: 0.2 },
+      { x: 0.6, y: 0.2 },
+      { x: 0.2, y: 0.6 },
+    ]),
+  ).toEqual([[1], [0.5], [0]]);
   await overprint(page, first);
   expect((await pdf(page)).toString('latin1')).toContain('/OP true /op true');
   expect(third).toBeTruthy();
@@ -232,6 +239,20 @@ function tiff(file: Buffer) {
   };
 }
 
+/** How much (0–1) of each ink `sample` says there is at places (0–1), in their order. */
+async function platesAt(page: Page, points: { x: number; y: number }[]) {
+  const { samples } = await call(page, 'sample', {
+    photoId: null,
+    points,
+    size: null,
+    region: null,
+    upTo: null,
+  });
+  return (samples as { spot?: Record<string, number> }[]).map(({ spot }) =>
+    spot ? Object.values(spot).map((percent) => percent / 100) : null,
+  );
+}
+
 test('flat files for a press have a plate of each ink, by its name', async ({
   page,
 }) => {
@@ -268,6 +289,16 @@ test('flat files for a press have a plate of each ink, by its name', async ({
   only('plain', 255);
   only('paper', 0);
   expect(inks('black')[4]).toBe(0);
+  // The plates seen beforehand are the file's.
+  const places = Object.keys(PLACES) as Place[];
+  const seen = await platesAt(
+    page,
+    places.map((place) => ({
+      x: PLACES[place][0] / 400,
+      y: PLACES[place][1] / 300,
+    })),
+  );
+  expect(seen).toEqual(places.map((place) => [inks(place)[4] / 255]));
 
   // Black over it leaves it there, all of it on the black plate.
   await colors(page, { overprintBlack: true });

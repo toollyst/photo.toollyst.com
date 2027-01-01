@@ -193,6 +193,7 @@ const LAYOUTS = [
   { value: 'grid', label: msg('Grid') },
   { value: 'all', label: msg('All on a page') },
   { value: 'cells', label: msg('Package') },
+  { value: 'tiles', label: msg('Across sheets') },
 ] as const;
 
 const GUIDES = [
@@ -300,7 +301,35 @@ export function PrintForm({ settings, onChange }: Part<PrintSettings>) {
               />
             </>
           ) : null}
-          {settings.layout === 'cells' ? null : (
+          {settings.layout === 'tiles' ? (
+            <>
+              <NumberRow
+                label={t('Put together, wide')}
+                value={Math.round(settings.tiles.width * 1000) / 1000}
+                min={0.5 * INCH[unit]}
+                max={1000 * INCH[unit]}
+                step={stepOf(unit)}
+                unit={unit}
+                onChange={(width) =>
+                  onChange({ tiles: { ...settings.tiles, width } })
+                }
+              />
+              <LengthRow
+                label={t('Overlap')}
+                value={settings.tiles.overlap}
+                unit={unit}
+                onChange={(overlap) =>
+                  onChange({ tiles: { ...settings.tiles, overlap } })
+                }
+              />
+              <SwitchRow
+                label={t('Turn the paper to use fewer')}
+                checked={settings.rotate}
+                onChange={(rotate) => onChange({ rotate })}
+              />
+            </>
+          ) : null}
+          {settings.layout === 'cells' || settings.layout === 'tiles' ? null : (
             <LengthRow
               label={t('Between')}
               value={spacing.x}
@@ -308,18 +337,23 @@ export function PrintForm({ settings, onChange }: Part<PrintSettings>) {
               onChange={(x) => onChange({ spacing: { x, y: x } })}
             />
           )}
-          <ChoiceRow
-            label={t('Each photo')}
-            value={settings.fit}
-            options={FITS}
-            onChange={(fit) => onChange({ fit })}
-          />
-          <SwitchRow
-            label={t('Turn it if larger')}
-            checked={settings.rotate}
-            onChange={(rotate) => onChange({ rotate })}
-          />
-          {settings.layout !== 'all' && cells > 1 ? (
+          {settings.layout === 'tiles' ? null : (
+            <>
+              <ChoiceRow
+                label={t('Each photo')}
+                value={settings.fit}
+                options={FITS}
+                onChange={(fit) => onChange({ fit })}
+              />
+              <SwitchRow
+                label={t('Turn it if larger')}
+                checked={settings.rotate}
+                onChange={(rotate) => onChange({ rotate })}
+              />
+            </>
+          )}
+          {(settings.layout === 'grid' || settings.layout === 'cells') &&
+          cells > 1 ? (
             <SwitchRow
               label={t('One photo a page')}
               checked={settings.repeat}
@@ -343,14 +377,16 @@ export function PrintForm({ settings, onChange }: Part<PrintSettings>) {
             value={settings.background}
             onChange={(background) => onChange({ background })}
           />
-          <SwitchRow
-            label={t('Line round photos')}
-            checked={!!border}
-            onChange={(on) =>
-              onChange({ border: on ? { width: 1, color: '#000000' } : null })
-            }
-          />
-          {border ? (
+          {settings.layout === 'tiles' ? null : (
+            <SwitchRow
+              label={t('Line round photos')}
+              checked={!!border}
+              onChange={(on) =>
+                onChange({ border: on ? { width: 1, color: '#000000' } : null })
+              }
+            />
+          )}
+          {border && settings.layout !== 'tiles' ? (
             <>
               <NumberRow
                 label={t('Line width')}
@@ -381,50 +417,56 @@ export function PrintForm({ settings, onChange }: Part<PrintSettings>) {
           />
         </Rows>
       </Section>
-      <CaptionPart
-        caption={settings.caption}
-        onChange={(caption) => onChange({ caption })}
-      />
-      <Section title={t('On every page')}>
-        <TokenField
-          label={t('Words on every page')}
-          value={plate?.text ?? ''}
-          onChange={(text) =>
-            onChange({
-              plate: {
-                size: 12,
-                color: '#333333',
-                anchor: 'bottom',
-                ...plate,
-                text,
-              },
-            })
-          }
-        />
-        {plate?.text ? (
-          <Rows>
-            <NumberRow
-              label={t('Letters')}
-              value={plate.size}
-              min={1}
-              max={400}
-              unit="pt"
-              onChange={(size) => onChange({ plate: { ...plate, size } })}
+      {settings.layout === 'tiles' ? null : (
+        <>
+          <CaptionPart
+            caption={settings.caption}
+            onChange={(caption) => onChange({ caption })}
+          />
+          <Section title={t('On every page')}>
+            <TokenField
+              label={t('Words on every page')}
+              value={plate?.text ?? ''}
+              onChange={(text) =>
+                onChange({
+                  plate: {
+                    size: 12,
+                    color: '#333333',
+                    anchor: 'bottom',
+                    ...plate,
+                    text,
+                  },
+                })
+              }
             />
-            <ColorRow
-              label={t('Color')}
-              value={plate.color}
-              onChange={(color) => onChange({ plate: { ...plate, color } })}
-            />
-            <Row label={t('Position')}>
-              <AnchorGrid
-                value={plate.anchor}
-                onChange={(anchor) => onChange({ plate: { ...plate, anchor } })}
-              />
-            </Row>
-          </Rows>
-        ) : null}
-      </Section>
+            {plate?.text ? (
+              <Rows>
+                <NumberRow
+                  label={t('Letters')}
+                  value={plate.size}
+                  min={1}
+                  max={400}
+                  unit="pt"
+                  onChange={(size) => onChange({ plate: { ...plate, size } })}
+                />
+                <ColorRow
+                  label={t('Color')}
+                  value={plate.color}
+                  onChange={(color) => onChange({ plate: { ...plate, color } })}
+                />
+                <Row label={t('Position')}>
+                  <AnchorGrid
+                    value={plate.anchor}
+                    onChange={(anchor) =>
+                      onChange({ plate: { ...plate, anchor } })
+                    }
+                  />
+                </Row>
+              </Rows>
+            ) : null}
+          </Section>
+        </>
+      )}
       <Section title={t('For paper')}>
         <Rows>
           <ChoiceRow

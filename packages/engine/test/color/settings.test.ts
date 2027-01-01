@@ -5,6 +5,7 @@ import {
   GAMUT_LIMIT,
   gamutDistance,
   gamutLut,
+  pressRange,
   proofLut,
   resolveColor,
 } from '../../src/color/settings';
@@ -68,5 +69,25 @@ describe('color settings', () => {
     const [c, m, y] = cmykOf(undefined, 0, 160, 220) ?? [];
     expect(c).toBeGreaterThan(m);
     expect(c).toBeGreaterThan(y);
+  });
+});
+
+describe('the grays a press holds dots for', () => {
+  test('are those with the dots asked, on its paper', () => {
+    const range = pressRange(undefined, { light: 3, dark: 97 });
+    const most = (gray = 0) =>
+      Math.max(...(cmykOf(undefined, gray, gray, gray) ?? []));
+    expect(range?.white).toBeLessThan(255);
+    expect(range?.white).toBeGreaterThan(240);
+    expect(most(range?.white)).toBe(3);
+    expect(most(range?.black)).toBeLessThanOrEqual(97);
+    expect(pressRange(undefined, { light: 0, dark: 100 })).toEqual({
+      black: 0,
+      white: 255,
+    });
+    // More room asked, less of each.
+    const less = pressRange(undefined, { light: 10, dark: 80 });
+    expect(less?.white).toBeLessThan(range?.white ?? 0);
+    expect(less?.black).toBeGreaterThan(range?.black ?? 255);
   });
 });

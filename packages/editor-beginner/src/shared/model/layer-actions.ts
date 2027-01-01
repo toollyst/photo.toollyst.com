@@ -1,5 +1,7 @@
 import {
   bakePlan,
+  canClipFile,
+  clippingStepOf,
   type FlipAxis,
   flattened,
   flipSteps,
@@ -8,6 +10,7 @@ import {
   hasEffectLayers,
   holdLayers,
   holdsOf,
+  inGroup,
   inksOf,
   isLayerLocked,
   isOverprinted,
@@ -23,6 +26,7 @@ import {
   SAME_BY,
   type SameBy,
   sameAs,
+  setClippingPath,
   setOverprint,
   showLayers,
   tiedWith,
@@ -76,6 +80,7 @@ import {
   MergeIcon,
   PencilLineIcon,
   RotateCcwSquareIcon,
+  ScissorsIcon,
   ShapesIcon,
   SliceIcon,
   Trash2Icon,
@@ -161,6 +166,28 @@ function inkCommands(photo: Photo, ids: string[]): LayerCommand[] {
         usePhotoStore
           .getState()
           .edit(photo.id, (now) => setOverprint(now, ids, !on)),
+    },
+  ];
+}
+
+/** Cutting the photo's files out by a shape or path, where a layout program places them. */
+function clippingCommands(photo: Photo, ids: string[]): LayerCommand[] {
+  const [only, ...more] = photo.steps.filter(
+    (step) =>
+      canClipFile(step) &&
+      ids.some((id) => id === step.id || inGroup(photo, step, id)),
+  );
+  if (!only || more.length) return [];
+  const on = clippingStepOf(photo) === only.id;
+  return [
+    {
+      id: 'clipping-path',
+      label: on ? msg('Files not cut by it') : msg('Files cut out by it'),
+      icon: ScissorsIcon,
+      run: () =>
+        usePhotoStore
+          .getState()
+          .edit(photo.id, (now) => setClippingPath(now, on ? null : only.id)),
     },
   ];
 }
@@ -435,6 +462,7 @@ export function layerCommands(photo: Photo, ids: string[]): LayerCommand[][] {
       ),
       ...stateCommands(photo, ids),
       ...inkCommands(photo, ids),
+      ...clippingCommands(photo, ids),
     ],
     ...(turns && !kept
       ? [

@@ -597,7 +597,6 @@ export {
   placeInCell,
   printCells,
   printPageSize,
-  printPages,
 } from './files/print';
 export {
   PAPER_NAMES,
@@ -605,6 +604,7 @@ export {
   paperSize,
   printCheck,
 } from './files/print-check';
+export { printPages } from './files/print-pages';
 export {
   blendFromPsd,
   blendToPsd,
@@ -2018,6 +2018,13 @@ export {
   type ShapeParts,
   shapeBuilderFlow,
 } from './vector/build-shapes';
+export {
+  canClipFile,
+  clippingStepOf,
+  openClippingPath,
+  photoClippingPath,
+  setClippingPath,
+} from './vector/clipping-path';
 export {
   type ColorChange,
   colorSettings,

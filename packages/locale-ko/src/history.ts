@@ -429,4 +429,6 @@ export const history: Messages = {
   'Add tint': '농도 추가',
   Overprint: '겹쳐 찍기',
   'Knock out': '파내고 찍기',
+  'Clipping path': '오려내기 경로',
+  'No clipping path': '오려내기 경로 없앰',
 };

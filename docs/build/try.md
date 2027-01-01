@@ -16,6 +16,17 @@ pnpm --filter @photo/desktop dev
 
 ## 기능
 
+### N-21 별색 인쇄
+
+1. 도형을 넣고 칠을 견본으로 만든 뒤, 오른쪽의 견본을 눌러 "Spot color"를 켭니다. 잉크의 이름을 적고, "Add a tint"로 옅은 농도의 견본도 만들어 다른 도형에 칠합니다.
+2. ⇧Y로 인쇄 미리보기를 켜고 Inks를 누릅니다. C·M·Y·K 옆에 그 잉크가 나옵니다. 하나씩 켜고 꺼서 그 판만 봅니다.
+3. 별색 도형을 다른 도형 위에 놓고, 그 레이어의 ⋯에서 "Overprint"를 누릅니다. 미리보기에서 아래 색이 파이지 않고 비칩니다. 인쇄기의 칸에는 "Overprint black"과 "Overlap of spot colors"가 있습니다.
+4. Export에서 PDF로 내보내 Acrobat의 출력 미리보기나 인쇄소 프로그램에서 열면 판에 그 이름이 있습니다. PSD와 CMYK TIFF는 포토샵의 채널에서 봅니다.
+5. PDF를 내보낼 때 "Password to open it"을 적고, 나온 파일을 열어 봅니다.
+6. 홈에서 사진을 고르고 ⌘P의 Print에서 "Across sheets"를 고른 뒤 붙인 너비를 적습니다. 나온 쪽을 겹치는 폭만큼 겹쳐 붙입니다.
+7. 물건의 윤곽을 펜으로 그리고 그 레이어의 ⋯에서 "Files cut out by it"을 누릅니다. 내보낸 JPEG나 TIFF를 InDesign이나 포토샵에서 열면 그 경로가 있습니다.
+8. 인쇄 미리보기의 막대에서 "Printed on"을 누르고 More를 펼친 뒤 "Keep whites and blacks to them"을 누릅니다.
+
 ### N-20 렌즈 데이터
 
 1. 렌즈 프로필 파일(`.lcp`)이 있으면 창에 끌어다 놓습니다. Adobe의 프로그램이 깔려 있으면 Mac의 `/Library/Application Support/Adobe/CameraRaw/LensProfiles`에 있습니다. 그 렌즈로 찍은 RAW를 열고 오른쪽의 Lens에서 Lens profile을 켜면 스스로 찾습니다. 렌즈를 말하지 않는 사진은 Change…에서 이름으로 고르고, 넣은 렌즈는 그 아래에서 지웁니다.

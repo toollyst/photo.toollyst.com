@@ -108,6 +108,16 @@ export type CheckDeps = PhotoAccess & {
     of?: { selected?: boolean },
   ): Promise<{ frame: Size; levels: LevelCounts }>;
   /**
+   * How much of each of a document's inks of its own (spot colors) its
+   * plates have in each part (0–1), as a press file has them, in % by name;
+   * null when it has none.
+   */
+  inksIn(
+    photoId: string,
+    document: PhotoDocument,
+    parts: Rect[],
+  ): Promise<Record<string, number>[] | null>;
+  /**
    * The photo's selection measured (Record Measurements) in its units;
    * null when nothing is selected.
    */
@@ -480,7 +490,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'sample',
       title: 'Sample colors',
       description:
-        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins: the whole photo’s are the ones its histogram shows. A part, a proposal or a layer `upTo` is read from its file, so a JPEG’s may be a little off. At full size.',
+        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, and % of each spot ink’s plate, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins: the whole photo’s are the ones its histogram shows. A part, a proposal or a layer `upTo` is read from its file, so a JPEG’s may be a little off. At full size.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -580,6 +590,13 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
               context,
             )
           : null;
+        const inks = squares.length
+          ? await deps.inksIn(
+              photo.id,
+              document,
+              squares.map(({ part }) => part.area),
+            )
+          : null;
         const got = read?.parts ?? [];
         const part = got[squares.length];
         const levels = counted?.levels ?? (part && countLevels(part.data));
@@ -599,6 +616,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
                     at: { x: points?.[i].x ?? 0, y: points?.[i].y ?? 0 },
                     px,
                     ...(color ?? { clear: true }),
+                    ...(inks ? { spot: inks[i] } : {}),
                   };
                 }),
               }

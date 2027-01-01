@@ -280,6 +280,7 @@ export function printerProfileFile(
   });
 }
 
+export { clippingPathOf } from '../src/codecs/path-resource';
 export { readPsdPlanes } from '../src/codecs/psd-channels';
 export {
   findLens,

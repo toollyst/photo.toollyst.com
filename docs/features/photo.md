@@ -170,6 +170,14 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(리터치 레이어, 
 
 **인쇄 미리보기**(S-83, `editor-beginner`의 `features/print-preview`, 상태는 `shared/model/stage/print.ts`의 `usePrint`): ⇧Y, 상단 바의 프린터 단추, 폰은 사진의 ⋯에서 켭니다. 사진은 그대로이고 무대로 오는 그림만 바뀝니다: 워커의 `frame`이 `through`(보기 에셋)를 받아 화면 크기의 그림에 표를 입히므로(`render/screen/through.ts`) 끄는 값과 100%의 부분도 그 색입니다. 나란히 보기에서는 한쪽만 종이의 색입니다. 사진 위의 막대에서 보는 것(Colors · What changes · Inks)과 인쇄기를 고르고, 인쇄기의 칸(폰은 시트)에 종이 셋, 넣은 프로필과 Open a printer profile (.icc)…(창에 .icc·.icm을 끌어다 놓아도 됨: `handlePressFiles`), 의도, 검정 맞추기, 종이 색까지, 접어 둔 잉크 값이 있습니다. 달라지는 색은 사진의 몇 %인지 말하고 Select it이 바로 그곳을 고릅니다(워커의 `press` 요청이 센 것과 같은 마스크: `changeMask`). 잉크는 판을 켜고 끄고 합의 한도를 보며, 사진 위의 포인터나 손가락 아래 잉크 %를 말합니다(`ink-at`). CMYK TIFF는 내보내기의 "TIFF · CMYK"이고 분해는 워커에서 256줄씩 합니다(`separate`). 인쇄소에 넘기는 파일은 내보내기 창의 PDF에서 고릅니다(N-15, `widgets/export-sheet`의 `PDF_KINDS`): PDF, PDF/X-4(글자와 도형이 벡터 그대로), PDF/X-1a(잉크로 나눈 그림 한 장, RGB 프린터의 프로필이면 없음).
 
+**별색**(N-21): 견본이 `ink`(잉크의 이름, 바탕색, 농도, CMYK 값)를 가지면 그 견본을 따르는 모든 색이 그 잉크로 찍힙니다. 이름이 같은 견본은 한 판이고 농도만 다릅니다.
+
+- **셈**: 내보내거나 미리 볼 때만 `doc`의 `markInks`(`vector/spot-inks.ts`)가 별색의 자리마다 다른 데 쓰이지 않는 표시 색(원래 색에서 1–2단계 안)을 넣습니다. 벡터 PDF는 그 색을 `Separation`의 농도로 적습니다. 그림으로 나가는 것과 평평한 파일의 판은 엔진 `render/press/`가 그 잉크를 흰색으로 한 그림과 회색으로 한 그림의 차이로 셉니다(사진·마스크·그림자가 섞여도 됨). 미리보기, 잉크 합, 에이전트의 `sample`(점마다 `spot`), 파일이 모두 그 셈(`platesOf`) 하나입니다.
+- **나가는 곳**: PDF·PDF/X-4(벡터), PDF/X-1a(`DeviceN`), CMYK TIFF(다섯째 채널부터, 이름은 태그 34377), PSD의 별색 채널(리소스 1077·1007). PSD의 RGB 레이어에서는 별색 자리가 희고 판은 채널에 있습니다. 견본 파일은 ASE의 별색을 읽고 씁니다(ACO에는 별색이라는 표시가 없음).
+- **겹쳐 찍기**: 레이어의 ⋯ Overprint. 인쇄기의 칸의 `overprintBlack`은 순수한 검정을 모두, `trap`(mm)은 종이가 드러날 수 있는 가장자리만 더 밝은 쪽을 넓힙니다. 모두 `layout.color`입니다.
+- 별색이 없는 문서는 이 길을 지나지 않습니다(`markInks`가 null).
+- **인쇄기가 내는 점**: 잉크 보기의 인쇄기 칸에서 가장 옅은 망점과 가장 짙은 망점을 정하면 `pressRange`가 그 잉크의 밝기를 재어 레벨 하나로 그 안에 넣습니다(Undo 하나).
+
 **프로파일 지정**(S-95, 포토샵의 Assign Profile): 파일의 숫자는 그대로 두고 읽는 색 공간만 바꿉니다. 사진 쪽의 첫 단계 `assign-profile` 레이어(엔진 `layers/assign-profile`, 차례는 RAW와 노이즈 제거 사이)이고, 파일의 프로파일은 `codecs/icc-in.ts`의 `embeddedIcc`가 읽습니다. 사진의 ⋯ "색 프로파일…"은 파일에 든 프로파일의 이름과 고를 수 있는 색 공간을 보이고, 고르는 동안 사진의 색이 바뀝니다. 숫자를 바꾸는 것은 `convert-profile`입니다.
 
 ## 이미지 적용

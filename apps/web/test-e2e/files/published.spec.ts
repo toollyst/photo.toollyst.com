@@ -80,7 +80,7 @@ test('those edited since go again, and a file changed there is asked about', asy
   await library.press('gray-0').focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('ControlOrMeta+Shift+e');
-  const dialog = page.getByRole('dialog', { name: 'Export' });
+  const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
   await dialog.getByRole('button', { name: 'Pick a folder…' }).click();
   await dialog
     .getByRole('checkbox', { name: /^Keep up with this folder/ })
@@ -94,6 +94,8 @@ test('those edited since go again, and a file changed there is asked about', asy
     names.find((each) => each.startsWith(name)) ?? '';
 
   await page.keyboard.press('Escape');
+  // The library's keys wait for the dialog to be gone.
+  await expect(dialog).toHaveCount(0);
   await page.keyboard.press('b');
   await expect(row(page)).toHaveText(FOLDER);
   await row(page).click();

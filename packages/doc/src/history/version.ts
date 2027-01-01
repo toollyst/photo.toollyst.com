@@ -258,6 +258,9 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...samplesKept(kept.samples),
     ...viewsKept(kept.views),
     ...slicesOf(kept.slices, kept.sliceScales),
+    ...(typeof kept.clippingPath === 'string'
+      ? { clippingPath: kept.clippingPath }
+      : {}),
     ...lightOf(kept.light),
     ...liveBlendsOf(kept.blends),
     ...onPathOf(kept.onPath),

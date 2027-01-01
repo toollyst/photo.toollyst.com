@@ -1,5 +1,11 @@
 import { animationOf, artboardsOf, bitsRender, timelineOf } from '@photo/doc';
-import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
+import {
+  lockPdf,
+  type PdfLock,
+  pdfxFor,
+  renderEngine,
+  withDensity,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   computedPhoto,
@@ -28,6 +34,7 @@ import {
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
+import { withClipping } from './clipping';
 import { cmykFile, cmykPdfFile } from './cmyk';
 import { withInfo } from './file-info';
 import { psdFile } from './psd';
@@ -249,12 +256,15 @@ export async function exportedFile(
     place = true,
     several = false,
     answers = true,
+    lock,
     signal,
     onFrame,
   }: {
     place?: boolean;
     /** What models drew for the layers goes into a project file (`projectFile`). */
     answers?: boolean;
+    /** Locks a PDF (`format: 'pdf'`) with a password. */
+    lock?: PdfLock;
     /** One of several photos' files: what is said names the photo. */
     several?: boolean;
   } & Making = {},
@@ -284,7 +294,13 @@ export async function exportedFile(
         standInSaid(photoId),
       );
   const file = smaller ? { ...made, smaller } : made;
-  return place ? file : { ...file, blob: await fileWithoutPlace(file.blob) };
+  const kept = place ? file.blob : await fileWithoutPlace(file.blob);
+  const photo = usePhotoStore.getState().photos[photoId];
+  const blob = photo ? await withClipping(photo, kept) : kept;
+  return {
+    ...file,
+    blob: lock && format === 'pdf' ? await lockPdf(blob, lock) : blob,
+  };
 }
 
 /** What `exportedFile` can be asked for besides the image as it saves. */

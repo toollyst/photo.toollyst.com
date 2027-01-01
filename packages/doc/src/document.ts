@@ -321,6 +321,8 @@ export type DocumentLayout = {
   blends?: LiveBlend[];
   /** Illustrator's Objects on Path: things kept spread along a path. */
   onPath?: ObjectsOnPath[];
+  /** The shape or path the photo's files are cut out by where a layout program places them (Photoshop's Clipping Path). */
+  clippingPath?: string;
   /** Views kept by name (Illustrator's New View), to look at the same part again. */
   views?: SavedView[];
 };

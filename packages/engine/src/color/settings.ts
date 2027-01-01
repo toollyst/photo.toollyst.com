@@ -356,5 +356,26 @@ export function cmykOf(
     .map((v) => Math.round(v * 100));
 }
 
+/**
+ * The grays (0–255) whose dots a press still holds: the lightest with a dot
+ * of `light` %, the darkest with room for one of `dark` % in its blackest
+ * plate. A picture kept between them loses no highlight to bare paper and
+ * no shadow to ink run together. Null for a printer with no inks of its own.
+ */
+export function pressRange(
+  settings: ColorSettings | undefined,
+  { light, dark }: { light: number; dark: number },
+): { black: number; white: number } | null {
+  if (pressOf(settings).spec.model !== 'cmyk') return null;
+  const { toPress } = conversions(settings);
+  const most = (gray: number) =>
+    Math.max(...toPress([gray / 255, gray / 255, gray / 255])) * 100;
+  let white = 255;
+  while (white > 128 && most(white) < light) white--;
+  let black = 0;
+  while (black < 127 && most(black) > dark) black++;
+  return { black, white };
+}
+
 /** The press profile of the settings. */
 export const pressProfile = (settings?: ColorSettings) => pressOf(settings);

@@ -37,7 +37,14 @@ import {
 } from '@photo/ui/components/select';
 import { HelpTip, IconButton } from '@photo/ui-fields';
 import { ChevronRightIcon, FolderOpenIcon, XIcon } from 'lucide-react';
-import { limitOf, usePrint } from '../../../shared/model/stage/print';
+import { useState } from 'react';
+
+import {
+  DOTS,
+  keepInPress,
+  limitOf,
+  usePrint,
+} from '../../../shared/model/stage/print';
 import { NamedLine } from '../../../shared/ui/named-line';
 import { SettledNumber } from '../../../shared/ui/settled-number';
 import { SwitchLine } from '../../../shared/ui/switch-line';
@@ -186,6 +193,39 @@ const resolveOf = (photo: Photo) => {
   return { ...resolveColor(color), press: color?.press ?? null };
 };
 
+/** The smallest dots the press holds, and the photo's whites and blacks kept to them by a press. */
+function PressDots({ photo }: { photo: Photo }) {
+  const t = useT();
+  const [dots, setDots] = useState(DOTS);
+  const field = (key: keyof typeof DOTS, name: string) => (
+    <NamedLine name={name}>
+      <SettledNumber
+        label={name}
+        mark="%"
+        value={dots[key]}
+        min={key === 'light' ? 0 : 50}
+        max={key === 'light' ? 20 : 100}
+        onChange={(next) => setDots({ ...dots, [key]: next })}
+        className="w-20"
+      />
+    </NamedLine>
+  );
+  return (
+    <>
+      {field('light', t('Lightest dot'))}
+      {field('dark', t('Darkest dot'))}
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => keepInPress(photo, dots)}
+        className="my-1 pointer-coarse:h-11"
+      >
+        {t('Keep whites and blacks to them')}
+      </Button>
+    </>
+  );
+}
+
 /**
  * What the photo is printed on and how its colors go there: the photo's own
  * settings, which its CMYK file follows too.
@@ -245,6 +285,9 @@ export function PressSettings({ photo }: { photo: Photo }) {
             checked={color.blackPoint}
             onChange={(blackPoint) => edit({ blackPoint })}
           />
+          {press && 'model' in press && press.model === 'rgb' ? null : (
+            <PressDots photo={photo} />
+          )}
           <SwitchLine
             name={t('Overprint black')}
             hint={

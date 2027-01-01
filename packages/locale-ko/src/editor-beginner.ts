@@ -2873,4 +2873,14 @@ export const editorBeginner: Messages = {
   'Plain black (text, lines) is laid over what is under it, so no paper shows round it when the plates are a little off.':
     '글자나 선의 순수한 검정을 아래 색 위에 그대로 찍습니다. 판이 조금 어긋나도 둘레에 종이가 드러나지 않습니다.',
   'Overlap of spot colors': '별색이 겹치는 폭',
+  'Password to open it': '열 때 쓰는 암호',
+  'Password to change what is allowed': '허용을 바꾸는 암호',
+  'Allow printing': '인쇄 허용',
+  'Allow copying from it': '내용 복사 허용',
+  'Allow changes': '수정 허용',
+  'Files cut out by it': '파일을 이 경로로 오려내기',
+  'Files not cut by it': '파일을 오려내지 않기',
+  'Lightest dot': '가장 옅은 망점',
+  'Darkest dot': '가장 짙은 망점',
+  'Keep whites and blacks to them': '밝은 곳과 어두운 곳을 이 안으로',
 };

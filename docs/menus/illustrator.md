@@ -17,15 +17,15 @@
 | Export for Screens, Export As, Save for Web, Export Selection | 있음 | 분할과 에셋(배율마다), 내보내기 |
 | Export › AI, EPS | 뺌 | 그 회사의 형식. SVG와 PDF로 주고받음 |
 | Export › PDF(Presets, Compression, Marks, PDF/X) | 있음 | PDF, PDF/X-4, PDF/X-1a, 재단 표시와 여백 |
-| Export › PDF 암호 | N-21 | |
+| Export › PDF 암호 | 있음 | 내보내기의 PDF |
 | Export › CSS | 있음 | 도형과 글자의 ⋯와 명령 찾기의 "CSS로 복사" |
 | Image Maps, SVG Interactivity | 뺌 | 웹 페이지 안의 옛 동작 넣기 |
 | Package | 있음 | 프로젝트 파일 하나에 사본까지 |
 | Scripts | 뺌 | 에이전트의 `run`이 대신함 |
 | Document Setup, Color Mode, Document Info | 있음 | 단위와 해상도, 색 설정, 정보 칸 |
 | Print | 있음 | 인쇄(⌘P) |
-| Print › Tile(큰 그림을 여러 장에) | N-21 | |
-| Print › Color Separations, Overprint | N-21 | |
+| Print › Tile(큰 그림을 여러 장에) | 있음 | 인쇄의 Across sheets |
+| Print › Color Separations, Overprint | 있음 | 인쇄 미리보기의 Inks |
 | Print › Screen Frequency, PostScript, EPS | 뺌 | 망점과 PostScript는 인쇄소의 기계가 PDF에서 정함 |
 | Adobe Express, Firefly Boards, Projects, Cloud Documents | 뺌 | 서버와 로그인이 없음 |
 
@@ -39,7 +39,7 @@
 | Find and Replace, Spelling, Custom Dictionary | 있음 | 낱말 찾기와 맞춤법 |
 | Define Pattern | 있음 | 무늬 만들기 |
 | Edit Colors › Recolor, Adjust Balance, Blend, Convert, Invert, Saturate | 있음 | 색 바꾸기, 보정 레이어 |
-| Edit Colors › Overprint Black | N-21 | |
+| Edit Colors › Overprint Black | 있음 | 인쇄기 칸의 Overprint black |
 | Edit Original | 있음 | 다른 앱에서 고치고 돌아오면 알리고 다시 읽기 |
 | Transparency Flattener Presets | 뺌 | PDF/X-1a가 저절로 합침 |
 | Tracing Presets, Print Presets, SWF Presets | 있음 | 추적의 셋, 인쇄는 마지막 값을 기억 |
@@ -131,7 +131,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Outline | 있음 | 윤곽만 보기(⌥O) |
-| Overprint Preview, Separations Preview | N-21 | |
+| Overprint Preview, Separations Preview | 있음 | 인쇄 미리보기(⇧Y) |
 | Pixel Preview | 있음 | 파일의 픽셀로 보기(⌥P). 크기는 막대에 침 |
 | Presentation Mode, Screen Mode | 있음 | 사진만 화면 가득(⇧⌘↵) |
 | Trim View | 있음 | 재단선 안만 보기 |
@@ -154,7 +154,7 @@
 | Actions | 있음 | 액션. 멈춤과 빠르기는 뺌: 끄고 켜는 줄로 됨 |
 | Appearance, Brushes, Color, Color Guide, Gradient, Graphic Styles, Swatches, Symbols | 있음 | 모양새, 견본, 스타일, 이어진 사본 |
 | Asset Export, Artboards, Layers, Links, Navigator, Info | 있음 | 저마다의 자리. 내비게이터는 뺌: 손 도구가 대신함 |
-| Attributes | N-21 | 겹쳐 찍기. 그 밖의 값은 있음 |
+| Attributes | 있음 | 겹쳐 찍기는 레이어의 ⋯ |
 | CSS Properties | 있음 | 레이어의 메뉴 › 코드로 복사 › CSS |
 | Flattener Preview | 뺌 | 저절로 합침 |
 | Libraries, Learn, Discover | 있음 | 공유 라이브러리, 명령 찾기 |
@@ -183,7 +183,7 @@
 | Measure, Dimension(길이, 각도, 반지름), 넓이 | 있음 | 자, 치수, 측정 |
 | Symbol Sprayer, Shifter, Scruncher, Sizer, Spinner, Stainer, Screener, Styler | 있음 | 뿌리기 도구 |
 | Column Graph 외 여덟 가지 | 있음 | 그래프 |
-| Artboard, Slice, Hand, Print Tiling, Zoom | 있음 | 아트보드, 분할, 손. 나눠 찍기는 N-21 |
+| Artboard, Slice, Hand, Print Tiling, Zoom | 있음 | 아트보드, 분할, 손. 나눠 찍기는 인쇄의 Across sheets |
 | Type, Area Type, Type on a Path, Vertical, Touch Type | 있음 | 글자, 글자 하나씩 |
 | Draw Normal, Behind, Inside | 있음 | 늘 고른 것의 위. 안에 그리기는 클리핑 |
 | Generate Vectors, Shape Fill, Pattern, Expand | G-04 | |
@@ -198,7 +198,7 @@
 | 명령 | 표시 | 우리의 답 |
 | --- | --- | --- |
 | Swatches › Global, Tint, Gradient, Pattern, Groups, Libraries | 있음 | 견본, 전역 색, 묶음 |
-| Swatches › Spot Color, Color Books | N-21 | |
+| Swatches › Spot Color, Color Books | 있음 | 견본의 Spot color. 상표 있는 색표는 가진 파일(ASE, ACO)로 |
 | Stroke › Cap, Join, Align, Dash, Arrowheads, Profile, Gradient on Stroke | 있음 | 획의 칸 |
 | Gradient › Linear, Radial, Freeform, Opacity | 있음 | 칠의 칸 |
 | Gradient › Dither, Perceptual | 있음 | 띠는 늘 없앰. "사이 섞기"의 눈에 고르게(레이어, 도형과 경로의 칠, 그라디언트 맵) |

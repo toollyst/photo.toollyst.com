@@ -50,6 +50,14 @@ export {
   writeMp4,
 } from './codecs/mp4';
 export { openedKindOf } from './codecs/opened-file';
+export {
+  type ClippingPath,
+  clippedResources,
+  clippingPathOf,
+  tiffResources,
+  withClippingPath,
+} from './codecs/path-resource';
+export { lockPdf, type PdfLock } from './codecs/pdf-lock';
 export { pictureSize, pngBits } from './codecs/picture-size';
 export {
   type PsdChannel,
@@ -114,6 +122,7 @@ export {
   gamutDistance,
   inkLimitOf,
   MAX_TRAP,
+  pressRange,
   resolveColor,
 } from './color/settings';
 export type { SpotInks } from './color/spots';

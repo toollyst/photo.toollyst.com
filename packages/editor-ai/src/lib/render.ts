@@ -30,6 +30,7 @@ import {
   renderDocument,
   renderSteps,
   slideshowPhotos,
+  spotPlates,
   usePhotoStore,
 } from '@photo/editor';
 import { saver } from '@photo/editor/platform';
@@ -226,6 +227,35 @@ export const pixelsForAgent: CheckDeps['pixels'] = async (
   } finally {
     frame.close();
   }
+};
+
+/** How much of each ink of its own a document's plates have, for `sample`. */
+export const inksForAgent: CheckDeps['inksIn'] = async (
+  photoId,
+  document,
+  parts,
+) => {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  const drawn = await spotPlates({ ...photo, ...document });
+  if (!drawn) return null;
+  const { width, height, plates } = drawn;
+  const edge = (at: number, side: number) =>
+    Math.min(side, Math.max(0, Math.round(at * side)));
+  return parts.map(({ x, y, width: across, height: down }) => {
+    const [left, right] = [edge(x, width), edge(x + across, width)];
+    const [top, bottom] = [edge(y, height), edge(y + down, height)];
+    const pixels = Math.max(1, (right - left) * (bottom - top));
+    return Object.fromEntries(
+      plates.map(({ name, data }) => {
+        let sum = 0;
+        for (let row = top; row < bottom; row++) {
+          for (let at = left; at < right; at++) sum += data[row * width + at];
+        }
+        return [name, Math.round(sum / pixels / 2.55)];
+      }),
+    );
+  });
 };
 
 /** The photo's finished file, as Download makes it, for an agent. */

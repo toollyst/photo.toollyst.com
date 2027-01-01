@@ -1,4 +1,10 @@
-import { readSwatchFile, type Size, type SwatchEntry } from '@photo/engine';
+import {
+  type ClippingPath,
+  clippingPathOf,
+  readSwatchFile,
+  type Size,
+  type SwatchEntry,
+} from '@photo/engine';
 import { byPath, inPickedFolder, OPENABLE_EXTENSIONS } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import {
@@ -38,6 +44,7 @@ import {
 import { heifToPicture } from '../lib/heic';
 import { versionProblem } from '../lib/version-problem';
 import { openAudioFiles } from './open-audio';
+import { openClipping } from './open-clipping';
 import { openFontFiles } from './open-font';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
@@ -280,9 +287,11 @@ async function openProjects(files: File[]): Promise<string[]> {
  * Reads picture files as photos, not yet added, saying what it is doing
  * when it takes a while and which it couldn't open.
  */
-async function readPhotos(
-  list: File[],
-): Promise<{ photos: Photo[]; scaled: OpenedSmaller[] }> {
+async function readPhotos(list: File[]): Promise<{
+  photos: Photo[];
+  clippings: (ClippingPath | null)[];
+  scaled: OpenedSmaller[];
+}> {
   const supported = list.filter(isPhotoFile);
   const skipped = list.length - supported.length;
   if (skipped > 0) {
@@ -338,6 +347,8 @@ async function readPhotos(
         }, SLOW_OPEN_MS);
 
   const photos: Photo[] = [];
+  /** What each file is cut out by. */
+  const clippings: (ClippingPath | null)[] = [];
   const scaled: OpenedSmaller[] = [];
   for (const file of supported) {
     const name = file.name || `pasted-photo.${extensionFor(file.type)}`;
@@ -348,6 +359,7 @@ async function readPhotos(
       // The file as the person has it (HEIC too): its work finds it again.
       setPhotoOrigin(photo.id, { kind: 'file', file });
       photos.push(photo);
+      clippings.push(await clippingPathOf(file));
       if (original) scaled.push({ name, from: original, to: photo.source });
     } catch {
       toast.add({
@@ -369,7 +381,7 @@ async function readPhotos(
   }
   clearTimeout(slow);
   if (busy) toast.close(busy);
-  return { photos, scaled };
+  return { photos, clippings, scaled };
 }
 
 /**
@@ -447,8 +459,9 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     await openFontFiles(fonts);
     return opened;
   }
-  const { photos, scaled } = await readPhotos(list);
+  const { photos, clippings, scaled } = await readPhotos(list);
   usePhotoStore.getState().addPhotos(photos);
+  for (const [i, { id }] of photos.entries()) openClipping(id, clippings[i]);
   tellOpenedSmaller(scaled);
   await openLuts(luts);
   await openPresses(presses);

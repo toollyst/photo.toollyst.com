@@ -1,5 +1,6 @@
 import { type ExportStep, filledTemplate } from './export-settings';
 import {
+  cellPages,
   LEAST_TYPE_SIZE,
   normalizePrintSettings,
   type PrintPage,
@@ -8,7 +9,6 @@ import {
   type PrintText,
   type PrintUnit,
   printPageSize,
-  printPages,
   type TypeStyle,
   textOf,
   typeStyleOf,
@@ -458,7 +458,7 @@ export function bookPages(
     first: number,
   ) => {
     if (!layout) return false;
-    const [page] = printPages(layout, these);
+    const [page] = cellPages(layout, these);
     if (!page) return false;
     pages.push({
       ...page,

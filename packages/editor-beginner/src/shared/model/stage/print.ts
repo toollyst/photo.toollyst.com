@@ -7,10 +7,12 @@ import {
   PLATES,
   type Plate,
   type PressProfile,
+  pressRange,
   renderEngine,
 } from '@photo/engine';
 import { create } from 'zustand';
 
+import { setOwn } from '../own-values';
 import { spotProofOf } from './spot-print';
 
 /*
@@ -99,6 +101,28 @@ export function shownOf(
   return show === 'plates'
     ? { plates: [...plates] }
     : { over: limitOf(photo, limit) };
+}
+
+/** The smallest dots a press holds, %: those of its lightest, and the room left in its darkest. */
+export const DOTS = { light: 3, dark: 97 };
+
+/**
+ * Keeps the photo's whites and blacks where the press still prints dots
+ * (Photoshop's highlight and shadow targets): its own Levels' output, set
+ * and undone as by hand. Whether it could.
+ */
+export function keepInPress(
+  photo: Photo,
+  dots: { light: number; dark: number },
+): boolean {
+  const range = pressRange(photo.layout?.color, dots);
+  if (!range) return false;
+  setOwn(photo.id, 'layer:levels', {
+    auto: false,
+    outputBlack: range.black,
+    outputWhite: range.white,
+  });
+  return true;
 }
 
 const lastOf = (photo: Photo) => photo.steps.at(-1)?.id ?? 'source';

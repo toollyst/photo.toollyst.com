@@ -1779,6 +1779,8 @@ export function createMemoryWindow(
     clearHistory: (_context, photoId) => {
       histories.set(photoId, { ...NO_HISTORY, cut: true });
     },
+    // No spot colors are drawn here (the app's E2E reads plates).
+    inksIn: async () => null,
     async measureSelection(_context, photoId) {
       // A rectangle selection measured on the window's canvas, as the window would.
       const document = drafts.get(photoId) ?? committed.get(photoId);

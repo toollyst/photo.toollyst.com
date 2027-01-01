@@ -397,14 +397,11 @@ export function BeginnerEditor({
                   {/* What goes on, off the photo at any zoom: one over the other when both do. */}
                   <div
                     className={cn(
-                      'absolute grid justify-items-center gap-1',
+                      'pointer-events-none absolute inset-x-0 grid justify-items-center gap-1 pl-2 *:pointer-events-auto',
                       phone && !strip
                         ? // Beside the button that brings the strip back.
-                          'pointer-events-none inset-x-0 top-0.5 pr-14 pl-2 *:pointer-events-auto'
-                        : cn(
-                            'left-1/2 -translate-x-1/2',
-                            phone ? 'top-12.5' : 'top-2',
-                          ),
+                          'top-0.5 pr-14'
+                        : cn('pr-2', phone ? 'top-12.5' : 'top-2'),
                     )}
                   >
                     <RecordingPill />

@@ -11,6 +11,7 @@ import {
   type ToolContext,
   tool,
 } from '@photo/director-mcp';
+import type { PdfLock } from '@photo/engine';
 import { z } from 'zod';
 
 import type { PhotoAccess, RecentWorks } from '../document/deps';
@@ -55,6 +56,8 @@ export type FilesDeps = PhotoAccess & {
     format: FileFormat,
     /** The image at this many bits a sample, as export makes it. */
     bits?: FileBits,
+    /** A PDF's password. */
+    lock?: PdfLock,
   ): Promise<{
     path: string;
     bytes: number;
@@ -123,9 +126,24 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
           saveFor: SaveFor,
           format: FileFormatInput,
           bits: Bits,
+          lock: z
+            .object({
+              open: z.string().optional().describe('To open it.'),
+              owner: z
+                .string()
+                .optional()
+                .describe('To do what isn’t allowed.'),
+              print: z.boolean().optional(),
+              copy: z.boolean().optional(),
+              change: z.boolean().optional(),
+            })
+            .nullish()
+            .describe(
+              'pdf: passwords, and what is allowed without the owner’s.',
+            ),
         })
         .describe('Which photo, where, for where, and in what format.'),
-      run: async ({ photoId, path, saveFor, format, bits }, context) => {
+      run: async ({ photoId, path, saveFor, format, bits, lock }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const saved = await deps.saveFile(
           context,
@@ -134,6 +152,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
           saveFor,
           format ?? null,
           bits,
+          lock ?? undefined,
         );
         return jsonResult({ photoId: photo.id, ...saved });
       },

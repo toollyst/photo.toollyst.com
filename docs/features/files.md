@@ -30,3 +30,11 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 ## OpenEXR
 
 **OpenEXR**: 순수 TypeScript 리더(`codecs/exr-read.ts`, 블록은 `exr-blocks.ts`)가 압축 없음·RLE·ZIPS·ZIP·PIZ·PXR24·B44·B44A·DWAA·DWAB, half·float 색, 스캔라인·타일, 여러 부분(색이 있는 첫 그림 부분)을 읽습니다. DWAA·DWAB는 손실 DCT를 OpenEXR의 32비트 float 연산 그대로 되돌립니다(`exr-dwa.ts`). OpenEXR 3.4의 HTJ2K·Zstandard와 deep만 있는 파일은 그 이름을 말하며 거절합니다. 쓰기는 출력 레이어의 OpenEXR(16 half·32 float, ZIP). 시험 파일은 모두 코드로 만듭니다(`test/codecs/exr-files.ts`).
+
+## 오려내기 경로
+
+**오려내기 경로**(N-21, 포토샵의 Clipping Path): 도형이나 경로 레이어의 ⋯ "Files cut out by it"을 누르면(`layout.clippingPath`, `doc`의 `vector/clipping-path.ts`) JPEG·TIFF·PSD에 그 윤곽이 8BIM 경로(2000)와 오려내기 이름(2999)으로 들어갑니다(엔진 `codecs/path-resource.ts`). 그런 파일을 열면 숨긴 경로 레이어로 들어오고 다시 내보내도 그대로입니다. 에이전트는 `layer`의 `clip_file`·`unclip_file`.
+
+## PDF 암호
+
+**PDF 암호**(N-21): 내보내기의 PDF에서 여는 암호와, 인쇄·복사·수정을 막는 암호를 겁니다(엔진 `codecs/pdf-lock.ts`의 `lockPdf`: AES-256, 리비전 6). 암호는 작업에 적지 않습니다. 인쇄소에 보내는 PDF/X에는 걸 수 없습니다(규격이 막음). 에이전트는 `save_file`의 `lock`.

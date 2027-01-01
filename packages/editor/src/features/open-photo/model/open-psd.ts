@@ -6,6 +6,7 @@ import {
   stepAssets,
 } from '@photo/doc';
 import {
+  clippingPathOf,
   psdAlphaCount,
   psdDepth,
   readPsdPlanes,
@@ -33,6 +34,7 @@ import {
   readPsdFile,
 } from '../lib/psd-pictures';
 import { openClearPhoto } from './clear-photo';
+import { openClipping } from './open-clipping';
 import { announceSkipped } from './open-svg';
 
 /*
@@ -96,6 +98,7 @@ export async function openPsd(file: {
       });
     }
   }
+  const clipping = await clippingPathOf(new Blob([file.bytes]));
   if (!psd.children?.length) {
     // A deep one's picture the engine reads, at its depth.
     const picture = deep
@@ -112,6 +115,7 @@ export async function openPsd(file: {
     usePhotoStore
       .getState()
       .addPhotos([saved ? { ...photo, channels: saved.channels } : photo]);
+    openClipping(photo.id, clipping);
     return { photoId: photo.id, layerIds: [], skipped: [] };
   }
   const photo = await openClearPhoto(psd, name, deep);
@@ -136,6 +140,7 @@ export async function openPsd(file: {
       ? { ...imported, channels: saved.channels }
       : imported;
   });
+  openClipping(photo.id, clipping);
   // Pixels nothing came to draw (a group's mask inside a group …) go.
   const used = new Set(made ? stepAssets(layers.steps) : []);
   forgetAssets(Object.values(assets).filter((id) => !used.has(id)));

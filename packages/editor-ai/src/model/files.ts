@@ -72,14 +72,14 @@ export function filesDeps(
         failed: done.failed,
       };
     },
-    async saveFile(context, photoId, path, saveFor, format, bits) {
+    async saveFile(context, photoId, path, saveFor, format, bits, lock) {
       // Written where the agent may read it: as if handed to it.
       const { blob, smaller } = await exportedFile(
         photoId,
         saveFor,
         format,
         bits,
-        { place: sharesLocation(context) },
+        { place: sharesLocation(context), lock },
       );
       const written = await host.saveFile(context.caller.client.id, path, blob);
       toast.add({

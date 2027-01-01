@@ -68,6 +68,7 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(액션과 일괄 처�
 - **그리기**(`features/print-photos`): `PageMaker`가 쪽을 하나씩 그립니다. 사진은 열지 않고 닫힌 작업에서 바로 읽으며(`photoOf`), 놓일 크기로 줄인 것만 쥐고 뒤에 쓰지 않으면 놓습니다. 파일은 완성된 픽셀에서 한 번만 압축됩니다. 슬라이드는 비트맵으로 비디오에 들어갑니다.
 - **창**(`widgets/export-photos`의 `pages-dialog.tsx`, 셸이 그림, `askPages(ids, kind?)`): 종류마다의 정의는 `model/page-kinds.ts`의 `kindOf` 하나입니다(이름, 값, 틀, 쪽, 파일). 새 종류는 거기와 창의 보기·설정 한 줄씩입니다. 왼쪽은 쪽(사진을 끌거나 ⌥방향키로 자리를 바꿈), 슬라이드쇼의 재생(음악, 전체 화면), 진짜로 넘어가는 갤러리이고, 오른쪽은 틀과 설정입니다. 만든 설정은 다음에도 그대로이고(`toollyst:page-last`), 내 틀은 이 기기에 둡니다(`toollyst:page-templates`). 책의 글이 안전선을 넘거나 인쇄가 150 ppi보다 거칠면 미리 말합니다.
 - **인쇄**(플랫폼의 `Printer`): 쪽마다 그림 하나를 종이와 같은 크기의 `@page`에 놓고 시스템의 인쇄 창을 엽니다. 여백은 우리 쪽에만 있습니다. desktop의 main은 종이 크기를 Electron에 직접 말합니다(`electron/print.ts`: 말하지 않으면 A4).
+- **여러 장에 나눠 찍기**(N-21): 인쇄의 Across sheets. 붙인 뒤의 너비와 겹치는 폭을 정하면 `doc`의 `print-pages.ts`(`tiledPages`·`sheetsOf`)가 사진 하나를 쪽마다 나누고 자르는 표시를 둡니다. 종이를 돌리는 쪽이 적으면 돌릴 수 있습니다. 에이전트는 `print_photos`의 `tiles`.
 - **저장**: 여러 파일(갤러리, 표지 따로인 책, 쪽마다 JPEG)은 고른 폴더 안의 새 폴더에, 폴더를 고를 수 없으면 ZIP으로. 만드는 일은 창이 닫힌 뒤에 이어지고 멈출 수 있으며, 못 읽은 사진은 이름과 까닭을 말합니다.
 - **들어가는 길**: 홈의 사진 메뉴와 편집기의 ⋯, 둘 다 ⌘P. 에이전트는 `print_photos`·`book_photos`·`slideshow_photos`·`web_gallery`·`before_after`·`collage_photos`.
 - 시험: `packages/doc/test/{print,book,collage,before-after,web-gallery,slideshow}.test.ts`, `packages/engine/test/pdf/pdf.test.ts`, 플랫폼 계약 `save-folders`, E2E `pages-dialog*.spec.ts`·`engine/{print,slideshow,web-gallery}.spec.ts`, desktop `print.spec.ts`, 재는 스펙 `bench/pages.spec.ts`.

@@ -101,6 +101,7 @@ export {
   setTogether,
   sheetPicture,
   shownScene,
+  spotPlates,
   spotProof,
   stepIsOf,
   stepMade,

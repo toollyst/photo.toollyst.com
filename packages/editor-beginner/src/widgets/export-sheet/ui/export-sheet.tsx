@@ -28,6 +28,7 @@ import {
   useT,
 } from '@photo/editor';
 import { clipboard, saver } from '@photo/editor/platform';
+import type { PdfLock } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import {
   Popover,
@@ -48,6 +49,8 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+
+import { isLocked, PdfLockFields } from './pdf-lock-fields';
 
 type Format = ImageFormat | 'mp4' | 'gif' | 'pdf' | 'cmyk' | 'psd' | 'project';
 
@@ -299,6 +302,7 @@ function ExportPanel({
     setFrames(null);
   };
   const [pdf, setPdf] = useState<PdfKind>('pdf');
+  const [lock, setLock] = useState<PdfLock>({ print: true });
   const sized = isImage(format);
   // A project file keeps every layer, drawn or not.
   const whole = format === 'project';
@@ -334,6 +338,7 @@ function ExportPanel({
       const { blob, name, smaller } = await holdingLeave('export', () =>
         exportedFile(photoId, sized ? size : 'original', file, undefined, {
           signal: making.current?.signal,
+          ...(isLocked(lock) ? { lock } : {}),
           onFrame: (done, total) => {
             if (!isCanceled()) setFrames({ done, total });
           },
@@ -460,6 +465,7 @@ function ExportPanel({
             : t('About {size}', { size: formatBytes(weight) })}
         </p>
       </div>
+      {file === 'pdf' ? <PdfLockFields lock={lock} onChange={setLock} /> : null}
       {whole ? null : (
         <NotInFile
           layers={layers}

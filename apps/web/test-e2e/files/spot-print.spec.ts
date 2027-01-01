@@ -125,3 +125,42 @@ test('the ink under the mouse says it too', async ({ page }) => {
     /C0.*Brand 100.*100%/,
   );
 });
+
+test('the photo is kept to the dots the press holds, one undo, and a shape cuts its files out', async ({
+  page,
+}) => {
+  const { over } = await twoRects(page, 'Brand');
+  await page.keyboard.press('Shift+y');
+  await bar(page)
+    .getByRole('button', { name: /^Printed on/ })
+    .click();
+  await page.getByRole('button', { name: 'More' }).last().click();
+  const dot = page.getByRole('textbox', { name: 'Lightest dot' });
+  await expect(dot).toHaveValue('3');
+  await dot.fill('10');
+  await dot.press('Enter');
+  const before = await undos(page);
+  await page
+    .getByRole('button', { name: 'Keep whites and blacks to them' })
+    .click();
+  await expect.poll(() => undos(page)).toBe(before + 1);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  // Paper is a light gray now: a dot of a tenth.
+  const { paper } = await seen(page);
+  expect(paper[0]).toBeGreaterThan(205);
+  expect(paper[0]).toBeLessThan(245);
+
+  await call(page, 'select', { photoId: null, id: over, same: null });
+  await settle(page);
+  const menu = async (name: string) => {
+    await column(page).getByRole('button', { name: 'More' }).first().click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+  await menu('Files cut out by it');
+  await expect.poll(() => undos(page)).toBe(before + 2);
+  await column(page).getByRole('button', { name: 'More' }).first().click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Files not cut by it' }),
+  ).toBeVisible();
+});

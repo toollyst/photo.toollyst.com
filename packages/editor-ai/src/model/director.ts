@@ -181,6 +181,7 @@ import {
   exportLibraryForAgent,
   exportPhotosForAgent,
   galleryPhotosForAgent,
+  inksForAgent,
   pixelsForAgent,
   printPhotosForAgent,
   renderForAgent,
@@ -1003,6 +1004,7 @@ export function windowDirector(): DirectorServer {
       createCheckProvider({
         photos: documentDeps.photos,
         pixels: pixelsForAgent,
+        inksIn: inksForAgent,
         levels: levelsOf,
         measureSelection: (_context, photoId) => measureSelection(photoId),
       }),

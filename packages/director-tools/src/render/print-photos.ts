@@ -84,11 +84,18 @@ const Settings = z
       .nullable()
       .describe('In the page’s unit.'),
     layout: z
-      .enum(['grid', 'all', 'cells'])
+      .enum(['grid', 'all', 'cells', 'tiles'])
       .nullable()
       .describe(
-        'grid: rows × columns; all: every photo on one page, as large as they can be (a contact sheet); cells: the cells given.',
+        'grid: rows × columns; all: every photo on one page, as large as they can be (a contact sheet); cells: the cells given; tiles: each photo across sheets to be put together (`tiles`; guides say where to cut, pageNumbers which is which).',
       ),
+    tiles: z
+      .object({
+        width: z.number().positive().describe('Of the photo, put together.'),
+        overlap: z.number().min(0),
+      })
+      .nullish()
+      .describe('In the page’s unit.'),
     rows: z.number().int().min(1).nullable(),
     columns: z.number().int().min(1).nullable(),
     spacing: z

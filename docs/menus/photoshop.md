@@ -94,7 +94,7 @@
 | Mode › Grayscale, Duotone | 있음 | 흑백, 듀오톤 레이어(되돌릴 수 있음) |
 | Mode › Indexed Color, Color Table | 있음 | 레이어 "적은 색": 색 표를 보고 바꾸고 지킴. PNG-8과 GIF가 보이는 그대로 |
 | Mode › RGB, CMYK, Lab | 있음 | 문서는 RGB, CMYK는 인쇄 미리보기와 내보내기, Lab 채널은 커브와 믹서에서 |
-| Mode › Multichannel | N-21 | 별색 판으로 |
+| Mode › Multichannel | 있음 | 별색 판으로. 견본의 Spot color |
 | Mode › 8, 16, 32 Bits/Channel | E-05 | 새 엔진은 늘 32비트 |
 | Adjustments › Brightness/Contrast, Levels, Curves, Exposure | 있음 | 보정 레이어 |
 | Adjustments › Vibrance, Hue/Saturation, Color Balance, Black & White, Photo Filter, Channel Mixer, Color Lookup | 있음 | 보정 레이어 |
@@ -110,7 +110,7 @@
 | Duplicate | 있음 | 사진 복제 |
 | Apply Image, Calculations | 있음 | 이미지 적용, 채널 계산(저장한 선택) |
 | Variables, Apply Data Set | 있음 | 변수, 데이터 세트 |
-| Trap | N-21 | |
+| Trap | 있음 | 인쇄 미리보기의 인쇄기 칸, 별색이 겹치는 폭 |
 | Analysis › Ruler, Count, Record Measurements, Select Data Points | 있음 | 자, 세기, 측정 기록 |
 | Analysis › Set Measurement Scale | 있음 | 측정의 "실제 길이" |
 | Analysis › Place Scale Marker | 있음 | 길이 자 넣기(기능과 측정 칸) |
@@ -246,11 +246,11 @@
 | History, Layer Comps, Layers, Paths, Properties | 있음 | 기록, 레이어 구성, 레이어, 저장한 경로, 기둥 |
 | Paths › Make Selection, Fill Path, Stroke Path | 있음 | 레이어의 모양으로 고르기, 칠과 획 |
 | Paths › Make Work Path(선택을 경로로) | N-28 | |
-| Paths › Clipping Path | N-21 | 오려내기 경로를 파일에 담기 |
+| Paths › Clipping Path | 있음 | 레이어의 ⋯ Files cut out by it |
 | Swatches › HTML, CSS, SVG에서 | 있음 | 견본의 "파일에서 가져오기", 창에 놓기(SVG는 그림으로 열림). 변수의 이름이 견본의 이름 |
 | Color › Web Safe Colors | 뺌 | 256색 화면의 것 |
 | Video Layers › 프레임마다 칠하기, 복제하기 | 뺌 | 칠 레이어에 시간을 정해 영상 위에 얹음. 칸마다 손으로 그리는 일은 영상 편집기의 것 |
-| Curves, Levels › Press Highlight, Shadow Targets | N-21 | 인쇄기가 낼 수 있는 가장 밝고 어두운 점 |
+| Curves, Levels › Press Highlight, Shadow Targets | 있음 | 인쇄 미리보기의 인쇄기 칸 |
 | Libraries | 있음 | 공유 라이브러리(파일로) |
 | Navigator | 뺌 | 손 도구와 확대가 대신함. 화면을 늘 차지함 |
 | Timeline | 있음 | 타임라인(⌥T) |

@@ -66,6 +66,7 @@ it('all a layout has is read back as it was kept', () => {
       },
     ],
     sliceScales: [{ scale: 2, suffix: '@2x', format: 'png' }],
+    clippingPath: 'a',
     light: { angle: 45, altitude: 60 },
     blends: [
       {

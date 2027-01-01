@@ -40,6 +40,7 @@ import {
   putTextOnPath,
   replaceContents,
   resetTransform,
+  setClippingPath,
   setOverprint,
   setPassThrough,
   setTextWrap,
@@ -136,6 +137,8 @@ export function layerTools(
               'isolate',
               'overprint',
               'knock_out',
+              'clip_file',
+              'unclip_file',
               'wrap',
               'unwrap',
               'fit_background',
@@ -516,6 +519,12 @@ export function layerTools(
                 }
                 return markLayers(photo, [id], mark);
               }
+              case 'clip_file':
+              case 'unclip_file':
+                return setClippingPath(
+                  photo,
+                  action === 'clip_file' ? id : null,
+                );
               case 'overprint':
               case 'knock_out':
                 return setOverprint(photo, [id], action === 'overprint');

@@ -175,6 +175,7 @@ function Plates({ photo }: { photo: Photo }) {
         <BarChip
           key={name}
           title={name}
+          aria-label={name}
           pressed={!hidden.includes(name)}
           onClick={() => togglePlate({ ink: name }, spots)}
           className={CHIP}
@@ -315,7 +316,8 @@ export function PrintBar({ photo }: { photo: Photo }) {
         <GlassBar
           label={t('Print preview')}
           data-print-bar
-          className="gap-0.5 rounded-[10px] p-1"
+          // Inks of their own go on a second row where one has no room.
+          className="flex-wrap justify-center gap-0.5 rounded-[10px] p-1"
         >
           <Press photo={photo} />
           {phone ? null : <BarSeparator />}

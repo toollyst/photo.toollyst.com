@@ -895,4 +895,8 @@ export const editorPhoto: Messages = {
     '그 렌즈로 찍은 사진은 스스로 찾습니다.',
   'This device could not keep it: it is here until the app is closed.':
     '이 기기에 저장하지 못했습니다. 앱을 닫을 때까지만 쓸 수 있습니다.',
+  'Across sheets': '여러 장에 나눠',
+  'Put together, wide': '붙인 뒤 너비',
+  Overlap: '겹치는 폭',
+  'Turn the paper to use fewer': '용지를 돌려 적게 쓰기',
 };
