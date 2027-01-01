@@ -18,7 +18,7 @@
 | Export › AI, EPS | 뺌 | 그 회사의 형식. SVG와 PDF로 주고받음 |
 | Export › PDF(Presets, Compression, Marks, PDF/X) | 있음 | PDF, PDF/X-4, PDF/X-1a, 재단 표시와 여백 |
 | Export › PDF 암호 | N-21 | |
-| Export › CSS | N-23 | |
+| Export › CSS | 있음 | 도형과 글자의 ⋯와 명령 찾기의 "CSS로 복사" |
 | Image Maps, SVG Interactivity | 뺌 | 웹 페이지 안의 옛 동작 넣기 |
 | Package | 있음 | 프로젝트 파일 하나에 사본까지 |
 | Scripts | 뺌 | 에이전트의 `run`이 대신함 |
