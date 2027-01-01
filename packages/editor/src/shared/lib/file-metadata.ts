@@ -400,6 +400,9 @@ function blocksOf(bytes: Uint8Array): Blocks {
 /** A file's EXIF block (a TIFF header onwards); undefined when it has none. */
 export const exifBlock = (bytes: Uint8Array) => blocksOf(bytes).exif;
 
+/** A file's XMP, as written; undefined when it has none. */
+export const fileXmp = (bytes: Uint8Array) => blocksOf(bytes).xmp;
+
 /** What a file's bytes say about it; nothing when it says nothing we read. */
 export function readFileMetadata(bytes: Uint8Array): FileMetadata {
   const blocks = blocksOf(bytes);

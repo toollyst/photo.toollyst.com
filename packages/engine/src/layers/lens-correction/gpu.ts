@@ -6,6 +6,7 @@ import {
   measureStep,
   type Upright,
 } from '../../filters/lens';
+import { WGSL_TRIG } from '../../render/gpu/math/trig';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import { closePicture, levelsOf, type Picture } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -95,12 +96,29 @@ const PLAN = [
   'd2',
   'd3',
   'd4',
+  'd5',
+  'd6',
   'vr',
   'cr',
   'br',
+  'r3',
+  'r4',
+  'r5',
+  'r6',
   'vb',
   'cb',
   'bb',
+  'b3',
+  'b4',
+  'b5',
+  'b6',
+  'mx',
+  'my',
+  'lx',
+  'ly',
+  'fish',
+  'f1',
+  'f2',
   'k1',
   'k2',
   'k3',
@@ -117,6 +135,7 @@ const LENS: PixelPass = {
   name: 'lens-correction',
   values: PLAN,
   code: /* wgsl */ `
+${WGSL_TRIG}
 // A pixel premultiplied in light, as the planes hold it.
 fn tap(x: f32, y: f32) -> vec4f {
   let c = textureLoad(input, vec2u(u32(x), u32(y)), 0);
@@ -173,11 +192,22 @@ fn lens_inverse(u: f32, v: f32) -> vec2f {
   x *= k;
   y *= k;
   if (values.profiled > 0.0 && values.bend != 0.0) {
-    let r = length(vec2f(x, y));
-    let s = 1.0 + values.bend * r *
-      (values.d1 + r * (values.d2 + r * (values.d3 + r * values.d4)));
-    x *= s;
-    y *= s;
+    // \`profilePlace\`.
+    let middle = vec2f(values.mx, values.my);
+    let p = vec2f(x, y) - middle;
+    let r = length(p);
+    var by = r * (values.d1 + r * (values.d2 + r * (values.d3 +
+      r * (values.d4 + r * (values.d5 + r * values.d6)))));
+    if (values.fish > 0.0) {
+      let angle = precise_atan(r / values.fish);
+      let t2 = angle * angle;
+      let read = values.fish * angle * (1.0 + t2 * (values.f1 + t2 * values.f2));
+      by = select(0.0, read / max(r, 1e-6) - 1.0, r > 1e-6);
+    }
+    let lean = vec2f(values.lx, values.ly);
+    let moved = by * p + 2.0 * dot(lean, p) * p + r * r * lean;
+    x += values.bend * moved.x;
+    y += values.bend * moved.y;
   }
   return vec2f(x, y);
 }
@@ -192,20 +222,30 @@ fn pixel(color: vec4f) -> vec4f {
   }
   let middle = vec2f(values.cx, values.cy);
   var out = planes_at(middle + s * radius);
+  // What the lens did is counted from its own middle.
+  let lens = vec2f(values.mx, values.my);
+  let from_lens = s - lens;
+  let q = length(from_lens);
   let r = length(s);
   if (values.fringes > 0.0) {
     var own = vec2f(1.0);
     if (values.profiled > 0.0) {
       own = vec2f(
-        values.vr + r * (values.cr + r * values.br),
-        values.vb + r * (values.cb + r * values.bb),
+        values.vr + q * (values.cr + q * (values.br + q * (values.r3 +
+          q * (values.r4 + q * (values.r5 + q * values.r6))))),
+        values.vb + q * (values.cb + q * (values.bb + q * (values.b3 +
+          q * (values.b4 + q * (values.b5 + q * values.b6))))),
       );
     }
-    out.r = planes_at(middle + s * own.x * values.red * radius).r;
-    out.b = planes_at(middle + s * own.y * values.blue * radius).b;
+    out.r = planes_at(
+      middle + (lens + from_lens * own.x) * values.red * radius,
+    ).r;
+    out.b = planes_at(
+      middle + (lens + from_lens * own.y) * values.blue * radius,
+    ).b;
   }
   if (values.profiled > 0.0 && values.shade != 0.0) {
-    let r2 = r * r;
+    let r2 = q * q;
     let falloff = r2 * (values.k1 + r2 * (values.k2 + r2 * values.k3));
     out = vec4f(out.rgb / max(0.05, 1.0 + values.shade * falloff), out.a);
   }
@@ -303,12 +343,29 @@ export const gpuLensCorrection: GpuRenderer<
     d2: profile?.distortion[1] ?? 0,
     d3: profile?.distortion[2] ?? 0,
     d4: profile?.distortion[3] ?? 0,
+    d5: profile?.distortion[4] ?? 0,
+    d6: profile?.distortion[5] ?? 0,
     vr: profile?.red[0] ?? 1,
     cr: profile?.red[1] ?? 0,
     br: profile?.red[2] ?? 0,
+    r3: profile?.red[3] ?? 0,
+    r4: profile?.red[4] ?? 0,
+    r5: profile?.red[5] ?? 0,
+    r6: profile?.red[6] ?? 0,
     vb: profile?.blue[0] ?? 1,
     cb: profile?.blue[1] ?? 0,
     bb: profile?.blue[2] ?? 0,
+    b3: profile?.blue[3] ?? 0,
+    b4: profile?.blue[4] ?? 0,
+    b5: profile?.blue[5] ?? 0,
+    b6: profile?.blue[6] ?? 0,
+    mx: profile?.middle?.[0] ?? 0,
+    my: profile?.middle?.[1] ?? 0,
+    lx: profile?.lean?.[0] ?? 0,
+    ly: profile?.lean?.[1] ?? 0,
+    fish: profile?.fisheye?.[0] ?? 0,
+    f1: profile?.fisheye?.[1] ?? 0,
+    f2: profile?.fisheye?.[2] ?? 0,
     k1: profile?.vignetting[0] ?? 0,
     k2: profile?.vignetting[1] ?? 0,
     k3: profile?.vignetting[2] ?? 0,

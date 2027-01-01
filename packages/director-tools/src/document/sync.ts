@@ -23,6 +23,7 @@ import {
   type SyncPart,
   setLensProfile,
 } from '@photo/doc';
+import type { LensProfile } from '@photo/engine';
 
 import type {
   AutoSyncing,
@@ -51,6 +52,8 @@ export const SYNC_ACTIONS = [
   'lens_profile',
   'lens_off',
   'find_lens',
+  'add_lens',
+  'remove_lens',
 ] as const;
 
 /** Auto Sync as the agent reads it. */
@@ -289,7 +292,38 @@ export type LensAsked = {
   name?: string;
   distortion?: number;
   vignetting?: number;
+  /** What the camera undid is undone all the same. */
+  again?: boolean;
+  /** add_lens: a profile file's text. */
+  file?: string;
 };
+
+/** The person's own lenses: one added from a profile file's text, or one taken off by its name. */
+export async function ownLens(
+  deps: LensProfiles,
+  context: ToolContext,
+  action: 'add_lens' | 'remove_lens',
+  lens: LensAsked | null,
+): Promise<JsonObject> {
+  if (!context.caller.scopes.includes('propose')) {
+    throw new Error(
+      'Lenses are kept for every photo: that takes permission to suggest or make changes.',
+    );
+  }
+  if (action === 'remove_lens') {
+    if (!lens?.name) throw new Error('Say which lens in `lens.name`.');
+    if (!(await deps.removeLens(lens.name))) {
+      throw new Error(`No lens “${lens.name}” was added here.`);
+    }
+    return { removed: lens.name };
+  }
+  if (!lens?.file) {
+    throw new Error('Give the .lcp file’s text in `lens.file`.');
+  }
+  const added = await deps.addLens(lens.file);
+  if ('problem' in added) throw new Error(added.problem);
+  return { added: added.lens };
+}
 
 /**
  * Lightroom's Enable Profile Corrections on each photo: its own lens's
@@ -322,9 +356,11 @@ export async function lensProfiles(
       results.push({ photoId: id, skipped: found.problem });
       continue;
     }
+    const { done, ...whole } = found.profile;
+    const profile: LensProfile = lens?.again ? whole : found.profile;
     const result = await edit(context, id, (document, others) =>
       foundBy(
-        setLensProfile(document, found.profile, amounts, others),
+        setLensProfile(document, profile, amounts, others),
         lens?.name ? null : { find: 'lens', ...amounts },
       ),
     );
@@ -332,6 +368,7 @@ export async function lensProfiles(
       photoId: id,
       lens: found.lens,
       ...(found.camera ? { camera: found.camera } : {}),
+      ...(profile.done ? { cameraUndid: profile.done } : {}),
       ...takenOf(result),
     });
   }

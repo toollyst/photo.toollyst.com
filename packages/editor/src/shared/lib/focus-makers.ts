@@ -1,13 +1,15 @@
 import { nikonPoints } from './focus-nikon';
 import {
-  type Entry,
-  numberAt,
-  readIfd,
-  startsWith,
-  type Tiff,
-  textAt,
-  tiffOf,
-} from './tiff-read';
+  type Directory,
+  type Maker,
+  type MakerNotes,
+  makerOf,
+  noteDirectory,
+  number,
+  numbers,
+  within,
+} from './maker-notes';
+import { type Entry, textAt } from './tiff-read';
 
 /*
  * Where each maker's cameras write what they focused on: in notes of their
@@ -37,66 +39,10 @@ export type SpotsFound = {
   turned?: number;
 };
 
-/** A maker's notes: the TIFF they are in, where they begin and end, and whose they are. */
-export type MakerNotes = {
-  tiff: Tiff;
-  at: number;
-  size: number;
-  make: string;
-  model: string;
-};
-
-type Directory = { tiff: Tiff; entries: Map<number, Entry> };
-
-const bytesOf = ({ view }: Tiff) =>
-  new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-
-/** A directory there, in its own byte order: a program that wrote the file anew may have left the notes as they were. */
-function directory(tiff: Tiff, at: number): Directory {
-  const { view } = tiff;
-  const count =
-    at >= 0 && at + 2 <= view.byteLength ? view.getUint16(at, tiff.little) : 0;
-  const own = count > 0xff ? { ...tiff, little: !tiff.little } : tiff;
-  return { tiff: own, entries: readIfd(own, at) };
-}
-
-/** A directory whose places are counted from the notes' own start. */
-const ownDirectory = (
-  { tiff, at }: MakerNotes,
-  from: number,
-  little = tiff.little,
-): Directory => directory({ view: tiff.view, little, base: at }, at + from);
-
-const numbers = (
-  { tiff, entries }: Directory,
-  tag: number,
-  most = Number.POSITIVE_INFINITY,
-): number[] => {
-  const entry = entries.get(tag);
-  if (!entry) return [];
-  return Array.from(
-    { length: Math.min(most, entry.count) },
-    (_, i) => numberAt(tiff, entry, i) ?? Number.NaN,
-  );
-};
-const number = (from: Directory, tag: number) => numbers(from, tag, 1)[0];
-
 const signed = (n: number) => (n > 0x7fff ? n - 0x10000 : n);
 
 /** Canon's lists: where the camera could look, and which of those were sharp. */
-function canon(notes: MakerNotes): SpotsFound | null {
-  const { view } = notes.tiff;
-  // Where the notes were when the camera wrote them is told at their end.
-  const end = notes.at + notes.size - 8;
-  const footer = end > notes.at ? view.getUint32(end) : 0;
-  const was =
-    footer === 0x49492a00 || footer === 0x4d4d002a
-      ? view.getUint32(end + 4, footer === 0x49492a00)
-      : 0;
-  const from = directory(
-    was ? { ...notes.tiff, base: notes.at - was } : notes.tiff,
-    notes.at,
-  );
+function canon({ model }: MakerNotes, from: Directory): SpotsFound | null {
   // Its settings: focused by hand.
   const mode = numbers(from, 0x01, 8)[7];
   if (mode === 3 || mode === 6) return null;
@@ -126,7 +72,7 @@ function canon(notes: MakerNotes): SpotsFound | null {
     Array.from({ length: valid }, (_, i) => i).filter(
       (i) => (bits[i >> 4] ?? 0) & (1 << (i & 15)),
     );
-  const isEos = /EOS/i.test(notes.model);
+  const isEos = /EOS/i.test(model);
   const shot = numbers(from, 0x04, 28);
   const on = within(sharp);
   const chosen = on.length || !isEos ? on : within(picked);
@@ -201,17 +147,9 @@ function nikonNumbers(
   };
 }
 
-function nikon(notes: MakerNotes): SpotsFound | null {
-  const { tiff, at } = notes;
-  if (!startsWith(bytesOf(tiff), at, 'Nikon\0\x02')) return null;
-  const { view } = tiff;
-  const order = view.getUint16(at + 10);
-  const own = {
-    view,
-    little: order === 0x4949,
-    base: at + 10,
-  };
-  const from = directory(own, at + 10 + view.getUint32(at + 14, own.little));
+function nikon({ model }: MakerNotes, from: Directory): SpotsFound | null {
+  const { tiff: own } = from;
+  const { view } = own;
   const mode = from.entries.get(0x07);
   if (mode && /^(MF|MANUAL)/i.test(textAt(own, mode) ?? '')) return null;
   const record = from.entries.get(0xb7);
@@ -219,7 +157,7 @@ function nikon(notes: MakerNotes): SpotsFound | null {
   const version = textAt(own, { ...record, type: 2, count: 4 }) ?? '';
   const area = NIKON_AREAS.find(([is]) => is.test(version))?.[1];
   const byNumber = nikonNumbers(
-    notes.model,
+    model,
     version,
     view,
     record,
@@ -259,17 +197,11 @@ function nikon(notes: MakerNotes): SpotsFound | null {
   };
 }
 
-function sony(notes: MakerNotes): SpotsFound | null {
-  const { tiff, at } = notes;
-  // Raw files have the directory at once, JPEGs after a name.
-  const from = directory(
-    tiff,
-    at + (startsWith(bytesOf(tiff), at, 'SONY') ? 12 : 0),
-  );
+function sony({ model }: MakerNotes, from: Directory): SpotsFound | null {
   // By hand; most compacts write nothing there.
   const isSaidHow =
-    !/^DSC-/.test(notes.model) ||
-    /^DSC-(RX10M4|RX100M[5-9]|HX9[59]|RX0M2)/.test(notes.model);
+    !/^DSC-/.test(model) ||
+    /^DSC-(RX10M4|RX100M[5-9]|HX9[59]|RX0M2)/.test(model);
   if (isSaidHow && number(from, 0x201b) === 0) return null;
   const [width, height, x, y] =
     [0x2027, 0x204a]
@@ -278,7 +210,9 @@ function sony(notes: MakerNotes): SpotsFound | null {
   if (!width || !height || !x || !y) return null;
   const size = from.entries.get(0x2037);
   const [wide, high, isSaid] = size
-    ? [0, 2, 4].map((n) => tiff.view.getUint16(size.at + n, from.tiff.little))
+    ? [0, 2, 4].map((n) =>
+        from.tiff.view.getUint16(size.at + n, from.tiff.little),
+      )
     : [];
   // Where it doesn't know it writes the middle, with no size.
   const isMiddle =
@@ -299,29 +233,15 @@ function sony(notes: MakerNotes): SpotsFound | null {
 }
 
 /** Fujifilm's is in the photo's own pixels, so its size is needed: `frame` is left to the caller. */
-function fujifilm(notes: MakerNotes): SpotsFound | null {
-  const { tiff, at } = notes;
-  if (!startsWith(bytesOf(tiff), at, 'FUJIFILM')) return null;
-  const from = ownDirectory(notes, tiff.view.getUint32(at + 8, true), true);
+function fujifilm(_: MakerNotes, from: Directory): SpotsFound | null {
   if (number(from, 0x1021) === 1) return null;
   const [x, y] = numbers(from, 0x1023, 2);
   return x && y ? { spots: [{ x, y }], sure: true } : null;
 }
 
-function olympus(notes: MakerNotes): SpotsFound | null {
-  const { tiff, at } = notes;
-  const bytes = bytesOf(tiff);
-  const start = startsWith(bytes, at, 'OLYMPUS\0')
-    ? 12
-    : startsWith(bytes, at, 'OM SYSTEM\0')
-      ? 16
-      : 0;
-  if (!start) return null;
-  const little = tiff.view.getUint16(at + start - 4) === 0x4949;
-  const from = ownDirectory(notes, start, little);
-  const settings = number(from, 0x2020);
-  if (!settings) return null;
-  const set = ownDirectory(notes, settings, little);
+function olympus(_: MakerNotes, from: Directory): SpotsFound | null {
+  const set = within(from, 0x2020);
+  if (!set) return null;
   // By hand.
   if (numbers(set, 0x301, 1)[0] === 10) return null;
   // The first of five says nothing.
@@ -342,18 +262,7 @@ function olympus(notes: MakerNotes): SpotsFound | null {
   };
 }
 
-function panasonic(notes: MakerNotes): SpotsFound | null {
-  const { tiff, at } = notes;
-  const bytes = bytesOf(tiff);
-  // Those sold as Leicas under Leica's name.
-  const start = startsWith(bytes, at, 'Panasonic\0')
-    ? 12
-    : startsWith(bytes, at, 'LEICA\0\0\0') &&
-        /LUX|Typ 112|DC25/i.test(notes.model)
-      ? 8
-      : 0;
-  if (!start) return null;
-  const from = directory(tiff, at + start);
+function panasonic(_: MakerNotes, from: Directory): SpotsFound | null {
   if (number(from, 0x07) === 2) return null;
   const [x, y] = numbers(from, 0x4d, 2);
   if (!(x > 0 && x < 1 && y > 0 && y < 1)) return null;
@@ -372,27 +281,14 @@ function panasonic(notes: MakerNotes): SpotsFound | null {
   };
 }
 
-const MAKERS: readonly [make: RegExp, read: typeof canon][] = [
-  [/^canon/i, canon],
-  [/^nikon/i, nikon],
-  [/^sony/i, sony],
-  [/^fujifilm/i, fujifilm],
-  [/^(olympus|om digital)/i, olympus],
-  [/^(panasonic|leica)/i, panasonic],
-];
+const READ: Partial<
+  Record<Maker, (notes: MakerNotes, from: Directory) => SpotsFound | null>
+> = { canon, nikon, sony, fujifilm, olympus, panasonic };
 
 /** What a maker's notes say was focused on; null when they don't, or no one here knows how they say it. */
-export const spotsIn = (notes: MakerNotes): SpotsFound | null =>
-  MAKERS.find(([make]) => make.test(notes.make))?.[1](notes) ?? null;
-
-/** Notes that are a TIFF of their own, as Canon's CR3 has them. */
-export function notesAlone(
-  bytes: Uint8Array,
-  make: string,
-  model: string,
-): MakerNotes | null {
-  const tiff = tiffOf(bytes);
-  if (!tiff) return null;
-  const at = tiff.view.getUint32(4, tiff.little);
-  return { tiff, at, size: bytes.length - at, make, model };
+export function spotsIn(notes: MakerNotes): SpotsFound | null {
+  const maker = makerOf(notes.make);
+  const read = maker && READ[maker];
+  const from = read && noteDirectory(notes);
+  return from ? read(notes, from) : null;
 }

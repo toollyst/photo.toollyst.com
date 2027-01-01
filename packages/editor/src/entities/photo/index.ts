@@ -29,7 +29,11 @@ export {
   elementSvg,
   NOTHING_TO_KEEP,
 } from './lib/element';
-export { photoFileSays, photoFocal35 } from './lib/file-says';
+export {
+  photoFileSays,
+  photoFocal35,
+  photoLensSaid,
+} from './lib/file-says';
 export {
   type DrawnPage,
   type Finished,

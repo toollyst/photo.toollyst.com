@@ -25,6 +25,7 @@ import {
 import {
   actionFromHistory,
   actionMaking,
+  addLenses,
   autoSync,
   behind,
   bringKeywordFile,
@@ -103,6 +104,7 @@ import {
   openSvg,
   openVideo,
   openWork,
+  ownLenses,
   type PasteHow,
   pasteEdits,
   peopleByPhoto,
@@ -131,6 +133,7 @@ import {
   removeDevelopPreset,
   removeExportPreset,
   removeFromSharedLibrary,
+  removeLens,
   removeLibraryKeyword,
   removeSmall,
   renamePhotos,
@@ -533,6 +536,19 @@ const documentDeps: DocumentDeps = {
       : found;
   },
   findLenses: findLensProfiles,
+  async addLens(text) {
+    const { names } = await addLenses([
+      { name: 'lens.lcp', text: async () => text },
+    ]);
+    return names.length
+      ? { lens: names[0] }
+      : { problem: 'It isn’t a lens profile with a lens in it.' };
+  },
+  async removeLens(name) {
+    const found = (await ownLenses()).filter((each) => each.name === name);
+    for (const { id } of found) await removeLens(id);
+    return found.length > 0;
+  },
   measureArea: (_context, photoId, least) =>
     measureSelected(photoId, { parts: { least } }),
   level: (context, photoId) => findLevel(photoId, lookFor(context, photoId)),

@@ -4,6 +4,7 @@ import {
   findLensProfiles,
   type ProfileProblem,
   photoLensProfile,
+  pickLensFiles,
   usePhotoStore,
 } from '@photo/editor';
 import { create } from 'zustand';
@@ -64,6 +65,20 @@ export function dropLens(photoId: string) {
   say(null);
   const kept = keptBy(photoId);
   if (kept) put(photoId, { ...kept, off: true });
+}
+
+/** What the camera undid of the lens is undone again all the same: a person sees it isn't straight. */
+export function undoAnyway(photoId: string) {
+  const kept = keptBy(photoId);
+  if (!kept) return;
+  const { done, ...profile } = kept;
+  put(photoId, profile);
+}
+
+/** Lens profile files are picked, and a lone lens in them is put on the photo. */
+export async function addLensFiles(photoId: string) {
+  const added = await pickLensFiles();
+  if (added?.names.length === 1) await findLens(photoId, added.names[0]);
 }
 
 /** Another lens is to be picked by its name. */

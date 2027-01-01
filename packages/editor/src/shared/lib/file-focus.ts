@@ -1,22 +1,9 @@
 import type { FileFocus, FocusPlace } from '@photo/doc';
 import type { Size } from '@photo/engine';
 
-import { canonBoxes, exifBlock, isCanonRaw } from './file-metadata';
-import {
-  type MakerNotes,
-  notesAlone,
-  type SpotsFound,
-  spotsIn,
-} from './focus-makers';
-import {
-  type Entry,
-  numberAt,
-  readIfd,
-  startsWith,
-  type Tiff,
-  textAt,
-  tiffOf,
-} from './tiff-read';
+import { type SpotsFound, spotsIn } from './focus-makers';
+import { notesOf } from './maker-notes';
+import { type Entry, numberAt, type Tiff } from './tiff-read';
 
 /*
  * Where a photo's file says the camera focused, the photo upright: from its
@@ -24,7 +11,7 @@ import {
  * which phones write.
  */
 
-type Directory = Map<number, Entry>;
+type Directory = ReadonlyMap<number, Entry>;
 
 /** An area over more of the photo than this is the whole scene, not a place in it. */
 const MOST = 0.2;
@@ -81,46 +68,12 @@ function inPicture(
   };
 }
 
-const text = (tiff: Tiff, from: Directory, tag: number) => {
-  const entry = from.get(tag);
-  return entry ? (textAt(tiff, entry) ?? '') : '';
-};
 const number = (tiff: Tiff, from: Directory, tag: number, index = 0) => {
   const entry = from.get(tag);
   return entry && index < entry.count
     ? numberAt(tiff, entry, index)
     : undefined;
 };
-
-/** The maker's notes a DNG made by Adobe's converter keeps, counted from where they were in the camera's file. */
-function keptNotes(
-  tiff: Tiff,
-  main: Directory,
-): Pick<MakerNotes, 'tiff' | 'at' | 'size'> | null {
-  const kept = main.get(0xc634);
-  if (!kept) return null;
-  const { view } = tiff;
-  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-  if (!startsWith(bytes, kept.at, 'Adobe\0')) return null;
-  const end = kept.at + kept.count;
-  for (let at = kept.at + 6; at + 14 <= end; ) {
-    const size = view.getUint32(at + 4);
-    if (startsWith(bytes, at, 'MakN')) {
-      const start = at + 14;
-      return {
-        tiff: {
-          view,
-          little: view.getUint16(at + 8) === 0x4949,
-          base: start - view.getUint32(at + 10),
-        },
-        at: start,
-        size: size - 6,
-      };
-    }
-    at += 8 + size + (size % 2);
-  }
-  return null;
-}
 
 /** The standard's subject area, in the photo's pixels: a point, a circle or a box. */
 function subject(tiff: Tiff, exif: Directory, picture?: Size) {
@@ -164,19 +117,9 @@ function jpegSize(bytes: Uint8Array): Size | null {
 
 /** Where a file's bytes say the camera focused; null when they don't. */
 export function readFocus(bytes: Uint8Array): FileFocus | null {
-  const canon = isCanonRaw(bytes) ? canonBoxes(bytes) : null;
-  const block = canon ? canon.get('CMT1') : exifBlock(bytes);
-  const tiff = block && tiffOf(block);
-  if (!tiff) return null;
-  const first = (of: Tiff) => readIfd(of, of.view.getUint32(4, of.little));
-  const main = first(tiff);
-  // Canon's CR3 has each directory as a file of its own.
-  const apart = canon?.get('CMT2');
-  const said = (apart && tiffOf(apart)) || tiff;
-  const pointer = number(tiff, main, 0x8769);
-  const exif = apart ? first(said) : pointer ? readIfd(tiff, pointer) : main;
-  const [make, model] = [text(tiff, main, 0x010f), text(tiff, main, 0x0110)];
-
+  const written = notesOf(bytes);
+  if (!written) return null;
+  const { tiff, main, said, exif, notes } = written;
   const width = number(said, exif, 0xa002);
   const height = number(said, exif, 0xa003);
   const picture = width && height ? { width, height } : undefined;
@@ -191,14 +134,6 @@ export function readFocus(bytes: Uint8Array): FileFocus | null {
   ) {
     return null;
   }
-  const own = canon?.get('CMT3');
-  const entry = exif.get(0x927c);
-  const kept = entry
-    ? { tiff, at: entry.at, size: entry.count }
-    : keptNotes(tiff, main);
-  const notes = own
-    ? notesAlone(own, make, model)
-    : kept && { ...kept, make, model };
   let found = notes && spotsIn(notes);
   if (found?.frame === undefined && found?.spots.some(({ x }) => x > 1)) {
     // In the picture's own pixels.

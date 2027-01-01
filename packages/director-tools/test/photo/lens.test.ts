@@ -1,11 +1,15 @@
+import { LCP_50, lcpFile } from '@photo/engine/testing';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow } from '../../testing';
 import { connectAgent } from '../connect';
 
-const lensStep = (window: ReturnType<typeof createMemoryWindow>) =>
+const lensStep = (
+  window: ReturnType<typeof createMemoryWindow>,
+  name = 'beach.jpg',
+) =>
   window.committed
-    .get('beach.jpg')
+    .get(name)
     ?.steps.find(
       (step) => step.toolId === 'layer:lens-correction' && !step.groupId,
     );
@@ -79,5 +83,55 @@ describe('lens profile', () => {
       },
     ]);
     expect(lensStep(window)).toBeUndefined();
+  });
+
+  test('leaves what the camera undid alone, unless it is asked to', async () => {
+    const window = createMemoryWindow(['straight.jpg']);
+    const { call } = await connectAgent(window, 'auto');
+    const { data } = await call('copy_to_all_photos', lens('lens_profile'));
+    expect(data.photos).toEqual([
+      expect.objectContaining({ cameraUndid: ['distortion'] }),
+    ]);
+    expect(lensStep(window, 'straight.jpg')?.values.profile).toMatchObject({
+      done: ['distortion'],
+    });
+    const again = await call(
+      'copy_to_all_photos',
+      lens('lens_profile', { lens: { again: true } }),
+    );
+    expect(JSON.stringify(again.data)).not.toContain('cameraUndid');
+    expect(lensStep(window, 'straight.jpg')?.values.profile).not.toHaveProperty(
+      'done',
+    );
+  });
+
+  test('adds a lens from a profile file, and forgets it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'propose');
+    const file = lcpFile([LCP_50]);
+    expect(
+      (await call('copy_to_all_photos', lens('add_lens', { lens: { file } })))
+        .data,
+    ).toEqual({ added: 'Canon EF50mm f/1.4 USM' });
+    const named = { lens: { name: 'Canon EF50mm f/1.4 USM' } };
+    expect(
+      (await call('copy_to_all_photos', lens('find_lens', named))).data,
+    ).toEqual({ lenses: ['Canon EF50mm f/1.4 USM'] });
+    expect(
+      (await call('copy_to_all_photos', lens('remove_lens', named))).data,
+    ).toEqual({ removed: 'Canon EF50mm f/1.4 USM' });
+    for (const [action, more] of [
+      ['remove_lens', named],
+      ['add_lens', { lens: { file: 'not one' } }],
+      ['add_lens', {}],
+    ] as const) {
+      await expect(
+        call('copy_to_all_photos', lens(action, more)),
+      ).rejects.toThrow();
+    }
+    const looking = await connectAgent(createMemoryWindow(), 'ask');
+    await expect(
+      looking.call('copy_to_all_photos', lens('add_lens', { lens: { file } })),
+    ).rejects.toThrow();
   });
 });

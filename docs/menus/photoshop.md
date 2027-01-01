@@ -34,7 +34,7 @@
 | Automate › Crop and Straighten Photos | 있음 | 홈의 사진 메뉴 › 스캔한 사진 나누기: 찾은 테두리를 보고 고친 뒤 사진마다 |
 | Automate › Fit Image | 있음 | 이미지 크기, 내보내기의 긴 변 |
 | Automate › Merge to HDR Pro, Photomerge | 있음 | 사진 합치기 창 |
-| Automate › Lens Correction | 있음 | 렌즈 프로필을 여러 사진에 |
+| Automate › Lens Correction | 있음 | 렌즈 프로필을 여러 사진에. 사람이 가진 `.lcp`도(N-20) |
 | Scripts › Image Processor | 있음 | 여러 장 내보내기 |
 | Scripts › Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks | 있음 | 찾기(⌘K)와 앱 메뉴의 "빈 레이어 지우기", "효과 모두 굳히기", "마스크 모두 굳히기" |
 | Scripts › Load Files into Stack | 있음 | 홈에서 여럿 고르고 › 한 사진의 레이어로 열기 |

@@ -111,9 +111,11 @@ import {
   countLevels,
   isOutlinable,
   JOINTS,
+  lensName,
   type OutlineProblem,
   type Paper,
   planText,
+  readLcp,
   readSvg,
   type TextOutline,
   TraceStoppedError,
@@ -614,6 +616,7 @@ export function createMemoryWindow(
     return structuredClone(action);
   };
   let learned: string[] = [];
+  const ownLenses: string[] = [];
   const window: MemoryWindow = {
     errors: new Map(),
     uncalculated: new Map(),
@@ -913,7 +916,7 @@ export function createMemoryWindow(
         },
       ),
     // One lens the stand-in database has: a wide angle that bulges.
-    lensProfile: async (_photoId, lens) =>
+    lensProfile: async (photoId, lens) =>
       lens && !'test 24mm f/2.8'.includes(lens.toLowerCase())
         ? { problem: 'There is no profile for this lens yet.' }
         : {
@@ -923,14 +926,36 @@ export function createMemoryWindow(
               red: [1, 0, 0],
               blue: [1, 0, 0],
               vignetting: [-0.3, 0, 0],
+              // A JPEG whose camera straightened it.
+              ...(photoId === 'straight.jpg'
+                ? { done: ['distortion' as const] }
+                : {}),
             },
             lens: 'Test 24mm f/2.8',
             camera: 'Test Camera',
           },
-    findLenses: async (_photoId, words) =>
-      'test 24mm f/2.8'.includes(words.toLowerCase())
+    findLenses: async (_photoId, words) => [
+      ...ownLenses.filter((name) =>
+        name.toLowerCase().includes(words.toLowerCase()),
+      ),
+      ...('test 24mm f/2.8'.includes(words.toLowerCase())
         ? ['Test 24mm f/2.8']
-        : [],
+        : []),
+    ],
+    async addLens(text) {
+      try {
+        const lens = lensName(readLcp(text).lenses[0]);
+        ownLenses.push(lens);
+        return { lens };
+      } catch (error) {
+        return { problem: (error as Error).message };
+      }
+    },
+    async removeLens(name) {
+      const at = ownLenses.indexOf(name);
+      if (at >= 0) ownLenses.splice(at, 1);
+      return at >= 0;
+    },
     // A dictionary of a few words; what it is taught, kept for the visit.
     speller: {
       wrong: async (words) =>

@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
  * the desktop gives it ('' where the editor tells it by its name).
  */
 
-const { isPdfFile, isPsdFile } = await import('../../src/features/open-photo');
+const { isLensFile, isPdfFile, isPsdFile } = await import(
+  '../../src/features/open-photo'
+);
 const { isFontFile } = await import('../../src/entities/photo');
 const { isLibraryFile, isPhotoFile, isPressFile, isSwatchFile } = await import(
   '../../src/features/open-photo/model/open-photos'
@@ -26,6 +28,7 @@ const routed = (file: File) =>
     isSvgFile,
     isPsdFile,
     isPdfFile,
+    isLensFile,
     isLutFile,
     isLibraryFile,
     isPressFile,

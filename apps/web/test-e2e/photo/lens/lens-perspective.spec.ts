@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { dropper, pickAt, press } from '../color/develop';
+import { dropper, pickAt, press } from '../../color/develop';
 import {
   addLayer,
   colorsAt,
@@ -8,10 +8,10 @@ import {
   openImage,
   photoOf,
   start,
-} from '../engine/agent';
-import { spread } from '../engine/develop';
-import { openFromDisk } from '../engine/files/on-disk';
-import { isSaved, reopened } from '../engine/models/kept';
+} from '../../engine/agent';
+import { spread } from '../../engine/develop';
+import { openFromDisk } from '../../engine/files/on-disk';
+import { isSaved, reopened } from '../../engine/models/kept';
 import {
   expect,
   expectNoCutText,
@@ -19,15 +19,16 @@ import {
   settle,
   test,
   ui,
-} from '../fixtures';
+} from '../../fixtures';
 import {
   buildingPhoto,
   clearEdges,
   fisheyeSea,
   leansOf,
-} from '../retouch/building-photo';
-import { openGroup, pickStep } from '../screens/column';
-import type { XY } from '../selection/area-draw';
+} from '../../retouch/building-photo';
+import { openGroup, pickStep } from '../../screens/column';
+import type { XY } from '../../selection/area-draw';
+import { saidIn } from '../straighten';
 import {
   chooseDistagon,
   DISTAGON,
@@ -36,7 +37,6 @@ import {
   lensProfile,
   serveLenses,
 } from './lens';
-import { saidIn } from './straighten';
 
 /*
  * The photo's lens and its perspective by hand (docs/build/items/S-15.md):

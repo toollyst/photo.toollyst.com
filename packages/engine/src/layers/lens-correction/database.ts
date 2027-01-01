@@ -4,7 +4,7 @@ import {
   nameWords,
   readLensDatabase,
 } from '../../core/lens-database';
-import { sha256 } from '../../models/fetch';
+import { type ModelKeeping, sha256 } from '../../models/fetch';
 
 /*
  * lensfun's lens database (CC BY-SA 3.0, the lensfun project and its
@@ -12,11 +12,20 @@ import { sha256 } from '../../models/fetch';
  * its SHA-256: 56 files of about 80 KB each over the wire, one per kind of
  * camera and maker ("mil-sony", "slr-canon"). Loaded where it is asked
  * for (the window, finding a photo's lens), only the files a photo's
- * camera and lens name, and kept for the session.
+ * camera and lens name; kept for the session, and on the device where the
+ * caller says how, so a lens is found with no network after.
  */
 
-const BASE =
-  'https://cdn.jsdelivr.net/gh/lensfun/lensfun@b98997f7f1c020d0fac3136c2abbf06126385971/data/db/';
+const COMMIT = 'b98997f7f1c020d0fac3136c2abbf06126385971';
+const BASE = `https://cdn.jsdelivr.net/gh/lensfun/lensfun@${COMMIT}/data/db/`;
+
+/** Where the database's files are kept on the device, those of an older version beside none of these. */
+export const LENS_FOLDER = 'lenses/lensfun';
+/** Where one of its files is kept. */
+export const lensFilePath = (file: string) =>
+  `${LENS_FOLDER}/${COMMIT.slice(0, 8)}/${file}.xml`;
+/** What all of them take, in bytes. */
+export const LENS_BYTES = 5_193_818;
 
 /** Each file of the database, and its SHA-256. */
 const FILES: Record<string, string> = {
@@ -163,18 +172,44 @@ function takeApart(xml: string): Promise<LensDatabase> {
   return read;
 }
 
-function read(file: string): Promise<LensDatabase> {
+/** A file's bytes as they should be: from the device, or downloaded and kept there. */
+async function bytesOf(
+  file: string,
+  keeping?: ModelKeeping,
+): Promise<Uint8Array> {
+  const isIt = async (bytes: Uint8Array) =>
+    (await sha256(bytes)) === FILES[file];
+  const path = lensFilePath(file);
+  const here = await keeping?.read(path).catch(() => null);
+  if (here) {
+    const bytes = new Uint8Array(await here.arrayBuffer());
+    if (await isIt(bytes)) return bytes;
+  }
+  let response = await fetch(`${BASE}${file}.xml`);
+  // Asked to come back later: all of the files at once can be more than is given in a moment.
+  for (const wait of [500, 1500, 4000]) {
+    if (response.status !== 429) break;
+    await new Promise((next) => setTimeout(next, wait));
+    response = await fetch(`${BASE}${file}.xml`);
+  }
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!(await isIt(bytes))) {
+    throw new Error(`${file} is not the file it should be.`);
+  }
+  // Not being kept stops nothing now.
+  await keeping
+    ?.write(path, new Blob([bytes as BlobPart]))
+    .catch(() => undefined);
+  return bytes;
+}
+
+function read(file: string, keeping?: ModelKeeping): Promise<LensDatabase> {
   let ready = held.get(file);
   if (!ready) {
-    ready = (async () => {
-      const response = await fetch(`${BASE}${file}.xml`);
-      if (!response.ok) throw new Error(`${file}: ${response.status}`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if ((await sha256(bytes)) !== FILES[file]) {
-        throw new Error(`${file} is not the file it should be.`);
-      }
-      return takeApart(new TextDecoder().decode(bytes));
-    })();
+    ready = bytesOf(file, keeping).then((bytes) =>
+      takeApart(new TextDecoder().decode(bytes)),
+    );
     // A failure is tried again next time.
     ready.catch(() => held.delete(file));
     held.set(file, ready);
@@ -182,15 +217,37 @@ function read(file: string): Promise<LensDatabase> {
   return ready;
 }
 
+/** Gets every file the device hasn't kept, saying how many of them are there: whether all of them are. Throws when one doesn't come. */
+export async function keepLensFiles(
+  keeping: ModelKeeping,
+  onProgress?: (there: number, all: number) => void,
+): Promise<boolean> {
+  const left = [...LENS_FILES];
+  let there = 0;
+  const one = async () => {
+    for (let file = left.pop(); file; file = left.pop()) {
+      await bytesOf(file, keeping);
+      if (!(await keeping.size(lensFilePath(file)))) return;
+      onProgress?.(++there, LENS_FILES.length);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, one));
+  return there === LENS_FILES.length;
+}
+
 /**
  * The database's files (all of them when none are named), read and joined:
- * those that came, when some didn't. Throws when none did.
+ * those that came, when some didn't; from `keeping`, and kept there, where
+ * it is given. Throws when none did.
  */
 export async function loadLensDatabase(
   files: readonly string[] = LENS_FILES,
+  keeping?: ModelKeeping,
 ): Promise<LensDatabase> {
   const known = files.filter((file) => file in FILES);
-  const results = await Promise.allSettled(known.map(read));
+  const results = await Promise.allSettled(
+    known.map((file) => read(file, keeping)),
+  );
   const came = results.flatMap((each) =>
     each.status === 'fulfilled' ? [each.value] : [],
   );

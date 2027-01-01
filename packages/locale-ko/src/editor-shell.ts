@@ -484,4 +484,11 @@ export const editorShell: Messages = {
   '{count} still to write': '{count}장 남음',
   '1 couldn’t be written.': '1장을 적지 못했습니다.',
   '{count} couldn’t be written.': '{count}장을 적지 못했습니다.',
+  'Lens data': '렌즈 데이터',
+  'undo what a lens does to a photo': '렌즈가 사진에 한 것을 되돌리기',
+  '{count} of {total} files': '파일 {total}개 중 {count}개',
+  '{size} of {total} here; the rest comes when it is needed':
+    '{total} 중 {size} 받음, 나머지는 필요할 때 받습니다',
+  'Download all of the lens data': '렌즈 데이터 모두 받기',
+  'Remove the lens data': '렌즈 데이터 지우기',
 };

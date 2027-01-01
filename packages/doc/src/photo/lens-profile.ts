@@ -1,4 +1,4 @@
-import { type LensProfile, lensOn } from '@photo/engine';
+import type { LensProfile } from '@photo/engine';
 
 import type { PhotoDocument } from '../document';
 import type { Edit } from '../edit';
@@ -20,7 +20,10 @@ export type ProfileAmounts = { distortion?: number; vignetting?: number };
 /** The photo's lens profile, null when it has none on. */
 export const lensProfileOf = (
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
-): LensProfile | null => lensOn(keptLensOf(photo)) ?? null;
+): LensProfile | null => {
+  const kept = keptLensOf(photo);
+  return kept && !kept.off ? kept : null;
+};
 
 /** The photo's lens profile, on or turned off. */
 export const keptLensOf = (

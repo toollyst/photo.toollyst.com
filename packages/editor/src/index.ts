@@ -74,6 +74,7 @@ export {
   perspectiveGround,
   photoDocument,
   photoFileSays,
+  photoLensSaid,
   photoOrigin,
   photoPorts,
   photoThumbUrl,
@@ -426,11 +427,16 @@ export {
   tracedLook,
 } from './features/image-trace';
 export {
+  addLenses,
   type FoundProfile,
   findLensProfiles,
+  ownLenses,
   type ProfileProblem,
   photoLensProfile,
+  pickLensFiles,
   profileProblemText,
+  removeLens,
+  useOwnLenses,
 } from './features/lens-profile';
 export {
   following,

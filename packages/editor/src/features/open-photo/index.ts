@@ -26,12 +26,14 @@ export { openFontFiles } from './model/open-font';
 export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
   handleBrushFiles,
+  handleLensFiles,
   handleLibraryFiles,
   handleLutFiles,
   handleManyPhotos,
   handlePressFiles,
   handleSwatchFiles,
   handleTrackFiles,
+  isLensFile,
   isPhotoFile,
   openBeside,
   openPhotoFiles,

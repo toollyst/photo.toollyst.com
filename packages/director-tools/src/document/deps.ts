@@ -690,6 +690,10 @@ export type LensProfiles = {
     | { profile: LensProfile; lens: string; camera: string | null }
     | { problem: string }
   >;
+  /** Adds the lens of a profile file (an .lcp's text) to the person's own, for every photo: its name, or why not in words. */
+  addLens(text: string): Promise<{ lens: string } | { problem: string }>;
+  /** Takes a lens the person added off, by name; whether it was there. */
+  removeLens(name: string): Promise<boolean>;
   /** Lenses the database has like `words` (or like the photo's own), best first. */
   findLenses(
     photoId: string | null,

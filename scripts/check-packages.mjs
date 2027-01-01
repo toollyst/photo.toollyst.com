@@ -67,6 +67,7 @@ export const ALLOWED = {
     'platform',
     'ui',
     'ui-fields',
+    'test-assets',
     'config',
   ],
   'editor-home': [

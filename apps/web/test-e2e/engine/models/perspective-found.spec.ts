@@ -1,7 +1,7 @@
 import { front, room } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures';
-import { DISTAGON, distagon, serveLenses } from '../../photo/lens';
+import { DISTAGON, distagon, serveLenses } from '../../photo/lens/lens';
 import {
   buildingPhoto,
   clearEdges,

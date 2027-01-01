@@ -1,4 +1,8 @@
-import { type LensProfile, lensOn } from '../../core/lens-profile';
+import {
+  type LensDoing,
+  type LensProfile,
+  lensOn,
+} from '../../core/lens-profile';
 import type { Stroke } from '../../core/types';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
@@ -27,6 +31,17 @@ const BENDS = [
 const on = (values: Record<string, unknown>) =>
   lensOn(values.profile as LensProfile | null);
 
+/** Whether a profile is on and something is left of a lens's doing for it to undo. */
+const undoes = (values: Record<string, unknown>, doing: LensDoing) => {
+  const profile = values.profile as LensProfile | null;
+  return !!on(values) && !profile?.done?.includes(doing);
+};
+
+/** Whether a profile moves what is in the picture. */
+const bendsBy = (profile: LensProfile | null) =>
+  !!profile &&
+  (!!profile.fisheye || !!profile.lean || profile.distortion.some((n) => !!n));
+
 export const lensCorrection = defineLayer({
   kind: 'lens-correction',
   label: 'Lens correction',
@@ -38,7 +53,7 @@ export const lensCorrection = defineLayer({
     props.scale !== 100 ||
     props.upright !== 'off' ||
     !!props.projection ||
-    (!!props.profileDistortion && !!on(props)?.distortion.some((n) => !!n)),
+    (!!props.profileDistortion && bendsBy(on(props))),
   props: {
     profile: prop.lens({
       label: 'Lens profile',
@@ -52,7 +67,7 @@ export const lensCorrection = defineLayer({
       min: 0,
       max: 200,
       slider: true,
-      visible: (values) => !!on(values),
+      visible: (values) => undoes(values, 'distortion'),
     }),
     profileVignetting: prop.number({
       label: 'Profile vignetting',
@@ -61,7 +76,7 @@ export const lensCorrection = defineLayer({
       min: 0,
       max: 200,
       slider: true,
-      visible: (values) => !!on(values),
+      visible: (values) => undoes(values, 'vignetting'),
     }),
     upright: prop.select({
       label: 'Upright',

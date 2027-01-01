@@ -151,6 +151,23 @@ export function handleBrushFiles(handler: (files: File[]) => unknown) {
 /** A Photoshop brush file. */
 export const isBrushFile = (file: File) => /\.abr$/i.test(file.name);
 
+let lensHandler: ((files: File[]) => unknown) | null = null;
+
+/**
+ * What lens profile files (.lcp) opened do, set by the workspace: their
+ * lenses come among the person's own. Returns a function that stops
+ * handling them.
+ */
+export function handleLensFiles(handler: (files: File[]) => unknown) {
+  lensHandler = handler;
+  return () => {
+    if (lensHandler === handler) lensHandler = null;
+  };
+}
+
+/** An Adobe lens profile. */
+export const isLensFile = (file: File) => /\.lcp$/i.test(file.name);
+
 let manyHandler: ((files: File[]) => void) | null = null;
 
 /**
@@ -374,7 +391,8 @@ export async function openBeside(files: Iterable<File>): Promise<string[]> {
  * with its layers, a PDF as a canvas a page with its drawing as layers, a
  * video as a canvas with its clip; a sound goes on the photo shown, on its
  * video timeline, and a font file is held by it for its text; a tracklog
- * (.gpx) goes on Home's map. Returns the
+ * (.gpx) goes on Home's map, a lens profile (.lcp) among the person's
+ * lenses. Returns the
  * new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
@@ -382,6 +400,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const luts = all.filter(isLutFile);
   const brushFiles = all.filter(isBrushFile);
   if (brushFiles.length) await brushHandler?.(brushFiles);
+  const lensFiles = all.filter(isLensFile);
+  if (lensFiles.length) await lensHandler?.(lensFiles);
   const libraries = all.filter(isLibraryFile);
   if (libraries.length) await libraryHandler?.(libraries);
   const tracks = all.filter(isTrackFile);
@@ -402,6 +422,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       !isPressFile(file) &&
       !isLibraryFile(file) &&
       !isBrushFile(file) &&
+      !isLensFile(file) &&
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
       !isSvgFile(file) &&

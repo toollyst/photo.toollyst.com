@@ -871,6 +871,8 @@ const CAPABILITIES: {
       '"lens_profile"',
       '"lens_off"',
       '"find_lens"',
+      '"add_lens"',
+      '"remove_lens"',
       'lens',
       'distortion',
       'vignetting',

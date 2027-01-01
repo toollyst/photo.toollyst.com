@@ -63,8 +63,9 @@ export const OPENABLE_TYPES: Readonly<Record<string, string>> = {
   '.psb': 'image/vnd.adobe.photoshop',
   '.pdf': 'application/pdf',
   '.ai': 'application/illustrator',
-  // Color looks and swatches, for the photo shown.
+  // Color looks, lenses and swatches, for the photo shown.
   '.cube': '',
+  '.lcp': '',
   '.icc': '',
   '.icm': '',
   '.toollyst-library': '',

@@ -887,4 +887,12 @@ export const editorPhoto: Messages = {
   'Recent is turned off on this device: turn it on to import.':
     '이 기기에서 최근이 꺼져 있습니다. 들여오려면 켜세요.',
   'Mixed fonts': '섞은 글꼴',
+  'It isn’t a lens profile with a lens in it.':
+    '렌즈가 든 렌즈 프로필이 아닙니다.',
+  'Lens added: {name}': '렌즈를 추가했습니다: {name}',
+  '{count} lenses added': '렌즈 {count}개를 추가했습니다',
+  'A photo taken with it finds it by itself.':
+    '그 렌즈로 찍은 사진은 스스로 찾습니다.',
+  'This device could not keep it: it is here until the app is closed.':
+    '이 기기에 저장하지 못했습니다. 앱을 닫을 때까지만 쓸 수 있습니다.',
 };

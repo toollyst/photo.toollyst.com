@@ -5,11 +5,16 @@ import {
   cn,
   isRawPhoto,
   msg,
+  ownLenses,
   type ProfileProblem,
+  photoLensSaid,
+  removeLens,
   rich,
+  useOwnLenses,
   usePhotoStore,
   useT,
 } from '@photo/editor';
+import type { LensDoing } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { Input } from '@photo/ui/components/input';
 import { Label } from '@photo/ui/components/label';
@@ -18,11 +23,13 @@ import { Switch } from '@photo/ui/components/switch';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import {
+  addLensFiles,
   askLens,
   dropLens,
   findLens,
   leaveLens,
   lensesLike,
+  undoAnyway,
   useLensFinding,
 } from '../model/lens';
 import { NoiseLate } from './noise-late';
@@ -39,6 +46,12 @@ const WHY: Record<ProfileProblem, string> = {
   'not-found': msg('There is no profile for this lens yet.'),
 };
 
+const DOINGS: Record<LensDoing, string> = {
+  distortion: msg('distortion'),
+  fringes: msg('color fringes'),
+  vignetting: msg('vignetting'),
+};
+
 /** A moment after the last letter, so a name typed is looked for once. */
 const TYPED_MS = 150;
 
@@ -52,6 +65,106 @@ const Link = ({ href, children }: { href: string; children: ReactNode }) => (
     {children}
   </a>
 );
+
+/** The lenses a person has added from files, each to take off, and the way to add more. */
+function OwnLenses({ photoId }: { photoId: string }) {
+  const t = useT();
+  const lenses = useOwnLenses((s) => s.lenses);
+  useEffect(() => void ownLenses(), []);
+  return (
+    <>
+      {lenses?.length ? (
+        <ul
+          aria-label={t('Lenses you added')}
+          className="m-0 grid max-h-28 list-none grid-cols-1 content-start overflow-y-auto p-0 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
+        >
+          {lenses.map(({ id, name, camera }) => (
+            <li
+              key={id}
+              className="flex items-center justify-between gap-2 pl-2"
+            >
+              <span className="min-w-0 text-xs [overflow-wrap:anywhere]">
+                {name}
+                {camera ? (
+                  <span className="text-muted-foreground"> · {camera}</span>
+                ) : null}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('Remove {name}', { name })}
+                onClick={() => void removeLens(id)}
+                className="h-7 shrink-0 px-2.5 text-xs pointer-coarse:h-11"
+              >
+                {t('Remove')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => void addLensFiles(photoId)}
+        className="h-7 justify-self-start px-2.5 text-xs pointer-coarse:h-11"
+      >
+        {t('Add lens profile files (.lcp)…')}
+      </Button>
+    </>
+  );
+}
+
+/** What the camera did of the lens in this photo; null when it can't be told, undefined until it is read. */
+function useDone(photoId: string): LensDoing[] | null | undefined {
+  const [said, setSaid] = useState<{
+    photoId: string;
+    done: LensDoing[] | null;
+  }>();
+  useEffect(() => {
+    let wanted = true;
+    if (isRawPhoto(photoId)) return;
+    void photoLensSaid(photoId).then(
+      ({ done }) => wanted && setSaid({ photoId, done }),
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [photoId]);
+  return said?.photoId === photoId ? said.done : undefined;
+}
+
+/** What a camera undid already, said where the lens is, and the way to undo it all the same. */
+function DoneByCamera({
+  photoId,
+  done,
+  isOn,
+}: {
+  photoId: string;
+  done: readonly LensDoing[];
+  isOn: boolean;
+}) {
+  const t = useT();
+  const parts = done.map((each) => t(DOINGS[each])).join(', ');
+  return (
+    <div data-lens-done className="grid grid-cols-1 gap-1">
+      <p className={NOTE}>
+        {isOn
+          ? t('Left alone, as the camera undid it already: {parts}', { parts })
+          : t('The camera undid this already: {parts}', { parts })}
+      </p>
+      {isOn ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => undoAnyway(photoId)}
+          className="h-7 justify-self-start px-2.5 text-xs pointer-coarse:h-11"
+        >
+          {t('Undo it all the same')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 /** The lenses there are, by a part of a name; the one pressed is put on. */
 function LensFinder({
@@ -70,6 +183,7 @@ function LensFinder({
     names: string[] | null;
   } | null>(null);
   const [tries, setTries] = useState(0);
+  const own = useOwnLenses((state) => state.lenses);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tried again when asked to
   useEffect(() => {
     let wanted = true;
@@ -85,7 +199,7 @@ function LensFinder({
       wanted = false;
       clearTimeout(timer);
     };
-  }, [photoId, words, tries]);
+  }, [photoId, words, tries, own]);
   const names = found?.names ?? [];
   const looking = found?.words !== words;
   const offline = !looking && found?.names === null;
@@ -171,6 +285,7 @@ function LensFinder({
         )}
       </ul>
       <p className={NOTE}>{t('The lenses of phones are seldom listed.')}</p>
+      <OwnLenses photoId={photoId} />
       <div className="flex items-end justify-between gap-2">
         <p className={cn(NOTE, 'text-2xs')}>
           {rich(t('Lens data: {source}, {license}'), {
@@ -210,6 +325,7 @@ export function LensLead({ photoId }: { photoId: string }) {
   const now = useLensFinding((s) =>
     s.now?.photoId === photoId ? s.now : null,
   );
+  const done = useDone(photoId);
   const change = useRef<HTMLButtonElement>(null);
   const finding = now?.stage === 'finding';
   // The lens picked, the focus goes back to where another is.
@@ -260,11 +376,17 @@ export function LensLead({ photoId }: { photoId: string }) {
       {now?.stage === 'asking' ? (
         <LensFinder photoId={photoId} why={now.why} />
       ) : null}
-      {isRawPhoto(photoId) ? null : (
+      {profile?.done?.length || (!profile && done?.length) ? (
+        <DoneByCamera
+          photoId={photoId}
+          done={profile?.done ?? done ?? []}
+          isOn={!!profile}
+        />
+      ) : done === null ? (
         <p className={NOTE}>
           {t('The camera may have straightened this photo already.')}
         </p>
-      )}
+      ) : null}
       <NoiseLate photoId={photoId} />
     </div>
   );

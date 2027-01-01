@@ -1,14 +1,24 @@
 import { foundBy, type ProfileAmounts, setLensProfile } from '@photo/doc';
+import { joinLensDatabases } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { photoFileSays, usePhotoStore } from '../../../entities/photo';
+import {
+  isRawPhoto,
+  photoFileSays,
+  photoLensSaid,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import {
   type FoundProfile,
   findProfile,
+  type LensPlaces,
+  type PhotoTaken,
   type ProfileProblem,
   searchLenses,
 } from '../lib/find';
+import { lensDatabase } from './lens-data';
+import { ownLenses } from './own-lenses';
 
 /*
  * Lightroom's Enable Profile Corrections: a photo's lens found in lensfun's
@@ -16,12 +26,23 @@ import {
  * photo's own Lens correction, one undo.
  */
 
+const places = async (): Promise<LensPlaces> => ({
+  own: joinLensDatabases((await ownLenses()).map(({ data }) => data)),
+  files: lensDatabase,
+});
+
+const takenOf = async (photoId: string): Promise<PhotoTaken> => ({
+  file: await photoFileSays(photoId),
+  raw: isRawPhoto(photoId),
+  ...(await photoLensSaid(photoId)),
+});
+
 /** The profile of a photo's lens (`lens` names one in place of its file's). */
 export async function photoLensProfile(
   photoId: string,
   lens?: string,
 ): Promise<FoundProfile | ProfileProblem> {
-  return findProfile(await photoFileSays(photoId), lens);
+  return findProfile(await takenOf(photoId), await places(), lens);
 }
 
 /** Lenses the database has like `words` (or like the photo's own), best first. */
@@ -31,7 +52,8 @@ export async function findLensProfiles(
   most = 10,
 ): Promise<string[]> {
   return searchLenses(
-    photoId ? await photoFileSays(photoId) : null,
+    photoId ? await takenOf(photoId) : { file: null, raw: false },
+    await places(),
     words,
     most,
   );

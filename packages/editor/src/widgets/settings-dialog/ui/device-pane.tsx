@@ -7,6 +7,13 @@ import { toast } from '@photo/ui/components/toast';
 import { CpuIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import {
+  getLensData,
+  lensDataBytes,
+  readLensData,
+  removeLensData,
+  useLensData,
+} from '../../../features/lens-profile';
 import { deviceTitle } from '../../../shared/host';
 import { translate, useT } from '../../../shared/i18n';
 import { formatBytes } from '../../../shared/lib/format';
@@ -169,6 +176,70 @@ function ModelAction({
   );
 }
 
+/** The lens data: how much of it is here, all of it to get ahead of a trip with no network, or to take off. */
+function LensDataRow() {
+  const t = useT();
+  const here = useLensData((s) => s.here);
+  const getting = useLensData((s) => s.getting);
+  useEffect(() => void readLensData(), []);
+  const button = 'h-7 px-2.5 text-(length:--text-ui)';
+  return (
+    <SettingsRow className="gap-3 rounded-lg px-3 py-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="[overflow-wrap:anywhere]">
+          {t('Lens data')}
+          <span className="text-muted-foreground">
+            {' · '}
+            {t('undo what a lens does to a photo')}
+          </span>
+        </span>
+        <span
+          role="status"
+          className="font-mono text-2xs text-faint [overflow-wrap:anywhere]"
+        >
+          {getting !== null
+            ? t('{count} of {total} files', {
+                count: getting,
+                total: here?.of ?? 0,
+              })
+            : here?.files === here?.of
+              ? `lensfun · CC BY-SA 3.0 · ${formatBytes(here?.bytes ?? lensDataBytes)}`
+              : t('{size} of {total} here; the rest comes when it is needed', {
+                  size: formatBytes(here?.bytes ?? 0),
+                  total: formatBytes(lensDataBytes),
+                })}
+        </span>
+      </div>
+      <div className="flex items-center justify-end gap-1.5">
+        {here && here.files < here.of ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className={button}
+            disabled={getting !== null}
+            aria-label={t('Download all of the lens data')}
+            onClick={() => void run(getLensData)}
+          >
+            {t('Download')}
+          </Button>
+        ) : null}
+        {here?.files ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={`${button} font-normal text-muted-foreground`}
+            disabled={getting !== null}
+            aria-label={t('Remove the lens data')}
+            onClick={() => void run(removeLensData)}
+          >
+            {t('Remove')}
+          </Button>
+        ) : null}
+      </div>
+    </SettingsRow>
+  );
+}
+
 /**
  * On this device: the models the app runs here, each to download, cancel,
  * update or remove, what it does, its name, license and size, and how much
@@ -265,6 +336,7 @@ export function DevicePane() {
           </li>
         ))}
       </ul>
+      <LensDataRow />
     </>
   );
 }

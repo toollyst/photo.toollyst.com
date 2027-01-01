@@ -1060,6 +1060,35 @@ export const GEOMETRY_PICTURES: Record<
         purple: 0,
         green: 0,
       },
+      // One off its middle and leaning, as Adobe's model has it; and a fisheye made straight.
+      {
+        profile: {
+          name: 'Bench leaning lens',
+          distortion: [0, -0.06, 0, 0.03, 0, -0.005],
+          red: [1.0004, 0, 0.0003, 0, -0.0002, 0, 0.0001],
+          blue: [0.9996, 0, -0.0003, 0, 0.0002, 0, 0.0001],
+          vignetting: [-0.35, 0.08, -0.01],
+          middle: [0.02, -0.03],
+          lean: [0.003, -0.002],
+        },
+        profileDistortion: 100,
+        profileVignetting: 100,
+        purple: 0,
+        green: 0,
+      },
+      {
+        profile: {
+          name: 'Bench fisheye',
+          distortion: [0, 0, 0, 0],
+          red: [1, 0, 0],
+          blue: [1, 0, 0],
+          vignetting: [0, 0, 0],
+          fisheye: [0.71, -0.0225, -0.0032],
+        },
+        profileDistortion: 100,
+        purple: 0,
+        green: 0,
+      },
       // What a wide lens stretched taken back, each way, turned as well.
       { projection: 70, rotate: 3, purple: 0, green: 0 },
       {

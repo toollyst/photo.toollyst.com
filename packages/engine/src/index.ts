@@ -359,12 +359,21 @@ export {
 } from './core/instance-overrides';
 export {
   cropOf,
+  type FoundLens,
   findCamera,
   findLens,
+  joinLensDatabases,
   type LensDatabase,
+  lensName,
   lensProfileFor,
 } from './core/lens-database';
-export { type LensProfile, lensOn } from './core/lens-profile';
+export { readLcp } from './core/lens-lcp';
+export {
+  LENS_DOINGS,
+  type LensDoing,
+  type LensProfile,
+  lensOn,
+} from './core/lens-profile';
 export {
   type FreeformPoint,
   freeformAt,
@@ -950,7 +959,11 @@ export {
 export { SEARCH } from './layers/heal/reach';
 export { modelLooks, textureLooks } from './layers/inpaint/looks';
 export {
+  keepLensFiles,
+  LENS_BYTES,
   LENS_FILES,
+  LENS_FOLDER,
+  lensFilePath,
   lensFilesFor,
   loadLensDatabase,
 } from './layers/lens-correction/database';

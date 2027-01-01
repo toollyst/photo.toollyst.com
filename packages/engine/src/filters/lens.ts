@@ -13,7 +13,7 @@ import {
   lensOn,
   profileFringes,
   profileLift,
-  profileStretch,
+  profilePlace,
 } from '../core/lens-profile';
 import { type Planes, sampleInto } from './planes';
 import {
@@ -497,9 +497,7 @@ function taken(plan: Taken, x: number, y: number): [number, number] {
   y *= k;
   // The profile's distortion last: it is what the lens did first.
   if (profile && bend !== 0) {
-    const s = profileStretch(profile, Math.hypot(x, y), bend);
-    x *= s;
-    y *= s;
+    return profilePlace(profile, x, y, bend);
   }
   return [x, y];
 }
@@ -517,6 +515,8 @@ export function lensCorrect(
   const plan = lensPlan(width, height, settings, measured);
   const { cx, cy, radius, half, red, blue, profile, fringes } = plan;
   const { shade, lift, start } = plan;
+  // The lens's own middle: what it did is counted from there.
+  const [mx, my] = profile?.middle ?? [0, 0];
   const out = new Float32Array(planes.data.length);
   const pixel = new Float32Array(4);
   const across = Float64Array.from(
@@ -536,27 +536,27 @@ export function lensCorrect(
       if (fringes) {
         // The lens's own fringes, then the sliders'.
         const own = profile
-          ? profileFringes(profile, Math.hypot(sx, sy))
+          ? profileFringes(profile, Math.hypot(sx - mx, sy - my))
           : { red: 1, blue: 1 };
         sampleInto(
           planes,
-          cx + sx * own.red * red * radius,
-          cy + sy * own.red * red * radius,
+          cx + (mx + (sx - mx) * own.red) * red * radius,
+          cy + (my + (sy - my) * own.red) * red * radius,
           pixel,
           0,
         );
         out[o] = pixel[0];
         sampleInto(
           planes,
-          cx + sx * own.blue * blue * radius,
-          cy + sy * own.blue * blue * radius,
+          cx + (mx + (sx - mx) * own.blue) * blue * radius,
+          cy + (my + (sy - my) * own.blue) * blue * radius,
           pixel,
           0,
         );
         out[o + 2] = pixel[2];
       }
       if (profile && shade !== 0) {
-        const gain = profileLift(profile, Math.hypot(sx, sy), shade);
+        const gain = profileLift(profile, Math.hypot(sx - mx, sy - my), shade);
         out[o] *= gain;
         out[o + 1] *= gain;
         out[o + 2] *= gain;

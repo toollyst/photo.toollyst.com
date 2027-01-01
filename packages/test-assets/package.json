@@ -5,7 +5,8 @@
   "description": "Test images made in code (PNG, a HEIC header, Photoshop brush files): the web and desktop E2E use the same ones, and no binary fixture is checked in; and keys as the app shows them on this machine. Node only.",
   "exports": {
     ".": "./src/index.ts",
-    "./abr": "./src/abr.ts"
+    "./abr": "./src/abr.ts",
+    "./camera-notes": "./src/camera-notes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

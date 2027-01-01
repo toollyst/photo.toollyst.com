@@ -1,4 +1,8 @@
-import { profileStretch } from '../core/lens-profile';
+import {
+  type LensProfile,
+  profilePlace,
+  profileStretch,
+} from '../core/lens-profile';
 import type { Size } from '../core/types';
 import type { Straightening } from './gather';
 import {
@@ -38,6 +42,32 @@ function unbent(
   return [x * by, y * by];
 }
 
+/** The place a profile's distortion put at (x, y): along the radius from the lens's middle, then the little a lean moved it. */
+function unplaced(
+  profile: LensProfile,
+  bend: number,
+  x: number,
+  y: number,
+): [number, number] {
+  const [mx, my] = profile.middle ?? [0, 0];
+  const along = (u: number, v: number): [number, number] => {
+    const [px, py] = unbent(u - mx, v - my, (r) =>
+      profileStretch(profile, r, bend),
+    );
+    return [mx + px, my + py];
+  };
+  let at = along(x, y);
+  if (!profile.lean) return at;
+  let [u, v] = [x, y];
+  for (let i = 0; i < ROUNDS; i++) {
+    const [bx, by] = profilePlace(profile, at[0], at[1], bend);
+    u += x - bx;
+    v += y - by;
+    at = along(u, v);
+  }
+  return at;
+}
+
 /** Freed of what the lens itself did: its profile's distortion, then the slider's. */
 function straightened(
   { profile, bend, barrel }: Pick<LensPlan, 'profile' | 'bend' | 'barrel'>,
@@ -45,9 +75,7 @@ function straightened(
   y: number,
 ): [number, number] {
   const own =
-    profile && bend !== 0
-      ? unbent(x, y, (r) => profileStretch(profile, r, bend))
-      : ([x, y] as const);
+    profile && bend !== 0 ? unplaced(profile, bend, x, y) : ([x, y] as const);
   return unbent(own[0], own[1], (r) => 1 - barrel * r * r);
 }
 

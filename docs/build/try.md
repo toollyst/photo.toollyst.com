@@ -16,6 +16,12 @@ pnpm --filter @photo/desktop dev
 
 ## 기능
 
+### N-20 렌즈 데이터
+
+1. 렌즈 프로필 파일(`.lcp`)이 있으면 창에 끌어다 놓습니다. Adobe의 프로그램이 깔려 있으면 Mac의 `/Library/Application Support/Adobe/CameraRaw/LensProfiles`에 있습니다. 그 렌즈로 찍은 RAW를 열고 오른쪽의 Lens에서 Lens profile을 켜면 스스로 찾습니다. 렌즈를 말하지 않는 사진은 Change…에서 이름으로 고르고, 넣은 렌즈는 그 아래에서 지웁니다.
+2. 요즘 카메라나 휴대전화의 JPEG를 열고 Lens를 펼치면 카메라가 이미 편 것이 적혀 있습니다. Lens profile을 켜도 그 부분은 그대로이고, "Undo it all the same"을 누르면 그것까지 폅니다.
+3. 설정(⌘,)의 On this device 맨 아래 "Lens data"에서 Download를 누르고 네트워크를 끊은 뒤, 사진의 렌즈를 찾아 봅니다.
+
 ### N-19 글꼴 섞기
 
 1. 글자 도구(T)로 "봄맞이 Spring Sale, 50%"를 적고, 오른쪽의 글꼴 아래 "Other fonts for Latin, numbers…"를 엽니다. Latin letters의 글꼴로 Inter나 EB Garamond를 고르면 영문과 숫자만 바뀌고 크기가 저절로 맞습니다.

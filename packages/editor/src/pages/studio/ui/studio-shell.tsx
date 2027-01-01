@@ -14,11 +14,13 @@ import {
   startKeepingPictures,
 } from '../../../features/area-selection';
 import { downloadSvg } from '../../../features/download-image';
+import { openLensFiles } from '../../../features/lens-profile';
 import { openLibraryFile } from '../../../features/libraries';
 import { startMoveNotices } from '../../../features/move-notice';
 import {
   FileDropArea,
   handleBrushFiles,
+  handleLensFiles,
   handleLibraryFiles,
   handleLutFiles,
   handleManyPhotos,
@@ -134,6 +136,8 @@ export function StudioShell({
   useEffect(() => handleLutFiles(openLutFiles), []);
   // Photoshop brushes: among the person's own.
   useEffect(() => handleBrushFiles(openBrushFiles), []);
+  // Lens profiles: their lenses among the person's own.
+  useEffect(() => handleLensFiles(openLensFiles), []);
   // A folder dropped, or a great many photos: looked over, then brought in.
   useEffect(() => handleManyPhotos(askToImport), []);
   useEffect(() => handleSwatchFiles(putSwatches), []);

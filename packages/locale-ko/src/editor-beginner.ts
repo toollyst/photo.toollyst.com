@@ -2852,4 +2852,13 @@ export const editorBeginner: Messages = {
   'Latin letters': '영문',
   Punctuation: '문장 부호',
   Raise: '올리기',
+  distortion: '왜곡',
+  'color fringes': '색 번짐',
+  vignetting: '비네팅',
+  'Lenses you added': '추가한 렌즈',
+  'Add lens profile files (.lcp)…': '렌즈 프로필 파일(.lcp) 추가…',
+  'Left alone, as the camera undid it already: {parts}':
+    '카메라가 이미 편 것은 그대로 둡니다: {parts}',
+  'The camera undid this already: {parts}': '카메라가 이미 폈습니다: {parts}',
+  'Undo it all the same': '그래도 펴기',
 };

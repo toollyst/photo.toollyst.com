@@ -26,19 +26,23 @@ export type LensCamera = {
   crop: number;
 };
 
-type Distortion = {
+export type LensBend = {
   focal: number;
-  /** r·(1 + d1·r + d2·r² + d3·r³ + d4·r⁴), in the calibration's radius. */
-  terms: [number, number, number, number];
+  /** r·(1 + d1·r + d2·r² + d3·r³ + …), in the calibration's radius. */
+  terms: number[];
+  /** As a profile has them (`LensProfile`), in the calibration's radius. */
+  middle?: [number, number];
+  lean?: [number, number];
+  fisheye?: [number, number, number];
 };
 
-type Fringes = {
+export type LensFringes = {
   focal: number;
-  red: [number, number, number];
-  blue: [number, number, number];
+  red: number[];
+  blue: number[];
 };
 
-type Vignetting = {
+export type LensFalloff = {
   focal: number;
   aperture: number;
   distance: number;
@@ -52,9 +56,13 @@ export type LensEntry = {
   /** The calibration's crop factor and aspect ratio (above 1). */
   crop: number;
   aspect: number;
-  distortion: Distortion[];
-  fringes: Fringes[];
-  vignetting: Vignetting[];
+  distortion: LensBend[];
+  fringes: LensFringes[];
+  vignetting: LensFalloff[];
+  /** The same on a sensor of any size, as it was measured with none told. */
+  anySensor?: true;
+  /** What it was measured from: raw files, or the pictures the camera made, straightened already where it does. */
+  from?: 'raw' | 'picture';
 };
 
 export type LensDatabase = {
@@ -93,7 +101,7 @@ function aspectOf(text: string): number {
 }
 
 /** A distortion measurement in the general form, or null for one we can't use. */
-function distortionOf(attrs: Record<string, string>): Distortion | null {
+function distortionOf(attrs: Record<string, string>): LensBend | null {
   const focal = numberOf(attrs.focal, 0);
   if (focal <= 0) return null;
   const n = (key: string) => numberOf(attrs[key], 0);
@@ -117,7 +125,7 @@ function distortionOf(attrs: Record<string, string>): Distortion | null {
   }
 }
 
-function fringesOf(attrs: Record<string, string>): Fringes | null {
+function fringesOf(attrs: Record<string, string>): LensFringes | null {
   const focal = numberOf(attrs.focal, 0);
   if (focal <= 0) return null;
   const n = (key: string, fallback = 0) => numberOf(attrs[key], fallback);
@@ -135,7 +143,7 @@ function fringesOf(attrs: Record<string, string>): Fringes | null {
   }
 }
 
-function vignettingOf(attrs: Record<string, string>): Vignetting | null {
+function vignettingOf(attrs: Record<string, string>): LensFalloff | null {
   const focal = numberOf(attrs.focal, 0);
   const aperture = numberOf(attrs.aperture, 0);
   if (focal <= 0 || aperture <= 0 || attrs.model !== 'pa') return null;
@@ -315,6 +323,8 @@ export type LensQuery = {
    * ("sig"), not only one named as a whole.
    */
   search?: boolean;
+  /** Whether the photo is a raw file: of two of a lens, what was measured from its like. */
+  raw?: boolean;
 };
 
 /** A lens found, and how well its name matched: 0–1, 2 when it was named as it is here. */
@@ -406,7 +416,12 @@ export function findLens(
   }
   // A lens made for a smaller sensor than the camera's is a poor match.
   const fits = (lens: LensEntry) =>
-    !camera || lens.crop <= camera.crop * 1.05 ? 1 : 0;
+    (!camera || lens.crop <= camera.crop * 1.05 ? 1 : 0) +
+    (query.raw !== undefined && lens.from
+      ? (lens.from === 'raw') === query.raw
+        ? 2
+        : 0
+      : 0);
   return oneOfEach(
     found.sort((a, b) => b.score - a.score || fits(b.lens) - fits(a.lens)),
   ).slice(0, most);
@@ -431,8 +446,27 @@ function alongFocal<T extends { focal: number }>(
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** Between two lists of numbers, one with fewer having none of the rest. */
 const mixed = <N extends number[]>(a: N, b: N, t: number) =>
-  a.map((value, i) => lerp(value, b[i], t)) as N;
+  Array.from({ length: Math.max(a.length, b.length) }, (_, i) =>
+    lerp(a[i] ?? 0, b[i] ?? 0, t),
+  ) as N;
+
+/** What only some lenses do, between two focal lengths; undefined where neither does. */
+const mixedOwn = <N extends number[]>(a?: N, b?: N, t = 0): N | undefined =>
+  a || b
+    ? mixed(
+        a ?? ((b as N).map(() => 0) as N),
+        b ?? ((a as N).map(() => 0) as N),
+        t,
+      )
+    : undefined;
+
+/** One profile bends as a fisheye and the next doesn't: no lens is both. */
+const mixedFisheye = (a: LensBend, b: LensBend, t: number) =>
+  a.fisheye && b.fisheye
+    ? mixed(a.fisheye, b.fisheye, t)
+    : (a.fisheye ?? b.fisheye);
 
 /**
  * Vignetting at a focal length and aperture: as far away as was measured
@@ -440,12 +474,12 @@ const mixed = <N extends number[]>(a: N, b: N, t: number) =>
  * (as a share) and stops.
  */
 function vignettingAt(
-  measured: readonly Vignetting[],
+  measured: readonly LensFalloff[],
   focal: number,
   aperture: number,
 ): [number, number, number] | null {
   if (!measured.length) return null;
-  const far = new Map<string, Vignetting>();
+  const far = new Map<string, LensFalloff>();
   for (const each of measured) {
     const key = `${each.focal}/${each.aperture}`;
     const kept = far.get(key);
@@ -474,7 +508,22 @@ export type LensShot = {
   aperture?: number;
   /** The camera's crop factor (1 for a full frame). */
   crop: number;
+  /** How far the photo is turned from how its sensor lay, degrees clockwise. */
+  turn?: 0 | 90 | 180 | 270;
 };
+
+/** A place or a way on the sensor, as the photo turned upright has it. */
+const turned = (
+  [x, y]: readonly [number, number],
+  turn: LensShot['turn'] = 0,
+): [number, number] =>
+  turn === 90
+    ? [-y, x]
+    : turn === 180
+      ? [-x, -y]
+      : turn === 270
+        ? [y, -x]
+        : [x, y];
 
 /**
  * The profile of `lens` for a photo taken at `shot`, its radii in the
@@ -488,11 +537,14 @@ export function lensProfileFor(
   const focal = shot.focal > 0 ? shot.focal : (focalRange(lens)?.[0] ?? 0);
   const crop = shot.crop > 0 ? shot.crop : 1;
   // The photo's half diagonal in the calibration's units.
-  const toDiagonal = lens.crop / crop;
+  const toDiagonal = lens.anySensor ? 1 : lens.crop / crop;
   const toShortSide = toDiagonal * Math.hypot(lens.aspect, 1);
   const distortion = alongFocal(lens.distortion, focal, (a, b, t) => ({
     focal,
     terms: mixed(a.terms, b.terms, t),
+    middle: mixedOwn(a.middle, b.middle, t),
+    lean: mixedOwn(a.lean, b.lean, t),
+    fisheye: mixedFisheye(a, b, t),
   }));
   const fringes = alongFocal(lens.fringes, focal, (a, b, t) => ({
     focal,
@@ -502,20 +554,32 @@ export function lensProfileFor(
   const vignetting = vignettingAt(lens.vignetting, focal, shot.aperture ?? 5.6);
   if (!distortion && !fringes && !vignetting) return null;
   const k = toShortSide;
-  const d = distortion?.terms ?? [0, 0, 0, 0];
-  const color = (terms: [number, number, number]): [number, number, number] => [
-    terms[0],
-    terms[1] * k,
-    terms[2] * k * k,
-  ];
+  const { middle, lean, fisheye } = distortion ?? {};
+  const color = (terms: readonly number[]) =>
+    terms.map((value, i) => value * k ** i);
   const v = vignetting ?? [0, 0, 0];
   const kv = toDiagonal * toDiagonal;
   return {
     name: lensName(lens),
-    distortion: [d[0] * k, d[1] * k ** 2, d[2] * k ** 3, d[3] * k ** 4],
+    distortion: (distortion?.terms ?? [0, 0, 0, 0]).map(
+      (value, i) => value * k ** (i + 1),
+    ),
     red: fringes ? color(fringes.red) : [1, 0, 0],
     blue: fringes ? color(fringes.blue) : [1, 0, 0],
     vignetting: [v[0] * kv, v[1] * kv ** 2, v[2] * kv ** 3],
+    ...(middle
+      ? { middle: turned([middle[0] / k, middle[1] / k], shot.turn) }
+      : {}),
+    ...(lean ? { lean: turned([lean[0] * k, lean[1] * k], shot.turn) } : {}),
+    ...(fisheye
+      ? {
+          fisheye: [fisheye[0] / k, fisheye[1], fisheye[2]] as [
+            number,
+            number,
+            number,
+          ],
+        }
+      : {}),
   };
 }
 

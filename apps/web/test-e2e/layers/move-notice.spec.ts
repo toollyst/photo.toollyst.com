@@ -3,7 +3,7 @@ import { undoOnce } from '../color/develop';
 import { addLayer, call, openImage, setValues, start } from '../engine/agent';
 import { expect, photo, settle, stubCutoutModel, test, ui } from '../fixtures';
 import { parts, takeMask } from '../masks/mask';
-import { chooseDistagon, lensProfile, serveLenses } from '../photo/lens';
+import { chooseDistagon, lensProfile, serveLenses } from '../photo/lens/lens';
 import { addByTyping } from '../screens/add-sheet';
 import { openGroup, openValues } from '../screens/column';
 
