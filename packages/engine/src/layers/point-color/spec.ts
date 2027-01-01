@@ -30,6 +30,14 @@ export const pointColor = defineLayer({
       'Lightness shift',
       'Makes the picked color lighter or darker.',
     ),
+    variance: prop.number({
+      label: 'Variance',
+      hint: 'Left, the colors near the picked one come together (blotches of skin, a sky of two blues); right, they come apart. Their light stays.',
+      default: 0,
+      min: -100,
+      max: 100,
+      slider: true,
+    }),
     range: prop.number({
       label: 'Range',
       hint: 'How far from the picked color the change reaches.',

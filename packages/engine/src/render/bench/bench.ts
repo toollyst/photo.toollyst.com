@@ -865,6 +865,8 @@ const EXACT: Record<
       {},
       { color: '#3060c0', hue: -90, saturation: -100, range: 100 },
       { color: '#40a040', lightness: -100, saturation: 100, range: 0 },
+      { variance: -100 },
+      { variance: 100, hue: 20, range: 100 },
     ],
     color: (props) => {
       const move = pointColorMove(props as PointColor);

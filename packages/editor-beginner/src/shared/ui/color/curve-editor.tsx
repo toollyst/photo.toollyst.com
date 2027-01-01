@@ -50,6 +50,7 @@ import {
   splitsOf,
   useCurveView,
 } from '../../model/stage/curve-view';
+import { LayerRow } from '../layer-row';
 import { type Handle, HandleNumbers, HandleTrack } from '../stage/handle-track';
 import { ColorHistogram } from './histogram';
 
@@ -82,6 +83,7 @@ const SPLIT_KEYS = SPLITS.map(({ key }) => key);
 /** The values of Curves this shows, for a form beside it to leave out. */
 export const CURVE_SHOWN: readonly string[] = [
   'curve',
+  'refine',
   ...RANGES.map(({ key }) => key),
   ...SPLIT_KEYS,
 ];
@@ -363,6 +365,9 @@ export function CurveEditor({ of }: { of: LayerValues }) {
           <PointsView of={of} channel={view} behind={behind} />
         )}
       </div>
+      <SettingRows inset>
+        <LayerRow of={of} toolId={CURVE_LAYER} field="refine" />
+      </SettingRows>
     </div>
   );
 }

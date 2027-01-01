@@ -29,6 +29,15 @@ export const curve = defineLayer({
       hint: 'Drag a point to bend the curve. Press on the line to add a point; drag one off the box, or press Delete, to remove it. The two ends stay.',
       default: LINEAR_CURVE,
     }),
+    refine: prop.number({
+      label: 'Refine saturation',
+      hint: 'How much of the color the curve adds or takes away stays: 0 keeps the colors as strong as they were.',
+      default: 100,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+    }),
     // Lightroom's parametric curve, before the points.
     highlights: region('Highlights', 'Lifts or lowers the brightest tones.'),
     lights: region('Lights', 'Lifts or lowers the light middle tones.'),

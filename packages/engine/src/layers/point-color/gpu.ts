@@ -24,15 +24,22 @@ const POINT_COLOR: PixelPass = {
     'turn',
     'saturation',
     'lightness',
+    'variance',
   ],
   code: /* wgsl */ `
 ${WGSL_OKLAB}
 ${WGSL_TRIG}
 fn pixel(color: vec4f) -> vec4f {
-  let lab = oklab_of(vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b)));
+  var lab = oklab_of(vec3f(linear_of(color.r), linear_of(color.g), linear_of(color.b)));
   let apart = (lab - vec3f(values.tl, values.ta, values.tb)) * vec3f(0.5, 1.0, 1.0);
   let w = 1.0 - smoothstep(values.inner, values.outer, length(apart));
   if (w <= 0.0) { return color; }
+  // Nearer the picked one, or farther from it, first.
+  if (values.variance != 0.0) {
+    let picked = vec2f(values.ta, values.tb);
+    let near = picked + (lab.yz - picked) * (1.0 + values.variance * w);
+    lab = vec3f(lab.x, near);
+  }
   let held = length(lab.yz);
   let chroma = held * max(0.0, 1.0 + values.saturation * w);
   // Its hue turned: (a, b) at chroma 1, turned. A gray has no hue to turn.
@@ -52,7 +59,7 @@ export const gpuPointColor: GpuRenderer<typeof pointColor.props> = (
   { device },
 ) => {
   if (!movesColor(props)) return input;
-  const { target, inner, outer, turn, saturation, lightness } =
+  const { target, inner, outer, turn, saturation, lightness, variance } =
     pointColorNumbers(props);
   return runPixelPass(device, POINT_COLOR, input, {
     tl: target[0],
@@ -64,5 +71,6 @@ export const gpuPointColor: GpuRenderer<typeof pointColor.props> = (
     turn: turn / (2 * Math.PI),
     saturation,
     lightness,
+    variance,
   });
 };

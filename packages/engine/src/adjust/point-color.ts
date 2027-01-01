@@ -22,6 +22,8 @@ export type PointColor = {
   saturation: number;
   /** −100–100. */
   lightness: number;
+  /** −100–100: −100 makes those near it of its hue and strength, 100 doubles how far apart they are. */
+  variance?: number;
   /** 0–100: how far from the picked color the change reaches. */
   range: number;
 };
@@ -33,7 +35,10 @@ const smooth = (low: number, high: number, x: number) => {
 
 /** Whether it changes anything. */
 export const movesColor = (point: PointColor) =>
-  point.hue !== 0 || point.saturation !== 0 || point.lightness !== 0;
+  point.hue !== 0 ||
+  point.saturation !== 0 ||
+  point.lightness !== 0 ||
+  !!point.variance;
 
 /**
  * The numbers the move works from: the picked color in Oklab, the range's
@@ -52,6 +57,7 @@ export function pointColorNumbers(point: PointColor) {
     turn: (point.hue * Math.PI) / 180,
     saturation: point.saturation / 100,
     lightness: point.lightness / 100,
+    variance: (point.variance ?? 0) / 100,
   };
 }
 
@@ -91,12 +97,18 @@ export function pointColorMove(
   point: PointColor,
 ): (light: readonly number[]) => number[] | null {
   const numbers = pointColorNumbers(point);
-  const { turn, saturation, lightness } = numbers;
+  const { turn, saturation, lightness, variance, target } = numbers;
   const lab = [0, 0, 0];
   return ([r, g, b]) => {
     oklabOf(r, g, b, lab);
     const w = nearness(lab, numbers);
     if (w <= 0) return null;
+    // Nearer the picked one, or farther from it, first.
+    if (variance) {
+      const apart = 1 + variance * w;
+      lab[1] = target[1] + (lab[1] - target[1]) * apart;
+      lab[2] = target[2] + (lab[2] - target[2]) * apart;
+    }
     const held = Math.hypot(lab[1], lab[2]);
     const chroma = held * Math.max(0, 1 + saturation * w);
     // A gray has no hue to turn (the shader's atan2(0, 0) is undefined).

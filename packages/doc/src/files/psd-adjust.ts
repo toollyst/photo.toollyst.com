@@ -532,7 +532,9 @@ export function adjustmentToPsd(
         (key) => num(v, key) !== 0,
       );
       const curve = v.curve as Record<string, unknown> | undefined;
-      if (parametric || !curve) return null;
+      // Nor has a file's curve a strength of its own for its colors.
+      const refined = Number(v.refine ?? 100) < 100;
+      if (parametric || refined || !curve) return null;
       return {
         type: 'curves',
         rgb: filePoints(curve.rgb),

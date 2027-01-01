@@ -5,6 +5,7 @@ import {
   pointColorFunction,
   pointColorMove,
 } from '../../src/adjust/point-color';
+import { oklabOf, toLinear } from '../../src/core/color/color-space';
 
 const ORANGE = [200 / 255, 100 / 255, 50 / 255];
 const BLUE = [40 / 255, 80 / 255, 200 / 255];
@@ -17,6 +18,43 @@ const point = {
   lightness: 0,
   range: 50,
 };
+
+describe('variance', () => {
+  const near = [
+    [0.8, 0.42, 0.22],
+    [0.76, 0.38, 0.24],
+    [0.82, 0.38, 0.16],
+  ];
+  const labs = (variance: number) => {
+    const move = pointColorMove({ ...point, variance });
+    return near.map((rgb) => {
+      const [r, g, b] = move(rgb.map(toLinear)) ?? rgb.map(toLinear);
+      const lab = [0, 0, 0];
+      oklabOf(r, g, b, lab);
+      return lab;
+    });
+  };
+  const target = [0, 0, 0];
+  oklabOf(toLinear(200 / 255), toLinear(100 / 255), toLinear(50 / 255), target);
+
+  it('brings colors near the picked one to its hue and strength, their light kept', () => {
+    const [as, together] = [labs(0), labs(-100)];
+    together.forEach(([l, a, b], i) => {
+      expect(l).toBeCloseTo(as[i][0], 5);
+      expect(Math.hypot(a - target[1], b - target[2])).toBeLessThan(0.002);
+    });
+  });
+
+  it('moves them twice as far apart at 100, and is a change of its own', () => {
+    const [as, apart] = [labs(0), labs(100)];
+    apart.forEach(([, a, b], i) => {
+      const away = (x: number, y: number) =>
+        Math.hypot(x - target[1], y - target[2]);
+      expect(away(a, b)).toBeCloseTo(2 * away(as[i][1], as[i][2]), 4);
+    });
+    expect(movesColor({ ...point, variance: -10 })).toBe(true);
+  });
+});
 
 describe('pointColorFunction', () => {
   it('changes nothing at zero', () => {

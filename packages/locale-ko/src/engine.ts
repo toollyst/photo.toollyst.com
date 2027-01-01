@@ -3401,4 +3401,10 @@ export const engine: Messages = {
   Foliage: '잎',
   Flames: '불꽃 수',
   Coloring: '배색',
+  Variance: '고르게',
+  'Left, the colors near the picked one come together (blotches of skin, a sky of two blues); right, they come apart. Their light stays.':
+    '왼쪽으로 밀면 고른 색에 가까운 색이 모이고(피부의 얼룩, 두 가지 파랑의 하늘) 오른쪽으로 밀면 벌어집니다. 밝기는 그대로입니다.',
+  'Refine saturation': '채도 다듬기',
+  'How much of the color the curve adds or takes away stays: 0 keeps the colors as strong as they were.':
+    '커브가 더하거나 뺀 채도를 얼마나 남길지입니다. 0이면 원래 채도 그대로입니다.',
 };

@@ -144,6 +144,23 @@ const drawn = (kind: string): Named[] => [
 const GROUPS: Readonly<Record<string, () => Layout>> = {
   // Its camera data is read from the photo's file, not picked.
   raw: () => ({ top: starting('raw', [''], ['linear']), hidden: ['linear'] }),
+  curve: () => ({
+    top: ['curve', 'refine'],
+    more: [
+      {
+        label: msg('Ranges of tones'),
+        keys: [
+          'highlights',
+          'lights',
+          'darks',
+          'shadows',
+          'splitShadows',
+          'splitMidtones',
+          'splitHighlights',
+        ],
+      },
+    ],
+  }),
   'selective-color': () => ({
     top: { ...reds, keys: ['method', ...reds.keys] },
     more: [

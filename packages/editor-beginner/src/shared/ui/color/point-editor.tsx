@@ -20,6 +20,7 @@ export const POINT_SHOWN: readonly string[] = [
   'hue',
   'saturation',
   'lightness',
+  'variance',
   'range',
 ];
 

@@ -393,4 +393,6 @@ export const tools: Messages = {
   'Postage stamp frame': '우표 액자',
   Form: '생김새',
   Coloring: '배색',
+  'Ranges of tones':
+    '톤의 범위',
 };
