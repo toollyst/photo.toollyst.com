@@ -8,6 +8,7 @@ import { type Tool, tool } from '@photo/director-mcp';
 import { type ColorChange, colorSettings, setColorSettings } from '@photo/doc';
 import {
   INTENTS,
+  MAX_TRAP,
   PAPERS,
   type PrintPaper,
   pressAsset,
@@ -62,6 +63,16 @@ export function colorTools(deps: Editing): Tool[] {
             })
             .nullable()
             .describe('The press.'),
+          overprintBlack: z
+            .boolean()
+            .nullish()
+            .describe('Plain black over what is under it, not cut out of it.'),
+          trap: z
+            .number()
+            .min(0)
+            .max(MAX_TRAP)
+            .nullish()
+            .describe('mm spot colors and what they meet overlap.'),
           profile: z
             .string()
             .nullable()
@@ -91,7 +102,17 @@ export function colorTools(deps: Editing): Tool[] {
         })
         .describe('What to set.'),
       run: async (
-        { photoId, reset, cmyk, intent, blackPoint, proof, profile },
+        {
+          photoId,
+          reset,
+          cmyk,
+          intent,
+          blackPoint,
+          overprintBlack,
+          trap,
+          proof,
+          profile,
+        },
         context,
       ) => {
         const press =
@@ -109,6 +130,8 @@ export function colorTools(deps: Editing): Tool[] {
             : {}),
           ...(intent ? { intent: intent as ColorChange['intent'] } : {}),
           ...(given(blackPoint) !== undefined ? { blackPoint } : {}),
+          ...(overprintBlack != null ? { overprintBlack } : {}),
+          ...(trap != null ? { trap } : {}),
           ...(proof
             ? {
                 proof: Object.fromEntries(
@@ -127,6 +150,8 @@ export function colorTools(deps: Editing): Tool[] {
               press: null,
               intent: null,
               blackPoint: null,
+              overprintBlack: null,
+              trap: null,
               proof: null,
             });
             const base = cleared
@@ -135,7 +160,17 @@ export function colorTools(deps: Editing): Tool[] {
             const set = setColorSettings(base, change);
             return set ?? cleared;
           },
-          (after) => ({ color: resolveColor(colorSettings(after)) }),
+          (after) => {
+            const now = colorSettings(after);
+            const { overprintBlack, trap } = now;
+            return {
+              color: {
+                ...resolveColor(now),
+                ...(overprintBlack ? { overprintBlack } : {}),
+                ...(trap ? { trap } : {}),
+              },
+            };
+          },
           { unchanged: 'Nothing changed: set so already.' },
         );
       },

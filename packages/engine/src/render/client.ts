@@ -80,6 +80,7 @@ import type {
   PartReport,
   PixelBytes,
   PreviewReport,
+  ProofFile,
   SeenPart,
   Separated,
   SourceAsk,
@@ -689,7 +690,13 @@ function ask<T>(
 }
 
 /** How a look is asked for. */
-type LookHow<T extends 'look' | 'look-part'> = Extract<
+/** What is asked of a kind of message. */
+type AskOf<T extends WorkerRequest['type']> = Extract<
+  WorkerRequest,
+  { type: T; ask: unknown }
+>['ask'];
+
+type LookHow<T extends 'look' | 'look-part' | 'proof'> = Extract<
   WorkerRequest,
   { type: T }
 >['ask'] & {
@@ -1306,6 +1313,47 @@ export const renderEngine = {
       at,
     })),
 
+  /**
+   * The photo's plates with inks of its own, kept in the worker as `key`
+   * until `leaveProof`: `steps` with those marked. Made as `look` makes a
+   * picture, and rejects as that does; its size.
+   */
+  proof: (
+    key: string,
+    photoId: string,
+    steps: StepJob[],
+    spots: SpotInks,
+    { signal, ...how }: LookHow<'proof'> = {},
+  ): Promise<Size> =>
+    untilLeft(signal, (id) => ({
+      type: 'proof',
+      id,
+      photoId,
+      key,
+      steps,
+      spots,
+      ask: how,
+    })),
+
+  /** A print as it looks; close the picture when done. */
+  showProof: (key: string, asked: AskOf<'proof-show'>) =>
+    ask<ImageBitmap>((id) => ({ type: 'proof-show', id, key, ask: asked })),
+
+  /** What a print comes to. */
+  readProof: (key: string, asked: AskOf<'proof-read'>) =>
+    ask<OnPress>((id) => ({ type: 'proof-read', id, key, ask: asked })),
+
+  /** The inks at a place (0–1) of a print, %: the press's four, then its own. */
+  proofAt: (key: string, view: string, at: { x: number; y: number }) =>
+    ask<number[] | null>((id) => ({ type: 'proof-at', id, key, view, at })),
+
+  /** A print for a file, as large as `size` says. */
+  proofFile: (key: string, size?: Size) =>
+    ask<ProofFile>((id) => ({ type: 'proof-file', id, key, size })),
+
+  /** No one needs a print any more. */
+  leaveProof: (key: string) => post({ type: 'proof-leave', key }),
+
   /** A finished picture's file as the ink of a color view's press; `flat` lays it on white first. */
   separate: (view: string, picture: Blob, flat = false) =>
     ask<Separated>((id) => ({ type: 'separate', id, view, picture, flat })),
@@ -1333,8 +1381,22 @@ export const renderEngine = {
    * document's resolution (`ppi`) when it has one, as it prints. What is
    * drawn in colors that stand for `inks` is on their plates.
    */
-  vectorPdf: (photoId: string, pdfx?: PdfX, ppi?: number, inks?: SpotInks) =>
-    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx, ppi, inks })),
+  vectorPdf: (
+    photoId: string,
+    pdfx?: PdfX,
+    ppi?: number,
+    inks?: SpotInks,
+    trap?: number,
+  ) =>
+    ask<Blob>((id) => ({
+      type: 'vector-pdf',
+      id,
+      photoId,
+      pdfx,
+      ppi,
+      inks,
+      trap,
+    })),
 
   /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or

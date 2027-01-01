@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { readPsdPlanes } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../../fixtures';
@@ -153,7 +153,6 @@ test('an ink in what goes in as a picture is on its plate too, and not in the pi
   // Over everything: what is under it is one picture.
   await addLayer(page, 'layer:vignette', { amount: -5 });
   const file = await pdf(page);
-  if (process.env.KEEP_PDF) writeFileSync(process.env.KEEP_PDF, file);
   const [plate, ...more] = inkPictures(file, 'Red');
   expect(more).toHaveLength(0);
   // From the left of one to the right of the other.
@@ -161,6 +160,166 @@ test('an ink in what goes in as a picture is on its plate too, and not in the pi
   expect(plate.width).toBeLessThan(300);
   // Between them, no ink.
   expect(plate.middle).toBe(0);
+});
+
+const colors = (page: Page, change: Record<string, unknown>) =>
+  call(page, 'color_settings', {
+    photoId: null,
+    reset: null,
+    cmyk: null,
+    intent: null,
+    blackPoint: null,
+    proof: null,
+    ...change,
+  });
+
+/** A 400 × 300 design: blue, on it a rect of Red, one of Red over the blue, and black on Red. */
+async function design(page: Page) {
+  await start(page);
+  await newCanvas(page, 400, 300);
+  await rect(page, [0, 0, 1, 0.5], { fill: '#2040c0' });
+  const red = await ink(page, {
+    color: RED,
+    ink: { name: 'Brand Red', cmyk: [0, 100, 80, 10] },
+  });
+  const cut = await rect(page, [0.1, 0.1, 0.2, 0.3]);
+  const laid = await rect(page, [0.5, 0.1, 0.2, 0.3]);
+  await wear(page, red, [cut, laid]);
+  await overprint(page, laid);
+  const plain = await rect(page, [0.1, 0.6, 0.8, 0.3]);
+  await wear(page, red, [plain]);
+  await rect(page, [0.4, 0.65, 0.2, 0.2], { fill: '#000000' });
+}
+
+/** Places of it, in its pixels: in each rect, and on the blue. */
+const PLACES = {
+  cut: [80, 75],
+  laid: [240, 75],
+  blue: [160, 75],
+  plain: [60, 225],
+  black: [200, 225],
+  paper: [20, 225],
+} as const;
+type Place = keyof typeof PLACES;
+
+/** A CMYK TIFF's samples at a place, how many there are, and what its channels past the four are named. */
+function tiff(file: Buffer) {
+  const u16 = (at: number) => file.readUInt16LE(at);
+  const u32 = (at: number) => file.readUInt32LE(at);
+  const directory = u32(4);
+  const entry = (tag: number) => {
+    for (let k = 0; k < u16(directory); k++) {
+      const at = directory + 2 + k * 12;
+      if (u16(at) !== tag) continue;
+      const size = { 3: 2, 4: 4, 7: 1 }[u16(at + 2)] ?? 4;
+      const count = u32(at + 4);
+      const from = count * size > 4 ? u32(at + 8) : at + 8;
+      return {
+        count,
+        from,
+        at: (i: number) => (size === 2 ? u16 : u32)(from + i * size),
+      };
+    }
+    return null;
+  };
+  const block = entry(34377);
+  return {
+    samples: entry(277)?.at(0),
+    extra: entry(338)?.at(0),
+    names: block
+      ? file.subarray(block.from, block.from + block.count).toString('latin1')
+      : '',
+  };
+}
+
+test('flat files for a press have a plate of each ink, by its name', async ({
+  page,
+}) => {
+  await design(page);
+  const made = tiff((await exported(page, { format: 'cmyk' })).bytes);
+  expect(made.samples).toBe(5);
+  expect(made.extra).toBe(0);
+  expect(made.names).toContain('\tBrand Red');
+  const flat = (await exported(page, { format: 'pdfx1a' })).bytes;
+  const text = flat.toString('latin1');
+  expect(text).toContain(
+    '[/DeviceN [/Cyan /Magenta /Yellow /Black /Brand#20Red] /DeviceCMYK ',
+  );
+  const picture = [...objects(flat).values()].find(({ says }) =>
+    says.includes('/Subtype /Image'),
+  );
+  const samples = inflateSync(picture?.stream ?? Buffer.alloc(0));
+  const inks = (place: Place) => {
+    const [x, y] = PLACES[place];
+    const at = (y * 400 + x) * 5;
+    return [...samples.subarray(at, at + 5)];
+  };
+  // Cut out of the blue, it is only its own ink; laid over it, both.
+  // White is a level of ink at most, as the press's tables round it.
+  const only = (place: Place, spot: number) => {
+    const [c, m, y, k, own] = inks(place);
+    expect(Math.max(c, m, y, k)).toBeLessThanOrEqual(1);
+    expect(own).toBe(spot);
+  };
+  only('cut', 255);
+  expect(inks('blue')[4]).toBe(0);
+  expect(inks('blue')[0]).toBeGreaterThan(150);
+  expect(inks('laid')).toEqual([...inks('blue').slice(0, 4), 255]);
+  only('plain', 255);
+  only('paper', 0);
+  expect(inks('black')[4]).toBe(0);
+
+  // Black over it leaves it there, all of it on the black plate.
+  await colors(page, { overprintBlack: true });
+  const over = (await exported(page, { format: 'pdfx1a' })).bytes;
+  const again = inflateSync(
+    [...objects(over).values()].find(({ says }) =>
+      says.includes('/Subtype /Image'),
+    )?.stream ?? Buffer.alloc(0),
+  );
+  const [x, y] = PLACES.black;
+  const at = (y * 400 + x) * 5;
+  const [c, m, yellow, k, own] = again.subarray(at, at + 5);
+  expect(Math.max(c, m, yellow)).toBeLessThanOrEqual(1);
+  expect([k, own]).toEqual([255, 255]);
+  expect((await pdf(page)).toString('latin1')).toContain('/Separation /Black ');
+});
+
+test('a Photoshop file keeps them as spot channels, out of its layers', async ({
+  page,
+}) => {
+  await design(page);
+  const { bytes } = await exported(page, { format: 'psd' });
+  expect(bytes.readUInt16BE(12)).toBe(4);
+  const at = bytes.indexOf(Buffer.from([0x38, 0x42, 0x49, 0x4d, 0x04, 0x35]));
+  // The whole picture is white where it is, and the blue it is laid over.
+  const planes = readPsdPlanes(bytes);
+  const shown = (place: Place) => {
+    const [x, y] = PLACES[place];
+    return planes?.color.map((plane) => plane[y * 400 + x]);
+  };
+  expect(shown('plain')).toEqual([255, 255, 255]);
+  expect(shown('cut')).toEqual([255, 255, 255]);
+  expect(shown('laid')).toEqual(shown('blue'));
+  // Version 1, then the channel: CMYK, the ink it lacks, and that it is a spot.
+  expect([...bytes.subarray(at + 12, at + 12 + 17)]).toEqual([
+    0, 0, 0, 1, 0, 2, 255, 255, 0, 0, 51, 51, 230, 102, 0, 0, 2,
+  ]);
+});
+
+test('inks and what they meet go into each other by the trap asked', async ({
+  page,
+}) => {
+  await design(page);
+  const before = await pdf(page);
+  expect(inkPictures(before, 'Brand#20Red')).toEqual([]);
+  // At 72 pixels an inch, 1 mm is 2.8 pixels.
+  await colors(page, { trap: 1 });
+  const file = await pdf(page);
+  const [trap] = inkPictures(file, 'Brand#20Red');
+  // Red is lighter than the blue it is cut out of and the black on it: it
+  // goes 2 whole pixels into both. What is laid over the blue has no gap.
+  expect(trap).toMatchObject({ width: 202, height: 227, middle: 0 });
 });
 
 test('without a spot color the file is as it was', async ({ page }) => {

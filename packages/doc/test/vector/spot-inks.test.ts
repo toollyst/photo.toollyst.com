@@ -16,6 +16,7 @@ import {
   savedDocument,
   setOverprint,
   setSwatchInk,
+  withoutInks,
 } from '../../src';
 import { after, EMPTY, layered } from '../fixtures';
 
@@ -130,6 +131,24 @@ describe('an ink of its own', () => {
     const { photo, one } = inked();
     const over = after(photo, setOverprint(photo, [one], true));
     expect(markInks(over)?.over).toEqual([one]);
+    // Also where its mark is the very color it has.
+    const alone = {
+      ...over,
+      steps: over.steps.filter(
+        ({ id, toolId }) => id === one || toolId === 'layer:board',
+      ),
+    };
+    expect(markInks(alone)?.over).toEqual([one]);
+  });
+
+  it('is white in what the press’s four print, and not there when laid over', () => {
+    const { photo, one } = inked();
+    const of = (document: PhotoDocument | null) =>
+      document?.steps.find(({ id }) => id === one)?.values;
+    expect(of(withoutInks(photo))).toMatchObject({ fill: '#ffffff' });
+    const over = after(photo, setOverprint(photo, [one], true));
+    expect(of(withoutInks(over))).toMatchObject({ opacity: 0 });
+    expect(withoutInks({ ...photo, library: {} })).toBeNull();
   });
 
   it('is added by the name of an ink there is, at another tint', () => {

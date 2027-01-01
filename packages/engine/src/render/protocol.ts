@@ -362,6 +362,9 @@ export type Separated = Size & {
   icc: Uint8Array;
 };
 
+/** A print for a file: the picture the press's four print, lossless, and how much of each of its own inks (0–255) there is. */
+export type ProofFile = Size & { picture: Blob; amounts: Uint8Array[] };
+
 /** What a picture comes to on paper, and where it changes: a selection's pixels, null when nowhere or not asked. */
 export type OnPress = PressReading & { mask: AreaReport | null };
 
@@ -588,6 +591,57 @@ export type WorkerRequest =
       view: string;
       at: { x: number; y: number };
     }
+  /**
+   * The photo's plates with inks of their own (`spots`), as `steps`, where
+   * they are marked, make it: made once by a name (`spot-proof.ts`), then
+   * shown, measured and written from until it is left. Made as a `look` is,
+   * and it ends as that does. Replies with its size.
+   */
+  | {
+      type: 'proof';
+      id: number;
+      photoId: string;
+      key: string;
+      steps: StepJob[];
+      spots: SpotInks;
+      ask: {
+        known?: KnownAnswers;
+        keptOnly?: boolean;
+        full?: boolean;
+        /** How far inks and what they meet go into each other, in the photo's pixels. */
+        trap?: number;
+      };
+    }
+  /** How it looks: what a view shows of the press's four with these of its own inks, one `alone`, or where there is more ink than `over`. */
+  | {
+      type: 'proof-show';
+      id: number;
+      key: string;
+      ask: {
+        view: string;
+        inks: readonly number[];
+        alone?: boolean;
+        over?: number;
+      };
+    }
+  /** What it comes to on paper (`OnPress`). */
+  | {
+      type: 'proof-read';
+      id: number;
+      key: string;
+      ask: { view: string; limit: number; mask?: boolean };
+    }
+  /** The inks at a place (0–1), %: the press's four, then its own. */
+  | {
+      type: 'proof-at';
+      id: number;
+      key: string;
+      view: string;
+      at: { x: number; y: number };
+    }
+  /** It for a file (`ProofFile`), scaled to `size` when given. */
+  | { type: 'proof-file'; id: number; key: string; size?: Size }
+  | { type: 'proof-leave'; key: string }
   /** A finished picture's file separated for a color view's press (`Separated`); `flat`: laid on white first. */
   | { type: 'separate'; id: number; view: string; picture: Blob; flat: boolean }
   | {
@@ -615,6 +669,8 @@ export type WorkerRequest =
       ppi?: number;
       /** What is drawn that stands for an ink, on a plate of its own. */
       inks?: SpotInks;
+      /** How far those and what they meet go into each other, in pixels. */
+      trap?: number;
     }
   /**
    * Pixels kept apart from the steps (an asset), by id, for the layers that

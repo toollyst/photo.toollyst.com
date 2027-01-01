@@ -1,6 +1,6 @@
 'use client';
 
-import { setColorSettings } from '@photo/doc';
+import { inksOf, setColorSettings } from '@photo/doc';
 import {
   forgetPress,
   type KeptPress,
@@ -16,6 +16,7 @@ import {
 import {
   type BlackGeneration,
   type Intent,
+  MAX_TRAP,
   PAPERS,
   type PrintPaper,
   resolveColor,
@@ -244,6 +245,32 @@ export function PressSettings({ photo }: { photo: Photo }) {
             checked={color.blackPoint}
             onChange={(blackPoint) => edit({ blackPoint })}
           />
+          <SwitchLine
+            name={t('Overprint black')}
+            hint={
+              <HelpTip label={t('Overprint black')}>
+                {t(
+                  'Plain black (text, lines) is laid over what is under it, so no paper shows round it when the plates are a little off.',
+                )}
+              </HelpTip>
+            }
+            checked={photo.layout?.color?.overprintBlack === true}
+            onChange={(on) => edit({ overprintBlack: on || null })}
+          />
+          {inksOf(photo).length ? (
+            <NamedLine name={t('Overlap of spot colors')}>
+              <SettledNumber
+                label={t('Overlap of spot colors')}
+                mark="mm"
+                value={photo.layout?.color?.trap ?? 0}
+                min={0}
+                max={MAX_TRAP}
+                step={0.05}
+                onChange={(trap) => edit({ trap: trap || null })}
+                className="w-24 [&>input]:pl-7.5"
+              />
+            </NamedLine>
+          ) : null}
           <NamedLine name={t('Ink limit')}>
             <SettledNumber
               label={t('Ink limit')}

@@ -63,7 +63,8 @@ export const pictureWithPart = (
     renderEngine.lookPart(photoId, steps, seen, how),
   );
 
-async function askedWith<T>(
+/** Asks the engine for something of the photo with other steps, all it needs there. */
+export async function askedWith<T>(
   photoId: string,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
   { assets = {}, ...how }: AskedWith = {},

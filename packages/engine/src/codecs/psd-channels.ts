@@ -12,7 +12,12 @@ import { packBitsDecode, packBitsEncode } from './packbits';
  */
 
 /** One channel: 8 bits a pixel, the file's width × height, white selected. */
-export type PsdChannel = { name: string; data: Uint8Array };
+export type PsdChannel = {
+  name: string;
+  data: Uint8Array;
+  /** An ink of its own (a spot channel), by the four inks (0–1) that stand for it: `data` is how much of it there is. */
+  spot?: readonly number[];
+};
 
 /** A file's own picture, a channel a plane: its colors, transparency and alpha channels. */
 export type PsdPlanes = {
@@ -30,6 +35,9 @@ const COLORS: Record<number, number> = { 1: 1, 2: 1, 3: 3, 4: 4, 8: 1, 9: 3 };
 
 const NAMES = 1006;
 const UNICODE_NAMES = 1045;
+/** How each channel is shown, its ink or its mask's color: as Photoshop keeps it, and as it did before. */
+const DISPLAY = 1077;
+const OLD_DISPLAY = 1007;
 
 export type Layout = {
   big: boolean;
@@ -371,6 +379,40 @@ function resourceBlock(id: number, data: number[]): number[] {
   ];
 }
 
+/** A channel as the Channels panel shows it: a spot's ink (kind 2), or a mask in red at half. Color space 2 is CMYK, its numbers the ink left out. */
+const shownAs = (spot?: readonly number[]) =>
+  spot
+    ? [
+        ...u16(2),
+        ...spot.flatMap((v) => u16(Math.round((1 - v) * 65535))),
+        ...u16(0),
+        2,
+      ]
+    : [...u16(0), ...[65535, 0, 0, 0].flatMap(u16), ...u16(50), 0];
+
+/**
+ * What names the channels past the colors, and, with an ink of its own
+ * among them, how each is shown (the resource Photoshop reads, and the
+ * older one others do).
+ */
+export function channelResources(
+  channels: readonly Pick<PsdChannel, 'name' | 'spot'>[],
+): number[] {
+  const shown = channels.map(({ spot }) => shownAs(spot));
+  return [
+    ...nameResources(channels.map(({ name }) => name)),
+    ...(channels.some(({ spot }) => spot)
+      ? [
+          ...resourceBlock(
+            OLD_DISPLAY,
+            shown.flatMap((each) => [...each, 0]),
+          ),
+          ...resourceBlock(DISPLAY, [...u32(1), ...shown.flat()]),
+        ]
+      : []),
+  ];
+}
+
 function nameResources(names: string[]): number[] {
   const pascal = names.flatMap((name) => {
     const latin = [...name]
@@ -419,7 +461,9 @@ export function withPsdChannels(
     for (let x = 0; x < width; x++) {
       // 16 bits: the byte twice, so 255 is 65535.
       for (let b = 0; b < step; b++) {
-        row[x * step + b] = channel.data[y * width + x];
+        const value = channel.data[y * width + x];
+        // A plate is black where there is ink.
+        row[x * step + b] = channel.spot ? 255 - value : value;
       }
     }
     return row;
@@ -461,16 +505,20 @@ export function withPsdChannels(
   // The names: those it had, then the new ones, in place of its own.
   const had = namesOf(bytes, layout);
   const alphas = psdAlphaCount(bytes);
-  const names = [
-    ...Array.from({ length: alphas }, (_, k) => had[k] || `Alpha ${k + 1}`),
-    ...channels.map((channel) => channel.name),
+  const named = [
+    ...Array.from({ length: alphas }, (_, k) => ({
+      name: had[k] || `Alpha ${k + 1}`,
+    })),
+    ...channels,
   ];
   const kept = resourceBlocks(bytes, layout.resources)
-    .filter((block) => block.id !== NAMES && block.id !== UNICODE_NAMES)
+    .filter(
+      ({ id }) => ![NAMES, UNICODE_NAMES, DISPLAY, OLD_DISPLAY].includes(id),
+    )
     .map((block, k, all) =>
       bytes.subarray(block.from, all[k + 1]?.from ?? layout.resources[1]),
     );
-  const resources = concat([...kept, Uint8Array.from(nameResources(names))]);
+  const resources = concat([...kept, Uint8Array.from(channelResources(named))]);
 
   const header = bytes.slice(0, layout.resources[0] - 4);
   header.set(u16(layout.channels + channels.length), 12);

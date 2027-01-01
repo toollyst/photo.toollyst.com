@@ -1,6 +1,8 @@
 import type { SpotInks } from '../../color/spots';
 import { PdfVectors, pdfWrites } from '../../pdf/vectors';
 import { deflateOnFiles as deflate } from '../files';
+import { cutAmounts } from '../press/ink-pictures';
+import { trapOf } from '../press/spot-proof';
 import type { PhotoState } from '../state';
 import { type PdfX, pdfImage, pdfRgb, rgbaPlanes } from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
@@ -56,6 +58,7 @@ function pdfWriter(
   pdfx?: PdfX,
   ppi?: number,
   inks?: SpotInks,
+  trap?: number,
 ): VectorWriter<string> {
   const vectors = new PdfVectors(pdfx, ppi, inks);
   return {
@@ -90,6 +93,32 @@ function pdfWriter(
       });
       return vectors.ink(id, box);
     },
+    async over(photo) {
+      if (!inks || !trap) return [];
+      const { pixels, amounts, width, height } = await trapOf(
+        photo,
+        inks,
+        Math.max(1, trap),
+      );
+      const box = { x: 0, y: 0, width, height };
+      const made: string[] = [];
+      if (pixels.some((value) => value < 255)) {
+        const { rgb } = rgbaPlanes(pixels);
+        const id = pdfImage(vectors.file, {
+          width,
+          height,
+          filter: 'FlateDecode',
+          colorSpace: 'DeviceRGB',
+          bytes: await deflate(rgb),
+        });
+        made.push(vectors.ink(id, box));
+      }
+      for (const [ink, each] of amounts.entries()) {
+        const cut = cutAmounts(each, width, height);
+        if (cut) made.push((await this.ink?.({ ink, ...cut })) ?? '');
+      }
+      return made;
+    },
     vectors: (part, image) => vectors.part(part, image),
     writes: pdfWrites,
     file: (image, marks, pages) => vectors.page(image, marks, pages),
@@ -100,11 +129,13 @@ function pdfWriter(
  * The photo's last run as a vector PDF, at full size (see `vectorPlan`): a
  * page, or a page per artboard; with `pdfx`, PDF/X-4 for that press; its
  * pages as big as `ppi` makes the pixels, when given; with `inks`, what
- * they mark on plates of their own.
+ * they mark on plates of their own, going `trap` pixels into what they
+ * meet.
  */
 export const encodeVectorPdf = (
   photo: PhotoState,
   pdfx?: PdfX,
   ppi?: number,
   inks?: SpotInks,
-): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx, ppi, inks));
+  trap?: number,
+): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx, ppi, inks, trap));

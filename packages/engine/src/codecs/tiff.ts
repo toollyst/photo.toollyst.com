@@ -25,6 +25,7 @@ import {
   undoFloatPredictor,
 } from './float-picture';
 import { packBitsDecode } from './packbits';
+import { channelResources, type PsdChannel } from './psd-channels';
 
 /** The platform's inflate, held to `most` bytes when given. */
 const boundedInflate: Inflate = (bytes, most) =>
@@ -61,6 +62,7 @@ const TAG = {
   inkSet: 332,
   extraSamples: 338,
   sampleFormat: 339,
+  photoshop: 34377,
   icc: 34675,
 } as const;
 
@@ -195,8 +197,10 @@ type Raster = {
   samples: number;
   /** 2: RGB; 5: separated, CMYK ink (0 none, 255 full). */
   photometric: 2 | 5;
-  /** The last sample is (unassociated) alpha. */
+  /** The sample after the colors is (unassociated) alpha. */
   alpha: boolean;
+  /** The inks of their own whose plates are the last samples. */
+  spots?: readonly Pick<PsdChannel, 'name' | 'spot'>[];
 };
 
 /** A TIFF's pixels ready to write: the strips already made, and how. */
@@ -212,13 +216,15 @@ type Strips = {
   predictor: 1 | 2 | 3;
   photometric: 2 | 5;
   alpha: boolean;
+  spots?: readonly Pick<PsdChannel, 'name' | 'spot'>[];
   rowsPerStrip: number;
   strips: Uint8Array[];
 };
 
 /** A TIFF of the raster: one strip set, LZW with the horizontal predictor, at `dpi`, its ICC profile embedded when given. */
 function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
-  const { data, width, height, stride, samples, photometric, alpha } = raster;
+  const { data, width, height, stride, samples, photometric, alpha, spots } =
+    raster;
   const rowsPerStrip = Math.max(1, Math.floor(65536 / (width * samples)));
   const strips: Uint8Array[] = [];
   for (let top = 0; top < height; top += rowsPerStrip) {
@@ -247,6 +253,7 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
       predictor: 2,
       photometric,
       alpha,
+      ...(spots ? { spots } : {}),
       rowsPerStrip,
       strips,
     },
@@ -257,7 +264,7 @@ function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
 
 /** The file around strips made: header, the strips, then the directory and its values. */
 function tiffFile(made: Strips, dpi: number, icc?: Uint8Array): Uint8Array {
-  const { width, height, samples, bits, photometric, alpha } = made;
+  const { width, height, samples, bits, photometric, alpha, spots } = made;
   const { compression, predictor, rowsPerStrip, strips } = made;
   const entries: [number, number, number, number[] | Uint8Array][] = [];
   const header = 8;
@@ -289,7 +296,10 @@ function tiffFile(made: Strips, dpi: number, icc?: Uint8Array): Uint8Array {
   entries.push([TAG.resolutionUnit, 3, 1, [2]]);
   entries.push([TAG.predictor, 3, 1, [predictor]]);
   if (photometric === 5) entries.push([TAG.inkSet, 3, 1, [1]]);
-  if (alpha) entries.push([TAG.extraSamples, 3, 1, [2]]);
+  // How clear it is, then inks of their own, as Photoshop keeps them:
+  // unspecified, and named in its own block.
+  const more = [...(alpha ? [2] : []), ...(spots ?? []).map(() => 0)];
+  if (more.length) entries.push([TAG.extraSamples, 3, more.length, more]);
   if (bits > 8) {
     // 1 unsigned integers, 3 IEEE floats.
     const format = bits === 32 ? 3 : 1;
@@ -299,6 +309,15 @@ function tiffFile(made: Strips, dpi: number, icc?: Uint8Array): Uint8Array {
       samples,
       new Array(samples).fill(format),
     ]);
+  }
+  if (spots?.length) {
+    const block = Uint8Array.from(
+      channelResources([
+        ...(alpha ? [{ name: 'Transparency' }] : []),
+        ...spots,
+      ]),
+    );
+    entries.push([TAG.photoshop, 7, block.length, block]);
   }
   if (icc) entries.push([TAG.icc, 7, icc.length, icc]);
   const directory = offset;
@@ -373,36 +392,47 @@ export function encodeTiff(
 /**
  * A CMYK TIFF, as Photoshop saves one in CMYK mode: `ink` four bytes a
  * pixel (0 no ink, 255 full), with `alpha` (a byte a pixel) as a fifth
- * sample when any is not opaque, and the press's profile embedded.
+ * sample when any is not opaque, then the plates of inks of their own, and
+ * the press's profile embedded.
  */
 export function encodeCmykTiff(
-  image: { ink: Uint8Array; alpha?: Uint8Array; width: number; height: number },
+  image: {
+    ink: Uint8Array;
+    alpha?: Uint8Array;
+    /** Inks of their own, each on a plate past the four: how much (0–255) there is. */
+    spots?: readonly Required<PsdChannel>[];
+    width: number;
+    height: number;
+  },
   dpi: number,
   icc: Uint8Array,
 ): Uint8Array {
-  const { ink, alpha, width, height } = image;
-  if (!alpha || !hasAlpha(alpha, 1)) {
-    return writeTiff(
-      {
-        data: ink,
-        width,
-        height,
-        stride: 4,
-        samples: 4,
-        photometric: 5,
-        alpha: false,
-      },
-      dpi,
-      icc,
-    );
-  }
-  const data = new Uint8Array(width * height * 5);
-  for (let p = 0; p < width * height; p++) {
-    data.set(ink.subarray(p * 4, p * 4 + 4), p * 5);
-    data[p * 5 + 4] = alpha[p];
+  const { ink, alpha, spots = [], width, height } = image;
+  const clear = alpha && hasAlpha(alpha, 1) ? alpha : null;
+  const samples = 4 + (clear ? 1 : 0) + spots.length;
+  let data = ink;
+  if (samples > 4) {
+    data = new Uint8Array(width * height * samples);
+    for (let p = 0; p < width * height; p++) {
+      let at = p * samples;
+      data.set(ink.subarray(p * 4, p * 4 + 4), at);
+      at += 4;
+      if (clear) data[at++] = clear[p];
+      // As in a Photoshop file: black where there is ink.
+      for (const spot of spots) data[at++] = 255 - spot.data[p];
+    }
   }
   return writeTiff(
-    { data, width, height, stride: 5, samples: 5, photometric: 5, alpha: true },
+    {
+      data,
+      width,
+      height,
+      stride: samples,
+      samples,
+      photometric: 5,
+      alpha: !!clear,
+      spots,
+    },
     dpi,
     icc,
   );

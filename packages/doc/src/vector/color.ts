@@ -24,6 +24,9 @@ export type ColorChange = {
   intent?: Intent | null;
   blackPoint?: boolean | null;
   proof?: { paper?: boolean | null; ink?: boolean | null } | null;
+  overprintBlack?: boolean | null;
+  /** mm. */
+  trap?: number | null;
 };
 
 /** The document's color settings, as kept (defaults left out). */
@@ -60,6 +63,11 @@ export function setColorSettings(
         ? now.blackPoint
         : (change.blackPoint ?? undefined),
     proof: merged(now.proof, change.proof),
+    overprintBlack:
+      change.overprintBlack === undefined
+        ? now.overprintBlack
+        : (change.overprintBlack ?? undefined),
+    trap: change.trap === undefined ? now.trap : (change.trap ?? undefined),
   };
   const color = colorSettingsOf(next);
   const layout = { ...photo.layout };

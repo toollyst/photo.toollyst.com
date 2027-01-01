@@ -1,5 +1,5 @@
 import { selectArea } from '@photo/doc';
-import { colorView, type Photo, usePhotoStore } from '@photo/editor';
+import { colorView, type Photo, spotProof, usePhotoStore } from '@photo/editor';
 import {
   type ColorShow,
   inkLimitOf,
@@ -10,6 +10,8 @@ import {
   renderEngine,
 } from '@photo/engine';
 import { create } from 'zustand';
+
+import { spotProofOf } from './spot-print';
 
 /*
  * The photo seen as it prints, for as long as that is on: a view, which
@@ -25,6 +27,8 @@ type Print = {
   on: boolean;
   show: PrintShow;
   plates: readonly Plate[];
+  /** Inks of the photo's own whose plates aren't seen, by name. */
+  hidden: readonly string[];
   /** The most ink there may be, %; null: as the paper takes. */
   limit: number | null;
 };
@@ -33,6 +37,7 @@ export const usePrint = create<Print>(() => ({
   on: false,
   show: 'colors',
   plates: PLATES,
+  hidden: [],
   limit: null,
 }));
 
@@ -57,13 +62,24 @@ export async function readyPrint(photoId: string) {
   await renderEngine.inks(view, [[0, 0, 0]]);
 }
 
-/** Shows or hides one plate; the last one there is stays. */
-export function togglePlate(plate: Plate) {
-  const { plates } = usePrint.getState();
-  const next = PLATES.filter((each) =>
-    each === plate ? !plates.includes(each) : plates.includes(each),
-  );
-  if (next.length) usePrint.setState({ plates: next });
+/** Shows or hides one plate, the press's own or one of the photo's `inks`; the last one there is stays. */
+export function togglePlate(plate: Plate | { ink: string }, inks: string[]) {
+  const { plates, hidden } = usePrint.getState();
+  const turned = <T>(all: readonly T[], on: (each: T) => boolean, one: T) =>
+    all.filter((each) => (each === one ? !on(each) : on(each)));
+  const next =
+    typeof plate === 'string'
+      ? {
+          plates: turned(PLATES, (each) => plates.includes(each), plate),
+          hidden,
+        }
+      : {
+          plates,
+          hidden: turned(inks, (each) => hidden.includes(each), plate.ink),
+        };
+  if (next.plates.length || inks.some((each) => !next.hidden.includes(each))) {
+    usePrint.setState(next);
+  }
 }
 
 export const hasInks = (press: PressProfile | undefined) =>
@@ -93,14 +109,35 @@ const READ_AT = 1600;
 /** What the photo comes to on this paper; null when it can't be read now. */
 export async function readPrint(photo: Photo, limit: number) {
   const view = await colorView(photo.layout?.color, 'colors');
+  const proof = spotProofOf(photo);
+  if (proof) {
+    return renderEngine.readProof(proof.key, { view, limit }).catch(() => null);
+  }
   return renderEngine
     .press(photo.id, lastOf(photo), { view, limit, maxSide: READ_AT })
     .catch(() => null);
 }
 
-/** The ink at a place (0–1) of the photo; null where there is none. */
+/** The ink at a place (0–1) of the photo, the press's four then its own (`spotInksOf`); null where there is none. */
 export async function inkOfPlace(photo: Photo, at: { x: number; y: number }) {
   const view = await colorView(photo.layout?.color, 'colors');
+  const proof = spotProofOf(photo);
+  if (proof) {
+    const inks = await renderEngine
+      .proofAt(proof.key, view, at)
+      .catch(() => null);
+    // Black laid over what is under it is on the black plate.
+    return (
+      inks && [
+        ...inks.slice(0, 3),
+        proof.spots.inks.reduce(
+          (most, { black }, i) => (black ? Math.max(most, inks[4 + i]) : most),
+          inks[3],
+        ),
+        ...inks.slice(4).filter((_, i) => !proof.spots.inks[i].black),
+      ]
+    );
+  }
   return renderEngine
     .inkAt(photo.id, lastOf(photo), view, at)
     .catch(() => null);
@@ -114,11 +151,13 @@ export async function selectChanged(photoId: string): Promise<boolean> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return false;
   const view = await colorView(photo.layout?.color, 'colors');
-  const { mask }: OnPress = await renderEngine.press(photoId, lastOf(photo), {
-    view,
-    limit: 0,
-    mask: true,
-  });
+  const asked = { view, limit: 0, mask: true };
+  const proof = await spotProof(photo, { full: true });
+  const { mask }: OnPress = await (proof
+    ? renderEngine
+        .readProof(proof.key, asked)
+        .finally(() => renderEngine.leaveProof(proof.key))
+    : renderEngine.press(photoId, lastOf(photo), asked));
   if (!mask) return false;
   const { frame, bounds } = mask;
   const asset = crypto.randomUUID();

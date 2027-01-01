@@ -61,14 +61,15 @@ export const changeLut = (settings?: ColorSettings): LutTable =>
       : marked(gray, CHANGED, strength(past / (FAR - GAMUT_LIMIT)));
   });
 
-/** Some of the plates: one alone in gray, as its film is; several in their inks. */
+/** Some of the plates: one alone in gray, as its film is, unless `inked`; several in their inks. */
 export function platesLut(
   settings: ColorSettings | undefined,
   plates: readonly Plate[],
+  inked = false,
 ): LutTable {
   const { shown } = conversions(settings);
   const on = PLATES.map((plate) => plates.includes(plate));
-  const alone = plates.length === 1 ? on.indexOf(true) : -1;
+  const alone = plates.length === 1 && !inked ? on.indexOf(true) : -1;
   return printedLut(settings, (_rgb, ink) => {
     if (alone < 0) return shown(ink.map((v, i) => (on[i] ? v : 0)));
     const paper = 1 - ink[alone];
@@ -112,6 +113,30 @@ function readingTable(settings: ColorSettings | undefined): BakedRgb {
   return table;
 }
 
+/**
+ * RGBA pixels with where the inks together go past `limit` % marked, in
+ * place, `more` of them (%) at a pixel than the press's four: what
+ * `totalLut` shows of those alone.
+ */
+export function markOver(
+  pixels: Uint8ClampedArray,
+  settings: ColorSettings | undefined,
+  limit: number,
+  more: (p: number) => number,
+) {
+  const table = readingTable(settings);
+  const out = [0, 0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    const rgb = [pixels[i] / 255, pixels[i + 1] / 255, pixels[i + 2] / 255];
+    readBaked(table, rgb[2], rgb[1], rgb[0], out);
+    const past = out[1] + more(i >> 2) - limit;
+    const gray = under(rgb);
+    const shown =
+      past <= 0 ? [gray, gray, gray] : marked(gray, OVER, strength(past / 60));
+    for (let c = 0; c < 3; c++) pixels[i + c] = shown[c] * 255 + 0.5;
+  }
+}
+
 /** What a picture's colors come to on paper. */
 export type PressReading = {
   /** % of what shows that changes by `GAMUT_LIMIT` or more. */
@@ -127,6 +152,8 @@ export function pressReading(
   pixels: Uint8ClampedArray,
   settings: ColorSettings | undefined,
   limit: number,
+  /** Inks of their own at a pixel, %. */
+  more: (p: number) => number = () => 0,
 ): PressReading {
   const table = readingTable(settings);
   const out = [0, 0, 0];
@@ -142,8 +169,9 @@ export function pressReading(
       out,
     );
     if (out[0] >= GAMUT_LIMIT) changed++;
-    if (out[1] > limit) over++;
-    if (out[1] > most) most = out[1];
+    const total = out[1] + more(i >> 2);
+    if (total > limit) over++;
+    if (total > most) most = total;
   }
   const share = (n: number) => (shown ? (n / shown) * 100 : 0);
   return {

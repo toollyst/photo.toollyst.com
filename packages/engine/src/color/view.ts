@@ -38,7 +38,8 @@ export type ColorShow =
   | 'colors'
   | 'gamut'
   | 'change'
-  | { plates: Plate[] }
+  /** One alone is in gray, as its film is, unless it is asked `inked`. */
+  | { plates: Plate[]; inked?: true }
   | { over: number };
 
 export type ColorView = { show: ColorShow; settings: ColorSettings };
@@ -120,7 +121,7 @@ export function colorViewTable({ show, settings }: ColorView): LutTable {
   if (show === 'gamut') return gamutLut(settings);
   if (show === 'change') return changeLut(settings);
   return 'plates' in show
-    ? platesLut(settings, show.plates)
+    ? platesLut(settings, show.plates, show.inked)
     : totalLut(settings, show.over);
 }
 

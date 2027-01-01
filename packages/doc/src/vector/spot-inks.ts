@@ -1,9 +1,9 @@
-import { hexOfRgb, rgbOfHex } from '@photo/engine';
+import { getLayerSpec, hexOfRgb, layerKindOf, rgbOfHex } from '@photo/engine';
 
 import type { PhotoDocument, Step, Swatch, SwatchInk } from '../document';
 import type { Edit } from '../edit';
-import { inGroup } from '../read';
-import { mapColors } from './colors';
+import { BOARD_TOOL, inGroup } from '../read';
+import { type ColorPlace, mapColors } from './colors';
 import { followed, swatchesOf, withSwatches } from './swatch-links';
 
 /*
@@ -232,8 +232,8 @@ export type InkMark = { ink: number; tint: number; over?: true };
 export type InkMarks = {
   /** The steps with what is of an ink in its mark. */
   steps: Step[];
-  /** The inks those are, in the order of the swatches. */
-  inks: SwatchInk[];
+  /** The inks those are, in the order of the swatches; the press's own black last, when plain black is laid over what is under it. */
+  inks: (SwatchInk & { black?: true })[];
   /** By the color that marks it, `#rrggbb`. */
   marks: Record<string, InkMark>;
   /** The steps laid over what is under them that show nothing but inks. */
@@ -256,6 +256,23 @@ function byAmount(step: Step): Step {
     : step;
 }
 
+/** Whether a step draws its colors, so they are ink on paper: not one that changes what is under it by them (a gradient map). */
+function drawsColors(step: Step): boolean {
+  const kind = layerKindOf(step.toolId);
+  const spec = kind ? getLayerSpec(kind) : null;
+  return !!spec && !!(spec.vector || spec.content || spec.overlay);
+}
+
+const BLACK = '#000000';
+/** The press's own black as an ink: what PDF calls its plate. */
+const BLACK_INK = {
+  name: 'Black',
+  solid: BLACK,
+  tint: 100,
+  cmyk: [0, 0, 0, 100],
+  black: true,
+} satisfies InkMarks['inks'][number];
+
 /** Colors near one, the nearest first. */
 function* beside(color: string): Generator<string> {
   const rgb = rgbOfHex(color);
@@ -275,32 +292,57 @@ function* beside(color: string): Generator<string> {
 /**
  * The document's steps with every color that is of an ink in a mark of its
  * own; null when none is. A color changed by hand since it was given is no
- * longer the swatch's.
+ * longer the swatch's. Plain black is one too where the color settings lay
+ * it over what is under it (`overprintBlack`).
  */
 export function markInks(
-  photo: Pick<PhotoDocument, 'steps' | 'library'>,
+  photo: Pick<PhotoDocument, 'steps' | 'library' | 'layout'>,
 ): InkMarks | null {
   const swatches = new Map(
     (photo.library?.swatches ?? []).flatMap((each) =>
       each.ink ? [[each.id, each] as const] : [],
     ),
   );
-  if (!swatches.size) return null;
+  const black = photo.layout?.color?.overprintBlack === true;
+  if (!swatches.size && !black) return null;
+  /** The ink a place is of. */
+  const inkAt = (
+    step: Step,
+    { color, swatch, used }: ColorPlace,
+  ): InkMarks['inks'][number] | null => {
+    const own = swatch ? swatches.get(swatch) : undefined;
+    if (own?.ink && color === own.color) return own.ink;
+    return black && used && color === BLACK && step.toolId !== BOARD_TOOL
+      ? BLACK_INK
+      : null;
+  };
   const taken = new Set<string>();
-  const used = new Set<string>();
+  const names = new Set<string>();
+  const drawn = new Set(
+    photo.steps.filter(
+      (each) => each.toolId === BOARD_TOOL || drawsColors(each),
+    ),
+  );
   for (const step of photo.steps) {
-    mapColors(step, ({ color, swatch }) => {
-      const own = swatch ? swatches.get(swatch) : undefined;
-      if (own?.ink && color === own.color) used.add(own.ink.name);
-      else taken.add(color.toLowerCase());
+    mapColors(step, (place) => {
+      const ink = drawn.has(step) ? inkAt(step, place) : null;
+      if (ink) names.add(ink.name);
+      else taken.add(place.color.toLowerCase());
       return null;
     });
   }
-  if (!used.size) return null;
-  const inks = inksOf(photo).filter(({ name }) => used.has(name));
+  if (!names.size) return null;
+  const inks: InkMarks['inks'] = [...inksOf(photo), BLACK_INK].filter(
+    ({ name }, i, all) =>
+      names.has(name) && all.findIndex((each) => each.name === name) === i,
+  );
   const marks: Record<string, InkMark> = {};
   const named = new Map<string, string>();
-  const markOf = (ink: SwatchInk, color: string, over: boolean) => {
+  const markOf = (
+    ink: InkMarks['inks'][number],
+    color: string,
+    over: boolean,
+  ) => {
     const key = `${ink.name}\n${ink.tint}\n${over}`;
     const had = named.get(key);
     if (had) return had;
@@ -318,21 +360,57 @@ export function markInks(
   };
   const over: string[] = [];
   const steps = photo.steps.map((step) => {
-    let isAll = step.overprint === true;
-    const marked = mapColors(step, ({ color, swatch, used: shows }) => {
-      const own = swatch ? swatches.get(swatch) : undefined;
-      if (!own?.ink || color !== own.color) {
-        if (shows && color !== 'transparent') isAll = false;
-        return null;
-      }
-      return {
-        color: markOf(own.ink, color, step.overprint === true),
-        swatch,
-      };
+    if (!drawn.has(step)) return step;
+    let isAll = true;
+    let isInk = false;
+    const marked = mapColors(step, (place) => {
+      const { color, swatch, used } = place;
+      const ink = inkAt(step, place);
+      const isOver = step.overprint === true || ink?.black === true;
+      if (used && color !== 'transparent' && !(ink && isOver)) isAll = false;
+      if (ink) isInk = true;
+      return ink && { color: markOf(ink, color, isOver), swatch };
     });
-    if (marked === step) return step;
+    // Its mark may be the color it has.
+    if (!isInk) return step;
     if (isAll) over.push(step.id);
     return byAmount(marked);
   });
   return { steps, inks, marks, over };
+}
+
+/**
+ * The photo as the press's own four print it: what is of an ink white, what
+ * is laid over others not there. Null when nothing is of an ink. Plain
+ * black is one of the four's.
+ */
+export function withoutInks(photo: PhotoDocument): PhotoDocument | null {
+  const marked = markInks(withoutBlack(photo));
+  if (!marked) return null;
+  const { marks, over } = marked;
+  return {
+    ...photo,
+    steps: marked.steps.map((step) => {
+      const white = mapColors(step, ({ color, swatch }) =>
+        marks[color] ? { color: '#ffffff', swatch } : null,
+      );
+      if (white === step) return step;
+      if (over.includes(step.id)) {
+        return { ...white, values: { ...white.values, opacity: 0 } };
+      }
+      return step.overprint
+        ? { ...white, values: { ...white.values, blend: 'multiply' } }
+        : white;
+    }),
+  };
+}
+
+/** The photo with its plain black printed as any color is. */
+export function withoutBlack<P extends Pick<PhotoDocument, 'layout'>>(
+  photo: P,
+): P {
+  const { layout } = photo;
+  if (!layout?.color?.overprintBlack) return photo;
+  const { overprintBlack: _, ...color } = layout.color;
+  return { ...photo, layout: { ...layout, color } };
 }

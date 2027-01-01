@@ -33,6 +33,7 @@ import {
   togglePlate,
   usePrint,
 } from '../../../shared/model/stage/print';
+import { spotInksOf } from '../../../shared/model/stage/spot-print';
 import {
   BarChip,
   BarSeparator,
@@ -57,6 +58,7 @@ const percent = (value: number) =>
 function InkUnder({ photo }: { photo: Photo }) {
   const t = useT();
   const ink = useInkUnder(photo);
+  const spots = spotInksOf(photo);
   const total = ink?.reduce((sum, value) => sum + value, 0);
   return (
     <output
@@ -68,6 +70,11 @@ function InkUnder({ photo }: { photo: Photo }) {
         <span key={plate} className="min-w-[4ch]">
           {plate.toUpperCase()}
           {ink ? ink[i] : '–'}
+        </span>
+      ))}
+      {spots.map((name, i) => (
+        <span key={name} title={name} className="min-w-[4ch]">
+          {shortenMiddle(name, 8)} {ink?.[PLATES.length + i] ?? '–'}
         </span>
       ))}
       <span className="min-w-[4ch] text-right text-foreground max-sm:hidden">
@@ -135,21 +142,23 @@ function Total({ photo }: { photo: Photo }) {
   );
 }
 
-function Plates() {
+function Plates({ photo }: { photo: Photo }) {
   const t = useT();
   const plates = usePrint((s) => s.plates);
+  const hidden = usePrint((s) => s.hidden);
+  const spots = spotInksOf(photo);
   const names = {
     c: t('Cyan', undefined, 'ink'),
     m: t('Magenta', undefined, 'ink'),
     y: t('Yellow', undefined, 'ink'),
     k: t('Black', undefined, 'ink'),
   };
-  return PLATES.map((plate) => (
+  const own = PLATES.map((plate) => (
     <BarTile
       key={plate}
       label={names[plate]}
       pressed={plates.includes(plate)}
-      onClick={() => togglePlate(plate)}
+      onClick={() => togglePlate(plate, spots)}
       icon={
         <span className="font-mono text-xs font-medium">
           {plate.toUpperCase()}
@@ -159,6 +168,22 @@ function Plates() {
       className={`size-7 ${FINGER} pointer-coarse:max-sm:min-w-10`}
     />
   ));
+  return (
+    <>
+      {own}
+      {spots.map((name) => (
+        <BarChip
+          key={name}
+          title={name}
+          pressed={!hidden.includes(name)}
+          onClick={() => togglePlate({ ink: name }, spots)}
+          className={CHIP}
+        >
+          {shortenMiddle(name, 10)}
+        </BarChip>
+      ))}
+    </>
+  );
 }
 
 /** What it is printed on, pressed for all of its settings: beside it, or in a phone's sheet. */
@@ -304,7 +329,7 @@ export function PrintBar({ photo }: { photo: Photo }) {
             <>
               {phone ? null : <BarSeparator />}
               {show === 'plates' ? (
-                <Plates />
+                <Plates photo={photo} />
               ) : show === 'over' ? (
                 <Total photo={photo} />
               ) : (

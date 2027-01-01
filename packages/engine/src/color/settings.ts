@@ -37,7 +37,14 @@ export type ColorSettings = {
   intent?: Intent;
   blackPoint?: boolean;
   proof?: { paper?: boolean; ink?: boolean };
+  /** Plain black is laid over what is under it, which stays on its plates. */
+  overprintBlack?: boolean;
+  /** How far inks of their own and what they meet go into each other, in mm: no paper shows when the plates are a little off. */
+  trap?: number;
 };
+
+/** The widest trap, in mm. */
+export const MAX_TRAP = 2;
 
 export type ResolvedColor = {
   cmyk: CmykSetup;
@@ -101,6 +108,10 @@ export function colorSettingsOf(kept: unknown): ColorSettings | undefined {
   }
   if (INTENTS.includes(raw.intent as Intent)) out.intent = raw.intent as Intent;
   if (typeof raw.blackPoint === 'boolean') out.blackPoint = raw.blackPoint;
+  if (raw.overprintBlack === true) out.overprintBlack = true;
+  if (typeof raw.trap === 'number' && raw.trap > 0) {
+    out.trap = Math.round(Math.min(MAX_TRAP, raw.trap) * 100) / 100;
+  }
   if (raw.proof && typeof raw.proof === 'object') {
     const p = raw.proof as Record<string, unknown>;
     const proof: ColorSettings['proof'] = {};

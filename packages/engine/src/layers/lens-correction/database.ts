@@ -16,14 +16,16 @@ import { type ModelKeeping, sha256 } from '../../models/fetch';
  * caller says how, so a lens is found with no network after.
  */
 
-const COMMIT = 'b98997f7f1c020d0fac3136c2abbf06126385971';
-const BASE = `https://cdn.jsdelivr.net/gh/lensfun/lensfun@${COMMIT}/data/db/`;
+const BASE =
+  'https://cdn.jsdelivr.net/gh/lensfun/lensfun@b98997f7f1c020d0fac3136c2abbf06126385971/data/db/';
+/** What is kept of it is of this one. */
+const VERSION = BASE.split('@')[1].slice(0, 8);
 
 /** Where the database's files are kept on the device, those of an older version beside none of these. */
 export const LENS_FOLDER = 'lenses/lensfun';
 /** Where one of its files is kept. */
 export const lensFilePath = (file: string) =>
-  `${LENS_FOLDER}/${COMMIT.slice(0, 8)}/${file}.xml`;
+  `${LENS_FOLDER}/${VERSION}/${file}.xml`;
 /** What all of them take, in bytes. */
 export const LENS_BYTES = 5_193_818;
 

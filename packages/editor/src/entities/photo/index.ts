@@ -146,7 +146,12 @@ export {
   renderSvgPieces,
 } from './lib/render-steps';
 export { share } from './lib/share';
-export { inkedPhoto } from './lib/spot-inks';
+export {
+  inkedPhoto,
+  type SpotProof,
+  spotPlates,
+  spotProof,
+} from './lib/spot-inks';
 export {
   freeWhereItWas,
   type StepPlace,

@@ -5,17 +5,17 @@ import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
 import { drawOnClear, pixelsAt } from '../pipeline';
-import type { StepJob } from '../protocol';
-import { type CutPicture, cutPictureOf } from '../screen/drawn';
-import type { PhotoState, Work } from '../state';
-import { type BasePicture, basePicture } from './base-picture';
-import { inkJobs, inksIn } from './ink-jobs';
+import { inkJobs, inksIn } from '../press/ink-jobs';
 import {
   type DrawSteps,
   type InkPicture,
   inkedSteps,
   inkPictures,
-} from './ink-pictures';
+} from '../press/ink-pictures';
+import type { StepJob } from '../protocol';
+import { type CutPicture, cutPictureOf } from '../screen/drawn';
+import type { PhotoState, Work } from '../state';
+import { type BasePicture, basePicture } from './base-picture';
 
 /*
  * Worker only. The photo's last run as a vector file, whatever its format:
@@ -49,6 +49,8 @@ export type VectorWriter<Mark, File = Blob> = {
   inks?: SpotInks;
   /** An ink in a picture, over what is under it. */
   ink?(picture: InkPicture): Promise<Mark>;
+  /** What goes over all of it. */
+  over?(photo: PhotoState): Promise<Mark[]>;
   /**
    * A vector part, drawn: its layers' marks (outlines traced through a
    * `VectorTracer`, with their fills, strokes and shadows), each layer's
@@ -158,6 +160,7 @@ export async function writeVectorFile<Mark, File>(
             : await picture(part.start, part.end)),
       );
     }
+    if (writer.over) marks.push(...(await writer.over(photo)));
     return writer.file(image, marks, await pagesOf(photo, work, image));
   });
 }

@@ -489,8 +489,9 @@ export class PdfVectors {
   }
 
   /**
-   * How much of an ink (an image in its space) goes over what is under it:
-   * multiplied, where it has none that stays, on its plate and the others.
+   * A picture that only adds to what is under it (an image in an ink's
+   * space, or one white where it adds nothing): multiplied, so where it has
+   * none of it, and on the other plates, what is there stays.
    */
   ink(imageId: number, box: Parameters<PdfVectors['picture']>[1]) {
     return `q ${this.state('/BM /Multiply')} gs ${this.picture(imageId, box)} Q`;

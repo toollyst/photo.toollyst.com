@@ -2869,4 +2869,8 @@ export const editorBeginner: Messages = {
   'Add a tint': '농도 추가',
   Overprint: '겹쳐 찍기',
   'Knock out what is under': '아래를 파내고 찍기',
+  'Overprint black': '검정은 겹쳐 찍기',
+  'Plain black (text, lines) is laid over what is under it, so no paper shows round it when the plates are a little off.':
+    '글자나 선의 순수한 검정을 아래 색 위에 그대로 찍습니다. 판이 조금 어긋나도 둘레에 종이가 드러나지 않습니다.',
+  'Overlap of spot colors': '별색이 겹치는 폭',
 };

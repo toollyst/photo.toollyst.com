@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { inkAmounts, type SpotInks } from '../../src/color/spots';
-import { inkJobs, inksIn } from '../../src/render/export/ink-jobs';
+import {
+  inkAmounts,
+  layInks,
+  type SpotInks,
+  trapInks,
+} from '../../src/color/spots';
+import { inkJobs, inksIn } from '../../src/render/press/ink-jobs';
 import type { StepJob } from '../../src/render/protocol';
 
 const RED = '#c8102f';
@@ -74,5 +79,65 @@ describe('how much of an ink there is', () => {
       153, 153, 153, 255, 0, 0, 0, 128, 90, 20, 30, 255, 0, 0, 0, 0,
     ]);
     expect([...inkAmounts(white, gray)]).toEqual([102, 128, 0, 0]);
+  });
+});
+
+describe('a trap', () => {
+  /** A row of 12: the picture on the left, an ink on the right. */
+  const row = (rgb: [number, number, number]) => {
+    const pixels = new Uint8ClampedArray(12 * 4).fill(255);
+    for (let x = 0; x < 6; x++) pixels.set(rgb, x * 4);
+    const amounts = new Uint8Array(12);
+    amounts.fill(200, 6);
+    return { pixels, amounts };
+  };
+
+  it('takes a lighter ink into what it meets', () => {
+    const { pixels, amounts } = row([20, 30, 60]);
+    const was = pixels.slice();
+    trapInks({ pixels, width: 12 }, [{ solid: '#ffd400', amounts }], 2);
+    expect([...amounts]).toEqual([
+      0, 0, 0, 0, 200, 200, 200, 200, 200, 200, 200, 200,
+    ]);
+    expect(pixels).toEqual(was);
+  });
+
+  it('takes what is lighter under a darker ink', () => {
+    const { pixels, amounts } = row([250, 220, 120]);
+    const had = amounts.slice();
+    trapInks({ pixels, width: 12 }, [{ solid: '#101840', amounts }], 2);
+    expect(amounts).toEqual(had);
+    expect([...pixels.subarray(6 * 4, 9 * 4)]).toEqual([
+      250, 220, 120, 255, 250, 220, 120, 255, 255, 255, 255, 255,
+    ]);
+  });
+
+  it('leaves an ink laid over the picture as it is', () => {
+    const { pixels, amounts } = row([20, 30, 60]);
+    for (let x = 6; x < 12; x++) pixels.set([20, 30, 60], x * 4);
+    const had = amounts.slice();
+    trapInks({ pixels, width: 12 }, [{ solid: '#ffd400', amounts }], 2);
+    expect(amounts).toEqual(had);
+  });
+
+  it('leaves an edge on bare paper', () => {
+    const { pixels, amounts } = row([255, 255, 255]);
+    const had = amounts.slice();
+    trapInks({ pixels, width: 12 }, [{ solid: '#ffd400', amounts }], 2);
+    expect(amounts).toEqual(had);
+  });
+});
+
+describe('inks on paper', () => {
+  it('darken what is under them by as much as there is', () => {
+    const pixels = new Uint8ClampedArray([
+      255, 255, 255, 255, 200, 100, 50, 255, 9, 9, 9, 255,
+    ]);
+    layInks(pixels, [
+      { solid: '#ff8000', amounts: Uint8Array.from([255, 255, 0]) },
+    ]);
+    expect([...pixels]).toEqual([
+      255, 128, 0, 255, 200, 50, 0, 255, 9, 9, 9, 255,
+    ]);
   });
 });

@@ -2188,6 +2188,8 @@ export {
   markInks,
   setOverprint,
   setSwatchInk,
+  withoutBlack,
+  withoutInks,
 } from './vector/spot-inks';
 export {
   pathStrokes,

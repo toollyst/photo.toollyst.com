@@ -113,6 +113,7 @@ export {
   GAMUT_LIMIT,
   gamutDistance,
   inkLimitOf,
+  MAX_TRAP,
   resolveColor,
 } from './color/settings';
 export type { SpotInks } from './color/spots';

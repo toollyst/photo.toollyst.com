@@ -39,13 +39,22 @@ import {
   modelPort,
   modelsLost,
 } from './models/onnx';
-import { inkAt, inksOf, onPress, separated } from './press';
+import { inkAt, inksOf, onPress, separated } from './press/press';
+import {
+  leaveProof,
+  makeProof,
+  proofAt,
+  proofFile,
+  readProof,
+  showProof,
+} from './press/spot-proof';
 import type {
   CountReport,
   EngineConfig,
   MaskBytes,
   Painted,
   PartPicture,
+  ProofFile,
   Separated,
   StepJob,
   WorkerMessage,
@@ -279,6 +288,35 @@ scope.onmessage = ({ data }) => {
         return reading([bitmap], () => inkAt(bitmap, data.view, data.at));
       });
       break;
+    case 'proof':
+      void reply(data.id, () =>
+        waitedFor(data.id, (wanted) =>
+          makeProof(data.key, photoFor(data.photoId), data.steps, data.spots, {
+            ...data.ask,
+            wanted,
+          }),
+        ),
+      );
+      break;
+    case 'proof-show':
+      void reply(data.id, () => showProof(data.key, data.ask));
+      break;
+    case 'proof-read':
+      void reply(data.id, () => readProof(data.key, data.ask));
+      break;
+    case 'proof-at':
+      void reply(data.id, () => proofAt(data.key, data.view, data.at));
+      break;
+    case 'proof-file':
+      void reply(
+        data.id,
+        () => proofFile(data.key, data.size),
+        (made) => (made as ProofFile).amounts.map(({ buffer }) => buffer),
+      );
+      break;
+    case 'proof-leave':
+      leaveProof(data.key);
+      break;
     case 'separate':
       void reply(
         data.id,
@@ -315,7 +353,13 @@ scope.onmessage = ({ data }) => {
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
         await photo.queue;
-        return encodeVectorPdf(photo, data.pdfx, data.ppi, data.inks);
+        return encodeVectorPdf(
+          photo,
+          data.pdfx,
+          data.ppi,
+          data.inks,
+          data.trap,
+        );
       });
       break;
     case 'asset':

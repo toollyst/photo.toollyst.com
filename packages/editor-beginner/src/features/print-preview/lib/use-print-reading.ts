@@ -9,12 +9,14 @@ import {
   limitOf,
   readPrint,
 } from '../../../shared/model/stage/print';
+import { useSpotPrint } from '../../../shared/model/stage/spot-print';
 
 /** What the photo comes to on its paper, kept as it was until it is read again. */
 export function usePrintReading(photo: Photo, limit: number | null) {
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   const [reading, setReading] = useState<PressReading | null>(null);
   const most = limitOf(photo, limit);
+  const proof = useSpotPrint((s) => s.made?.proof);
   const { id, steps, groups, layout } = photo;
   // biome-ignore lint/correctness/useExhaustiveDependencies: what it is read of
   useEffect(() => {
@@ -26,15 +28,18 @@ export function usePrintReading(photo: Photo, limit: number | null) {
     return () => {
       gone = true;
     };
-  }, [id, steps, groups, layout?.color, most, computing]);
+  }, [id, steps, groups, layout?.color, most, computing, proof]);
   return reading;
 }
 
 /** The ink under the mouse, or a finger, on the photo; null where there is none. */
 export function useInkUnder(photo: Photo): number[] | null {
   const [ink, setInk] = useState<number[] | null>(null);
+  // Its plates made, it is read of those.
+  const proof = useSpotPrint((s) => s.made?.proof);
   /** Where it is, which outlives the photo's changes: read again of each. */
   const under = useRef<{ x: number; y: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what it is read of
   useEffect(() => {
     let asked = under.current;
     let busy = false;
@@ -82,6 +87,6 @@ export function useInkUnder(photo: Photo): number[] | null {
       document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerdown', onMove, true);
     };
-  }, [photo]);
+  }, [photo, proof]);
   return ink;
 }

@@ -39,6 +39,7 @@ import { EffectOver } from '../../../features/layer-effects';
 import { CountMarks } from '../../../features/measure';
 import { MotionOver, useMomentShown } from '../../../features/motion';
 import { editPoints } from '../../../features/path-tools';
+import { useSpotPrintLook } from '../../../features/print-preview';
 import {
   LayerMarks,
   SpotsOver,
@@ -187,7 +188,9 @@ export function BeginnerStage({
   const eyes = useEyesClass();
   const ground = framed ?? (still ? null : (bare ?? repeated ?? seen));
   const frame = edit.shownFrame;
-  const look = useStageLook(photo, frame);
+  const looked = useStageLook(photo, frame);
+  const printed = useSpotPrintLook(photo, frame);
+  const look = looked ?? printed;
   const compare = useStageCompare(photo, frame);
   /** What is drawn about the photo has no place on what shows. */
   const gone =

@@ -7,7 +7,7 @@
  */
 
 import { type Deflate, deflate } from '../../codecs/deflate';
-import type { SpotInks } from '../../color/spots';
+import type { SpotInk, SpotInks } from '../../color/spots';
 
 export type PdfImage = {
   /** Its bytes, or its file: many of them aren't all read at once. */
@@ -513,21 +513,76 @@ export function pdfCatalog(file: PdfFile, pagesId: number, pages: number[]) {
 /** Bytes compressed as PDF's FlateDecode reads them (zlib). */
 export const pdfDeflate = deflate;
 
+/** The four inks' bytes with those of `spots` after each pixel's. */
+function withPlates(ink: Uint8Array, spots: readonly { data: Uint8Array }[]) {
+  const samples = 4 + spots.length;
+  const out = new Uint8Array((ink.length / 4) * samples);
+  for (let p = 0; p < ink.length / 4; p++) {
+    out.set(ink.subarray(p * 4, p * 4 + 4), p * samples);
+    spots.forEach(({ data }, i) => {
+      out[p * samples + 4 + i] = data[p];
+    });
+  }
+  return out;
+}
+
+/**
+ * The space of an image with the press's four and inks of their own in it,
+ * each on its plate; its number. Where there are no such plates, each ink
+ * is laid over the four as what stands for it.
+ */
+function inkPlates(
+  file: PdfFile,
+  spots: readonly Pick<SpotInk, 'name' | 'cmyk'>[],
+): number {
+  const count = 4 + spots.length;
+  // Each of the four as what is left clear of it, by all of them in turn:
+  // the values read stay under the ones made.
+  const made = [0, 1, 2, 3].map((channel) => {
+    const over = spots.flatMap(({ cmyk }, i) =>
+      cmyk[channel]
+        ? [
+            `${spots.length - i + channel} index ${pdfNumber(cmyk[channel], 4)} mul 1 exch sub mul`,
+          ]
+        : [],
+    );
+    return [`${count - 1} index 1 exch sub`, ...over, '1 exch sub'].join(' ');
+  });
+  const program = `{ ${made.join(' ')} ${count + 4} 4 roll ${'pop '.repeat(count)}}`;
+  const tint = file.add(
+    `/FunctionType 4 /Domain [${'0 1 '.repeat(count).trim()}] /Range [0 1 0 1 0 1 0 1]`,
+    PdfFile.content(program),
+  );
+  const names = ['Cyan', 'Magenta', 'Yellow', 'Black']
+    .concat(spots.map(({ name }) => name))
+    .map(pdfName);
+  return file.addValue(
+    `[/DeviceN [${names.join(' ')}] /DeviceCMYK ${tint} 0 R]`,
+  );
+}
+
 /**
  * A press-ready PDF/X-1a:2003 of a picture separated for its press (CMYK
  * ink, 4 bytes a pixel, nothing see-through: flatten it first), as
  * Photoshop saves one: a page `ppi` pixels to the inch (as far as PDF's
  * largest page lets it), the picture its one lossless DeviceCMYK image.
- * `pack` deflates the ink: the window gives the file workers'
+ * Inks of their own (`spots`, how much of each, 0–255) are on plates of
+ * their own beside the four, in the same image. `pack` deflates the ink: the window gives the file workers'
  * (`renderEngine.deflate`), never deflating it itself.
  */
 export async function writeCmykPdf(
-  image: { ink: Uint8Array; width: number; height: number },
+  image: {
+    ink: Uint8Array;
+    width: number;
+    height: number;
+    spots?: readonly (Pick<SpotInk, 'name' | 'cmyk'> & { data: Uint8Array })[];
+  },
   ppi: number,
   pdfx: PdfX,
   pack: Deflate = pdfDeflate,
 ): Promise<Blob> {
   const file = new PdfFile({ ...pdfx, version: 'X-1a' });
+  const { spots = [] } = image;
   const n = (value: number) => pdfNumber(value);
   // PDF/X-1a has no larger unit: a page past 200 inches is drawn smaller.
   const scale = photoPageScale(
@@ -542,8 +597,8 @@ export async function writeCmykPdf(
     width: image.width,
     height: image.height,
     filter: 'FlateDecode',
-    colorSpace: 'DeviceCMYK',
-    bytes: await pack(image.ink),
+    colorSpace: spots.length ? inkPlates(file, spots) : 'DeviceCMYK',
+    bytes: await pack(spots.length ? withPlates(image.ink, spots) : image.ink),
   });
   const content = file.add(
     '',

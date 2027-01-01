@@ -31,7 +31,7 @@ const pixelsOf = (bitmap: ImageBitmap) => {
 };
 
 /** Amounts cut to where there are any; null when there are none. */
-function cutAmounts(
+export function cutAmounts(
   amounts: Uint8Array,
   width: number,
   height: number,

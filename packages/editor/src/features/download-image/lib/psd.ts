@@ -13,6 +13,8 @@ import {
   smartCrop,
   smartFiltersToPsd,
   styleToPsd,
+  withoutBlack,
+  withoutInks,
 } from '@photo/doc';
 import {
   type BakeReport,
@@ -35,6 +37,7 @@ import {
   layerFrame,
   type Photo,
   pixelsOf,
+  spotPlates,
   usePhotoStore,
 } from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
@@ -52,6 +55,7 @@ import { outputSettingsOf } from './save-for';
  * file it holds is what is on it drawn unmoved, a PNG cut to what its box
  * shows, at the corners its transform takes it to; with the filter layers
  * over it as its smart filters when it is the one layer in a layer of them.
+ * Spot colors go in as spot channels, out of the layers.
  * The saved selections go in as its alpha channels, which ag-psd leaves
  * out: drawn as masks by the worker and added to the bytes it wrote.
  *
@@ -165,7 +169,10 @@ export async function psdFile(
   if (!photo) throw new Error('This photo is not open.');
   const depth = bitsFor(photo, bits);
   const deep = depth !== 8;
-  const plan = psdExportPlan(photo);
+  // Inks of their own go in as spot channels, which Photoshop shows over
+  // the layers and prints on their plates: those are without them.
+  const printed = withoutInks(photo);
+  const plan = psdExportPlan(printed ?? photo);
   const library = await loadAgPsd();
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
@@ -322,6 +329,13 @@ export async function psdFile(
     }
     channels.push({ name: channel.name, data });
     alphas.push(alpha);
+  }
+  const inked =
+    printed && (await spotPlates(withoutBlack(photo), async () => size));
+  for (const { name, cmyk, data } of inked?.plates ?? []) {
+    channels.push({ name, data, spot: cmyk });
+    // As the file keeps a plate: black where there is ink.
+    alphas.push(Float32Array.from(data, (amount) => 1 - amount / 255));
   }
   const ppi = photo.layout?.ppi;
   const eightBit = withPsdChannels(

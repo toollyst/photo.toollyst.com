@@ -1,15 +1,16 @@
-import { changeMask, pressReading } from '../color/inks';
-import { separatePixels } from '../color/separation';
-import { cmykOf } from '../color/settings';
-import { lutSourceOf, lutTableOf } from '../layers/lut/table';
-import { reportOfBytes } from './bake';
-import { createCanvas } from './canvas';
-import { copyOf } from './frames';
-import type { OnPress, Separated } from './protocol';
+import { changeMask, pressReading } from '../../color/inks';
+import { separatePixels } from '../../color/separation';
+import { cmykOf } from '../../color/settings';
+import { lutSourceOf, lutTableOf } from '../../layers/lut/table';
+import { reportOfBytes } from '../bake';
+import { createCanvas } from '../canvas';
+import { copyOf } from '../frames';
+import type { OnPress, Separated } from '../protocol';
 
 /* Worker only. What a picture comes to on paper, by a color view's settings. */
 
-const settingsOf = async (view: string) =>
+/** What a color view is made by. */
+export const settingsOf = async (view: string) =>
   (await lutSourceOf(view)).view?.settings;
 
 export async function inksOf(view: string, colors: number[][]) {

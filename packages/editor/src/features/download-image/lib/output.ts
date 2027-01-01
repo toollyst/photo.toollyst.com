@@ -86,8 +86,8 @@ async function vectorFileOf(
   // Spot colors on plates of their own, drawn apart so they are known.
   const pdf = async (pdfx?: ReturnType<typeof pdfxFor>) =>
     said(
-      (await inkedPhoto(latest.photo, (id, spots) =>
-        renderEngine.vectorPdf(id, pdfx, ppi, spots),
+      (await inkedPhoto(latest.photo, (id, spots, trap) =>
+        renderEngine.vectorPdf(id, pdfx, ppi, spots, trap),
       )) ?? (await renderEngine.vectorPdf(photoId, pdfx, ppi)),
     );
   if (format === 'pdf') {
