@@ -59,7 +59,7 @@
 | Search | 있음 | 명령 찾기(⌘K) |
 | Check Spelling, Find and Replace Text | 있음 | 낱말 찾기와 맞춤법 |
 | Fill, Content-Aware Fill | 있음 | 채우기, 지우기(모델 또는 질감) |
-| Content-Aware Fill › 다른 사진의 픽셀로 | N-26 | 같은 자리에서 찍은 사진에서 지나간 사람만 빼기. 손으로는 복제의 원본을 다른 사진으로 |
+| Content-Aware Fill › 다른 사진의 픽셀로 | N-30 | 같은 자리에서 찍은 사진에서 지나간 사람만 빼기. 손으로는 복제의 원본을 다른 사진으로 |
 | Delete and Fill Selection | 있음 | 선택한 곳에서 ⌫ |
 | Generative Fill | G-05 | |
 | Generative Expand | G-06 | |
@@ -204,7 +204,7 @@
 | Liquify, Vanishing Point | 있음 | 유동화, 원근 평면 |
 | 3D | 뺌 | 포토샵도 지움. 우리는 모양과 글자의 3D |
 | AI Denoise | 있음 | AI 노이즈 제거 |
-| AI Sharpen | N-26 | 지금은 흔들린 방향을 정해 되돌리는 셈만 |
+| AI Sharpen | N-30 | 지금은 흔들린 방향을 정해 되돌리는 셈만 |
 | Blur(열한 가지), Blur Gallery(다섯 가지) | 있음 | 흐림 레이어 |
 | Distort, Noise, Pixelate, Render, Sharpen, Stylize | 있음 | 추가 › 효과 |
 | Render › Flame, Picture Frame, Tree | N-28 | |
@@ -292,7 +292,7 @@
 | Adjustment Brush | 있음 | 이 부분만 보정과 마스크 붓 |
 | Remove Background, Select Subject | 있음 | 누끼, 피사체 |
 | Remove › Find Distractions(Wires, People) | 있음 | 물체 고르기와 말로 찾기로 골라 지우기 |
-| Remove › Find Distractions(Dust) | N-26 | |
+| Remove › Find Distractions(Dust) | N-30 | |
 | Remove › Ambient Effects(안개, 연기, 빛 번짐) | G-05 | 안개는 디헤이즈로 됨 |
 | Replace, Generate Background, Generative Restyle | G-05 | |
 
@@ -304,7 +304,7 @@
 | 형식 › BMP, Targa, JPEG 2000, JPEG XL, DICOM, Cineon | N-27 | 여는 것만. BMP와 JPEG XL부터 |
 | 형식 › EPS, DCS, Photoshop Raw | 뺌 | 옛 인쇄와 옛 장치의 형식 |
 | Contact Sheet II, PDF Presentation | 있음 | 인쇄 창의 콘택트 시트, 슬라이드쇼의 PDF |
-| Remove Reflections | N-26 | 유리의 반사 |
+| Remove Reflections | N-30 | 유리의 반사 |
 | Bulleted and Numbered Lists | N-28 | |
 | Emoji, OpenType SVG Fonts(색이 든 글꼴) | N-28 | |
 | Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 섞어 정하기는 N-19 |

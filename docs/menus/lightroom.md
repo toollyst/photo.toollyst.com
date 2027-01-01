@@ -49,7 +49,7 @@
 | Visual Search | N-26 | 말로 사진 찾기 |
 | Find Duplicates | N-26 | |
 | Quick Develop | N-26 | 고른 사진마다 지금 값에서 조금씩 |
-| Flat-Field Correction | N-26 | |
+| Flat-Field Correction | N-30 | |
 | Enhance(Denoise, Raw Details, Super Resolution) | 있음 | AI 노이즈 제거, 크기 키우기. Raw Details는 RAW 현상이 늘 함 |
 | Painter | N-26 | 칠하듯 끌어서 깃발과 키워드 |
 | Keywording, Keyword List, Suggestions | 있음 | 키워드, 권하기 |
@@ -71,7 +71,7 @@
 | Add to Collection, Open in Loupe | 있음 | 모음에 넣기, 크게 보기 |
 | Edit In › Photoshop, Other Editor, Open as Layers | 있음 | 여러 장은 한 사진의 레이어로 열기, 다른 앱으로 보내기는 PSD로 |
 | Photo Merge › HDR, Panorama | 있음 | 사진 합치기 |
-| Photo Merge › HDR Panorama | N-26 | 지금은 HDR로 합친 것들을 다시 파노라마로 |
+| Photo Merge › HDR Panorama | N-30 | 지금은 HDR로 합친 것들을 다시 파노라마로 |
 | Stacking › Group, Auto-Stack, Top, Up, Down | 있음 | 스택 |
 | Create Virtual Copy | 있음 | 가상 사본 |
 | Set Copy as Original | 뺌 | 사본도 저마다 온전한 작업이라 주인이 따로 없음 |
@@ -91,14 +91,14 @@
 | Basic(Profile, White Balance, Tone, Presence) | 있음 | 빛, 색, 효과 |
 | Adaptive Profile | 뺌 | 자동 단추와 사람과 하늘 마스크가 같은 일을 값으로 남김 |
 | Tone Curve | 있음 | 커브 |
-| Tone Curve › Refine Saturation | N-26 | |
+| Tone Curve › Refine Saturation | N-30 | |
 | Color Mixer, Point Color, B&W Mix | 있음 | 색 혼합, 포인트 색상, 흑백 |
-| Point Color › Variance | N-26 | 피부색을 고르게 |
+| Point Color › Variance | N-30 | 피부색을 고르게 |
 | Color Grading, Detail, Lens Corrections, Transform, Lens Blur, Effects, Calibration | 있음 | 묶음마다 |
 | Manual Defringe, Upright, Guided | 있음 | 렌즈, 원근 |
 | Crop, Straighten, Overlay | 있음 | 자르기(C, O) |
 | Remove, Heal, Clone, Visualize Spots, Detect Objects | 있음 | 지우기, 잡티, 복제 |
-| Distraction Removal › People, Reflections, Dust | N-26 | 사람은 골라 지우기로 됨. 유리의 반사와 센서 먼지 |
+| Distraction Removal › People, Reflections, Dust | N-30 | 사람은 골라 지우기로 됨. 유리의 반사와 센서 먼지 |
 | Red Eye, Pet Eye | 있음 | 적목 |
 | Masking › Subject, Sky, Background, Objects, People, Landscape, Brush, Linear, Radial, Color, Luminance, Depth Range | 있음 | 마스크의 부분. 풍경의 물, 산, 땅은 말로 찾기 |
 | Masking › Add, Subtract, Intersect, Invert, Duplicate, Copy | 있음 | 부분 |
