@@ -26,6 +26,7 @@
 | Print | 있음 | 인쇄(⌘P) |
 | Print › Tile(큰 그림을 여러 장에) | N-21 | |
 | Print › Color Separations, Overprint | N-21 | |
+| Print › Screen Frequency, PostScript, EPS | 뺌 | 망점과 PostScript는 인쇄소의 기계가 PDF에서 정함 |
 | Adobe Express, Firefly Boards, Projects, Cloud Documents | 뺌 | 서버와 로그인이 없음 |
 
 ## Edit
@@ -74,6 +75,7 @@
 | Text Wrap | 있음 | 둘러 흐르기 |
 | Clipping Mask, Compound Path, Compound Shape | 있음 | 클리핑, 겹친 경로 |
 | Artboards › Convert, Fit, Rearrange, Duplicate, Lock | 있음 | 아트보드 도구 |
+| Artboard Options › Center Mark, Cross Hairs, Video Safe Areas | N-22 | |
 | Graph › Type, Data, Design, Marker | 있음 | 그래프. 그림으로 막대를 채우는 Design은 N-28 |
 | Collect for Export | 있음 | 에셋에 더하기 |
 | Release to Layers | N-23 | |
@@ -184,6 +186,9 @@
 | Type, Area Type, Type on a Path, Vertical, Touch Type | 있음 | 글자, 글자 하나씩 |
 | Draw Normal, Behind, Inside | 있음 | 늘 고른 것의 위. 안에 그리기는 클리핑 |
 | Generate Vectors, Shape Fill, Pattern, Expand | G-04 | |
+| Generate Print Bleed | G-06 | |
+| Image Trace › 그림을 새로 그려 벡터로 | G-04 | |
+| AI Tools 연결(MCP) | 있음 | 에이전트 연결 |
 | Icon Sheets, Generative Recolor | A-11 | 말로 벡터와 색 |
 | Generate, Rewrite, Translate Text | A-02 | 대화창에서 |
 

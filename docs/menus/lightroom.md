@@ -19,6 +19,9 @@
 | Plug-in Manager | 뺌 | 확장은 에이전트의 길로 |
 | Page Setup, Print | 있음 | 인쇄 |
 | Publish Services | 뺌 | 로그인이 드는 서비스 연결 |
+| Publish Services › Hard Drive | N-26 | 내보낸 폴더를 지금의 편집으로 다시 맞추기 |
+| Import › Photoshop Elements, Export › CD | 뺌 | 옛 앱과 옛 매체 |
+| Share for Comments | 뺌 | 서버의 검토. 웹 갤러리 파일로 보냄 |
 
 ## Edit와 고르기
 
@@ -55,6 +58,7 @@
 | Metadata › XMP 옆 파일에 적기 | N-27 | 다른 프로그램이 읽게. 원본 파일은 고치지 않음 |
 | Spelling, Character Palette | 있음 | 시스템의 것 |
 | Loupe Info, View Options, Badges | 있음 | 격자와 크게 보기의 표시 |
+| Video › 재생, 자르기, 대표 그림, 프레임 저장 | 있음 | 연 영상이 타임라인의 클립(자르기, 나누기), 내보내기가 그 프레임 |
 | Lights Out | N-22 | |
 | Secondary Display | N-22 | |
 | Sort | 있음 | 차례(편집, 추가, 찍은 날, 이름, 별, 크기) |
