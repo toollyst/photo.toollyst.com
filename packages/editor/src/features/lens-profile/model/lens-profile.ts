@@ -1,11 +1,12 @@
 import { foundBy, type ProfileAmounts, setLensProfile } from '@photo/doc';
-import { joinLensDatabases } from '@photo/engine';
+import { joinLensDatabases, measuredOn } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
   isRawPhoto,
   photoFileSays,
   photoLensSaid,
+  photoRawLens,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -31,11 +32,27 @@ const places = async (): Promise<LensPlaces> => ({
   files: lensDatabase,
 });
 
-const takenOf = async (photoId: string): Promise<PhotoTaken> => ({
-  file: await photoFileSays(photoId),
-  raw: isRawPhoto(photoId),
-  ...(await photoLensSaid(photoId)),
-});
+async function takenOf(photoId: string): Promise<PhotoTaken> {
+  const file = await photoFileSays(photoId);
+  const said = await photoLensSaid(photoId);
+  if (!isRawPhoto(photoId)) return { file, raw: false, ...said };
+  const { lens, half, done } = await photoRawLens(photoId);
+  const source = usePhotoStore.getState().photos[photoId]?.source;
+  const reach = source ? Math.hypot(source.width, source.height) / 2 : 0;
+  return {
+    file,
+    raw: true,
+    ...said,
+    inRaw: done,
+    told:
+      lens &&
+      measuredOn(
+        { name: '', ...lens },
+        half && reach ? half / reach : 1,
+        said.turn,
+      ),
+  };
+}
 
 /** The profile of a photo's lens (`lens` names one in place of its file's). */
 export async function photoLensProfile(

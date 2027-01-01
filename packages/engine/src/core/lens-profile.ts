@@ -19,8 +19,8 @@ export type LensProfile = {
   /** Lateral color: the red read from the green's radius ρ times v + c·ρ + b·ρ² + …. */
   red: number[];
   blue: number[];
-  /** Vignetting: the light at radius ρ was 1 + k1·ρ² + k2·ρ⁴ + k3·ρ⁶ of what it should be. */
-  vignetting: [number, number, number];
+  /** Vignetting: the light at radius ρ was 1 + k1·ρ² + k2·ρ⁴ + k3·ρ⁶ + … of what it should be. */
+  vignetting: number[];
   /** Where the lens's middle was from the picture's, when it wasn't on it: every radius is from there. */
   middle?: [number, number];
   /** A lens that leaned: a point p is read 2(l·p)p + |p|²l farther, l this. */
@@ -33,6 +33,8 @@ export type LensProfile = {
   fisheye?: [number, number, number];
   /** What of it the picture is free of already: the camera did it as it made its JPEG. Left alone. */
   done?: LensDoing[];
+  /** What of it is by what the photo's own file tells of the lens, in place of a database's. */
+  told?: LensDoing[];
   /** Turned off, and kept: the lens may have been picked by hand. */
   off?: true;
 };
@@ -66,8 +68,8 @@ export function lensOn(
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** The most terms distortion and a color's radius have. */
-export const LENS_TERMS = { distortion: 6, fringes: 7 } as const;
+/** The most terms distortion, a color's radius and vignetting have. */
+export const LENS_TERMS = { distortion: 6, fringes: 7, vignetting: 5 } as const;
 
 const numbers = (
   value: unknown,
@@ -89,25 +91,28 @@ export function normalizeLensProfile(value: unknown): LensProfile | null {
   const distortion = numbers(object.distortion, 4, LENS_TERMS.distortion);
   const red = numbers(object.red, 3, LENS_TERMS.fringes);
   const blue = numbers(object.blue, 3, LENS_TERMS.fringes);
-  const vignetting = numbers(object.vignetting, 3);
+  const vignetting = numbers(object.vignetting, 3, LENS_TERMS.vignetting);
   const middle = numbers(object.middle, 2);
   const lean = numbers(object.lean, 2);
   const fisheye = numbers(object.fisheye, 3);
-  const told = Array.isArray(object.done) ? object.done : [];
-  const done = LENS_DOINGS.filter((each) => told.includes(each));
+  const doings = (value: unknown) =>
+    LENS_DOINGS.filter((each) => Array.isArray(value) && value.includes(each));
+  const done = doings(object.done);
+  const told = doings(object.told);
   if (!distortion || !red || !blue || !vignetting) return null;
   return {
     name,
     distortion,
     red,
     blue,
-    vignetting: vignetting as LensProfile['vignetting'],
+    vignetting,
     ...(middle?.some(Boolean) ? { middle: middle as [number, number] } : {}),
     ...(lean?.some(Boolean) ? { lean: lean as [number, number] } : {}),
     ...(fisheye && fisheye[0] > 0
       ? { fisheye: fisheye as [number, number, number] }
       : {}),
     ...(done.length ? { done } : {}),
+    ...(told.length ? { told } : {}),
     ...(object.off === true ? { off: true } : {}),
   };
 }
@@ -175,8 +180,7 @@ export function profileLift(
   r: number,
   amount = 1,
 ): number {
-  const [k1, k2, k3] = profile.vignetting;
   const r2 = r * r;
-  const falloff = r2 * (k1 + r2 * (k2 + r2 * k3));
+  const falloff = r2 * along(profile.vignetting, r2);
   return 1 / Math.max(0.05, 1 + amount * falloff);
 }

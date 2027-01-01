@@ -1085,7 +1085,7 @@ export const GEOMETRY_PICTURES: Record<
           distortion: [0.012, -0.03, 0.004, 0],
           red: [1.0004, 0, 0],
           blue: [0.9996, 0, 0],
-          vignetting: [-0.35, 0.08, -0.01],
+          vignetting: [-0.35, 0.08, -0.01, 0.03, -0.02],
         },
         profileDistortion: 100,
         profileVignetting: 100,

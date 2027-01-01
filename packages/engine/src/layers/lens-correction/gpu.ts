@@ -190,6 +190,8 @@ const PLAN = [
   'k1',
   'k2',
   'k3',
+  'k4',
+  'k5',
   'red',
   'blue',
   'fringes',
@@ -314,7 +316,8 @@ fn pixel(color: vec4f) -> vec4f {
   }
   if (values.profiled > 0.0 && values.shade != 0.0) {
     let r2 = q * q;
-    let falloff = r2 * (values.k1 + r2 * (values.k2 + r2 * values.k3));
+    let falloff = r2 * (values.k1 + r2 * (values.k2 + r2 * (values.k3 +
+      r2 * (values.k4 + r2 * values.k5))));
     out = vec4f(out.rgb / max(0.05, 1.0 + values.shade * falloff), out.a);
   }
   if (values.lift != 0.0) {
@@ -442,6 +445,8 @@ export const gpuLensCorrection: GpuRenderer<
     k1: profile?.vignetting[0] ?? 0,
     k2: profile?.vignetting[1] ?? 0,
     k3: profile?.vignetting[2] ?? 0,
+    k4: profile?.vignetting[3] ?? 0,
+    k5: profile?.vignetting[4] ?? 0,
     red: plan.red,
     blue: plan.blue,
     fringes: plan.fringes ? 1 : 0,

@@ -25,6 +25,12 @@ pnpm --filter @photo/desktop dev
 3. 가장자리의 어두움과 색이 펴집니다. "Even light"와 "Even color"로 양을 정합니다. 밝기를 0으로 두면 색만 고칩니다.
 4. "Even the other open photos too"를 누르면 열린 다른 사진도 한 번에 됩니다. 세워 찍은 사진은 돌려서 맞춥니다.
 
+**RAW 파일에 적힌 렌즈 값**
+
+1. Sony(.ARW), Fujifilm(.RAF), DNG 파일을 열고 오른쪽의 Lens를 펼쳐 "Lens profile"을 켭니다.
+2. 파일이 렌즈 값을 지니고 있으면 "By the lens values in the photo's own file: …"이 나오고 그 값으로 펴집니다. 인터넷이 없거나 렌즈 자료에 없는 렌즈여도 됩니다. 아래의 두 슬라이더로 양을 정합니다.
+3. Sony의 RAW는 카메라가 가장자리의 어두움을 이미 고친 채 저장하는 일이 많습니다. 그런 사진은 그렇다고 말하고 다시 밝히지 않습니다.
+
 **센서의 먼지 찾기**
 
 1. 하늘이나 벽이 넓게 나온 사진을 열고 위 도구 줄의 Erase(지우기)에서 "Dust"를 누릅니다. 찾은 먼지마다 동그라미가 나오고 바로 지워집니다.

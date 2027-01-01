@@ -127,3 +127,46 @@ describe('a photo’s lens', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('what a RAW tells of its lens itself', () => {
+  const told = {
+    bend: Array.from({ length: 50 }, (_, i) => {
+      const r = (i + 1) / 47;
+      return [r, r * (1 - 0.08 * r * r)] as const;
+    }),
+  };
+  const raw = { raw: true, inRaw: ['vignetting' as const], told };
+
+  it('goes before lensfun’s, which has the rest', async () => {
+    const { profile, lens } = await found(
+      taken('Canon EF 50mm f/1.8 STM', raw),
+      places(NONE),
+    );
+    expect(lens).toBe('Canon EF 50mm f/1.8 STM');
+    expect(profile.told).toEqual(['distortion']);
+    expect(profile.distortion[1]).toBeCloseTo(-0.08, 4);
+    expect(profile.done).toEqual(['vignetting']);
+  });
+
+  it('is there for a lens in no list, and with no network', async () => {
+    for (const there of [true, false]) {
+      const { profile, lens } = await found(
+        taken('XF90mm', raw, 'X-T5'),
+        places(NONE, there),
+      );
+      expect(lens).toBe('XF90mm');
+      expect(profile).toMatchObject({ name: 'XF90mm', told: ['distortion'] });
+    }
+  });
+
+  it('leaves a lens named, or a person’s own, as they have it', async () => {
+    const named = await found(
+      taken('XF90mm', raw),
+      places(NONE),
+      'Canon EF 50mm f/1.8 STM',
+    );
+    expect(named.profile.told).toBeUndefined();
+    const own = await found(taken('EF50mm f/1.4 USM', raw), places(raw50));
+    expect(own.profile.told).toBeUndefined();
+  });
+});

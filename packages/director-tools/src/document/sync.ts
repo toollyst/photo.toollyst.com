@@ -375,6 +375,7 @@ export async function lensProfiles(
       lens: found.lens,
       ...(found.camera ? { camera: found.camera } : {}),
       ...(profile.done ? { cameraUndid: profile.done } : {}),
+      ...(profile.told ? { byItsFile: profile.told } : {}),
       ...takenOf(result),
     });
   }

@@ -2961,4 +2961,6 @@ export const editorBeginner: Messages = {
   'Press a ring to heal that one, or to have it back. Press a speck that was missed, or draw a circle round it. Pasted on other photos, dust is looked for in each.':
     '동그라미를 누르면 그 점을 지우거나 되돌립니다. 놓친 먼지는 누르거나 둘레를 그리세요. 다른 사진에 붙이면 그 사진에서 다시 찾습니다.',
   'Go on with the dust': '먼지 계속 지우기',
+  'By the lens values in the photo’s own file: {parts}':
+    '사진 파일에 적힌 렌즈 값으로: {parts}',
 };

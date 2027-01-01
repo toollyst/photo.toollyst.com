@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./abr": "./src/abr.ts",
-    "./camera-notes": "./src/camera-notes.ts"
+    "./camera-notes": "./src/camera-notes.ts",
+    "./raw-lens": "./src/raw-lens.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

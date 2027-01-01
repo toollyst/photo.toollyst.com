@@ -2,6 +2,7 @@ import type { FileMetadata } from '@photo/doc';
 
 import { fileMetadata } from '../../../shared/lib/file-metadata';
 import { fileLensSaid, type LensSaid } from '../../../shared/lib/lens-undone';
+import { fileRawLens, type RawLens } from '../../../shared/lib/raw-lens';
 import { photoOrigin } from '../model/origins';
 
 /** What a photo's file says about how it was taken; null when it wasn't opened from a file. */
@@ -29,4 +30,12 @@ export async function photoLensSaid(photoId: string): Promise<LensSaid> {
   return origin?.kind === 'file'
     ? fileLensSaid(origin.file)
     : { done: null, turn: 0 };
+}
+
+/** What a RAW photo's own file tells of its lens. */
+export async function photoRawLens(photoId: string): Promise<RawLens> {
+  const origin = photoOrigin(photoId);
+  return origin?.kind === 'file'
+    ? fileRawLens(origin.file)
+    : { lens: null, half: null, done: [] };
 }

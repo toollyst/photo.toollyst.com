@@ -513,7 +513,7 @@ export type LensShot = {
 };
 
 /** A place or a way on the sensor, as the photo turned upright has it. */
-const turned = (
+export const turned = (
   [x, y]: readonly [number, number],
   turn: LensShot['turn'] = 0,
 ): [number, number] =>

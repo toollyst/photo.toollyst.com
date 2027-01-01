@@ -385,6 +385,13 @@ export {
   lensName,
   lensProfileFor,
 } from './core/lens-database';
+export {
+  type AtRadii,
+  everyRadius,
+  fitLens,
+  type LensMeasured,
+  measuredOn,
+} from './core/lens-fit';
 export { readLcp } from './core/lens-lcp';
 export {
   LENS_DOINGS,

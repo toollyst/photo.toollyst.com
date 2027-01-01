@@ -8,6 +8,7 @@ type Value =
   | { signed: number[] }
   | { long: number[] }
   | { rational: [number, number][] }
+  | { signedRational: [number, number][] }
   | { text: string }
   | { bytes: Uint8Array | ((at: number) => Uint8Array) };
 export type Entries = [tag: number, value: Value][];
@@ -42,7 +43,9 @@ export function directory(
           ? value.signed
           : 'long' in value
             ? value.long
-            : value.rational.flat();
+            : 'rational' in value
+              ? value.rational.flat()
+              : value.signedRational.flat();
     const size = 'short' in value || 'signed' in value ? 2 : 4;
     const view = new DataView(new ArrayBuffer(list.length * size));
     list.forEach((n, i) => {
@@ -50,10 +53,26 @@ export function directory(
       else view.setUint32(i * 4, n, little);
     });
     const type =
-      'short' in value ? 3 : 'signed' in value ? 8 : 'long' in value ? 4 : 5;
+      'short' in value
+        ? 3
+        : 'signed' in value
+          ? 8
+          : 'long' in value
+            ? 4
+            : 'rational' in value
+              ? 5
+              : 10;
     return { type, bytes: new Uint8Array(view.buffer) };
   };
-  const SIZE: Record<number, number> = { 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 8: 2 };
+  const SIZE: Record<number, number> = {
+    2: 1,
+    3: 2,
+    4: 4,
+    5: 8,
+    7: 1,
+    8: 2,
+    10: 8,
+  };
   entries.forEach(([tag, value], i) => {
     const entry = 2 + i * 12;
     const there = data + parts.length;

@@ -34,6 +34,7 @@ export {
   photoFocal35,
   photoLensSaid,
   photoLies,
+  photoRawLens,
 } from './lib/file-says';
 export {
   type DrawnPage,

@@ -374,6 +374,13 @@ export function LensLead({ photoId }: { photoId: string }) {
           </Button>
         </div>
       ) : null}
+      {profile?.told?.length ? (
+        <p data-lens-told className={NOTE}>
+          {t('By the lens values in the photo’s own file: {parts}', {
+            parts: profile.told.map((each) => t(DOINGS[each])).join(', '),
+          })}
+        </p>
+      ) : null}
       {now?.stage === 'asking' ? (
         <LensFinder photoId={photoId} why={now.why} />
       ) : null}

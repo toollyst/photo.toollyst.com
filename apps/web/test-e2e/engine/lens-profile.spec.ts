@@ -1,9 +1,23 @@
 import { LENSFUN_CONTAX } from '@photo/engine/testing';
 import { pixelPng } from '@photo/test-assets';
+import { arwWithLens } from '@photo/test-assets/raw-lens';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { call, colorsAt, newCanvas, openImage, start } from './agent';
+import {
+  cornerOf,
+  lineOf,
+  pocketPhoto,
+  STRAIGHT,
+} from '../photo/lens/raw-lens';
+import {
+  call,
+  colorsAt,
+  newCanvas,
+  openImage,
+  standInLibRaw,
+  start,
+} from './agent';
 
 /*
  * Lightroom's Enable Profile Corrections: a lens's measured profile from
@@ -95,6 +109,51 @@ test('says so when the lens has no profile', async ({ page }) => {
   expect(put.photos).toEqual([
     expect.objectContaining({
       skipped: 'There is no profile for this lens yet.',
+    }),
+  ]);
+});
+
+test('a RAW’s own file tells an agent of its lens', async ({ page }) => {
+  await lensDatabase(page);
+  await start(page);
+  const id = await openImage(page, await pocketPhoto(page));
+  const put = await call(page, 'copy_to_all_photos', {
+    ...lens('lens_profile'),
+    photoId: id,
+    to: [id],
+  });
+  expect(put.photos).toEqual([
+    expect.objectContaining({ byItsFile: ['distortion', 'vignetting'] }),
+  ]);
+  expect(Math.abs((await lineOf(page)) - STRAIGHT)).toBeLessThan(1);
+  expect(Math.abs(await cornerOf(page))).toBeLessThan(3);
+});
+
+test('a RAW its camera evened is not evened again', async ({ page }) => {
+  await lensDatabase(page);
+  await start(page);
+  const even = new Array<number>(60 * 40 * 3).fill(18000);
+  await standInLibRaw(page, 60, 40, even);
+  const id = await openImage(page, {
+    name: 'DSC0001.ARW',
+    mimeType: 'image/x-raw',
+    buffer: Buffer.from(
+      arwWithLens({
+        bend: [0, 10, 40, 90, 160, 250, 360, 490, 640, 810, 1000],
+        evened: true,
+        size: [60, 40],
+      }),
+    ),
+  });
+  const put = await call(page, 'copy_to_all_photos', {
+    ...lens('lens_profile'),
+    photoId: id,
+    to: [id],
+  });
+  expect(put.photos).toEqual([
+    expect.objectContaining({
+      byItsFile: ['distortion'],
+      cameraUndid: ['vignetting'],
     }),
   ]);
 });
