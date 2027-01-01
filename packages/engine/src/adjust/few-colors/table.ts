@@ -27,7 +27,7 @@ type Bins = {
   lab: Float64Array;
 };
 
-function binsOf({ data }: Pick<Pixels, 'data'>): Bins {
+export function binsOf({ data }: Pick<Pixels, 'data'>): Bins {
   const slot = new Int32Array(1 << 15).fill(-1);
   const weight: number[] = [];
   const sums: number[] = [];
@@ -82,31 +82,32 @@ export function exactColors(
 /** How often the chosen colors are moved to the middle of what is nearest them. */
 const ROUNDS = 12;
 
+/** What is read of a picture: its own colors when it has no more than a table has room for, and those it has by how many pixels have each. */
+export type Read = { exact: readonly Rgb[] | null; bins: Bins };
+
 /**
  * Up to `count` colors that stand for a picture's, `kept` among them as
- * they are: where the colors are spread widest is split first, and then
- * each is moved to the middle of those it stands for. `mixed`: shades
- * between are mixed of them, so they reach out to the picture's edges
- * (`reach`). Ordered dark to light.
+ * they are: its own when it has no more; else where the colors are spread
+ * widest is split first, and then each is moved to the middle of those it
+ * stands for. `mixed`: shades between are mixed of them, so they reach out
+ * to the picture's edges (`reach`). Ordered dark to light.
  */
 export function colorTable(
-  pixels: Pick<Pixels, 'data'>,
+  { exact: own, bins }: Read,
   count: number,
   kept: readonly Rgb[] = [],
   mixed = false,
 ): Rgb[] {
   const most = Math.max(1, count);
   const held = kept.slice(0, most);
-  const exact = exactColors(pixels, most);
+  const exact = own && own.length <= most ? own : null;
   const named = new Set(held.map(String));
   const others = exact?.filter((color) => !named.has(String(color)));
   if (others && others.length + held.length <= most) {
     return byLight([...held, ...others]);
   }
   const free = most - held.length;
-  if (!free) return byLight(held);
-  const bins = binsOf(pixels);
-  if (!bins.count) return byLight(held);
+  if (!free || !bins.count) return byLight(held);
   // Kept out of what is chosen without them: the others stay where they are.
   const all = tableOf(bins, most, [], mixed);
   if (!held.length) return all;

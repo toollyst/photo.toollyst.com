@@ -5,9 +5,19 @@ import {
   type Mixing,
   nearestColor,
 } from '../../src/adjust/few-colors/mix';
-import { colorTable, exactColors } from '../../src/adjust/few-colors/table';
+import {
+  binsOf,
+  exactColors,
+  colorTable as tableOf,
+} from '../../src/adjust/few-colors/table';
 
 type Rgb = readonly [number, number, number];
+
+/** The table of a picture read whole. */
+const colorTable = (
+  pixels: { data: Uint8ClampedArray },
+  ...ask: [count: number, kept?: readonly Rgb[], mixed?: boolean]
+) => tableOf({ exact: exactColors(pixels, 256), bins: binsOf(pixels) }, ...ask);
 
 const picture = (
   width: number,

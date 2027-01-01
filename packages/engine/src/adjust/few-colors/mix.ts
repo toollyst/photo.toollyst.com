@@ -21,12 +21,19 @@ function placesIn(table: readonly Rgb[]) {
   const own = new Map(
     table.map(([r, g, b], i) => [(r << 16) | (g << 8) | b, i]),
   );
-  const near = new Uint8Array(1 << 18);
-  for (const [r, g, b] of table) near[keyOf(r, g, b)] = 1;
+  // A bit each: small enough to be at hand for every pixel.
+  const near = new Uint32Array(1 << 13);
+  for (const [r, g, b] of table) {
+    const key = keyOf(r, g, b);
+    near[key >> 5] |= 1 << (key & 31);
+  }
   const placeOf = (r: number, g: number, b: number): number =>
     own.get((r << 16) | (g << 8) | b) ?? -1;
   return { near, placeOf };
 }
+
+const isNear = (near: Uint32Array, key: number) =>
+  ((near[key >> 5] >>> (key & 31)) & 1) === 1;
 
 /** A color by 6 bits a channel. */
 const keyOf = (r: number, g: number, b: number) =>
@@ -66,7 +73,7 @@ export function nearestColor(table: readonly Rgb[]) {
   const { near, placeOf } = placesIn(table);
   return (r: number, g: number, b: number): number => {
     const key = keyOf(r, g, b);
-    if (near[key]) {
+    if (isNear(near, key)) {
       const exact = placeOf(r, g, b);
       if (exact >= 0) return exact;
     }
@@ -74,11 +81,17 @@ export function nearestColor(table: readonly Rgb[]) {
   };
 }
 
-/** So many picks stand for a shade: what they come to is it, to a part in so many of how far the table's colors are apart. */
-const PICKS = 64;
-
-/** What a shade comes to is worked out every so many levels of a channel, 0 to 256: closer together for a picture that stays than for one a hand moves. */
-const STEP = { fine: 4, quick: 8 } as const;
+/**
+ * How true a shade is: so many `picks` stand for it (what they come to is it,
+ * to a part in so many of how far the table's colors are apart), and it is
+ * worked out every `step` levels of a channel, 0 to 256. Finer for a
+ * picture that stays than for one a hand moves.
+ */
+type Fine = { picks: 32 | 64; step: 4 | 8 };
+const FINE: Fine = { picks: 64, step: 4 };
+const QUICK: Fine = { picks: 32, step: 8 };
+/** As many turns as a weave has. */
+const TURNS = 64;
 
 /** How far off in the square of turns the second of a pixel's is. */
 const [APART_ACROSS, APART_DOWN] = [29, 37];
@@ -107,13 +120,13 @@ const within = (v: number) =>
 /** A level of 256ths of one. */
 const level = (v: number) => (v < 0 ? 0 : v > 65280 ? 255 : (v + 128) >> 8);
 
-const cut = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : (v + 0.5) | 0);
+const cut = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 /**
  * Each pixel of a picture as the color of `table` it is drawn in; 255 past
  * the table's end for a see-through one (`table.length`). `amount` (0–1):
- * how much of what a color is off is made up for by those round it. `quick`:
- * shades a little less true, in half the time.
+ * how much of what a color is off is made up for by those round it. `laid`:
+ * the picture's shades (`shadesIn`), for one drawn again and again.
  */
 export function inColors(
   pixels: Pixels,
@@ -121,15 +134,15 @@ export function inColors(
   {
     mixing,
     amount = 1,
-    quick = false,
-  }: { mixing: Mixing; amount?: number; quick?: boolean },
+    laid,
+  }: { mixing: Mixing; amount?: number; laid?: Laid },
 ): Uint16Array {
   if (mixing === 'none' || amount <= 0 || table.length < 2) {
     return eachPixel(pixels, table.length, nearestColor(table));
   }
   return mixing === 'spread'
     ? spreadOut(pixels, table, amount)
-    : inTurns(pixels, table, amount, mixing, STEP[quick ? 'quick' : 'fine']);
+    : inTurns(pixels, table, amount, laid ?? new Shades(mixing, FINE));
 }
 
 function eachPixel(
@@ -147,149 +160,228 @@ function eachPixel(
   return out;
 }
 
+/** A pixel a word, its red lowest. */
+const wordsOf = ({ data }: Pixels) =>
+  new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+
+/** A see-through pixel's place among the picks. */
+const CLEAR = 2 ** 32 - 1;
+
+/**
+ * The shades a picture has, every `step` of a channel, numbered as they
+ * come; and each pixel's place among the picks there are of
+ * each: its shade's, and there the one whose turn its place has. No table is
+ * asked, so they stay as the colors are changed.
+ */
+class Shades {
+  /** By number, what each is (`from`). */
+  readonly all: number[] = [];
+  private readonly numbers: Int32Array;
+  private readonly turns: Uint16Array;
+  private readonly across: number;
+
+  constructor(
+    mixing: 'even' | 'woven',
+    readonly fine: Fine,
+  ) {
+    this.across = 256 / fine.step + 1;
+    this.numbers = new Int32Array(this.across ** 3).fill(-1);
+    this.turns = turnsBy(mixing, fine);
+  }
+
+  /** A shade's own color. */
+  from(number: number): Rgb {
+    const key = this.all[number];
+    const level = (at: number) => Math.min(255, at * this.fine.step);
+    return [
+      level(Math.floor(key / this.across ** 2)),
+      level(Math.floor(key / this.across) % this.across),
+      level(key % this.across),
+    ];
+  }
+
+  /** The places of rows of a picture, its first being row `y` of it all. */
+  lay(words: Uint32Array, width: number, y: number, into: Uint32Array) {
+    const { all, numbers, turns, across: steps } = this;
+    const { picks } = this.fine;
+    const across = steps ** 2;
+    const shift = Math.log2(this.fine.step);
+    const wrap = NOISE_SIDE - 1;
+    const rows = words.length / width;
+    for (let j = 0, p = 0; j < rows; j++) {
+      const row = ((y + j) & wrap) * NOISE_SIDE;
+      for (let x = 0; x < width; x++, p++) {
+        const word = words[p];
+        if (word >>> 24 < SEE_THROUGH) {
+          into[p] = CLEAR;
+          continue;
+        }
+        const turn = turns[row + (x & wrap)];
+        const part = turn >> 8;
+        const key =
+          (((word & 255) + part) >> shift) * across +
+          ((((word >> 8) & 255) + part) >> shift) * steps +
+          ((((word >> 16) & 255) + part) >> shift);
+        let number = numbers[key];
+        if (number < 0) {
+          number = all.length;
+          numbers[key] = number;
+          all.push(key);
+        }
+        into[p] = number * picks + (turn & 255);
+      }
+    }
+  }
+}
+
+/** A picture's shades and each pixel's place among their picks. */
+export type Laid = { shades: Shades; at: Uint32Array };
+
+/** A picture's shades, a little coarser than those one that stays is drawn in: for one drawn again at every move of a hand. */
+export function shadesIn(pixels: Pixels, mixing: 'even' | 'woven'): Laid {
+  const shades = new Shades(mixing, QUICK);
+  const words = wordsOf(pixels);
+  const at = new Uint32Array(words.length);
+  shades.lay(words, pixels.width, 0, at);
+  return { shades, at };
+}
+
+/** So many rows at a time are laid and drawn where they aren't laid already. */
+const ROWS = 64;
+
 /**
  * A shade as the colors that come to it, and each pixel takes the one of
  * them its place has the turn of: no pixel waits for another, and there is
  * no grain that runs one way.
  */
 function inTurns(
-  { data, width, height }: Pixels,
+  pixels: Pixels,
   table: readonly Rgb[],
   amount: number,
-  mixing: 'even' | 'woven',
-  step: number,
+  laid: Laid | Shades,
 ): Uint16Array {
-  const steps = 256 / step + 1;
-  const across = steps ** 2;
-  const { at: known, find } = nearestBy(table, 5);
+  const { width } = pixels;
+  const words = wordsOf(pixels);
+  const out = new Uint16Array(words.length);
+  const own = placesIn(table);
+  const shades = laid instanceof Shades ? laid : laid.shades;
+  const picks = new Picks(table, amount);
+  if (!(laid instanceof Shades)) {
+    picks.take(shades);
+    takeTurns(out, words, laid.at, picks.made, own, table.length);
+    return out;
+  }
+  const at = new Uint32Array(width * ROWS);
+  for (let y = 0; y * width < words.length; y += ROWS) {
+    const rows = words.subarray(y * width, (y + ROWS) * width);
+    shades.lay(rows, width, y, at);
+    picks.take(shades);
+    const into = out.subarray(y * width, (y + ROWS) * width);
+    takeTurns(into, rows, at, picks.made, own, table.length);
+  }
+  return out;
+}
+
+/** The colors that come to each shade, dark to light, one shade after the other. */
+class Picks {
+  made = new Uint8Array(1 << 16);
+  private taken = 0;
+  private readonly flat: Int32Array;
+  /** How much is made up for, in 256ths. */
+  private readonly share: number;
   /** Each color's place from dark to light. */
-  const rank = new Uint16Array(table.length);
-  table
-    .map((color, i) => ({ i, light: lightOf(color) }))
-    .sort((a, b) => a.light - b.light)
-    .forEach(({ i }, place) => {
-      rank[i] = place;
-    });
-  const flat = Float64Array.from(table.flat());
-  const { near, placeOf } = placesIn(table);
-  /** By every `step` of a channel, where in `made` the colors that come to it are, dark to light. */
-  const slot = new Int32Array(steps ** 3).fill(-1);
-  const made = new Uint8Array(slot.length * PICKS);
-  let filled = 0;
-  const times = new Uint8Array(table.length);
+  private readonly rank: Uint16Array;
+  private readonly nearest: ReturnType<typeof nearestBy>;
+  private readonly times: Uint8Array;
   /** The colors picked for the shade at hand, dark to light. */
-  const picked = new Uint16Array(PICKS);
-  const picksOf = (key: number): number => {
-    const r = Math.min(255, Math.floor(key / across) * step);
-    const g = Math.min(255, (Math.floor(key / steps) % steps) * step);
-    const b = Math.min(255, (key % steps) * step);
+  private readonly picked = new Uint16Array(FINE.picks);
+
+  constructor(table: readonly Rgb[], amount: number) {
+    this.flat = Int32Array.from(table.flat());
+    this.share = Math.round(amount * 256);
+    this.nearest = nearestBy(table, 5);
+    this.times = new Uint8Array(table.length);
+    this.rank = new Uint16Array(table.length);
+    table
+      .map((color, i) => ({ i, light: lightOf(color) }))
+      .sort((a, b) => a.light - b.light)
+      .forEach(({ i }, place) => {
+        this.rank[i] = place;
+      });
+  }
+
+  /** Those of the shades there are by now and weren't before. */
+  take(shades: Shades) {
+    const count = shades.all.length;
+    const { picks } = shades.fine;
+    if (count * picks > this.made.length) {
+      const larger = new Uint8Array(
+        Math.max(count * picks, this.made.length * 2),
+      );
+      larger.set(this.made);
+      this.made = larger;
+    }
+    for (; this.taken < count; this.taken++) {
+      this.pick(shades.from(this.taken), this.taken * picks, picks);
+    }
+  }
+
+  private pick([r, g, b]: Rgb, from: number, picks: number) {
+    const { made, flat, rank, times, picked, share } = this;
+    const { at: known, find } = this.nearest;
     let count = 0;
     let offR = 0;
     let offG = 0;
     let offB = 0;
-    for (let i = 0; i < PICKS; i++) {
+    for (let i = 0; i < picks; i++) {
       const at =
-        ((cut(r + offR * amount) >> 3) << 10) |
-        ((cut(g + offG * amount) >> 3) << 5) |
-        (cut(b + offB * amount) >> 3);
-      const near = known[at] >= 0 ? known[at] : find(at);
-      if (times[near]++ === 0) {
+        ((cut(r + ((offR * share) >> 8)) >> 3) << 10) |
+        ((cut(g + ((offG * share) >> 8)) >> 3) << 5) |
+        (cut(b + ((offB * share) >> 8)) >> 3);
+      let near = known[at];
+      if (near < 0) near = find(at);
+      if (times[near] === 0) {
         let to = count++;
         for (; to > 0 && rank[picked[to - 1]] > rank[near]; to--) {
           picked[to] = picked[to - 1];
         }
         picked[to] = near;
       }
-      offR += r - flat[near * 3];
-      offG += g - flat[near * 3 + 1];
-      offB += b - flat[near * 3 + 2];
+      times[near]++;
+      const color = near * 3;
+      offR += r - flat[color];
+      offG += g - flat[color + 1];
+      offB += b - flat[color + 2];
     }
-    const from = filled;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0, to = from; i < count; i++) {
       const color = picked[i];
-      for (let n = times[color]; n > 0; n--) made[filled++] = color;
+      for (let n = times[color]; n > 0; n--) made[to++] = color;
       times[color] = 0;
     }
-    slot[key] = from;
-    return from;
-  };
-  const out = new Uint16Array(width * height);
-  // Its loop by itself: what it reads at every pixel is no one else's to change.
-  takeTurns(
-    out,
-    width,
-    new Uint32Array(data.buffer, data.byteOffset, out.length),
-    {
-      step,
-      turns: turnsBy(mixing, step),
-      near,
-      placeOf,
-      slot,
-      made,
-      picksOf,
-      clear: table.length,
-    },
-  );
-  return out;
+  }
 }
 
-/** Each pixel, a word with its red lowest, as the one of its shade's picks that its place has the turn of. */
+/** Each pixel as the pick at its place; one that is a color of the table, as itself. */
 function takeTurns(
   out: Uint16Array,
-  width: number,
   words: Uint32Array,
-  {
-    step,
-    turns,
-    near,
-    placeOf,
-    slot,
-    made,
-    picksOf,
-    clear,
-  }: {
-    step: number;
-    turns: Uint16Array;
-    near: Uint8Array;
-    placeOf: (r: number, g: number, b: number) => number;
-    slot: Int32Array;
-    made: Uint8Array;
-    picksOf: (key: number) => number;
-    clear: number;
-  },
+  at: Uint32Array,
+  made: Uint8Array,
+  { near, placeOf }: ReturnType<typeof placesIn>,
+  clear: number,
 ) {
-  const shift = Math.log2(step);
-  const steps = 256 / step + 1;
-  const across = steps ** 2;
-  const wrap = NOISE_SIDE - 1;
-  const height = out.length / width;
-  for (let y = 0, p = 0; y < height; y++) {
-    const row = (y & wrap) * NOISE_SIDE;
-    for (let x = 0; x < width; x++, p++) {
-      const word = words[p];
-      if (word >>> 24 < SEE_THROUGH) {
-        out[p] = clear;
-        continue;
-      }
-      const r = word & 255;
-      const g = (word >> 8) & 255;
-      const b = (word >> 16) & 255;
-      if (near[keyOf(r, g, b)]) {
-        const exact = placeOf(r, g, b);
-        if (exact >= 0) {
-          out[p] = exact;
-          continue;
-        }
-      }
-      const turn = turns[row + (x & wrap)];
-      const part = turn >> 8;
-      const key =
-        ((r + part) >> shift) * across +
-        ((g + part) >> shift) * steps +
-        ((b + part) >> shift);
-      const known = slot[key];
-      out[p] = made[(known >= 0 ? known : picksOf(key)) + (turn & 255)];
+  for (let p = 0; p < out.length; p++) {
+    const place = at[p];
+    if (place === CLEAR) {
+      out[p] = clear;
+      continue;
     }
+    const word = words[p];
+    const r = word & 255;
+    const g = (word >> 8) & 255;
+    const b = (word >> 16) & 255;
+    const exact = isNear(near, keyOf(r, g, b)) ? placeOf(r, g, b) : -1;
+    out[p] = exact >= 0 ? exact : made[place];
   }
 }
 
@@ -299,15 +391,15 @@ function takeTurns(
  * between them is in how often the next one comes, by the turns of
  * elsewhere in the square, so the two don't go together.
  */
-function turnsBy(mixing: 'even' | 'woven', step: number): Uint16Array {
+function turnsBy(mixing: 'even' | 'woven', { picks, step }: Fine): Uint16Array {
   const noise = blueNoise();
   const wrap = NOISE_SIDE - 1;
   return Uint16Array.from(noise, (own, i) => {
     const [x, y] = [i & wrap, Math.floor(i / NOISE_SIDE)];
     const turn =
       mixing === 'even'
-        ? Math.floor((own * PICKS) / noise.length)
-        : WEAVE[(y & 7) * 8 + (x & 7)];
+        ? Math.floor((own * picks) / noise.length)
+        : Math.floor((WEAVE[(y & 7) * 8 + (x & 7)] * picks) / TURNS);
     const other =
       noise[
         ((y + APART_DOWN) & wrap) * NOISE_SIDE + ((x + APART_ACROSS) & wrap)
@@ -318,61 +410,83 @@ function turnsBy(mixing: 'even' | 'woven', step: number): Uint16Array {
 
 /** What each pixel is off by is handed to those after it (Floyd and Steinberg's shares), one row there and the next back. */
 function spreadOut(
-  { data, width, height }: Pixels,
+  pixels: Pixels,
   table: readonly Rgb[],
   amount: number,
 ): Uint16Array {
+  const { width, height } = pixels;
+  const words = wordsOf(pixels);
   const { at: known, find } = nearestBy(table, 5);
   const { near: maybe, placeOf } = placesIn(table);
   const flat = Int32Array.from(table.flat(), (v) => v * 256);
   const share = Math.round(amount * 256);
-  const out = new Uint16Array(width * height);
+  const out = new Uint16Array(words.length);
   const wide = (width + 2) * 3;
   // What is handed on, in whole parts of a level: a 4096th, for shares of a 16th of a 256th.
   let now = new Int32Array(wide);
   let next = new Int32Array(wide);
   for (let y = 0; y < height; y++) {
     const way = y % 2 ? -1 : 1;
-    const ahead = way * 3;
+    const first = way > 0 ? 0 : width - 1;
+    // To the pixel ahead; and to the one below the last, and below this, so far.
+    let [aheadR, aheadG, aheadB] = [0, 0, 0];
+    let [lastR, lastG, lastB] = [0, 0, 0];
+    let [hereR, hereG, hereB] = [0, 0, 0];
     for (let n = 0; n < width; n++) {
-      const x = way > 0 ? n : width - 1 - n;
+      const x = first + n * way;
       const p = y * width + x;
-      const i = p * 4;
-      if (data[i + 3] < SEE_THROUGH) {
-        out[p] = table.length;
-        continue;
-      }
+      const word = words[p];
       const e = (x + 1) * 3;
-      const r = within(data[i] * 256 + (now[e] >> 4));
-      const g = within(data[i + 1] * 256 + (now[e + 1] >> 4));
-      const b = within(data[i + 2] * 256 + (now[e + 2] >> 4));
-      const cr = level(r);
-      const cg = level(g);
-      const cb = level(b);
-      let near = maybe[keyOf(cr, cg, cb)] ? placeOf(cr, cg, cb) : -1;
-      if (near < 0) {
-        const at = ((cr >> 3) << 10) | ((cg >> 3) << 5) | (cb >> 3);
-        near = known[at] >= 0 ? known[at] : find(at);
+      let offR = 0;
+      let offG = 0;
+      let offB = 0;
+      if (word >>> 24 < SEE_THROUGH) out[p] = table.length;
+      else {
+        const r = within((word & 255) * 256 + ((now[e] + aheadR) >> 4));
+        const g = within(
+          ((word >> 8) & 255) * 256 + ((now[e + 1] + aheadG) >> 4),
+        );
+        const b = within(
+          ((word >> 16) & 255) * 256 + ((now[e + 2] + aheadB) >> 4),
+        );
+        const cr = level(r);
+        const cg = level(g);
+        const cb = level(b);
+        // With nothing handed on, a color of the table is itself.
+        let near =
+          ((r | g | b) & 255) === 0 && isNear(maybe, keyOf(cr, cg, cb))
+            ? placeOf(cr, cg, cb)
+            : -1;
+        if (near < 0) {
+          const at = ((cr >> 3) << 10) | ((cg >> 3) << 5) | (cb >> 3);
+          near = known[at];
+          if (near < 0) near = find(at);
+        }
+        out[p] = near;
+        const color = near * 3;
+        offR = ((r - flat[color]) * share) >> 8;
+        offG = ((g - flat[color + 1]) * share) >> 8;
+        offB = ((b - flat[color + 2]) * share) >> 8;
       }
-      out[p] = near;
-      const offR = ((r - flat[near * 3]) * share) >> 8;
-      const offG = ((g - flat[near * 3 + 1]) * share) >> 8;
-      const offB = ((b - flat[near * 3 + 2]) * share) >> 8;
-      now[e + ahead] += offR * 7;
-      now[e + ahead + 1] += offG * 7;
-      now[e + ahead + 2] += offB * 7;
-      next[e - ahead] += offR * 3;
-      next[e - ahead + 1] += offG * 3;
-      next[e - ahead + 2] += offB * 3;
-      next[e] += offR * 5;
-      next[e + 1] += offG * 5;
-      next[e + 2] += offB * 5;
-      next[e + ahead] += offR;
-      next[e + ahead + 1] += offG;
-      next[e + ahead + 2] += offB;
+      aheadR = offR * 7;
+      aheadG = offG * 7;
+      aheadB = offB * 7;
+      const back = e - way * 3;
+      next[back] = lastR + offR * 3;
+      next[back + 1] = lastG + offG * 3;
+      next[back + 2] = lastB + offB * 3;
+      lastR = hereR + offR * 5;
+      lastG = hereG + offG * 5;
+      lastB = hereB + offB * 5;
+      hereR = offR;
+      hereG = offG;
+      hereB = offB;
     }
+    const end = (first + (width - 1) * way + 1) * 3;
+    next[end] = lastR;
+    next[end + 1] = lastG;
+    next[end + 2] = lastB;
     [now, next] = [next, now];
-    next.fill(0);
   }
   return out;
 }
