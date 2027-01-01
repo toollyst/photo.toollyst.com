@@ -262,7 +262,6 @@ export {
   MAX_LUT_3D,
   parseCube,
   readLutFile,
-  sampleLut,
 } from './core/color/lut';
 export {
   readSmallLut,
