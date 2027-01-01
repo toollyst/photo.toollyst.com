@@ -20,6 +20,8 @@ pnpm --filter @photo/desktop dev
 
 1. BMP, Targa(.tga), JPEG XL(.jxl), JPEG 2000(.jp2), DICOM(.dcm) 파일을 앱에 놓거나 가져옵니다. JPEG XL과 JPEG 2000은 처음 한 번 디코더를 받습니다.
 2. 사진 여러 장을 올려 한 번에 스캔한 파일을 가져온 뒤, 홈에서 그 사진을 오른쪽 단추로 누르고 "Split a scan…"을 누릅니다. 찾은 사진마다 테두리가 보입니다. 테두리를 누르면 끌고 돌릴 수 있고, 빈 곳을 끌면 새 테두리가 생기고, Delete로 뺍니다. "Make … photos"를 누르면 사진마다 바로 선 새 사진이 최근에 생깁니다.
+3. 홈의 Import를 누르고 "Watch a folder…"로 폴더를 고릅니다. 모음과 키워드를 정하고 Watch를 누른 뒤, Finder에서 그 폴더에 사진을 복사해 넣으면 1~2초 뒤 최근에 나옵니다. 앱을 끄고 넣은 뒤 켜 봐도 됩니다. 왼쪽 칸(B)의 Watched folders에서 설정을 바꾸거나 그만둡니다.
+4. 설정(⌘,)의 Your work에서 "Write .xmp files beside my photos"를 켜고 홈에서 사진에 별을 줍니다. 그 사진의 폴더에 `.xmp` 파일이 생기고, 다른 프로그램(Bridge, darktable, ExifTool)에서 별이 읽힙니다.
 
 ### N-26 여러 장 맞추기
 

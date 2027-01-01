@@ -13,7 +13,7 @@
 | Import › Assisted Culling, Auto Stack | 있음 | 골라내기, 스택 묶기 |
 | Import › 프리셋과 키워드를 넣으며 | 있음 | 가져오기 창 |
 | Tethered Capture | N-08 | 그때까지는 카메라 프로그램이 저장하는 폴더를 지켜보기로 |
-| Auto Import(폴더 지켜보기) | N-27 | |
+| Auto Import(폴더 지켜보기) | 있음 | 가져오기 › 폴더 지켜보기: 여러 폴더, 아래 폴더까지, 파일은 그대로 |
 | Export, Export with Previous, Export Presets | 있음 | 내보내기 창, 바로 전과 같이 |
 | Email Photo | 뺌 | 저장한 파일을 보내거나 폰의 공유로 |
 | Plug-in Manager | 뺌 | 확장은 에이전트의 길로 |
@@ -55,7 +55,7 @@
 | Keywording, Keyword List, Suggestions | 있음 | 키워드, 권하기 |
 | Keyword Sets, Import, Export Keywords | 있음 | 손에 둔 키워드 아홉(⌥1–⌥9), 키워드 파일 |
 | Metadata › Presets, Copy, Paste, Edit Capture Time, Save to File | 있음 | 정보 칸, 메타데이터 프리셋, 찍은 때 |
-| Metadata › XMP 옆 파일에 적기 | N-27 | 다른 프로그램이 읽게. 원본 파일은 고치지 않음 |
+| Metadata › XMP 옆 파일에 적기 | 있음 | 설정의 작업 칸에서 켬(데스크톱). 원본 파일은 고치지 않음 |
 | Spelling, Character Palette | 있음 | 시스템의 것 |
 | Loupe Info, View Options, Badges | 있음 | 격자와 크게 보기의 표시 |
 | Video › 재생, 자르기, 대표 그림, 프레임 저장 | 있음 | 연 영상이 타임라인의 클립(자르기, 나누기), 내보내기가 그 프레임 |
