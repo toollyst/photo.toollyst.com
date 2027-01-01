@@ -273,14 +273,14 @@
 | Spot Healing, Healing, Patch, Content-Aware Move, Red Eye, Remove | 있음 | 지우기 묶음 |
 | Brush, Pencil, Color Replacement, Mixer Brush | 있음 | 브러시와 그 종류 |
 | Clone Stamp | 있음 | 복제 |
-| Pattern Stamp | N-24 | 무늬는 채우기와 견본으로 됨 |
+| Pattern Stamp | 있음 | 패턴 브러시. 칠한 뒤에도 패턴과 크기가 바뀜 |
 | History Brush | 있음 | 기록 붓 |
 | Art History Brush | 뺌 | 유화와 필터 갤러리가 대신함 |
 | Eraser, Background Eraser | 있음 | 지우는 붓, 뒤집은 마스크 붓의 "비슷한 색만" |
 | Magic Eraser | 있음 | 색으로 고르고 ⌫ |
 | Gradient, Paint Bucket | 있음 | 그라디언트, 페인트통 |
 | 3D Material Drop | 뺌 | 포토샵도 지움 |
-| Blur, Sharpen, Smudge | N-24 | |
+| Blur, Sharpen, Smudge | 있음 | 문지르기 하나에서 밀기, 흐림, 선명 |
 | Dodge, Burn, Sponge | 있음 | 닷지와 번(O) |
 | Pen, Freeform Pen, Curvature, Add, Delete, Convert Point | 있음 | P와 점 고치기 |
 | Content-Aware Tracing(시험 기능) | N-28 | 선택을 경로로와 함께 |

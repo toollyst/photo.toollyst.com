@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  cn,
   type ToolGroup,
   takeTool,
   toolCommand,
@@ -21,6 +22,8 @@ import { toolsIn } from '../lib/tool-order';
 import { BarChip, BarTile } from './glass';
 
 const ICON = 'size-4';
+/** So many of them are wide enough for a finger beside each other on the narrowest phone; more are in rows. */
+const FINGERS = 7;
 
 type Switching = {
   photoId: string;
@@ -37,13 +40,18 @@ type Switching = {
 export function ToolSwitch({ photoId, tool, group, label }: Switching) {
   const t = useT();
   const keyOf = useKeyLabels();
+  const tools = toolsIn(group);
   return (
     <div
       role="toolbar"
       aria-label={t(label)}
-      className="flex gap-1 pointer-coarse:gap-0.5"
+      className={cn(
+        'flex gap-1 pointer-coarse:gap-0.5',
+        tools.length > FINGERS &&
+          'pointer-coarse:grid pointer-coarse:grid-cols-4',
+      )}
     >
-      {toolsIn(group).map(({ id, name, icon: Icon }) => (
+      {tools.map(({ id, name, icon: Icon }) => (
         <BarTile
           key={id}
           data-group-tool={id}

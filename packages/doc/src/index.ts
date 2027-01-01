@@ -1802,6 +1802,13 @@ export {
   shapePatch,
 } from './retouch/patching';
 export {
+  type PaintedPattern,
+  type PatternStrokes,
+  paintPattern,
+  patternOn,
+  patternPainted,
+} from './retouch/pattern-brush';
+export {
   addRetouch,
   addStrokes,
   contentAwareFill,

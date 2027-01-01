@@ -24,6 +24,7 @@ import { mockupTool } from '../../../features/mockup';
 import { oneLetterTool } from '../../../features/one-letter';
 import { paintBucketTool } from '../../../features/paint-bucket';
 import { PATH_TOOLS } from '../../../features/path-tools';
+import { patternBrushTool } from '../../../features/pattern-brush';
 import { perspectiveCropTool } from '../../../features/perspective-crop-tool';
 import { perspectiveGridTool } from '../../../features/perspective-grid';
 import { photoTextTool } from '../../../features/photo-text';
@@ -52,6 +53,7 @@ export const EDITOR_TOOLS: readonly Tool[] = [
   turnTool,
   brushTool,
   historyBrushTool,
+  patternBrushTool,
   ...PATH_TOOLS,
   ...HAND_PATH_TOOLS,
   lineWidthTool,

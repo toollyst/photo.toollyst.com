@@ -25,7 +25,13 @@ const usePictures = create<Readonly<Record<string, Drawn>>>(() => ({}));
 const SIDE = 96;
 const SOON_MS = 60;
 
-async function draw(photoId: string, id: string, going: () => boolean) {
+/** One repeat of a pattern made in a photo, `side` pixels on its longer side, and its shape there; null when there is none any more. */
+export async function patternRepeat(
+  photoId: string,
+  id: string,
+  side: number,
+  going: () => boolean,
+): Promise<OffscreenCanvas | null> {
   const photo = usePhotoStore.getState().photos[photoId];
   const bounds = photo && (await patternBounds(photo, id));
   if (!bounds) return null;
@@ -40,7 +46,7 @@ async function draw(photoId: string, id: string, going: () => boolean) {
   if (!picture) return null;
   const at = picture.width / frame.width;
   const [width, height] = [bounds.width * at, bounds.height * at];
-  const k = SIDE / Math.max(width, height);
+  const k = side / Math.max(width, height);
   const canvas = new OffscreenCanvas(
     Math.max(1, Math.round(width * k)),
     Math.max(1, Math.round(height * k)),
@@ -59,7 +65,12 @@ async function draw(photoId: string, id: string, going: () => boolean) {
     canvas.height,
   );
   picture.close();
-  return URL.createObjectURL(await canvas.convertToBlob());
+  return canvas;
+}
+
+async function draw(photoId: string, id: string, going: () => boolean) {
+  const canvas = await patternRepeat(photoId, id, SIDE, going);
+  return canvas && URL.createObjectURL(await canvas.convertToBlob());
 }
 
 /** The patterns made in a photo, each with its picture once it is drawn; drawn again as it changes. */

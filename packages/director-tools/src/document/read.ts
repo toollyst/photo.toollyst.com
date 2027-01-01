@@ -263,6 +263,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'saved-selections': 'channels',
   'crop-to-selection': 'selection',
   'history-brush': 'snapshots',
+  'pattern-brush': 'add_layer',
   'heal-blemishes': 'heal_blemishes',
   'open-eyes': 'open_eyes',
   'photo-text': 'text_to_layer',

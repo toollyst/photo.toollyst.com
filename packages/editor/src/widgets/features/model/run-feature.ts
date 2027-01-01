@@ -141,6 +141,7 @@ import {
   type PathPointAt,
   type PathPointEdit,
   type PatternFill,
+  type PatternStrokes,
   type PencilInput,
   type PerspectiveChange,
   type PhotoDocument,
@@ -150,6 +151,7 @@ import {
   PRINT_TEMPLATES,
   type PuppetPin,
   paintFace,
+  paintPattern,
   partInFront,
   placeCustomShape,
   putOnPath,
@@ -969,6 +971,7 @@ export type FeatureInputs = {
   'invert-area': undefined;
   'crop-to-selection': undefined;
   'history-brush': { snapshotId?: string; strokes: Stroke[] };
+  'pattern-brush': PatternStrokes;
   /** The pimples and sores of every face healed, at a sensitivity 0–100 (65); `own`: moles and freckles too. */
   'heal-blemishes': { sensitivity?: number; own?: boolean } | undefined;
   /** The open eyes of a face (1 the leftmost) from another photo of the same person, a library photo's id. */
@@ -1891,6 +1894,8 @@ const RUNNERS: Runners = {
   'invert-area': ({ photo }) => invertByHand(photo.id),
   'crop-to-selection': ({ photo }) => cropToSelection(photo.id),
   'history-brush': ({ photo }, input) => historyBrush(photo.id, input),
+  'pattern-brush': ({ photo }, input) =>
+    edit(photo.id, (now, others) => paintPattern(now, input, others)),
   'heal-blemishes': async ({ photo }, input) => {
     const found = await findBlemishesFlow(photo, photoPorts(photo.id));
     if ('problem' in found) {

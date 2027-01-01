@@ -11,6 +11,8 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   hand: msg('pan, move the view'),
   brush: msg('paint, draw, brush tool'),
   'history-brush': msg('paint back, bring back, undo brush'),
+  'pattern-brush': msg('pattern stamp, paint a pattern, stamp'),
+  rub: msg('smudge tool, finger, blur tool, sharpen tool, soften'),
   pen: msg('bezier, path, vector, draw a line'),
   'edit-points': msg('direct selection, anchor points, handles, node'),
   gradient: msg('gradient tool, fade'),

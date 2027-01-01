@@ -418,4 +418,7 @@ export const history: Messages = {
   'Bevel light': '경사의 빛',
   'Bevel shade': '경사의 그늘',
   'Rubbing stroke': '문지르기 획',
+  'Paint pattern': '패턴 칠하기',
+  'Erase pattern': '패턴 지우기',
+  'Painted pattern': '칠한 패턴',
 };

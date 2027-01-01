@@ -151,6 +151,8 @@ const seen = (page: Page) =>
       [at?.tagName, at?.id, at?.getAttribute('aria-label')],
       all('[data-zoom]', (el) => el.dataset.zoom),
       all('[data-lights]', (el) => el.dataset.lights),
+      // A spinner that goes as one comes is as many svg as before.
+      all('[data-seen]', (el) => el.dataset.seen),
       all('main svg, main canvas, [data-ruler]', () => 1).length,
     ]);
   });

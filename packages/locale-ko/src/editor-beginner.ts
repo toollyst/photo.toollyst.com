@@ -2810,4 +2810,14 @@ export const editorBeginner: Messages = {
     '⌥를 누르고 있으면 흐림과 선명이 서로 바뀌고, 밀기는 색을 묻혀 시작합니다.',
   'Start with a color': '색을 묻혀서',
   'Color on the finger': '묻힐 색',
+  'Pattern brush': '패턴 브러시',
+  'Painted already': '이미 칠한 것',
+  'One pattern through all': '한 패턴으로 잇기',
+  'Strokes apart meet in one pattern. Off, each stroke begins it anew, on a layer of its own.':
+    '따로 그은 획도 한 패턴으로 이어집니다. 끄면 획마다 자기 레이어에서 새로 시작합니다.',
+  'No pattern to take back': '되돌릴 패턴이 없습니다',
+  'pattern stamp, paint a pattern, stamp':
+    '패턴 도장, 패턴 칠하기, 무늬, 무늬 붓',
+  'smudge tool, finger, blur tool, sharpen tool, soften':
+    '손가락 도구, 손가락, 블러 도구, 선명 도구, 흐리기, 문지르기',
 };

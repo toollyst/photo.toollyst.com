@@ -1803,6 +1803,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'pattern-brush',
+    name: 'Pattern brush',
+    description:
+      'Paints a pattern where a brush goes (Pattern Stamp): strokes apart meet in one pattern, whose kind, color and size change after.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'brush',
+  },
+  {
     id: 'retouch-area',
     name: 'Content-aware fill or move',
     description:
