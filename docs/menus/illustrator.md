@@ -65,7 +65,7 @@
 | Repeat › Radial, Grid, Mirror | 있음 | 반복 |
 | Objects on Path | 있음 | 선 위에 놓기 |
 | Intertwine | 있음 | 모양 만들기의 "일부를 앞으로" |
-| Blend › Make, Spine, Reverse, Expand | 있음 | 블렌드 |
+| Blend › Make, Spine, Reverse, Expand | 있음 | 블렌드(점의 수가 다른 두 모양은 N-28) |
 | Envelope Distort › Warp, Mesh, Top Object | 있음 | 휘기, 맨 위 모양으로 만들기 |
 | Perspective | 있음 | 원근 격자 |
 | Live Paint › Make, Gap Options, Merge, Expand, Release | 있음 | 라이브 페인트 |
