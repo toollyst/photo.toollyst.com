@@ -207,7 +207,7 @@
 | AI Sharpen | N-30 | 지금은 흔들린 방향을 정해 되돌리는 셈만 |
 | Blur(열한 가지), Blur Gallery(다섯 가지) | 있음 | 흐림 레이어 |
 | Distort, Noise, Pixelate, Render, Sharpen, Stylize | 있음 | 추가 › 효과 |
-| Render › Flame, Picture Frame, Tree | N-28 | |
+| Render › Flame, Picture Frame, Tree | N-31 | |
 | Pattern Maker | 있음 | 무늬 만들기 |
 | Video › De-Interlace, NTSC Colors | 있음 | 추가 › 효과 |
 | Other › Custom, High Pass, Maximum, Minimum, Offset | 있음 | 추가 › 효과 |
@@ -245,7 +245,7 @@
 | Histogram, Info, Measurement Log | 있음 | 히스토그램, 색 표본, 측정 기록 |
 | History, Layer Comps, Layers, Paths, Properties | 있음 | 기록, 레이어 구성, 레이어, 저장한 경로, 기둥 |
 | Paths › Make Selection, Fill Path, Stroke Path | 있음 | 레이어의 모양으로 고르기, 칠과 획 |
-| Paths › Make Work Path(선택을 경로로) | N-28 | |
+| Paths › Make Work Path(선택을 경로로) | N-31 | |
 | Paths › Clipping Path | 있음 | 레이어의 ⋯ Files cut out by it |
 | Swatches › HTML, CSS, SVG에서 | 있음 | 견본의 "파일에서 가져오기", 창에 놓기(SVG는 그림으로 열림). 변수의 이름이 견본의 이름 |
 | Color › Web Safe Colors | 뺌 | 256색 화면의 것 |
@@ -283,7 +283,7 @@
 | Blur, Sharpen, Smudge | 있음 | 문지르기 하나에서 밀기, 흐림, 선명 |
 | Dodge, Burn, Sponge | 있음 | 닷지와 번(O) |
 | Pen, Freeform Pen, Curvature, Add, Delete, Convert Point | 있음 | P와 점 고치기 |
-| Content-Aware Tracing(시험 기능) | N-28 | 선택을 경로로와 함께 |
+| Content-Aware Tracing(시험 기능) | N-31 | 선택을 경로로와 함께 |
 | Horizontal, Vertical Type, Type Mask | 있음 | 글자(T), 글자 마스크는 클리핑으로 |
 | Path Selection, Direct Selection | 있음 | 고르기, 점 고치기 |
 | Rectangle, Ellipse, Triangle, Polygon, Line, Custom Shape | 있음 | 도형(U), 사용자 모양 |
