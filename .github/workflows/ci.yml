@@ -130,6 +130,12 @@ jobs:
       # Electron's sandbox needs a setuid helper the runner's folder can't have.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: xvfb-run -a pnpm --filter @photo/desktop exec playwright test
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: failed-desktop
+          path: apps/desktop/test-results
+          retention-days: 3
 
   mac-gpu:
     name: Mac GPU (${{ matrix.part.name }})
