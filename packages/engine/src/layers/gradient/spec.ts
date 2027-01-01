@@ -1,6 +1,7 @@
 import { prop } from '../../schema';
 import { CANVAS_BLEND_MODES, defineLayer } from '../define';
 import {
+  betweenOf,
   gradientTypeProp,
   noiseGradientProps,
   solidGradient,
@@ -64,8 +65,10 @@ export const gradient = defineLayer({
       hint: 'Colors between the start and end colors, each at its place along the gradient.',
       default: [],
       ends: ['from', 'to'],
+      between: 'between',
       visible: solidGradient,
     }),
+    between: betweenOf(),
     ...noiseGradientProps(),
     angle: prop.number({
       heading: UPRIGHT,

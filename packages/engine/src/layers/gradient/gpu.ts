@@ -30,7 +30,14 @@ export const gpuGradient: GpuRenderer<typeof gradient.props> = (
     gradientLayerField(props, width, height),
     noise
       ? { ramp: noiseRamp(noise) }
-      : { stops: gradientStops(props.from, props.stops, props.to) },
+      : {
+          stops: gradientStops(
+            props.from,
+            props.stops,
+            props.to,
+            props.between,
+          ),
+        },
   );
   const out = blendPictures(device, input, paint, 100, props.mix, true);
   closePicture(device, paint);

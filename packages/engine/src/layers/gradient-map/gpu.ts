@@ -34,7 +34,7 @@ export const gpuGradientMap: GpuRenderer<typeof gradientMap.props> = (
 ) => {
   const noise = noiseGradientOf(props);
   const ramp = noise ? noiseRamp(noise) : null;
-  const stops = gradientStops(props.from, props.stops, props.to);
+  const stops = gradientStops(props.from, props.stops, props.to, props.between);
   const count = ramp ? 256 : CURVE_SAMPLES;
   const channels = [0, 1, 2].map(() => new Float32Array(count));
   for (let i = 0; i < count; i++) {

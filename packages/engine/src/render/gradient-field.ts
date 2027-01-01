@@ -1,5 +1,10 @@
-import { type GradientField, paintField } from '../core/paint/gradient-field';
+import {
+  fieldAt,
+  type GradientField,
+  paintField,
+} from '../core/paint/gradient-field';
 import type { GradientStop } from '../core/paint/paint-geometry';
+import { paintSmooth } from '../core/paint/smooth-gradient';
 import { withStops } from '../layers/paint';
 import { createCanvas } from './canvas';
 
@@ -14,14 +19,24 @@ export function rampOf(stops: readonly GradientStop[]): Uint8ClampedArray {
   return context.getImageData(0, 0, 256, 1).data;
 }
 
-/** A see-through canvas of `width` × `height` with the field painted in the stops' colors. */
+/** A see-through canvas of `width` × `height` with the field painted in the stops' colors, no bands in it. */
 export function fieldCanvas(
   width: number,
   height: number,
   field: GradientField,
   stops: readonly GradientStop[],
 ): OffscreenCanvas {
-  return rampCanvas(width, height, field, rampOf(stops));
+  const [canvas, context] = createCanvas(width, height);
+  const pixels = context.createImageData(canvas.width, canvas.height);
+  paintSmooth(
+    pixels.data,
+    canvas.width,
+    canvas.height,
+    (x, y) => fieldAt(field, x, y),
+    stops,
+  );
+  context.putImageData(pixels, 0, 0);
+  return canvas;
 }
 
 /** A see-through canvas of `width` × `height` with the field painted in a ramp's 256 colors. */

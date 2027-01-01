@@ -1,3 +1,4 @@
+import { linearOfOklab, oklabOf } from '../color/color-space';
 import type { FreeformPoint } from './freeform-gradient';
 import { noiseGradientOf, noiseStops } from './noise-gradient';
 import { PATTERNS, type PatternName } from './pattern';
@@ -21,8 +22,15 @@ import {
  */
 export type ColorStop = { at: number; color: string; swatch?: string };
 
-/** A gradient's color `at` 0–1 of the way along it, ends included. */
-export type GradientStop = { at: number; color: string };
+/** A gradient's color `at` 0–1 of the way along it, ends included; `rgb`: the same unrounded, 0–255, where it was worked out (`evenStops`). */
+export type GradientStop = {
+  at: number;
+  color: string;
+  rgb?: readonly [number, number, number];
+};
+
+/** How a gradient goes from one color to the next: `plain` by their numbers, `even` by how far apart the eye sees them (Oklab). */
+export type Between = 'plain' | 'even';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -64,13 +72,79 @@ export function gradientStops(
   from: string,
   between: readonly ColorStop[] | undefined,
   to: string,
+  how: Between | string = 'plain',
 ): GradientStop[] {
   const middle = normalizeStops(between)
     .map((stop) => ({ at: stop.at / 100, color: stop.color }))
     // A stable sort: stops at one place keep their order.
     .sort((a, b) => a.at - b.at);
-  return [{ at: 0, color: from }, ...middle, { at: 1, color: to }];
+  const stops = [{ at: 0, color: from }, ...middle, { at: 1, color: to }];
+  return how === 'even' ? evenStops(stops) : stops;
 }
+
+const lightOf = (v: number) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const levelOf = (light: number) => {
+  const c = Math.min(1, Math.max(0, light));
+  return 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+};
+const eyeOf = (color: string) => {
+  const [r, g, b] = channels(color).map(lightOf);
+  const lab = [0, 0, 0];
+  oklabOf(r, g, b, lab);
+  return lab;
+};
+
+/** So many steps from one color to the next: straight between them it is off by less than a tenth of a level. */
+const EVEN_STEPS = 32;
+
+/**
+ * Stops with those between two colors that a mix even to the eye goes
+ * through, so whatever mixes them by their numbers (a canvas, SVG, PDF, the
+ * GPU) shows that mix. Next to a clear one nothing is added: it takes its
+ * neighbour's color.
+ */
+function evenStops(stops: readonly GradientStop[]): GradientStop[] {
+  return stops.flatMap((stop, index) => {
+    const next = stops[index + 1];
+    if (
+      !next ||
+      next.at <= stop.at ||
+      next.color === stop.color ||
+      stop.color === 'transparent' ||
+      next.color === 'transparent'
+    ) {
+      return [stop];
+    }
+    const a = eyeOf(stop.color);
+    const b = eyeOf(next.color);
+    const made: GradientStop[] = [stop];
+    for (let i = 1; i < EVEN_STEPS; i++) {
+      const t = i / EVEN_STEPS;
+      const light = [0, 0, 0];
+      linearOfOklab(
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        light,
+      );
+      const rgb = light.map(levelOf) as [number, number, number];
+      made.push({
+        at: stop.at + (next.at - stop.at) * t,
+        color: hexOf(rgb),
+        rgb,
+      });
+    }
+    return made;
+  });
+}
+
+const hexOf = (channels: readonly number[]) =>
+  `#${channels
+    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
+    .join('')}`;
 
 const channels = (hex: string) => {
   // Its color without how much shows (a noise gradient's `#rrggbbaa`).
@@ -90,8 +164,8 @@ function mixAt(stops: readonly GradientStop[], at: number): string | number[] {
     return a.color === 'transparent' ? b.color : a.color;
   }
   const t = (at - a.at) / (b.at - a.at);
-  const from = channels(a.color);
-  const to = channels(b.color);
+  const from = a.rgb ?? channels(a.color);
+  const to = b.rgb ?? channels(b.color);
   return from.map((channel, i) => channel + (to[i] - channel) * t);
 }
 
@@ -104,9 +178,7 @@ function mixAt(stops: readonly GradientStop[], at: number): string | number[] {
 export function colorAt(stops: readonly GradientStop[], at: number): string {
   const mixed = mixAt(stops, at);
   if (typeof mixed === 'string') return mixed;
-  return `#${mixed
-    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
-    .join('')}`;
+  return hexOf(mixed);
 }
 
 /** `colorAt` as 0–255 channels, unrounded (its color without alpha); null where nothing shows. */
@@ -153,7 +225,7 @@ export function stopsAsEnds(stops: readonly GradientStop[]): {
  */
 export function paintStops(
   stops: readonly GradientStop[],
-): { at: number; color: string; alpha: number }[] {
+): (GradientStop & { alpha: number })[] {
   const nearest = (index: number, step: number) => {
     for (let i = index; i >= 0 && i < stops.length; i += step) {
       if (stops[i].color !== 'transparent') return stops[i].color;
@@ -186,7 +258,7 @@ export function paintStopValues(stops: readonly GradientStop[]): Float32Array {
   const painted = paintStops(stops);
   const values = new Float32Array(painted.length * 5);
   painted.forEach((stop, i) => {
-    const [r, g, b] = channels(stop.color);
+    const [r, g, b] = stop.rgb ?? channels(stop.color);
     values.set([stop.at, r / 255, g / 255, b / 255, stop.alpha], i * 5);
   });
   return values;
@@ -306,6 +378,8 @@ export type FillProps = {
   /** The colors between the two: none for a two-color gradient. */
   fillStops?: readonly ColorStop[];
   fillAngle: number;
+  /** How its colors are mixed (`Between`); `plain` when not said. */
+  fillBetween?: string;
   /** Where along its line a linear gradient starts and ends, %: 0 and 100 when not said. */
   fillFrom?: number;
   fillTo?: number;
@@ -378,7 +452,12 @@ export function fillOf(
   const stops = () =>
     noise
       ? noiseStops(noise)
-      : gradientStops(props.fill, props.fillStops, props.fillEnd);
+      : gradientStops(
+          props.fill,
+          props.fillStops,
+          props.fillEnd,
+          props.fillBetween,
+        );
   if (props.fillStyle === 'pattern') {
     const name = PATTERNS.find((each) => each === props.fillPattern) ?? 'dots';
     const art = patternArtOf(props);

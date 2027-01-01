@@ -45,11 +45,14 @@ export function StopsControl({
   id,
   value,
   ends,
+  between,
   onChange,
 }: {
   id: string;
   value: ColorStop[];
   ends?: readonly [string, string];
+  /** How its colors are mixed (`Between`). */
+  between?: string;
   onChange: (value: ColorStop[]) => void;
 }) {
   const t = useT();
@@ -58,7 +61,7 @@ export function StopsControl({
     value[0]?.color ?? 'transparent',
     value.at(-1)?.color ?? 'transparent',
   ];
-  const stops = gradientStops(from, value, to);
+  const stops = gradientStops(from, value, to, between);
   const set = (index: number, stop: ColorStop) =>
     onChange(value.map((each, i) => (i === index ? stop : each)));
   const add = () => {

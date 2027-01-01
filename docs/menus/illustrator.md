@@ -201,6 +201,6 @@
 | Swatches › Spot Color, Color Books | N-21 | |
 | Stroke › Cap, Join, Align, Dash, Arrowheads, Profile, Gradient on Stroke | 있음 | 획의 칸 |
 | Gradient › Linear, Radial, Freeform, Opacity | 있음 | 칠의 칸 |
-| Gradient › Dither, Perceptual | N-25 | |
+| Gradient › Dither, Perceptual | 있음 | 띠는 늘 없앰. "사이 섞기"의 눈에 고르게(레이어, 도형과 경로의 칠, 그라디언트 맵) |
 | Brushes › Calligraphic, Scatter, Art, Pattern, Bristle | 있음 | 획 브러시 |
 | Transparency › Blend, Opacity Mask, Isolate, Knockout Group | 있음 | 블렌드, 불투명 마스크, 통과, 녹아웃 |

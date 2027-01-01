@@ -81,6 +81,17 @@ export function gradientColors(
   return colors.every((each) => each !== null) ? colors : null;
 }
 
+/** How a gradient's colors are mixed (the engine's `Between`): a fill's says so, an outline's and an appearance's are plain. */
+export function gradientBetween(
+  photo: PhotoDocument,
+  { stepId, of }: GradientIn,
+): string {
+  const step = byId(photo, stepId);
+  if (!step || of !== 'fill') return 'plain';
+  const key = keysOf(step, of) === LAYER ? 'between' : 'fillBetween';
+  return String(propsOf(step)?.[key] ?? 'plain');
+}
+
 /**
  * A gradient with these colors, its first and last at its ends wherever
  * they say they are. Two at least. Drags of the same gradient close

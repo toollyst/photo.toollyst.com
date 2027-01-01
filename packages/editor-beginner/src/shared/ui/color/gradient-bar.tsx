@@ -1,6 +1,11 @@
 'use client';
 
-import { type GradientIn, gradientColors, turnedGradient } from '@photo/doc';
+import {
+  type GradientIn,
+  gradientBetween,
+  gradientColors,
+  turnedGradient,
+} from '@photo/doc';
 import { ColorButton, cn, follow, type Photo, useT } from '@photo/editor';
 import { sameData } from '@photo/engine';
 import { NumberInput } from '@photo/ui-fields';
@@ -27,8 +32,11 @@ const paintOf = (color: string) =>
   color === 'transparent' ? 'rgb(0 0 0 / 0)' : color;
 
 /** Colors along a line as CSS, left to right: the photo's data, not a style. */
-export const gradientCss = (colors: readonly { at: number; color: string }[]) =>
-  `linear-gradient(to right, ${[...colors]
+export const gradientCss = (
+  colors: readonly { at: number; color: string }[],
+  between = 'plain',
+) =>
+  `linear-gradient(to right${between === 'even' ? ' in oklab' : ''}, ${[...colors]
     .sort((a, b) => a.at - b.at)
     .map(({ at, color }) => `${paintOf(color)} ${at}%`)
     .join(', ')})`;
@@ -90,6 +98,7 @@ export function GradientBar({
       photoId={photo.id}
       where={where}
       colors={gradientColors(photo, where) ?? []}
+      between={gradientBetween(photo, where)}
     />
   );
 }
@@ -99,10 +108,12 @@ const Bar = memo(function Bar({
   photoId,
   where,
   colors,
+  between,
 }: {
   photoId: string;
   where: GradientIn;
   colors: Colors;
+  between: string;
 }) {
   const t = useT();
   const strip = useRef<HTMLDivElement>(null);
@@ -167,7 +178,7 @@ const Bar = memo(function Bar({
       >
         <div
           className="pointer-events-none absolute inset-0 rounded-md"
-          style={{ backgroundImage: gradientCss(colors) }}
+          style={{ backgroundImage: gradientCss(colors, between) }}
         />
         {colors.map(({ at, color, place }, index) => (
           <button

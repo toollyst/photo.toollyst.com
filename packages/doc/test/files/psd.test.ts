@@ -705,6 +705,7 @@ describe('psdLayers', () => {
             name: 'Black, White',
             style: 'radial',
             angle: 0,
+            interpolationMethod: 'perceptual',
             colorStops: [
               { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 50 },
               { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 50 },
@@ -737,8 +738,12 @@ describe('psdLayers', () => {
       fillStyle: 'radial',
       fill: '#000000',
       fillEnd: '#ffffff',
+      fillBetween: 'even',
       strokeWidth: 0,
     });
+    expect(
+      gradient && shapeToPsd(gradient, { width: 100, height: 50 }),
+    ).toMatchObject({ vectorFill: { interpolationMethod: 'perceptual' } });
     // A Fill goes back out as the file's color fill layer.
     const back = fill && shapeToPsd(fill, { width: 100, height: 50 });
     expect(back).toEqual({

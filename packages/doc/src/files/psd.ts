@@ -178,6 +178,9 @@ export type PsdGradient = {
 };
 
 /** What a shape or fill layer is filled with. */
+/** How a file's gradient goes from color to color; `classic` (by their numbers) when it doesn't say. Photoshop's perceptual is Oklab's, as our `even`. */
+export type PsdInterpolation = 'classic' | 'perceptual' | 'linear' | 'smooth';
+
 export type PsdVectorContent =
   | { type: 'color'; color: PsdColor }
   | (PsdGradient & {
@@ -185,6 +188,7 @@ export type PsdVectorContent =
       angle?: number;
       scale?: number;
       reverse?: boolean;
+      interpolationMethod?: PsdInterpolation;
     })
   | { type: 'pattern' };
 

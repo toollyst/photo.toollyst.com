@@ -11,8 +11,9 @@ import { prop } from '../schema';
 
 type Values = Record<string, unknown>;
 
-/** The values a linear, radial or freeform fill adds, in order. */
+/** The values a linear, radial or freeform fill adds, in order; how its colors are mixed first. */
 export const RADIAL_FILL_KEYS = [
+  'fillBetween',
   'fillFrom',
   'fillTo',
   'fillPoints',

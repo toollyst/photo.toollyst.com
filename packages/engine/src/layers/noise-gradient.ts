@@ -1,4 +1,5 @@
 import { noiseKey } from '../core/paint/noise-gradient';
+import type { Between } from '../core/paint/paint-geometry';
 import { prop } from '../schema';
 
 /*
@@ -32,6 +33,19 @@ export const gradientTypeOf = (visible?: Visible) =>
 
 /** Solid or noise. */
 export const gradientTypeProp = gradientTypeOf();
+
+/** How a gradient's colors are mixed (`Between`), shown when `visible`. */
+export const betweenOf = (visible: Visible = solidGradient) =>
+  prop.select({
+    label: 'Between colors',
+    hint: 'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray.',
+    default: 'plain' as Between,
+    options: [
+      { value: 'plain', label: 'Plain mix' },
+      { value: 'even', label: 'Even to the eye' },
+    ],
+    visible,
+  });
 
 const CHANNELS = [
   'Red, hue or lightness',

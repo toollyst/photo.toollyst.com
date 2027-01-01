@@ -1,6 +1,7 @@
 import { type Area, isAreaKept, normalizeArea } from '../core/area/area';
 import { normalizePenSamples, type PenSample } from '../core/brush/pen-data';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/color/curve';
+import { normalizeTable, type TableColor } from '../core/color/table';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import { sameData } from '../core/hash';
 import {
@@ -259,6 +260,18 @@ export type StopsProp = Base<ColorStop[]> & {
   type: 'stops';
   /** The sibling props of the colors at its start and end, for a preview. */
   ends?: readonly [string, string];
+  /** The sibling prop of how its colors are mixed (`Between`). */
+  between?: string;
+};
+
+/**
+ * Colors by themselves, each maybe drawn as another or clear (`TableColor`):
+ * those kept in a table of few colors.
+ */
+export type ColorsProp = Base<TableColor[]> & {
+  type: 'colors';
+  /** At most so many. */
+  most: number;
 };
 
 /**
@@ -499,6 +512,7 @@ export type PropSpec =
   | AssetProp
   | AreaProp
   | LandmarksProp
+  | ColorsProp
   | LaidProp
   | LensProp
   | ArtboardsProp
@@ -577,7 +591,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                                     ? Placement[]
                                                                     : P extends WrapsProp
                                                                       ? WrapObject[]
-                                                                      : never;
+                                                                      : P extends ColorsProp
+                                                                        ? TableColor[]
+                                                                        : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -620,6 +636,10 @@ export const prop = {
   lut: (spec: Omit<LutProp, 'type'>): LutProp => ({ type: 'lut', ...spec }),
   stops: (spec: Omit<StopsProp, 'type'>): StopsProp => ({
     type: 'stops',
+    ...spec,
+  }),
+  colors: (spec: Omit<ColorsProp, 'type'>): ColorsProp => ({
+    type: 'colors',
     ...spec,
   }),
   widths: (spec: Omit<WidthsProp, 'type'>): WidthsProp => ({
@@ -879,6 +899,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     }
     case 'stops':
       return Array.isArray(value) ? normalizeStops(value) : spec.default;
+    case 'colors':
+      return Array.isArray(value)
+        ? normalizeTable(value, spec.most)
+        : spec.default;
     case 'widths':
       return Array.isArray(value) ? normalizeWidthPoints(value) : spec.default;
     case 'appearance':

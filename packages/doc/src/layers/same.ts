@@ -47,6 +47,7 @@ const FILL_KEYS = [
   'fill',
   'fillEnd',
   'fillStops',
+  'fillBetween',
   ...NOISE_FILL_KEYS,
 ];
 

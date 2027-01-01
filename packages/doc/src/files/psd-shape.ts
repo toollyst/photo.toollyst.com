@@ -130,6 +130,9 @@ function fillOf(
   const last = ordered.at(-1);
   return {
     ...style,
+    ...(content.interpolationMethod === 'perceptual'
+      ? { fillBetween: 'even' }
+      : {}),
     fill: first?.color ?? '#000000',
     fillEnd: last?.color ?? '#ffffff',
     // Every stop where they aren't just the two ends.
@@ -326,6 +329,9 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
       name: 'Gradient',
       style: v.fillStyle === 'radial' ? 'radial' : 'linear',
       angle: (360 - Number(v.fillAngle ?? 90)) % 360,
+      ...(v.fillBetween === 'even'
+        ? { interpolationMethod: 'perceptual' as const }
+        : {}),
       colorStops: stops.map((stop) => ({
         color: rgbOf(stop.color),
         location: (from + (stop.at * (to - from)) / 100) / 100,

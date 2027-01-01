@@ -1,6 +1,7 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import {
+  betweenOf,
   gradientTypeProp,
   noiseGradientProps,
   solidGradient,
@@ -30,8 +31,10 @@ export const gradientMap = defineLayer({
       hint: 'Colors between the shadows and highlights colors, each at its place along the gradient.',
       default: [],
       ends: ['from', 'to'],
+      between: 'between',
       visible: solidGradient,
     }),
+    between: betweenOf(),
     ...noiseGradientProps(),
     reverse: prop.boolean({
       label: 'Reverse',

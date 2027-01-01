@@ -163,10 +163,10 @@ const FOLDS: Fold[] = [
   {
     topic: 'radial',
     keys: [...RADIAL_FILL_KEYS],
-    names: 'fillPoints, fillCenter…, fillRadius, fillFocus…',
-    what: 'freeform and radial fills',
+    names: 'fillBetween, fillPoints, fillCenter…, fillRadius, fillFocus…',
+    what: 'gradient fills',
     intro:
-      'A shape’s or closed path’s freeform gradient (fillStyle "freeform": fillPoints, colors anywhere in the box blending by nearness) or radial one (fillStyle "radial", from fill out to fillEnd), as Illustrator’s gradient tools set them:',
+      'A shape’s or closed path’s freeform gradient (fillStyle "freeform": fillPoints, colors anywhere in the box blending by nearness) or radial one (fillStyle "radial", from fill out to fillEnd), as Illustrator’s gradient tools set them; fillBetween on any gradient:',
   },
   {
     topic: '3d',

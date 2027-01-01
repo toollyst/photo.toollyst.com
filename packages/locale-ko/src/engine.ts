@@ -3267,4 +3267,32 @@ export const engine: Messages = {
     '붓으로 문지릅니다. 밀기는 밑의 색을 젖은 물감처럼 끌고, 흐림은 부드럽게, 선명은 테 없이 또렷하게 합니다. 획마다 앞의 획이 남긴 것 위에 일합니다.',
   'Where to rub, each stroke its own way (rub) and strength.':
     '문지를 곳입니다. 획마다 하는 일(rub)과 세기를 지닙니다.',
+  'Few colors': '적은 색',
+  'Draws the picture in few colors, as Photoshop’s Indexed Color and Bitmap modes do: a table chosen from the picture or your own, or two colors by how light it is, the shades between mixed of them. What shows is what a PNG-8 or a GIF holds.':
+    '포토샵의 인덱스 색상과 비트맵 모드처럼 그림을 적은 색으로 그립니다. 그림에서 고른 색 표나 내 색을 쓰거나, 밝기에 따라 두 색으로 나누고, 사이의 색은 섞어서 냅니다. 보이는 그대로 PNG-8과 GIF에 담깁니다.',
+  'A table of them': '색 표',
+  Two: '두 색',
+  'Chosen from': '고르는 곳',
+  'The picture': '그림',
+  'My colors': '내 색',
+  'How many colors': '색의 수',
+  'Color table': '색 표',
+  'Colors kept in the table, each maybe drawn as another; with My colors, all there are.':
+    '색 표에 늘 남는 색이고, 저마다 다른 색으로 그릴 수도 있습니다. 내 색에서는 이것이 전부입니다.',
+  'How light it has to be to be paper: higher is more ink.':
+    '종이가 되려면 얼마나 밝아야 하는지입니다. 높일수록 잉크가 늘어납니다.',
+  'Shades between': '사이의 색',
+  'How what the colors lack is mixed of them.':
+    '색 표에 없는 색을 어떻게 섞어 내는지입니다.',
+  'Even grain': '고른 점',
+  'Handed on': '번지게',
+  Woven: '무늬',
+  'How much of a shade is mixed: less leaves flatter colors.':
+    '사이의 색을 얼마나 섞는지입니다. 줄이면 색이 평평해집니다.',
+  'Between colors': '사이 섞기',
+  'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray.':
+    '눈에 고르게는 먼 두 색의 가운데가 탁해지지 않습니다. 파랑에서 노랑으로 갈 때 회색이 아니라 초록을 지납니다.',
+  'Even to the eye': '눈에 고르게',
+  'Plain mix': '그대로',
+  'Drawn in': '그리는 색',
 };

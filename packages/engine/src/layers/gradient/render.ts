@@ -16,7 +16,7 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
   const { width, height } = input;
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
-  const stops = gradientStops(props.from, props.stops, props.to);
+  const stops = gradientStops(props.from, props.stops, props.to, props.between);
   context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
   const field = gradientLayerField(props, width, height);
   const noise = noiseGradientOf(props);

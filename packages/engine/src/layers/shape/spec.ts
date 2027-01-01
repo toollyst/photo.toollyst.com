@@ -3,7 +3,7 @@ import { prop } from '../../schema';
 import { appearanceProp, hasNoAppearance } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
-import { noiseFillProps, solidFill } from '../noise-gradient';
+import { betweenOf, noiseFillProps, solidFill } from '../noise-gradient';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
@@ -119,8 +119,10 @@ export const shape = defineLayer({
       hint: 'Colors between the fill and the gradient end, each at its place along the gradient.',
       default: [],
       ends: ['fill', 'fillEnd'],
+      between: 'fillBetween',
       visible: (values) => graded(values) && solidFill(values),
     }),
+    fillBetween: betweenOf((values) => graded(values) && solidFill(values)),
     fillAngle: prop.number({
       label: 'Gradient angle',
       default: 90,

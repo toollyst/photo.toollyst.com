@@ -1,13 +1,14 @@
 import {
   type GradientColor,
   type GradientIn,
+  gradientBetween,
   gradientColors,
   setGradientColors,
   withGradientColor,
   withoutGradientColor,
 } from '@photo/doc';
 import { usePhotoStore } from '@photo/editor';
-import { colorAt } from '@photo/engine';
+import { colorAt, gradientStops } from '@photo/engine';
 import { create } from 'zustand';
 
 /** The color of a gradient picked, to be changed by its bar or on the photo; never saved. */
@@ -78,10 +79,14 @@ export function addColorAt(
   at: number,
 ): number {
   const now = colorsNow(photoId, where);
+  const photo = usePhotoStore.getState().photos[photoId];
   const there = colorAt(
-    [...now]
-      .sort((a, b) => a.at - b.at)
-      .map((each) => ({ at: each.at / 100, color: each.color })),
+    gradientStops(
+      now[0].color,
+      now.slice(1, -1).map(({ at, color }) => ({ at, color })),
+      now[now.length - 1].color,
+      photo && gradientBetween(photo, where),
+    ),
     at / 100,
   );
   const { colors, index } = withGradientColor(

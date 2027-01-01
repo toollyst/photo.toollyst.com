@@ -1998,6 +1998,7 @@ export {
 export {
   type GradientColor,
   type GradientIn,
+  gradientBetween,
   gradientColors,
   setGradientColors,
   turnedGradient,
