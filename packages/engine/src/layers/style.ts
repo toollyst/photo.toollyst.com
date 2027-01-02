@@ -315,6 +315,8 @@ const strokeSolid = (values: Record<string, unknown>) =>
 const gradientMove = (
   way: 'across' | 'down',
   visible: (values: Record<string, unknown>) => boolean,
+  /** Of the one across: the one down. */
+  shift?: { down: string },
 ) =>
   prop.number({
     label: way === 'across' ? 'Gradient moved across' : 'Gradient moved down',
@@ -324,6 +326,7 @@ const gradientMove = (
     max: 100,
     unit: '%',
     slider: true,
+    ...(shift ? { shift } : {}),
     visible,
   });
 
@@ -585,7 +588,9 @@ const EFFECT_PROPS = {
     default: false,
     visible: strokeFill('gradient'),
   }),
-  styleStrokeGradientX: gradientMove('across', strokeFill('gradient')),
+  styleStrokeGradientX: gradientMove('across', strokeFill('gradient'), {
+    down: 'styleStrokeGradientY',
+  }),
   styleStrokeGradientY: gradientMove('down', strokeFill('gradient')),
   styleStrokePattern: prop.select({
     label: 'Stroke pattern',
@@ -689,7 +694,7 @@ const EFFECT_PROPS = {
     default: false,
     visible: gradient,
   }),
-  styleGradientX: gradientMove('across', gradient),
+  styleGradientX: gradientMove('across', gradient, { down: 'styleGradientY' }),
   styleGradientY: gradientMove('down', gradient),
   styleGradientOpacity: opacity('Gradient opacity', 100, gradient),
   styleGradientBlend: prop.select({

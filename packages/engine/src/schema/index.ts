@@ -129,7 +129,7 @@ export type NumberProp = Base<number> & {
    * the picture under it.
    */
   across?: { down: string };
-  /** With the prop named, a way over the picture, each a length `of` the same side: this across, that down. */
+  /** With the prop named, a way over the picture, each a length `of` the same side, or, with no side, a share of what the layer draws: this across, that down. */
   shift?: { down: string };
 };
 

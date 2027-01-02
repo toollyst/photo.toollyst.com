@@ -278,7 +278,8 @@ function reframePairs(
       set(down, close(moved.y * 100));
     } else {
       const [a, b, c, d] = pixelMap(how);
-      const scale = lengthScale(how, prop.of ?? 'short');
+      // A share of what is drawn is of its own sides, which turn with it.
+      const scale = prop.of ? lengthScale(how, prop.of) : 1;
       set(key, close((a * x + c * y) * scale));
       set(down, close((b * x + d * y) * scale));
     }
