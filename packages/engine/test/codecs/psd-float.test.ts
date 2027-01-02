@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { linearSrgbIcc } from '../../src/codecs/float-picture';
-import {
-  psdAlphaCount,
-  psdDepth,
-  readPsdPlanes,
-} from '../../src/codecs/psd-channels';
+import { psdAlphaCount, readPsdPlanes } from '../../src/codecs/psd-channels';
+import { psdFacts } from '../../src/codecs/psd-colors';
 import { encodePsd as psdBlob } from '../../src/codecs/psd-file';
 import {
   readPsdComposite,
@@ -269,14 +266,14 @@ describe('a Photoshop file’s header', () => {
     const icc = writeIcc(RGB_SPACES['adobe-rgb']);
     for (const depth of [8, 16, 32] as const) {
       const file = await encodePsd(picture, { depth, icc });
-      expect(psdDepth(file)).toBe(depth);
+      expect(psdFacts(file)?.depth).toBe(depth);
       expect(readPsdProfile(file)).toEqual(icc);
     }
     // 32 bits of linear light, no profile given: Photoshop's linear sRGB.
     expect(readPsdProfile(await encodePsd(picture, { depth: 32 }))).toEqual(
       linearSrgbIcc(),
     );
-    expect(psdDepth(Uint8Array.of(1, 2, 3))).toBeNull();
+    expect(psdFacts(Uint8Array.of(1, 2, 3))).toBeNull();
     expect(readPsdProfile(Uint8Array.of(1, 2, 3))).toBeUndefined();
   });
 });

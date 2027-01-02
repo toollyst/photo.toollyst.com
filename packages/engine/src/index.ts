@@ -61,14 +61,11 @@ export { lockPdf, type PdfLock } from './codecs/pdf-lock';
 export { pictureSize, pngBits } from './codecs/picture-size';
 export {
   type PsdChannel,
-  type PsdPlanes,
   psdAlphaCount,
-  psdDepth,
   readPsdPlanes,
   withPsdChannels,
 } from './codecs/psd-channels';
 export {
-  type PsdFacts,
   psdColorReader,
   psdFacts,
 } from './codecs/psd-colors';
