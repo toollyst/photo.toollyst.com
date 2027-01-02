@@ -525,6 +525,52 @@ describe('psdLayers', () => {
     expect(made.groups[clipped].name).toBe('Clipped');
   });
 
+  it('shows a layer clipped to an adjustment where that one works (R-01)', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Curves',
+          adjustment: { type: 'invert' },
+          mask: {
+            left: 10,
+            top: 10,
+            right: 90,
+            bottom: 90,
+            defaultColor: 0,
+            imageData: pixels(80, 80, [255, 255, 255, 255]),
+          },
+        },
+        {
+          name: 'Clipped',
+          clipping: true,
+          adjustment: { type: 'posterize', levels: 4 },
+        },
+        pixelLayer(
+          'Over it',
+          { left: 0, top: 0, width: 100, height: 100 },
+          { clipping: true },
+        ),
+      ],
+    };
+    const made = imported(psd);
+    const shown = made.layerIds.map(
+      (id) =>
+        made.steps.find(
+          (step) => step.groupId === id && step.toolId === 'layer:board',
+        )?.values,
+    );
+    const [, clipped, over] = shown;
+    for (const values of [clipped, over]) {
+      expect(values).toMatchObject({
+        mask: 'pixels',
+        maskImage: 'asset-0:mask',
+      });
+    }
+    expect(made.skipped).toEqual([]);
+  });
+
   it('keeps a .cube color lookup as an asset its layer names (RT-97)', () => {
     const cube = [
       'LUT_3D_SIZE 2',
@@ -1336,8 +1382,9 @@ describe('psdExportPlan', () => {
   });
 
   it('writes an adjustment the file can say as its adjustment layer', () => {
-    // An adjustment layer at 50 % luminosity, one clipped to it (a mask the
-    // file's adjustment layer doesn't say here), then Posterize alone.
+    // An adjustment layer at 50 % luminosity, one clipped to it (an
+    // adjustment has no pixels to clip by: it shows where the other works,
+    // here everywhere), then Posterize alone.
     const psd: PsdFile = {
       width: 100,
       height: 100,
@@ -1398,9 +1445,7 @@ describe('psdExportPlan', () => {
         ],
       },
     });
-    // The picture up to it instead.
-    expect(clipped.adjustment).toBeUndefined();
-    expect(clipped.plan.draw).toEqual([]);
+    expect(clipped.adjustment).toEqual({ type: 'invert' });
     expect(posterize.adjustment).toEqual({ type: 'posterize', levels: 4 });
   });
 

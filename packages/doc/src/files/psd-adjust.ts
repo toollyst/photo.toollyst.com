@@ -1,10 +1,17 @@
 import {
+  type Curve,
   curveFunction,
   type FormValues,
   hsbOf,
+  isFlatParametric,
+  LEVELS_CHANNELS,
+  layerSpecs,
   MAX_CURVE_POINTS,
   noiseGradientValues,
+  type ParametricCurve,
   PHOTO_FILTERS,
+  type PropSchema,
+  parametricSamples,
 } from '@photo/engine';
 
 import { colorFromPsd, type PsdColor } from './psd';
@@ -15,10 +22,7 @@ import { noiseGradientFromPsd, type PsdNoise } from './psd-style';
  * same (pure): Levels, Curves, Exposure, Brightness/Contrast, Vibrance,
  * Hue/Saturation, Color Balance, Black & White, Photo Filter, Channel
  * Mixer, Color Lookup (a .cube), Invert, Posterize, Threshold, Gradient
- * Map and Selective Color. Most are one layer with the same numbers; a few
- * take two, in the order they apply: Levels set per channel are a curve
- * (the channels) before Levels (the composite), and Hue/Saturation's single
- * colors are Point Color layers before the master Hue/Saturation.
+ * Map and Selective Color, each one layer with the same numbers.
  */
 
 /** One layer an adjustment becomes: its kind (`layer:<kind>`) and values. */
@@ -117,36 +121,6 @@ const NO_LEVELS: Levels = {
 const isLevels = (value: unknown): value is Levels =>
   !!value && typeof value === 'object' && 'shadowInput' in value;
 
-const leavesAlone = (levels: Levels) =>
-  levels.shadowInput === 0 &&
-  levels.highlightInput === 255 &&
-  levels.shadowOutput === 0 &&
-  levels.highlightOutput === 255 &&
-  levels.midtoneInput === 1;
-
-/**
- * Levels as a curve's points (0–1, flat): from the input black to the
- * input white, evenly, at most the points a curve keeps; the curve stays
- * level outside them, as Levels does.
- */
-export function levelsCurve(levels: Levels): number[] {
-  const from = clamp(levels.shadowInput, 0, 254) / 255;
-  const to = clamp(levels.highlightInput, levels.shadowInput + 1, 255) / 255;
-  const gamma = clamp(levels.midtoneInput || 1, 0.1, 9.99);
-  const low = clamp(levels.shadowOutput, 0, 255) / 255;
-  const high = clamp(levels.highlightOutput, 0, 255) / 255;
-  const count = clamp(Math.floor((to - from) / 0.04) + 1, 2, 16);
-  const points: number[] = [];
-  for (let k = 0; k < count; k++) {
-    const t = k / (count - 1);
-    points.push(
-      round(from + (to - from) * t, 4),
-      round(low + (high - low) * t ** (1 / gamma), 4),
-    );
-  }
-  return points;
-}
-
 const curvePoints = (points: unknown): number[] =>
   Array.isArray(points) && points.length >= 2
     ? [...(points as CurvePoints)]
@@ -158,24 +132,28 @@ const curvePoints = (points: unknown): number[] =>
     : [0, 0, 1, 1];
 
 /**
- * A curve drawn with the pencil (256 levels) as points: its ends, then the
- * place the curve through the points is furthest off, until it is within a
- * level everywhere or a curve has all it keeps.
+ * A curve of 256 levels as the points of one (`free`, as Photoshop bends
+ * it, or not): `first`, then the place the curve through them is furthest
+ * off, until it is within a level everywhere or a curve has all it keeps.
  */
-function drawnPoints(table: number[]): number[] {
-  const at = [0, 255];
+function pointsOf(
+  table: ArrayLike<number>,
+  free: boolean,
+  first: readonly number[] = [0, 255],
+): number[] {
+  const at = [...first];
   for (;;) {
     const points = at.flatMap((v) => [
       round(v / 255, 4),
       round(clamp(table[v], 0, 255) / 255, 4),
     ]);
     if (at.length >= MAX_CURVE_POINTS) return points;
-    const through = curveFunction(points);
+    const through = curveFunction(points, free);
     let [worst, off] = [-1, 1];
     for (let v = 1; v < 255; v++) {
       const away = Math.abs(through(v / 255) * 255 - table[v]);
-      // Closer to another point than a curve keeps two apart.
-      if (away > off && at.every((kept) => Math.abs(kept - v) > 5)) {
+      // Beside another point it would make a cliff.
+      if (away > off && at.every((kept) => Math.abs(kept - v) > 3)) {
         [worst, off] = [v, away];
       }
     }
@@ -189,39 +167,37 @@ function drawnPoints(table: number[]): number[] {
 const curveOf = (adjustment: PsdAdjustment, k: number): number[] => {
   const drawn = adjustment.values?.[k];
   return drawn?.length === 256
-    ? drawnPoints(drawn)
+    ? pointsOf(drawn, false)
     : curvePoints(adjustment.channels?.[k]);
 };
 
+/** Without the numbers of single channels and colors that are as they start. */
+const saidOnly = (kind: 'levels' | 'hue-saturation', values: FormValues) => {
+  const { props } = layerSpecs[kind];
+  return Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => {
+      const spec = (props as PropSchema)[key];
+      const single = /^(red|green|blue|yellow|cyan|magenta)/.test(key);
+      return !single || !('default' in spec) || spec.default !== value;
+    }),
+  );
+};
+
+/** The composite's levels, then each channel's own. */
 function levelsFrom(adjustment: PsdAdjustment): AdjustmentLayer[] {
-  const [master, ...channels] = [0, 1, 2, 3].map((k) => {
-    const own = adjustment.channels?.[k];
-    return isLevels(own) ? own : NO_LEVELS;
+  const values: FormValues = { auto: false, hold: true };
+  ['', ...LEVELS_CHANNELS].forEach((channel, k) => {
+    const file = adjustment.channels?.[k];
+    const own = isLevels(file) ? file : NO_LEVELS;
+    const key = (end: string) =>
+      channel + (channel ? end : end[0].toLowerCase() + end.slice(1));
+    values[key('Black')] = clamp(own.shadowInput, 0, 253);
+    values[key('White')] = clamp(own.highlightInput, 2, 255);
+    values[key('Gamma')] = round(clamp(own.midtoneInput || 1, 0.1, 9.99), 2);
+    values[key('OutputBlack')] = clamp(own.shadowOutput, 0, 255);
+    values[key('OutputWhite')] = clamp(own.highlightOutput, 0, 255);
   });
-  const made: AdjustmentLayer[] = [];
-  if (!channels.every(leavesAlone)) {
-    const [red, green, blue] = channels.map((channel) =>
-      leavesAlone(channel) ? [0, 0, 1, 1] : levelsCurve(channel),
-    );
-    made.push({
-      toolId: 'layer:curve',
-      values: { curve: { rgb: [0, 0, 1, 1], red, green, blue } },
-    });
-  }
-  if (!leavesAlone(master) || !made.length) {
-    made.push({
-      toolId: 'layer:levels',
-      values: {
-        auto: false,
-        black: clamp(master.shadowInput, 0, 250),
-        white: clamp(master.highlightInput, 5, 255),
-        gamma: round(clamp(master.midtoneInput || 1, 0.1, 9.99), 2),
-        outputBlack: clamp(master.shadowOutput, 0, 255),
-        outputWhite: clamp(master.highlightOutput, 0, 255),
-      },
-    });
-  }
-  return made;
+  return one('levels', saidOnly('levels', values));
 }
 
 /** A hue (degrees) as the brightest color of it. */
@@ -253,58 +229,37 @@ const HUE_RANGES = [
 ] as const;
 
 function hueFrom(adjustment: PsdAdjustment): AdjustmentLayer[] {
-  const made: AdjustmentLayer[] = [];
-  // Each single color: a Point Color about the middle of its range, as
-  // wide as Photoshop's (its preset ranges are 90° with the falloff).
-  for (const key of HUE_RANGES) {
-    const range = adjustment[key] as HueRange | undefined;
-    if (!range || (!range.hue && !range.saturation && !range.lightness)) {
-      continue;
-    }
-    const width = (((range.d - range.a) % 360) + 360) % 360 || 90;
-    const middle = range.b + ((((range.c - range.b) % 360) + 360) % 360) / 2;
-    made.push({
-      toolId: 'layer:point-color',
-      values: {
-        color: hueColor(middle),
-        hue: clamp(range.hue, -180, 180),
-        saturation: clamp(range.saturation, -100, 100),
-        lightness: clamp(range.lightness, -100, 100),
-        range: round(clamp((width / 90) * 50, 0, 100)),
-      },
-    });
-  }
-  const master = adjustment.master;
   if (adjustment.colorize) {
     const { hue, saturation, lightness } = adjustment.colorization ?? {
       hue: 0,
       saturation: 25,
       lightness: 0,
     };
-    made.push({
-      toolId: 'layer:hue',
-      values: {
-        mode: 'colorize',
-        color: clamp(hue, 0, 360),
-        strength: clamp(saturation, 0, 100),
-        lightness: clamp(lightness, -100, 100),
-      },
-    });
-  } else if (
-    master &&
-    (master.hue || master.saturation || master.lightness || !made.length)
-  ) {
-    made.push({
-      toolId: 'layer:hue',
-      values: {
-        mode: 'shift',
-        shift: clamp(master.hue, -180, 180),
-        saturation: clamp(master.saturation, -100, 100),
-        lightness: clamp(master.lightness, -100, 100),
-      },
+    return one('hue', {
+      mode: 'colorize',
+      color: clamp(hue, 0, 360),
+      strength: clamp(saturation, 0, 100),
+      lightness: clamp(lightness, -100, 100),
     });
   }
-  return made;
+  const { master } = adjustment;
+  const values: FormValues = {
+    hue: clamp(master?.hue ?? 0, -180, 180),
+    saturation: clamp(master?.saturation ?? 0, -100, 100),
+    lightness: clamp(master?.lightness ?? 0, -100, 100),
+  };
+  for (const key of HUE_RANGES) {
+    const range = adjustment[key] as HueRange | undefined;
+    if (!range) continue;
+    values[`${key}Hue`] = clamp(range.hue, -180, 180);
+    values[`${key}Saturation`] = clamp(range.saturation, -100, 100);
+    values[`${key}Lightness`] = clamp(range.lightness, -100, 100);
+    values[`${key}From`] = clamp(range.a, 0, 360);
+    values[`${key}Full`] = clamp(range.b, 0, 360);
+    values[`${key}Fades`] = clamp(range.c, 0, 360);
+    values[`${key}To`] = clamp(range.d, 0, 360);
+  }
+  return one('hue-saturation', saidOnly('hue-saturation', values));
 }
 
 const one = (kind: string, values: FormValues): AdjustmentLayer[] => [
@@ -323,12 +278,10 @@ export function adjustmentFromPsd(
   const a = adjustment;
   switch (a.type) {
     case 'brightness/contrast':
-      // Photoshop's −150–150 and −50–100 onto −100–100.
-      return one('adjust', {
-        brightness: round(clamp(((a.brightness ?? 0) * 100) / 150, -100, 100)),
-        contrast: round(
-          clamp((a.contrast ?? 0) * ((a.contrast ?? 0) < 0 ? 2 : 1), -100, 100),
-        ),
+      return one('brightness-contrast', {
+        brightness: clamp(a.brightness ?? 0, -150, 150),
+        contrast: clamp(a.contrast ?? 0, -100, 100),
+        legacy: a.useLegacy === true,
       });
     case 'levels':
       return levelsFrom(a);
@@ -340,6 +293,8 @@ export function adjustmentFromPsd(
           green: curveOf(a, 2),
           blue: curveOf(a, 3),
         },
+        // Photoshop's curve; the pencil's is points of ours near it.
+        free: !a.values,
       });
     case 'exposure':
       // Kept as 32-bit floats: to the places Photoshop shows.
@@ -491,6 +446,8 @@ export function adjustmentFromPsd(
 const num = (values: FormValues, key: string, fallback = 0) =>
   typeof values[key] === 'number' ? (values[key] as number) : fallback;
 
+type HueEdge = 'From' | 'Full' | 'Fades' | 'To';
+
 /** A hue (degrees) and saturation (0–100) at full brightness as RGB. */
 function hsbColor(hue: number, saturation: number) {
   const n = Number.parseInt(hueColor(hue).slice(1), 16);
@@ -499,31 +456,51 @@ function hsbColor(hue: number, saturation: number) {
   return { r: mix((n >> 16) & 255), g: mix((n >> 8) & 255), b: mix(n & 255) };
 }
 
-const levelsOf = (
-  black: number,
-  white: number,
-  gamma: number,
-  low: number,
-  high: number,
-): Levels => ({
-  shadowInput: Math.round(black),
-  highlightInput: Math.round(white),
-  shadowOutput: Math.round(low),
-  highlightOutput: Math.round(high),
-  midtoneInput: round(gamma, 2),
-});
+/** The levels of a channel (`red` …), or with none of all of them. */
+function levelsOf(v: FormValues, channel: string): Levels {
+  const own = (end: string, fallback: number) =>
+    num(
+      v,
+      channel + (channel ? end : end[0].toLowerCase() + end.slice(1)),
+      fallback,
+    );
+  return {
+    shadowInput: Math.round(own('Black', 0)),
+    highlightInput: Math.round(own('White', 255)),
+    shadowOutput: Math.round(own('OutputBlack', 0)),
+    highlightOutput: Math.round(own('OutputWhite', 255)),
+    midtoneInput: round(own('Gamma', 1), 2),
+  };
+}
 
-const filePoints = (points: unknown): CurvePoints => {
-  const flat = Array.isArray(points) ? (points as number[]) : [0, 0, 1, 1];
-  const out: CurvePoints = [];
-  for (let i = 0; i + 1 < flat.length; i += 2) {
-    out.push({
-      input: Math.round(flat[i] * 255),
-      output: Math.round(flat[i + 1] * 255),
-    });
-  }
-  return out;
-};
+/**
+ * One channel's curve as the file's points, which Photoshop bends freely:
+ * the same where that is the curve here, else with as many more as bring
+ * it within a level. `before`: what comes to it, at every level.
+ */
+function filePoints(
+  points: readonly number[] = [0, 0, 1, 1],
+  free: boolean,
+  before: ArrayLike<number> | null,
+): CurvePoints {
+  const at = points
+    .filter((_, i) => i % 2 === 0)
+    .map((x) => Math.round(x * 255))
+    .filter((v, i, all) => i === 0 || v > all[i - 1]);
+  const own = curveFunction(points, free);
+  const table = Array.from(
+    { length: 256 },
+    (_, v) => own(before ? before[v] : v / 255) * 255,
+  );
+  const kept =
+    free && !before
+      ? [...points]
+      : pointsOf(table, true, before ? undefined : at);
+  return Array.from({ length: kept.length / 2 }, (_, i) => ({
+    input: Math.round(kept[i * 2] * 255),
+    output: Math.round(kept[i * 2 + 1] * 255),
+  }));
+}
 
 /**
  * One adjustment layer here (`layer:<kind>` and its values) as a Photoshop
@@ -539,36 +516,50 @@ export function adjustmentToPsd(
   switch (toolId) {
     case 'layer:levels': {
       if (v.auto !== false) return null;
-      const plain = levelsOf(0, 255, 1, 0, 255);
       return {
         type: 'levels',
-        channels: [
-          levelsOf(
-            num(v, 'black'),
-            num(v, 'white', 255),
-            num(v, 'gamma', 1),
-            num(v, 'outputBlack'),
-            num(v, 'outputWhite', 255),
-          ),
-          plain,
-          plain,
-          plain,
-        ],
+        channels: ['', ...LEVELS_CHANNELS].map((channel) =>
+          levelsOf(v, channel),
+        ),
+      };
+    }
+    case 'layer:brightness-contrast': {
+      const [brightness, contrast] = [num(v, 'brightness'), num(v, 'contrast')];
+      const useLegacy = v.legacy === true;
+      // Past what Photoshop's sliders reach.
+      if (useLegacy ? Math.abs(brightness) > 100 : contrast < -50) return null;
+      return {
+        type: 'brightness/contrast',
+        brightness: Math.round(brightness),
+        contrast: Math.round(contrast),
+        useLegacy,
       };
     }
     case 'layer:curve': {
-      // Lightroom's parametric sliders have no place in the file.
-      const parametric = ['highlights', 'lights', 'darks', 'shadows'].some(
-        (key) => num(v, key) !== 0,
-      );
-      const curve = v.curve as Record<string, unknown> | undefined;
-      // Nor has a file's curve a strength of its own for its colors.
-      const refined = Number(v.refine ?? 100) < 100;
-      if (parametric || refined || !curve) return null;
+      const curve = v.curve as Curve | undefined;
+      // A file's curve has no strength of its own for its colors.
+      if (!curve || Number(v.refine ?? 100) < 100) return null;
+      const free = v.free === true;
+      // Lightroom's four ranges have no place in the file: they come before
+      // each color's own curve, which takes them in.
+      const ranges: ParametricCurve = {
+        shadows: num(v, 'shadows'),
+        darks: num(v, 'darks'),
+        lights: num(v, 'lights'),
+        highlights: num(v, 'highlights'),
+        splits: [
+          num(v, 'splitShadows', 25),
+          num(v, 'splitMidtones', 50),
+          num(v, 'splitHighlights', 75),
+        ],
+      };
+      const before = isFlatParametric(ranges)
+        ? null
+        : parametricSamples(ranges, 256);
       return {
         type: 'curves',
-        channels: [curve.rgb, curve.red, curve.green, curve.blue].map(
-          filePoints,
+        channels: (['rgb', 'red', 'green', 'blue'] as const).map((channel) =>
+          filePoints(curve[channel], free, channel === 'rgb' ? null : before),
         ),
       };
     }
@@ -623,10 +614,40 @@ export function adjustmentToPsd(
             type: 'hue/saturation',
             master: {
               hue: Math.round(num(v, 'shift')),
-              saturation: Math.round(num(v, 'saturation')),
+              // As many times as strong: Photoshop's says what is left out.
+              saturation: Math.round(
+                num(v, 'saturation') > 0
+                  ? 100 - 100 / (1 + num(v, 'saturation') / 100)
+                  : num(v, 'saturation'),
+              ),
               lightness,
             },
           };
+    }
+    case 'layer:hue-saturation': {
+      const adjustment: PsdAdjustment = {
+        type: 'hue/saturation',
+        master: {
+          hue: Math.round(num(v, 'hue')),
+          saturation: Math.round(num(v, 'saturation')),
+          lightness: Math.round(num(v, 'lightness')),
+        },
+      };
+      const { props } = layerSpecs['hue-saturation'];
+      for (const key of HUE_RANGES) {
+        const own = (end: 'Hue' | 'Saturation' | 'Lightness' | HueEdge) =>
+          Math.round(num(v, key + end, props[`${key}${end}`].default));
+        adjustment[key] = {
+          a: own('From'),
+          b: own('Full'),
+          c: own('Fades'),
+          d: own('To'),
+          hue: own('Hue'),
+          saturation: own('Saturation'),
+          lightness: own('Lightness'),
+        };
+      }
+      return adjustment;
     }
     case 'layer:color-balance': {
       const range = (name: string): Balance => ({

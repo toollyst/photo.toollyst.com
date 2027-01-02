@@ -579,17 +579,31 @@ export function psdLayers(
     };
   };
 
+  /**
+   * What the layers clipped to `layer` are shown in: what it draws, by its
+   * id, or, as an adjustment layer draws nothing of its own, where its
+   * masks let it work. Null when it did not come in.
+   */
+  type ClipBase = string | FormValues[] | null;
+  const clipBaseOf = (
+    layer: PsdLayer,
+    masks: FormValues[],
+    id: string | null | undefined,
+  ): ClipBase => (layer.adjustment ? masks : (id ?? null));
+
   /** A layer's masks as mask values, in order: clipping, pixels, vector. */
   const masksOf = (
     layer: PsdLayer,
     key: Key,
-    clipBy: string | null | undefined,
+    clipBy: ClipBase,
   ): FormValues[] => {
     const masks: FormValues[] = [];
     if (layer.clipping) {
-      if (clipBy) {
+      if (Array.isArray(clipBy)) {
+        masks.push(...clipBy);
+      } else if (clipBy) {
         masks.push({ mask: 'layer', maskLayer: clipBy, maskFeather: 0 });
-      } else if (clipBy === null) {
+      } else {
         skip('clipping masks on what did not come in');
       }
     }
@@ -994,7 +1008,7 @@ export function psdLayers(
   ): Step[] => {
     const made: Step[] = [];
     // The id the next clipped layer clips by: null when its base did not come in.
-    let base: string | null = null;
+    let base: ClipBase = null;
     for (const [index, layer] of layers.entries()) {
       const key = `${prefix}${index}`;
       const masks = masksOf(layer, key, base);
@@ -1010,7 +1024,7 @@ export function psdLayers(
         const inner = layer.children
           ? groupLayer(layer, key, index, masks, groupId)
           : ownLayer(layer, key, index, masks, groupId);
-        if (!layer.clipping) base = inner?.groupId ?? null;
+        if (!layer.clipping) base = clipBaseOf(layer, masks, inner?.groupId);
         if (inner) made.push(...inner.steps);
         continue;
       }
@@ -1022,14 +1036,14 @@ export function psdLayers(
     return made;
   };
 
-  let base: string | null = null;
+  let base: ClipBase = null;
   for (const [index, layer] of (psd.children ?? []).entries()) {
     const key = `${index}`;
     const masks = masksOf(layer, key, base);
     const made = layer.children
       ? groupLayer(layer, key, index, masks)
       : ownLayer(layer, key, index, masks);
-    if (!layer.clipping) base = made?.groupId ?? null;
+    if (!layer.clipping) base = clipBaseOf(layer, masks, made?.groupId);
     if (!made) continue;
     steps.push(...made.steps);
     layerIds.push(made.groupId);

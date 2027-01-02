@@ -1,4 +1,9 @@
-import { curveFunction, readLutFile } from '@photo/engine';
+import {
+  curveFunction,
+  MAX_CURVE_POINTS,
+  parametricSamples,
+  readLutFile,
+} from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
@@ -7,7 +12,6 @@ import {
   type AdjustmentLayer,
   adjustmentFromPsd,
   adjustmentToPsd,
-  levelsCurve,
 } from '../../src/files/psd-adjust';
 import { psdLutBytes } from '../../src/files/psd-import';
 
@@ -82,49 +86,48 @@ describe('Levels', () => {
           gamma: 1.4,
           outputBlack: 10,
           outputWhite: 245,
+          hold: true,
         },
       },
     ]);
   });
 
-  it('sets the channels as a curve first, then the composite', () => {
+  it('keeps each channel’s own, whose numbers are as they are in the file', () => {
     const layers = from({
       type: 'levels',
       channels: [
         { ...LEVELS, midtoneInput: 1.2 },
         { ...LEVELS, shadowInput: 40 },
         LEVELS,
-        LEVELS,
+        {
+          shadowInput: 10,
+          highlightInput: 240,
+          shadowOutput: 20,
+          highlightOutput: 230,
+          midtoneInput: 2,
+        },
       ],
     });
-    expect(layers?.map((layer) => layer.toolId)).toEqual([
-      'layer:curve',
-      'layer:levels',
+    expect(layers).toEqual([
+      {
+        toolId: 'layer:levels',
+        values: {
+          auto: false,
+          hold: true,
+          black: 0,
+          white: 255,
+          gamma: 1.2,
+          outputBlack: 0,
+          outputWhite: 255,
+          redBlack: 40,
+          blueBlack: 10,
+          blueWhite: 240,
+          blueOutputBlack: 20,
+          blueOutputWhite: 230,
+          blueGamma: 2,
+        },
+      },
     ]);
-    const curve = layers?.[0].values.curve as Record<string, number[]>;
-    expect(curve.green).toEqual([0, 0, 1, 1]);
-    // Black up to the input black, then straight up.
-    const red = curveFunction(curve.red);
-    expect(red(30 / 255)).toBe(0);
-    expect(red(147.5 / 255)).toBeCloseTo(0.5, 2);
-  });
-
-  it('follows Levels’ gamma and output closely as a curve', () => {
-    const levels = {
-      shadowInput: 10,
-      highlightInput: 240,
-      shadowOutput: 20,
-      highlightOutput: 230,
-      midtoneInput: 2,
-    };
-    const points = levelsCurve(levels);
-    expect(points.length).toBeLessThanOrEqual(32);
-    const at = curveFunction(points);
-    for (const v of [0, 10, 40, 100, 160, 240, 255]) {
-      const t = Math.min(1, Math.max(0, (v - 10) / 230));
-      const want = (20 + 210 * t ** 0.5) / 255;
-      expect(Math.abs(at(v / 255) - want)).toBeLessThan(0.025);
-    }
   });
 });
 
@@ -158,6 +161,7 @@ describe('the other adjustments', () => {
             green: [0, 0, 1, 1],
             blue: [0, 0.1176, 1, 1],
           },
+          free: true,
         },
       },
     ]);
@@ -175,14 +179,14 @@ describe('the other adjustments', () => {
       }) ?? [];
     const { rgb, red } = layer.values.curve as Record<string, number[]>;
     expect(red).toEqual([0, 0, 1, 1]);
-    expect(rgb.length).toBeLessThanOrEqual(32);
+    expect(rgb.length).toBeLessThanOrEqual(2 * MAX_CURVE_POINTS);
     const at = curveFunction(rgb);
     for (let v = 0; v < 256; v++) {
       expect(Math.abs(at(v / 255) * 255 - drawn[v])).toBeLessThan(2);
     }
   });
 
-  it('turns Hue/Saturation’s single colors into Point Color, then the master', () => {
+  it('keeps Hue/Saturation’s single colors with the edges of theirs, and the master', () => {
     const layers = from({
       type: 'hue/saturation',
       master: { hue: 20, saturation: -30, lightness: 0 },
@@ -196,10 +200,10 @@ describe('the other adjustments', () => {
         lightness: 0,
       },
       blues: {
-        a: 195,
+        a: 200,
         b: 225,
         c: 255,
-        d: 285,
+        d: 290,
         hue: -15,
         saturation: 0,
         lightness: 0,
@@ -207,28 +211,16 @@ describe('the other adjustments', () => {
     });
     expect(layers).toEqual([
       {
-        toolId: 'layer:point-color',
+        toolId: 'layer:hue-saturation',
         values: {
-          color: '#ff0000',
-          hue: 0,
-          saturation: 40,
+          hue: 20,
+          saturation: -30,
           lightness: 0,
-          range: 50,
+          redsSaturation: 40,
+          bluesHue: -15,
+          bluesFrom: 200,
+          bluesTo: 290,
         },
-      },
-      {
-        toolId: 'layer:point-color',
-        values: {
-          color: '#0000ff',
-          hue: -15,
-          saturation: 0,
-          lightness: 0,
-          range: 50,
-        },
-      },
-      {
-        toolId: 'layer:hue',
-        values: { mode: 'shift', shift: 20, saturation: -30, lightness: 0 },
       },
     ]);
     expect(
@@ -321,7 +313,10 @@ describe('the other adjustments', () => {
     expect(
       from({ type: 'brightness/contrast', brightness: 75, contrast: -25 }),
     ).toEqual([
-      { toolId: 'layer:adjust', values: { brightness: 50, contrast: -50 } },
+      {
+        toolId: 'layer:brightness-contrast',
+        values: { brightness: 75, contrast: -25, legacy: false },
+      },
     ]);
     expect(from({ type: 'vibrance', vibrance: 30, saturation: -10 })).toEqual([
       { toolId: 'layer:adjust', values: { vibrance: 30, saturation: -10 } },
@@ -478,6 +473,9 @@ describe('back to the file', () => {
           gamma: 1.3,
           outputBlack: 5,
           outputWhite: 250,
+          hold: true,
+          greenGamma: 0.8,
+          blueOutputBlack: 30,
         },
       },
       {
@@ -489,15 +487,31 @@ describe('back to the file', () => {
             green: [0, 0, 1, 1],
             blue: [0, 0.1176, 1, 1],
           },
+          free: true,
+        },
+      },
+      {
+        toolId: 'layer:brightness-contrast',
+        values: { brightness: -120, contrast: 40, legacy: false },
+      },
+      {
+        toolId: 'layer:brightness-contrast',
+        values: { brightness: 20, contrast: -80, legacy: true },
+      },
+      {
+        toolId: 'layer:hue-saturation',
+        values: {
+          hue: 20,
+          saturation: -30,
+          lightness: 5,
+          greensSaturation: 60,
+          greensFrom: 80,
+          magentasHue: -90,
         },
       },
       {
         toolId: 'layer:exposure',
         values: { exposure: 1.5, offset: -0.02, gamma: 0.9 },
-      },
-      {
-        toolId: 'layer:hue',
-        values: { mode: 'shift', shift: 20, saturation: -30, lightness: 5 },
       },
       {
         toolId: 'layer:hue',
@@ -585,10 +599,69 @@ describe('back to the file', () => {
     });
   });
 
+  it('says a curve that isn’t Photoshop’s with points that bring Photoshop’s to it', () => {
+    // A steep step, where a free curve would swing, and the ranges lifted.
+    const steep = [0, 0, 0.4, 0.1, 0.5, 0.9, 1, 1];
+    const ranges = { shadows: 40, highlights: -50 };
+    const [[layer]] = roundTrip([
+      {
+        toolId: 'layer:curve',
+        values: {
+          curve: {
+            rgb: steep,
+            red: [0, 0, 1, 1],
+            green: [0, 0.2, 1, 0.8],
+            blue: [0, 0, 1, 1],
+          },
+          ...ranges,
+        },
+      },
+    ]) as AdjustmentLayer[][];
+    expect(layer.values.free).toBe(true);
+    const made = layer.values.curve as Record<string, number[]>;
+    const before = parametricSamples(
+      {
+        shadows: 40,
+        darks: 0,
+        lights: 0,
+        highlights: -50,
+        splits: [25, 50, 75],
+      },
+      256,
+    );
+    const green = curveFunction([0, 0.2, 1, 0.8]);
+    for (let v = 0; v < 256; v++) {
+      const at = (channel: string) =>
+        curveFunction(made[channel], true)(v / 255) * 255;
+      expect(
+        Math.abs(at('rgb') - curveFunction(steep)(v / 255) * 255),
+      ).toBeLessThan(2.5);
+      expect(Math.abs(at('red') - before[v] * 255)).toBeLessThan(2);
+      expect(Math.abs(at('green') - green(before[v]) * 255)).toBeLessThan(2);
+    }
+  });
+
+  it('says how many times as strong a Hue layer makes colors', () => {
+    expect(
+      adjustmentToPsd('layer:hue', {
+        mode: 'shift',
+        shift: 20,
+        saturation: 100,
+      }),
+    ).toEqual({
+      type: 'hue/saturation',
+      master: { hue: 20, saturation: 50, lightness: 0 },
+    });
+  });
+
   it('leaves to pixels what the file can’t say as an adjustment', () => {
     expect(adjustmentToPsd('layer:levels', { auto: true })).toBeNull();
     expect(
-      adjustmentToPsd('layer:curve', { curve: {}, shadows: 20 }),
+      adjustmentToPsd('layer:curve', { curve: {}, refine: 50 }),
+    ).toBeNull();
+    // Past where Photoshop's slider ends.
+    expect(
+      adjustmentToPsd('layer:brightness-contrast', { contrast: -80 }),
     ).toBeNull();
     expect(
       adjustmentToPsd('layer:adjust', { brightness: 10, temperature: 5 }),
