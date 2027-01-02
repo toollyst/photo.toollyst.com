@@ -113,6 +113,7 @@ import {
   refineLayer,
   reshapeMask,
   selectionToMask,
+  thinMask,
   transformMask,
   workOnMask,
 } from './mask-work';
@@ -1017,7 +1018,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
       name: 'selection',
       title: 'Edit the selection',
       description:
-        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large); transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); path: Make Work Path, its edge as a path layer of few points, off it by at most amount px (1), a thin line in color; delete: from a Pixels layer (ids); erase: taken away as the editor’s Erase: off a layer, hidden by its mask (it can be shown again); off the photo, filled from around it; background: all but the selection taken away, off a layer or the photo; adjust: a new Adjust layer that changes only the selection (set_values its stepId): it lies over the layer aimed at, so it changes that layer and all under it there; copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0). With `layer`, a layer’s mask instead: feather, expand … refine, invert; transform: it (or its `part`) alone, the layer staying; untie: it stays as the layer moves, tie: it goes along again; mask puts what is selected in it (how); off, on: all of it, or a `part` (its number in get_photo’s mask), kept; change_part: how it is combined, xy, its soft edge (amount); find_again: the part found anew in the picture as it is now, with other `values`; take_out: a part, or all of it; select: the mask as the selection.',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask, lengths in % of the short side, kept as values that change alone (amount: the radius the edge is found again in; `refine`: the rest; neither: what suits how it was selected). expand … refine only in `box` if given (a roof edge small, a tree line large); transform: Transform Selection, its edge not its pixels (transform); invert, deselect; crop: Image › Crop, the canvas cut to the box round it (layers stay); mask: the mask of layers (ids); fill: a color, or `pattern`, on a new layer (a path when outlines), `blend` and `opacity` as Edit › Fill; stroke: Edit › Stroke, a line amount px wide in color along its edge (location); path: Make Work Path, its edge as a path layer of few points, off it by at most amount px (1), a thin line in color; delete: from a Pixels layer (ids); erase: taken away as the editor’s Erase: off a layer, hidden by its mask (it can be shown again); off the photo, filled from around it; background: all but the selection taken away, off a layer or the photo; adjust: a new Adjust layer that changes only the selection (set_values its stepId): it lies over the layer aimed at, so it changes that layer and all under it there; copy: to a new Pixels layer, from what shows or one layer (ids); new_layer: what shows, whole, on a new layer on top with the selection as its mask (to change later); clean_edge: only the old background’s color taken from along its edge, over what shows. mask, new_layer and clean_edge take refine’s decontaminate (clean_edge: 100 when it is 0). With `layer`, a layer’s mask instead: feather, expand … refine, invert; density (amount, %: how much it hides); transform: it (or its `part`) alone, the layer staying; untie: it stays as the layer moves, tie: it goes along again; mask puts what is selected in it (how); off, on: all of it, or a `part` (its number in get_photo’s mask), kept; change_part: how it is combined, xy, its soft edge (amount); find_again: the part found anew in the picture as it is now, with other `values`; take_out: a part, or all of it; select: the mask as the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -1026,6 +1027,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           action: z
             .enum([
               'feather',
+              'density',
               ...CHANGES,
               'refine',
               'transform',
@@ -1209,6 +1211,13 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
             case 'feather':
               if (amount === null) throw new Error('Give the amount.');
               return featherMask(working, layer, amount);
+            case 'density':
+              if (amount === null) throw new Error('Give the amount.');
+              return thinMask(
+                working,
+                layer,
+                Math.max(0, Math.min(100, amount)),
+              );
             case 'transform':
               return transformMask(
                 working,
@@ -1277,6 +1286,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
         switch (action) {
           case 'on':
           case 'off':
+          case 'density':
           case 'change_part':
           case 'find_again':
           case 'take_out':

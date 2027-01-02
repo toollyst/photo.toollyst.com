@@ -173,7 +173,7 @@ export function areaBox(as: Area, frame: Size): Rect | null | undefined {
 
 /** The box a mask (a layer's props) lets show; all of the picture where the document doesn't say. */
 function maskBox(props: Readonly<Record<string, unknown>>, frame: Size): Rect {
-  if (props.maskInvert) return WHOLE;
+  if (props.maskInvert || Number(props.maskDensity ?? 100) < 100) return WHOLE;
   const soft = (box: Rect) =>
     grown(box, (Number(props.maskFeather) || 0) * FADES, frame);
   switch (props.mask) {

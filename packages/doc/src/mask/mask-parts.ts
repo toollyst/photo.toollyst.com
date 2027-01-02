@@ -46,6 +46,8 @@ export type MaskNow = Level & {
   /** Soft edge of all of it, % of the shorter side. */
   feather: number;
   invert: boolean;
+  /** How much of what it hides it does hide, %; all of it when left out. */
+  density?: number;
   /** Switched off as a whole. */
   off: boolean;
   /** `none`: it has no mask, all of the layer shows. `model`: a cutout that keeps what a model finds. */
@@ -236,6 +238,8 @@ export function maskIn(
   const feather = Number(props.maskFeather) || 0;
   const invert = props.maskInvert === true;
   const off = props.maskOff === true;
+  const density = Number(props.maskDensity ?? 100);
+  const thin = density < 100 ? { density } : {};
   if (props.mask === 'layer' && props.maskLuminance) return null;
   if (props.mask === 'area') {
     const area = normalizeArea(props.maskSelection);
@@ -250,6 +254,7 @@ export function maskIn(
       ...content.level,
       feather,
       invert: invert !== content.invert,
+      ...thin,
       off,
       is: 'parts',
     };
@@ -262,6 +267,7 @@ export function maskIn(
     parts: [{ op: 'add', shape: softened(shape, soft) }],
     feather: 0,
     invert,
+    ...thin,
     off,
     is: 'parts',
   };
@@ -674,6 +680,7 @@ export const NO_MASK = {
   maskSelection: null,
   maskFeather: 0,
   maskInvert: false,
+  maskDensity: 100,
 } as const;
 
 /** Whether a mask is the step's as it is kept but for its being off. */
@@ -716,6 +723,7 @@ export function maskedValues(step: Step, mask: MaskNow): Step['values'] {
       maskFeather: mask.feather,
     }),
     maskInvert: mask.invert,
+    maskDensity: mask.density ?? 100,
     ...(mask.off ? { maskOff: true } : {}),
   };
 }

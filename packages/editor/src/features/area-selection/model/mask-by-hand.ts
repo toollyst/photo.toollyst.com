@@ -572,6 +572,10 @@ export const invertMask = (photoId: string) =>
 export const featherMask = (photoId: string, feather: number, press?: string) =>
   wholeMask(photoId, (mask) => ({ ...mask, feather }), 'Feather mask', press);
 
+/** How much of what the mask hides it does hide, %. */
+export const thinMask = (photoId: string, density: number, press?: string) =>
+  wholeMask(photoId, (mask) => ({ ...mask, density }), 'Mask density', press);
+
 /** Takes a layer's mask off it; a cutout keeps all of the photo then. */
 export const removeMask = (photoId: string) =>
   wholeMask(photoId, emptied, 'Remove mask');

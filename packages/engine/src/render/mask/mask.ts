@@ -51,6 +51,8 @@ export type MaskValues = {
   maskSelection: Area | null;
   maskFeather: number;
   maskInvert: boolean;
+  /** % of what it hides; all when left out. */
+  maskDensity?: number;
 };
 
 /**
@@ -144,6 +146,7 @@ export async function maskWithin(
     shape,
     values.mask === 'linear' ? 0 : values.maskFeather,
     values.maskInvert,
+    values.maskDensity,
   );
 }
 

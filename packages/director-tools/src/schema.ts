@@ -157,12 +157,14 @@ const bare = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const repeats = (value: unknown, label: string) =>
   bare(label) !== '' && bare(String(value)).endsWith(bare(label));
 
-/** A hint that only says how the hand does it on the photo. */
-const BY_HAND = /\bpull the point\b/;
+/** What of a hint only says how the hand does it on the photo. */
+const BY_HAND =
+  /(^|(?<=\. ))(Drag the (frame|points)|Or pull the point|Press it first)\b[^.]*\.( |$)/g;
 
 /** What a prop is, for the model: its label, its hint, and what the type cannot say. */
 function describe(spec: PropSpec, extra = ''): string {
-  const hint = spec.hint && !BY_HAND.test(spec.hint) ? sentence(spec.hint) : '';
+  const said = spec.hint?.replace(BY_HAND, '').trim();
+  const hint = said ? sentence(said) : '';
   return [sentence(spec.label), hint, extra].filter(Boolean).join(' ');
 }
 
@@ -1189,7 +1191,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(
             spec,
-            'A vector path in 0–1 units of the layer’s box (placement): 0,0 its top left, 1,1 its bottom right. Curves are cubic Béziers through the handles.',
+            `${spec.whole ? '' : 'A vector path in 0–1 units of the layer’s box (placement): 0,0 its top left, 1,1 its bottom right. '}Curves are cubic Béziers through the handles.`,
           ),
         );
     }

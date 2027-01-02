@@ -45,6 +45,7 @@ export function sheetOf(
   if (
     props.mask !== 'area' ||
     props.maskInvert ||
+    (props.maskDensity ?? 100) !== 100 ||
     !props.wholeOf ||
     props.wholeOf !== saidOf(props)
   ) {

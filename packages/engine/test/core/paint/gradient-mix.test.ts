@@ -110,8 +110,8 @@ describe('the gradients Photoshop has besides linear and radial', () => {
   it('turns round the middle from its angle', () => {
     const made = fill('angle');
     expect(place(made, 50, 0.0001)).toBeCloseTo(0, 4);
-    const down = place(made, 0, 50);
-    const up = place(made, 0, -50);
+    const down = place(made, 0, 50) ?? 0;
+    const up = place(made, 0, -50) ?? 0;
     expect(down + up).toBeCloseTo(1, 6);
     expect(Math.min(down, up)).toBeCloseTo(0.25, 6);
     expect(place(made, -50, 0)).toBeCloseTo(0.5, 6);

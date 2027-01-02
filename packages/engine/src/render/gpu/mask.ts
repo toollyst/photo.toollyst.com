@@ -107,6 +107,17 @@ fn pixel(color: vec4f) -> vec4f { return vec4f(0.0, 0.0, 0.0, 1.0 - color.a); }
 `,
 };
 
+/** What it hides shows by what its density (0–1) leaves of it (`thin`). */
+const THIN: PixelPass = {
+  name: 'mask: density',
+  values: ['density'],
+  code: /* wgsl */ `
+fn pixel(color: vec4f) -> vec4f {
+  return vec4f(0.0, 0.0, 0.0, 1.0 - values.density * (1.0 - color.a));
+}
+`,
+};
+
 /** Only what is inside the mask kept (`keepInside`). */
 const KEEP_INSIDE: PixelPass = {
   name: 'keep inside',
@@ -120,8 +131,13 @@ fn pixel(color: vec4f) -> vec4f {
 };
 
 /** `picture` through a pass, the old one let go. */
-function then(device: GPUDevice, picture: Picture, pass: PixelPass): Picture {
-  const out = runPixelPass(device, pass, picture, {});
+function then(
+  device: GPUDevice,
+  picture: Picture,
+  pass: PixelPass,
+  values: Record<string, number> = {},
+): Picture {
+  const out = runPixelPass(device, pass, picture, values);
   closePicture(device, picture);
   return out;
 }
@@ -240,7 +256,7 @@ async function shapeOf(
  * its alpha where the layer shows; null when it shows everywhere. A
  * gradient is soft already; the others get the soft edge asked for
  * (`maskFeather`, % of the short side, blurred as `softenAndInvert`
- * blurs), then the inversion.
+ * blurs), then the inversion, then its density.
  */
 export async function gpuMaskOf(
   device: GPUDevice,
@@ -258,7 +274,9 @@ export async function gpuMaskOf(
     if (soft !== mask) closePicture(device, mask);
     mask = soft;
   }
-  return values.maskInvert ? then(device, mask, INVERT) : mask;
+  if (values.maskInvert) mask = then(device, mask, INVERT);
+  const density = (values.maskDensity ?? 100) / 100;
+  return density < 1 ? then(device, mask, THIN, { density }) : mask;
 }
 
 /**

@@ -177,6 +177,7 @@ export const history: Messages = {
   'Select mask': '마스크를 선택으로',
   'Invert mask': '마스크 반전',
   'Feather mask': '마스크 페더',
+  'Mask density': '마스크 농도',
   'Remove mask': '마스크 지우기',
   'Turn mask on': '마스크 켜기',
   'Turn mask off': '마스크 끄기',

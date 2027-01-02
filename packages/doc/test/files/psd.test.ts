@@ -289,6 +289,174 @@ describe('psdLayers', () => {
     expect(made.steps[1].values.text).toBe('One\u2028two\nthree');
   });
 
+  const square = {
+    paths: [
+      {
+        open: false,
+        knots: [
+          { points: [10, 10, 10, 10, 10, 10] },
+          { points: [60, 10, 60, 10, 60, 10] },
+          { points: [60, 60, 60, 60, 60, 60] },
+          { points: [10, 60, 10, 60, 10, 60] },
+        ],
+      },
+    ],
+  };
+  const box = { left: 10, top: 10, right: 60, bottom: 60 };
+
+  it('keeps how much each mask hides and its soft edge, and masks that are more than one', () => {
+    const made = imported({
+      width: 100,
+      height: 200,
+      children: [
+        {
+          ...pixelLayer('Both', { left: 0, top: 0, width: 100, height: 100 }),
+          vectorMask: square,
+          // What the two make, drawn by Photoshop: not one of them.
+          mask: {
+            ...box,
+            defaultColor: 0,
+            fromVectorData: true,
+            userMaskDensity: 0.75,
+            userMaskFeather: 3,
+            vectorMaskFeather: 2,
+            imageData: pixels(50, 50, [9, 9, 9, 255]),
+          },
+          realMask: {
+            ...box,
+            defaultColor: 255,
+            imageData: pixels(50, 50, [0, 0, 0, 255]),
+          },
+        },
+        {
+          ...pixelLayer('Three', { left: 0, top: 0, width: 100, height: 100 }),
+          clipping: true,
+          vectorMask: square,
+          mask: {
+            ...box,
+            defaultColor: 0,
+            imageData: pixels(50, 50, [9, 9, 9, 255]),
+          },
+        },
+      ],
+    });
+    const masks = made.steps.map(({ values }) => values);
+    expect(masks[0]).toMatchObject({
+      mask: 'pixels',
+      maskFeather: 6,
+      maskDensity: 75,
+    });
+    expect(masks[1]).toMatchObject({
+      mask: 'path',
+      maskFeather: 4,
+      maskDensity: 100,
+    });
+    // The third is on a layer between the two.
+    expect(masks.slice(2).map(({ mask }) => mask)).toEqual([
+      'layer',
+      'pixels',
+      'path',
+    ]);
+    const [, , , between, drawn] = made.steps;
+    expect(made.groups[between.groupId as string].parent).toBe(
+      made.layerIds[1],
+    );
+    expect(drawn.groupId).toBe(between.groupId);
+    expect(made.skipped).toEqual([]);
+  });
+
+  it('takes a mask nothing was painted in as one that hides everything', () => {
+    const made = imported({
+      width: 100,
+      height: 100,
+      children: [
+        {
+          ...pixelLayer('Hidden', { left: 0, top: 0, width: 100, height: 100 }),
+          mask: { left: 0, top: 0, right: 0, bottom: 0, defaultColor: 0 },
+        },
+        {
+          ...pixelLayer('Shown', { left: 0, top: 0, width: 100, height: 100 }),
+          mask: { left: 0, top: 0, right: 0, bottom: 0, defaultColor: 255 },
+        },
+      ],
+    });
+    expect(made.steps[0].values).toMatchObject({
+      mask: 'rect',
+      maskArea: { x: 0, y: 0, width: 1, height: 1 },
+      maskInvert: true,
+    });
+    expect(made.steps[2].values.mask).toBe('none');
+  });
+
+  it('fills past a shape its vector mask lets through', () => {
+    const made = imported({
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Soft',
+          ...box,
+          vectorMask: square,
+          vectorFill: { type: 'color', color: { r: 255, g: 0, b: 0 } },
+          mask: {
+            ...box,
+            defaultColor: 0,
+            fromVectorData: true,
+            vectorMaskDensity: 0.8,
+            imageData: pixels(50, 50, [255, 255, 255, 255]),
+          },
+        },
+      ],
+    });
+    expect(made.steps[0].values).toMatchObject({
+      mask: 'path',
+      maskDensity: 80,
+      maskFeather: 0,
+    });
+    expect(made.steps[1]).toMatchObject({
+      toolId: 'layer:fill',
+      values: { color: '#ff0000', mask: 'none' },
+    });
+  });
+
+  it('opens artboards as pages, each group kept to its own with its color behind', () => {
+    const made = imported({
+      width: 200,
+      height: 100,
+      children: [
+        {
+          name: 'Cover',
+          blendMode: 'pass through',
+          artboard: {
+            rect: { top: 0, left: 50, bottom: 100, right: 150 },
+            color: { r: 18, g: 108, b: 200 },
+            backgroundType: 4,
+          },
+          children: [
+            pixelLayer('In', { left: 0, top: 0, width: 200, height: 100 }),
+          ],
+        },
+      ],
+    });
+    expect(made.pages).toEqual([
+      { name: 'Cover', x: 50, y: 0, width: 100, height: 100 },
+    ]);
+    expect(made.steps[0].values).toMatchObject({
+      mask: 'rect',
+      maskArea: { x: 0.25, y: 0, width: 0.5, height: 1 },
+      maskFeather: 0,
+    });
+    expect(made.steps[1]).toMatchObject({
+      toolId: 'layer:fill',
+      values: { color: '#126cc8' },
+    });
+    const edit = importPsdLayers(EMPTY, made, 'poster');
+    expect(edit?.steps.at(-1)).toMatchObject({
+      toolId: 'layer:artboards',
+      values: { boards: made.pages },
+    });
+  });
+
   it('keeps layer masks, vector masks and clipping masks', () => {
     const psd: PsdFile = {
       width: 100,

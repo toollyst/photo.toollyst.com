@@ -408,12 +408,23 @@ export async function parityMask(
         maskInvert: true,
       },
       'path soft': { mask: 'path', maskFeather: 12 },
+      'path soft, density 40': {
+        mask: 'path',
+        maskFeather: 12,
+        maskDensity: 40,
+      },
     };
     for (const [how, settings] of Object.entries(shapes)) {
       const values = maskValues(settings);
       const shape = await shapeOf(values);
       const soft = exactBlur(shape, width, height, sigma(values.maskFeather));
-      await compare(how, values, values.maskInvert ? inverted(soft) : soft);
+      const turned = values.maskInvert ? inverted(soft) : soft;
+      const density = (values.maskDensity ?? 100) / 100;
+      await compare(
+        how,
+        values,
+        density < 1 ? turned.map((a) => 1 - density * (1 - a)) : turned,
+      );
     }
     // A clipping layer: its shape, softened, and its brightness.
     await compare(

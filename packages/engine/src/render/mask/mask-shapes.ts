@@ -107,22 +107,35 @@ export function fillBox(
 }
 
 /**
- * A drawn mask's soft edge (`feather`, % of the short side, 0 for none) and
- * inversion, as layer masks and area selections both take them: the canvas
- * to use from then on, and the box all of it is in where that was seen.
+ * A drawn mask's soft edge (`feather`, % of the short side, 0 for none),
+ * inversion, and how much it hides (`density`, %), as layer masks and area
+ * selections take them: the canvas to use from then on, and the box all of
+ * it is in where that was seen.
  */
 export function softenAndInvert(
   canvas: OffscreenCanvas,
   feather: number,
   inverted: boolean,
+  density = 100,
 ): Within {
   const sigma = (Math.min(canvas.width, canvas.height) * feather) / 200;
   const out = feather > 0 ? blurredWithin(canvas, sigma) : anywhere(canvas);
-  if (!inverted) return out;
+  if (!inverted && density >= 100) return out;
   const context = out.canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available.');
-  invert(context);
+  if (inverted) invert(context);
+  if (density < 100) thin(context, density / 100);
   return anywhere(out.canvas);
+}
+
+/** Lets what is clear show by what `density` (0–1) leaves of it. */
+function thin(context: OffscreenCanvasRenderingContext2D, density: number) {
+  context.save();
+  context.globalCompositeOperation = 'destination-over';
+  context.globalAlpha = 1 - density;
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+  context.restore();
 }
 
 /** Turns clear into opaque and opaque into clear. */

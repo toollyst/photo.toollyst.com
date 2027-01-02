@@ -273,6 +273,7 @@ export {
   THINGS,
   type Thing,
   type TurnedBox,
+  thinMask,
   tieMask,
   type Undrawn,
   useAimed,

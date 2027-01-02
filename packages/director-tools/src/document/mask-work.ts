@@ -158,6 +158,10 @@ export const featherMask = (working: Working, layer: string, amount: number) =>
     'Feather mask',
   );
 
+/** How much of what the mask hides it does hide, %. */
+export const thinMask = (working: Working, layer: string, density: number) =>
+  changed(working, layer, (mask) => ({ ...mask, density }), 'Mask density');
+
 /** Moves, sizes, turns or slants the mask alone, about its own middle: what it masks stays. */
 export async function transformMask(
   working: Working,

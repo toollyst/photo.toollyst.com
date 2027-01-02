@@ -72,7 +72,7 @@ const FOLDS: Fold[] = [
   {
     topic: 'masks',
     keys: Object.keys(MASK_PROPS).filter((key) => key !== 'mask'),
-    what: 'where the mask is',
+    what: 'the mask',
     intro:
       'A layer shows only where its mask is: set mask (on the layer’s own page) to the kind, and the values for that kind:',
   },

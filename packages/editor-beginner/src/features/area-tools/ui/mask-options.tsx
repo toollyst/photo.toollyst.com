@@ -21,6 +21,7 @@ import {
   removeMaskRow,
   setMaskHold,
   switchMask,
+  thinMask,
   tieMask,
   toolOf,
   useFinding,
@@ -854,39 +855,64 @@ function FoundValues({ photo, row }: { photo: Photo; row: MaskRow }) {
   }
 }
 
+const same = (value: number) => value;
+
 /**
  * One line, as tall whatever is picked: the soft edge of the part picked,
- * and what it was found by behind a button; with none, that of all the mask.
+ * and what it was found by behind a button; with none, that of all the mask, and its density.
  */
 function PickedLine({
   photo,
   row,
   feather,
+  density,
   some,
   locked,
 }: {
   photo: Photo;
   row: MaskRow | null;
   feather: number;
+  /** How much it hides, %; null where it takes none. */
+  density: number | null;
   some: boolean;
   locked: boolean;
 }) {
   const t = useT();
+  const densityId = useId();
   const busy = useFinding(({ now }) =>
     now?.photoId === photo.id ? now.thing : null,
   );
   if (!row || row.role === 'brush') {
     return (
-      <SoftLine
-        photo={photo}
-        name={t('Soften edge')}
-        value={feather}
-        disabled={!some || locked}
-        onChange={(next, press) => {
-          touchMask();
-          featherMask(photo.id, next, press);
-        }}
-      />
+      <div className="space-y-1">
+        <SoftLine
+          photo={photo}
+          name={t('Soften edge')}
+          value={feather}
+          disabled={!some || locked}
+          onChange={(next, press) => {
+            touchMask();
+            featherMask(photo.id, next, press);
+          }}
+        />
+        {density === null ? null : (
+          <ValueLine
+            id={densityId}
+            name={t('Mask density')}
+            value={density}
+            unit="%"
+            least={0}
+            most={100}
+            toSlider={same}
+            fromSlider={same}
+            disabled={!some || locked}
+            onChange={(next) => {
+              touchMask();
+              thinMask(photo.id, next, pressName());
+            }}
+          />
+        )}
+      </div>
     );
   }
   if (row.role === 'edge') {
@@ -1255,6 +1281,7 @@ export function MaskOptions({ photoId }: { photoId: string }) {
         photo={photo}
         row={row}
         feather={mask.feather}
+        density={mask.place === 'keep' ? null : (mask.density ?? 100)}
         some={mask.is === 'parts'}
         locked={locked}
       />

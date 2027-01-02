@@ -61,6 +61,7 @@ export function maskSaid(photo: PhotoDocument, id: string): JsonObject | null {
     ...(mask.off ? { off: true } : {}),
     ...(mask.invert ? { inverted: true } : {}),
     ...(mask.feather ? { feather: mask.feather } : {}),
+    ...(mask.density === undefined ? {} : { density: mask.density }),
   };
 }
 

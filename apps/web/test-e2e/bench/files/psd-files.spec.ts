@@ -76,6 +76,21 @@ test('every file of the folder', async ({ page }) => {
     const told: Record<string, unknown> = { name };
     if (photoId) {
       try {
+        // All of the canvas in one picture, not one of each artboard.
+        const { data: pages } = await callTool(
+          page,
+          'artboards',
+          { photoId, action: 'list' },
+          'auto',
+        );
+        for (const _ of (pages?.artboards as unknown[]) ?? []) {
+          await callTool(
+            page,
+            'artboards',
+            { photoId, action: 'remove', which: 0 },
+            'auto',
+          );
+        }
         const { bytes } = await exported(page, { photoId });
         writeFileSync(join(folder, `${name}.ours.png`), bytes);
         said = await words();

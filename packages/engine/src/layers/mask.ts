@@ -160,6 +160,17 @@ export const MASK_PROPS = {
     default: false,
     visible: masked,
   }),
+  /** Photoshop's Density: what the mask hides shows by the rest of it. */
+  maskDensity: prop.number({
+    label: 'Mask density',
+    hint: 'At 0 % what it hides shows.',
+    default: 100,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: masked,
+  }),
   /**
    * The mask switched off, kept as it is to be switched on again (Photoshop's
    * ⇧-click on its picture): the layer shows everywhere meanwhile. A layer

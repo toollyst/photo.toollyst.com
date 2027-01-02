@@ -34,6 +34,13 @@ export type PsdMask = {
   right?: number;
   defaultColor?: number;
   disabled?: boolean;
+  /** Drawn by Photoshop from the vector mask, not painted. */
+  fromVectorData?: boolean;
+  /** How much each of the layer's masks hides (0–1), and its soft edge, pixels. */
+  userMaskDensity?: number;
+  userMaskFeather?: number;
+  vectorMaskDensity?: number;
+  vectorMaskFeather?: number;
   imageData?: PsdPixels;
 };
 
@@ -313,7 +320,17 @@ export type PsdLayer = {
   /** The color it is marked with in the Layers panel ('none' for none). */
   layerColor?: 'none' | LayerMark;
   imageData?: PsdPixels;
+  /** Its pixel mask; with a vector mask beside it, both as one picture. */
   mask?: PsdMask;
+  /** The pixel mask alone, where `mask` is both. */
+  realMask?: PsdMask;
+  /** An artboard (a group at the top): its page, and what is behind its layers. */
+  artboard?: {
+    rect: { top: number; left: number; bottom: number; right: number };
+    color?: PsdColor;
+    /** 1 white, 2 black, 3 nothing, 4 its color. */
+    backgroundType?: number;
+  };
   vectorMask?: PsdVectorMask;
   text?: PsdText;
   adjustment?: unknown;

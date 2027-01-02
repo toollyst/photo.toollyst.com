@@ -98,6 +98,7 @@ export {
   removeMask,
   removeMaskRow,
   switchMask,
+  thinMask,
   tieMask,
 } from './model/mask-by-hand';
 export {

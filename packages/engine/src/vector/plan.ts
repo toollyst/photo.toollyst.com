@@ -186,6 +186,7 @@ function clipOf(
   if (
     Number(props.maskFeather) > 0 ||
     props.maskInvert === true ||
+    Number(props.maskDensity ?? 100) < 100 ||
     props.maskLuminance === true
   ) {
     return null;

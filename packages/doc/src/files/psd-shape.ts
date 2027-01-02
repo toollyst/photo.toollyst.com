@@ -52,6 +52,17 @@ export const isShapeLayer = (layer: PsdLayer) =>
   !layer.vectorMask.invert &&
   layer.vectorMask.paths.length > 0;
 
+/**
+ * Whether a shape layer's vector mask is soft or lets through (its Density
+ * and Feather): all of the picture filled then, seen through that mask. One
+ * with an outline stays a shape.
+ */
+export const isSoftShape = (layer: PsdLayer) =>
+  isShapeLayer(layer) &&
+  !layer.vectorStroke?.strokeEnabled &&
+  ((layer.mask?.vectorMaskDensity ?? 1) < 1 ||
+    (layer.mask?.vectorMaskFeather ?? 0) > 0);
+
 /** Whether a layer is a fill layer (a color or gradient, no shape) this import keeps as one. */
 export const isFillLayer = (layer: PsdLayer) =>
   !!layer.vectorFill &&

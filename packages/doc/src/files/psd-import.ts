@@ -1,4 +1,5 @@
 import {
+  type Artboard,
   clamp,
   type FormValues,
   FULL_PLACEMENT,
@@ -17,6 +18,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { maskValues } from '../area/area';
+import { setArtboards } from '../canvas/artboards';
 import type { PhotoDocument, Step, StepGroup } from '../document';
 import { type Edit, toolStep } from '../edit';
 import { type GlobalLight, usesGlobalLight } from '../layers/global-light';
@@ -41,6 +43,7 @@ import {
   fillLayerFromPsd,
   isFillLayer,
   isShapeLayer,
+  isSoftShape,
   shapeValues,
 } from './psd-shape';
 import { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
@@ -121,6 +124,32 @@ export function pixelsBox(layer: PsdLayer, file: Size): PsdBox | null {
 const hasBox = (box: Pick<PsdMask, 'top' | 'left' | 'bottom' | 'right'>) =>
   (box.right ?? 0) > (box.left ?? 0) && (box.bottom ?? 0) > (box.top ?? 0);
 
+/**
+ * A layer's pixel mask in use. Where there is a vector mask too, the file's
+ * own `mask` is what the two make (or the vector one drawn): only what was
+ * painted is taken, and the vector mask comes in as one.
+ */
+function pixelMaskOf({ mask, realMask, vectorMask }: PsdLayer): PsdMask | null {
+  const painted =
+    realMask ?? (mask?.fromVectorData && vectorMask ? null : mask);
+  return painted && !painted.disabled ? painted : null;
+}
+
+const round = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/** An artboard's page on the canvas; null for what is no artboard. */
+function pageOf({ artboard, name }: PsdLayer, file: Size): Artboard | null {
+  if (!artboard) return null;
+  const { left, top, right, bottom } = artboard.rect;
+  const x = Math.max(0, left);
+  const y = Math.max(0, top);
+  const width = Math.min(file.width, right) - x;
+  const height = Math.min(file.height, bottom) - y;
+  return width > 0 && height > 0
+    ? { name: name?.trim() || 'Artboard', x, y, width, height }
+    : null;
+}
+
 /** Every layer, with its key, the top level first and bottom up. */
 function* layersOf(
   layers: PsdLayer[] | undefined,
@@ -143,8 +172,8 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
   const file = { width: psd.width, height: psd.height };
   const pictures: PsdPicture[] = [];
   for (const [key, layer] of layersOf(psd.children)) {
-    const { mask } = layer;
-    if (mask && !mask.disabled && mask.imageData && hasBox(mask)) {
+    const mask = pixelMaskOf(layer);
+    if (mask?.imageData && hasBox(mask)) {
       pictures.push({ key: `${key}:mask`, kind: 'mask', mask });
     }
     const smart = smartObjectOf(layer, psd.linkedFiles, () => {});
@@ -490,6 +519,8 @@ export type PsdLayers = {
   skipped: string[];
   /** The file's global light, when an effect that came in uses it. */
   light?: GlobalLight;
+  /** The file's artboards, as the photo's pages. */
+  pages?: Artboard[];
 };
 
 const opacityOf = (layer: PsdLayer) =>
@@ -563,19 +594,65 @@ export function psdLayers(
       }
     }
     const pixels = assets[`${key}:mask`];
-    if (pixels) masks.push(maskValues({ kind: 'pixels', assetId: pixels }));
+    const painted = pixelMaskOf(layer);
+    const {
+      userMaskDensity,
+      userMaskFeather,
+      vectorMaskDensity,
+      vectorMaskFeather,
+    } = layer.mask ?? {};
+    /** A mask with its own Density (0–1) and Feather (pixels). */
+    const soft = (mask: FormValues, density = 1, feather = 0): FormValues => ({
+      ...mask,
+      // Its blur is as wide as Photoshop's: three boxes, `feather` its sigma.
+      maskFeather: Math.min(
+        100,
+        round((200 * feather) / Math.min(file.width, file.height)),
+      ),
+      ...(density < 1 ? { maskDensity: round(density * 100) } : {}),
+    });
+    if (pixels) {
+      masks.push(
+        soft(
+          maskValues({ kind: 'pixels', assetId: pixels }),
+          userMaskDensity,
+          userMaskFeather,
+        ),
+      );
+    } else if (painted && !hasBox(painted) && !painted.defaultColor) {
+      // Nothing was painted in it: it hides everything.
+      masks.push(
+        soft(
+          maskValues({
+            kind: 'rect',
+            rect: { x: 0, y: 0, width: 1, height: 1 },
+            feather: 0,
+            invert: true,
+          }),
+          userMaskDensity,
+        ),
+      );
+    }
     const vector = layer.vectorMask;
     // A shape layer's vector mask is its shape.
-    if (vector && !vector.disable && !isShapeLayer(layer)) {
+    if (
+      vector &&
+      !vector.disable &&
+      (!isShapeLayer(layer) || isSoftShape(layer))
+    ) {
       const path = vectorMaskPath(vector.paths, file, skip);
       if (path.length) {
         masks.push(
-          maskValues({
-            kind: 'path',
-            path,
-            feather: 0,
-            invert: !!vector.invert,
-          }),
+          soft(
+            maskValues({
+              kind: 'path',
+              path,
+              feather: 0,
+              invert: !!vector.invert,
+            }),
+            vectorMaskDensity,
+            vectorMaskFeather,
+          ),
         );
       }
     }
@@ -590,7 +667,7 @@ export function psdLayers(
     mix: FormValues,
   ): Step | null => {
     const shape =
-      isShapeLayer(layer) && layer.vectorMask
+      isShapeLayer(layer) && !isSoftShape(layer) && layer.vectorMask
         ? vectorMaskPath(layer.vectorMask.paths, file, skip)
         : [];
     if (shape.length && pathTool) {
@@ -613,7 +690,10 @@ export function psdLayers(
         groupId,
       );
     }
-    const filled = isFillLayer(layer) ? fillLayerFromPsd(layer, file) : null;
+    const filled =
+      isFillLayer(layer) || isSoftShape(layer)
+        ? fillLayerFromPsd(layer, file)
+        : null;
     const fillTool = filled && getTool(filled.toolId);
     if (filled && fillTool) {
       return toolStep(fillTool, { ...filled.values, ...mix }, [], groupId);
@@ -677,14 +757,48 @@ export function psdLayers(
     return { groupId, own };
   };
 
-  /** Masks for the slots there are; the rest said. */
-  const fit = (masks: FormValues[], slots: number) => {
-    if (masks.length > slots) skip('more masks on one layer than it can keep');
-    return masks.slice(0, slots);
+  /**
+   * The masks one layer can't take, as layers in layer `parent` with one
+   * each, one in the other: their own steps, and the innermost's id, what
+   * is masked goes on that.
+   */
+  const maskedIn = (
+    layer: PsdLayer,
+    index: number,
+    masks: FormValues[],
+    parent: string,
+  ): { steps: Step[]; within: string } => {
+    const made: Step[] = [];
+    let within = parent;
+    for (const mask of masks) {
+      const { groupId, own } = newBoard(
+        { name: layer.name },
+        index,
+        mask,
+        within,
+      );
+      made.push(own);
+      within = groupId;
+    }
+    return { steps: made, within };
   };
 
   /** A made layer: its group id and its steps, its own first. */
   type Made = { groupId: string; steps: Step[] };
+
+  /** What is behind an artboard's layers: its color, in layer `groupId`. */
+  const boardBehind = ({ artboard }: PsdLayer, groupId: string): Step[] => {
+    const fill = getTool('layer:fill');
+    const color =
+      artboard?.backgroundType === 1
+        ? '#ffffff'
+        : artboard?.backgroundType === 2
+          ? '#000000'
+          : artboard?.backgroundType === 4 && artboard.color
+            ? colorFromPsd(artboard.color)
+            : null;
+    return fill && color ? [toolStep(fill, { color }, [], groupId)] : [];
+  };
 
   /**
    * A group of the file as a layer (in `parent`), with its opacity,
@@ -699,6 +813,23 @@ export function psdLayers(
     parent?: string,
   ): Made | null => {
     const children = layer.children ?? [];
+    const page = pageOf(layer, file);
+    // An artboard shows only on its page.
+    if (page) {
+      masks.push(
+        maskValues({
+          kind: 'rect',
+          rect: {
+            x: page.x / file.width,
+            y: page.y / file.height,
+            width: page.width / file.width,
+            height: page.height / file.height,
+          },
+          feather: 0,
+          invert: false,
+        }),
+      );
+    }
     const blend = blendFromPsd(layer.blendMode);
     // Blend modes in a group passing them through reach under it: a layer
     // that passes through. Otherwise the same either way, and kept apart.
@@ -707,7 +838,7 @@ export function psdLayers(
       [...layersOf(children)].some(
         ([, each]) => (blendFromPsd(each.blendMode) ?? '') !== 'source-over',
       );
-    const [mask] = fit(masks, 1);
+    const [mask, ...more] = masks;
     const made = newBoard(
       layer,
       index,
@@ -725,12 +856,19 @@ export function psdLayers(
     if (passThrough) {
       groups[made.groupId] = { ...groups[made.groupId], passThrough: true };
     }
-    const contents = contentsOf(children, `${key}/`, made.groupId);
-    if (!contents.length) {
-      delete groups[made.groupId];
+    const inner = maskedIn(layer, index, more, made.groupId);
+    const board = boardBehind(layer, inner.within);
+    const contents = contentsOf(children, `${key}/`, inner.within);
+    if (!contents.length && !board.length) {
+      for (const { groupId } of [made.own, ...inner.steps]) {
+        if (groupId) delete groups[groupId];
+      }
       return null;
     }
-    return { groupId: made.groupId, steps: [made.own, ...contents] };
+    return {
+      groupId: made.groupId,
+      steps: [made.own, ...inner.steps, ...board, ...contents],
+    };
   };
 
   /**
@@ -748,11 +886,18 @@ export function psdLayers(
   ): Made | null => {
     // A smart object's picture is in its own space: its masks are the layer's.
     const smart = smartOf(layer, key);
-    const [outer, inner] = fit(masks, smart ? 1 : 2);
+    const [outer, ...rest] = masks;
+    // What it draws takes one itself; an adjustment has no layer between.
+    const inner = smart ? undefined : rest.pop();
+    const adjusts = !smart && !!layer.adjustment;
+    if (adjusts && rest.length) {
+      skip('more masks on one layer than it can keep');
+    }
     const style = styleFromPsd(layer.effects, file, skip, light);
     // Its Fill is the layer's own when it has effects or knocks out.
     const own = style || layer.knockout;
     const fill = own ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
+    const between = !!smart && (smart.filters.length > 0 || rest.length > 0);
     const made = newBoard(
       layer,
       index,
@@ -767,33 +912,38 @@ export function psdLayers(
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...knockoutFromPsd(layer),
         ...outer,
-        // With smart filters the placed picture is a layer in it, the
-        // filters over it: they apply to it as it is placed.
-        ...(smart && !smart.filters.length
-          ? { placement: smart.placement }
-          : {}),
+        // With smart filters (or more masks) the placed picture is a layer
+        // in it, the filters over it: they apply to it as it is placed.
+        ...(smart && !between ? { placement: smart.placement } : {}),
       },
       parent,
     );
+    const { steps: boards, within } = maskedIn(
+      layer,
+      index,
+      adjusts ? [] : rest,
+      made.groupId,
+    );
     const placed =
-      smart?.filters.length &&
+      smart &&
+      between &&
       newBoard(
         { ...layer, hidden: false },
         index,
         { placement: smart.placement },
-        made.groupId,
+        within,
       );
     const content = smart
       ? [
           ...(placed ? [placed.own] : []),
           bitmapStep(
             { assetId: smart.assetId, placement: FULL_PLACEMENT },
-            placed ? placed.groupId : made.groupId,
+            placed ? placed.groupId : within,
           ),
           ...smart.filters.map(({ toolId, values, enabled }) => {
             const tool = getTool(toolId);
             return tool
-              ? { ...toolStep(tool, values, [], made.groupId), enabled }
+              ? { ...toolStep(tool, values, [], within), enabled }
               : null;
           }),
         ].filter((step): step is Step => !!step)
@@ -804,14 +954,16 @@ export function psdLayers(
             inner,
             assets[`${key}:lut`],
           )
-        : [contentOf(layer, key, made.groupId, inner)].filter(
+        : [contentOf(layer, key, within, inner ?? {})].filter(
             (step): step is Step => !!step,
           );
     if (!content.length) {
-      delete groups[made.groupId];
+      for (const { groupId } of [made.own, ...boards]) {
+        if (groupId) delete groups[groupId];
+      }
       return null;
     }
-    return { groupId: made.groupId, steps: [made.own, ...content] };
+    return { groupId: made.groupId, steps: [made.own, ...boards, ...content] };
   };
 
   /** An adjustment layer's adjustments on its layer (`groupId`), each with its second mask. */
@@ -849,6 +1001,7 @@ export function psdLayers(
       if (
         layer.children ||
         layer.adjustment ||
+        masks.length > 1 ||
         hasStyles(layer.effects) ||
         layer.knockout ||
         blendIfFromPsd(layer.blendingRanges, () => {}) ||
@@ -861,7 +1014,7 @@ export function psdLayers(
         if (inner) made.push(...inner.steps);
         continue;
       }
-      const [mask] = fit(masks, 1);
+      const [mask] = masks;
       const step = contentOf(layer, key, groupId, { ...mixOf(layer), ...mask });
       if (!layer.clipping) base = step?.id ?? null;
       if (step) made.push({ ...step, enabled: !layer.hidden });
@@ -881,6 +1034,9 @@ export function psdLayers(
     steps.push(...made.steps);
     layerIds.push(made.groupId);
   }
+  const pages = (psd.children ?? []).flatMap(
+    (layer) => pageOf(layer, file) ?? [],
+  );
   const lit = steps.some((step) => usesGlobalLight(step));
   return {
     steps,
@@ -888,6 +1044,7 @@ export function psdLayers(
     layerIds,
     skipped: [...said],
     ...(lit ? { light } : {}),
+    ...(pages.length ? { pages } : {}),
   };
 }
 
@@ -902,9 +1059,11 @@ export function importPsdLayers(
   name: string,
 ): Edit<{ layerIds: string[]; stepIds: string[] }> | null {
   if (!layers.layerIds.length) return null;
+  const steps = [...photo.steps, ...layers.steps];
   return {
     label: `Import ${name}`,
-    steps: [...photo.steps, ...layers.steps],
+    steps:
+      setArtboards({ ...photo, steps }, layers.pages ?? [])?.steps ?? steps,
     groups: { ...photo.groups, ...layers.groups },
     selection: {
       kind: 'group',

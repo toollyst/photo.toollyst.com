@@ -112,6 +112,8 @@ export const engine: Messages = {
   'Shapes, gradients, brush strokes, color and tone ranges and the subject, added, taken away or intersected; worked out again from the picture under the layer.':
     '도형, 그라데이션, 브러시 획, 색과 톤 범위, 피사체를 더하고 빼고 교차합니다. 레이어 아래 사진에서 다시 구합니다.',
   'Mask soft edge': '마스크 페더',
+  'Mask density': '마스크 농도',
+  'At 0 % what it hides shows.': '0%면 가려진 곳이 모두 보입니다.',
   'Invert mask': '마스크 반전',
   'Mask switched off': '마스크 끔',
   'Mask stays as its layer moves': '레이어를 옮겨도 마스크는 제자리',
