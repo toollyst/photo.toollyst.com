@@ -1,9 +1,12 @@
 import {
   addPixelChannels,
+  hasBuiltPaths,
   importPsdLayers,
+  type PsdFile,
   psdLayers,
   psdPixels,
   stepAssets,
+  withPlainPaths,
 } from '@photo/doc';
 import {
   clippingPathOf,
@@ -25,6 +28,7 @@ import {
 import { translate } from '../../../shared/i18n';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { shortenMiddle } from '../../../shared/lib/format';
+import { loadPaper } from '../../../shared/lib/paper';
 import {
   channelFile,
   channelKey,
@@ -63,6 +67,15 @@ export type PsdOpened = {
   /** What did not come in, in plain words. */
   skipped: string[];
 };
+
+/** The file with its shapes worked out; as it is where paper.js doesn't load. */
+const plainPaths = async (psd: PsdFile): Promise<PsdFile> =>
+  hasBuiltPaths(psd)
+    ? loadPaper().then(
+        (paper) => withPlainPaths(psd, paper),
+        () => psd,
+      )
+    : psd;
 
 const NOT_PSD = 'It is not a Photoshop file.';
 const DAMAGED =
@@ -122,7 +135,7 @@ export async function openPsd(file: {
   const library = await loadAgPsd();
   const psd = await readPsdFile(library, file.bytes, {
     skipLinkedFilesData: false,
-  }).catch(() => null);
+  }).then(plainPaths, () => null);
   // Damaged in its layers only: the picture they made is still there.
   if (!psd?.children?.length) {
     if (!facts.pictured) throw new Error(DAMAGED);

@@ -675,7 +675,7 @@ describe('psdLayers', () => {
     expect(badge.values).toMatchObject({
       fillStyle: 'solid',
       fill: '#ff0000',
-      fillRule: 'nonzero',
+      fillRule: 'evenodd',
       strokeWidth: 4,
       stroke: '#0000ff',
       cap: 'round',

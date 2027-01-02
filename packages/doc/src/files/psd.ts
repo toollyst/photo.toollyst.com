@@ -47,7 +47,7 @@ type PsdPath = {
   fillRule?: 'even-odd' | 'non-zero';
 };
 
-type PsdVectorMask = {
+export type PsdVectorMask = {
   invert?: boolean;
   disable?: boolean;
   paths: PsdPath[];

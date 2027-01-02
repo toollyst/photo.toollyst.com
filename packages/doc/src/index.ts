@@ -646,6 +646,7 @@ export {
   psdPixelBits,
   psdPixels,
 } from './files/psd-import';
+export { hasBuiltPaths, withPlainPaths } from './files/psd-paths';
 export { shapeToPsd } from './files/psd-shape';
 export {
   type PsdSmart,

@@ -15,6 +15,7 @@ import {
   type PsdUnits,
   type PsdVectorContent,
 } from './psd';
+import { fillRuleOfPsd } from './psd-paths';
 import { noiseGradientFromPsd } from './psd-style';
 
 /*
@@ -163,7 +164,7 @@ export function shapeValues(
   const stroke = layer.vectorStroke;
   const fill = layer.vectorFill;
   const values: FormValues = {
-    fillRule: 'nonzero',
+    fillRule: fillRuleOfPsd(layer.vectorMask?.paths ?? []),
     ...(fill && stroke?.fillEnabled !== false
       ? fillOf(fill, skip)
       : { fillStyle: 'solid', fill: '#00000000' }),

@@ -8,12 +8,10 @@ import {
   LINE_SEPARATOR,
   lutFileBytes,
   type PathData,
-  type PathXY,
   type Placement,
   parseCube,
   reverseSubpath,
   type Size,
-  type Subpath,
   WARP_STYLES,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -38,6 +36,7 @@ import {
 } from './psd';
 import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
 import { smartFiltersFromPsd } from './psd-filters';
+import { pathOfPsd } from './psd-paths';
 import {
   fillLayerFromPsd,
   isFillLayer,
@@ -454,42 +453,29 @@ function textOf(
 
 /* Masks */
 
-const scaled = (point: PathXY, file: Size): PathXY => ({
-  x: point.x / file.width,
-  y: point.y / file.height,
-});
-
 /**
- * A vector mask's paths in 0–1 of the file: added shapes as they are, a
- * subtracted one turned the other way (a hole where it is inside the
- * rest); shapes that intersect or exclude are left out.
+ * A vector mask's paths in 0–1 of the file. One built of more than an added
+ * outline (`withPlainPaths` couldn't work it out): a subtracted one turned
+ * the other way (a hole where it is inside the rest), shapes that intersect
+ * or exclude left out.
  */
 function vectorMaskPath(
   paths: NonNullable<PsdLayer['vectorMask']>['paths'],
   file: Size,
   skip: (phrase: string) => void,
 ): PathData {
-  const path: PathData = [];
-  for (const each of paths) {
-    if (each.operation === 'intersect' || each.operation === 'exclude') {
+  return paths.flatMap((each): PathData => {
+    if (
+      paths.length > 1 &&
+      (each.operation === 'intersect' || each.operation === 'exclude')
+    ) {
       skip('vector mask shapes that intersect or exclude');
-      continue;
+      return [];
     }
-    const points = each.knots.flatMap(({ points: p }) => {
-      if (p.length < 6) return [];
-      const at = (x: number, y: number) => scaled({ x, y }, file);
-      const point = at(p[2], p[3]);
-      const corner = (x: number, y: number) =>
-        x === p[2] && y === p[3] ? null : at(x, y);
-      return [{ ...point, in: corner(p[0], p[1]), out: corner(p[4], p[5]) }];
-    });
-    if (points.length < 2) continue;
-    const subpath: Subpath = { closed: !each.open, points };
-    path.push(
+    return pathOfPsd([each], file).map((subpath) =>
       each.operation === 'subtract' ? reverseSubpath(subpath) : subpath,
     );
-  }
-  return path;
+  });
 }
 
 /* Layers */
