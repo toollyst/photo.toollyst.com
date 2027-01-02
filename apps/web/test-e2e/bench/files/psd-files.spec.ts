@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { exported, paste, start } from '../engine/agent';
-import { callTool, expect, stubAgPsd, test } from '../fixtures';
+import { exported, paste, start } from '../../engine/agent';
+import { callTool, expect, stubAgPsd, test } from '../../fixtures';
 
 /*
  * Photoshop files of a folder opened one after another, and what each
