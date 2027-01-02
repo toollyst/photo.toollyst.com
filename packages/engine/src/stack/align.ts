@@ -1,5 +1,5 @@
 import { boxBlur } from '../core/pixels/box-blur';
-import { gaussianPyramid, type Layer, levelsFor } from './pyramid';
+import { gaussianPyramid, halfOf, type Layer, levelsFor } from './pyramid';
 
 /*
  * Aligning photos of one scene taken one after another (Photoshop's
@@ -103,12 +103,13 @@ function solve(h: number[][], g: number[]): number[] | null {
   return m.map((row, i) => row[n] / row[i]);
 }
 
-/** One level's inverse compositional Lucas–Kanade, from `start`. */
+/** One level's inverse compositional Lucas–Kanade, from `start`; by the pixels `use` has alone, when given. */
 function refine(
   template: Layer,
   moving: Layer,
   start: Warp,
   translationOnly: boolean,
+  use?: Uint8Array,
 ): Warp {
   const { width, height, data } = template;
   const params = translationOnly ? 2 : 6;
@@ -119,7 +120,10 @@ function refine(
     new Array(params).fill(0),
   );
   for (let y = 1; y < height - 1; y += step) {
-    for (let x = 1; x < width - 1; x += step) {
+    // Of a part, a few lines may be all there is: no column is passed over in every row.
+    const first = use ? 1 + ((((y - 1) / step) * 3) % step) : 1;
+    for (let x = first; x < width - 1; x += step) {
+      if (use && !use[y * width + x]) continue;
       const tx = (data[y * width + x + 1] - data[y * width + x - 1]) / 2;
       const ty = (data[(y + 1) * width + x] - data[(y - 1) * width + x]) / 2;
       if (tx === 0 && ty === 0) continue;
@@ -297,13 +301,21 @@ function lightOf(gray: Float32Array, width: number, height: number) {
   return out;
 }
 
-/** How unlike two shots are with `warp` between them, over what both show; more than anything when they share too little. */
-function unlike(reference: Layer, moving: Layer, warp: Warp): number {
+/** How unlike two shots are with `warp` between them, over what both show (of `use`, when given); more than anything when they share too little. */
+function unlike(
+  reference: Layer,
+  moving: Layer,
+  warp: Warp,
+  use?: Uint8Array,
+): number {
   const { width, height, data } = reference;
   let sum = 0;
   let count = 0;
+  let all = 0;
   for (let y = 1; y < height - 1; y += 2) {
     for (let x = 1; x < width - 1; x += 2) {
+      if (use && !use[y * width + x]) continue;
+      all++;
       const value = sample(moving, ...apply(warp, x, y));
       if (Number.isNaN(value)) continue;
       // Past a strong edge, stronger says no more: one pole must not decide.
@@ -311,7 +323,6 @@ function unlike(reference: Layer, moving: Layer, warp: Warp): number {
       count++;
     }
   }
-  const all = ((width - 2) * (height - 2)) / 4;
   return count > all / 3 ? sum / count : Number.POSITIVE_INFINITY;
 }
 
@@ -360,4 +371,94 @@ export function lineUp(
   for (let k = reference - 1; k >= 0; k--) step(k, k + 1);
   for (let k = reference + 1; k < grays.length; k++) step(k, k - 1);
   return out;
+}
+
+/** Every cell of half the size whose pixels, and those beside them, are all in `use`. */
+function halfOfUse(use: Uint8Array, width: number, height: number): Uint8Array {
+  const w = halfOf(width);
+  const h = halfOf(height);
+  const out = new Uint8Array(w * h).fill(1);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (use[y * width + x]) continue;
+      for (let j = Math.max(0, (y - 1) >> 1); j <= (y + 2) >> 1 && j < h; j++) {
+        for (
+          let i = Math.max(0, (x - 1) >> 1);
+          i <= (x + 2) >> 1 && i < w;
+          i++
+        ) {
+          out[j * w + i] = 0;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Fewer pixels than this to go by, and two shots are taken as they lie. */
+const LEAST_USED = 400;
+/** How many times over two shots that nearly lie right are halved: what is left to find is a few pixels. */
+const NEAR_LEVELS = 4;
+
+/**
+ * Two shots that nearly lie right (gray, `width` × `height`) laid right by
+ * their edges where `use` has both (1s): what is in a hole, or past an edge
+ * of one of them, tells nothing. As they lie when nothing better is found.
+ */
+export function alignWhere(
+  reference: Float32Array,
+  moving: Float32Array,
+  use: Uint8Array,
+  width: number,
+  height: number,
+): Warp {
+  const layers = [reference, moving].map(
+    (gray): Layer => ({
+      width,
+      height,
+      channels: 1,
+      data: edgesOf(gray, width, height),
+    }),
+  );
+  const levels = Math.min(NEAR_LEVELS, levelsFor(width, height, 24));
+  const [refs, moves] = layers.map((layer) => gaussianPyramid(layer, levels));
+  const uses = [use];
+  for (let level = 1; level < levels; level++) {
+    const { width: w, height: h } = refs[level - 1];
+    uses.push(halfOfUse(uses[level - 1], w, h));
+  }
+  const near = ([a, b, c, d]: Warp) =>
+    Math.max(Math.abs(a - 1), Math.abs(b), Math.abs(c), Math.abs(d - 1)) <
+    BREATH;
+  let warp: Warp = IDENTITY;
+  for (let level = levels - 1; level >= 0; level--) {
+    const scale = 2 ** level;
+    const at = (w: Warp, by: number): Warp => [
+      w[0],
+      w[1],
+      w[2],
+      w[3],
+      w[4] * by,
+      w[5] * by,
+    ];
+    const used = uses[level].reduce((sum, v) => sum + v, 0);
+    if (used < LEAST_USED) continue;
+    for (const shiftOnly of [true, false]) {
+      const from = at(warp, 1 / scale);
+      const found = refine(
+        refs[level],
+        moves[level],
+        from,
+        shiftOnly,
+        uses[level],
+      );
+      const better =
+        found.every(Number.isFinite) &&
+        near(found) &&
+        unlike(refs[level], moves[level], found, uses[level]) <
+          unlike(refs[level], moves[level], from, uses[level]);
+      if (better) warp = at(found, scale);
+    }
+  }
+  return warp;
 }

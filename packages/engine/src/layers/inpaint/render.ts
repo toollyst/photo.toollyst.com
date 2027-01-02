@@ -40,6 +40,7 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     input,
     {
       fill: props.fill,
+      photos: props.photos,
       seed: props.seed,
       texture: props.detail / 100,
       holes: { kind: 'inpaint', props },

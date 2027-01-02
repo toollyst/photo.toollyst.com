@@ -200,7 +200,7 @@ export async function eraseSelected(
 export const fillFromAround = async (
   photoId: string,
   at: AimedAt,
-  { fill, margin }: { fill: FillBy; margin: number },
+  { fill, margin, photos }: { fill: FillBy; margin: number; photos?: string[] },
 ): Promise<boolean> =>
   !!(await doing(
     photoId,
@@ -209,10 +209,14 @@ export const fillFromAround = async (
     msg('Filling what is selected…'),
     async ({ photo, use, ports }) =>
       (await waitsForModel(photoId, fill, () => {
-        void fillFromAround(photoId, at, { fill, margin });
+        void fillFromAround(photoId, at, { fill, margin, photos });
       }))
         ? null
-        : fillAroundFlow(photo, { fill, margin, use, pick: true }, ports),
+        : fillAroundFlow(
+            photo,
+            { fill, margin, photos, use, pick: true },
+            ports,
+          ),
   ));
 
 /** Keeps only what is selected, of the photo (its cutout) or of a layer (its mask). */

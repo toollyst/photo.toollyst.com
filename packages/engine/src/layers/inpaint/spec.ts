@@ -21,14 +21,24 @@ export const inpaint = defineLayer({
   props: {
     fill: prop.select({
       label: 'Fill with',
-      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once.',
+      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene.',
       options: [
         { value: 'texture', label: 'Texture around it' },
         { value: 'model', label: 'Remove model' },
         { value: 'smooth', label: 'Smooth from its edges' },
+        { value: 'photo', label: 'Another photo' },
       ],
       // Fills made before the model keep theirs.
       default: 'texture',
+    }),
+    photos: prop.photos({
+      label: 'Another shot',
+      hint: 'Other shots of this scene, open too: the one that fits best is lined up, its light matched, and what it shows here is laid in.',
+      default: [],
+      max: 199,
+      selfFirst: false,
+      optional: true,
+      visible: (values) => values.fill === 'photo',
     }),
     pieces: prop.boolean({
       label: 'Long things in pieces',
@@ -57,7 +67,7 @@ export const inpaint = defineLayer({
       step: 0.5,
       unit: '×',
       slider: true,
-      visible: (values) => values.fill !== 'smooth',
+      visible: ({ fill }) => fill !== 'smooth' && fill !== 'photo',
     }),
     sampling: prop.select({
       label: 'Sampling area',

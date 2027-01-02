@@ -733,8 +733,8 @@ export const engine: Messages = {
   'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.':
     '마스크 영역의 내용을 지우고 둘레의 그림으로 채웁니다. 영역은 마스크로 정합니다: 사각형, 타원, 브러시 획.',
   'Fill with': '채우는 방식',
-  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once.':
-    '모델은 뒤에 있던 것을 그립니다. 넓은 곳도 되고 한 번만 받습니다. 질감은 둘레를 반복하고, 매끄럽게는 둘레의 벽이나 종이나 하늘을 바로 이어 메웁니다.',
+  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene.':
+    '모델은 뒤에 있던 것을 그립니다. 넓은 곳도 되고 한 번만 받습니다. 질감은 둘레를 반복하고, 매끄럽게는 둘레의 벽이나 종이나 하늘을 바로 이어 메웁니다. 다른 사진은 같은 장면을 찍은 사진의 그 자리를 보여 줍니다.',
   'Smooth from its edges': '매끄럽게',
   'Texture around it': '둘레 질감',
   'Remove model': '지우기 모델',
@@ -3429,4 +3429,13 @@ export const engine: Messages = {
     '사진의 원래 픽셀로 얼마나 번졌는지. 작게는 30픽셀쯤까지, 보통은 50까지, 크게는 그보다 넓을 때. 실제보다 크게 고르면 세부가 사라집니다.',
   'Make photos blurred by a shaking hand sharp again':
     '손이 떨려 번진 사진을 다시 또렷하게',
+  'Another shot': '다른 컷',
+  'Other shots of this scene, open too: the one that fits best is lined up, its light matched, and what it shows here is laid in.':
+    '함께 열어 둔 같은 장면의 다른 컷입니다. 가장 잘 맞는 컷을 찾아 자리와 밝기를 맞추고, 그 컷에 보이는 것을 이 자리에 넣습니다.',
+  'The other photos don’t show this place. Pick one taken of the same scene.':
+    '다른 사진에 이곳이 보이지 않습니다. 같은 장면을 찍은 사진을 고르세요.',
+  'The other photos don’t reach all of this place. Pick one that shows all of it.':
+    '다른 사진에 이곳이 다 나오지 않습니다. 이곳이 모두 보이는 사진을 고르세요.',
+  'Pick another open photo of the same scene to fill from.':
+    '채울 것을 가져올, 같은 장면의 열린 사진을 고르세요.',
 };

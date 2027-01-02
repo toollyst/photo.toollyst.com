@@ -5,12 +5,7 @@ import type { PixelBox } from '../../../retouch/pixels';
 import { AT_ONCE, inBands } from '../../bands';
 import { createCanvas, withPixels } from '../../canvas';
 import { scaledSize } from '../../screen/copy-sizes';
-import {
-  isWhole,
-  type ModelPicture,
-  pieceOf,
-  wholeOf,
-} from '../model-pictures';
+import { isWhole, pieceOf, wholeOf } from '../model-pictures';
 import type { PixelModel } from './pixel-model';
 import {
   allOf,

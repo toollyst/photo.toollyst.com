@@ -140,12 +140,14 @@ function laidIn(
 
 /** What fills what is erased: the model, or the texture round it. */
 export type EraseBy = 'model' | 'texture';
-/** The same, and smoothly from the edges of what is filled: a wall, a paper, a sky. */
-export type FillBy = EraseBy | 'smooth';
+/** The same, and smoothly from the edges of what is filled (a wall, a paper, a sky), or by another shot of the scene. */
+export type FillBy = EraseBy | 'smooth' | 'photo';
 
 /** How what is selected is filled from around it. */
 export type AreaFillBy = {
   fill: FillBy;
+  /** The other shots, for `photo`: open photos' ids. */
+  photos?: string[];
   /** How far past the selection it reaches, in % of the shorter side (`area-margin.ts`). */
   margin: number;
   /** Where (`areaUses`' `erase` or `fill`). */
@@ -163,7 +165,7 @@ export type AreaFillBy = {
  */
 export async function fillAroundFlow(
   photo: PhotoDocument,
-  { fill, margin, use, pick = false }: AreaFillBy,
+  { fill, photos = [], margin, use, pick = false }: AreaFillBy,
   ports: Ports & Pick<PhotoPorts, 'areaShare'>,
 ): Promise<Flow<string>> {
   const { frame } = ports;
@@ -191,6 +193,7 @@ export async function fillAroundFlow(
               values: {
                 ...NEW_FILL,
                 fill,
+                ...(photos.length ? { photos } : {}),
                 ...maskValues({ kind: 'area', area: mask }),
               },
               index,

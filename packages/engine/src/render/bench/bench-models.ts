@@ -28,16 +28,20 @@ import { skinArea } from '../../layers/face/skin-mask';
 import { gpuRenderers } from '../../layers/gpu-renderers';
 import { REMOVE_SIZE, removeModel } from '../../layers/inpaint/model-fill';
 import {
+  type FillPart,
   fillParts,
   holeOfAlpha,
   holeOnSquare,
 } from '../../layers/inpaint/parts';
+import { photoFill, type ReadPicture } from '../../layers/inpaint/photo-fill';
 import { upscaler } from '../../layers/upscale/model';
 import { guidedFilter } from '../../retouch/guided-filter';
 import { inpaintParallel } from '../../retouch/patch-match-parallel';
 import type { LevelPixels } from '../../retouch/pixels';
 import { smoothSkin } from '../../retouch/skin';
+import { smoothFill } from '../../retouch/smooth-fill';
 import { dilate } from '../../retouch/spot';
+import { createCanvas } from '../canvas';
 import { exactBlur, exactDecontaminated } from '../exact';
 import { assetPictures } from '../gpu/asset-pictures';
 import { rgbaOf } from '../gpu/color';
@@ -67,7 +71,7 @@ import {
 import {
   bytesOf,
   layerApart,
-  otherPhotoOf,
+  OTHER_PHOTO,
   pictureOf,
   shownApart,
 } from './bench-pictures';
@@ -157,6 +161,18 @@ const HOLE = {
   maskArea: { x: 0.42, y: 0.3, width: 0.1, height: 0.14 },
   maskFeather: 0,
 };
+
+/** Another shot of the bench's photo: in less light, a blue thing where `HOLE` is. */
+function otherShotOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(pictureOf(width, height), 0, 0);
+  context.fillStyle = 'rgb(0 0 0 / 0.2)';
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = '#2040c0';
+  context.fillRect(width * 0.44, height * 0.34, width * 0.06, height * 0.06);
+  return canvas.transferToImageBitmap();
+}
+
 /** A soft edge to clean along (`bench-parts.ts`'s Decontaminate). */
 const SOFT_EDGE = {
   mask: 'ellipse',
@@ -237,6 +253,11 @@ export const MODEL_CASES: Record<string, Case[]> = {
         maskFeather: 2,
         around: 1.5,
       },
+    },
+    { input: 'photo', given: { ...HOLE, fill: 'smooth' } },
+    {
+      input: 'photo',
+      given: { ...HOLE, fill: 'photo', photos: [OTHER_PHOTO] },
     },
   ],
   decontaminate: [
@@ -620,6 +641,13 @@ function exactTextureFill(
   return { width: area.width, height: area.height, data: levelsIn(filled) };
 }
 
+/** A canvas as `photoFill` reads it, at a size by Photoshop's bicubic. */
+const readable = (canvas: LevelCanvas): ReadPicture => ({
+  width: canvas.width,
+  height: canvas.height,
+  read: async (box, width, height) => bicubic(canvas.read(box), width, height),
+});
+
 /**
  * The exact Content-Aware Fill and Remove: the parts the 8-bit layer
  * plans, the texture filled by the parallel fill (the GPU's; the 8-bit
@@ -632,11 +660,34 @@ async function exactInpaint(props: Props, from: From) {
   const alpha = await maskFloats(props, from);
   if (!alpha) return canvas.painted;
   const parts = fillParts(holeOfAlpha(alpha), width, height, props as never);
-  for (const { area, own, avoid } of parts) {
-    const part =
-      props.fill === 'model'
-        ? await exactRemoved(canvas.read(area), own)
-        : exactTextureFill(floats, width, area, own, Number(props.seed), avoid);
+  const fromPhoto =
+    props.fill === 'photo'
+      ? await photoFill(
+          readable(canvas),
+          [
+            readable(
+              new LevelCanvas(
+                Float32Array.from(bytesOf(otherShotOf(width, height))),
+                width,
+                height,
+              ),
+            ),
+          ],
+          () => {},
+        )
+      : null;
+  const filled = (each: FillPart) => {
+    const { area, own, avoid } = each;
+    const seed = Number(props.seed);
+    if (fromPhoto) return fromPhoto(each, canvas.read(area));
+    if (props.fill === 'model') return exactRemoved(canvas.read(area), own);
+    if (props.fill === 'smooth')
+      return smoothFill(canvas.read(area), own, seed);
+    return exactTextureFill(floats, width, area, own, seed, avoid);
+  };
+  for (const each of parts) {
+    const { area, own } = each;
+    const part = await filled(each);
     canvas.paint(
       area,
       part,
@@ -752,23 +803,27 @@ async function picturesOf(device: GPUDevice, width: number, height: number) {
     subject: pictureOfBytes(device, bitmaps.subject),
     bright: pictureOfFloats(device, width, height, bright),
   };
+  const otherShot = otherShotOf(width, height);
+  const shot = pictureOfBytes(device, otherShot);
   const close = () => {
+    closePicture(device, shot);
     for (const picture of Object.values(pictures)) {
       closePicture(device, picture);
     }
     // The photo is the bench's kept one.
     bitmaps.subject.close();
+    otherShot.close();
   };
   const contextOf = (scale: number): GpuContext => ({
     ...NO_SETTINGS,
     device,
     scale,
     status: () => {},
-    photo: () => null,
+    photo: (id) => (id === OTHER_PHOTO ? shot : null),
     under: null,
     asset: assetPictures(device),
   });
-  return { bitmaps, pictures, close, contextOf };
+  return { bitmaps, otherShot, pictures, close, contextOf };
 }
 
 /**
@@ -835,7 +890,7 @@ export async function parityModels(
   layers: CompositeLayers,
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
-  const { bitmaps, pictures, close, contextOf } = await picturesOf(
+  const { bitmaps, otherShot, pictures, close, contextOf } = await picturesOf(
     device,
     width,
     height,
@@ -866,7 +921,7 @@ export async function parityModels(
           kind,
           layers.props(kind, entry.given),
           bitmap,
-          otherPhotoOf(width, height),
+          otherShot,
           null,
         );
         out[`8-bit ${kind} ${n}`] =

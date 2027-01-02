@@ -4,6 +4,7 @@ import type { FormValues } from '@photo/engine';
 
 import { type FillWay, fillWay } from '../../../shared/lib/fill-ways';
 import { aimedAt } from '../../../shared/model/tools/area-work';
+import { nextShot } from '../lib/next-shot';
 import {
   AROUND,
   type AroundFill,
@@ -13,6 +14,8 @@ import {
   ModelValues,
   type PatternPick,
   PatternValues,
+  type ShotFill,
+  ShotValues,
 } from '../ui/fill-values';
 import { startOf } from '../ui/layer-values';
 
@@ -26,6 +29,14 @@ const around =
   (fill: FillBy) =>
   async (photo: Photo, { margin }: AroundFill) =>
     fillFromAround(photo.id, await aimedAt(photo), { fill, margin });
+
+/** Fills by what the other shots show there. */
+const byShots = async (photo: Photo, { margin, photos }: ShotFill) =>
+  fillFromAround(photo.id, await aimedAt(photo), {
+    fill: 'photo',
+    margin,
+    photos,
+  });
 
 const colorOf = (kept: unknown): string | null =>
   typeof kept === 'string' && /^#[0-9a-f]{6}$/i.test(kept) ? kept : null;
@@ -92,5 +103,12 @@ export const EDITOR_FILL_WAYS: readonly FillWay[] = [
     start: () => AROUND,
     Values: ModelValues,
     fill: around('model'),
+  }),
+  fillWay<ShotFill>({
+    id: 'photo',
+    name: msg('Another photo'),
+    start: (photo) => ({ ...AROUND, photos: nextShot(photo.id) }),
+    Values: ShotValues,
+    fill: byShots,
   }),
 ];

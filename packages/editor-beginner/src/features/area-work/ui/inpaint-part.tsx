@@ -24,11 +24,13 @@ import { selectedLayer } from '../../../shared/model/layer-values';
 import { BarChip } from '../../../shared/ui/glass';
 import { MarginLine } from '../../../shared/ui/stage/margin-line';
 import { ThingCard } from '../../../shared/ui/thing-card';
+import { nextShot } from '../lib/next-shot';
 
 const BY: { fill: FillBy; name: string }[] = [
   { fill: 'texture', name: msg('From around') },
   { fill: 'smooth', name: msg('Smooth') },
   { fill: 'model', name: msg('Remove model') },
+  { fill: 'photo', name: msg('Another photo') },
 ];
 
 /**
@@ -46,7 +48,10 @@ function InpaintPart({ photo, step }: { photo: Photo; step: Step }) {
   };
   const fillBy = async (fill: FillBy) => {
     if (fill === values.fill) return;
-    if (fill !== 'model') set({ fill });
+    if (fill === 'photo') {
+      const has = (values.photos as string[] | undefined)?.length;
+      set({ fill, ...(has ? {} : { photos: nextShot(photo.id) }) });
+    } else if (fill !== 'model') set({ fill });
     else if (await modelsHere(itemsOf('erase'))) {
       set({ ...NEW_FILL, fill });
     } else void withThing(photo.id, 'erase', () => set({ ...NEW_FILL, fill }));

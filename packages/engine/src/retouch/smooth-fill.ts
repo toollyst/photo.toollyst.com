@@ -1,4 +1,4 @@
-import type { Pixels } from './pixels';
+import type { LevelPixels, Pixels } from './pixels';
 
 /*
  * A hole filled by what is round it running on into it, as smooth as a
@@ -101,7 +101,10 @@ function chance(seed: number) {
 }
 
 /** How far each pixel near the hole is off the mean of those beside it, all three colors at once: the grain round it. */
-function grainRound({ data, width, height }: Pixels, hole: Uint8Array) {
+function grainRound(
+  { data, width, height }: Pixels | LevelPixels,
+  hole: Uint8Array,
+) {
   const near = new Uint8Array(hole.length);
   for (let i = 0; i < hole.length; i++) {
     if (!hole[i]) continue;
@@ -144,17 +147,17 @@ function grainRound({ data, width, height }: Pixels, hole: Uint8Array) {
 }
 
 /** The picture with `hole` (1 a pixel) filled from its edges. */
-export function smoothFill(
-  picture: Pixels,
+export function smoothFill<T extends Pixels | LevelPixels>(
+  picture: T,
   hole: Uint8Array,
   seed = 1,
-): Pixels {
+): T {
   const { width, height } = picture;
-  const data = new Uint8ClampedArray(picture.data);
+  const data = picture.data.slice();
   const open = Uint8Array.from(hole, (each, i) =>
     each || picture.data[i * 4 + 3] < 128 ? 1 : 0,
   );
-  if (!open.includes(0)) return { width, height, data };
+  if (!open.includes(0)) return { width, height, data } as T;
   const color = new Float32Array(hole.length * 3);
   for (let i = 0; i < hole.length; i++)
     if (!open[i])
@@ -170,5 +173,5 @@ export function smoothFill(
     for (let c = 0; c < 3; c++) data[i * 4 + c] = color[i * 3 + c] + off[c];
     data[i * 4 + 3] = 255;
   }
-  return { width, height, data };
+  return { width, height, data } as T;
 }

@@ -7,10 +7,11 @@ import {
   ModelsCard,
   msg,
   type Photo,
+  PhotosControl,
   THINGS,
   useT,
 } from '@photo/editor';
-import { type FormValues, getLayerSpec } from '@photo/engine';
+import { type FormValues, getLayerSpec, type PhotosProp } from '@photo/engine';
 import {
   NativeSelect,
   NativeSelectOption,
@@ -186,6 +187,36 @@ export function AroundValues({ photo, value, onChange }: Change<AroundFill>) {
         onChange={(margin) => onChange({ margin })}
       />
       <FillsWhat photo={photo} />
+    </div>
+  );
+}
+
+/** Filled by other shots of the scene, too: which. */
+export type ShotFill = AroundFill & { photos: string[] };
+
+const SHOTS = getLayerSpec('inpaint')?.props.photos as PhotosProp;
+
+/** The shots it is filled from, one under another, and how far past the edge. */
+export function ShotValues({ photo, value, onChange }: Change<ShotFill>) {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      {value.photos.length ? null : (
+        <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {t('Open another photo of the same scene, then pick it here.')}
+        </p>
+      )}
+      <PhotosControl
+        id="fill-shots"
+        spec={SHOTS}
+        value={value.photos}
+        onChange={(photos) => onChange({ ...value, photos })}
+      />
+      <AroundValues
+        photo={photo}
+        value={value}
+        onChange={(next) => onChange({ ...value, ...next })}
+      />
     </div>
   );
 }

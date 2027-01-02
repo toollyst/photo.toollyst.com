@@ -1,3 +1,4 @@
+import type { Size } from '../../core/types';
 import { drawnBoxOf } from '../../render/gpu/bounds';
 import { layerMaskOf, maskAlphaIn } from '../../render/gpu/mask';
 import { brushOfAlpha, GpuRetouch } from '../../render/gpu/paint/retouch';
@@ -8,15 +9,18 @@ import {
   floatsOf,
   type Picture,
   pictureOfFloats,
+  pictureOfLevels,
 } from '../../render/gpu/picture';
 import type { GpuRenderer } from '../../render/gpu/renderer';
 import { sizedPicture } from '../../render/gpu/resample-filter';
 import type { MaskValues } from '../../render/mask/mask';
 import { holeIn, sampledBox } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
+import { smoothFill } from '../../retouch/smooth-fill';
 import type { RenderContext } from '../define';
 import { REMOVE_SIZE, removeModel } from './model-fill';
 import { FILLED, type FillPart, fillParts, holeOnSquare } from './parts';
+import { photoFill, type ReadPicture } from './photo-fill';
 import type { inpaint } from './spec';
 
 /*
@@ -131,6 +135,25 @@ function textureFilled(
   };
 }
 
+/** A picture of this engine (`box` of it drawn by `shown`, a new one) read as levels at a size. */
+const readable = (
+  device: GPUDevice,
+  { width, height }: Size,
+  shown: (box: PixelBox) => Picture,
+): ReadPicture => ({
+  width,
+  height,
+  read: async (box, w, h) => {
+    const whole = shown(box);
+    const small = sizedPicture(device, whole, w, h);
+    const data = await floatsOf(device, small);
+    if (small !== whole) closePicture(device, small);
+    closePicture(device, whole);
+    for (let i = 0; i < data.length; i++) data[i] *= 255;
+    return { width: w, height: h, data };
+  },
+});
+
 export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
   input,
   props,
@@ -159,11 +182,46 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
     found.drawn,
   );
   const byModel = props.fill === 'model';
+  const fromPhotos =
+    props.fill === 'photo' && parts.length
+      ? await photoFill(
+          readable(device, { width, height }, (box) => retouch.shown(box)),
+          props.photos.flatMap((id) => {
+            const shot = context.photo(id);
+            return shot
+              ? [
+                  readable(device, shot, (box) =>
+                    boxOfPicture(device, shot, box),
+                  ),
+                ]
+              : [];
+          }),
+          context.check ?? (() => {}),
+        )
+      : null;
   if (parts.length && !byModel) status('Filling the area…');
   // The fill reads the input as it is when only it shows (nothing painted
   // yet, nothing under it sampled): the very floats, so nothing is rounded.
   const sampleAll = props.sample === 'all' && Boolean(under);
   for (const [i, filled] of parts.entries()) {
+    if (fromPhotos || props.fill === 'smooth') {
+      const { area, own } = filled;
+      const around = await retouch.read(area);
+      const made = fromPhotos
+        ? await fromPhotos(filled, around)
+        : smoothFill(around, own, props.seed);
+      const part = pictureOfLevels(device, made);
+      const brush = brushOfAlpha(
+        device,
+        own.map((inside) => inside * 255),
+        area.width,
+        area.height,
+      );
+      retouch.paint(area, part, brush);
+      closePicture(device, brush);
+      closePicture(device, part);
+      continue;
+    }
     if (!byModel) {
       const { part, brush } = textureFilled(
         device,

@@ -29,13 +29,14 @@ beforeEach(() => {
 });
 afterEach(() => registerFillWays([]));
 
-test('the editor has five, a color first', () => {
+test('the editor has six, a color first', () => {
   expect(EDITOR_FILL_WAYS.map(({ id }) => id)).toEqual([
     'color',
     'pattern',
     'around',
     'smooth',
     'model',
+    'photo',
   ]);
 });
 

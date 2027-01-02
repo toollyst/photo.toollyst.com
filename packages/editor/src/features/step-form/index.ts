@@ -30,6 +30,7 @@ export {
   CurvePointFields,
 } from './ui/curve-graph';
 export { FontPicker } from './ui/font-picker';
+export { PhotosControl } from './ui/photos-control';
 export { RESET_ROOM, ResetButton } from './ui/reset-button';
 export { Setting } from './ui/setting';
 export { SettingGroupSection, SettingRows } from './ui/setting-group';

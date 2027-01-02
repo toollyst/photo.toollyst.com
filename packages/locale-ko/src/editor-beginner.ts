@@ -2974,4 +2974,7 @@ export const editorBeginner: Messages = {
     '손이 떨렸거나 움직여서 번진 사진에 씁니다. 초점이 나간 사진은 그대로입니다.',
   'shake, camera shake, motion blur, blurry, deblur':
     '흔들림, 손떨림, 모션 블러, 흐림, 번짐',
+  'Another photo': '다른 사진',
+  'Open another photo of the same scene, then pick it here.':
+    '같은 장면을 찍은 다른 사진을 연 뒤 여기서 고르세요.',
 };

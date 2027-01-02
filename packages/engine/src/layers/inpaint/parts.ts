@@ -4,7 +4,7 @@ import { longPieces } from '../../retouch/long-pieces';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import type { PropsOf } from '../../schema';
-import { modelLooks, smoothLooks, textureLooks } from './looks';
+import { modelLooks, photoLooks, smoothLooks, textureLooks } from './looks';
 import type { inpaint } from './spec';
 
 /*
@@ -69,7 +69,7 @@ function boundsWithin(
  * The parts of `hole` (1 = fill) on a `width` × `height` picture, in the
  * order they are filled: the model fills each separate thing from what is
  * round it, at its own size (a long thin one in `pieces`: `longPieces`);
- * so does the smooth one; the texture fill fills the whole hole at once. None when there is no
+ * so do the smooth one and another photo; the texture fill fills the whole hole at once. None when there is no
  * hole; too large a hole is refused. With `within` (a box every pixel of
  * the hole is in), only it is looked at.
  */
@@ -97,8 +97,9 @@ export function fillParts(
     );
   }
   const byModel = props.fill === 'model';
+  const byPhoto = props.fill === 'photo';
   const things =
-    byModel || props.fill === 'smooth'
+    byModel || byPhoto || props.fill === 'smooth'
       ? holeRegions(hole, width, height)
       : null;
   const cut =
@@ -123,7 +124,9 @@ export function fillParts(
       ? modelLooks(box, width, height)
       : props.fill === 'smooth'
         ? smoothLooks(box)
-        : textureLooks(box, props.around);
+        : byPhoto
+          ? photoLooks(box)
+          : textureLooks(box, props.around);
     const area = clipBox(
       // Only where painted: reaching to it, however far.
       props.sampling === 'include' && paintedBox
@@ -134,7 +137,9 @@ export function fillParts(
     );
     if (!area) continue;
     const own = new Uint8Array(area.width * area.height);
-    const last = cut?.last[label - 1] ?? label;
+    // Another shot is laid right by what isn't in any hole.
+    const last =
+      cut?.last[label - 1] ?? (byPhoto && regions ? parts.length : label);
     const unseen = last > label ? new Uint8Array(own.length) : undefined;
     const avoid = painted ? new Uint8Array(own.length) : undefined;
     const keepOut = props.sampling === 'include' ? 0 : 1;

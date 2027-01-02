@@ -10,14 +10,21 @@ import {
 } from '../../render/models/answering';
 import { hex, pictureKept } from '../../render/models/model-pictures';
 import { canvasOf } from '../../render/strokes/retouch';
+import { NO_PHOTO } from '../../retouch/from-photos';
 import { type FillOptions, inpaintSteps } from '../../retouch/patch-match';
-import { clipBox, type PixelBox, type Pixels } from '../../retouch/pixels';
+import {
+  clipBox,
+  type LevelPixels,
+  type PixelBox,
+  type Pixels,
+} from '../../retouch/pixels';
 import { smoothFill } from '../../retouch/smooth-fill';
 import type { RenderContext } from '../define';
 import { maskSaid } from '../mask';
 import { layerReads } from '../refs';
 import { modelFill, REMOVING } from './model-fill';
 import type { FillPart } from './parts';
+import { photoFill, type ReadPicture } from './photo-fill';
 
 /*
  * Worker only. Holes in the picture filled one after another, each from the
@@ -231,6 +238,36 @@ function madeIn(
   return any ? made : undefined;
 }
 
+/** A picture read by the 8-bit engine, as levels; `from` gives it anew each time, another photo's may be a newer one by then. */
+const readable = (
+  from: () => CanvasImageSource | null,
+  { width, height }: Size,
+): ReadPicture => ({
+  width,
+  height,
+  read: async (box, w, h) => {
+    const [canvas, drawn] = createCanvas(w, h);
+    drawn.imageSmoothingQuality = 'high';
+    const picture = from();
+    if (!picture) throw new Error(NO_PHOTO);
+    drawn.drawImage(picture, box.x, box.y, box.width, box.height, 0, 0, w, h);
+    const { data } = drawn.getImageData(0, 0, w, h);
+    canvas.width = 0;
+    return levelsOf({ width: w, height: h, data });
+  },
+});
+
+const levelsOf = ({ width, height, data }: Pixels): LevelPixels => ({
+  width,
+  height,
+  data: Float32Array.from(data),
+});
+const bytesOf = ({ width, height, data }: LevelPixels): Pixels => ({
+  width,
+  height,
+  data: Uint8ClampedArray.from(data),
+});
+
 /**
  * Fills `parts` of a `size` picture (`source`), one after another: each is
  * told to `lay` as it is done, its pixels clear but for what it filled, and
@@ -244,9 +281,12 @@ export async function fillHoles(
     fill,
     seed,
     texture,
+    photos = [],
     holes,
   }: {
     fill: string;
+    /** The other photos it is filled from, for `fill: 'photo'`. */
+    photos?: readonly string[];
     seed: number;
     /** How much of the photo's own texture goes over what a model draws, 0–1. */
     texture: number;
@@ -261,6 +301,17 @@ export async function fillHoles(
     parts.length > 1 ? createCanvas(width, height) : [null, null];
   workContext?.drawImage(source, 0, 0);
   const asked = byModel ? await askingFor(holes, context) : null;
+  const fromPhotos =
+    fill === 'photo'
+      ? await photoFill(
+          readable(() => source, { width, height }),
+          photos.flatMap((id) => {
+            const photo = context.photo(id);
+            return photo ? [readable(() => context.photo(id), photo)] : [];
+          }),
+          context.check,
+        )
+      : null;
   const far = percentOf(context, FILLING);
   /** How many of the holes the model has drawn, once it has to draw one. */
   let told = false;
@@ -268,7 +319,8 @@ export async function fillHoles(
     told = true;
     context.progress(done, parts.length, undefined, message);
   };
-  for (const [index, { area, own, hole, avoid }] of parts.entries()) {
+  for (const [index, part] of parts.entries()) {
+    const { area, own, hole, avoid } = part;
     if (index) await rest(context);
     const [crop, cropContext] = createCanvas(area.width, area.height);
     cropContext.drawImage(work ?? source, -area.x, -area.y);
@@ -294,20 +346,22 @@ export async function fillHoles(
             check: context.check,
           },
         )
-      : fill === 'smooth'
-        ? smoothFill(cropped, own, seed)
-        : await filledFromAround(
-            cropped,
-            own,
-            { seed, avoid },
-            context,
-            (done) => far((index + done) / parts.length),
-            {
-              holes,
-              which: `${index + 1}/${parts.length}`,
-              on: { width, height },
-            },
-          );
+      : fromPhotos
+        ? bytesOf(await fromPhotos(part, levelsOf(cropped)))
+        : fill === 'smooth'
+          ? smoothFill(cropped, own, seed)
+          : await filledFromAround(
+              cropped,
+              own,
+              { seed, avoid },
+              context,
+              (done) => far((index + done) / parts.length),
+              {
+                holes,
+                which: `${index + 1}/${parts.length}`,
+                on: { width, height },
+              },
+            );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {
       if (!own[i]) filled.data[i * 4 + 3] = 0;

@@ -28,6 +28,7 @@ describe('the photos a document’s layers read (RT-72)', () => {
         'displace',
         'heal',
         'image',
+        'inpaint',
         'match',
         'panorama',
         'pdf',

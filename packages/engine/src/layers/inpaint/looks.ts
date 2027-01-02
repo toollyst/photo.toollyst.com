@@ -57,3 +57,21 @@ export function textureLooks(box: PixelBox, around: number): PixelBox {
     height: box.height + 2 * room,
   };
 }
+
+/** How far round a hole the other shot is laid right by, in times its longer side, and no less than this many pixels. */
+const ROOM = 0.5;
+const LEAST_ROOM = 64;
+
+/** What is read of the picture round a part filled from another shot (`retouch/from-photos.ts`). */
+export function photoLooks(box: PixelBox): PixelBox {
+  const room = Math.max(
+    LEAST_ROOM,
+    Math.ceil(Math.max(box.width, box.height) * ROOM),
+  );
+  return {
+    x: box.x - room,
+    y: box.y - room,
+    width: box.width + 2 * room,
+    height: box.height + 2 * room,
+  };
+}

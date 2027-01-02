@@ -1128,11 +1128,15 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'erase, background, adjust without ids: null or "auto": the selected layer where the selection is on it, else the photo; "photo": the photo, under all laid on it.',
             ),
           by: z
-            .enum(['model', 'texture', 'smooth'])
+            .enum(['model', 'texture', 'smooth', 'photo'])
             .nullish()
             .describe(
-              'erase off the photo: what fills it ("smooth": a plain wall, paper or sky runs on); null: the remove model.',
+              'erase off the photo: what fills it ("smooth": a plain wall, paper or sky runs on; "photo": what `photos` show there); null: the remove model.',
             ),
+          photos: z
+            .array(z.string())
+            .nullish()
+            .describe('by "photo": open photos of the same scene, by id.'),
           margin: z
             .number()
             .min(0)
@@ -1182,6 +1186,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
           opacity,
           on,
           by,
+          photos,
           margin,
           part,
           how,
@@ -1440,6 +1445,7 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
                     document,
                     {
                       fill,
+                      ...(photos ? { photos } : {}),
                       margin: margin ?? USUAL_MARGIN,
                       use,
                     },

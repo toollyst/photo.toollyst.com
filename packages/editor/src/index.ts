@@ -589,6 +589,7 @@ export {
   keepFontMix,
   type LookWithout,
   LookWithoutContext,
+  PhotosControl,
   type Points,
   pickedMix,
   pointOf,
