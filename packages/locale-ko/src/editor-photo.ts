@@ -229,6 +229,7 @@ export const editorPhoto: Messages = {
   'shape outlines in an angle or diamond gradient (as linear)':
     '각도·다이아몬드 그라데이션인 모양 윤곽선(선형으로)',
   'dash patterns longer than three dashes': '선이 셋보다 많은 점선 패턴',
+  'fills of lines with open ends': '끝이 열린 선의 칠',
   'more than one shadow, stroke or color overlay of a kind':
     '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
   'blend modes of layer styles (as Normal)':

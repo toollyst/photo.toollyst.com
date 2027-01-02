@@ -31,6 +31,11 @@ import {
   layToPsd,
 } from './psd-gradient';
 import { fillRuleOfPsd } from './psd-paths';
+import type {
+  PatternLies,
+  PsdPatternsHeld,
+  PsdPatternUse,
+} from './psd-pattern';
 import { noiseGradientFromPsd } from './psd-style';
 
 /*
@@ -39,14 +44,25 @@ import { noiseGradientFromPsd } from './psd-style';
  * color or a gradient (linear, radial, or noise), its outline's width,
  * color, ends, corners, alignment and dashes. A fill layer (a fill with no
  * shape) is a Fill layer for a color, and for a gradient a path over the
- * whole picture filled the same way. A pattern fill is neither here: the
- * layer comes in as its pixels. Pure.
+ * whole picture filled the same way, as for a pattern the file holds. One
+ * the file doesn't hold is neither: the layer comes in as its pixels. Pure.
  */
 
+/** A pattern of the file as a layer's fill repeats it from `corner` (`layOfPattern`), its picture `image`; null for one the file doesn't hold. */
+export type PatternIn = (
+  use: PsdPatternUse,
+  layer: PsdLayer,
+  corner?: { x: number; y: number },
+) => PatternLies | null;
+
+/** Whether a layer is filled with what this import can fill with. */
+const hasFill = ({ vectorFill }: PsdLayer, held: PsdPatternsHeld) =>
+  !!vectorFill &&
+  (vectorFill.type !== 'pattern' || held.has(vectorFill.id ?? ''));
+
 /** Whether a layer is a shape layer this import keeps as a shape. */
-export const isShapeLayer = (layer: PsdLayer) =>
-  !!layer.vectorFill &&
-  layer.vectorFill.type !== 'pattern' &&
+export const isShapeLayer = (layer: PsdLayer, held: PsdPatternsHeld) =>
+  hasFill(layer, held) &&
   !!layer.vectorMask &&
   !layer.vectorMask.disable &&
   !layer.vectorMask.invert &&
@@ -57,16 +73,15 @@ export const isShapeLayer = (layer: PsdLayer) =>
  * and Feather): all of the picture filled then, seen through that mask. One
  * with an outline stays a shape.
  */
-export const isSoftShape = (layer: PsdLayer) =>
-  isShapeLayer(layer) &&
+export const isSoftShape = (layer: PsdLayer, held: PsdPatternsHeld) =>
+  isShapeLayer(layer, held) &&
   !layer.vectorStroke?.strokeEnabled &&
   ((layer.mask?.vectorMaskDensity ?? 1) < 1 ||
     (layer.mask?.vectorMaskFeather ?? 0) > 0);
 
-/** Whether a layer is a fill layer (a color or gradient, no shape) this import keeps as one. */
-export const isFillLayer = (layer: PsdLayer) =>
-  !!layer.vectorFill &&
-  layer.vectorFill.type !== 'pattern' &&
+/** Whether a layer is a fill layer (a fill with no shape) this import keeps as one. */
+export const isFillLayer = (layer: PsdLayer, held: PsdPatternsHeld) =>
+  hasFill(layer, held) &&
   (!layer.vectorMask || layer.vectorMask.paths.length === 0);
 
 /** The whole picture as a path: a path layer's values that fill it all. */
@@ -87,14 +102,15 @@ const WHOLE = {
 
 /**
  * A fill layer as a layer here: a Fill layer's values for a color, a path
- * layer's (the whole picture) for a gradient.
+ * layer's (the whole picture) for a gradient or a pattern.
  */
 export function fillLayerFromPsd(
   layer: PsdLayer,
   file: Size,
+  patternIn: PatternIn,
 ): { toolId: string; values: FormValues } | null {
   const fill = layer.vectorFill;
-  if (!fill || fill.type === 'pattern') return null;
+  if (!fill) return null;
   if (fill.type === 'color') {
     return {
       toolId: 'layer:fill',
@@ -111,6 +127,7 @@ export function fillLayerFromPsd(
     !mask.defaultColor &&
     right > left &&
     bottom > top &&
+    fill.type !== 'pattern' &&
     fill.align !== false;
   const box = masked
     ? { x: left, y: top, width: right - left, height: bottom - top }
@@ -121,7 +138,7 @@ export function fillLayerFromPsd(
       ...WHOLE,
       fillRule: 'nonzero',
       strokeWidth: 0,
-      ...fillOf(fill, box, whole),
+      ...fillOf(layer, fill, patternIn, box, whole),
     },
   };
 }
@@ -132,14 +149,33 @@ const round = (n: number, places = 2) =>
   Math.round(n * 10 ** places) / 10 ** places;
 
 /** A gradient's or a color's fill values (`fill…`) over `box` (pixels), for what fills `on`. */
-function fillOf(content: PsdVectorContent, box: Box, on = box): FormValues {
+function fillOf(
+  layer: PsdLayer,
+  content: PsdVectorContent,
+  patternIn: PatternIn,
+  box: Box,
+  on = box,
+): FormValues {
   if (content.type === 'color') {
     return {
       fillStyle: 'solid',
       fill: colorFromPsd(content.color),
     };
   }
-  if (content.type === 'pattern') return {};
+  if (content.type === 'pattern') {
+    const lies = patternIn(content, layer, on);
+    return lies
+      ? {
+          fillStyle: 'pattern',
+          fillPattern: 'image',
+          fillPatternImage: lies.image,
+          fillPatternSize: lies.size,
+          fillPatternAngle: lies.angle,
+          fillPatternX: lies.x,
+          fillPatternY: lies.y,
+        }
+      : {};
+  }
   const laid = layFromPsd(content, box, true, on);
   if (content.type === 'noise') {
     return {
@@ -179,6 +215,7 @@ export function shapeValues(
   file: Size,
   box: Box,
   skip: (phrase: string) => void,
+  patternIn: PatternIn,
 ): FormValues {
   const stroke = layer.vectorStroke;
   const fill = layer.vectorFill;
@@ -186,8 +223,10 @@ export function shapeValues(
     fillRule: fillRuleOfPsd(layer.vectorMask?.paths ?? []),
     ...(fill && stroke?.fillEnabled !== false
       ? fillOf(
+          layer,
           fill,
-          'align' in fill && fill.align === false
+          patternIn,
+          fill.type !== 'pattern' && 'align' in fill && fill.align === false
             ? { x: 0, y: 0, ...file }
             : box,
           box,

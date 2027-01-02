@@ -118,6 +118,11 @@ export async function pictureFile(
   profile?: Uint8Array,
 ): Promise<Blob | null> {
   if (picture.kind === 'smart') return smartFile(picture.smart);
+  if (picture.kind === 'pattern') {
+    const { bounds, data } = picture.pattern;
+    const size = { width: bounds.w, height: bounds.h };
+    return png(new Uint8ClampedArray(data), size, { x: 0, y: 0 }, size);
+  }
   if (picture.kind === 'lut') {
     const bytes = psdLutBytes(picture);
     return bytes
@@ -179,8 +184,11 @@ export function channelFile(plane: Uint8Array, size: Size): Promise<Blob> {
   return png(data, size, { x: 0, y: 0 }, size);
 }
 
-/** The picture of a file a smart object holds; null when it doesn't read. */
-const smartFile = ({ data, type }: PsdSmart): Promise<Blob | null> =>
-  type === 'psd'
-    ? filePicture(new Uint8Array(data).buffer).catch(() => null)
-    : Promise.resolve(new Blob([new Uint8Array(data)], { type }));
+/** The picture of a file a smart object holds; null when it doesn't read, or the file was saved without one. */
+async function smartFile({ data, type }: PsdSmart): Promise<Blob | null> {
+  const bytes = new Uint8Array(data);
+  if (type !== 'psd') return new Blob([bytes], { type });
+  return psdFacts(bytes)?.pictured
+    ? filePicture(bytes.buffer).catch(() => null)
+    : null;
+}

@@ -9,6 +9,7 @@ import {
 } from '@photo/engine';
 
 import type { LayerMark } from '../document';
+import type { PsdPatternOverlay, PsdPatternUse } from './psd-pattern';
 
 /*
  * A Photoshop file (PSD) as the ag-psd library reads and writes it, the
@@ -111,7 +112,7 @@ export type PsdUnits = { units: string; value: number };
 export type PsdContour = { name: string; curve: { x: number; y: number }[] };
 
 /** What every layer effect has: whether it is on, and in the dialog. */
-type PsdEffect = {
+export type PsdEffect = {
   present?: boolean;
   showInDialog?: boolean;
   enabled?: boolean;
@@ -165,6 +166,7 @@ type PsdStroke = PsdEffect & {
     align?: boolean;
     interpolationMethod?: PsdInterpolation;
   };
+  pattern?: PsdPatternUse;
 };
 
 export type PsdBevel = PsdEffect & {
@@ -229,7 +231,7 @@ export type PsdVectorContent =
       align?: boolean;
       interpolationMethod?: PsdInterpolation;
     })
-  | { type: 'pattern' };
+  | ({ type: 'pattern' } & PsdPatternUse);
 
 export type PsdGradientOverlay = Omit<PsdEffect, 'color'> & {
   type?: string;
@@ -256,7 +258,7 @@ export type PsdEffects = {
   bevel?: PsdBevel;
   satin?: PsdSatin;
   gradientOverlay?: PsdGradientOverlay[];
-  patternOverlay?: PsdEffect;
+  patternOverlay?: PsdPatternOverlay;
 };
 
 export type PsdTextStyle = {
@@ -357,6 +359,8 @@ export type PsdLayer = {
   /** Blend If: each range black low, black high, white low, white high. */
   blendingRanges?: PsdBlendingRanges;
   /** Knockout (the file says only whether, as Shallow). */
+  /** Where what is linked with the layer starts (a pattern), in pixels of the file. */
+  referencePoint?: { x: number; y: number };
   knockout?: boolean;
   /** A smart object: the file it holds (by `id`) and where its corners are. */
   placedLayer?: PsdPlaced;
@@ -417,6 +421,16 @@ export type PsdBlendingRanges = {
   ranges: { sourceRange: number[]; destRange: number[] }[];
 };
 
+/** A pattern the file holds: one repeat of it. */
+export type PsdPattern = {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  bounds: { x: number; y: number; w: number; h: number };
+  data: Uint8Array;
+};
+
 export type PsdFile = {
   width: number;
   height: number;
@@ -428,6 +442,8 @@ export type PsdFile = {
   imageResources?: { globalAngle?: number; globalAltitude?: number };
   /** The files its smart objects hold. */
   linkedFiles?: PsdLinkedFile[];
+  /** The patterns its layers repeat, as straight RGBA. */
+  patterns?: PsdPattern[];
 };
 
 /** The engine's blend modes by Photoshop's name (all 27, RT-135). */

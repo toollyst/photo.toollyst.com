@@ -32,6 +32,7 @@ import {
   type PsdFile,
   type PsdLayer,
   type PsdMask,
+  type PsdPattern,
   type PsdPixels,
   type PsdText,
   type PsdTextStyle,
@@ -40,10 +41,17 @@ import { adjustmentFromPsd, type PsdAdjustment } from './psd-adjust';
 import { smartFiltersFromPsd } from './psd-filters';
 import { pathOfPsd } from './psd-paths';
 import {
+  layOfPattern,
+  patternKey,
+  patternsHeld,
+  patternsOf,
+} from './psd-pattern';
+import {
   fillLayerFromPsd,
   isFillLayer,
   isShapeLayer,
   isSoftShape,
+  type PatternIn,
   shapeValues,
 } from './psd-shape';
 import { type PsdSmart, smartObjectOf, smartPlacement } from './psd-smart';
@@ -71,12 +79,13 @@ type Key = string;
 
 /**
  * What an import keeps as assets, by key: a layer's pixels, a layer
- * mask's, a smart object's, and a color lookup's .cube table.
+ * mask's, a smart object's, a pattern's, and a color lookup's .cube table.
  */
 export type PsdPicture =
   | { key: Key; kind: 'layer'; layer: PsdLayer; box: PsdBox }
   | { key: Key; kind: 'mask'; mask: PsdMask }
   | { key: Key; kind: 'smart'; smart: PsdSmart }
+  | { key: Key; kind: 'pattern'; pattern: PsdPattern }
   | PsdLut;
 
 /** A color lookup's .cube file, kept as its table (`psdLutBytes`). */
@@ -170,7 +179,15 @@ function* layersOf(
  */
 export function psdPixels(psd: PsdFile): PsdPicture[] {
   const file = { width: psd.width, height: psd.height };
-  const pictures: PsdPicture[] = [];
+  const held = patternsHeld(psd);
+  const used = new Set(
+    [...layersOf(psd.children)].flatMap(([, layer]) => patternsOf(layer)),
+  );
+  const pictures = (psd.patterns ?? []).flatMap((pattern): PsdPicture[] =>
+    used.delete(pattern.id) && held.has(pattern.id)
+      ? [{ key: patternKey(pattern.id), kind: 'pattern', pattern }]
+      : [],
+  );
   for (const [key, layer] of layersOf(psd.children)) {
     const mask = pixelMaskOf(layer);
     if (mask?.imageData && hasBox(mask)) {
@@ -193,7 +210,7 @@ export function psdPixels(psd: PsdFile): PsdPicture[] {
       });
     }
     if (layer.children || layer.adjustment || !layer.imageData) continue;
-    if (isShapeLayer(layer) || isFillLayer(layer)) continue;
+    if (isShapeLayer(layer, held) || isFillLayer(layer, held)) continue;
     if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
     const box = pixelsBox(layer, file);
     if (box) pictures.push({ key, kind: 'layer', layer, box });
@@ -507,6 +524,20 @@ function vectorMaskPath(
   });
 }
 
+/** A line closed straight from its end to its start, whatever handles those have. */
+function closedStraight(line: PathData[number]): PathData[number] {
+  if (line.closed) return line;
+  const last = line.points.length - 1;
+  return {
+    closed: true,
+    points: line.points.map((point, k) => ({
+      ...point,
+      in: k === 0 ? null : point.in,
+      out: k === last ? null : point.out,
+    })),
+  };
+}
+
 /* Layers */
 
 /** What one import made: new layers' steps and groups, and what didn't come in. */
@@ -568,6 +599,19 @@ export function psdLayers(
   if (!board || !textTool || !getTool(BITMAP_TOOL)) {
     return { steps, groups, layerIds, skipped: [] };
   }
+
+  const held = patternsHeld(psd);
+  /** A pattern of the file as `layer` repeats it, from `corner`; null for one the file doesn't hold. */
+  const patternIn: PatternIn = (use, layer, corner) => {
+    const tile = held.get(use.id ?? '');
+    const image = assets[patternKey(use.id ?? '')];
+    if (!tile || !image) return null;
+    return { image, ...layOfPattern(use, tile, layer, file, corner) };
+  };
+  const styleOf = (layer: PsdLayer) =>
+    styleFromPsd(layer.effects, file, skip, light, (use) =>
+      patternIn(use, layer),
+    );
 
   /** How a layer mixes: its opacity (times `times`) and blend. */
   const mixOf = (layer: PsdLayer, times = 1): FormValues => {
@@ -652,7 +696,7 @@ export function psdLayers(
     if (
       vector &&
       !vector.disable &&
-      (!isShapeLayer(layer) || isSoftShape(layer))
+      (!isShapeLayer(layer, held) || isSoftShape(layer, held))
     ) {
       const path = vectorMaskPath(vector.paths, file, skip);
       if (path.length) {
@@ -681,11 +725,19 @@ export function psdLayers(
     mix: FormValues,
   ): Step | null => {
     const shape =
-      isShapeLayer(layer) && !isSoftShape(layer) && layer.vectorMask
+      isShapeLayer(layer, held) && !isSoftShape(layer, held) && layer.vectorMask
         ? vectorMaskPath(layer.vectorMask.paths, file, skip)
         : [];
     if (shape.length && pathTool) {
-      const placed = placePath(shape, { width: 1, height: 1 });
+      const lines = shape.some(({ closed }) => !closed);
+      const filled = layer.vectorStroke?.fillEnabled !== false;
+      const drawn = !!layer.vectorStroke?.strokeEnabled;
+      if (lines && filled && drawn) skip('fills of lines with open ends');
+      const placed = placePath(
+        // Photoshop fills a line from its end to its start; a path here fills closed.
+        lines && filled && !drawn ? shape.map(closedStraight) : shape,
+        { width: 1, height: 1 },
+      );
       const { x, y, width, height } = placed.placement;
       const box = {
         x: x * file.width,
@@ -697,7 +749,7 @@ export function psdLayers(
         pathTool,
         {
           ...placed,
-          ...shapeValues(layer, file, box, skip),
+          ...shapeValues(layer, file, box, skip, patternIn),
           ...mix,
         },
         [],
@@ -705,8 +757,8 @@ export function psdLayers(
       );
     }
     const filled =
-      isFillLayer(layer) || isSoftShape(layer)
-        ? fillLayerFromPsd(layer, file)
+      isFillLayer(layer, held) || isSoftShape(layer, held)
+        ? fillLayerFromPsd(layer, file, patternIn)
         : null;
     const fillTool = filled && getTool(filled.toolId);
     if (filled && fillTool) {
@@ -860,7 +912,7 @@ export function psdLayers(
         opacity: Math.round((layer.opacity ?? 1) * 100),
         blend: blend ?? 'source-over',
         ...mask,
-        ...styleFromPsd(layer.effects, file, skip, light),
+        ...styleOf(layer),
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...knockoutFromPsd(layer),
       },
@@ -907,7 +959,7 @@ export function psdLayers(
     if (adjusts && rest.length) {
       skip('more masks on one layer than it can keep');
     }
-    const style = styleFromPsd(layer.effects, file, skip, light);
+    const style = styleOf(layer);
     // Its Fill is the layer's own when it has effects or knocks out.
     const own = style || layer.knockout;
     const fill = own ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;

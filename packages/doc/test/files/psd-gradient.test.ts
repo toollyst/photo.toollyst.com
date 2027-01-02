@@ -277,7 +277,13 @@ describe('a shape layer’s outline', () => {
   const read = (layer: PsdLayer) => {
     const said: string[] = [];
     return {
-      values: shapeValues(layer, file, box, (phrase) => said.push(phrase)),
+      values: shapeValues(
+        layer,
+        file,
+        box,
+        (phrase) => said.push(phrase),
+        () => null,
+      ),
       said,
     };
   };

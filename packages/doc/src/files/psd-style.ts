@@ -15,6 +15,7 @@ import {
   type LayerStyle,
   type NoiseGradient,
   type OverlayStyle,
+  type PatternLook,
   type ShadowStyle,
   type Size,
   STYLE_PROPS,
@@ -41,6 +42,11 @@ import {
   type PsdUnits,
 } from './psd';
 import { gradientFromPsd, gradientToPsd } from './psd-gradient';
+import {
+  overlaidPattern,
+  type PatternLies,
+  type PsdPatternUse,
+} from './psd-pattern';
 
 /*
  * A layer's style and Photoshop's layer effects, both ways: the drop
@@ -191,6 +197,7 @@ export function styleFromPsd(
   file: Size,
   skip: (phrase: string) => void,
   light: GlobalLight = GLOBAL_LIGHT,
+  patternIn: (use: PsdPatternUse) => PatternLies | null = () => null,
 ): FormValues | null {
   if (!effects) return null;
   const length = (units: PsdUnits | undefined) =>
@@ -229,6 +236,13 @@ export function styleFromPsd(
     ...rangeFromPsd(glow.range),
   });
 
+  const patternOf = (use: PsdPatternUse | undefined): PatternLook | null => {
+    const lies = use && patternIn(use);
+    return lies
+      ? { pattern: 'image', background: 'transparent', ...lies }
+      : null;
+  };
+
   const style: LayerStyle = {};
   const dropShadow = every(effects.dropShadow, (shadow) => ({
     ...shadowOf(shadow),
@@ -250,7 +264,11 @@ export function styleFromPsd(
     };
   }
   const stroke = every(effects.stroke, (stroke): StrokeStyle => {
-    if (stroke.fillType === 'pattern') skip('pattern strokes (as a color)');
+    const pattern =
+      stroke.fillType === 'pattern' ? patternOf(stroke.pattern) : null;
+    if (stroke.fillType === 'pattern' && !pattern) {
+      skip('pattern strokes (as a color)');
+    }
     const gradient =
       stroke.fillType === 'gradient' ? (stroke.gradient ?? null) : null;
     if (gradient?.style === 'shape burst') {
@@ -262,6 +280,7 @@ export function styleFromPsd(
       width: length(stroke.size),
       position: stroke.position ?? 'outside',
       blend: blendOf(stroke.blendMode),
+      ...(pattern && { pattern }),
       ...(gradient && {
         gradient: {
           ...gradientOf(gradient, gradient),
@@ -354,7 +373,17 @@ export function styleFromPsd(
       gloss: contourFromPsd(bevel.contour, skip),
     };
   }
-  if (on(effects.patternOverlay)) skip('pattern overlays');
+  const overlaid = on(effects.patternOverlay);
+  const overlay = overlaid && patternOf(overlaidPattern(overlaid));
+  if (overlay) {
+    style.patternOverlay = {
+      ...overlay,
+      ...hiding(overlaid),
+      color: '#000000',
+      opacity: Math.round((overlaid.opacity ?? 1) * 100),
+      blend: blendOf(overlaid.blendMode),
+    };
+  } else if (overlaid) skip('pattern overlays');
   if (!Object.keys(style).length) return null;
   if (effects.disabled) style.hidden = true;
   // In range, as a form would keep them.

@@ -910,6 +910,49 @@ describe('psdLayers', () => {
     });
   });
 
+  it('fills a line with open ends from its end to its start', () => {
+    const line = (stroke?: PsdLayer['vectorStroke']): PsdLayer => ({
+      name: 'Pen',
+      vectorFill: { type: 'color', color: { r: 0, g: 0, b: 0 } },
+      vectorMask: {
+        paths: [
+          {
+            open: true,
+            operation: 'combine',
+            knots: [
+              [10, 10],
+              [90, 10],
+              [90, 90],
+            ].map(([x, y]) => ({ linked: false, points: [x, y, x, y, x, y] })),
+          },
+        ],
+      },
+      ...(stroke ? { vectorStroke: stroke } : {}),
+    });
+    const opened = (layer: PsdLayer) => {
+      const { steps, skipped } = psdLayers(
+        { width: 100, height: 100, children: [layer] } as PsdFile,
+        { name: 'x', assets: {} },
+      );
+      const path = steps.find(({ toolId }) => toolId === 'layer:path');
+      const [line] = (path?.values.path ?? []) as { closed: boolean }[];
+      return { closed: line.closed, skipped };
+    };
+    expect(opened(line())).toEqual({ closed: true, skipped: [] });
+    const outline = {
+      strokeEnabled: true,
+      lineWidth: { units: 'Pixels' as const, value: 2 },
+    };
+    expect(opened(line({ ...outline, fillEnabled: false }))).toEqual({
+      closed: false,
+      skipped: [],
+    });
+    expect(opened(line({ ...outline, fillEnabled: true }))).toEqual({
+      closed: false,
+      skipped: ['fills of lines with open ends'],
+    });
+  });
+
   it('opens fill layers as a Fill, or a gradient over the whole picture', () => {
     const bytes = writePsdUint8Array({
       width: 100,

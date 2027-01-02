@@ -154,5 +154,28 @@ export function psdInOwnColors(
   const own = placed(psd.children ?? []);
   const children = at === pixels.length ? own : psd.children;
   const filled = { ...psd, ...(children ? { children } : {}) };
-  return read ? recolored(filled, read) : filled;
+  if (!read) return filled;
+  const patterns = psd.patterns?.map((pattern) => ({
+    ...pattern,
+    data: recoloredPixels(pattern.data, read),
+  }));
+  return recolored({ ...filled, ...(patterns ? { patterns } : {}) }, read);
+}
+
+/** A pattern's pixels (straight RGBA) through `read`, each color read once. */
+function recoloredPixels(data: Uint8Array, read: ReadColor): Uint8Array {
+  const out = data.slice();
+  const known = new Map<number, number[]>();
+  for (let i = 0; i < data.length; i += 4) {
+    const now = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    let shown = known.get(now);
+    if (!shown) {
+      shown = read([data[i] / 255, data[i + 1] / 255, data[i + 2] / 255]);
+      known.set(now, shown);
+    }
+    for (let c = 0; c < 3; c++) {
+      out[i + c] = Math.round(Math.min(1, Math.max(0, shown[c])) * 255);
+    }
+  }
+  return out;
 }

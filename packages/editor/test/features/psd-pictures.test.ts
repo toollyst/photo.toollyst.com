@@ -33,6 +33,13 @@ vi.mock('@photo/engine', async (original) => {
   };
 });
 
+const merged = vi.hoisted(() => new Blob(['merged']));
+
+vi.mock('../../src/features/open-photo/lib/decoded-file', async (original) => ({
+  ...(await original<object>()),
+  decodedToPng: async () => ({ blob: merged }),
+}));
+
 beforeEach(() => {
   written.length = 0;
 });
@@ -125,5 +132,44 @@ describe('a deep Photoshop file’s pixels', () => {
       true,
       true,
     ]);
+  });
+});
+
+describe('a smart object’s file', () => {
+  /** A file of one picture, and what it says of it: 1 that it was saved with it, 0 that it wasn't. */
+  async function held(pictured: 0 | 1) {
+    const picture = { width: 2, height: 1, data: new Float32Array(8).fill(1) };
+    const file = await encodePsd(picture, { depth: 16 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    const header = 26;
+    const resources = header + 4 + view.getUint32(header);
+    // Photoshop's version info, before the others.
+    const info = Uint8Array.of(
+      ...[0x38, 0x42, 0x49, 0x4d, 0x04, 0x21, 0, 0],
+      ...[0, 0, 0, 14, 0, 0, 0, 1, pictured, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    );
+    const length = new Uint8Array(4);
+    new DataView(length.buffer).setUint32(
+      0,
+      view.getUint32(resources) + info.length,
+    );
+    return new Uint8Array([
+      ...bytes.subarray(0, resources),
+      ...length,
+      ...info,
+      ...bytes.subarray(resources + 4),
+    ]);
+  }
+  const smart = (data: Uint8Array) =>
+    ({
+      key: '0',
+      kind: 'smart',
+      smart: { data, type: 'psd' },
+    }) as unknown as PsdPicture;
+
+  it('gives its picture, and none when it was saved without one', async () => {
+    expect(await pictureFile(psd, smart(await held(1)))).toBe(merged);
+    expect(await pictureFile(psd, smart(await held(0)))).toBeNull();
   });
 });
