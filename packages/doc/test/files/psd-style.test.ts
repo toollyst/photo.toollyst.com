@@ -140,11 +140,11 @@ describe('styleFromPsd', () => {
                 type: 'solid',
                 name: 'Two',
                 colorStops: [
-                  { color: { r: 255, g: 0, b: 0 }, location: 0, midpoint: 50 },
+                  { color: { r: 255, g: 0, b: 0 }, location: 0, midpoint: 0.5 },
                   {
                     color: { r: 0, g: 0, b: 255 },
                     location: 4096,
-                    midpoint: 50,
+                    midpoint: 0.5,
                   },
                 ],
                 opacityStops: [],

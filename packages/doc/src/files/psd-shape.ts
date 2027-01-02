@@ -1,8 +1,16 @@
 import {
+  type Between,
   boxToImage,
+  type ColorStop,
+  colorAt,
   type FormValues,
+  gradientStops,
+  isCanvasBlend,
+  MAX_APPEARANCE_DASHES,
   mapPath,
   noiseGradientValues,
+  normalizeAppearance,
+  resolveEntry,
   type Size,
 } from '@photo/engine';
 import type { Step } from '../document';
@@ -10,11 +18,18 @@ import { withinRange } from '../prop-range';
 import { outlineOf } from '../vector/paths';
 import {
   blendFromPsd,
+  blendToPsd,
   colorFromPsd,
   type PsdLayer,
   type PsdUnits,
   type PsdVectorContent,
 } from './psd';
+import {
+  gradientFromPsd,
+  gradientToPsd,
+  layFromPsd,
+  layToPsd,
+} from './psd-gradient';
 import { fillRuleOfPsd } from './psd-paths';
 import { noiseGradientFromPsd } from './psd-style';
 
@@ -65,7 +80,7 @@ const WHOLE = {
  */
 export function fillLayerFromPsd(
   layer: PsdLayer,
-  skip: (phrase: string) => void,
+  file: Size,
 ): { toolId: string; values: FormValues } | null {
   const fill = layer.vectorFill;
   if (!fill || fill.type === 'pattern') return null;
@@ -75,27 +90,38 @@ export function fillLayerFromPsd(
       values: { color: colorFromPsd(fill.color) },
     };
   }
+  const whole = { x: 0, y: 0, ...file };
+  // A mask that hides all but a part: the gradient runs over that part.
+  const { mask } = layer;
+  const { left = 0, top = 0, right = 0, bottom = 0 } = mask ?? {};
+  const masked =
+    mask &&
+    !mask.disabled &&
+    !mask.defaultColor &&
+    right > left &&
+    bottom > top &&
+    fill.align !== false;
+  const box = masked
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : whole;
   return {
     toolId: 'layer:path',
     values: {
       ...WHOLE,
       fillRule: 'nonzero',
       strokeWidth: 0,
-      ...fillOf(fill, skip),
+      ...fillOf(fill, box, whole),
     },
   };
 }
 
-const clamp = (n: number, low: number, high: number) =>
-  Math.min(high, Math.max(low, n));
+type Box = { x: number; y: number; width: number; height: number };
+
 const round = (n: number, places = 2) =>
   Math.round(n * 10 ** places) / 10 ** places;
 
-/** A gradient's or a color's fill values (`fill…`); Photoshop's angles turn the other way. */
-function fillOf(
-  content: PsdVectorContent,
-  skip: (phrase: string) => void,
-): FormValues {
+/** A gradient's or a color's fill values (`fill…`) over `box` (pixels), for what fills `on`. */
+function fillOf(content: PsdVectorContent, box: Box, on = box): FormValues {
   if (content.type === 'color') {
     return {
       fillStyle: 'solid',
@@ -103,44 +129,24 @@ function fillOf(
     };
   }
   if (content.type === 'pattern') return {};
-  const angle = (((360 - (content.angle ?? 90)) % 360) + 360) % 360;
-  const radial = content.style === 'radial';
-  if (content.style && !['linear', 'radial'].includes(content.style)) {
-    skip('shape gradients other than linear and radial (as linear)');
-  }
-  const style = { fillStyle: radial ? 'radial' : 'gradient', fillAngle: angle };
+  const laid = layFromPsd(content, box, true, on);
   if (content.type === 'noise') {
     return {
-      ...style,
+      ...laid,
       ...noiseGradientValues(noiseGradientFromPsd(content), 'fillGradient'),
     };
   }
-  if ((content.opacityStops ?? []).some((stop) => stop.opacity < 1)) {
-    skip('see-through shape gradients (solid)');
-  }
-  const stops = [...(content.colorStops ?? [])]
-    .sort((a, b) => a.location - b.location)
-    .map((stop) => ({
-      at: round(clamp(stop.location, 0, 1) * 100),
-      color: colorFromPsd(stop.color),
-    }));
-  const ordered = content.reverse
-    ? stops.map((stop) => ({ ...stop, at: round(100 - stop.at) })).reverse()
-    : stops;
-  const [first] = ordered;
-  const last = ordered.at(-1);
+  const { from, to, stops, between } = gradientFromPsd(
+    content,
+    content.interpolationMethod,
+    content.reverse,
+  );
   return {
-    ...style,
-    ...(content.interpolationMethod === 'perceptual'
-      ? { fillBetween: 'even' }
-      : {}),
-    fill: first?.color ?? '#000000',
-    fillEnd: last?.color ?? '#ffffff',
-    // Every stop where they aren't just the two ends.
-    fillStops:
-      ordered.length > 2 || (first?.at ?? 0) > 0 || (last?.at ?? 100) < 100
-        ? ordered
-        : [],
+    ...laid,
+    fill: from,
+    fillEnd: to,
+    fillStops: stops,
+    fillBetween: between,
   };
 }
 
@@ -154,11 +160,13 @@ const pixelsOf = (units: PsdUnits | undefined, resolution = 72) =>
 
 /**
  * A shape layer's fill and outline as a path layer's values (all but its
- * path and placement), lengths as % of the file's shorter side.
+ * path and placement), lengths as % of the file's shorter side; `box`:
+ * where its path is, in pixels.
  */
 export function shapeValues(
   layer: PsdLayer,
   file: Size,
+  box: Box,
   skip: (phrase: string) => void,
 ): FormValues {
   const stroke = layer.vectorStroke;
@@ -166,65 +174,226 @@ export function shapeValues(
   const values: FormValues = {
     fillRule: fillRuleOfPsd(layer.vectorMask?.paths ?? []),
     ...(fill && stroke?.fillEnabled !== false
-      ? fillOf(fill, skip)
-      : { fillStyle: 'solid', fill: '#00000000' }),
+      ? fillOf(
+          fill,
+          'align' in fill && fill.align === false
+            ? { x: 0, y: 0, ...file }
+            : box,
+          box,
+        )
+      : { fillStyle: 'solid', fill: 'transparent' }),
     strokeWidth: 0,
   };
-  if (!stroke?.strokeEnabled) return values;
+  // Photoshop draws none round a shape that begins as the whole picture.
+  const first = layer.vectorMask?.paths[0]?.operation;
+  const whole = first === 'subtract' || first === 'intersect';
+  if (!stroke?.strokeEnabled || whole) return values;
+  return { ...values, ...outlineFromPsd(stroke, file, box, skip) };
+}
+
+const one = <T extends string>(
+  value: string | undefined,
+  of: readonly T[],
+): T | null => of.find((each) => each === value) ?? null;
+
+/** A color without how much it shows. */
+const solidOf = (color: string) =>
+  color === 'transparent' ? '#000000' : color.slice(0, 7);
+
+/**
+ * A shape layer's outline: the layer's own, or, one that shows through,
+ * blends by itself, has more dashes than that keeps or goes round a
+ * middle, a stroke of its appearance.
+ */
+function outlineFromPsd(
+  stroke: NonNullable<PsdLayer['vectorStroke']>,
+  file: Size,
+  box: Box,
+  skip: (phrase: string) => void,
+): FormValues {
   const short = Math.min(file.width, file.height) / 100;
-  const width = pixelsOf(stroke.lineWidth, stroke.resolution) / short;
-  if (!(width > 0)) return values;
-  const content = stroke.content;
-  let color = '#000000';
-  if (content?.type === 'color') {
-    color = colorFromPsd(content.color);
-  } else if (content) {
-    skip('shape outlines in a gradient or pattern (as a color)');
-    if (content.type === 'solid') {
-      color = colorFromPsd(content.colorStops?.[0]?.color);
+  const px = pixelsOf(stroke.lineWidth, stroke.resolution);
+  if (!(px > 0)) return {};
+  const width = px / short;
+  const { content } = stroke;
+  const paint = paintOfOutline(content, box, skip);
+  const cap = one(stroke.lineCapType, ['butt', 'round', 'square']) ?? 'butt';
+  const join = one(stroke.lineJoinType, ['miter', 'round', 'bevel']) ?? 'miter';
+  const align =
+    one(stroke.lineAlignment, ['inside', 'center', 'outside']) ?? 'center';
+  const limit = stroke.miterLimit ? { miterLimit: stroke.miterLimit } : {};
+  // Dashes and gaps are in widths of the outline; an odd list goes round twice.
+  const said = (stroke.lineDashSet ?? []).map((each) => each.value * width);
+  const dashes = said.length % 2 ? [...said, ...said] : said;
+  const opacity = round((stroke.opacity ?? 1) * 100);
+  const blend = blendFromPsd(stroke.blendMode) ?? 'source-over';
+  if (
+    opacity < 100 ||
+    blend !== 'source-over' ||
+    dashes.length > MAX_APPEARANCE_DASHES ||
+    paint.type === 'radial'
+  ) {
+    if (dashes.length > MAX_APPEARANCE_DASHES) {
+      skip('dash patterns longer than three dashes');
     }
+    const plain = gradientStops(
+      paint.from,
+      paint.stops,
+      paint.to,
+      paint.between,
+    );
+    return {
+      appearance: normalizeAppearance([
+        {
+          type: 'stroke',
+          paint: paint.type,
+          color: paint.from,
+          ...(paint.type !== 'color' && {
+            end: paint.to,
+            stops: plain.map(({ at, color }) => ({
+              at: round(at * 100),
+              color,
+            })),
+            angle: paint.angle,
+          }),
+          opacity,
+          ...(isCanvasBlend(blend) && { blend }),
+          width: round(width, 4),
+          align,
+          cap,
+          join,
+          ...limit,
+          ...(dashes.length && {
+            dash: 'custom',
+            dashes: dashes
+              .slice(0, MAX_APPEARANCE_DASHES)
+              .map((each) => round(each, 4)),
+          }),
+        },
+      ]),
+    };
   }
-  if ((stroke.opacity ?? 1) < 1) skip('see-through shape outlines (as solid)');
-  if ((blendFromPsd(stroke.blendMode) ?? 'source-over') !== 'source-over') {
-    skip('shape outlines’ own blend modes (as Normal)');
-  }
-  Object.assign(values, {
+  const values: FormValues = {
     strokeWidth: round(withinRange('shape', 'strokeWidth', width), 4),
-    stroke: color,
-    cap: ['butt', 'round', 'square'].includes(stroke.lineCapType ?? '')
-      ? stroke.lineCapType
-      : 'butt',
-    join: ['miter', 'round', 'bevel'].includes(stroke.lineJoinType ?? '')
-      ? stroke.lineJoinType
-      : 'miter',
-    strokeAlign: ['inside', 'center', 'outside'].includes(
-      stroke.lineAlignment ?? '',
-    )
-      ? stroke.lineAlignment
-      : 'center',
-    ...(stroke.miterLimit ? { miterLimit: stroke.miterLimit } : {}),
-  });
-  // Dashes and gaps are in widths of the outline; up to three pairs here.
-  const dashes = (stroke.lineDashSet ?? []).map((each) => each.value);
-  if (dashes.length) {
-    if (dashes.length > 6) skip('dash patterns longer than three dashes');
-    values.dash = 'custom';
-    for (let k = 0; k < 3; k++) {
-      values[`dash${k + 1}`] = round(
-        withinRange('shape', `dash${k + 1}`, (dashes[k * 2] ?? 0) * width),
-        4,
-      );
-      values[`gap${k + 1}`] = round(
-        withinRange(
-          'shape',
-          `gap${k + 1}`,
-          (dashes[k * 2 + 1] ?? dashes[k * 2] ?? 0) * width,
-        ),
+    stroke: paint.from,
+    cap,
+    join,
+    strokeAlign: align,
+    ...limit,
+    ...(paint.type === 'linear' && {
+      strokeGradient: 'within',
+      strokeGradientEnd: paint.to,
+      strokeGradientStops: paint.stops,
+      strokeGradientAngle: paint.angle,
+      strokeGradientBetween: paint.between,
+    }),
+  };
+  if (!dashes.length) return values;
+  values.dash = 'custom';
+  for (let k = 0; k < 3; k++) {
+    for (const [key, at] of [
+      ['dash', k * 2],
+      ['gap', k * 2 + 1],
+    ] as const) {
+      values[`${key}${k + 1}`] = round(
+        withinRange('shape', `${key}${k + 1}`, dashes[at] ?? 0),
         4,
       );
     }
   }
   return values;
+}
+
+type OutlinePaint = {
+  type: 'color' | 'linear' | 'radial';
+  from: string;
+  to: string;
+  stops: ColorStop[];
+  angle: number;
+  between: Between;
+};
+
+/** What an outline is painted with, its gradient laid over the shape's own box however wide the outline is. */
+function paintOfOutline(
+  content: PsdVectorContent | undefined,
+  box: Box,
+  skip: (phrase: string) => void,
+): OutlinePaint {
+  const flat = (color: string): OutlinePaint => ({
+    type: 'color',
+    from: color,
+    to: color,
+    stops: [],
+    angle: 0,
+    between: 'plain',
+  });
+  if (!content) return flat('#000000');
+  if (content.type === 'color') return flat(colorFromPsd(content.color));
+  if (content.type !== 'solid') {
+    skip('shape outlines in a pattern or noise (as a color)');
+    return flat('#000000');
+  }
+  const { from, to, stops, between } = gradientFromPsd(
+    content,
+    content.interpolationMethod,
+    content.reverse,
+  );
+  const all = [{ at: 0, color: from }, ...stops, { at: 100, color: to }];
+  const style = content.style ?? 'linear';
+  if (style === 'radial') {
+    // Ours reaches the box's sides; the file's is a circle out to them.
+    return {
+      type: 'radial',
+      from: solidOf(from),
+      to: solidOf(to),
+      stops: all,
+      angle: 0,
+      between,
+    };
+  }
+  if (style !== 'linear' && style !== 'reflected') {
+    skip('shape outlines in an angle or diamond gradient (as linear)');
+  }
+  const laid = layFromPsd({ ...content, style: 'linear' }, box, false);
+  const [start, end] = [Number(laid.fillFrom), Number(laid.fillTo)];
+  const place = (at: number) => round(start + ((end - start) * at) / 100, 3);
+  const along =
+    style === 'reflected'
+      ? [
+          ...[...all]
+            .reverse()
+            .map(({ at, color }) => ({ at: 50 - at / 2, color })),
+          ...all.slice(1).map(({ at, color }) => ({ at: 50 + at / 2, color })),
+        ]
+      : all;
+  const placed = along.map(({ at, color }) => ({ at: place(at), color }));
+  // Its ends where ours are, and whole: only those between are kept.
+  const ends = [placed[0], placed[placed.length - 1]];
+  const whole =
+    ends[0].at === 0 &&
+    ends[1].at === 100 &&
+    ends.every(({ color }) => color.length === 7);
+  return {
+    type: 'linear',
+    from: solidOf(placed[0].color),
+    to: solidOf(placed[placed.length - 1].color),
+    stops: whole ? placed.slice(1, -1) : within(placed),
+    angle: Number(laid.fillAngle),
+    between,
+  };
+}
+
+/** Stops of a gradient that runs past 0–100: those inside, and its colors where it is cut. */
+function within(stops: readonly ColorStop[]): ColorStop[] {
+  const colors = stops.map(({ at, color }) => ({ at: at / 100, color }));
+  const inside = stops.filter(({ at }) => at >= 0 && at <= 100);
+  return [
+    ...(stops[0].at < 0 ? [{ at: 0, color: colorAt(colors, 0) }] : []),
+    ...inside,
+    ...(stops[stops.length - 1].at > 100
+      ? [{ at: 100, color: colorAt(colors, 1) }]
+      : []),
+  ];
 }
 
 /* Back to the file */
@@ -249,7 +418,6 @@ const PLAIN: Record<string, unknown> = {
   threeD: 'none',
   brushType: 'none',
   widthProfile: 'uniform',
-  strokeGradient: 'none',
   arrowStart: 'none',
   arrowEnd: 'none',
   fillGradientType: 'solid',
@@ -269,7 +437,8 @@ const opaque = (color: unknown) =>
 
 /** A clear color: what draws nothing. */
 const clear = (color: unknown) =>
-  typeof color === 'string' && color.length === 9 && color.endsWith('00');
+  color === 'transparent' ||
+  (typeof color === 'string' && color.length === 9 && color.endsWith('00'));
 
 /**
  * A shape or path layer as Photoshop's shape layer (`frame`, the size it
@@ -292,79 +461,33 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
   for (const [key, plain] of Object.entries(PLAIN)) {
     if (key in v && v[key] !== plain) return null;
   }
-  if (
-    (Array.isArray(v.effects) && v.effects.length) ||
-    (Array.isArray(v.appearance) && v.appearance.length)
-  ) {
-    return null;
-  }
-  // A radial gradient as Photoshop draws one: from the middle.
-  const centred =
-    (v.fillCenterX ?? 50) === 50 &&
-    (v.fillCenterY ?? 50) === 50 &&
-    (v.fillFocusX ?? 0) === 0 &&
-    (v.fillFocusY ?? 0) === 0 &&
-    (v.fillRadius ?? 100) === 100;
+  if (Array.isArray(v.effects) && v.effects.length) return null;
+  const outlined = outlineToPsd(v, frame, {
+    width: outline.box.width * frame.width,
+    height: outline.box.height * frame.height,
+  });
+  if (!outlined) return null;
   const filled = !clear(v.fill);
   let fill: PsdVectorContent;
-  const linear = v.fillStyle === 'gradient';
   if (v.fillStyle === 'solid' || !filled) {
     if (filled && !opaque(v.fill)) return null;
     fill = { type: 'color', color: rgbOf(String(v.fill ?? '#000000')) };
-  } else if (linear || (v.fillStyle === 'radial' && centred)) {
-    const stops = [
-      { at: 0, color: String(v.fill) },
-      ...(Array.isArray(v.fillStops)
-        ? (v.fillStops as { at: number; color: string }[])
-        : []),
-      { at: 100, color: String(v.fillEnd) },
-    ].sort((a, b) => a.at - b.at);
-    if (!stops.every((stop) => opaque(stop.color))) return null;
-    // Photoshop's runs across the whole box: one that starts or ends
-    // elsewhere has its colors there, when it is within it.
-    const from = linear ? Number(v.fillFrom ?? 0) : 0;
-    const to = linear ? Number(v.fillTo ?? 100) : 100;
-    if (from < 0 || to > 100 || from >= to) return null;
-    fill = {
-      type: 'solid',
-      name: 'Gradient',
-      style: v.fillStyle === 'radial' ? 'radial' : 'linear',
-      angle: (360 - Number(v.fillAngle ?? 90)) % 360,
-      ...(v.fillBetween === 'even'
-        ? { interpolationMethod: 'perceptual' as const }
-        : {}),
-      colorStops: stops.map((stop) => ({
-        color: rgbOf(stop.color),
-        location: (from + (stop.at * (to - from)) / 100) / 100,
-        midpoint: 50,
-      })),
-      opacityStops: [
-        { opacity: 1, location: 0, midpoint: 50 },
-        { opacity: 1, location: 1, midpoint: 50 },
-      ],
-    };
   } else {
-    return null;
-  }
-  const short = Math.min(frame.width, frame.height) / 100;
-  const width = Number(v.strokeWidth ?? 0);
-  const stroked = width > 0;
-  if (stroked && !opaque(v.stroke)) return null;
-  // Dashes in widths of the outline.
-  let dashes: number[] = [];
-  let cap = String(v.cap ?? 'round');
-  if (stroked && v.dash === 'dashed') dashes = [3, 2];
-  else if (stroked && v.dash === 'dotted') {
-    dashes = [0, 2];
-    cap = 'round';
-  } else if (stroked && v.dash === 'custom') {
-    dashes = [1, 2, 3].flatMap((k) => [
-      Number(v[`dash${k}`] ?? 0) / width,
-      Number(v[`gap${k}`] ?? 0) / width,
-    ]);
-    while (dashes.length > 2 && dashes.at(-1) === 0 && dashes.at(-2) === 0) {
-      dashes.splice(-2);
-    }
+    const lay = layToPsd(
+      v,
+      outline.box.width * frame.width,
+      outline.box.height * frame.height,
+    );
+    if (!lay) return null;
+    const { gradient, interpolationMethod } = gradientToPsd(
+      gradientStops(
+        String(v.fill),
+        v.fillStops as Parameters<typeof gradientStops>[1],
+        String(v.fillEnd),
+      ),
+      String(v.fillBetween ?? 'plain'),
+    );
+    fill = { ...gradient, ...lay, interpolationMethod };
   }
   const toFrame = (point: { x: number; y: number }) => {
     const at = boxToImage(point, outline.box, frame);
@@ -390,20 +513,103 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
         })),
     },
     vectorFill: fill,
-    vectorStroke: {
-      strokeEnabled: stroked,
-      fillEnabled: filled,
-      lineWidth: { units: 'Pixels', value: width * short || 1 },
-      miterLimit: Number(v.miterLimit ?? 4),
-      lineCapType: cap,
-      lineJoinType: String(v.join ?? 'round'),
-      lineAlignment: String(v.strokeAlign ?? 'center'),
-      lineDashSet: dashes.map((value) => ({ units: 'None', value })),
-      opacity: 1,
-      content: {
-        type: 'color',
-        color: rgbOf(String(v.stroke ?? '#000000')),
+    vectorStroke: { ...outlined, fillEnabled: filled },
+  };
+}
+
+/**
+ * A shape's or path's outline for the file: its own, or the one stroke of
+ * its appearance. Null for one the file can't say (more strokes, a fill of
+ * the appearance, one moved, with effects or a width of its own …).
+ */
+function outlineToPsd(
+  v: Record<string, unknown>,
+  frame: Size,
+  size: Size,
+): PsdLayer['vectorStroke'] | null {
+  const own = Number(v.strokeWidth ?? 0) > 0;
+  const more = normalizeAppearance(v.appearance).filter((each) => !each.hidden);
+  if (more.length > 1 || (more.length && own)) return null;
+  const entry = more.length ? resolveEntry(more[0]) : null;
+  if (
+    entry &&
+    (entry.type !== 'stroke' ||
+      entry.x ||
+      entry.y ||
+      entry.behind ||
+      entry.effects.length ||
+      entry.profile !== 'uniform')
+  ) {
+    return null;
+  }
+  const graded = (v.strokeGradient ?? 'none') !== 'none';
+  if (own && graded && v.strokeGradient !== 'within') return null;
+  const outline = entry ?? {
+    width: Number(v.strokeWidth ?? 0),
+    paint: graded ? 'linear' : 'color',
+    color: String(v.stroke ?? '#000000'),
+    end: String(v.strokeGradientEnd ?? '#3366ff'),
+    stops: v.strokeGradientStops as ColorStop[] | undefined,
+    angle: Number(v.strokeGradientAngle ?? 0),
+    dash: String(v.dash ?? 'solid'),
+    dashes: [1, 2, 3].flatMap((k) => [
+      Number(v[`dash${k}`] ?? 0),
+      Number(v[`gap${k}`] ?? 0),
+    ]),
+    cap: String(v.cap ?? 'round'),
+    join: String(v.join ?? 'round'),
+    align: String(v.strokeAlign ?? 'center'),
+    miterLimit: Number(v.miterLimit ?? 4),
+    opacity: 100,
+    blend: 'source-over',
+  };
+  const { width, paint } = outline;
+  const stroked = width > 0;
+  // Dashes in widths of the outline.
+  let dashes: number[] = [];
+  let { cap } = outline;
+  if (stroked && outline.dash === 'dashed') dashes = [3, 2];
+  else if (stroked && outline.dash === 'dotted') {
+    dashes = [0, 2];
+    cap = 'round';
+  } else if (stroked && outline.dash === 'custom') {
+    dashes = outline.dashes.map((each) => each / width);
+    while (dashes.length > 2 && dashes.at(-1) === 0 && dashes.at(-2) === 0) {
+      dashes.splice(-2);
+    }
+  }
+  let content: PsdVectorContent;
+  if (paint === 'color' || !stroked) {
+    if (stroked && !opaque(outline.color)) return null;
+    content = { type: 'color', color: rgbOf(outline.color) };
+  } else {
+    const radial = paint === 'radial';
+    const lay = layToPsd(
+      {
+        fillStyle: radial ? 'radial' : 'gradient',
+        fillAngle: outline.angle,
       },
-    },
+      size.width,
+      size.height,
+    );
+    if (!lay) return null;
+    const { gradient, interpolationMethod } = gradientToPsd(
+      gradientStops(outline.color, outline.stops, outline.end),
+      entry ? 'plain' : String(v.strokeGradientBetween ?? 'plain'),
+    );
+    content = { ...gradient, ...lay, interpolationMethod };
+  }
+  const short = Math.min(frame.width, frame.height) / 100;
+  return {
+    strokeEnabled: stroked,
+    lineWidth: { units: 'Pixels', value: width * short || 1 },
+    miterLimit: outline.miterLimit,
+    lineCapType: cap,
+    lineJoinType: outline.join,
+    lineAlignment: outline.align,
+    lineDashSet: dashes.map((value) => ({ units: 'None', value })),
+    opacity: outline.opacity / 100,
+    blendMode: blendToPsd(outline.blend),
+    content,
   };
 }

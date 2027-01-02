@@ -464,9 +464,9 @@ function vectorMaskPath(
   file: Size,
   skip: (phrase: string) => void,
 ): PathData {
-  return paths.flatMap((each): PathData => {
+  return paths.flatMap((each, k): PathData => {
     if (
-      paths.length > 1 &&
+      k > 0 &&
       (each.operation === 'intersect' || each.operation === 'exclude')
     ) {
       skip('vector mask shapes that intersect or exclude');
@@ -594,18 +594,26 @@ export function psdLayers(
         ? vectorMaskPath(layer.vectorMask.paths, file, skip)
         : [];
     if (shape.length && pathTool) {
+      const placed = placePath(shape, { width: 1, height: 1 });
+      const { x, y, width, height } = placed.placement;
+      const box = {
+        x: x * file.width,
+        y: y * file.height,
+        width: width * file.width,
+        height: height * file.height,
+      };
       return toolStep(
         pathTool,
         {
-          ...placePath(shape, { width: 1, height: 1 }),
-          ...shapeValues(layer, file, skip),
+          ...placed,
+          ...shapeValues(layer, file, box, skip),
           ...mix,
         },
         [],
         groupId,
       );
     }
-    const filled = isFillLayer(layer) ? fillLayerFromPsd(layer, skip) : null;
+    const filled = isFillLayer(layer) ? fillLayerFromPsd(layer, file) : null;
     const fillTool = filled && getTool(filled.toolId);
     if (filled && fillTool) {
       return toolStep(fillTool, { ...filled.values, ...mix }, [], groupId);

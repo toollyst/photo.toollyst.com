@@ -640,12 +640,12 @@ describe('psdLayers', () => {
             style: 'linear',
             angle: 90,
             colorStops: [
-              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 50 },
-              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 50 },
+              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 0.5 },
+              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 0.5 },
             ],
             opacityStops: [
-              { opacity: 1, location: 0, midpoint: 50 },
-              { opacity: 1, location: 1, midpoint: 50 },
+              { opacity: 1, location: 0, midpoint: 0.5 },
+              { opacity: 1, location: 1, midpoint: 0.5 },
             ],
           },
         },
@@ -725,12 +725,12 @@ describe('psdLayers', () => {
             angle: 0,
             interpolationMethod: 'perceptual',
             colorStops: [
-              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 50 },
-              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 50 },
+              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 0.5 },
+              { color: { r: 255, g: 255, b: 255 }, location: 1, midpoint: 0.5 },
             ],
             opacityStops: [
-              { opacity: 1, location: 0, midpoint: 50 },
-              { opacity: 1, location: 1, midpoint: 50 },
+              { opacity: 1, location: 0, midpoint: 0.5 },
+              { opacity: 1, location: 1, midpoint: 0.5 },
             ],
           },
         },
@@ -756,7 +756,8 @@ describe('psdLayers', () => {
       fillStyle: 'radial',
       fill: '#000000',
       fillEnd: '#ffffff',
-      fillBetween: 'even',
+      fillRound: true,
+      fillBetween: 'even-eased',
       strokeWidth: 0,
     });
     expect(

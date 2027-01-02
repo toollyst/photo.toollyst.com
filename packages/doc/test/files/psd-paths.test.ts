@@ -142,6 +142,12 @@ describe('a vector mask built of several shapes', () => {
     expect(shape.children?.[0].vectorFill).toBeUndefined();
   });
 
+  it('worked into one, a shape still says how it began', () => {
+    const cut = [square(0, 0, 50, 'subtract'), square(20, 20, 50, 'subtract')];
+    const [made] = withPlainPaths(shapeOf(cut), paper as never).children ?? [];
+    expect(made.vectorMask?.paths[0].operation).toBe('subtract');
+  });
+
   it('lines with open ends stay lines', () => {
     const line = { ...square(10, 10, 20, 'combine'), open: true };
     const stroked = { vectorStroke: { strokeEnabled: true } };

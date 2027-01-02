@@ -153,8 +153,10 @@ type PsdStroke = PsdEffect & {
     style?: string;
     angle?: number;
     scale?: number;
+    offset?: { x: number; y: number };
     reverse?: boolean;
     align?: boolean;
+    interpolationMethod?: PsdInterpolation;
   };
 };
 
@@ -191,6 +193,8 @@ export type PsdSatin = PsdEffect & {
 export type PsdGradient = {
   name?: string;
   type: 'solid' | 'noise';
+  /** 0–1: how softly it leaves and reaches each color. */
+  smoothness?: number;
   colorStops?: { color: PsdColor; location: number; midpoint: number }[];
   opacityStops?: { opacity: number; location: number; midpoint: number }[];
   roughness?: number;
@@ -202,17 +206,20 @@ export type PsdGradient = {
   max?: number[];
 };
 
-/** What a shape or fill layer is filled with. */
 /** How a file's gradient goes from color to color; `classic` (by their numbers) when it doesn't say. Photoshop's perceptual is Oklab's, as our `even`. */
 export type PsdInterpolation = 'classic' | 'perceptual' | 'linear' | 'smooth';
 
+/** What a shape or fill layer is filled with. */
 export type PsdVectorContent =
   | { type: 'color'; color: PsdColor }
   | (PsdGradient & {
       style?: string;
       angle?: number;
       scale?: number;
+      offset?: { x: number; y: number };
       reverse?: boolean;
+      /** False: laid over the whole picture, not over what it fills. */
+      align?: boolean;
       interpolationMethod?: PsdInterpolation;
     })
   | { type: 'pattern' };
@@ -221,8 +228,10 @@ export type PsdGradientOverlay = Omit<PsdEffect, 'color'> & {
   type?: string;
   angle?: number;
   scale?: number;
+  offset?: { x: number; y: number };
   reverse?: boolean;
   align?: boolean;
+  interpolationMethod?: PsdInterpolation;
   gradient?: PsdGradient;
 };
 

@@ -73,3 +73,47 @@ describe('a Photoshop file in its own colors', () => {
     expect(top.adjustment.reds).toEqual({ c: 10, m: 20, y: 30, k: 40 });
   });
 });
+
+describe('a gradient in a file whose numbers are not sRGB’s', () => {
+  const encoded = (light: number) =>
+    light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
+  const gradient = (interpolationMethod: string, smoothness = 0) =>
+    ({
+      width: 4,
+      height: 4,
+      children: [
+        {
+          name: 'fill',
+          vectorFill: {
+            type: 'solid',
+            smoothness,
+            interpolationMethod,
+            colorStops: [
+              { color: { r: 0, g: 0, b: 0 }, location: 0, midpoint: 0.5 },
+              { color: { r: 255, g: 0, b: 0 }, location: 1, midpoint: 0.5 },
+            ],
+          },
+        },
+      ],
+    }) as unknown as PsdFile;
+  const stopsOf = (file: PsdFile, read: (v: readonly number[]) => number[]) => {
+    const fill = psdInOwnColors(file, [], read).children?.[0].vectorFill;
+    return (fill && 'colorStops' in fill && fill.colorStops) || [];
+  };
+
+  it('is mixed by the file’s numbers, and shown in ours', () => {
+    const stops = stopsOf(gradient('classic'), (v) => v.map(encoded));
+    expect(stops).toHaveLength(17);
+    const half = stops.find(({ location }) => location === 0.5);
+    // Half the light of red, not half its number.
+    const { r } = (half?.color ?? {}) as { r?: number };
+    expect(r).toBeCloseTo(187.5, 0);
+  });
+
+  it('keeps its two colors where the numbers are nearly ours, or are not what mixes', () => {
+    const same = (v: readonly number[]) => [...v];
+    expect(stopsOf(gradient('classic', 1), same)).toHaveLength(2);
+    const light = (v: readonly number[]) => v.map(encoded);
+    expect(stopsOf(gradient('perceptual'), light)).toHaveLength(2);
+  });
+});

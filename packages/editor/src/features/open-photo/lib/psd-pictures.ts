@@ -33,6 +33,8 @@ import { decodedToPng } from './decoded-file';
 
 /** Where a Photoshop file's header says its color mode. */
 const MODE_AT = 24;
+/** Lab, as the header numbers it. */
+const LAB = 9;
 
 /** How much more than the file the library may read into: a file that says it holds more is broken, or made to fill the memory. */
 const MOST = 64;
@@ -67,7 +69,9 @@ export async function readPsdFile(
   } finally {
     view.setUint16(MODE_AT, mode);
   }
-  const read = psdColorReader(file);
+  // A Lab file's colors are named in Lab: only its gradients are mixed so.
+  const read =
+    psdColorReader(file) ?? (mode === LAB ? (rgb) => [...rgb] : null);
   if (!facts.ownColors) return read ? psdInOwnColors(psd, [], read) : psd;
   return psdInOwnColors(
     psd,

@@ -67,10 +67,11 @@ export const pathOfPsd = (
 export const fillRuleOfPsd = (paths: readonly PsdPath[]) =>
   paths[0]?.fillRule === 'non-zero' ? 'nonzero' : 'evenodd';
 
-const toPsd = (path: PathData): PsdPath[] =>
+/** One outline as the file says one; `operation`: what the first of it was. */
+const toPsd = (path: PathData, operation = 'combine'): PsdPath[] =>
   path.map(({ closed, points }, k) => ({
     open: !closed,
-    ...(k ? {} : { operation: 'combine' }),
+    ...(k ? {} : { operation: operation as PsdPath['operation'] }),
     fillRule: 'even-odd',
     knots: points.map((point) => {
       const into = point.in ?? point;
@@ -185,7 +186,7 @@ function worked(layer: PsdLayer, file: Size, paper: Paper): PsdLayer {
     ...layer,
     vectorMask: {
       ...mask,
-      paths: toPsd(made),
+      paths: toPsd(made, mask.paths[0].operation),
       ...(inside ? { invert: false } : {}),
     },
   };

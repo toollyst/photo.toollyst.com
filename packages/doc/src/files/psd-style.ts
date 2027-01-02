@@ -35,10 +35,12 @@ import {
   type PsdContour,
   type PsdEffects,
   type PsdGlow,
+  type PsdGradient,
   type PsdGradientOverlay,
   type PsdShadow,
   type PsdUnits,
 } from './psd';
+import { gradientFromPsd, gradientToPsd } from './psd-gradient';
 
 /*
  * A layer's style and Photoshop's layer effects, both ways: the drop
@@ -113,17 +115,43 @@ const gradientKind = (kind: string | undefined): GradientOverlayKind =>
     ? kind
     : 'linear') as GradientOverlayKind;
 
-/** A file's gradient's color stops, along it; a noise gradient has none. */
-const gradientStops = (gradient: {
-  type?: string;
-  colorStops?: {
-    color: Parameters<typeof colorFromPsd>[0];
-    location: number;
-  }[];
-}) =>
-  gradient.type === 'noise'
-    ? []
-    : [...(gradient.colorStops ?? [])].sort((a, b) => a.location - b.location);
+/** A file's 0–1 as %. */
+const percentOf = (scale: number | undefined) =>
+  Math.round((scale ?? 1) * 1e4) / 100;
+
+/** A file's gradient as a style's: its colors, and how and where it is laid. */
+function gradientOf(
+  file: PsdGradient | undefined,
+  {
+    interpolationMethod,
+    offset,
+  }: Pick<PsdGradientOverlay, 'interpolationMethod' | 'offset'>,
+): Pick<
+  GradientStyle,
+  'from' | 'to' | 'stops' | 'noise' | 'between' | 'x' | 'y'
+> {
+  const share = (at: number | undefined) => Math.round((at ?? 0) * 1e4) / 100;
+  const { from, to, stops, between } = gradientFromPsd(
+    file ?? { type: 'solid' },
+    interpolationMethod,
+  );
+  return {
+    from,
+    to,
+    ...(stops.length && {
+      stops: [
+        { at: 0, color: from },
+        ...stops.map((stop) => ({ at: stop.at / 100, color: stop.color })),
+        { at: 1, color: to },
+      ],
+    }),
+    ...(file?.type === 'noise'
+      ? { noise: noiseGradientFromPsd(file) }
+      : between !== 'plain' && { between }),
+    ...(offset?.x && { x: share(offset.x) }),
+    ...(offset?.y && { y: share(offset.y) }),
+  };
+}
 
 /** Pixels of the file per % of its shorter side. */
 const unitOf = (file: Size) => Math.min(file.width, file.height) / 100;
@@ -223,18 +251,11 @@ export function styleFromPsd(
   }
   const stroke = every(effects.stroke, (stroke): StrokeStyle => {
     if (stroke.fillType === 'pattern') skip('pattern strokes (as a color)');
-    if (stroke.fillType === 'gradient' && stroke.gradient?.type === 'noise') {
-      skip('noise gradient strokes (as a color)');
-    }
     const gradient =
-      stroke.fillType === 'gradient' && stroke.gradient?.type !== 'noise'
-        ? (stroke.gradient ?? null)
-        : null;
-    const ends = gradient ? gradientStops(gradient) : [];
-    const stops = ends.map((stop) => ({
-      at: Math.max(0, Math.min(1, stop.location)),
-      color: color(stop.color, '#000000'),
-    }));
+      stroke.fillType === 'gradient' ? (stroke.gradient ?? null) : null;
+    if (gradient?.style === 'shape burst') {
+      skip('stroke gradients along the edge (as linear)');
+    }
     return {
       color: color(stroke.color, '#000000'),
       opacity: Math.round((stroke.opacity ?? 1) * 100),
@@ -243,17 +264,11 @@ export function styleFromPsd(
       blend: blendOf(stroke.blendMode),
       ...(gradient && {
         gradient: {
-          from: color(ends[0]?.color, '#000000'),
-          to: color(ends.at(-1)?.color, '#ffffff'),
-          ...(stops.length > 2 && {
-            stops: [
-              { at: 0, color: stops[0].color },
-              ...stops,
-              { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
-            ],
-          }),
+          ...gradientOf(gradient, gradient),
           style: gradientKind(gradient.style),
           angle: gradient.angle ?? 90,
+          scale: percentOf(gradient.scale),
+          reverse: gradient.reverse === true,
         },
       }),
     };
@@ -275,32 +290,14 @@ export function styleFromPsd(
       const blend = canvasBlendFromPsd(gradient.blendMode);
       if (!blend) skip('blend modes of layer styles (as Normal)');
       const file = gradient.gradient;
-      const noise = file?.type === 'noise' ? noiseGradientFromPsd(file) : null;
-      if (
-        file?.type === 'solid' &&
-        (file.opacityStops ?? []).some((stop) => stop.opacity < 1)
-      ) {
-        skip('see-through gradient overlays (solid)');
+      if (gradient.align === false) {
+        skip('gradient overlays over the whole picture (over the layer)');
       }
-      const ends = file ? gradientStops(file) : [];
-      const stops = ends.map((stop) => ({
-        at: Math.max(0, Math.min(1, stop.location)),
-        color: color(stop.color, '#000000'),
-      }));
       return {
-        from: stops[0]?.color ?? '#000000',
-        to: stops.at(-1)?.color ?? '#ffffff',
-        ...(stops.length > 2 && {
-          stops: [
-            { at: 0, color: stops[0].color },
-            ...stops,
-            { at: 1, color: stops.at(-1)?.color ?? '#ffffff' },
-          ],
-        }),
-        ...(noise && { noise }),
+        ...gradientOf(file, gradient),
         style: gradientKind(gradient.type),
         angle: gradient.angle ?? 90,
-        scale: gradient.scale ?? 100,
+        scale: percentOf(gradient.scale),
         reverse: gradient.reverse === true,
         opacity: Math.round((gradient.opacity ?? 1) * 100),
         blend: blend ?? 'source-over',
@@ -364,44 +361,6 @@ export function styleFromPsd(
   return givenProps(STYLE_PROPS, styleValues(style)) as FormValues;
 }
 
-/**
- * A gradient's colors (0–1 along it), as a file keeps them: a see-through
- * color is the opacity there, its color the nearest that shows.
- */
-const colorsToPsd = (stops: readonly { at: number; color: string }[]) => {
-  const shows = (from: number, step: number) => {
-    for (let i = from; i >= 0 && i < stops.length; i += step) {
-      if (stops[i].color !== 'transparent') return stops[i].color;
-    }
-    return null;
-  };
-  return {
-    name: 'Custom',
-    type: 'solid' as const,
-    colorStops: stops.map((stop, i) => ({
-      color: colorToPsd(
-        stop.color !== 'transparent'
-          ? stop.color
-          : (shows(i, -1) ?? shows(i, 1) ?? '#000000'),
-      ),
-      location: stop.at,
-      midpoint: 0.5,
-    })),
-    opacityStops: stops.map((stop) => ({
-      opacity: stop.color === 'transparent' ? 0 : 1,
-      location: stop.at,
-      midpoint: 0.5,
-    })),
-  };
-};
-
-/** A gradient of two colors, as a file keeps it. */
-const twoColors = (from: string, to: string) =>
-  colorsToPsd([
-    { at: 0, color: from },
-    { at: 1, color: to },
-  ]);
-
 /** A noise gradient as a file keeps it (its ranges 0–1). */
 export type PsdNoise = {
   roughness?: number;
@@ -448,6 +407,39 @@ const noiseToPsd = (noise: NoiseGradient) => ({
   min: [...noise.low.map((n) => n / 100), 0],
   max: [...noise.high.map((n) => n / 100), 1],
 });
+
+/** A style's gradient as a file keeps it: its colors (or its noise), how they are mixed and where its middle is. */
+function laidToPsd({
+  noise,
+  stops,
+  from,
+  to,
+  between,
+  x = 0,
+  y = 0,
+}: Pick<
+  GradientStyle,
+  'from' | 'to' | 'stops' | 'noise' | 'between' | 'x' | 'y'
+>) {
+  const { gradient, interpolationMethod } = gradientToPsd(
+    stops ?? [
+      { at: 0, color: from },
+      { at: 1, color: to },
+    ],
+    between,
+  );
+  return {
+    gradient: noise ? noiseToPsd(noise) : gradient,
+    interpolationMethod,
+    ...((x || y) && { offset: { x: x / 100, y: y / 100 } }),
+  };
+}
+
+/** The same as a stroke keeps it: all in the gradient itself. */
+const strokeGradientToPsd = (stroke: Parameters<typeof laidToPsd>[0]) => {
+  const { gradient, ...lay } = laidToPsd(stroke);
+  return { ...gradient, ...lay };
+};
 
 /** The common part of a Photoshop effect that is on, drawn normally. */
 const shown = (opacity: number, color: string) => ({
@@ -497,14 +489,10 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     opacity: each.opacity / 100,
     type: each.style,
     angle: each.angle,
-    scale: each.scale,
+    scale: each.scale / 100,
     reverse: each.reverse,
     align: true,
-    gradient: each.noise
-      ? noiseToPsd(each.noise)
-      : each.stops
-        ? colorsToPsd(each.stops)
-        : twoColors(each.from, each.to),
+    ...laidToPsd(each),
   });
   const bevelOf = (each: NonNullable<typeof bevel>): PsdBevel => ({
     present: true,
@@ -585,13 +573,11 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
           ? {
               fillType: 'gradient' as const,
               gradient: {
-                ...(each.gradient.stops
-                  ? colorsToPsd(each.gradient.stops)
-                  : twoColors(each.gradient.from, each.gradient.to)),
+                ...strokeGradientToPsd(each.gradient),
                 style: each.gradient.style,
                 angle: each.gradient.angle,
-                scale: 100,
-                reverse: false,
+                scale: (each.gradient.scale ?? 100) / 100,
+                reverse: each.gradient.reverse === true,
                 align: true,
               },
             }
