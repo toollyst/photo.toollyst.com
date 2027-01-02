@@ -6,6 +6,7 @@ import {
   colorsAt,
   near,
   newCanvas,
+  output,
   setValues,
   start,
 } from './agent';
@@ -200,4 +201,32 @@ test('blends by the modes the canvas doesn’t have, at once and at part strengt
     (await call(page, 'get_photo', { photoId: null, detail: null })).failed ??
       [],
   ).toEqual([]);
+});
+
+test('an adjustment leaves what is see-through as see-through as it was (R-01)', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 100, 100, 'transparent');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff400080',
+    placement: box(0, 0, 1, 1),
+  });
+  const seen = async () => (await output(page, [[0.5, 0.5]])).pixels[0];
+  expect(near(await seen(), [255, 64, 0, 128], 2)).toBe(true);
+  const invert = await addLayer(page, 'layer:filter', {
+    look: 'invert',
+    amount: 100,
+  });
+  expect(near(await seen(), [0, 191, 255, 128], 2)).toBe(true);
+  const set = (values: Record<string, unknown>) =>
+    setValues(page, invert.stepId as string, values);
+  // At part strength, blended and in its mask too.
+  await set({ opacity: 50 });
+  expect(near(await seen(), [128, 128, 128, 128], 3)).toBe(true);
+  await set({ opacity: 100, blend: 'multiply' });
+  expect(near(await seen(), [0, 48, 0, 128], 3)).toBe(true);
+  await set({ blend: 'source-over', mask: 'rect' });
+  expect(near([(await seen())[3]], [128], 2)).toBe(true);
 });

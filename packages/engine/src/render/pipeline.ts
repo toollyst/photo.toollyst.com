@@ -19,6 +19,7 @@ import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
 import {
+  blendChange,
   blendInside,
   blendOver,
   decontaminated,
@@ -211,15 +212,16 @@ export async function computeStep(
           out.close();
           out = clean;
         }
-        out = blendOver(
+        const laid = [
           current,
           out,
           Number(props.opacity),
           String(props.blend),
-          spec.overlay,
-          mask,
-          dissolving(step.id, scale),
-        );
+        ] as const;
+        const pattern = dissolving(step.id, scale);
+        out = spec.overlay
+          ? blendOver(...laid, true, mask, pattern)
+          : blendChange(...laid, mask, pattern);
       }
       if (out !== current && current !== input) letGoOf(current);
       current = out;
@@ -1157,15 +1159,19 @@ export async function computeBoard(
     );
     return { bitmap, settings: buffer.settings, passthrough: false };
   }
-  const bitmap = blendOver(
+  const at = [
     base.bitmap,
     drawn,
     Number(props.opacity),
     String(props.blend),
-    true,
-    mixMask,
-    dissolving(first.id, scale),
-  );
+  ] as const;
+  const pattern = dissolving(first.id, scale);
+  // A board that started as what is under it holds all of that, changed;
+  // with effects of its own it is a layer like any other.
+  const bitmap =
+    below && !style
+      ? blendChange(...at, mixMask, pattern)
+      : blendOver(...at, true, mixMask, pattern);
   return { bitmap, settings: buffer.settings, passthrough: false };
 }
 

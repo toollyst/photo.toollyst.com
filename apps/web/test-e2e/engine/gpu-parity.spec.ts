@@ -229,6 +229,7 @@ const TONE_LAYERS = [
   'balance',
   'assign-profile',
   'black-white',
+  'brightness-contrast',
   'calibration',
   'channel-mixer',
   'color-balance',
@@ -243,6 +244,7 @@ const TONE_LAYERS = [
   'gradient-map',
   'hdr-toning',
   'hue',
+  'hue-saturation',
   'levels',
   'lut',
   'mixer',
@@ -396,11 +398,12 @@ test('the GPU engine fades and knocks out pictures exactly (G3)', async ({
     (window as unknown as Hook).__photoE2E.parityPart('mix', 512, 384),
   );
   // A picture faded into another at two opacities, through a mask and
-  // not, and a knockout cut to its ground and to clear, against the exact
+  // not, what a layer changed on a see-through picture by a mode of each
+  // kind, and a knockout cut to its ground and to clear, against the exact
   // result as they show. The 8-bit side rounds each canvas step (up to a
   // few levels where little shows), so its numbers are only reported.
   console.log(JSON.stringify(apart));
-  expect(Object.keys(apart)).toHaveLength(6 * 2);
+  expect(Object.keys(apart)).toHaveLength((6 + 4 * 4) * 2);
   for (const [mixed, levels] of Object.entries(apart)) {
     if (!mixed.startsWith('gpu ')) continue;
     expect.soft(levels, mixed).toBeLessThanOrEqual(255 / 4096);

@@ -150,6 +150,85 @@ export function mixedInto(
   return blendOver(below, above, opacity, 'source-over', false, through);
 }
 
+/** Pictures already looked at (`isWhole`): a layer is blended onto the same one again and again. */
+const wholes = new WeakMap<ImageBitmap, boolean>();
+
+/** Whether all of a picture is there: no pixel of it lets anything through. */
+function isWhole(picture: ImageBitmap): boolean {
+  let whole = wholes.get(picture);
+  if (whole === undefined) {
+    whole = letsNothingThrough(picture);
+    wholes.set(picture, whole);
+  }
+  return whole;
+}
+
+function letsNothingThrough(picture: ImageBitmap): boolean {
+  const { width, height } = picture;
+  const [, context] = createCanvas(width, Math.min(height, ROWS));
+  context.globalCompositeOperation = 'copy';
+  for (let y = 0; y < height; y += ROWS) {
+    const tall = Math.min(ROWS, height - y);
+    context.drawImage(picture, 0, -y);
+    const { data } = context.getImageData(0, 0, width, tall);
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return false;
+  }
+  return true;
+}
+
+/** A picture's colors, none of them see-through. */
+const wholeOf = (picture: ImageBitmap) =>
+  toBitmap(
+    withPixels(picture, (data) => {
+      for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    }),
+  );
+
+/**
+ * `changed`, which is `below` as a layer left it (an adjustment, a blur),
+ * blended onto it: the colors by the mode, as far as the opacity and the
+ * mask say, and how see-through it is by these too. Painted over `below`
+ * instead, what is see-through would fill up. `changed` is closed, or the
+ * result itself.
+ */
+export function blendChange(
+  below: ImageBitmap,
+  changed: ImageBitmap,
+  opacity: number,
+  mode: string,
+  mask: OffscreenCanvas | null,
+  pattern?: Omit<DissolveAt, 'y'>,
+): ImageBitmap {
+  if (mode === 'source-over') {
+    if (mask) return mixedInto(below, changed, opacity, mask);
+    if (opacity >= 100) return changed;
+    const { width, height } = below;
+    const [canvas, context] = createCanvas(width, height);
+    context.globalAlpha = 1 - opacity / 100;
+    context.drawImage(below, 0, 0);
+    context.globalAlpha = opacity / 100;
+    context.globalCompositeOperation = 'lighter';
+    context.drawImage(changed, 0, 0, width, height);
+    letGoOf(changed);
+    return canvas.transferToImageBitmap();
+  }
+  if (isWhole(below)) {
+    return blendOver(below, changed, opacity, mode, true, mask, pattern);
+  }
+  const ground = wholeOf(below);
+  const whole = wholeOf(changed);
+  const blended = blendOver(ground, whole, opacity, mode, true, mask, pattern);
+  ground.close();
+  const there = mixedInto(below, changed, opacity, mask);
+  const [canvas, context] = createCanvas(below.width, below.height);
+  context.drawImage(blended, 0, 0);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(there, 0, 0);
+  blended.close();
+  there.close();
+  return canvas.transferToImageBitmap();
+}
+
 /**
  * `layer` painted onto `below` only where that has something drawn, its
  * alpha kept: a clipped layer on its base (`styleInside`). Blended, it is cut

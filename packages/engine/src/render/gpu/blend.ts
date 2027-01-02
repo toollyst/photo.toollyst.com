@@ -135,7 +135,8 @@ struct Values {
   opacity: f32,
   // 0 no mask, 1 the mask picture, 2 a whole mask (fade by opacity alone).
   masked: u32,
-  // What is faded in: 0 the layer, 1 the layer composited over below, 2 clear.
+  // What is faded in: 0 the layer, 1 the layer composited over below, 2 clear,
+  // 3 the layer as below changed: blended by color alone, its alpha faded in.
   top: u32,
   // Dissolve's: the layer's seed, and full-size pixels to one of these.
   seed: u32,
@@ -245,12 +246,27 @@ fn dissolve_share(here: vec2u, cover: f32) -> f32 {
   return f32(shown) / f32(m.x * m.y);
 }
 
+// Below as a layer left it, blended onto it: its color by the mode, and how
+// see-through it is, each as far as the opacity and the mask say.
+fn changed(b: vec4f, s: vec4f, at: vec2u) -> vec4f {
+  let k = select(1.0, textureLoad(mask, at, 0).a, values.masked == 1u) * values.opacity;
+  let mixed_in = faded(b, s, k);
+  if (values.mode == 0u) { return mixed_in; }
+  var share = k;
+  if (values.mode == 16u) { share = dissolve_share(at, k); }
+  return vec4f(mix(b.rgb, mixed(values.mode, b.rgb, s.rgb), share), mixed_in.a);
+}
+
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(below);
   if (id.x >= size.x || id.y >= size.y) { return; }
   let b = textureLoad(below, id.xy, 0);
   let s = textureLoad(layer, id.xy, 0);
+  if (values.top == 3u) {
+    textureStore(output, id.xy, changed(b, s, id.xy));
+    return;
+  }
   if (values.mode == 16u) {
     // Dissolve: where it shows, the layer whole over what is under it.
     var k = values.opacity;
@@ -306,7 +322,7 @@ type Run = {
   /** 0–1. */
   opacity: number;
   masked: 0 | 1 | 2;
-  top: 0 | 1 | 2;
+  top: 0 | 1 | 2 | 3;
   place?: DissolvePlace;
 };
 
@@ -359,7 +375,32 @@ function runBlend(
 }
 
 /**
- * A pixel layer's picture over its input (`render/blend.ts`'s `blendOver`,
+ * `layer`, which is `below` as a layer left it, blended onto it
+ * (`render/blend.ts`'s `blendChange`, the same rules, all 27 modes): what
+ * was see-through stays as see-through. A new picture unless `layer`
+ * itself is returned; the others are left to the caller.
+ */
+export function changedPictures(
+  device: GPUDevice,
+  below: Picture,
+  layer: Picture,
+  opacity: number,
+  blend: string,
+  mask: Picture | null = null,
+  place: DissolvePlace = FULL_SIZE,
+): Picture {
+  if (!mask && opacity >= 100 && blend === 'source-over') return layer;
+  return runBlend(device, below, layer, mask, {
+    mode: BLEND_CODES[blend as BlendMode] ?? 0,
+    opacity: opacity / 100,
+    masked: mask ? 1 : 2,
+    top: 3,
+    place,
+  });
+}
+
+/**
+ * What a layer draws over its input (`render/blend.ts`'s `blendOver`,
  * the same rules, all 27 modes): with its opacity (0–100), blend mode and
  * mask (a picture whose alpha is where the layer shows); a Dissolve
  * layer's pattern by its `place`. A full-strength Normal layer replaces

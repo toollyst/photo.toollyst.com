@@ -3,7 +3,13 @@ import { isDistorted, pictureMap, warpCells } from '../../core/place/placement';
 import type { Placement, Rect } from '../../core/types';
 import { MASK_PROPS } from '../../layers/mask';
 import { normalizeProps } from '../../schema';
-import { decontaminated, knockedOut, mixedInto, withBlendIf } from '../blend';
+import {
+  blendChange,
+  decontaminated,
+  knockedOut,
+  mixedInto,
+  withBlendIf,
+} from '../blend';
 import {
   exactBlendIf,
   exactBlur,
@@ -13,7 +19,11 @@ import {
   exactLuminance,
   exactMapped,
 } from '../exact';
-import { knockedOutPicture, mixedPictures } from '../gpu/blend';
+import {
+  changedPictures,
+  knockedOutPicture,
+  mixedPictures,
+} from '../gpu/blend';
 import { blendIfPicture } from '../gpu/blend-if';
 import { decontaminatedPicture } from '../gpu/decontaminate';
 import { gpuDevice } from '../gpu/device';
@@ -28,6 +38,7 @@ import {
 import { meshOf, partOfPicture, placedPicture } from '../gpu/resample';
 import { keepInside, type MaskValues, maskOf, maskShape } from '../mask/mask';
 import { drawPlaced, partOf } from '../placed';
+import { over } from '../style-exact';
 import {
   alphaApart,
   bytesOf,
@@ -202,9 +213,18 @@ export async function parityPlacement(
   return out;
 }
 
+/** Modes of each kind: none, the canvas's own, one it doesn't have, one of the three channels together. */
+const CHANGED_BY = [
+  'source-over',
+  'multiply',
+  'linear-burn',
+  'luminosity',
+] as const;
+
 /**
  * Fading one picture into another (`mixedPictures`, a board's layers
- * into the picture under them) and cutting a knockout layer's shape down
+ * into the picture under them), blending what a layer changed onto what
+ * it was (`changedPictures`, see-through there) and cutting a knockout layer's shape down
  * to its ground (`knockedOutPicture`), against the exact result: at full
  * and part opacity, through a mask and not; to a ground and to clear. The
  * 8-bit side rounds each of its canvas steps, so it is only reported.
@@ -262,6 +282,54 @@ export async function parityMix(
           ),
           exact,
         );
+      }
+    }
+    // All of a picture's colors, none of them see-through.
+    const solid = (floats: Float32Array) => ({
+      data: floats.map((value, i) => (i % 4 === 3 ? 1 : value)),
+      width,
+      height,
+    });
+    for (const mode of CHANGED_BY) {
+      for (const opacity of [100, 60]) {
+        for (const masked of [false, true]) {
+          const name = `changed ${mode} ${opacity}${masked ? ' masked' : ''}`;
+          const through = masked ? mask.floats : null;
+          // Here the see-through one is what was there.
+          const [was, became] = [above, below];
+          const exact = exactFaded(was.floats, became.floats, through, opacity);
+          if (mode !== 'source-over') {
+            const ground = solid(was.floats);
+            const whole = over(ground, solid(became.floats), 100, mode).data;
+            const colors = exactFaded(ground.data, whole, through, opacity);
+            for (let i = 0; i < exact.length; i++) {
+              if (i % 4 !== 3) exact[i] = colors[i];
+            }
+          }
+          const made = changedPictures(
+            device,
+            was.picture,
+            became.picture,
+            opacity,
+            mode,
+            masked ? mask.picture : null,
+          );
+          const floats = await floatsOf(device, made);
+          if (made !== became.picture) closePicture(device, made);
+          out[`gpu ${name}`] = shownApart(floats, exact);
+          out[`8-bit ${name}`] = shownApart(
+            bytesOf(
+              blendChange(
+                pictures['see-through'],
+                await createImageBitmap(pictures.opaque),
+                opacity,
+                mode,
+                masked ? fadeMask(width, height) : null,
+              ),
+            ),
+            exact,
+          );
+        }
       }
     }
     for (const ground of [true, false]) {
