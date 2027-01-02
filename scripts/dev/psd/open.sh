@@ -1,0 +1,16 @@
+#!/bin/bash
+# Opens the files of get.sh in the last web build (bench/psd-files.spec.ts)
+# and puts what came out beside them, then says how far each is from the
+# picture Photoshop kept in the file.
+#   bash scripts/dev/psd/open.sh ''              all, about 2 minutes
+#   bash scripts/dev/psd/open.sh 'linear-burn'   those whose name matches
+source "$(dirname "$0")/../env.sh"
+export PSD_FILES=$DEV_OUT/psd/files PSD_ONLY=$1 BENCH=1 NOBUILD=1 E2E_PORT=4751
+for part in 0 1 2; do
+  (PSD_PART=$part/3 WORKERS=1 bash "$ROOT/scripts/e2e-web.sh" bench/psd-files --project=bench --output="$DEV_OUT/psd/out$part" > "$DEV_OUT/psd/run$part.txt" 2>&1) &
+  sleep 4
+done
+wait
+python3 "$ROOT/scripts/dev/psd/compare.py" "$PSD_FILES" > "$DEV_OUT/psd/compared.txt" 2>&1
+echo ENDED >> "$DEV_OUT/psd/compared.txt"
+tail -2 "$DEV_OUT/psd/compared.txt"
