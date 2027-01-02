@@ -83,6 +83,8 @@ export const GROUPS: Record<string, Row[]> = {
     ['Color detail', 'layer:noise-reduction', 'colorDetail', 77],
     ['Color smoothness', 'layer:noise-reduction', 'colorSmoothness', 78],
   ],
+  // Its strength comes with its switch: shake.spec.ts's.
+  Shake: [],
   // Its profile, and how much of it, come with a lens: lens-perspective.spec.ts's.
   Lens: [
     ['Distortion', 'layer:lens-correction', 'distortion', 11],

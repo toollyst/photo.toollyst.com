@@ -102,6 +102,7 @@ test.describe('the photo’s own LUT', () => {
       'Color grading',
       'Sharpness',
       'Noise',
+      'Shake',
       'Lens',
       'Perspective',
       'Calibration',

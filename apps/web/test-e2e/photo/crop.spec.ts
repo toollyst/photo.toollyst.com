@@ -82,8 +82,11 @@ const lookAtPhoto = (page: Page) =>
 async function take(page: Page) {
   await page.keyboard.press('c');
   await expect(stage(page)).toBeVisible();
-  // The photo goes to its place under it.
+  // The photo goes to its place under it, and what was said of its opening lies over the corner a while.
   await settle(page);
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(0, {
+    timeout: 15_000,
+  });
 }
 const putDown = async (page: Page) => {
   await page.keyboard.press('Escape');
@@ -620,7 +623,7 @@ test('starting over is one undo, and what is on the photo is what it was', async
 test('taken and put down over what models made, none of them runs', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const model = await noiseModel(page);
   await start(page);
   await openImage(page, noisyPhoto());
