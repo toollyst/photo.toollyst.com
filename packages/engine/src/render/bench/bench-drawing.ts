@@ -578,6 +578,8 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       fillPatternBackground: '#f0e0d0',
       fillPatternSize: 6.25,
       fillPatternAngle: 20,
+      fillPatternX: 30,
+      fillPatternY: -20,
       placement: MOVED,
     },
   ],

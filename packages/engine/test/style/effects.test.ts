@@ -21,6 +21,7 @@ import {
   outerGlowMask,
   ranged,
   speckled,
+  strokeBox,
   strokeMasks,
   styleReach,
 } from '../../src/style/effects';
@@ -269,6 +270,26 @@ describe('effects', () => {
     expect(
       styleReach({ stroke: [{ ...stroke, position: 'inside' }] }, 10),
     ).toBe(3);
+  });
+});
+
+describe('what a stroke’s gradient runs across', () => {
+  const box = { x: 10, y: 20, width: 30, height: 40 };
+
+  it('is the shape with the part of the stroke that is outside it', () => {
+    expect(strokeBox(box, { width: 4, position: 'outside' }, 2)).toEqual({
+      x: 2,
+      y: 12,
+      width: 46,
+      height: 56,
+    });
+    expect(strokeBox(box, { width: 4, position: 'center' }, 2)).toEqual({
+      x: 6,
+      y: 16,
+      width: 38,
+      height: 48,
+    });
+    expect(strokeBox(box, { width: 4, position: 'inside' }, 2)).toEqual(box);
   });
 });
 

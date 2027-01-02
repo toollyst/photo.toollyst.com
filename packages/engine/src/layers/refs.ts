@@ -9,6 +9,7 @@ import { mixFonts } from '../core/text/font-mix';
 import type { LayerData, Stroke } from '../core/types';
 import type { StepJob } from '../render/protocol';
 import { tipAssets } from '../render/strokes/brush-tips';
+import type { PropSet } from '../schema';
 import { brushArtIds, graphArtIds, threeDArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
@@ -105,6 +106,15 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
           if (!within || seen.has(within)) continue;
           seen.add(within);
           for (const id of areaAssets(within)) ids.add(id);
+        }
+      }
+      // More effects than one of each, their patterns' pictures.
+      if (prop.type === 'sets' && Array.isArray(value)) {
+        for (const { of, values } of value as PropSet[]) {
+          for (const [name, each] of Object.entries(prop.of[of]?.props ?? {})) {
+            const asset = values[name];
+            if (each.type === 'asset' && asset) ids.add(String(asset));
+          }
         }
       }
       // The pictures a Live Paint's faces repeat.

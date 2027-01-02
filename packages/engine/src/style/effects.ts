@@ -292,6 +292,22 @@ export function outlinedMasks<D extends Levels>(
   };
 }
 
+/** What a stroke's gradient runs across, as in Photoshop: the shape in `box` with as much of the stroke as is outside it. */
+export function strokeBox(
+  box: { x: number; y: number; width: number; height: number },
+  { width, position }: { width: number; position: StrokePosition },
+  unit: number,
+) {
+  const px = width * unit;
+  const out = position === 'outside' ? px : position === 'center' ? px / 2 : 0;
+  return {
+    x: box.x - out,
+    y: box.y - out,
+    width: box.width + 2 * out,
+    height: box.height + 2 * out,
+  };
+}
+
 /** Effects of a kind from the lowest up, as they are drawn: they are listed with the upper first. */
 export const upwards = <Effect>(effects: readonly Effect[] = []): Effect[] =>
   [...effects].reverse();

@@ -14,7 +14,14 @@ import type {
 import { isMaskable, layerSchema, type Shots } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
-import { blendIfOf, knockoutOf, layerStyle, STYLE_OFF } from '../layers/style';
+import {
+  blendIfOf,
+  knockoutOf,
+  type LayerStyle,
+  layerStyle,
+  STYLE_OFF,
+  stylePictureIds,
+} from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
@@ -1121,6 +1128,7 @@ export async function computeBoard(
       )
     : base.bitmap;
   if (style) {
+    const pictures = await picturesOf(style);
     // A layer mixed normally: its effects' blends mix with what is under it.
     drawn = styled(
       drawn,
@@ -1128,6 +1136,7 @@ export async function computeBoard(
       String(props.blend) === 'source-over' ? backdrop : null,
       work.effects?.of === first.id ? work.effects.tell : undefined,
       outline,
+      pictures,
     );
     if (outline) letGoOf(outline);
   }
@@ -1173,6 +1182,18 @@ export async function computeBoard(
       ? blendChange(...at, mixMask, pattern)
       : blendOver(...at, true, mixMask, pattern);
   return { bitmap, settings: buffer.settings, passthrough: false };
+}
+
+/** The pictures a style's patterns repeat; one that is missing is left out. */
+async function picturesOf(
+  style: LayerStyle,
+): Promise<ReadonlyMap<string, ImageBitmap>> {
+  const found = await Promise.all(
+    stylePictureIds(style).map(
+      async (id) => [id, await assetPixels(id)] as const,
+    ),
+  );
+  return new Map(found.flatMap(([id, each]) => (each ? [[id, each]] : [])));
 }
 
 /**

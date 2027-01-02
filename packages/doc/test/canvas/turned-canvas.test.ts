@@ -954,7 +954,14 @@ const STAYS: Record<string, readonly string[]> = {
   // How much light, how high it is, how far a thing is thrown about in place.
   exposure: ['offset'],
   custom: ['offset'],
-  board: ['styleBevelAltitude'],
+  board: [
+    'styleBevelAltitude',
+    // Of one repeat, as a pattern's.
+    'styleStrokePatternX',
+    'styleStrokePatternY',
+    'stylePatternX',
+    'stylePatternY',
+  ],
   stylize: ['offset'],
   // Both ways evenly round its middle, which is marked.
   blur: ['spin'],

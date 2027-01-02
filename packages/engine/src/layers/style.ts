@@ -302,11 +302,47 @@ const gradientNoise = (values: Record<string, unknown>) =>
 const gradientSolid = (values: Record<string, unknown>) =>
   gradient(values) && values.styleGradientType !== 'noise';
 const pattern = on('stylePattern');
+const patternPicture = (values: Record<string, unknown>) =>
+  pattern(values) && values.stylePatternName === 'image';
+const patternDrawn = (values: Record<string, unknown>) =>
+  pattern(values) && values.stylePatternName !== 'image';
+/** The patterns an effect repeats: the built-in ones, or a picture. */
+const PICTURE_PATTERNS = [
+  ...PATTERN_OPTIONS,
+  { value: 'image', label: 'Picture' },
+];
+/** How wide one repeat may be: a picture's may be wider than the photo. */
+const REPEAT_SIZE = {
+  min: 0.01,
+  max: 1000,
+  sliderMin: 0.5,
+  sliderMax: 100,
+  step: 0.1,
+  unit: '%',
+  slider: true,
+} as const;
+/** How far a pattern is moved from the picture's corner. */
+const patternMove = (
+  way: 'across' | 'down',
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.number({
+    label: way === 'across' ? 'Shift across' : 'Shift down',
+    hint: 'Moves the pattern, as % of one repeat.',
+    default: 0,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
 const blendIf = on('styleBlendIf');
 const strokeFill =
   (fill: string) =>
   (values: Record<string, unknown>): boolean =>
     stroke(values) && values.styleStrokeFill === fill;
+const strokePicture = (values: Record<string, unknown>) =>
+  strokeFill('pattern')(values) && values.styleStrokePattern === 'image';
 
 const strokeSolid = (values: Record<string, unknown>) =>
   strokeFill('gradient')(values) && values.styleStrokeGradientType !== 'noise';
@@ -594,29 +630,43 @@ const EFFECT_PROPS = {
   styleStrokeGradientY: gradientMove('down', strokeFill('gradient')),
   styleStrokePattern: prop.select({
     label: 'Stroke pattern',
-    hint: 'In the stroke color.',
+    hint: 'In the stroke color, or a picture.',
     default: 'diagonal',
-    options: PATTERN_OPTIONS,
+    options: PICTURE_PATTERNS,
     visible: strokeFill('pattern'),
+  }),
+  styleStrokePatternImage: prop.asset({
+    label: 'Stroke pattern picture',
+    default: '',
+    visible: strokePicture,
   }),
   styleStrokePatternBackground: prop.color({
     label: 'Stroke pattern background',
     default: '#ffffff',
     alpha: true,
-    visible: strokeFill('pattern'),
+    visible: (values) =>
+      strokeFill('pattern')(values) && !strokePicture(values),
   }),
   styleStrokePatternSize: prop.number({
     of: 'short',
     label: 'Stroke pattern size',
     hint: 'How wide one repeat is, as % of the picture’s shorter side.',
     default: 2,
-    min: 0.5,
-    max: 50,
-    step: 0.1,
-    unit: '%',
+    ...REPEAT_SIZE,
+    visible: strokeFill('pattern'),
+  }),
+  styleStrokePatternAngle: prop.number({
+    heading: UPRIGHT,
+    label: 'Stroke pattern angle',
+    default: 0,
+    min: -180,
+    max: 180,
+    unit: '°',
     slider: true,
     visible: strokeFill('pattern'),
   }),
+  styleStrokePatternX: patternMove('across', strokeFill('pattern')),
+  styleStrokePatternY: patternMove('down', strokeFill('pattern')),
 
   styleOverlay: prop.boolean({
     label: 'Color overlay',
@@ -712,31 +762,32 @@ const EFFECT_PROPS = {
   stylePatternName: prop.select({
     label: 'Pattern',
     default: 'dots',
-    options: PATTERN_OPTIONS,
+    options: PICTURE_PATTERNS,
     visible: pattern,
+  }),
+  stylePatternImage: prop.asset({
+    label: 'Pattern picture',
+    default: '',
+    visible: patternPicture,
   }),
   stylePatternColor: prop.color({
     label: 'Pattern color',
     default: '#000000',
     alpha: true,
-    visible: pattern,
+    visible: patternDrawn,
   }),
   stylePatternBackground: prop.color({
     label: 'Pattern background',
     default: 'transparent',
     alpha: true,
-    visible: pattern,
+    visible: patternDrawn,
   }),
   stylePatternSize: prop.number({
     of: 'short',
     label: 'Pattern size',
     hint: 'How wide one repeat is, as % of the picture’s shorter side.',
     default: 5,
-    min: 0.5,
-    max: 100,
-    step: 0.1,
-    unit: '%',
-    slider: true,
+    ...REPEAT_SIZE,
     visible: pattern,
   }),
   stylePatternAngle: prop.number({
@@ -749,6 +800,8 @@ const EFFECT_PROPS = {
     slider: true,
     visible: pattern,
   }),
+  stylePatternX: patternMove('across', pattern),
+  stylePatternY: patternMove('down', pattern),
   stylePatternOpacity: opacity('Pattern opacity', 100, pattern),
   stylePatternBlend: prop.select({
     label: 'Pattern blend',
@@ -1143,8 +1196,8 @@ export type StrokeStyle = {
   gradient?: Pick<GradientStyle, 'from' | 'to' | 'stops' | 'style' | 'angle'> &
     Partial<Pick<GradientStyle, 'noise' | 'scale' | 'reverse'>> &
     GradientLay;
-  /** A pattern in the color over `background`, `size` % of the shorter side a repeat. */
-  pattern?: { pattern: PatternName; background: string; size: number };
+  /** A pattern in the color, instead of it. */
+  pattern?: PatternLook;
 };
 
 export type OverlayStyle = { color: string; opacity: number; blend: string };
@@ -1166,14 +1219,22 @@ export type GradientStyle = GradientLay & {
   blend: string;
 };
 
-/** A repeating pattern over the content, from the picture's corner. */
-export type PatternStyle = {
-  pattern: PatternName;
-  color: string;
+/** A pattern an effect repeats from the picture's corner: a built-in one over `background`, or a picture (the asset `image`). */
+export type PatternLook = {
+  pattern: PatternName | 'image';
+  image?: string;
   background: string;
   /** How wide one repeat is, % of the picture's shorter side. */
   size: number;
-  angle: number;
+  angle?: number;
+  /** How far it is moved, % of one repeat across and down. */
+  x?: number;
+  y?: number;
+};
+
+/** A repeating pattern over the content. */
+export type PatternStyle = PatternLook & {
+  color: string;
   opacity: number;
   blend: string;
 };
@@ -1262,6 +1323,21 @@ function colorsIn(
     : {};
 }
 
+/** A pattern by its settings, those that change nothing left out. */
+const lookIn = (
+  pattern: string,
+  image: string,
+  angle: number,
+  x: number,
+  y: number,
+): Omit<PatternLook, 'background' | 'size'> => ({
+  pattern: pattern as PatternLook['pattern'],
+  ...(pattern === 'image' ? { image } : {}),
+  ...(angle ? { angle } : {}),
+  ...(x ? { x } : {}),
+  ...(y ? { y } : {}),
+});
+
 const strokeIn = (v: StyleProps): StrokeStyle | null =>
   v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0
     ? {
@@ -1289,7 +1365,13 @@ const strokeIn = (v: StyleProps): StrokeStyle | null =>
         ...(v.styleStrokeFill === 'pattern'
           ? {
               pattern: {
-                pattern: v.styleStrokePattern as PatternName,
+                ...lookIn(
+                  v.styleStrokePattern,
+                  v.styleStrokePatternImage,
+                  v.styleStrokePatternAngle,
+                  v.styleStrokePatternX,
+                  v.styleStrokePatternY,
+                ),
                 background: v.styleStrokePatternBackground,
                 size: v.styleStrokePatternSize,
               },
@@ -1409,11 +1491,16 @@ export function listedStyle(values: Record<string, unknown>): LayerStyle {
   if (v.stylePattern && v.stylePatternOpacity > 0) {
     style.patternOverlay = {
       ...hiding(v, 'stylePattern'),
-      pattern: v.stylePatternName as PatternName,
+      ...lookIn(
+        v.stylePatternName,
+        v.stylePatternImage,
+        v.stylePatternAngle,
+        v.stylePatternX,
+        v.stylePatternY,
+      ),
       color: v.stylePatternColor,
       background: v.stylePatternBackground,
       size: v.stylePatternSize,
-      angle: v.stylePatternAngle,
       opacity: v.stylePatternOpacity,
       blend: v.stylePatternBlend,
     };
@@ -1557,6 +1644,18 @@ const layValues = ({ between, x, y }: GradientLay, key: string) => ({
   [`${key}Y`]: y ?? 0,
 });
 
+/** The pictures (asset ids) a style's patterns repeat. */
+export const stylePictureIds = ({
+  stroke,
+  patternOverlay,
+}: LayerStyle): string[] => [
+  ...new Set(
+    [...(stroke ?? []).map(({ pattern }) => pattern), patternOverlay].flatMap(
+      (look) => (look?.pattern === 'image' && look.image ? [look.image] : []),
+    ),
+  ),
+];
+
 const strokeValues = (stroke: StrokeStyle) => ({
   styleStrokeColor: stroke.color,
   styleStrokeOpacity: stroke.opacity,
@@ -1589,6 +1688,10 @@ const strokeValues = (stroke: StrokeStyle) => ({
     styleStrokePattern: stroke.pattern.pattern,
     styleStrokePatternBackground: stroke.pattern.background,
     styleStrokePatternSize: stroke.pattern.size,
+    styleStrokePatternImage: stroke.pattern.image ?? '',
+    styleStrokePatternAngle: stroke.pattern.angle ?? 0,
+    styleStrokePatternX: stroke.pattern.x ?? 0,
+    styleStrokePatternY: stroke.pattern.y ?? 0,
   }),
 });
 
@@ -1704,7 +1807,10 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       stylePatternColor: patternOverlay.color,
       stylePatternBackground: patternOverlay.background,
       stylePatternSize: patternOverlay.size,
-      stylePatternAngle: patternOverlay.angle,
+      stylePatternImage: patternOverlay.image ?? '',
+      stylePatternAngle: patternOverlay.angle ?? 0,
+      stylePatternX: patternOverlay.x ?? 0,
+      stylePatternY: patternOverlay.y ?? 0,
       stylePatternOpacity: patternOverlay.opacity,
       stylePatternBlend: patternOverlay.blend,
     }),

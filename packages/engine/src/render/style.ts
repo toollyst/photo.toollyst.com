@@ -4,6 +4,7 @@ import type {
   GlowStyle,
   GradientStyle,
   LayerStyle,
+  PatternLook,
   StrokeStyle,
 } from '../layers/style';
 import type { Alpha } from '../style/alpha';
@@ -19,12 +20,18 @@ import {
   outerGlowMask,
   outlinedMasks,
   speckled,
+  strokeBox,
   strokeMasks,
   styleReach,
   upwards,
   within,
 } from '../style/effects';
-import { styleGradientField, styleStops } from '../style/paint';
+import {
+  patternLay,
+  patternSide,
+  styleGradientField,
+  styleStops,
+} from '../style/paint';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
@@ -233,6 +240,7 @@ export type DrawnEffect = {
  * effect as it is laid, from the lowest: its picture is the hearer's.
  * `outline`, for shapes whose fill is seen through: the same shapes solid,
  * which a stroke goes round as in Photoshop (left to the caller).
+ * `pictures`: those its patterns repeat (`stylePictureIds`), by id.
  */
 export function styled(
   buffer: ImageBitmap,
@@ -240,6 +248,7 @@ export function styled(
   backdrop: ImageBitmap | null = null,
   tell?: (drawn: DrawnEffect) => void,
   outline: ImageBitmap | null = null,
+  pictures?: ReadonlyMap<string, ImageBitmap>,
 ): ImageBitmap {
   const { width, height } = buffer;
   const pixelsOf = (bitmap: ImageBitmap) => {
@@ -372,13 +381,36 @@ export function styled(
       { effect: 'styleGlow', place: 'under' },
     );
   }
+  /** An effect's pattern; null for a picture that isn't there. */
+  const patternOf = (
+    context: OffscreenCanvasRenderingContext2D,
+    look: PatternLook,
+    color: string,
+  ) => {
+    const tile =
+      look.pattern === 'image'
+        ? pictures?.get(look.image ?? '')
+        : builtInTile(
+            look.pattern,
+            patternSide(look, unit),
+            color,
+            look.background,
+          );
+    return tile
+      ? patternPaint(context, tile, patternLay(look, unit, area, tile))
+      : null;
+  };
   // A stroke's color, or its gradient across what is drawn, or its pattern
   // from the picture's corner.
   const paintOfStroke = (stroke: StrokeStyle): Paint => {
     if (stroke.gradient) {
       return gradientPaint(
         outContext,
-        { ...box, x: box.x - area.x, y: box.y - area.y },
+        strokeBox(
+          { ...box, x: box.x - area.x, y: box.y - area.y },
+          stroke,
+          unit,
+        ),
         {
           scale: 100,
           reverse: false,
@@ -388,19 +420,9 @@ export function styled(
         },
       );
     }
-    if (!stroke.pattern) return stroke.color;
-    const side = Math.max(0.5, stroke.pattern.size * unit);
     return (
-      patternPaint(
-        outContext,
-        builtInTile(
-          stroke.pattern.pattern,
-          side,
-          stroke.color,
-          stroke.pattern.background,
-        ),
-        { side, angle: 0, origin: { x: -area.x, y: -area.y } },
-      ) ?? stroke.color
+      (stroke.pattern && patternOf(outContext, stroke.pattern, stroke.color)) ??
+      stroke.color
     );
   };
   for (const { stroke, outside: ring } of strokes) {
@@ -460,18 +482,7 @@ export function styled(
   };
   if (style.patternOverlay) {
     const { patternOverlay } = style;
-    const side = Math.max(0.5, patternOverlay.size * unit);
-    const paint = patternPaint(
-      faceContext,
-      builtInTile(
-        patternOverlay.pattern,
-        side,
-        patternOverlay.color,
-        patternOverlay.background,
-      ),
-      // From the picture's corner, so it stays put as the layer moves.
-      { side, angle: patternOverlay.angle, origin: { x: -area.x, y: -area.y } },
-    );
+    const paint = patternOf(faceContext, patternOverlay, patternOverlay.color);
     if (paint) overlay('stylePattern', { ...patternOverlay, color: paint });
   }
   for (const gradientOverlay of upwards(style.gradientOverlay)) {

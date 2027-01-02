@@ -1089,6 +1089,7 @@ export {
   listedStyle,
   type MoreEffect,
   type OverlayStyle,
+  type PatternLook,
   type ShadowStyle,
   STYLE_PROPS,
   STYLE_SWITCHES,

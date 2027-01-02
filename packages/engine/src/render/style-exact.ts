@@ -6,11 +6,12 @@ import {
   paintAt,
   paintStopValues,
 } from '../core/paint/paint-geometry';
-import { type PatternName, patternTile } from '../core/paint/pattern';
+import { patternTile } from '../core/paint/pattern';
 import type {
   GlowStyle,
   GradientStyle,
   LayerStyle,
+  PatternLook,
   StrokeStyle,
 } from '../layers/style';
 import type { Alpha } from '../style/alpha';
@@ -25,12 +26,19 @@ import {
   outerGlowMask,
   outlinedMasks,
   speckled,
+  strokeBox,
   strokeMasks,
   styleReach,
   upwards,
   within,
 } from '../style/effects';
-import { patternPlace, styleGradientField, styleStops } from '../style/paint';
+import {
+  patternLay,
+  patternPlace,
+  patternSide,
+  styleGradientField,
+  styleStops,
+} from '../style/paint';
 import { drawnBox } from './screen/drawn';
 
 /*
@@ -280,23 +288,32 @@ export function exactPattern(
   return out;
 }
 
-/** A built-in pattern over a window, its tile mixed between texels by how much shows. */
+/** An effect's pattern over a window, its tile mixed between texels by how much shows; null for a picture that isn't there. */
 function patternPaint(
-  width: number,
-  height: number,
-  pattern: PatternName,
-  side: number,
-  angle: number,
-  origin: { x: number; y: number },
+  area: { x: number; y: number; width: number; height: number },
+  look: PatternLook,
   color: string,
-  background: string,
-): Surface {
-  const tile = patternTile(pattern, side, color, background);
+  unit: number,
+  pictures?: ReadonlyMap<string, Surface>,
+): Surface | null {
+  const isPicture = look.pattern === 'image';
+  const tile =
+    look.pattern === 'image'
+      ? pictures?.get(look.image ?? '')
+      : patternTile(
+          look.pattern,
+          patternSide(look, unit),
+          color,
+          look.background,
+        );
+  if (!tile) return null;
+  const { side, angle, origin } = patternLay(look, unit, area, tile);
   return exactPattern(
-    width,
-    height,
+    area.width,
+    area.height,
     tile,
     patternPlace(side, angle, origin, tile.width),
+    isPicture ? 1 : 255,
   );
 }
 
@@ -335,6 +352,7 @@ export function exactStyled(
   style: LayerStyle,
   backdrop: Surface | null = null,
   outline: Surface | null = null,
+  pictures?: ReadonlyMap<string, Surface>,
 ): Surface {
   const { width, height } = drawn;
   const box = drawnBox((outline ?? drawn).data, width, height);
@@ -429,26 +447,25 @@ export function exactStyled(
       outerGlow.blend,
     );
   }
+  const patternOf = (look: PatternLook, color: string) =>
+    patternPaint(area, look, color, unit, pictures);
   const paintOfStroke = (stroke: StrokeStyle): Paint => {
     if (stroke.gradient) {
-      return gradientPaint(area.width, area.height, inArea, {
-        scale: 100,
-        reverse: false,
-        ...stroke.gradient,
-      });
+      return gradientPaint(
+        area.width,
+        area.height,
+        strokeBox(inArea, stroke, unit),
+        {
+          scale: 100,
+          reverse: false,
+          ...stroke.gradient,
+        },
+      );
     }
-    return stroke.pattern
-      ? patternPaint(
-          area.width,
-          area.height,
-          stroke.pattern.pattern,
-          Math.max(0.5, stroke.pattern.size * unit),
-          0,
-          { x: -area.x, y: -area.y },
-          stroke.color,
-          stroke.pattern.background,
-        )
-      : stroke.color;
+    return (
+      (stroke.pattern && patternOf(stroke.pattern, stroke.color)) ??
+      stroke.color
+    );
   };
   for (const { stroke, outside: ring } of strokes) {
     if (ring) {
@@ -493,20 +510,8 @@ export function exactStyled(
   };
   if (style.patternOverlay) {
     const { patternOverlay } = style;
-    overlay(
-      patternPaint(
-        area.width,
-        area.height,
-        patternOverlay.pattern,
-        Math.max(0.5, patternOverlay.size * unit),
-        patternOverlay.angle,
-        { x: -area.x, y: -area.y },
-        patternOverlay.color,
-        patternOverlay.background,
-      ),
-      patternOverlay.opacity,
-      patternOverlay.blend,
-    );
+    const paint = patternOf(patternOverlay, patternOverlay.color);
+    if (paint) overlay(paint, patternOverlay.opacity, patternOverlay.blend);
   }
   for (const gradientOverlay of upwards(style.gradientOverlay)) {
     overlay(

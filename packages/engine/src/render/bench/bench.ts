@@ -1431,6 +1431,24 @@ const STYLE_CASES: Record<string, Record<string, unknown>> = {
     stylePatternBackground: '#ffffff',
     stylePatternOpacity: 70,
   },
+  'picture pattern overlay, turned, moved': {
+    stylePattern: true,
+    stylePatternName: 'image',
+    stylePatternImage: 'tile',
+    stylePatternSize: 20,
+    stylePatternAngle: 20,
+    stylePatternX: 30,
+    stylePatternY: -45,
+  },
+  'picture pattern stroke': {
+    styleStroke: true,
+    styleStrokeWidth: 6,
+    styleStrokeFill: 'pattern',
+    styleStrokePattern: 'image',
+    styleStrokePatternImage: 'tile',
+    styleStrokePatternSize: 12,
+    styleStrokePatternX: 50,
+  },
   satin: { styleSatin: true },
   'satin gaussian, not inverted': {
     styleSatin: true,
@@ -1525,8 +1543,11 @@ async function parityStyle(
   const inputOf = async (bitmap: ImageBitmap) => {
     const picture = pictureOfBitmap(device, bitmap);
     const data = await floatsOf(device, picture);
-    return { bitmap, picture, surface: { data, width, height } };
+    const size = { width: bitmap.width, height: bitmap.height };
+    return { bitmap, picture, surface: { data, ...size } };
   };
+  const tile = await inputOf(layerOf(40, 30));
+  const tiled = <T>(each: T) => new Map([['tile', each]]);
   const { picture: photoPicture, surface: photoSurface } = await inputOf(photo);
   const whole = await inputOf(shapeOf(width, height));
   const fading = await inputOf(fadingOf(width, height));
@@ -1544,6 +1565,7 @@ async function parityStyle(
         photo,
         undefined,
         outline?.bitmap,
+        tiled(tile.bitmap),
       );
       const blended = blendOver(photo, old, 100, 'source-over', true);
       context.clearRect(0, 0, width, height);
@@ -1556,6 +1578,7 @@ async function parityStyle(
         style,
         photoPicture,
         outline?.picture,
+        tiled(tile.picture),
       );
       const onPhoto = blendPictures(
         device,
@@ -1570,7 +1593,13 @@ async function parityStyle(
       closePicture(device, onPhoto);
       const exact = over(
         photoSurface,
-        exactStyled(drawn.surface, style, photoSurface, outline?.surface),
+        exactStyled(
+          drawn.surface,
+          style,
+          photoSurface,
+          outline?.surface,
+          tiled(tile.surface),
+        ),
         100,
         'source-over',
       ).data;
@@ -1582,7 +1611,7 @@ async function parityStyle(
     }
   } finally {
     closePicture(device, photoPicture);
-    for (const { bitmap, picture } of [whole, fading]) {
+    for (const { bitmap, picture } of [whole, fading, tile]) {
       closePicture(device, picture);
       bitmap.close();
     }

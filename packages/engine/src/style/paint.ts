@@ -1,7 +1,7 @@
 import type { GradientField } from '../core/paint/gradient-field';
 import { mixedStops } from '../core/paint/gradient-mix';
 import { lineToEdge } from '../core/paint/paint-geometry';
-import type { GradientStyle } from '../layers/style';
+import type { GradientStyle, PatternLook } from '../layers/style';
 
 /*
  * Where a layer style's paints fall, as numbers: a gradient overlay's (or
@@ -72,3 +72,34 @@ export function patternPlace(
     f: sin * origin.x - cos * origin.y,
   };
 }
+
+/** A picture a pattern repeats: how large it is, however it is kept. */
+type Tile = { width: number; height: number };
+
+/**
+ * How an effect's pattern lies on a part of the picture that starts at
+ * `at`: one repeat's width in pixels (`unit`: 1 % of the picture's shorter
+ * side), its angle and where a repeat starts, from the picture's corner so
+ * that it stays put as the layer moves.
+ */
+export function patternLay(
+  look: PatternLook,
+  unit: number,
+  at: { x: number; y: number },
+  tile?: Tile,
+) {
+  const side = patternSide(look, unit);
+  const down = tile ? (side * tile.height) / tile.width : side;
+  return {
+    side,
+    angle: look.angle ?? 0,
+    origin: {
+      x: ((look.x ?? 0) / 100) * side - at.x,
+      y: ((look.y ?? 0) / 100) * down - at.y,
+    },
+  };
+}
+
+/** One repeat's width, in pixels. */
+export const patternSide = (look: PatternLook, unit: number) =>
+  Math.max(0.5, look.size * unit);

@@ -59,6 +59,20 @@ export function withStops(
   return gradient;
 }
 
+/** Where a repeat of a pattern fill starts: its place, moved by its shift of the repeat drawn as `tile`. */
+export function patternStart(
+  fill: Extract<Fill, { type: 'pattern' }>,
+  tile: { width: number; height: number },
+) {
+  const { x, y, shift } = fill;
+  if (!shift) return { x, y };
+  const side = fill.art ? tile.width : fill.side;
+  return {
+    x: x + shift.x * side,
+    y: y + (shift.y * side * tile.height) / tile.width,
+  };
+}
+
 /** Fills the current path with `fill`, by `rule`. */
 export function fillWith(
   ctx: Ctx,
@@ -86,7 +100,7 @@ export function fillWith(
     const paint = patternPaint(ctx, tile, {
       side: fill.art ? tile.width : fill.side,
       angle: fill.angle,
-      origin: { x: fill.x, y: fill.y },
+      origin: patternStart(fill, tile),
     });
     if (!paint) {
       ctx.restore();

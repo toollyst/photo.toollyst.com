@@ -20,7 +20,7 @@ import { builtInTile } from '../render/pattern';
 import { paintBrush } from '../render/strokes/brush-paint';
 import { patternPlace } from '../style/paint';
 import { fillBox, isSmall, MANY_MARKS, strokeBox } from './mark-box';
-import { artTile, strokeStyle } from './paint';
+import { artTile, patternStart, strokeStyle } from './paint';
 import {
   markRuns,
   type VectorMark,
@@ -78,7 +78,7 @@ function patternPaint(
   const place = patternPlace(
     fill.art ? tile.width : fill.side,
     fill.angle,
-    { x: fill.x, y: fill.y },
+    patternStart(fill, tile),
     tile.width,
   );
   const [a, b, c, d, e, f] = multiplyAffine(

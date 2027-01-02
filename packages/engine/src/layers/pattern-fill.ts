@@ -40,6 +40,19 @@ export const fillIsVector = (values: Values) =>
     String(values.fillStyle),
   );
 
+/** How far a pattern is moved from where it starts. */
+const shift = (label: string, visible: (values: Values) => boolean) =>
+  prop.number({
+    label,
+    hint: 'Moves the pattern, as % of one repeat.',
+    default: 0,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
+
 /** The settings a pattern fill adds, shown when `shows` and the fill is a pattern. */
 export function patternFillProps(
   shows: (values: Values) => boolean = () => true,
@@ -144,6 +157,8 @@ export function patternFillProps(
       slider: true,
       visible,
     }),
+    fillPatternX: shift('Shift across', visible),
+    fillPatternY: shift('Shift down', visible),
   };
 }
 

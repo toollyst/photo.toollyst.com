@@ -6,11 +6,19 @@ import type {
   GlowStyle,
   GradientStyle,
   LayerStyle,
+  PatternLook,
   StrokeStyle,
 } from '../../layers/style';
-import { blendsUnder, styleReach, upwards } from '../../style/effects';
 import {
+  blendsUnder,
+  strokeBox,
+  styleReach,
+  upwards,
+} from '../../style/effects';
+import {
+  patternLay,
   patternPlace,
+  patternSide,
   styleGradientField,
   styleStops,
 } from '../../style/paint';
@@ -120,7 +128,8 @@ type Paint = string | Picture;
  * is under the layer (`backdrop`, for a layer mixed normally), an effect's
  * blend mixes with it as in Photoshop; given the same shapes solid
  * (`outline`, where their fill is seen through), a stroke goes round those.
- * All are left to the caller.
+ * `pictures`: those its patterns repeat (`stylePictureIds`), by id. All are
+ * left to the caller.
  */
 export async function styledPicture(
   device: GPUDevice,
@@ -128,6 +137,7 @@ export async function styledPicture(
   style: LayerStyle,
   backdrop: Picture | null = null,
   outline: Picture | null = null,
+  pictures?: ReadonlyMap<string, Picture>,
 ): Promise<Picture> {
   const { width, height } = drawn;
   const box = await drawnBoxOf(device, outline ?? drawn);
@@ -199,8 +209,9 @@ export async function styledPicture(
   /** A gradient over the window, across what is drawn. */
   const gradientPaint = (
     gradient: Omit<GradientStyle, 'opacity' | 'blend'>,
+    across = inArea,
   ) => {
-    const field = styleGradientField(inArea, gradient);
+    const field = styleGradientField(across, gradient);
     return keep(
       gradientPicture(
         device,
@@ -216,16 +227,15 @@ export async function styledPicture(
       ),
     );
   };
-  /** A built-in pattern over the window, from the picture's corner. */
-  const patternOver = (
+  /** A built-in pattern's tile, drawn at its size. */
+  const builtIn = (
     pattern: PatternName,
     side: number,
-    angle: number,
     color: string,
     background: string,
   ) => {
     const tile = patternTile(pattern, side, color, background);
-    const tilePicture = keep(
+    return keep(
       pictureOfFloats(
         device,
         tile.width,
@@ -233,15 +243,22 @@ export async function styledPicture(
         mapped(new Float32Array(tile.data.length), tile.data, (v) => v / 255),
       ),
     );
-    const place = patternPlace(
-      side,
-      angle,
-      { x: -area.x, y: -area.y },
-      tile.width,
-    );
-    return keep(
-      patternPicture(device, tilePicture, place, area.width, area.height),
-    );
+  };
+  /** An effect's pattern over the window; null for a picture that isn't there. */
+  const patternOver = (look: PatternLook, color: string) => {
+    const tile =
+      look.pattern === 'image'
+        ? pictures?.get(look.image ?? '')
+        : builtIn(
+            look.pattern,
+            patternSide(look, unit),
+            color,
+            look.background,
+          );
+    if (!tile) return null;
+    const { side, angle, origin } = patternLay(look, unit, area, tile);
+    const place = patternPlace(side, angle, origin, tile.width);
+    return keep(patternPicture(device, tile, place, area.width, area.height));
   };
 
   try {
@@ -341,21 +358,15 @@ export async function styledPicture(
     // pattern from the picture's corner.
     const paintOfStroke = (stroke: StrokeStyle): Paint => {
       if (stroke.gradient) {
-        return gradientPaint({
-          scale: 100,
-          reverse: false,
-          ...stroke.gradient,
-        });
+        return gradientPaint(
+          { scale: 100, reverse: false, ...stroke.gradient },
+          strokeBox(inArea, stroke, unit),
+        );
       }
-      return stroke.pattern
-        ? patternOver(
-            stroke.pattern.pattern,
-            Math.max(0.5, stroke.pattern.size * unit),
-            0,
-            stroke.color,
-            stroke.pattern.background,
-          )
-        : stroke.color;
+      return (
+        (stroke.pattern && patternOver(stroke.pattern, stroke.color)) ??
+        stroke.color
+      );
     };
     for (const { stroke, outside: ring } of strokes) {
       if (!ring) continue;
@@ -415,18 +426,8 @@ export async function styledPicture(
     };
     if (style.patternOverlay) {
       const { patternOverlay } = style;
-      const side = Math.max(0.5, patternOverlay.size * unit);
-      overlay(
-        patternOver(
-          patternOverlay.pattern,
-          side,
-          patternOverlay.angle,
-          patternOverlay.color,
-          patternOverlay.background,
-        ),
-        patternOverlay.opacity,
-        patternOverlay.blend,
-      );
+      const paint = patternOver(patternOverlay, patternOverlay.color);
+      if (paint) overlay(paint, patternOverlay.opacity, patternOverlay.blend);
     }
     for (const gradientOverlay of upwards(style.gradientOverlay)) {
       overlay(

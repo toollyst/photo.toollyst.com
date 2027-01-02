@@ -2593,7 +2593,9 @@ export const engine: Messages = {
   'How far from the middle of what is drawn the gradient’s middle is.':
     '그라데이션의 가운데가 그려진 것의 가운데에서 얼마나 떨어졌는지입니다.',
   'Stroke pattern': '획 패턴',
-  'In the stroke color.': '획 색으로 그립니다.',
+  'In the stroke color, or a picture.': '획 색으로 그리거나 그림을 씁니다.',
+  'Stroke pattern picture': '획 패턴 그림',
+  'Stroke pattern angle': '획 패턴 각도',
   'Stroke pattern background': '획 패턴 배경',
   'Stroke pattern size': '획 패턴 크기',
   'Highlight blend': '하이라이트 블렌드',

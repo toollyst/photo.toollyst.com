@@ -299,6 +299,8 @@ export type Fill =
       /** Where a repeat starts: the box's top left corner. */
       x: number;
       y: number;
+      /** How far it is moved from there, in shares of one repeat. */
+      shift?: { x: number; y: number };
       /**
        * A pattern of artwork: the layer it repeats (by id), how, and
        * (once the renderer has found it) that layer as drawn. `side` is
@@ -350,6 +352,8 @@ export type FillProps = {
   fillPatternBackground?: string;
   fillPatternSize?: number;
   fillPatternAngle?: number;
+  fillPatternX?: number;
+  fillPatternY?: number;
   /** A pattern of artwork's: the layer (or the picture), its tile type, brick offset and the space between. */
   fillPatternArt?: string;
   fillPatternImage?: string;
@@ -437,6 +441,14 @@ export function fillOf(
       angle: props.fillPatternAngle ?? 0,
       x: -w / 2,
       y: -h / 2,
+      ...(props.fillPatternX || props.fillPatternY
+        ? {
+            shift: {
+              x: (props.fillPatternX ?? 0) / 100,
+              y: (props.fillPatternY ?? 0) / 100,
+            },
+          }
+        : {}),
     };
   }
   if (props.fillStyle === 'gradient') {
