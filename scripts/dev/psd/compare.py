@@ -39,7 +39,7 @@ def unpacked(data, size):
 
 
 def read(path):
-    """The file's own picture: its planes as 0-1 (32 bits: as they are), its mode, profile and transparency."""
+    """The file's own picture: its planes as 0-1 (32 bits: as they are), its mode, image resources and transparency."""
     b = open(path, "rb").read()
     _, big, channels, height, width, depth, mode = struct.unpack(">4sH6xHIIHH", b[:26])
     big = big == 2
@@ -92,7 +92,7 @@ def read(path):
     else:
         kind, top = {8: ("u1", 255), 16: (">u2", 65535), 32: (">f4", 1)}[depth]
         planes = np.frombuffer(raw, kind).reshape(channels, height, width) / top
-    return planes, mode, depth, kept.get(1039), clear, palette
+    return planes, mode, depth, kept, clear, palette
 
 
 def through(profile, mode, planes):
@@ -116,9 +116,9 @@ def encoded(light):
 
 
 def lab(planes, depth):
-    # 8 bits: a and b from 128; 16 bits: the same over 65535, its middle 32768.
-    top, middle = (255, 128) if depth == 8 else (65535 / 257, 32768 / 257)
-    l, a, b = planes[0] * 100, planes[1] * top - middle, planes[2] * top - middle
+    # 8 bits: a and b from 128; 16 bits: 256 times that.
+    top = 255 if depth == 8 else 65535 / 256
+    l, a, b = planes[0] * 100, planes[1] * top - 128, planes[2] * top - 128
     y = (l + 16) / 116
     f = np.stack([y + a / 500, y, y - b / 200])
     xyz = np.where(f > 6 / 29, f**3, (f - 4 / 29) * 3 * (6 / 29) ** 2)
@@ -129,20 +129,29 @@ def lab(planes, depth):
 
 def merged(path):
     """The picture of the file, RGBA 0-255; None when it says that it holds none."""
-    given = path + ".reference.png"
-    if os.path.exists(given):
-        return np.asarray(Image.open(given).convert("RGBA")).astype(float)
     got = read(path)
     if got is None:
         return None
-    planes, mode, depth, profile, clear, palette = got
+    planes, mode, depth, kept, clear, palette = got
+    profile = kept.get(1039)
+    if mode not in COLORS:
+        # Multichannel: inks of its own, and nobody's picture of it to go by.
+        return None
     count = COLORS[mode]
+    shown, extra = kept.get(1077, b""), len(planes) - count - (1 if clear else 0)
+    kinds = [shown[at + 12] for at in range(4, len(shown) - 12, 13)]
+    if extra > 0 and 2 in kinds[-extra:]:
+        # Spot inks: how Photoshop lays them over is in no document.
+        return None
     color, alpha = planes[:count], planes[count] if clear and len(planes) > count else None
     if alpha is not None and mode != 4:
         # The colors of see-through pixels are kept over white.
         at = np.clip(alpha, 0, 1)
-        color = np.where(at > 0, (color - 1 + at) / np.maximum(at, 1e-6), color)
+        white = np.array([1, 0.5, 0.5] if mode == 9 else [1])[:, None, None]
+        color = np.where(at > 0, (color - white * (1 - at)) / np.maximum(at, 1e-6), color)
     if mode == 2:
+        if 1047 in kept:
+            alpha = (np.rint(color[0] * 255) != struct.unpack(">h", kept[1047][:2])[0]).astype(float)
         table = np.frombuffer(palette[:768], "u1").reshape(3, 256) / 255
         color = table[:, np.rint(color[0] * 255).astype(int)]
     elif mode == 9:
@@ -150,7 +159,7 @@ def merged(path):
     elif depth == 32:
         color = np.repeat(encoded(color), 3 // count, 0)
     elif mode == 4:
-        profile = profile or read(os.path.join(folder, SWOP))[3]
+        profile = profile or read(os.path.join(folder, SWOP))[3][1039]
         color = through(io.BytesIO(profile), "CMYK", 1 - color)
     elif profile and mode in (1, 3):
         color = through(io.BytesIO(profile), "L" if count == 1 else "RGB", color)

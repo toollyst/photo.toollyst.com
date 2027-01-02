@@ -210,6 +210,13 @@ export type AreaJob = AreaDraw & { under: StepJob[] };
  */
 export type TraceJob = { under: StepJob[]; jobs?: StepJob[] };
 
+/** A Photoshop file's layer in the working space, straight RGBA in its box: bytes, or floats of a deeper file. */
+export type PsdLayerBytes = {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray<ArrayBuffer> | Float32Array<ArrayBuffer>;
+};
+
 /** A pixel file's straight RGBA bytes, as `read-pixel-file` replies. */
 export type PixelBytes = {
   width: number;
@@ -839,6 +846,11 @@ export type WorkerRequest =
    * (`PixelBytes`, handed over), 8 bits a sample.
    */
   | { type: 'decode-picture'; id: number; file: Blob }
+  /**
+   * Each layer record of a Photoshop file the person opens whose colors the
+   * file library doesn't read (`PsdLayerBytes`, handed over).
+   */
+  | { type: 'psd-layers'; id: number; file: Blob }
   /** The answer to `model-port`: the layers' port to the model worker. */
   | { type: 'model-port'; port: MessagePort }
   /** The model worker stopped: what was asked of it fails. */

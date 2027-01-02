@@ -204,49 +204,65 @@ export function readBaked(
   const dr = fr - ir;
   const dg = fg - ig;
   const db = fb - ib;
-  const at = (x: number, y: number, z: number) =>
-    ((ir + x) * size * size + (ig + y) * size + (ib + z)) * outputs;
-  const c000 = at(0, 0, 0);
-  const c111 = at(1, 1, 1);
+  // Steps through the table, and the cell's corner nearest black.
+  const sr = size * size * outputs;
+  const sg = size * outputs;
+  const c0 = ir * sr + ig * sg + ib * outputs;
+  const c3 = c0 + sr + sg + outputs;
   let c1: number;
   let c2: number;
-  let w1: number;
-  let w2: number;
-  let w3: number;
+  let most: number;
+  let middle: number;
+  let least: number;
   if (dr >= dg) {
     if (dg >= db) {
-      c1 = at(1, 0, 0);
-      c2 = at(1, 1, 0);
-      [w1, w2, w3] = [dr - dg, dg - db, db];
+      c1 = c0 + sr;
+      c2 = c1 + sg;
+      most = dr;
+      middle = dg;
+      least = db;
     } else if (dr >= db) {
-      c1 = at(1, 0, 0);
-      c2 = at(1, 0, 1);
-      [w1, w2, w3] = [dr - db, db - dg, dg];
+      c1 = c0 + sr;
+      c2 = c1 + outputs;
+      most = dr;
+      middle = db;
+      least = dg;
     } else {
-      c1 = at(0, 0, 1);
-      c2 = at(1, 0, 1);
-      [w1, w2, w3] = [db - dr, dr - dg, dg];
+      c1 = c0 + outputs;
+      c2 = c1 + sr;
+      most = db;
+      middle = dr;
+      least = dg;
     }
   } else if (db >= dg) {
-    c1 = at(0, 0, 1);
-    c2 = at(0, 1, 1);
-    [w1, w2, w3] = [db - dg, dg - dr, dr];
+    c1 = c0 + outputs;
+    c2 = c1 + sg;
+    most = db;
+    middle = dg;
+    least = dr;
   } else if (db >= dr) {
-    c1 = at(0, 1, 0);
-    c2 = at(0, 1, 1);
-    [w1, w2, w3] = [dg - db, db - dr, dr];
+    c1 = c0 + sg;
+    c2 = c1 + outputs;
+    most = dg;
+    middle = db;
+    least = dr;
   } else {
-    c1 = at(0, 1, 0);
-    c2 = at(1, 1, 0);
-    [w1, w2, w3] = [dg - dr, dr - db, db];
+    c1 = c0 + sg;
+    c2 = c1 + sr;
+    most = dg;
+    middle = dr;
+    least = db;
   }
+  const w1 = most - middle;
+  const w2 = middle - least;
+  const w3 = least;
   const w0 = 1 - w1 - w2 - w3;
   for (let o = 0; o < outputs; o++)
     out[o] =
-      w0 * data[c000 + o] +
+      w0 * data[c0 + o] +
       w1 * data[c1 + o] +
       w2 * data[c2 + o] +
-      w3 * data[c111 + o];
+      w3 * data[c3 + o];
 }
 
 /** Runs a baked RGB → RGB table over RGBA bytes in place (alpha kept). */

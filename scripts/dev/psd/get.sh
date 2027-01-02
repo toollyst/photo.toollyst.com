@@ -36,8 +36,5 @@ for source in ("psdtools", "kde", "pytoshop"):
             name = os.path.relpath(path, root).split("psd_files/")[-1].split("/psd/")[-1]
             name = name.replace("/", "_").replace(" ", "_")
             shutil.copy(path, f"files/{source}__{name}")
-            # Multichannel has no colors of its own to read: KDE's pictures of them.
-            if name.startswith("mch"):
-                shutil.copy(path[:-4] + ".png", f"files/{source}__{name}.reference.png")
 print(len(seen), "files")
 P

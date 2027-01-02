@@ -8,9 +8,10 @@ import {
 import {
   clippingPathOf,
   psdAlphaCount,
-  psdDepth,
+  psdFacts,
   readPsdPlanes,
   readPsdProfile,
+  type Size,
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -24,13 +25,11 @@ import {
 import { translate } from '../../../shared/i18n';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { decodedToPng } from '../lib/decoded-file';
 import {
   channelFile,
   channelKey,
-  compositeFile,
+  filePicture,
   pictureFile,
-  planesFile,
   readPsdFile,
 } from '../lib/psd-pictures';
 import { openClearPhoto } from './clear-photo';
@@ -65,6 +64,16 @@ export type PsdOpened = {
   skipped: string[];
 };
 
+const NOT_PSD = 'It is not a Photoshop file.';
+const DAMAGED =
+  'It is damaged or cut short: neither its layers nor its picture can be read.';
+
+/** What `opened` opens, or that the file is damaged. */
+const damagedUnless = (opened: Promise<PsdOpened>) =>
+  opened.catch(() => {
+    throw new Error(DAMAGED);
+  });
+
 /**
  * A Photoshop file opened as a new photo with its layers. Throws when the
  * library can't load or the file is not one it reads. `from`: the person's
@@ -75,21 +84,16 @@ export async function openPsd(file: {
   bytes: ArrayBuffer;
   from?: File;
 }): Promise<PsdOpened> {
-  const library = await loadAgPsd();
-  const psd = readPsdFile(library, file.bytes, { skipLinkedFilesData: false });
+  const bytes = new Uint8Array(file.bytes);
+  const facts = psdFacts(bytes);
+  if (!facts) throw new Error(NOT_PSD);
   const name = baseName(file.name);
-  const depth = psdDepth(new Uint8Array(file.bytes)) ?? 8;
-  const deep = depth > 8 ? depth : undefined;
-  // The colors of its deep layers are in the file's profile.
-  const profile = deep ? readPsdProfile(new Uint8Array(file.bytes)) : undefined;
-  // The library reads extra channels into the picture's pixels: with
-  // alpha channels, the picture and the channels are read here.
-  const planes = psdAlphaCount(new Uint8Array(file.bytes))
-    ? readPsdPlanes(new Uint8Array(file.bytes))
-    : null;
+  const deep = facts.depth > 8 ? facts.depth : undefined;
+  // The library leaves out the extra channels: they are read here.
+  const planes = psdAlphaCount(bytes) ? readPsdPlanes(bytes) : null;
   const channels: { name: string; asset: string }[] = [];
   for (const [index, alpha] of (planes?.alphas ?? []).entries()) {
-    const asset = addAsset(await channelFile(alpha.data, psd));
+    const asset = addAsset(await channelFile(alpha.data, planes as Size));
     channels.push({ name: alpha.name, asset });
     if (file.from) {
       setAssetOrigin(asset, {
@@ -99,14 +103,10 @@ export async function openPsd(file: {
     }
   }
   const clipping = await clippingPathOf(new Blob([file.bytes]));
-  if (!psd.children?.length) {
-    // A deep one's picture the engine reads, at its depth.
-    const picture = deep
-      ? decodedToPng(new Blob([file.bytes])).then(({ blob }) => blob)
-      : ((planes && planesFile(planes)) ?? compositeFile(psd));
-    if (!picture) throw new Error('There is no picture in this file.');
+  /** The file's own picture, as a photo without layers. */
+  const openPicture = async (skipped: string[]): Promise<PsdOpened> => {
     const { photo } = await createPhoto(
-      await picture,
+      await filePicture(file.bytes),
       `${name}.png`,
       undefined,
       { bits: deep },
@@ -116,12 +116,26 @@ export async function openPsd(file: {
       .getState()
       .addPhotos([saved ? { ...photo, channels: saved.channels } : photo]);
     openClipping(photo.id, clipping);
-    return { photoId: photo.id, layerIds: [], skipped: [] };
+    return { photoId: photo.id, layerIds: [], skipped };
+  };
+  if (!facts.layered) return damagedUnless(openPicture([]));
+  const library = await loadAgPsd();
+  const psd = await readPsdFile(library, file.bytes, {
+    skipLinkedFilesData: false,
+  }).catch(() => null);
+  // Damaged in its layers only: the picture they made is still there.
+  if (!psd?.children?.length) {
+    if (!facts.pictured) throw new Error(DAMAGED);
+    return damagedUnless(
+      openPicture(['the layers, which are damaged (as the picture they made)']),
+    );
   }
+  // The colors of its deep layers are in the file's profile.
+  const profile = deep ? readPsdProfile(bytes) : undefined;
   const photo = await openClearPhoto(psd, name, deep);
   const assets: Record<string, string> = {};
   for (const picture of psdPixels(psd)) {
-    const blob = await pictureFile(psd, picture, library, profile);
+    const blob = await pictureFile(psd, picture, profile);
     if (!blob) continue;
     const id = addAsset(blob);
     assets[picture.key] = id;
@@ -168,10 +182,14 @@ export async function openPsdFiles(files: File[]): Promise<string[]> {
       });
     }, SLOW_OPEN_MS);
     try {
-      const loaded = await loadAgPsd().then(
-        () => true,
-        () => false,
-      );
+      const bytes = await file.arrayBuffer();
+      // A flattened file's picture is read without the library.
+      const loaded =
+        !psdFacts(new Uint8Array(bytes))?.layered ||
+        (await loadAgPsd().then(
+          () => true,
+          () => false,
+        ));
       if (!loaded) {
         toast.add({
           type: 'error',
@@ -186,18 +204,22 @@ export async function openPsdFiles(files: File[]): Promise<string[]> {
       }
       const opened = await openPsd({
         name: file.name,
-        bytes: await file.arrayBuffer(),
+        bytes,
         from: file,
       });
       ids.push(opened.photoId);
       announceSkipped(file.name, opened.skipped);
-    } catch {
+    } catch (error) {
       toast.add({
         type: 'error',
         title: translate("Couldn't open {name}", {
           name: shortenMiddle(file.name),
         }),
-        description: translate('It is not a Photoshop file, or it is damaged.'),
+        description: translate(
+          error instanceof Error && error.message === NOT_PSD
+            ? NOT_PSD
+            : DAMAGED,
+        ),
       });
     } finally {
       clearTimeout(slow);

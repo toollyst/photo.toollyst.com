@@ -15,6 +15,7 @@ import {
   rgbaBytesOf,
 } from '../codecs/float-tiff';
 import {
+  engineBytesOf,
   type OpenedBytes,
   openedBytesOf,
   openedKindOf,
@@ -26,13 +27,14 @@ import {
   type RgbPicture,
   SAMPLES,
 } from '../codecs/packed-picture';
+import { eachPsdLayer } from '../codecs/psd-float';
 import { toWorkingSpace } from '../color/working-space';
 import type { FilePortRequest, ReadJob } from '../file-worker/protocol';
 import type { Drawn, Half, Halved } from '../retouch/quilt';
 import { GivenPorts } from './given-ports';
 import { decodeHeifSamples } from './heif-decode';
 import { pictureDecoders } from './picture-decoders';
-import type { PixelBytes, WorkerMessage } from './protocol';
+import type { PixelBytes, PsdLayerBytes, WorkerMessage } from './protocol';
 
 /*
  * Worker only. The pixels the app keeps are written and read as float
@@ -363,18 +365,48 @@ export async function openedFileBytes(file: Blob): Promise<OpenedBytes> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // A BMP, or what was named as another kind than it is: the browser's to read.
   if (!openedKindOf(bytes)) return platformBytes(file);
-  // A piece is a stretch of the file: a slice of the file goes, not a copy.
-  const inflate = (piece: Uint8Array, most?: number) =>
+  return openedBytesOf(bytes, pieceInflate(file, bytes), {
+    heif: decodeHeifSamples,
+    ...pictureDecoders,
+  });
+}
+
+/** Inflates pieces of `file` on the file workers. A piece that is a stretch of it goes as a slice, not a copy. */
+const pieceInflate =
+  (file: Blob, bytes: Uint8Array) => (piece: Uint8Array, most?: number) =>
     inflatedBytes(
       piece.buffer === bytes.buffer
         ? file.slice(piece.byteOffset, piece.byteOffset + piece.byteLength)
         : new Blob([piece as BlobPart]),
       most,
     );
-  return openedBytesOf(bytes, inflate, {
-    heif: decodeHeifSamples,
-    ...pictureDecoders,
-  });
+
+/**
+ * Each layer record of a Photoshop file in the file's order, its colors
+ * brought from the file's mode and profile into the working space: bytes
+ * for an 8-bit file, else floats; null for one without pixels.
+ */
+export async function psdLayerPixels(
+  file: Blob,
+): Promise<(PsdLayerBytes | null)[]> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const layers: (PsdLayerBytes | null)[] = [];
+  for await (const { picture } of eachPsdLayer(
+    bytes,
+    pieceInflate(file, bytes),
+  )) {
+    if (!picture) {
+      layers.push(null);
+      continue;
+    }
+    const { width, height } = picture;
+    const data =
+      (picture.bits ?? 8) > 8
+        ? (toWorkingSpace(picture).data as Float32Array<ArrayBuffer>)
+        : engineBytesOf(picture).data;
+    layers.push({ width, height, data });
+  }
+  return layers;
 }
 
 /**

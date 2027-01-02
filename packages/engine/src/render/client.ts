@@ -83,6 +83,7 @@ import type {
   PixelBytes,
   PreviewReport,
   ProofFile,
+  PsdLayerBytes,
   SeenPart,
   Separated,
   SourceAsk,
@@ -1751,6 +1752,14 @@ export const renderEngine = {
    */
   decodePicture: (file: Blob) =>
     ask<OpenedBytes>((id) => ({ type: 'decode-picture', id, file })),
+
+  /**
+   * Each layer record of a Photoshop file, in the file's order, its colors
+   * from the file's mode and profile in the working space (`PsdFacts`'s
+   * `ownColors`); null for one without pixels.
+   */
+  psdLayers: (file: Blob) =>
+    ask<(PsdLayerBytes | null)[]>((id) => ({ type: 'psd-layers', id, file })),
 
   /**
    * The edge of an area as a path, 0–1 of the picture, where it is half in:

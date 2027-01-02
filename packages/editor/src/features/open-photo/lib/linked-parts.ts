@@ -31,7 +31,7 @@ async function readPsdParts(file: File, keys: string[]) {
     }
   }
   const library = await loadAgPsd();
-  const psd = readPsdFile(library, bytes, {
+  const psd = await readPsdFile(library, bytes, {
     skipLinkedFilesData: !keys.some((key) => key.endsWith(':smart')),
   });
   const profile = readPsdProfile(new Uint8Array(bytes));
@@ -40,7 +40,7 @@ async function readPsdParts(file: File, keys: string[]) {
   );
   for (const key of keys) {
     const picture = pictures.get(key);
-    const blob = picture && (await pictureFile(psd, picture, library, profile));
+    const blob = picture && (await pictureFile(psd, picture, profile));
     if (blob) found.set(key, blob);
   }
   return found;

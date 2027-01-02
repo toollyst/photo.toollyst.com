@@ -18,6 +18,7 @@ import {
   pixelBytesOf,
   pixelFileOfBytes,
   pixelFileOfFloats,
+  psdLayerPixels,
 } from './files';
 import { findSource } from './find-source';
 import { copyOf, frameOf } from './frames';
@@ -55,6 +56,7 @@ import type {
   Painted,
   PartPicture,
   ProofFile,
+  PsdLayerBytes,
   Separated,
   StepJob,
   WorkerMessage,
@@ -489,6 +491,16 @@ scope.onmessage = ({ data }) => {
         data.id,
         () => openedFileBytes(data.file),
         (value) => [(value as { data: Uint8ClampedArray }).data.buffer],
+      );
+      break;
+    case 'psd-layers':
+      void reply(
+        data.id,
+        () => psdLayerPixels(data.file),
+        (value) =>
+          (value as (PsdLayerBytes | null)[]).flatMap((layer) =>
+            layer ? [layer.data.buffer] : [],
+          ),
       );
       break;
     case 'model-port':

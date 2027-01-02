@@ -68,6 +68,11 @@ export {
   withPsdChannels,
 } from './codecs/psd-channels';
 export {
+  type PsdFacts,
+  psdColorReader,
+  psdFacts,
+} from './codecs/psd-colors';
+export {
   type DeepPsdLayer,
   deepenPsd,
 } from './codecs/psd-deep';

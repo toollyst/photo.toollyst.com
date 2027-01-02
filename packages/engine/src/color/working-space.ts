@@ -149,7 +149,9 @@ function isSrgb(spec: ProfileSpec): boolean {
 }
 
 /** The space a picture's colors are in: its profile, else the colors it names; null for sRGB or a profile that can't be read. */
-function spaceOf(picture: FloatPicture): ProfileSpec | null {
+function spaceOf(
+  picture: Pick<FloatPicture, 'profile' | 'space'>,
+): ProfileSpec | null {
   if (picture.profile) {
     try {
       return readIcc(picture.profile);
@@ -159,6 +161,12 @@ function spaceOf(picture: FloatPicture): ProfileSpec | null {
     }
   }
   return picture.space ?? null;
+}
+
+/** Whether a picture in this profile is sRGB as it is: its own numbers, or a profile that can't be read. */
+export function isSrgbProfile(profile: Uint8Array): boolean {
+  const spec = spaceOf({ profile });
+  return !spec || isSrgb(spec);
 }
 
 const LINEAR: ExtendedCurve = { decode: (x) => x, encode: (x) => x };

@@ -623,6 +623,7 @@ export {
   type PsdPixels,
   type PsdPlaced,
 } from './files/psd';
+export { psdInOwnColors } from './files/psd-colors';
 export {
   type PsdExportLayer,
   type PsdExportSmart,

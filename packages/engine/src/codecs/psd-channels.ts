@@ -1,4 +1,5 @@
-import { toSrgb } from '../core/color/color-space';
+import { CMYK_DEFAULT, cmykToLab } from '../color/ink';
+import { rgbOfHsb, rgbOfLab, toSrgb } from '../core/color/color-space';
 import { packBitsDecode, packBitsEncode } from './packbits';
 
 /*
@@ -30,8 +31,16 @@ export type PsdPlanes = {
   alphas: PsdChannel[];
 };
 
-/** Colors per mode: bitmap, gray, indexed, RGB, CMYK, duotone, Lab. */
-const COLORS: Record<number, number> = { 1: 1, 2: 1, 3: 3, 4: 4, 8: 1, 9: 3 };
+/** Colors per mode: bitmap, gray, indexed, RGB, CMYK, duotone, Lab (a multichannel file's are its channels). */
+export const COLORS: Record<number, number> = {
+  0: 1,
+  1: 1,
+  2: 1,
+  3: 3,
+  4: 4,
+  8: 1,
+  9: 3,
+};
 
 const NAMES = 1006;
 const UNICODE_NAMES = 1045;
@@ -52,7 +61,7 @@ export type Layout = {
   layers: [number, number];
   /** Where the layer info starts (at its count of layers) and ends; null without layers. */
   layerInfo: [number, number] | null;
-  /** Layers counted negative: the first extra channel is transparency. */
+  /** The first extra channel is transparency: layers counted negative, or a block that says so (16 and 32 bits). */
   transparency: boolean;
   /** Where the image data starts (at its compression). */
   image: number;
@@ -107,40 +116,44 @@ export function infoBlockAt(
 }
 
 /**
- * The layer info inside the layers and masks section (`start` at its
- * length): its own part, or at 16 and 32 bits (whose own part is empty)
- * the Lr16 / Lr32 block of the additional info after the global mask.
+ * The layers and masks section (`start` at its length): where the layer
+ * info is (its own part, or at 16 and 32 bits, whose own part is empty,
+ * the Lr16 / Lr32 block of the additional info after the global mask), and
+ * whether a block says that the file's own picture has transparency.
  */
-function layerInfoOf(
+function layerSectionOf(
   bytes: Uint8Array,
   start: number,
   end: number,
   big: boolean,
-): [number, number] | null {
+): { info: [number, number] | null; clear: boolean } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const size = big ? 8 : 4;
-  if (start + size > end) return null;
+  let info: [number, number] | null = null;
+  let clear = false;
+  if (start + size > end) return { info, clear };
   const infoLength = big
     ? Number(view.getBigUint64(start))
     : view.getUint32(start);
   const data = start + size;
-  if (infoLength > 0) return [data, data + infoLength];
-  let at = data;
-  if (at + 4 > end) return null;
+  if (infoLength > 0) info = [data, data + infoLength];
+  let at = data + infoLength;
+  if (at + 4 > end) return { info, clear };
   at += 4 + view.getUint32(at); // global layer mask info
   while (at + 12 <= end) {
     if (bytes[at] === 0) {
       at++; // padding some files leave between blocks
       continue;
     }
-    if (!isInfoBlock(view, at)) return null;
+    if (!isInfoBlock(view, at)) break;
     const block = infoBlockAt(bytes, at, big);
     if (block.key === 'Lr16' || block.key === 'Lr32' || block.key === 'Layr') {
-      return [block.body, block.body + block.length];
+      info ??= [block.body, block.body + block.length];
     }
+    clear ||= ['Mtrn', 'Mt16', 'Mt32'].includes(block.key);
     at = block.next;
   }
-  return null;
+  return { info, clear };
 }
 
 export function layoutOf(bytes: Uint8Array): Layout | null {
@@ -160,12 +173,12 @@ export function layoutOf(bytes: Uint8Array): Layout | null {
   const inside = at + (big ? 8 : 4);
   const image = inside + layersLength;
   if (image + 2 > bytes.length) return null;
-  const layerInfo =
-    layersLength > 0 ? layerInfoOf(bytes, inside, image, big) : null;
+  const { info: layerInfo, clear } = layerSectionOf(bytes, inside, image, big);
   const transparency =
-    !!layerInfo &&
-    layerInfo[1] - layerInfo[0] >= 2 &&
-    view.getInt16(layerInfo[0]) < 0;
+    clear ||
+    (!!layerInfo &&
+      layerInfo[1] - layerInfo[0] >= 2 &&
+      view.getInt16(layerInfo[0]) < 0);
   return {
     big,
     channels: view.getUint16(12),
@@ -246,7 +259,7 @@ export function eachImageRow(
 ): boolean {
   const { width, height, channels, depth, big } = layout;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const rowBytes = (width * depth) / 8;
+  const rowBytes = Math.ceil((width * depth) / 8);
   const compression = view.getUint16(layout.image);
   let at = layout.image + 2;
   if (compression === 0) {
@@ -331,7 +344,7 @@ export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
   const extra = planes.slice(colors);
   const transparency =
     layout.transparency && extra.length ? (extra.shift() ?? null) : null;
-  const names = namesOf(bytes, layout);
+  const names = lastOf(namesOf(bytes, layout), extra.length);
   return {
     width: layout.width,
     height: layout.height,
@@ -345,6 +358,14 @@ export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
   };
 }
 
+/** How many channels are left past the colors and the transparency. */
+export const alphasOf = (layout: Layout, colors: number): number =>
+  Math.max(0, layout.channels - colors - (layout.transparency ? 1 : 0));
+
+/** The last `count` of a list: what says something of each extra channel has the transparency first where the file names it. */
+export const lastOf = <T>(list: readonly T[], count: number): T[] =>
+  list.slice(Math.max(0, list.length - count));
+
 /** Bits a channel the file has (1, 8, 16 or 32), from its header; null when it isn't one. */
 export function psdDepth(bytes: Uint8Array): number | null {
   return layoutOf(bytes)?.depth ?? null;
@@ -355,7 +376,52 @@ export function psdAlphaCount(bytes: Uint8Array): number {
   const layout = layoutOf(bytes);
   const colors = layout && COLORS[layout.mode];
   if (!layout || !colors) return 0;
-  return Math.max(0, layout.channels - colors - (layout.transparency ? 1 : 0));
+  return alphasOf(layout, colors);
+}
+
+/** An ink of its own a channel is printed with (a spot channel). */
+export type Spot = {
+  /** How it looks whole on paper: sRGB, 0–1. */
+  solid: readonly number[];
+};
+
+/** How a color of the format's color spaces looks (its four numbers at `at`): sRGB, 0–1; null for one that isn't numbers (a book's). */
+function shownColor(view: DataView, at: number): readonly number[] | null {
+  const space = view.getUint16(at);
+  const part = (k: number) => view.getUint16(at + 2 + k * 2) / 65535;
+  const whole = (k: number) => view.getInt16(at + 2 + k * 2) / 100;
+  let rgb: readonly number[] | null = null;
+  if (space === 0) return [part(0), part(1), part(2)];
+  if (space === 1) rgb = rgbOfHsb(part(0) * 360, part(1) * 100, part(2) * 100);
+  else if (space === 2) {
+    // Kept as the ink left out.
+    const inks = [0, 1, 2, 3].map((k) => 1 - part(k));
+    const [l, a, b] = cmykToLab(CMYK_DEFAULT, inks);
+    rgb = rgbOfLab(l, a, b);
+  } else if (space === 7) rgb = rgbOfLab(whole(0), whole(1), whole(2));
+  else if (space === 8) return Array(3).fill(whole(0) / 100);
+  return rgb?.map((v) => v / 255) ?? null;
+}
+
+/** The channels past the file's colors (a multichannel file's own) that are inks of their own; the others undefined. */
+export function spotsOf(
+  bytes: Uint8Array,
+  layout: Layout,
+): (Spot | undefined)[] {
+  const blocks = resourceBlocks(bytes, layout.resources);
+  const shown = blocks.find(({ id }) => id === DISPLAY);
+  const old = blocks.find(({ id }) => id === OLD_DISPLAY);
+  // A color space, four numbers, how solid and what it is: 13 bytes each,
+  // after a version; as it was before, 14.
+  const [from, step] = shown ? [4, 13] : [0, 14];
+  const [start, end] = (shown ?? old)?.data ?? [0, 0];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const spots: (Spot | undefined)[] = [];
+  for (let at = start + from; at + 13 <= end; at += step) {
+    const solid = bytes[at + 12] === 2 ? shownColor(view, at) : null;
+    spots.push(solid ? { solid } : undefined);
+  }
+  return spots;
 }
 
 const u16 = (n: number) => [(n >> 8) & 255, n & 255];

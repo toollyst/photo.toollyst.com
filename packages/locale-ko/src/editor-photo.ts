@@ -197,8 +197,11 @@ export const editorPhoto: Messages = {
   'the rest of a drawing that repeats itself too many times':
     '너무 많이 반복되는 그림의 나머지',
   // Photoshop files (.psd) come in as layers (doc psdLayers says what it leaves out).
-  'It is not a Photoshop file, or it is damaged.':
-    '포토샵 파일이 아니거나 손상되었습니다.',
+  'It is not a Photoshop file.': '포토샵 파일이 아닙니다.',
+  'It is damaged or cut short: neither its layers nor its picture can be read.':
+    '파일이 손상되었거나 잘렸습니다. 레이어도 그림도 읽을 수 없습니다.',
+  'the layers, which are damaged (as the picture they made)':
+    '손상된 레이어들(레이어가 이루던 그림 하나로)',
   'Opening Photoshop files needs a connection the first time. Check your connection and try again.':
     '포토샵 파일을 처음 열 때는 인터넷 연결이 필요합니다. 연결 상태를 확인하고 다시 시도하세요.',
   'warped, vertical or path text (as pixels)':

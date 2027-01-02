@@ -228,8 +228,11 @@ const D65_OF_D50 = (() => {
   );
 })();
 
-const labCurveInverse = (f: number) =>
-  f ** 3 > 216 / 24389 ? f ** 3 : (116 * f - 16) / (24389 / 27);
+/** The light (0–1 of the white's) CIELAB's curve makes `f` of. */
+export const labCurveInverse = (f: number) => {
+  const cube = f * f * f;
+  return cube > 216 / 24389 ? cube : (116 * f - 16) / (24389 / 27);
+};
 
 /** A CIELAB color (D50) as D50 XYZ, white Y 1. */
 export function xyzOfLab(L: number, a: number, b: number): Rgb {

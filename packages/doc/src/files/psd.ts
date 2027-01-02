@@ -22,6 +22,8 @@ export type PsdPixels = {
   width: number;
   height: number;
   data: Uint8ClampedArray | Uint8Array | Uint16Array | Float32Array;
+  /** Whether their colors are in the working space already (`psdInOwnColors`), not in the file's profile. */
+  done?: boolean;
 };
 
 /** A layer mask: gray pixels in their box, `defaultColor` (0 or 255) outside it. */

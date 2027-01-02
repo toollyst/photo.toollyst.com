@@ -180,30 +180,48 @@ function profileOf(icc: Uint8Array | undefined): ColorProfile | undefined {
   }
 }
 
-/**
- * Shows ink (four bytes a pixel) as RGB in `rgba` (its alpha kept): through
- * `icc` when it is a CMYK profile, else the default press.
- */
-export function inkToRgb(
-  ink: Uint8Array,
-  rgba: Uint8ClampedArray,
-  icc?: Uint8Array,
-) {
+/** Ink (0–1 each) as sRGB into `out`, 0–1. */
+export type InkReader = (
+  c: number,
+  m: number,
+  y: number,
+  k: number,
+  out: number[],
+) => void;
+
+/** How ink shows: through `icc` when it is a CMYK profile, else the default press. */
+export function inkReader(icc?: Uint8Array): InkReader {
   const own = profileOf(icc);
   if (!own) pressShown ??= shownThrough(cmykProfile());
   const tables = own ? shownThrough(own) : (pressShown as BakedRgb[]);
   const low = [0, 0, 0];
   const high = [0, 0, 0];
-  for (let i = 0; i < ink.length; i += 4) {
-    const c = ink[i] / 255;
-    const m = ink[i + 1] / 255;
-    const y = ink[i + 2] / 255;
-    const k = (ink[i + 3] / 255) * K_STEPS;
+  return (c, m, y, black, out) => {
+    const k = Math.min(1, Math.max(0, black)) * K_STEPS;
     const at = Math.min(K_STEPS - 1, Math.floor(k));
     const t = k - at;
     readBaked(tables[at], c, m, y, low);
     readBaked(tables[at + 1], c, m, y, high);
-    for (let o = 0; o < 3; o++)
-      rgba[i + o] = (low[o] + (high[o] - low[o]) * t) * 255 + 0.5;
+    for (let o = 0; o < 3; o++) out[o] = low[o] + (high[o] - low[o]) * t;
+  };
+}
+
+/** Shows ink (four bytes a pixel) as RGB in `rgba` (its alpha kept), as `inkReader` reads it. */
+export function inkToRgb(
+  ink: Uint8Array,
+  rgba: Uint8ClampedArray,
+  icc?: Uint8Array,
+) {
+  const read = inkReader(icc);
+  const rgb = [0, 0, 0];
+  for (let i = 0; i < ink.length; i += 4) {
+    read(
+      ink[i] / 255,
+      ink[i + 1] / 255,
+      ink[i + 2] / 255,
+      ink[i + 3] / 255,
+      rgb,
+    );
+    for (let o = 0; o < 3; o++) rgba[i + o] = rgb[o] * 255 + 0.5;
   }
 }

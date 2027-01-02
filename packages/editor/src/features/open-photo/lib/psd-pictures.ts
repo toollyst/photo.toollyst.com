@@ -7,13 +7,14 @@ import {
   type PsdPicture,
   type PsdPixels,
   type PsdSmart,
+  psdInOwnColors,
   psdLutBytes,
   psdPixelBits,
 } from '@photo/doc';
 import {
   LUT_FILE_TYPE,
-  type PsdPlanes,
-  psdDepth,
+  psdColorReader,
+  psdFacts,
   renderEngine,
   type Size,
 } from '@photo/engine';
@@ -30,26 +31,49 @@ import { decodedToPng } from './decoded-file';
  * its pixels (docs/high-bit-pipeline.md, P2).
  */
 
+/** Where a Photoshop file's header says its color mode. */
+const MODE_AT = 24;
+
+/** How much more than the file the library may read into: a file that says it holds more is broken, or made to fill the memory. */
+const MOST = 64;
+const LEAST = 2 * 1024 ** 3;
+
 /**
- * The file read by the library (`readPsd`), without the picture of every
- * layer drawn together when it is deeper than 8 bits: the library reads
- * that picture at 8 bits only, and the engine reads it (`decodePicture`).
+ * A file with layers, its layers as the library reads them (`readPsd`) and
+ * their colors as the file has them. The file's own picture is left out:
+ * the engine reads that (`filePicture`).
  */
-export function readPsdFile(
+export async function readPsdFile(
   library: AgPsd,
   bytes: ArrayBuffer,
-  options: Omit<
-    Parameters<AgPsd['readPsd']>[1],
-    'useImageData' | 'skipThumbnail' | 'skipCompositeImageData'
-  >,
-): PsdFile {
-  const deep = (psdDepth(new Uint8Array(bytes)) ?? 8) > 8;
-  return library.readPsd(bytes, {
-    ...options,
-    useImageData: true,
-    skipThumbnail: true,
-    ...(deep ? { skipCompositeImageData: true } : {}),
-  });
+  options: { skipLinkedFilesData: boolean },
+): Promise<PsdFile> {
+  const file = new Uint8Array(bytes);
+  const facts = psdFacts(file);
+  if (!facts) throw new Error('This is not a Photoshop file.');
+  // A mode the library turns away is read as one of as many channels.
+  const view = new DataView(bytes);
+  const mode = view.getUint16(MODE_AT);
+  view.setUint16(MODE_AT, facts.libraryMode);
+  let psd: PsdFile;
+  try {
+    psd = library.readPsd(bytes, {
+      ...options,
+      useImageData: true,
+      skipThumbnail: true,
+      skipCompositeImageData: true,
+      totalMemoryLimit: Math.max(LEAST, MOST * bytes.byteLength),
+    });
+  } finally {
+    view.setUint16(MODE_AT, mode);
+  }
+  const read = psdColorReader(file);
+  if (!facts.ownColors) return read ? psdInOwnColors(psd, [], read) : psd;
+  return psdInOwnColors(
+    psd,
+    await renderEngine.psdLayers(new Blob([bytes])),
+    read,
+  );
 }
 
 /** Bytes drawn at `at` on a clear picture `size`, after `background` (alpha 0–255) everywhere. */
@@ -80,17 +104,16 @@ function png(
  * over the whole file (16 and 32 bits: float TIFFs at their precision,
  * the layer's colors from `profile`, the file's ICC profile), the file a
  * smart object holds (its own picture: a picture's bytes, a Photoshop
- * file's composite, read with `library`), a color lookup's table
+ * file's composite), a color lookup's table
  * (`LUT_FILE_TYPE`). Null for a smart object's file or a .cube that
  * doesn't read.
  */
 export async function pictureFile(
   psd: PsdFile,
   picture: PsdPicture,
-  library: AgPsd,
   profile?: Uint8Array,
 ): Promise<Blob | null> {
-  if (picture.kind === 'smart') return smartFile(picture.smart, library);
+  if (picture.kind === 'smart') return smartFile(picture.smart);
   if (picture.kind === 'lut') {
     const bytes = psdLutBytes(picture);
     return bytes
@@ -107,9 +130,9 @@ export async function pictureFile(
         width: box.width,
         height: box.height,
         data: deepLayerFloats(pixels, at, box),
-        ...(profile ? { profile } : {}),
+        ...(profile && !pixels.done ? { profile } : {}),
         // Photoshop's 32 bits are linear light.
-        ...(bits === 32 ? { linear: true } : {}),
+        ...(bits === 32 && !pixels.done ? { linear: true } : {}),
       });
     }
     return png(eightBit(pixels), pixels, at, box);
@@ -138,12 +161,9 @@ export async function pictureFile(
   );
 }
 
-/** The file's own picture (every layer drawn together), as a PNG file. */
-export function compositeFile(psd: PsdFile): Promise<Blob> | null {
-  const pixels = psd.imageData;
-  if (!pixels) return null;
-  return png(eightBit(pixels), pixels, { x: 0, y: 0 }, pixels);
-}
+/** The file's own picture (every layer drawn together), in the working space, as a PNG file. */
+export const filePicture = (bytes: ArrayBuffer): Promise<Blob> =>
+  decodedToPng(new Blob([bytes])).then(({ blob }) => blob);
 
 /** The key of a file's `index`th alpha channel among its parts. */
 export const channelKey = (index: number) => `channel:${index}`;
@@ -155,42 +175,8 @@ export function channelFile(plane: Uint8Array, size: Size): Promise<Blob> {
   return png(data, size, { x: 0, y: 0 }, size);
 }
 
-/**
- * The file's own picture from its planes (gray or RGB, with its
- * transparency), as a PNG; null for other modes.
- */
-export function planesFile(planes: PsdPlanes): Promise<Blob> | null {
-  const { color, transparency, width, height } = planes;
-  const gray = color.length === 1 && planes.mode === 1;
-  if (!gray && planes.mode !== 3) return null;
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let p = 0; p < width * height; p++) {
-    for (let c = 0; c < 3; c++) data[p * 4 + c] = color[gray ? 0 : c][p];
-    data[p * 4 + 3] = transparency ? transparency[p] : 255;
-  }
-  return png(data, planes, { x: 0, y: 0 }, planes);
-}
-
 /** The picture of a file a smart object holds; null when it doesn't read. */
-async function smartFile(
-  { data, type }: PsdSmart,
-  library: AgPsd,
-): Promise<Blob | null> {
-  if (type !== 'psd') return new Blob([new Uint8Array(data)], { type });
-  const bytes = new Uint8Array(data);
-  try {
-    // A deep one's picture the engine reads, its colors in the working space.
-    if ((psdDepth(bytes) ?? 8) > 8) {
-      return (await decodedToPng(new Blob([bytes]))).blob;
-    }
-    const inner = library.readPsd(bytes.buffer, {
-      useImageData: true,
-      skipThumbnail: true,
-      skipLinkedFilesData: true,
-      skipLayerImageData: true,
-    });
-    return await compositeFile(inner);
-  } catch {
-    return null;
-  }
-}
+const smartFile = ({ data, type }: PsdSmart): Promise<Blob | null> =>
+  type === 'psd'
+    ? filePicture(new Uint8Array(data).buffer).catch(() => null)
+    : Promise.resolve(new Blob([new Uint8Array(data)], { type }));

@@ -37,7 +37,6 @@ beforeEach(() => {
   written.length = 0;
 });
 
-const library = {} as AgPsd;
 const psd = { width: 4, height: 2 } as PsdFile;
 
 describe('a deep Photoshop file’s pixels', () => {
@@ -58,7 +57,7 @@ describe('a deep Photoshop file’s pixels', () => {
       layer,
       box: { x: 0, y: 0, width: 2, height: 1 },
     } as unknown as PsdPicture;
-    const file = await pictureFile(psd, picture, library, profile);
+    const file = await pictureFile(psd, picture, profile);
     expect(file?.type).toBe('image/tiff');
     expect(written).toHaveLength(1);
     const [made] = written;
@@ -82,7 +81,7 @@ describe('a deep Photoshop file’s pixels', () => {
       },
       box: { x: 0, y: 0, width: 1, height: 1 },
     } as unknown as PsdPicture;
-    await pictureFile(psd, light, library);
+    await pictureFile(psd, light);
     expect(written[0]).toMatchObject({ linear: true });
     expect(written[0].data[0]).toBe(2.5);
     const mask = {
@@ -99,12 +98,12 @@ describe('a deep Photoshop file’s pixels', () => {
         },
       },
     } as unknown as PsdPicture;
-    await pictureFile(psd, mask, library);
+    await pictureFile(psd, mask);
     expect(written[1]).toMatchObject({ width: 4, height: 2, samples: 1 });
     expect([...written[1].data]).toEqual([1, 1, 1, 1, 1, 1, 0, 1]);
   });
 
-  it('is read without the picture the library reads at 8 bits only', async () => {
+  it('is read without its own picture, which the engine reads', async () => {
     const asked: Record<string, unknown>[] = [];
     const reader = {
       readPsd: (_: ArrayBuffer, options: Record<string, unknown>) => {
@@ -117,10 +116,12 @@ describe('a deep Photoshop file’s pixels', () => {
       const bytes = new Uint8Array(
         await (await encodePsd(picture, { depth })).arrayBuffer(),
       );
-      readPsdFile(reader, bytes.slice().buffer, { skipLinkedFilesData: true });
+      await readPsdFile(reader, bytes.slice().buffer, {
+        skipLinkedFilesData: true,
+      });
     }
     expect(asked.map((options) => options.skipCompositeImageData)).toEqual([
-      undefined,
+      true,
       true,
       true,
     ]);

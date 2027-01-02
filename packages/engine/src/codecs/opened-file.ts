@@ -7,7 +7,7 @@ import { heifInfoOf } from './heif-file';
 import { type HeifDecode, heifPicture } from './heif-picture';
 import { decodeJp2, isJp2 } from './jp2-file';
 import { decodePngFloat } from './png-float';
-import { readPsdComposite } from './psd-float';
+import { readPsdBytes, readPsdComposite } from './psd-float';
 import { decodeTga, isTga } from './tga-read';
 import {
   decodeTiff,
@@ -163,6 +163,7 @@ export async function openedBytesOf(
   inflate: Inflate,
   decoders?: Partial<PictureDecoders>,
 ): Promise<OpenedBytes> {
+  if (openedKindOf(bytes) === 'psd') return readPsdBytes(bytes);
   try {
     return engineBytesOf(await decodeOpened(bytes, inflate, decoders));
   } catch (error) {
