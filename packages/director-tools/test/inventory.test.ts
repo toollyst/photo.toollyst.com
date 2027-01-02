@@ -1634,12 +1634,12 @@ describe('every engine layer', () => {
       // define_pattern.
       // What text wraps around, from the layers above it (layer's wrap).
       // A video and the frame it shows, from opening its file (open_image).
-      // A fill's pattern picture, from swatches' pattern.picture.
+      // A fill's or a style's pattern picture, from swatches' pattern.picture.
       for (const key of left) {
         if (
           key === 'maskImage' ||
           key === 'wrapAround' ||
-          key === 'fillPatternImage'
+          key.endsWith('PatternImage')
         )
           continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;

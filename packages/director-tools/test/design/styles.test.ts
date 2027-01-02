@@ -69,6 +69,8 @@ describe('layer styles', () => {
     expect(board).not.toContain('  styleShadow?: ');
     const styles = await help('styles');
     for (const key of Object.keys(STYLE_PROPS)) {
+      // A pattern's picture comes from the swatches tool, not typed.
+      if (key.endsWith('PatternImage')) continue;
       expect(styles, key).toContain(`  ${key}?: `);
     }
     expect(await help('layer styles')).toBe(styles);

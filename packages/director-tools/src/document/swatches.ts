@@ -161,6 +161,17 @@ export function swatchTools(
                 .optional()
                 .describe('Artwork width, % of the shorter side.'),
               angle: z.number().min(-180).max(180).optional(),
+              x: z
+                .number()
+                .min(-100)
+                .max(100)
+                .optional()
+                .describe('Moved, % of a repeat.'),
+              y: z.number().min(-100).max(100).optional(),
+              on: z
+                .enum(['fill', 'stroke', 'overlay'])
+                .optional()
+                .describe('With `picture`: a layer style’s instead of a fill.'),
               background: z
                 .string()
                 .optional()

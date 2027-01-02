@@ -9,6 +9,7 @@ import {
   groupSteps,
   isStepOn,
   jobsOf,
+  layerEffects,
   makePattern,
   patternSurround,
   patternsMade,
@@ -193,6 +194,54 @@ describe('fillWithPattern', () => {
     const job = jobsOf(done).find((each) => each.id === square);
     expect(job?.clips ?? {}).toEqual({});
     expect(fillWithPattern(photo, [square], { picture: '' })).toBeNull();
+  });
+
+  it('repeats a picture in the stroke of a layer and over it', () => {
+    const { photo, square } = poster();
+    const stroked = after(
+      photo,
+      fillWithPattern(
+        photo,
+        [square],
+        { picture: 'tile-1' },
+        { on: 'stroke', size: 8, x: 25 },
+      ),
+    );
+    const done = after(
+      stroked,
+      fillWithPattern(
+        stroked,
+        [square],
+        { picture: 'tile-2' },
+        { on: 'overlay', angle: 30 },
+      ),
+    );
+    const effects = layerEffects(done, square)?.list;
+    expect(effects?.map(({ effect }) => effect)).toEqual([
+      'styleStroke',
+      'stylePattern',
+    ]);
+    expect(effects?.[0].values).toMatchObject({
+      styleStrokeFill: 'pattern',
+      styleStrokePattern: 'image',
+      styleStrokePatternImage: 'tile-1',
+      styleStrokePatternSize: 8,
+      styleStrokePatternX: 25,
+    });
+    expect(effects?.[1].values).toMatchObject({
+      stylePatternName: 'image',
+      stylePatternImage: 'tile-2',
+      stylePatternAngle: 30,
+    });
+    expect(documentAssets(done)).toEqual(
+      expect.arrayContaining(['tile-1', 'tile-2']),
+    );
+    // Again: the same stroke takes the other picture.
+    const again = after(
+      done,
+      fillWithPattern(done, [square], { picture: 'tile-3' }, { on: 'stroke' }),
+    );
+    expect(layerEffects(again, square)?.list).toHaveLength(2);
   });
 
   it('leaves the swatch’s own artwork, and a missing swatch, alone', () => {

@@ -7,6 +7,7 @@ export {
 export { addInstance, spraySymbols, symbolismStroke } from './lib/instance';
 export {
   fillWithPictureFile,
+  keepPicture,
   pickPicture,
   placePictureFile,
   placePictureFromPicker,

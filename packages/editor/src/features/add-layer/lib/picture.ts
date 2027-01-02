@@ -105,7 +105,7 @@ export async function replaceContentsWithFile(
  * the file again) and its size; null, said in a toast, when it is no
  * picture the browser can read.
  */
-async function keepPicture(
+export async function keepPicture(
   file: Blob,
   name: string,
 ): Promise<{

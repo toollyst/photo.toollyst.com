@@ -38,6 +38,7 @@ const EFFECTS: Record<StyleEffect, { d: string; first: readonly string[] }> = {
       'GradientStyle',
       'GradientAngle',
       'Pattern',
+      'PatternImage',
       'PatternBackground',
       'PatternSize',
       'Opacity',
@@ -53,7 +54,7 @@ const EFFECTS: Record<StyleEffect, { d: string; first: readonly string[] }> = {
   },
   stylePattern: {
     d: 'M3 3h14v14H3z M7 7h.01 M13 7h.01 M10 10h.01 M7 13h.01 M13 13h.01',
-    first: ['Name', 'Color', 'Background', 'Size', 'Angle', 'Opacity'],
+    first: ['Name', 'Image', 'Color', 'Background', 'Size', 'Angle', 'Opacity'],
   },
   styleSatin: {
     d: 'M3 3h14v14H3z M3 13c4 0 4-7 7-7s3 7 7 7',

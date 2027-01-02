@@ -1,5 +1,6 @@
+import { makePng } from '@photo/test-assets';
 import type { Locator, Page } from '@playwright/test';
-
+import { colorsAt } from '../engine/agent';
 import {
   callTool,
   expect,
@@ -260,4 +261,46 @@ test('in Korean nothing of it is cut or wraps, the narrowest column too', async 
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, '얹는 방법');
   expect(await wrappedLabels(page)).toEqual([]);
+});
+
+test('a pattern over a layer and in its stroke is a picture file, picked where it is set', async ({
+  page,
+}) => {
+  await openWith(page, ['A']);
+  const pick = async (color: [number, number, number]) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      part(page).getByRole('button', { name: 'Picture file…' }).click(),
+    ]);
+    await chooser.setFiles({
+      name: 'tile.png',
+      mimeType: 'image/png',
+      buffer: makePng(16, 16, { color, stripe: false }),
+    });
+  };
+  await add(page, 'Pattern overlay');
+  await part(page)
+    .getByRole('combobox', { name: 'Pattern', exact: true })
+    .selectOption({ label: 'Picture' });
+  await pick([255, 0, 0]);
+  // In the middle of the layer, the whole of it told apart from its blue.
+  const middle = () => colorsAt(page, [[0.15, 0.2]]);
+  await expect.poll(middle).toEqual([[255, 0, 0]]);
+  await add(page, 'Stroke');
+  await part(page)
+    .getByRole('group', { name: 'Stroke fill' })
+    .getByRole('button', { name: 'Pattern' })
+    .click();
+  await part(page)
+    .getByRole('combobox', { name: 'Stroke pattern', exact: true })
+    .selectOption({ label: 'Picture' });
+  await pick([0, 255, 0]);
+  await number(part(page), 'Stroke width').fill('200');
+  await number(part(page), 'Stroke width').press('Enter');
+  await part(page)
+    .getByRole('group', { name: 'Stroke position' })
+    .getByRole('button', { name: 'Inside' })
+    .click();
+  await expect.poll(middle).toEqual([[0, 255, 0]]);
+  await expectNoHorizontalOverflow(page);
 });

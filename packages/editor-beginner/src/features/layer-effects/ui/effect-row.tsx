@@ -3,13 +3,15 @@
 import type { LayerEffect, PhotoDocument } from '@photo/doc';
 import {
   ColorPlaceContext,
+  keepPicture,
   type Photo,
+  pickPicture,
   SettingRows,
   useT,
   ValueRow,
 } from '@photo/editor';
 import { isMoreEffect, sameData } from '@photo/engine';
-import { ChevronDownIcon, CopyIcon, Trash2Icon } from 'lucide-react';
+import { ChevronDownIcon, CopyIcon, ImageIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { BarChip } from '../../../shared/ui/glass';
@@ -40,6 +42,30 @@ function Mark({ effect }: { effect: LayerEffect }) {
         />
       ) : null}
     </span>
+  );
+}
+
+/** Takes a picture file for an effect's pattern. */
+function PictureButton({
+  field,
+  onPick,
+}: {
+  field: string;
+  onPick: (assetId: string) => void;
+}) {
+  const t = useT();
+  const pick = async () => {
+    const file = await pickPicture();
+    const kept = file && (await keepPicture(file, file.name));
+    if (kept) onPick(kept.assetId);
+  };
+  return (
+    <div data-field={field}>
+      <BarChip onClick={() => void pick()}>
+        <ImageIcon className="size-4" />
+        {t('Picture file…')}
+      </BarChip>
+    </div>
   );
 }
 
@@ -97,6 +123,15 @@ export function EffectRow({
     ({ spec }) => spec.visible?.(all) !== false,
   );
   const row = ({ key, spec, short }: EffectSetting) => {
+    if (spec.type === 'asset') {
+      return (
+        <PictureButton
+          key={key}
+          field={key}
+          onPick={(assetId) => set(key, assetId)}
+        />
+      );
+    }
     const length = spec.type === 'number' && spec.of ? one : 1;
     const shown = inPixels(spec, one);
     const value = length === 1 ? values[key] : Number(values[key]) / length;

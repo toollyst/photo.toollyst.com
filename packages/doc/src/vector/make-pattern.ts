@@ -12,6 +12,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from '../document';
 import { type Edit, settle, toolStep } from '../edit';
 import { duplicate, groupIntoBoard } from '../edits';
+import { changeLayerEffects, layerEffects } from '../layers/layer-effects';
 import { BOARD_TOOL, groupSteps, isStepLocked, zoneSpans } from '../read';
 
 /*
@@ -34,7 +35,12 @@ export type PatternFill = {
   /** The artwork's width, % of the picture's shorter side. */
   size?: number;
   angle?: number;
+  /** How far it is moved, % of one repeat. */
+  x?: number;
+  y?: number;
   background?: string;
+  /** What of the layers repeats it: their fill, or (a picture only) the stroke or the overlay of their style. */
+  on?: 'fill' | 'stroke' | 'overlay';
 };
 
 /** Whether a layer alone holds the step (it and its own step, nothing else). */
@@ -151,6 +157,56 @@ const takesPattern = (step: Step) => {
   return !!kind && !!getLayerSpec(kind)?.props.fillPatternArt;
 };
 
+/** A picture's pattern as the stroke of layers, or over what is on them: their layer style's. */
+function styleWithPattern(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  picture: string,
+  on: 'stroke' | 'overlay',
+  { size, angle, x, y, background }: PatternFill,
+): Edit<string[]> | null {
+  const effect = on === 'stroke' ? 'styleStroke' : 'stylePattern';
+  const of = on === 'stroke' ? 'styleStrokePattern' : 'stylePattern';
+  const laid = { Size: size, Angle: angle, X: x, Y: y, Background: background };
+  const values = {
+    ...(on === 'stroke'
+      ? { styleStrokeFill: 'pattern', styleStrokePattern: 'image' }
+      : { stylePatternName: 'image' }),
+    [`${of}Image`]: picture,
+    ...Object.fromEntries(
+      Object.entries(laid).flatMap(([key, value]) =>
+        value === undefined ? [] : [[of + key, value]],
+      ),
+    ),
+  };
+  let now = photo;
+  const changed: string[] = [];
+  for (const id of ids) {
+    const has = layerEffects(now, id)?.list.some(
+      (each) => each.effect === effect,
+    );
+    const edit = changeLayerEffects(
+      now,
+      [id],
+      has
+        ? { do: 'set', effect, at: 0, values }
+        : { do: 'add', effect, values },
+    );
+    if (!edit) continue;
+    now = settle(now, edit);
+    changed.push(id);
+  }
+  return changed.length
+    ? {
+        label: 'Fill with pattern',
+        steps: now.steps,
+        groups: now.groups,
+        selection: photo.selection,
+        result: changed,
+      }
+    : null;
+}
+
 /**
  * Shapes and paths (steps, or what is on layers by group id) filled with
  * the pattern of the layer `art`, or of a picture (`{ picture }`, an asset
@@ -172,6 +228,11 @@ export function fillWithPattern(
   )
     return null;
   if (typeof art !== 'string' && !art.picture) return null;
+  if (fill.on && fill.on !== 'fill') {
+    return typeof art === 'string'
+      ? null
+      : styleWithPattern(photo, ids, art.picture, fill.on, fill);
+  }
   const wanted = new Set(ids);
   const inSwatch = (step: Step) =>
     layer !== null &&
@@ -197,6 +258,8 @@ export function fillWithPattern(
     ...(fill.gapY !== undefined ? { fillPatternGapY: fill.gapY } : {}),
     ...(fill.size !== undefined ? { fillPatternSize: fill.size } : {}),
     ...(fill.angle !== undefined ? { fillPatternAngle: fill.angle } : {}),
+    ...(fill.x !== undefined ? { fillPatternX: fill.x } : {}),
+    ...(fill.y !== undefined ? { fillPatternY: fill.y } : {}),
     ...(fill.background ? { fillPatternBackground: fill.background } : {}),
   };
   return {

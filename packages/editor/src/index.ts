@@ -157,6 +157,7 @@ export {
 export {
   addLayer,
   fillWithPictureFile,
+  keepPicture,
   pickPicture,
   placePictureFile,
   placePictureFromPicker,
