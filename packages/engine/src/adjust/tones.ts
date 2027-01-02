@@ -10,12 +10,19 @@
 export const gray601 = (r: number, g: number, b: number) =>
   0.299 * r + 0.587 * g + 0.114 * b;
 
-/** Each channel in `levels` (2–255) even steps from black to white. */
+/** How many levels Posterize leaves of 2–255. */
+export const posterLevels = (levels: number) =>
+  Math.max(2, Math.min(255, Math.round(levels)));
+
+/**
+ * Photoshop's Posterize: each channel's tones in `levels` (2–255) parts of
+ * as many tones each, drawn as even steps from black to white.
+ */
 export function posterize(data: Uint8ClampedArray, levels: number): void {
-  const n = Math.max(2, Math.min(255, Math.round(levels)));
+  const n = posterLevels(levels);
   const table = new Uint8ClampedArray(256);
   for (let v = 0; v < 256; v++) {
-    table[v] = Math.round((Math.round((v * (n - 1)) / 255) * 255) / (n - 1));
+    table[v] = Math.round((Math.floor((v * n) / 256) * 255) / (n - 1));
   }
   for (let i = 0; i < data.length; i += 4) {
     data[i] = table[data[i]];

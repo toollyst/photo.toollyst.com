@@ -13,6 +13,7 @@ import { gpuBlackWhite } from './black-white/gpu';
 import { gpuBlur } from './blur/gpu';
 import { gpuBody } from './body/gpu';
 import { gpuBorder } from './border/gpu';
+import { gpuBrightnessContrast } from './brightness-contrast/gpu';
 import { gpuCalibration } from './calibration/gpu';
 import { gpuCanvas } from './canvas/gpu';
 import { gpuCastShadow } from './cast-shadow/gpu';
@@ -58,6 +59,7 @@ import { gpuHdrToning } from './hdr-toning/gpu';
 import { gpuHeal } from './heal/gpu';
 import { gpuHighPass } from './high-pass/gpu';
 import { gpuHue } from './hue/gpu';
+import { gpuHueSaturation } from './hue-saturation/gpu';
 import { gpuImage } from './image/gpu';
 import { gpuInpaint } from './inpaint/gpu';
 import { gpuInstance } from './instance/gpu';
@@ -165,6 +167,8 @@ const byKind: {
   collage: gpuCollage,
   clouds: gpuClouds,
   'color-balance': gpuColorBalance,
+  'brightness-contrast': gpuBrightnessContrast,
+  'hue-saturation': gpuHueSaturation,
   'color-grading': gpuColorGrading,
   'content-aware-scale': gpuContentAwareScale,
   crop: gpuCrop,

@@ -36,6 +36,13 @@ describe('posterize', () => {
     posterize(four, 4);
     expect(rgbAt(four, 0)).toEqual([85, 170, 43].map((v) => v - (v % 85)));
   });
+
+  it('gives each level as many tones, as Photoshop does', () => {
+    const data = pixels([85, 86, 170], [171, 255, 0]);
+    posterize(data, 3);
+    expect(rgbAt(data, 0)).toEqual([0, 128, 128]);
+    expect(rgbAt(data, 1)).toEqual([255, 255, 0]);
+  });
 });
 
 describe('threshold', () => {

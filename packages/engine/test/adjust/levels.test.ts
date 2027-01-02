@@ -43,6 +43,44 @@ describe('Levels', () => {
     expect(levelOf(110, bounds, settings)).toBeCloseTo(10 + 245 * 0.5, 6);
   });
 
+  it('takes each channel through its own first, then all of them', () => {
+    const settings: LevelsSettings = {
+      ...MANUAL,
+      black: 20,
+      redBlack: 100,
+      redOutputWhite: 200,
+      blueGamma: 2,
+    };
+    const [bounds] = levelsBounds(settings, null, 1);
+    const all = (v: number) => ((v - 20) * 255) / 235;
+    expect(levelOf(177.5, bounds, settings, 0)).toBeCloseTo(all(100), 9);
+    expect(levelOf(177.5, bounds, settings, 1)).toBeCloseTo(all(177.5), 9);
+    expect(levelOf(63.75, bounds, settings, 2)).toBeCloseTo(all(127.5), 9);
+    expect(isNeutralLevels([[0, 255]], { ...MANUAL, blueGamma: 2 })).toBe(
+      false,
+    );
+    // The automatic ones are found for each channel: no other on top.
+    expect(levelOf(177.5, bounds, { ...settings, auto: true }, 0)).toBeCloseTo(
+      all(177.5),
+      9,
+    );
+  });
+
+  it('stops at its points, as Photoshop’s 8 bits do, where it is to hold', () => {
+    const settings = {
+      ...MANUAL,
+      black: 20,
+      white: 200,
+      outputBlack: 10,
+      outputWhite: 230,
+      hold: true,
+    };
+    const [bounds] = levelsBounds(settings, null, 1);
+    expect(levelOf(5, bounds, settings)).toBe(10);
+    expect(levelOf(240, bounds, settings)).toBe(230);
+    expect(isNeutralLevels([[0, 255]], { ...MANUAL, hold: true })).toBe(false);
+  });
+
   it('finds the points that clip a share of the pixels', () => {
     const histogram = new Uint32Array(256);
     histogram[10] = 5;

@@ -1,4 +1,9 @@
-import { isNeutralLevels, levelsBounds } from '../../adjust/levels';
+import {
+  isNeutralLevels,
+  LEVELS_CHANNELS,
+  levelsBounds,
+  ownLevels,
+} from '../../adjust/levels';
 import { type CountPass, runCountPass } from '../../render/gpu/math/count';
 import { type PixelPass, runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -42,22 +47,38 @@ const LEVELS: PixelPass = {
     'low',
     'high',
     'power',
+    'hold',
+    // Each channel's own levels (`ownLevels`), before those of all.
+    ...[0, 1, 2].flatMap((c) =>
+      ['black', 'white', 'power', 'low', 'high'].map((end) => `${end}_${c}`),
+    ),
   ],
   code: /* wgsl */ `
-fn level_curve(t: f32) -> f32 {
-  if (t > 1.0) { return 1.0 + values.power * (t - 1.0); }
+fn level_curve(t: f32, power: f32) -> f32 {
+  if (t > 1.0) { return 1.0 + power * (t - 1.0); }
   // Odd round black; pow(0, y) is undefined in WGSL.
-  return select(sign(t) * pow(abs(t), values.power), 0.0, t == 0.0);
+  return select(sign(t) * pow(abs(t), power), 0.0, t == 0.0);
+}
+fn through(v: f32, black: f32, white: f32, power: f32, low: f32, high: f32) -> f32 {
+  let t = (v - black) / (white - black);
+  let held = select(t, clamp(t, 0.0, 1.0), values.hold == 1.0);
+  return low + (high - low) * level_curve(held, power);
 }
 fn level(v: f32, black: f32, white: f32) -> f32 {
-  let t = (v - black) / (white - black);
-  return values.low + (values.high - values.low) * level_curve(t);
+  return through(v, black, white, values.power, values.low, values.high);
 }
+${[0, 1, 2]
+  .map(
+    (c) => `fn own${c}(v: f32) -> f32 {
+  return through(v, values.black_${c}, values.white_${c}, values.power_${c}, values.low_${c}, values.high_${c});
+}`,
+  )
+  .join('\n')}
 fn pixel(color: vec4f) -> vec4f {
   return vec4f(
-    level(color.r, values.from0, values.to0),
-    level(color.g, values.from1, values.to1),
-    level(color.b, values.from2, values.to2),
+    level(own0(color.r), values.from0, values.to0),
+    level(own1(color.g), values.from1, values.to1),
+    level(own2(color.b), values.from2, values.to2),
     color.a,
   );
 }
@@ -82,7 +103,16 @@ export const gpuLevels: GpuRenderer<typeof levels.props> = async (
     low: props.outputBlack / 255,
     high: props.outputWhite / 255,
     power: 1 / props.gamma,
+    hold: props.hold ? 1 : 0,
   };
+  LEVELS_CHANNELS.forEach((_, c) => {
+    const own = ownLevels(props, c);
+    values[`black_${c}`] = (own?.black ?? 0) / 255;
+    values[`white_${c}`] = (own?.white ?? 255) / 255;
+    values[`power_${c}`] = 1 / (own?.gamma ?? 1);
+    values[`low_${c}`] = (own?.low ?? 0) / 255;
+    values[`high_${c}`] = (own?.high ?? 255) / 255;
+  });
   bounds.forEach(([from, to], c) => {
     values[`from${c}`] = from / 255;
     values[`to${c}`] = to / 255;

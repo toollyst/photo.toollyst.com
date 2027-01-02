@@ -88,7 +88,7 @@ export const gpuCurve: GpuRenderer<typeof curve.props> = (
   }
   const { table } = joinCurves([
     Float32Array.from(parametricSamples(parametric, N)),
-    ...points.map((channel) => sampleCurve(curveFunction(channel))),
+    ...points.map((channel) => sampleCurve(curveFunction(channel, props.free))),
   ]);
   return props.refine < 100
     ? runPixelPass(

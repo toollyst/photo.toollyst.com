@@ -42,6 +42,42 @@ describe('curveFunction', () => {
   });
 });
 
+describe('a free curve', () => {
+  const points = [0, 0, 0.25, 0.1, 0.5, 0.75, 0.8, 0.7, 1, 1];
+  const at = curveFunction(points, true);
+
+  it('passes through every point, as straight as a ruler at both ends', () => {
+    for (let i = 0; i < points.length; i += 2) {
+      expect(at(points[i])).toBeCloseTo(points[i + 1], 10);
+    }
+    const bend = (x: number, h = 1e-4) =>
+      (at(x - h) - 2 * at(x) + at(x + h)) / h ** 2;
+    expect(Math.abs(bend(0.0002))).toBeLessThan(0.1);
+    expect(Math.abs(bend(0.9998))).toBeLessThan(0.1);
+    // Its bend is the same on both sides of a point.
+    for (const x of [0.25, 0.5, 0.8]) {
+      expect(bend(x - 2e-4)).toBeCloseTo(bend(x + 2e-4), 0);
+    }
+  });
+
+  it('swings past the points where it must, but not past black and white', () => {
+    let most = 0;
+    for (let x = 0.5; x < 0.8; x += 0.01) most = Math.max(most, at(x));
+    expect(most).toBeGreaterThan(0.77);
+    const steep = curveFunction([0, 0, 0.45, 0, 0.55, 1, 1, 1], true);
+    for (let x = 0; x <= 1; x += 0.01) {
+      expect(steep(x)).toBeGreaterThanOrEqual(0);
+      expect(steep(x)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('is level outside its points, and a straight line through two', () => {
+    const line = curveFunction([0.2, 0.3, 0.8, 0.6], true);
+    expect([line(0), line(1)]).toEqual([0.3, 0.6]);
+    expect(line(0.5)).toBeCloseTo(0.45, 12);
+  });
+});
+
 describe('curveTable', () => {
   it('is the identity for the linear curve', () => {
     const table = curveTable(LINEAR_POINTS);

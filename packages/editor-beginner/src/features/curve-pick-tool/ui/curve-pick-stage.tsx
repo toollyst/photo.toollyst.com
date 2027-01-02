@@ -120,6 +120,7 @@ function Stage({ photo }: { photo: Photo }) {
     const { points, index } = withPointAt(
       values.curve[channel],
       toneOn(values, channel, seen),
+      values.free,
     );
     const write = (next: Points) =>
       latest.current.set({ curve: withChannel(values.curve, channel, next) });

@@ -944,6 +944,13 @@ const STAYS: Record<string, readonly string[]> = {
   'color-grading': ['shadowsHue', 'midtonesHue', 'highlightsHue', 'globalHue'],
   'black-white': ['tintHue'],
   'point-color': ['hue'],
+  'hue-saturation': [
+    'hue',
+    ...['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas'].flatMap(
+      (range) =>
+        ['Hue', 'From', 'Full', 'Fades', 'To'].map((end) => range + end),
+    ),
+  ],
   // How much light, how high it is, how far a thing is thrown about in place.
   exposure: ['offset'],
   custom: ['offset'],
@@ -958,6 +965,29 @@ const STAYS: Record<string, readonly string[]> = {
   pattern: ['offsetX', 'offsetY'],
   repeat: ['gapX', 'gapY'],
 };
+
+describe('a gradient in a layer’s style', () => {
+  it.each([
+    ['turned right', { rotate: 90 }, -20, 30],
+    ['mirrored', { flipH: true }, -30, 20],
+  ] as const)(
+    'runs and lies as it did on what is drawn, %s',
+    (_, how, x, y) => {
+      let photo = add(EMPTY, 'layer:shape');
+      const board = photo.steps.find(({ toolId }) => toolId === 'layer:board');
+      const set = editStepProps(photo, board?.id ?? '', [
+        ['layer.styleGradient', true],
+        ['layer.styleGradientX', 30],
+        ['layer.styleGradientY', 20],
+      ]);
+      if (set) photo = settleOn(photo, set, PHOTO);
+      const after = settle(photo, [turn(how), ...photo.steps]);
+      expect(
+        after.steps.find((each) => each.id === board?.id)?.values,
+      ).toMatchObject({ styleGradientX: x, styleGradientY: y });
+    },
+  );
+});
 
 describe('every value of every layer', () => {
   it('says whether the canvas moves it', () => {

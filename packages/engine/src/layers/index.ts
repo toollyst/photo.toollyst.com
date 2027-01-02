@@ -13,6 +13,7 @@ import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { body } from './body/spec';
 import { border } from './border/spec';
+import { brightnessContrast } from './brightness-contrast/spec';
 import { calibration } from './calibration/spec';
 import { canvas } from './canvas/spec';
 import { castShadow } from './cast-shadow/spec';
@@ -61,6 +62,7 @@ import { hdrToning } from './hdr-toning/spec';
 import { heal } from './heal/spec';
 import { highPass } from './high-pass/spec';
 import { hue } from './hue/spec';
+import { hueSaturation } from './hue-saturation/spec';
 import { image } from './image/spec';
 import { inpaint } from './inpaint/spec';
 import { instance } from './instance/spec';
@@ -171,6 +173,8 @@ export const layerSpecs = {
   'gradient-mesh': gradientMesh,
   'live-paint': livePaint,
   'color-balance': colorBalance,
+  'brightness-contrast': brightnessContrast,
+  'hue-saturation': hueSaturation,
   'photo-filter': photoFilter,
   'channel-mixer': channelMixer,
   'apply-image': applyImage,

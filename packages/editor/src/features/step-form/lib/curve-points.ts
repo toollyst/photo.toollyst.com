@@ -17,6 +17,9 @@ import {
 
 export type Points = readonly number[];
 
+/** A press this near a point takes it: another so close would make a cliff. */
+const BESIDE = 0.02;
+
 export const pointCount = (points: Points) => points.length / 2;
 export const pointOf = (points: Points, index: number) =>
   ({ x: points[index * 2], y: points[index * 2 + 1] }) as const;
@@ -34,7 +37,7 @@ export function pointAt(points: Points, x: number): number | null {
       Math.abs(points[i * 2] - x) < Math.abs(points[nearest * 2] - x);
     if (nearer) nearest = i;
   }
-  const beside = Math.abs(points[nearest * 2] - x) < MIN_CURVE_GAP;
+  const beside = Math.abs(points[nearest * 2] - x) < BESIDE;
   const past = x <= points[0] || x >= points[last * 2];
   return beside || past || last + 1 >= MAX_CURVE_POINTS ? nearest : null;
 }
@@ -43,6 +46,7 @@ export function pointAt(points: Points, x: number): number | null {
 export function withPointAt(
   points: Points,
   x: number,
+  free = false,
 ): { points: Points; index: number } {
   const taken = pointAt(points, x);
   if (taken !== null) return { points, index: taken };
@@ -51,7 +55,7 @@ export function withPointAt(
     (_, i) => points[i * 2],
   ).findIndex((each) => each > x);
   const next = [...points];
-  next.splice(after * 2, 0, x, curveFunction(points)(x));
+  next.splice(after * 2, 0, x, curveFunction(points, free)(x));
   return { points: next, index: after };
 }
 
@@ -92,9 +96,10 @@ export function tablesBefore(
   curve: Curve,
   channel: CurveChannel,
   parametric: ArrayLike<number>,
+  free = false,
 ): Record<'red' | 'green' | 'blue', Uint8ClampedArray> {
   const through = (color: 'red' | 'green' | 'blue') => {
-    const own = channel === 'rgb' ? curveTable(curve[color]) : null;
+    const own = channel === 'rgb' ? curveTable(curve[color], free) : null;
     return Uint8ClampedArray.from(parametric, (v) => (own ? own[v] : v));
   };
   return {

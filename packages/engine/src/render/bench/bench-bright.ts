@@ -1,4 +1,8 @@
 import {
+  type BrightnessContrast,
+  brightnessCurve,
+} from '../../adjust/brightness-contrast';
+import {
   type LevelsSettings,
   levelOf,
   levelsBounds,
@@ -25,6 +29,10 @@ import {
   hueColor,
   rgbOfHcl,
 } from '../../layers/hue/color';
+import {
+  hueSaturationColor,
+  hueSaturationOf,
+} from '../../layers/hue-saturation/color';
 import { SELECTIVE_INKS } from '../../layers/selective-color/spec';
 import { endsColor } from '../../layers/tone/curves';
 import { gpuDevice } from '../gpu/device';
@@ -173,6 +181,19 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
     },
     { given: {}, keepsHue: true },
   ],
+  'brightness-contrast': [
+    { given: { brightness: 80 }, brightens: true, keepsHue: true },
+    { given: { brightness: -60, contrast: 50 }, keepsHue: true },
+    { given: { brightness: 40, contrast: 50, legacy: true }, keepsHue: true },
+  ],
+  'hue-saturation': [
+    { given: { lightness: 60 }, brightens: true, keepsHue: true },
+    { given: { lightness: -50 }, keepsHue: true },
+    {
+      given: { redsHue: 90, greensSaturation: 80, bluesLightness: -60 },
+    },
+    { given: { hue: -120, saturation: -40, yellowsLightness: 70 } },
+  ],
   hue: [
     { given: { lightness: 60 }, brightens: true, keepsHue: true },
     { given: { lightness: 100 }, brightens: true, keepsHue: true },
@@ -194,6 +215,16 @@ export const BRIGHT_CASES: Record<string, Case[]> = {
       keepsHue: true,
     },
     { given: { auto: false, gamma: 0.6 }, keepsHue: true },
+    {
+      given: {
+        auto: false,
+        redBlack: 20,
+        redGamma: 1.4,
+        greenWhite: 220,
+        blueOutputWhite: 200,
+      },
+    },
+    { given: { auto: false, black: 40, outputWhite: 230, hold: true } },
   ],
   lut: [{ given: {} }],
   mixer: [
@@ -284,6 +315,14 @@ const MIRRORS: Record<
     return (rgb) => calibratedLight(rgb.map(linearOf), m, tint).map(encodedOf);
   },
   hue: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  'brightness-contrast': (props) => {
+    const curve = brightnessCurve(props as BrightnessContrast);
+    return (rgb) => rgb.map(curve);
+  },
+  'hue-saturation': (props) => {
+    const settings = hueSaturationOf(props);
+    return (rgb) => hueSaturationColor(rgb, settings);
+  },
   equalize: (props, from) => {
     const levels = equalizeLevels(
       levelCounts(from),
@@ -311,7 +350,7 @@ const MIRRORS: Record<
     if (settings.auto) return null;
     const bounds = levelsBounds(settings, null, 1);
     return (rgb) =>
-      rgb.map((v, c) => levelOf(v * 255, bounds[c], settings) / 255);
+      rgb.map((v, c) => levelOf(v * 255, bounds[c], settings, c) / 255);
   },
   'selective-color': (props) => {
     const relative = props.method !== 'absolute';

@@ -84,6 +84,7 @@ const SPLIT_KEYS = SPLITS.map(({ key }) => key);
 export const CURVE_SHOWN: readonly string[] = [
   'curve',
   'refine',
+  'free',
   ...RANGES.map(({ key }) => key),
   ...SPLIT_KEYS,
 ];
@@ -182,7 +183,7 @@ function PointsView({
   channel: CurveChannel;
   behind: ReactNode;
 }) {
-  const { curve } = of.values as CurveValues;
+  const { curve, free } = of.values as CurveValues;
   const { active, mark } = useCurveView();
   const onActive = (index: number | null) =>
     useCurveView.setState({ active: index });
@@ -194,6 +195,7 @@ function PointsView({
         active={active}
         onActive={onActive}
         mark={mark}
+        free={free}
         behind={behind}
         className={BOX}
         onChange={(next) => of.set({ curve: next })}
@@ -317,7 +319,9 @@ export function CurveEditor({ of }: { of: LayerValues }) {
   useEffect(() => () => showCurve(useCurveView.getState().view), [of.photoId]);
 
   const before =
-    view === 'ranges' ? null : tablesBefore(curve, view, rangesTable(values));
+    view === 'ranges'
+      ? null
+      : tablesBefore(curve, view, rangesTable(values), values.free);
   const reaching = (levels: LevelCounts, channel: Channel) =>
     before ? movedBy(levels[channel], before[channel]) : levels[channel];
   const behind = counts ? (
@@ -367,6 +371,7 @@ export function CurveEditor({ of }: { of: LayerValues }) {
       </div>
       <SettingRows inset>
         <LayerRow of={of} toolId={CURVE_LAYER} field="refine" />
+        <LayerRow of={of} toolId={CURVE_LAYER} field="free" />
       </SettingRows>
     </div>
   );

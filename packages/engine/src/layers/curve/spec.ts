@@ -29,6 +29,11 @@ export const curve = defineLayer({
       hint: 'Drag a point to bend the curve. Press on the line to add a point; drag one off the box, or press Delete, to remove it. The two ends stay.',
       default: LINEAR_CURVE,
     }),
+    free: prop.boolean({
+      label: 'Free bend',
+      hint: 'Bends the curve through its points as Photoshop does: it may swing past them. Off, it never does.',
+      default: false,
+    }),
     refine: prop.number({
       label: 'Refine saturation',
       hint: 'How much of the color the curve adds or takes away stays: 0 keeps the colors as strong as they were.',

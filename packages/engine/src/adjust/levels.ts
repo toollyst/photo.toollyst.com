@@ -7,7 +7,9 @@
  * the gamma's curve goes on mirrored, past the white point along the line
  * it is on at white, as Curves carries on its last stretch. So light past
  * white, and detail beyond the points, comes back when a later layer
- * brings it in again (RT-127). Pure.
+ * brings it in again (RT-127); `hold` clips it as Photoshop does. Set by
+ * hand, red, green and blue each go through levels of their own first.
+ * Pure.
  */
 
 export type LevelsSettings = {
@@ -20,7 +22,41 @@ export type LevelsSettings = {
   gamma: number;
   outputBlack: number;
   outputWhite: number;
+  /** What is past the input points is taken as them. */
+  hold?: boolean;
+} & Partial<
+  Record<
+    `${LevelsChannel}${'Black' | 'White' | 'OutputBlack' | 'OutputWhite' | 'Gamma'}`,
+    number
+  >
+>;
+
+/** The channels with levels of their own, before those of all. */
+export const LEVELS_CHANNELS = ['red', 'green', 'blue'] as const;
+type LevelsChannel = (typeof LEVELS_CHANNELS)[number];
+
+/** Levels of one channel, or of all of them: input points, midtones and output points. */
+type Points = {
+  black: number;
+  white: number;
+  gamma: number;
+  low: number;
+  high: number;
 };
+
+/** The levels of channel `c` (0–2) alone; null where they change nothing, and with the automatic ones. */
+export function ownLevels(settings: LevelsSettings, c: number): Points | null {
+  if (settings.auto) return null;
+  const channel = LEVELS_CHANNELS[c];
+  const black = settings[`${channel}Black`] ?? 0;
+  const white = Math.max(black + 1, settings[`${channel}White`] ?? 255);
+  const gamma = settings[`${channel}Gamma`] ?? 1;
+  const low = settings[`${channel}OutputBlack`] ?? 0;
+  const high = settings[`${channel}OutputWhite`] ?? 255;
+  const plain =
+    black === 0 && white === 255 && gamma === 1 && low === 0 && high === 255;
+  return plain ? null : { black, white, gamma, low, high };
+}
 
 /** Input black and white of one channel, 0–255. */
 export type LevelsBounds = [number, number];
@@ -85,16 +121,27 @@ export function levelCurve(t: number, power: number): number {
   return Math.sign(t) * Math.abs(t) ** power;
 }
 
-/** Level `v` (0–255, or past it) through one channel's levels, unrounded and unclipped. */
+function through(v: number, points: Points, hold = false): number {
+  const { black, white, gamma, low, high } = points;
+  const t = (v - black) / (white - black);
+  const held = hold ? Math.min(1, Math.max(0, t)) : t;
+  return low + (high - low) * levelCurve(held, 1 / gamma);
+}
+
+/**
+ * Level `v` (0–255, or past it) through one channel's levels, unrounded
+ * and unclipped: channel `c`'s (0–2) own first, then the ones of all.
+ */
 export function levelOf(
   v: number,
-  [from, to]: LevelsBounds,
+  [black, white]: LevelsBounds,
   settings: LevelsSettings,
+  c?: number,
 ): number {
-  const low = settings.outputBlack;
-  const high = settings.outputWhite;
-  const t = (v - from) / (to - from);
-  return low + (high - low) * levelCurve(t, 1 / settings.gamma);
+  const { gamma, outputBlack: low, outputWhite: high, hold } = settings;
+  const own = c === undefined ? null : ownLevels(settings, c);
+  const first = own ? through(v, own, hold) : v;
+  return through(first, { black, white, gamma, low, high }, hold);
 }
 
 /** Whether levels of these bounds change nothing. */
@@ -102,6 +149,8 @@ export const isNeutralLevels = (
   bounds: readonly LevelsBounds[],
   settings: LevelsSettings,
 ) =>
+  !settings.hold &&
+  LEVELS_CHANNELS.every((_, c) => !ownLevels(settings, c)) &&
   settings.gamma === 1 &&
   settings.outputBlack === 0 &&
   settings.outputWhite === 255 &&

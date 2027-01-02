@@ -31,6 +31,7 @@ export const channelOf = (view: CurveView): CurveChannel =>
 /** The curve layer's values. */
 export type CurveValues = {
   curve: Curve;
+  free: boolean;
   highlights: number;
   lights: number;
   darks: number;

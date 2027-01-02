@@ -1,3 +1,7 @@
+import {
+  type BrightnessContrast,
+  brightnessCurve,
+} from '../../adjust/brightness-contrast';
 import { type PointColor, pointColorMove } from '../../adjust/point-color';
 import { lookOf, type Profile } from '../../adjust/profile';
 import type { Intent } from '../../color/icc';
@@ -42,6 +46,10 @@ import { duotoneColor, duotoneNumbers } from '../../layers/duotone/tone';
 import { LOOKS, lookColor } from '../../layers/filter/looks';
 import { gpuRenderers } from '../../layers/gpu-renderers';
 import { type HueSettings, hueColor } from '../../layers/hue/color';
+import {
+  hueSaturationColor,
+  hueSaturationOf,
+} from '../../layers/hue-saturation/color';
 import { layerStyle } from '../../layers/style';
 import { fillBytesOf } from '../../layers/transform/gpu';
 import { guidedFilter } from '../../retouch/guided-filter';
@@ -52,7 +60,7 @@ import { blurCanvas } from '../blur';
 import { createCanvas, drawOnCpu } from '../canvas';
 import { exactBlur, exactFaded, exactShrunk } from '../exact';
 import { assetPictures } from '../gpu/asset-pictures';
-import { blendPictures } from '../gpu/blend';
+import { blendPictures, changedPictures } from '../gpu/blend';
 import { blurPicture, premultiplied } from '../gpu/blur';
 import { decontaminatedPicture } from '../gpu/decontaminate';
 import { gpuDevice } from '../gpu/device';
@@ -302,15 +310,16 @@ export function gpuLayer(kind: string, given = benchProps(kind)) {
       if (clean !== out) closePicture(device, out);
       out = clean;
     }
-    const shown = blendPictures(
+    const laid = [
       device,
       input,
       out,
       Number(props.opacity),
       String(props.blend),
-      spec.overlay,
-      mask,
-    );
+    ] as const;
+    const shown = spec.overlay
+      ? blendPictures(...laid, true, mask)
+      : changedPictures(...laid, mask);
     if (mask) closePicture(device, mask);
     if (shown !== out) closePicture(device, out);
     return shown;
@@ -876,7 +885,7 @@ const EXACT: Record<
     })),
     color: (props) => {
       const { rgb: all, red, green, blue } = props.curve as Curve;
-      const own = [red, green, blue].map(curveFunction);
+      const own = [red, green, blue].map((points) => curveFunction(points));
       const over = curveFunction(all);
       const way = Number(props.refine) / 100;
       return (rgb) => {
@@ -931,6 +940,36 @@ const EXACT: Record<
       { shift: -120, saturation: -50, lightness: 40 },
     ],
     color: (props) => (rgb) => hueColor(rgb, props as HueSettings),
+  },
+  'hue-saturation': {
+    cases: [
+      { saturation: 60, hue: 25, lightness: 10 },
+      { redsHue: -60, redsSaturation: 90, greensSaturation: -100 },
+      // Edges of its own, and lightness both ways where two ranges meet.
+      {
+        bluesLightness: -70,
+        cyansLightness: 80,
+        cyansFrom: 150,
+        cyansFull: 190,
+        cyansFades: 192,
+        cyansTo: 250,
+      },
+    ],
+    color: (props) => {
+      const settings = hueSaturationOf(props);
+      return (rgb) => hueSaturationColor(rgb, settings);
+    },
+  },
+  'brightness-contrast': {
+    cases: [
+      { brightness: 90, contrast: 40 },
+      { brightness: -120, contrast: -50 },
+      { brightness: 30, contrast: 60, legacy: true },
+    ],
+    color: (props) => {
+      const curve = brightnessCurve(props as BrightnessContrast);
+      return (rgb) => rgb.map(curve);
+    },
   },
   filter: {
     cases: [{}, { look: 'vintage' }, { look: 'noir' }, { look: 'sepia' }],

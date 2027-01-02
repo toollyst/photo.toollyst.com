@@ -55,6 +55,8 @@ const BY_COLOR: Partial<Record<LayerKind, Reach>> = {
   'black-white': none,
   'point-color': none,
   hue: none,
+  'hue-saturation': none,
+  'brightness-contrast': none,
   exposure: none,
   'color-balance': none,
   'photo-filter': none,

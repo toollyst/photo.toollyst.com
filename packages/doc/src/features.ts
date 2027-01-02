@@ -180,6 +180,8 @@ const ADJUSTMENTS = new Set([
   'curve',
   'lut',
   'hue',
+  'hue-saturation',
+  'brightness-contrast',
   'mixer',
   'balance',
   'match',

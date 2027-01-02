@@ -24,9 +24,9 @@ export const renderLevels: LayerRenderer<typeof levels.props> = (
     }
   }
   const bounds = levelsBounds(props, histograms, total);
-  const tables = bounds.map((channel) => {
+  const tables = bounds.map((channel, c) => {
     const table = new Uint8ClampedArray(256);
-    for (let v = 0; v < 256; v++) table[v] = levelOf(v, channel, props);
+    for (let v = 0; v < 256; v++) table[v] = levelOf(v, channel, props, c);
     return table;
   });
   for (let i = 0; i < data.length; i += 4) {

@@ -15,7 +15,7 @@ export {
   PHOTO_FILTERS,
 } from './adjust/channels';
 export { tintOffsets } from './adjust/color-grading';
-export { clipRange } from './adjust/levels';
+export { clipRange, LEVELS_CHANNELS } from './adjust/levels';
 export { type Profile, profileColor } from './adjust/profile';
 export type {
   AreaMeasured,
@@ -244,6 +244,7 @@ export {
   CURVE_CHANNELS,
   curveFunction,
   curveTable,
+  isFlatParametric,
   isLinearCurve,
   LINEAR_CURVE,
   LINEAR_POINTS,
@@ -251,6 +252,7 @@ export {
   MIN_CURVE_GAP,
   normalizeCurve,
   type ParametricCurve,
+  parametricSamples,
   parametricTable,
 } from './core/color/curve';
 export {

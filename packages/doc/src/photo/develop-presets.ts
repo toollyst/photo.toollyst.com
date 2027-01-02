@@ -137,6 +137,8 @@ const FROM_NOTHING: ReadonlySet<string> = new Set([
   'balance',
   'levels',
   'hue',
+  'hue-saturation',
+  'brightness-contrast',
   'mixer',
   'color-grading',
   'color-balance',

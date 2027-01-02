@@ -11,6 +11,7 @@ import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBody } from './body/render';
 import { renderBorder } from './border/render';
+import { renderBrightnessContrast } from './brightness-contrast/render';
 import { renderCalibration } from './calibration/render';
 import { renderCanvas } from './canvas/render';
 import { renderCastShadow } from './cast-shadow/render';
@@ -59,6 +60,7 @@ import { renderHdrToning } from './hdr-toning/render';
 import { renderHeal } from './heal/render';
 import { renderHighPass } from './high-pass/render';
 import { renderHue } from './hue/render';
+import { renderHueSaturation } from './hue-saturation/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderInpaint } from './inpaint/render';
@@ -167,6 +169,8 @@ export const renderers: {
   'gradient-mesh': renderGradientMesh,
   'live-paint': renderLivePaint,
   'color-balance': renderColorBalance,
+  'brightness-contrast': renderBrightnessContrast,
+  'hue-saturation': renderHueSaturation,
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,
   'apply-image': renderApplyImage,

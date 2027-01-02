@@ -36,6 +36,10 @@ export const WORDS: Readonly<Record<string, string>> = {
   curve: msg('curves, tone curve, contrast curve'),
   lut: msg('color lookup, cube, film look'),
   hue: msg('hue, saturation, colorize, vibrance'),
+  'hue-saturation': msg(
+    'hue, saturation, lightness, reds, blues, color by color',
+  ),
+  'brightness-contrast': msg('brightness, contrast, legacy, lighter, darker'),
   mixer: msg('HSL, color by color, luminance'),
   'color-grading': msg('split toning, cinematic, color wheels'),
   posterize: msg('fewer colors, flat colors'),

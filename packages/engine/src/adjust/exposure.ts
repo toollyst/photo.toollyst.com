@@ -1,11 +1,9 @@
-import { byteOfLinear, LINEAR_OF_BYTE } from '../core/color/color-space';
-
 /*
  * Photoshop's Image › Adjustments › Exposure, worked in linear light as
- * Photoshop does: the light multiplied by 2^exposure, then `offset` added
- * (it moves the shadows, the highlights hardly), then raised to
- * 1 / `gamma`. The same table for the three channels, so colors keep
- * their hue. Pure.
+ * Photoshop does, which takes a plain power of 2.2 for it, not sRGB's
+ * curve: the light multiplied by 2^exposure, then `offset` added (it moves
+ * the shadows, the highlights hardly), then raised to 1 / `gamma`. The
+ * same table for the three channels, so colors keep their hue. Pure.
  */
 
 export type Exposure = {
@@ -17,16 +15,19 @@ export type Exposure = {
   gamma: number;
 };
 
+/** What a tone is raised to, to be light. */
+export const EXPOSURE_POWER = 2.2;
+
 export const isNeutralExposure = ({ exposure, offset, gamma }: Exposure) =>
   exposure === 0 && offset === 0 && gamma === 1;
 
 /** What each byte becomes. */
 export function exposureTable({ exposure, offset, gamma }: Exposure) {
   const gain = 2 ** exposure;
-  const power = 1 / Math.max(0.01, gamma);
-  return Uint8Array.from({ length: 256 }, (_, v) => {
-    const light = Math.max(0, LINEAR_OF_BYTE[v] * gain + offset);
-    return byteOfLinear(light ** power);
+  const power = 1 / Math.max(0.01, gamma) / EXPOSURE_POWER;
+  return Uint8ClampedArray.from({ length: 256 }, (_, v) => {
+    const light = Math.max(0, (v / 255) ** EXPOSURE_POWER * gain + offset);
+    return Math.round(light ** power * 255);
   });
 }
 

@@ -1,4 +1,4 @@
-import { isNeutralExposure } from '../../adjust/exposure';
+import { EXPOSURE_POWER, isNeutralExposure } from '../../adjust/exposure';
 import type { PixelPass } from '../../render/gpu/pass';
 import { runPixelPass } from '../../render/gpu/pass';
 import type { GpuRenderer } from '../../render/gpu/renderer';
@@ -15,8 +15,8 @@ const EXPOSURE: PixelPass = {
   values: ['gain', 'offset', 'power'],
   code: /* wgsl */ `
 fn exposed(v: f32) -> f32 {
-  let light = linear_of(v) * values.gain + values.offset;
-  return encoded_of(signed_pow(light, values.power));
+  let light = signed_pow(v, ${EXPOSURE_POWER}) * values.gain + values.offset;
+  return signed_pow(light, values.power);
 }
 fn pixel(color: vec4f) -> vec4f {
   return vec4f(exposed(color.r), exposed(color.g), exposed(color.b), color.a);
@@ -34,5 +34,5 @@ export const gpuExposure: GpuRenderer<typeof exposure.props> = (
     : runPixelPass(device, EXPOSURE, input, {
         gain: 2 ** props.exposure,
         offset: props.offset,
-        power: 1 / Math.max(0.01, props.gamma),
+        power: 1 / Math.max(0.01, props.gamma) / EXPOSURE_POWER,
       });

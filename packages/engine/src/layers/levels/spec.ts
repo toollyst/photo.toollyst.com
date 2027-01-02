@@ -1,5 +1,46 @@
-import { prop } from '../../schema';
+import { LEVELS_CHANNELS } from '../../adjust/levels';
+import { type NumberProp, prop } from '../../schema';
 import { defineLayer } from '../define';
+
+const byHand = (values: Record<string, unknown>) => values.auto !== true;
+
+const level = (label: string, value: number, min: number, max: number) =>
+  prop.number({
+    label,
+    default: value,
+    min,
+    max,
+    slider: true,
+    visible: byHand,
+  });
+
+/** Red, green and blue's own levels, before those of all three. */
+const channels = Object.fromEntries(
+  LEVELS_CHANNELS.flatMap((channel) => {
+    const name = channel[0].toUpperCase() + channel.slice(1);
+    return [
+      [`${channel}Black`, level(`${name} black point`, 0, 0, 253)],
+      [`${channel}White`, level(`${name} white point`, 255, 2, 255)],
+      [
+        `${channel}Gamma`,
+        prop.number({
+          label: `${name} midtones`,
+          default: 1,
+          min: 0.1,
+          max: 9.99,
+          step: 0.01,
+          slider: true,
+          visible: byHand,
+        }),
+      ],
+      [`${channel}OutputBlack`, level(`${name} output black`, 0, 0, 255)],
+      [`${channel}OutputWhite`, level(`${name} output white`, 255, 0, 255)],
+    ];
+  }),
+) as Record<
+  `${(typeof LEVELS_CHANNELS)[number]}${'Black' | 'White' | 'Gamma' | 'OutputBlack' | 'OutputWhite'}`,
+  NumberProp
+>;
 
 export const levels = defineLayer({
   kind: 'levels',
@@ -30,17 +71,17 @@ export const levels = defineLayer({
       label: 'Black point',
       default: 0,
       min: 0,
-      max: 250,
+      max: 253,
       slider: true,
-      visible: (values) => values.auto !== true,
+      visible: byHand,
     }),
     white: prop.number({
       label: 'White point',
       default: 255,
-      min: 5,
+      min: 2,
       max: 255,
       slider: true,
-      visible: (values) => values.auto !== true,
+      visible: byHand,
     }),
     gamma: prop.number({
       label: 'Midtones',
@@ -68,5 +109,11 @@ export const levels = defineLayer({
       max: 255,
       slider: true,
     }),
+    hold: prop.boolean({
+      label: 'Stop at the points',
+      hint: 'Tones past the black and white points become them, as in Photoshop’s 8 and 16 bits. Off, what is past them is kept, and a later layer can bring it back.',
+      default: false,
+    }),
+    ...channels,
   },
 });

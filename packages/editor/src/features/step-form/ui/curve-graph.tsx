@@ -157,6 +157,7 @@ export function CurveGraph({
   onActive,
   onChange,
   behind,
+  free = false,
   mark = null,
   named,
   className,
@@ -169,6 +170,8 @@ export function CurveGraph({
   onActive: (index: number | null) => void;
   onChange: (value: Curve) => void;
   behind?: ReactNode;
+  /** The curve bends freely through its points (`curveFunction`). */
+  free?: boolean;
   /** A tone (0–1) pointed at elsewhere: where on the curve it is. */
   mark?: number | null;
   /** What it is a curve of, said already, where that is no channel. */
@@ -182,7 +185,7 @@ export function CurveGraph({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const points = value[channel];
   const count = pointCount(points);
-  const curve = curveFunction(points);
+  const curve = curveFunction(points, free);
   const name = named ?? t(CHANNEL_NAMES[channel]);
 
   const write = (next: Points) => onChange(withChannel(value, channel, next));
@@ -228,7 +231,7 @@ export function CurveGraph({
   const onAreaDown = (event: React.PointerEvent) => {
     if (event.button !== 0 || event.target !== event.currentTarget) return;
     event.preventDefault();
-    const at = withPointAt(points, placeOf(event).x);
+    const at = withPointAt(points, placeOf(event).x, free);
     onActive(at.index);
     drag(event, at.points, at.index);
     requestAnimationFrame(() =>
@@ -268,7 +271,7 @@ export function CurveGraph({
           (other) => other !== channel && !isLinearCurve(value[other]),
         ).map((other) => ({
           key: other,
-          at: curveFunction(value[other]),
+          at: curveFunction(value[other], free),
           className: cn(CHANNEL_STROKE[other], 'opacity-40'),
         })),
         {

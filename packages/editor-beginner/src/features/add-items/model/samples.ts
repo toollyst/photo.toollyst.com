@@ -52,6 +52,12 @@ export const SAMPLES: Readonly<Record<string, FormValues>> = {
     highlightsHue: 45,
     highlightsSaturation: 100,
   },
+  'brightness-contrast': { brightness: 60, contrast: 50 },
+  'hue-saturation': {
+    redsHue: 120,
+    yellowsSaturation: 80,
+    bluesLightness: -60,
+  },
   'color-balance': {
     shadowsBlue: 80,
     midtonesRed: 80,

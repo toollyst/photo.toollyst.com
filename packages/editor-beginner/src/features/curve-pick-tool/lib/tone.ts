@@ -18,7 +18,12 @@ export function toneOn(
   channel: CurveChannel,
   [red, green, blue]: Rgb,
 ): number {
-  const tables = tablesBefore(values.curve, channel, rangesTable(values));
+  const tables = tablesBefore(
+    values.curve,
+    channel,
+    rangesTable(values),
+    values.free,
+  );
   const colors = {
     red: tables.red[red],
     green: tables.green[green],

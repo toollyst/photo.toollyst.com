@@ -2,6 +2,7 @@ import {
   curveFunction,
   curveTable,
   LINEAR_CURVE,
+  MAX_CURVE_POINTS,
   MIN_CURVE_GAP,
   normalizeCurve,
   parametricTable,
@@ -42,8 +43,13 @@ describe('the point a press takes', () => {
   });
 
   test('is the nearest once the curve has as many as it takes', () => {
-    const full = Array.from({ length: 16 }, (_, i) => [i / 15, i / 15]).flat();
-    expect(pointAt(full, 7.4 / 15)).toBe(7);
+    const last = MAX_CURVE_POINTS - 1;
+    const full = Array.from({ length: last + 1 }, (_, i) => [
+      i / last,
+      i / last,
+    ]).flat();
+    expect(pointAt(full, 7.4 / last)).toBe(7);
+    expect(pointAt(full.slice(0, -2), 7.4 / last)).toBeNull();
   });
 });
 

@@ -354,6 +354,10 @@ export const editorBeginner: Messages = {
   'curves, tone curve, contrast curve': '곡선, 톤 곡선, 대비 곡선',
   'color lookup, cube, film look': '색상 검색, 룩업 테이블, 필름 느낌',
   'hue, saturation, colorize, vibrance': '색상, 채도, 색 입히기, 색조',
+  'hue, saturation, lightness, reds, blues, color by color':
+    '색조, 채도, 명도, 빨강, 파랑, 색마다',
+  'brightness, contrast, legacy, lighter, darker':
+    '밝기, 명도, 대비, 이전 방식, 밝게, 어둡게',
   'HSL, color by color, luminance': 'HSL, 색마다, 광도',
   'split toning, cinematic, color wheels':
     '색 보정, 명암별 색조, 영화 느낌, 컬러 그레이딩',

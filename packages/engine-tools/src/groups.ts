@@ -80,6 +80,22 @@ const HSL = [
   ['Saturation', msg('Saturation')],
   ['Luminance', msg('Luminance')],
 ] as const;
+const RANGE = [
+  ['Hue', msg('Hue')],
+  ['Saturation', msg('Saturation')],
+  ['Lightness', msg('Lightness')],
+  ['From', msg('Start at')],
+  ['Full', msg('Full from')],
+  ['Fades', msg('Full to')],
+  ['To', msg('End at')],
+] as const;
+const LEVELS = [
+  ['Black', msg('Black point')],
+  ['White', msg('White point')],
+  ['Gamma', msg('Midtones')],
+  ['OutputBlack', msg('Output black')],
+  ['OutputWhite', msg('Output white')],
+] as const;
 const SOURCES = [
   ['Red', msg('From red')],
   ['Green', msg('From green')],
@@ -145,7 +161,7 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
   // Its camera data is read from the photo's file, not picked.
   raw: () => ({ top: starting('raw', [''], ['linear']), hidden: ['linear'] }),
   curve: () => ({
-    top: ['curve', 'refine'],
+    top: ['curve', 'refine', 'free'],
     more: [
       {
         label: msg('Ranges of tones'),
@@ -159,6 +175,29 @@ const GROUPS: Readonly<Record<string, () => Layout>> = {
           'splitHighlights',
         ],
       },
+    ],
+  }),
+  levels: () => ({
+    top: ['auto', 'perChannel', 'clip', 'black', 'white', 'gamma'],
+    more: [
+      {
+        label: msg('Output'),
+        keys: ['outputBlack', 'outputWhite', 'hold'],
+      },
+      repeated(msg('Red'), 'red', LEVELS),
+      repeated(msg('Green'), 'green', LEVELS),
+      repeated(msg('Blue'), 'blue', LEVELS),
+    ],
+  }),
+  'hue-saturation': () => ({
+    top: ['hue', 'saturation', 'lightness'],
+    more: [
+      repeated(msg('Reds'), 'reds', RANGE),
+      repeated(msg('Yellows'), 'yellows', RANGE),
+      repeated(msg('Greens'), 'greens', RANGE),
+      repeated(msg('Cyans'), 'cyans', RANGE),
+      repeated(msg('Blues'), 'blues', RANGE),
+      repeated(msg('Magentas'), 'magentas', RANGE),
     ],
   }),
   'selective-color': () => ({
