@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { exported, paste, start } from '../../engine/agent';
@@ -36,6 +36,8 @@ test('every file of the folder', async ({ page }) => {
   for (const name of files) {
     const before = await open();
     const since = Date.now();
+    // Nothing of an earlier run is taken for this one's.
+    rmSync(join(folder, `${name}.ours.png`), { force: true });
     await paste(page, [
       {
         name,
