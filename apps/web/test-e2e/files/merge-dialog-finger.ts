@@ -28,6 +28,7 @@ export async function mergeByFinger(page: Page) {
   await expect(merge.view).toHaveAttribute('data-merge-view', 'hdr');
   for (const [kind, id] of [
     ['Panorama', 'panorama'],
+    ['HDR panorama', 'hdr-panorama'],
     ['Focus stack', 'focus'],
     ['One over another', 'stack'],
     ['HDR', 'hdr'],

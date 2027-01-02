@@ -292,7 +292,7 @@
 | Adjustment Brush | 있음 | 이 부분만 보정과 마스크 붓 |
 | Remove Background, Select Subject | 있음 | 누끼, 피사체 |
 | Remove › Find Distractions(Wires, People) | 있음 | 물체 고르기와 말로 찾기로 골라 지우기 |
-| Remove › Find Distractions(Dust) | N-30 | |
+| Remove › Find Distractions(Dust) | 있음 | 지우기 묶음의 Dust |
 | Remove › Ambient Effects(안개, 연기, 빛 번짐) | G-05 | 안개는 디헤이즈로 됨 |
 | Replace, Generate Background, Generative Restyle | G-05 | |
 
@@ -305,7 +305,7 @@
 | 형식 › Cineon | 뺌 | 필름 스캐너의 옛 형식. OpenEXR로 |
 | 형식 › EPS, DCS, Photoshop Raw | 뺌 | 옛 인쇄와 옛 장치의 형식 |
 | Contact Sheet II, PDF Presentation | 있음 | 인쇄 창의 콘택트 시트, 슬라이드쇼의 PDF |
-| Remove Reflections | N-30 | 유리의 반사 |
+| Remove Reflections | 있음 | 선택의 채우기 › 반사 줄이기(모델 없이) |
 | Bulleted and Numbered Lists | 있음 | N-28 |
 | Emoji, OpenType SVG Fonts(색이 든 글꼴) | 있음 | 이모지는 어느 기기에서나 Noto Color Emoji(N-28) |
 | Composite Glyphs, Glyph Protection | 있음 | 글꼴에 없는 글자는 저절로 다른 글꼴로. 영문과 숫자를 다른 글꼴로 정하는 것은 글자의 칸에서 |

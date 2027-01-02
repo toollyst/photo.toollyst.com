@@ -512,4 +512,9 @@ export const editorShell: Messages = {
   'tables, callouts and multilines': '표, 지시선, 다중선',
   'other things AutoCAD draws': '그 밖의 AutoCAD 요소',
   'gradients of hatches': '해치의 그라디언트',
+  'HDR panorama': 'HDR 파노라마',
+  'Places beside each other, each at several exposures: every bracket merged, then joined.':
+    '옆으로 돌며 자리마다 여러 노출로 찍은 사진: 자리마다 합친 뒤 이어 붙입니다.',
+  'These aren’t brackets of places beside each other. Merge them as HDR, or as a panorama.':
+    '자리마다 여러 노출로 찍은 사진이 아닙니다. HDR이나 파노라마로 합치세요.',
 };

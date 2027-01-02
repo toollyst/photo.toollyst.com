@@ -15,6 +15,7 @@ import {
   holdShots,
   judge,
   mergeHeld,
+  NOT_JUDGED,
   type NotMerged,
   type Shot,
   shotsOf,
@@ -69,13 +70,16 @@ async function made(
     for (const shot of held.splice(0)) shot.letGo();
   };
   try {
-    const isSaid = asked.kind && held.some(({ id }) => id === asked.reference);
+    const isSaid =
+      asked.kind &&
+      asked.kind !== 'hdr-panorama' &&
+      held.some(({ id }) => id === asked.reference);
     const judged = isSaid || held.length < 2 ? null : await judge(held);
     const kind = asked.kind ?? judged?.kind ?? 'stack';
     const { settings, reference = null } = asked;
     const merge = await mergeHeld(
       held,
-      judged?.light ?? new Map(),
+      judged ?? NOT_JUDGED,
       { kind, settings, reference },
       { signal, onFar },
     );

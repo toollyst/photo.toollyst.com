@@ -3,12 +3,18 @@ import type { FileMetadata } from '../library/library';
 
 /*
  * Several shots made into one new photo: a bracket of exposures (HDR), a
- * sweep (a panorama), a focus stack, or shots of one place laid together.
+ * sweep (a panorama), a sweep of brackets (an HDR panorama), a focus stack, or shots of one place laid together.
  * Settings and what they are as the engine's layer on the reference shot.
  * Pure; the editor draws it and keeps what it was made of (`Merged`).
  */
 
-export const MERGE_KINDS = ['hdr', 'panorama', 'focus', 'stack'] as const;
+export const MERGE_KINDS = [
+  'hdr',
+  'panorama',
+  'hdr-panorama',
+  'focus',
+  'stack',
+] as const;
 export type MergeKind = (typeof MERGE_KINDS)[number];
 
 export type MergeSettings = {
@@ -109,14 +115,14 @@ export function readMerged(value: unknown): Merged | null {
   };
 }
 
-/** The merge as a layer on the reference shot; `others`: the names the rest go by. `showGhosts`: red where only the reference shows. */
+/** The merge as a layer on the reference shot (an HDR panorama's last: its brackets are merged first, each on its own); `others`: the names the rest go by. `showGhosts`: red where only the reference shows. */
 export function mergeStep(
   kind: MergeKind,
   settings: MergeSettings,
   others: readonly string[],
   showGhosts = false,
 ): ExportStep {
-  if (kind === 'panorama') {
+  if (kind === 'panorama' || kind === 'hdr-panorama') {
     const { layout, edges, stretch, turn } = settings;
     return {
       toolId: 'layer:panorama',
@@ -170,6 +176,7 @@ export function referenceOf(kind: MergeKind, light: readonly number[]): number {
 const MADE_AS: Record<MergeKind, string> = {
   hdr: 'HDR',
   panorama: 'Pano',
+  'hdr-panorama': 'HDR-Pano',
   focus: 'Focus',
   stack: 'Stack',
 };

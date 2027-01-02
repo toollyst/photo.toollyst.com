@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lineUp } from '../../src/stack/align';
 import { fillSides } from '../../src/stack/fusion';
 import { ghostShares, type SmallShot } from '../../src/stack/ghosts';
-import { kindOf } from '../../src/stack/kind';
+import { bracketsOf, kindOf, readShots } from '../../src/stack/kind';
 import { exposureFusion, focusStack } from '../../src/stack/merge';
 import type { Layer } from '../../src/stack/pyramid';
 
@@ -221,5 +221,52 @@ describe('what shots were taken for', () => {
     expect(kindOf([sharp, soft, sharp].map((gray) => shot(gray, 0)))).toBe(
       'stack',
     );
+  });
+
+  /** A shot of the place `at` along, as light as `stops` make it. */
+  const taken = (at: number, stops: number, isSaid = true) =>
+    shot(
+      picture((x, y) =>
+        Math.min(1, (sceneAt(x + at, y) + 0.08) * 2 ** (stops / 2.2)),
+      ),
+      isSaid ? stops : null,
+    );
+  const steps = [0, -2, 2];
+  const nine = (isSaid: boolean) =>
+    [0, 90, 180].flatMap((at) =>
+      steps.map((stops) => taken(at, stops, isSaid)),
+    );
+  const threes = [
+    [0, 1, 2],
+    [3, 4, 5],
+    [6, 7, 8],
+  ];
+
+  it('brackets of places beside each other, by what the files say or by how light they are', () => {
+    for (const isSaid of [true, false]) {
+      expect(readShots(nine(isSaid))).toMatchObject({
+        kind: 'hdr-panorama',
+        brackets: threes,
+      });
+    }
+  });
+
+  it('a bracket short of a shot is still its place’s', () => {
+    const shots = nine(true).filter((_, k) => k !== 4);
+    expect(bracketsOf(shots)).toEqual([
+      [0, 1, 2],
+      [3, 4],
+      [5, 6, 7],
+    ]);
+  });
+
+  it('a bracket taken twice, and a panorama whose light changed, are not that', () => {
+    const twice = [...steps, ...steps].map((stops) => taken(0, stops));
+    expect(readShots(twice)).toMatchObject({ kind: 'hdr', brackets: null });
+    const sweep = [0, 70, 140, 210].map((at, k) => taken(at, k * 0.4));
+    expect(readShots(sweep)).toMatchObject({
+      kind: 'panorama',
+      brackets: null,
+    });
   });
 });

@@ -145,15 +145,31 @@ export async function holdShots(
   }
 }
 
-/** What held shots were taken for, and how light each is, by its id. */
-export type Judged = { kind: ShotsKind; light: ReadonlyMap<string, number> };
+/** What held shots were taken for, and by their ids how light each is and which are brackets of places beside each other. */
+export type Judged = {
+  kind: ShotsKind;
+  light: ReadonlyMap<string, number>;
+  brackets: readonly (readonly string[])[] | null;
+};
+
+/** Of shots nobody looked at. */
+export const NOT_JUDGED: Judged = {
+  kind: 'stack',
+  light: new Map(),
+  brackets: null,
+};
 
 export async function judge(held: readonly HeldShot[]): Promise<Judged> {
-  const { kind, light }: ShotsRead = await renderEngine.readShots(
+  const { kind, light, brackets }: ShotsRead = await renderEngine.readShots(
     held.map(({ key }) => key),
     held.map(({ file }) => stopsOf(file)),
   );
-  return { kind, light: new Map(held.map(({ id }, k) => [id, light[k]])) };
+  return {
+    kind,
+    light: new Map(held.map(({ id }, k) => [id, light[k]])),
+    brackets:
+      brackets?.map((bracket) => bracket.map((at) => held[at].id)) ?? null,
+  };
 }
 
 /** What is asked of a merge. */
@@ -190,14 +206,28 @@ export type MergeOf = Pick<HeldMerge, 'key' | 'size' | 'letGo'> & {
   leftOut: NotMerged[];
 };
 
+/** One place's bracket merged: a shot like the others, and what of it isn't in it. */
+export type MergedBracket = { shot: HeldShot; leftOut: NotMerged[] };
+
+export type MergeHeldHow = {
+  signal?: AbortSignal;
+  onFar?: (how: HowFar) => void;
+  /** Brackets merged before, by what they are of and how: the same are not merged again. Whoever has it lets go of them. */
+  kept?: Map<string, MergedBracket>;
+};
+
 /** Merges held shots as asked; what comes of it is the caller's to let go of. Throws, saying why, when they can't be. */
 export async function mergeHeld(
   held: readonly HeldShot[],
-  light: ReadonlyMap<string, number>,
+  judged: Judged,
   ask: MergeAsk,
-  how: { signal?: AbortSignal; onFar?: (how: HowFar) => void } = {},
+  how: MergeHeldHow = {},
 ): Promise<MergeOf> {
   if (held.length < 2) throw new Error('Pick two photos or more to merge.');
+  if (ask.kind === 'hdr-panorama') {
+    return mergeBrackets(held, judged, ask, how);
+  }
+  const { light } = judged;
   const reference = referenceIn(held, light, ask);
   const shape = ({ size }: Shot) => size.width / size.height;
   // Laid one over the other, a shot of another shape would be stretched.
@@ -234,4 +264,94 @@ export async function mergeHeld(
         : [];
     }),
   };
+}
+
+/** An HDR panorama: each place's bracket merged first, on its middle exposure, then those joined as any panorama is. */
+async function mergeBrackets(
+  held: readonly HeldShot[],
+  judged: Judged,
+  ask: MergeAsk,
+  { signal, onFar, kept }: MergeHeldHow,
+): Promise<MergeOf> {
+  const places = (judged.brackets ?? [])
+    .map((ids) => held.filter(({ id }) => ids.includes(id)))
+    .filter((shots) => shots.length);
+  if (places.length < 2) {
+    throw new Error(
+      'These aren’t brackets of places beside each other. Merge them as HDR, or as a panorama.',
+    );
+  }
+  const isShown = ask.showGhosts ?? false;
+  const made = kept ?? new Map<string, MergedBracket>();
+  const leftOut: NotMerged[] = [];
+  /** How far this step of them all is. */
+  const farOf =
+    (step: number) =>
+    ({ message, done = 0, total }: HowFar) =>
+      onFar?.(
+        total
+          ? {
+              message,
+              done: step * total + done,
+              total: total * (places.length + 1),
+            }
+          : { message },
+      );
+  try {
+    const shots: HeldShot[] = [];
+    const inPlace = new Map<string, readonly HeldShot[]>();
+    for (const [index, place] of places.entries()) {
+      if (place.length === 1) {
+        shots.push(place[0]);
+        inPlace.set(place[0].id, place);
+        continue;
+      }
+      const { ghosts, align } = ask.settings;
+      const key = JSON.stringify([
+        place.map((shot) => shot.key),
+        ghosts,
+        align,
+        isShown,
+      ]);
+      let one = made.get(key);
+      if (!one) {
+        const merge = await mergeHeld(
+          place,
+          judged,
+          { ...ask, kind: 'hdr', reference: null },
+          { signal, onFar: farOf(index) },
+        );
+        const { key: merged, size, letGo } = merge;
+        one = {
+          shot: { ...merge.reference, key: merged, held: size, letGo },
+          leftOut: merge.leftOut,
+        };
+        made.set(key, one);
+      }
+      leftOut.push(...one.leftOut);
+      shots.push(one.shot);
+      inPlace.set(one.shot.id, place);
+    }
+    const joined = await mergeHeld(
+      shots,
+      judged,
+      { ...ask, kind: 'panorama', reference: null, showGhosts: false },
+      { signal, onFar: farOf(places.length) },
+    );
+    return {
+      ...joined,
+      leftOut: [
+        ...leftOut,
+        ...joined.leftOut.flatMap(({ id, why }) =>
+          (inPlace.get(id) ?? []).map((shot) => ({
+            id: shot.id,
+            name: shot.name,
+            why,
+          })),
+        ),
+      ],
+    };
+  } finally {
+    if (!kept) for (const { shot } of made.values()) shot.letGo();
+  }
 }

@@ -385,7 +385,13 @@ test('nothing is cut or pokes out with the longest names, in Korean and in the d
       timeout: 60_000,
     });
     const kinds = dialog.locator('[data-slot="toggle-group-item"]');
-    for (const [i, kind] of ['hdr', 'panorama', 'focus', 'stack'].entries()) {
+    for (const [i, kind] of [
+      'hdr',
+      'panorama',
+      'hdr-panorama',
+      'focus',
+      'stack',
+    ].entries()) {
       await kinds.nth(i).click();
       await expect(view).toHaveAttribute('data-merge-view', kind);
       await expectNoHorizontalOverflow(page);

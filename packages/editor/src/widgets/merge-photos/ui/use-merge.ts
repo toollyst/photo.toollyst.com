@@ -8,7 +8,9 @@ import {
   type Judged,
   judge,
   type MergeAsk,
+  type MergedBracket,
   mergeHeld,
+  NOT_JUDGED,
   type NotMerged,
   referenceIn,
   screenSide,
@@ -22,6 +24,8 @@ export type Shots = {
   thumbs: ReadonlyMap<string, ImageBitmap>;
   judged: Judged;
   unread: NotMerged[];
+  /** An HDR panorama's brackets, merged once while the dialog is open. */
+  brackets: Map<string, MergedBracket>;
 };
 
 const THUMB = 160;
@@ -43,7 +47,9 @@ export function useShots(ids: readonly string[]) {
         onDone: (count) => !signal.aborted && setDone(count),
       });
       const pictures: ImageBitmap[] = [];
+      const brackets = new Map<string, MergedBracket>();
       letGo = () => {
+        for (const { shot } of brackets.values()) shot.letGo();
         for (const shot of held) shot.letGo();
         for (const picture of pictures) picture.close();
       };
@@ -56,12 +62,15 @@ export function useShots(ids: readonly string[]) {
         pictures.push(picture);
         thumbs.set(id, picture);
       }
-      const judged: Judged =
-        held.length > 1
-          ? await judge(held)
-          : { kind: 'stack', light: new Map() };
+      const judged: Judged = held.length > 1 ? await judge(held) : NOT_JUDGED;
       if (signal.aborted) return letGo();
-      setShots({ held, thumbs, judged, unread: [...known.unread, ...unread] });
+      setShots({
+        held,
+        thumbs,
+        judged,
+        unread: [...known.unread, ...unread],
+        brackets,
+      });
     };
     read().catch((error) => {
       if (signal.aborted) return;
@@ -110,9 +119,9 @@ export function usePreview(
     const { signal } = over;
     const timer = setTimeout(async () => {
       try {
-        const { light } = shots.judged;
-        const merge = await mergeHeld(picked, light, ask, {
+        const merge = await mergeHeld(picked, shots.judged, ask, {
           signal,
+          kept: shots.brackets,
           onFar: (how) => !signal.aborted && setFar(how),
         });
         try {
@@ -130,7 +139,7 @@ export function usePreview(
           setPreview({
             picture,
             size:
-              ask.kind === 'panorama'
+              ask.kind === 'panorama' || ask.kind === 'hdr-panorama'
                 ? {
                     width: Math.round(merge.size.width * fit),
                     height: Math.round(merge.size.height * fit),

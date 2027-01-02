@@ -79,7 +79,9 @@ const Merge = z
       .describe('Line the shots up first (true). Not for a panorama.'),
     ghosts: z
       .enum(['off', 'low', 'medium', 'high'])
-      .describe('hdr: what moved shows once, as in the reference.'),
+      .describe(
+        'hdr, hdr-panorama: what moved shows once, as in the reference.',
+      ),
     way: z
       .enum(['median', 'mean', 'lighten', 'darken'])
       .describe(
@@ -124,7 +126,7 @@ export const mergeTools = (deps: MergeDeps): Tool[] => [
     name: 'merge_photos',
     title: 'Merge photos',
     description:
-      'Merges photos of one scene into a NEW photo, lined up first: HDR from a bracket, a panorama from overlapping shots, a focus stack, or shots stacked; layers: nothing merged, each pixel for pixel on a layer of its own, the first on top (Load Files into Stack). The originals stay as they are. Returns the new photo’s id and size, and the photos left out with why (e.g. no overlap): look at it with render_photo.',
+      'Merges photos of one scene into a NEW photo, lined up first: HDR from a bracket, a panorama from overlapping shots, an HDR panorama from a bracket at each place, a focus stack, or shots stacked; layers: nothing merged, each pixel for pixel on a layer of its own, the first on top (Load Files into Stack). The originals stay as they are. Returns the new photo’s id and size, and the photos left out with why (e.g. no overlap): look at it with render_photo.',
     scope: 'propose',
     readOnly: false,
     input: z

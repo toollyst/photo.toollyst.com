@@ -82,39 +82,59 @@ export function MergeForm({
   onShowGhosts: (on: boolean) => void;
 }) {
   const t = useT();
-  if (kind === 'panorama') {
+  const moved = (
+    <Section title={t('What moved')}>
+      <ChoiceRow
+        label={t('Remove ghosts')}
+        value={settings.ghosts}
+        options={GHOSTS}
+        onChange={(ghosts) => onChange({ ghosts })}
+      />
+      {settings.ghosts === 'off' ? null : (
+        <SwitchRow
+          label={t('Show what is removed')}
+          checked={showGhosts}
+          onChange={onShowGhosts}
+        />
+      )}
+    </Section>
+  );
+  if (kind === 'panorama' || kind === 'hdr-panorama') {
     return (
-      <Section title={t('Panorama')}>
-        <ChoiceRow
-          label={t('Laid flat')}
-          value={settings.layout}
-          options={LAYOUTS}
-          onChange={(layout) => onChange({ layout })}
-        />
-        <ChoiceRow
-          label={t('Ragged edges')}
-          value={settings.edges}
-          options={EDGES}
-          onChange={(edges) => onChange({ edges })}
-        />
-        {settings.edges === 'stretch' ? (
-          <SliderRow
-            label={t('How far')}
-            value={settings.stretch}
-            unit="%"
-            onChange={(stretch) => onChange({ stretch })}
+      <>
+        <Section title={t('Panorama')}>
+          <ChoiceRow
+            label={t('Laid flat')}
+            value={settings.layout}
+            options={LAYOUTS}
+            onChange={(layout) => onChange({ layout })}
           />
-        ) : null}
-        <SliderRow
-          label={t('Straighten')}
-          value={settings.turn}
-          min={-45}
-          max={45}
-          step={0.1}
-          unit="°"
-          onChange={(turn) => onChange({ turn })}
-        />
-      </Section>
+          <ChoiceRow
+            label={t('Ragged edges')}
+            value={settings.edges}
+            options={EDGES}
+            onChange={(edges) => onChange({ edges })}
+          />
+          {settings.edges === 'stretch' ? (
+            <SliderRow
+              label={t('How far')}
+              value={settings.stretch}
+              unit="%"
+              onChange={(stretch) => onChange({ stretch })}
+            />
+          ) : null}
+          <SliderRow
+            label={t('Straighten')}
+            value={settings.turn}
+            min={-45}
+            max={45}
+            step={0.1}
+            unit="°"
+            onChange={(turn) => onChange({ turn })}
+          />
+        </Section>
+        {kind === 'hdr-panorama' ? moved : null}
+      </>
     );
   }
   const way = WAYS.find(({ value }) => value === settings.way);
@@ -131,23 +151,7 @@ export function MergeForm({
           {way ? <Note>{t(way.what)}</Note> : null}
         </Section>
       ) : null}
-      {kind === 'hdr' ? (
-        <Section title={t('What moved')}>
-          <ChoiceRow
-            label={t('Remove ghosts')}
-            value={settings.ghosts}
-            options={GHOSTS}
-            onChange={(ghosts) => onChange({ ghosts })}
-          />
-          {settings.ghosts === 'off' ? null : (
-            <SwitchRow
-              label={t('Show what is removed')}
-              checked={showGhosts}
-              onChange={onShowGhosts}
-            />
-          )}
-        </Section>
-      ) : null}
+      {kind === 'hdr' ? moved : null}
       <Section title={t('Lined up')}>
         <SwitchRow
           label={t('Line them up first')}

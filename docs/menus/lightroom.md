@@ -71,7 +71,7 @@
 | Add to Collection, Open in Loupe | 있음 | 모음에 넣기, 크게 보기 |
 | Edit In › Photoshop, Other Editor, Open as Layers | 있음 | 여러 장은 한 사진의 레이어로 열기, 다른 앱으로 보내기는 PSD로 |
 | Photo Merge › HDR, Panorama | 있음 | 사진 합치기 |
-| Photo Merge › HDR Panorama | N-30 | 지금은 HDR로 합친 것들을 다시 파노라마로 |
+| Photo Merge › HDR Panorama | 있음 | 합치기 창이 찍은 노출로 묶음을 알아보고 한 번에 합침 |
 | Stacking › Group, Auto-Stack, Top, Up, Down | 있음 | 스택 |
 | Create Virtual Copy | 있음 | 가상 사본 |
 | Set Copy as Original | 뺌 | 사본도 저마다 온전한 작업이라 주인이 따로 없음 |
@@ -98,7 +98,7 @@
 | Manual Defringe, Upright, Guided | 있음 | 렌즈, 원근 |
 | Crop, Straighten, Overlay | 있음 | 자르기(C, O) |
 | Remove, Heal, Clone, Visualize Spots, Detect Objects | 있음 | 지우기, 잡티, 복제 |
-| Distraction Removal › People, Reflections, Dust | N-30 | 사람은 골라 지우기, 먼지는 지우기 묶음의 Dust로 됨. 남은 것은 유리의 반사 |
+| Distraction Removal › People, Reflections, Dust | 있음 | 사람은 골라 지우거나 다른 사진으로 채우기, 먼지는 지우기 묶음의 Dust, 유리의 반사는 선택의 채우기 › 반사 줄이기 |
 | Red Eye, Pet Eye | 있음 | 적목 |
 | Masking › Subject, Sky, Background, Objects, People, Landscape, Brush, Linear, Radial, Color, Luminance, Depth Range | 있음 | 마스크의 부분. 풍경의 물, 산, 땅은 말로 찾기 |
 | Masking › Add, Subtract, Intersect, Invert, Duplicate, Copy | 있음 | 부분 |

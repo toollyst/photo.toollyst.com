@@ -29,6 +29,7 @@ import { ownReference, usePreview, useShots } from './use-merge';
 const NAMES: Record<MergeKind, string> = {
   hdr: msg('HDR'),
   panorama: msg('Panorama'),
+  'hdr-panorama': msg('HDR panorama'),
   focus: msg('Focus stack'),
   stack: msg('One over another'),
 };
@@ -36,6 +37,9 @@ const NAMES: Record<MergeKind, string> = {
 const WHAT: Record<MergeKind, string> = {
   hdr: msg('Shots at several exposures: the light of all of them in one.'),
   panorama: msg('Shots beside each other, joined into one wide picture.'),
+  'hdr-panorama': msg(
+    'Places beside each other, each at several exposures: every bracket merged, then joined.',
+  ),
   focus: msg('Shots focused at several distances: sharp all over.'),
   stack: msg('Shots of one place: without who passed by, or less noise.'),
 };
