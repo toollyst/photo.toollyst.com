@@ -733,8 +733,8 @@ export const engine: Messages = {
   'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.':
     '마스크 영역의 내용을 지우고 둘레의 그림으로 채웁니다. 영역은 마스크로 정합니다: 사각형, 타원, 브러시 획.',
   'Fill with': '채우는 방식',
-  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene.':
-    '모델은 뒤에 있던 것을 그립니다. 넓은 곳도 되고 한 번만 받습니다. 질감은 둘레를 반복하고, 매끄럽게는 둘레의 벽이나 종이나 하늘을 바로 이어 메웁니다. 다른 사진은 같은 장면을 찍은 사진의 그 자리를 보여 줍니다.',
+  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene. Less a reflection, what shows soft over it in a glass is taken off.':
+    '모델은 뒤에 있던 것을 그립니다. 넓은 곳도 되고 한 번만 받습니다. 질감은 둘레를 반복하고, 매끄럽게는 둘레의 벽이나 종이나 하늘을 바로 이어 메웁니다. 다른 사진은 같은 장면을 찍은 사진의 그 자리를 보여 줍니다. 반사를 덜면 유리에 흐리게 비친 것을 걷어 냅니다.',
   'Smooth from its edges': '매끄럽게',
   'Texture around it': '둘레 질감',
   'Remove model': '지우기 모델',
@@ -3438,4 +3438,8 @@ export const engine: Messages = {
     '다른 사진에 이곳이 다 나오지 않습니다. 이곳이 모두 보이는 사진을 고르세요.',
   'Pick another open photo of the same scene to fill from.':
     '채울 것을 가져올, 같은 장면의 열린 사진을 고르세요.',
+  'Itself, less a reflection': '반사를 던 그 자리',
+  'Reflection taken off': '걷어 내는 반사',
+  'How much of what a glass shows over the scene is taken off. The scene behind it has to be in focus: what is soft is taken for the reflection.':
+    '유리에 비쳐 장면 위에 겹친 것을 얼마나 걷어 낼지입니다. 뒤의 장면에 초점이 맞아 있어야 합니다. 흐린 것을 반사로 봅니다.',
 };

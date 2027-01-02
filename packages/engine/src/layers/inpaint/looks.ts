@@ -47,6 +47,20 @@ export const smoothLooks = (box: PixelBox): PixelBox => ({
 });
 const SMOOTH_ROOM = 12;
 
+/** What is read round a place a reflection is taken off: how sharp what is at its edge is. */
+export const reflectionLooks = (box: PixelBox): PixelBox => {
+  const room = Math.max(
+    SMOOTH_ROOM,
+    Math.ceil(Math.max(box.width, box.height) / 12),
+  );
+  return {
+    x: box.x - room,
+    y: box.y - room,
+    width: box.width + 2 * room,
+    height: box.height + 2 * room,
+  };
+};
+
 /** Where the texture fill takes texture from for a part, `around` times its longer side each way. */
 export function textureLooks(box: PixelBox, around: number): PixelBox {
   const room = Math.ceil(Math.max(box.width, box.height) * around);

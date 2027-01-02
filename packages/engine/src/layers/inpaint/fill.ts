@@ -18,6 +18,7 @@ import {
   type PixelBox,
   type Pixels,
 } from '../../retouch/pixels';
+import { withoutReflection } from '../../retouch/reflection';
 import { smoothFill } from '../../retouch/smooth-fill';
 import type { RenderContext } from '../define';
 import { maskSaid } from '../mask';
@@ -282,11 +283,14 @@ export async function fillHoles(
     seed,
     texture,
     photos = [],
+    reduce = 100,
     holes,
   }: {
     fill: string;
     /** The other photos it is filled from, for `fill: 'photo'`. */
     photos?: readonly string[];
+    /** How much of a reflection is taken off, in %, for `fill: 'reflection'`. */
+    reduce?: number;
     seed: number;
     /** How much of the photo's own texture goes over what a model draws, 0–1. */
     texture: number;
@@ -350,18 +354,20 @@ export async function fillHoles(
         ? bytesOf(await fromPhotos(part, levelsOf(cropped)))
         : fill === 'smooth'
           ? smoothFill(cropped, own, seed)
-          : await filledFromAround(
-              cropped,
-              own,
-              { seed, avoid },
-              context,
-              (done) => far((index + done) / parts.length),
-              {
-                holes,
-                which: `${index + 1}/${parts.length}`,
-                on: { width, height },
-              },
-            );
+          : fill === 'reflection'
+            ? bytesOf(withoutReflection(levelsOf(cropped), own, reduce / 100))
+            : await filledFromAround(
+                cropped,
+                own,
+                { seed, avoid },
+                context,
+                (done) => far((index + done) / parts.length),
+                {
+                  holes,
+                  which: `${index + 1}/${parts.length}`,
+                  on: { width, height },
+                },
+              );
     // Only the fill: the rest stays clear, over the photo as it is.
     for (let i = 0; i < own.length; i++) {
       if (!own[i]) filled.data[i * 4 + 3] = 0;

@@ -221,6 +221,21 @@ export function ShotValues({ photo, value, onChange }: Change<ShotFill>) {
   );
 }
 
+/** What a reflection is taken off: nothing to set before it is seen. */
+export function ReflectionValues({ photo }: Change<AroundFill>) {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {t(
+          'For what a window shows over the scene. Select it with a little room; how much is taken off is set after.',
+        )}
+      </p>
+      <FillsWhat photo={photo} />
+    </div>
+  );
+}
+
 /** The same, and the model where it isn't on this device yet. */
 export function ModelValues(props: Change<AroundFill>) {
   return (

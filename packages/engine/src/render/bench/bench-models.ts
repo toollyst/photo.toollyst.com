@@ -38,6 +38,7 @@ import { upscaler } from '../../layers/upscale/model';
 import { guidedFilter } from '../../retouch/guided-filter';
 import { inpaintParallel } from '../../retouch/patch-match-parallel';
 import type { LevelPixels } from '../../retouch/pixels';
+import { withoutReflection } from '../../retouch/reflection';
 import { smoothSkin } from '../../retouch/skin';
 import { smoothFill } from '../../retouch/smooth-fill';
 import { dilate } from '../../retouch/spot';
@@ -255,6 +256,7 @@ export const MODEL_CASES: Record<string, Case[]> = {
       },
     },
     { input: 'photo', given: { ...HOLE, fill: 'smooth' } },
+    { input: 'photo', given: { ...HOLE, fill: 'reflection', reduce: 150 } },
     {
       input: 'photo',
       given: { ...HOLE, fill: 'photo', photos: [OTHER_PHOTO] },
@@ -681,6 +683,13 @@ async function exactInpaint(props: Props, from: From) {
     const seed = Number(props.seed);
     if (fromPhoto) return fromPhoto(each, canvas.read(area));
     if (props.fill === 'model') return exactRemoved(canvas.read(area), own);
+    if (props.fill === 'reflection') {
+      return withoutReflection(
+        canvas.read(area),
+        own,
+        Number(props.reduce) / 100,
+      );
+    }
     if (props.fill === 'smooth')
       return smoothFill(canvas.read(area), own, seed);
     return exactTextureFill(floats, width, area, own, seed, avoid);

@@ -140,8 +140,8 @@ function laidIn(
 
 /** What fills what is erased: the model, or the texture round it. */
 export type EraseBy = 'model' | 'texture';
-/** The same, and smoothly from the edges of what is filled (a wall, a paper, a sky), or by another shot of the scene. */
-export type FillBy = EraseBy | 'smooth' | 'photo';
+/** The same, and smoothly from the edges of what is filled (a wall, a paper, a sky), by another shot of the scene, or by itself less a reflection. */
+export type FillBy = EraseBy | 'smooth' | 'photo' | 'reflection';
 
 /** How what is selected is filled from around it. */
 export type AreaFillBy = {
@@ -173,7 +173,8 @@ export async function fillAroundFlow(
   if (!selected) return { problem: 'nothing' };
   const mask = widened(selected.shape, margin);
   const box = areaBox(mask, frame) ?? WHOLE;
-  if (box.width * box.height > MOST) {
+  // Less a reflection, what is there stays: all of it can be.
+  if (fill !== 'reflection' && box.width * box.height > MOST) {
     const job = areaJob(photo, mask);
     if (job && (await ports.areaShare(job)) > MOST) {
       return { problem: 'too-wide', assets: selected.assets };

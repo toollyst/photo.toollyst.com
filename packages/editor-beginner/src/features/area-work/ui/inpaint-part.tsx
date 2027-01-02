@@ -31,6 +31,7 @@ const BY: { fill: FillBy; name: string }[] = [
   { fill: 'smooth', name: msg('Smooth') },
   { fill: 'model', name: msg('Remove model') },
   { fill: 'photo', name: msg('Another photo') },
+  { fill: 'reflection', name: msg('Less reflection') },
 ];
 
 /**

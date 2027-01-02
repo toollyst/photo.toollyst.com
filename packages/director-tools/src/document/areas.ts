@@ -1128,10 +1128,10 @@ export function areaTools(deps: Editing & WindowPorts & ModelsDeps): Tool[] {
               'erase, background, adjust without ids: null or "auto": the selected layer where the selection is on it, else the photo; "photo": the photo, under all laid on it.',
             ),
           by: z
-            .enum(['model', 'texture', 'smooth', 'photo'])
+            .enum(['model', 'texture', 'smooth', 'photo', 'reflection'])
             .nullish()
             .describe(
-              'erase off the photo: what fills it ("smooth": a plain wall, paper or sky runs on; "photo": what `photos` show there); null: the remove model.',
+              'erase off the photo: what fills it ("smooth": a plain wall, paper or sky runs on; "photo": what `photos` show there; "reflection": itself, less what a glass shows over it); null: the remove model.',
             ),
           photos: z
             .array(z.string())

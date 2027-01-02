@@ -5,7 +5,7 @@ import {
   ROUND,
   shotOf,
   withThing,
-} from '../../retouch/other-shot';
+} from '../../retouch/fill/other-shot';
 import { selectArea, useSelection } from '../../selection/selection';
 import {
   addLayer,

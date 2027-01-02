@@ -2977,4 +2977,9 @@ export const editorBeginner: Messages = {
   'Another photo': '다른 사진',
   'Open another photo of the same scene, then pick it here.':
     '같은 장면을 찍은 다른 사진을 연 뒤 여기서 고르세요.',
+  'Less reflection': '반사 줄이기',
+  'For what a window shows over the scene. Select it with a little room; how much is taken off is set after.':
+    '창유리에 비쳐 장면 위에 겹친 것에 씁니다. 조금 넉넉히 고르세요. 얼마나 걷어 낼지는 그다음에 정합니다.',
+  'reflection, window glass, group photo, passer-by':
+    '반사, 창유리, 단체 사진, 지나가는 사람',
 };

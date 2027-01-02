@@ -14,6 +14,7 @@ import {
   ModelValues,
   type PatternPick,
   PatternValues,
+  ReflectionValues,
   type ShotFill,
   ShotValues,
 } from '../ui/fill-values';
@@ -110,5 +111,13 @@ export const EDITOR_FILL_WAYS: readonly FillWay[] = [
     start: (photo) => ({ ...AROUND, photos: nextShot(photo.id) }),
     Values: ShotValues,
     fill: byShots,
+  }),
+  fillWay<AroundFill>({
+    id: 'reflection',
+    name: msg('Less reflection'),
+    // Just what is selected: what is past it has none.
+    start: () => ({ margin: 0 }),
+    Values: ReflectionValues,
+    fill: around('reflection'),
   }),
 ];

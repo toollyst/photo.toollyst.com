@@ -4,7 +4,13 @@ import { longPieces } from '../../retouch/long-pieces';
 import { boundsOf, clipBox, type PixelBox } from '../../retouch/pixels';
 import { holeRegions } from '../../retouch/regions';
 import type { PropsOf } from '../../schema';
-import { modelLooks, photoLooks, smoothLooks, textureLooks } from './looks';
+import {
+  modelLooks,
+  photoLooks,
+  reflectionLooks,
+  smoothLooks,
+  textureLooks,
+} from './looks';
 import type { inpaint } from './spec';
 
 /*
@@ -91,7 +97,8 @@ export function fillParts(
       count += hole[i];
     }
   }
-  if (count > width * height * MOST) {
+  // What is there stays, less the reflection: nothing is made of the rest.
+  if (props.fill !== 'reflection' && count > width * height * MOST) {
     throw new Error(
       'The area to fill is too large. Fill at most half the picture.',
     );
@@ -99,9 +106,7 @@ export function fillParts(
   const byModel = props.fill === 'model';
   const byPhoto = props.fill === 'photo';
   const things =
-    byModel || byPhoto || props.fill === 'smooth'
-      ? holeRegions(hole, width, height)
-      : null;
+    props.fill !== 'texture' ? holeRegions(hole, width, height) : null;
   const cut =
     things && byModel && props.pieces
       ? longPieces(things, width, height)
@@ -120,13 +125,7 @@ export function fillParts(
   const paintedBox = painted && boundsOf(painted, width, height);
   const out: FillPart[] = [];
   for (const { box, label } of parts) {
-    const around = byModel
-      ? modelLooks(box, width, height)
-      : props.fill === 'smooth'
-        ? smoothLooks(box)
-        : byPhoto
-          ? photoLooks(box)
-          : textureLooks(box, props.around);
+    const around = looksOf(props, box, width, height);
     const area = clipBox(
       // Only where painted: reaching to it, however far.
       props.sampling === 'include' && paintedBox
@@ -159,6 +158,27 @@ export function fillParts(
     out.push({ area, box, own, hole: unseen, avoid });
   }
   return out;
+}
+
+/** What of the picture a part whose box is `box` is filled from. */
+function looksOf(
+  { fill, around }: Props,
+  box: PixelBox,
+  width: number,
+  height: number,
+): PixelBox {
+  switch (fill) {
+    case 'model':
+      return modelLooks(box, width, height);
+    case 'smooth':
+      return smoothLooks(box);
+    case 'photo':
+      return photoLooks(box);
+    case 'reflection':
+      return reflectionLooks(box);
+    default:
+      return textureLooks(box, around);
+  }
 }
 
 /** The parts the erase model fills of a hole that lies in `within`, a thing moved away. */

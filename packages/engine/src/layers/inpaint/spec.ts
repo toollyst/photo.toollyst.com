@@ -21,12 +21,13 @@ export const inpaint = defineLayer({
   props: {
     fill: prop.select({
       label: 'Fill with',
-      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene.',
+      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it. Smooth runs the wall, the paper or the sky round it on, at once. Another photo shows what it has there: a shot of the same scene. Less a reflection, what shows soft over it in a glass is taken off.',
       options: [
         { value: 'texture', label: 'Texture around it' },
         { value: 'model', label: 'Remove model' },
         { value: 'smooth', label: 'Smooth from its edges' },
         { value: 'photo', label: 'Another photo' },
+        { value: 'reflection', label: 'Itself, less a reflection' },
       ],
       // Fills made before the model keep theirs.
       default: 'texture',
@@ -39,6 +40,16 @@ export const inpaint = defineLayer({
       selfFirst: false,
       optional: true,
       visible: (values) => values.fill === 'photo',
+    }),
+    reduce: prop.number({
+      label: 'Reflection taken off',
+      hint: 'How much of what a glass shows over the scene is taken off. The scene behind it has to be in focus: what is soft is taken for the reflection.',
+      default: 100,
+      min: 0,
+      max: 200,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.fill === 'reflection',
     }),
     pieces: prop.boolean({
       label: 'Long things in pieces',
@@ -67,7 +78,7 @@ export const inpaint = defineLayer({
       step: 0.5,
       unit: '×',
       slider: true,
-      visible: ({ fill }) => fill !== 'smooth' && fill !== 'photo',
+      visible: ({ fill }) => fill === 'texture' || fill === 'model',
     }),
     sampling: prop.select({
       label: 'Sampling area',

@@ -16,6 +16,7 @@ import { sizedPicture } from '../../render/gpu/resample-filter';
 import type { MaskValues } from '../../render/mask/mask';
 import { holeIn, sampledBox } from '../../retouch/patch-match-parallel';
 import type { PixelBox } from '../../retouch/pixels';
+import { withoutReflection } from '../../retouch/reflection';
 import { smoothFill } from '../../retouch/smooth-fill';
 import type { RenderContext } from '../define';
 import { REMOVE_SIZE, removeModel } from './model-fill';
@@ -204,12 +205,14 @@ export const gpuInpaint: GpuRenderer<typeof inpaint.props> = async (
   // yet, nothing under it sampled): the very floats, so nothing is rounded.
   const sampleAll = props.sample === 'all' && Boolean(under);
   for (const [i, filled] of parts.entries()) {
-    if (fromPhotos || props.fill === 'smooth') {
+    if (fromPhotos || !['model', 'texture'].includes(props.fill)) {
       const { area, own } = filled;
       const around = await retouch.read(area);
       const made = fromPhotos
         ? await fromPhotos(filled, around)
-        : smoothFill(around, own, props.seed);
+        : props.fill === 'reflection'
+          ? withoutReflection(around, own, props.reduce / 100)
+          : smoothFill(around, own, props.seed);
       const part = pictureOfLevels(device, made);
       const brush = brushOfAlpha(
         device,

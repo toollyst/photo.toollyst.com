@@ -88,6 +88,7 @@ export const FOUND_WORDS: Readonly<Record<string, string>> = {
   'auto-settings': msg('enhance, automatic, fix'),
   'retouch-area': msg('move tool, patch, generative fill'),
   'delete-area': msg('remove, content-aware fill'),
+  'fill-area': msg('reflection, window glass, group photo, passer-by'),
   'canvas-size': msg('extend, border, margin'),
   recolor: msg('change colors, palette, recolor artwork'),
   swatches: msg('palette, brand colors, global colors'),

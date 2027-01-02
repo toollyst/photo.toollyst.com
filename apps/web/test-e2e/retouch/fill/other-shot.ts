@@ -1,7 +1,7 @@
 import { pixelPng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
 
-import { colorsAt, type Point } from '../engine/agent';
+import { colorsAt, type Point } from '../../engine/agent';
 import {
   expect,
   expectNoCutText,
@@ -10,9 +10,9 @@ import {
   settle,
   test,
   ui,
-} from '../fixtures';
-import { doWork, idle, stepsNow } from '../selection/area-work';
-import { edgeThere, selectArea } from '../selection/selection';
+} from '../../fixtures';
+import { doWork, idle, stepsNow } from '../../selection/area-work';
+import { edgeThere, selectArea } from '../../selection/selection';
 
 /*
  * Two shots of one place (docs/build/items/N-30.md): in the first a red
