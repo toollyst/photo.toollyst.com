@@ -59,7 +59,7 @@
 | Search | 있음 | 명령 찾기(⌘K) |
 | Check Spelling, Find and Replace Text | 있음 | 낱말 찾기와 맞춤법 |
 | Fill, Content-Aware Fill | 있음 | 채우기, 지우기(모델 또는 질감) |
-| Content-Aware Fill › 다른 사진의 픽셀로 | N-30 | 같은 자리에서 찍은 사진에서 지나간 사람만 빼기. 손으로는 복제의 원본을 다른 사진으로 |
+| Content-Aware Fill › 다른 사진의 픽셀로 | 있음 | 영역을 고르고 채우기 › 다른 사진. 손에 들고 찍어 어긋나고 밝기가 달라도 맞춤 |
 | Delete and Fill Selection | 있음 | 선택한 곳에서 ⌫ |
 | Generative Fill | G-05 | |
 | Generative Expand | G-06 | |
@@ -204,7 +204,7 @@
 | Liquify, Vanishing Point | 있음 | 유동화, 원근 평면 |
 | 3D | 뺌 | 포토샵도 지움. 우리는 모양과 글자의 3D |
 | AI Denoise | 있음 | AI 노이즈 제거 |
-| AI Sharpen | N-30 | 지금은 흔들린 방향을 정해 되돌리는 셈만 |
+| AI Sharpen | 있음 | 사진의 값의 Shake(기기의 모델). 방향을 정해 되돌리는 셈도 그대로 |
 | Blur(열한 가지), Blur Gallery(다섯 가지) | 있음 | 흐림 레이어 |
 | Distort, Noise, Pixelate, Render, Sharpen, Stylize | 있음 | 추가 › 효과 |
 | Render › Flame, Picture Frame, Tree | 있음 | 추가의 필터 › 빛과 구름, 나무와 액자. 나무 12, 액자 13, 불꽃 3 |
