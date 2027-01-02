@@ -10,7 +10,7 @@ import { callTool, expect, stubAgPsd, test } from '../../fixtures';
  * picture, what was said of what didn't come over, and how long it took.
  * Run by hand:
  *
- *   BENCH=1 PSD_FILES=/a/folder bash scripts/e2e-web.sh bench/psd-files --project=bench
+ *   BENCH=1 PSD_FILES=/a/folder bash scripts/e2e-web.sh bench/files/psd-files --project=bench
  */
 
 const folder = process.env.PSD_FILES ?? '';
