@@ -25,6 +25,14 @@ const SCALES = [0.0009, 0.0014, 0.0022, 0.0034, 0.0053, 0.0082, 0.0125];
 const CELLS = 1.4;
 /** What is round a speck is read so many times as far. */
 const ROUND = 2.6;
+/**
+ * No speck is narrower than this, of the shorter side: it lies a millimeter
+ * or more over the sensor, and the light comes through a hole no smaller
+ * than f/22. What is, is a fault of the picture's making.
+ */
+const NARROWEST = 0.0022;
+/** What is left about one (natural logs of light) is no more than this: in clouds and leaves a dark place is theirs. */
+const EVEN = 0.02;
 /** The least light a speck takes to be told (natural logs), at the highest sensitivity and the lowest. */
 const FAINT = 0.0105;
 const CLEAR = 0.09;
@@ -319,7 +327,7 @@ function specksOf(plane: Plane, sigma: number): Found[] {
       }
       const { depth, left } = fitted(near, width, at, shadows);
       const clean = depth / (left * CLEAN + 1e-6);
-      if (depth < FAINT || clean < MAYBE) continue;
+      if (depth < FAINT || clean < MAYBE || left > EVEN) continue;
       const speck = closer(plane, {
         x: (x + 0.5) * by - 0.5,
         y: (y + 0.5) * by - 0.5,
@@ -440,12 +448,14 @@ function closer(
   // Every color alike: what is between us and the sky has one of its own.
   if (tint(half * 0.7) > COLORED * depth + 0.01) return null;
   const short = Math.min(plane.width, plane.height);
+  const size = (2 * whereAt(0.25)) / short;
+  if (size < NARROWEST) return null;
   return {
     px: at.x,
     py: at.y,
     x: Math.round(((at.x + 0.5) / plane.width) * 1e5) / 1e5,
     y: Math.round(((at.y + 0.5) / plane.height) * 1e5) / 1e5,
-    size: Math.round(((2 * whereAt(0.25)) / short) * 1e5) / 1e5,
+    size: Math.round(size * 1e5) / 1e5,
     takes: Math.round((1 - Math.exp(-depth)) * 1e4) / 1e4,
   };
 }
