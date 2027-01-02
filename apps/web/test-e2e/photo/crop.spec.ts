@@ -402,6 +402,8 @@ test('X is the brush’s again once a brush is in hand', async ({ page }) => {
 test('what it is composed by goes on with O, turns with Shift+O, and is still there the next time', async ({
   page,
 }) => {
+  // Twice the toasts of opening are waited out.
+  test.setTimeout(60_000);
   await start(page);
   await openImage(page, png());
   await take(page);
@@ -426,8 +428,8 @@ test('what it is composed by goes on with O, turns with Shift+O, and is still th
   for (let i = 0; i < 6; i++) await page.keyboard.press('o');
   await expect(guide).toHaveAttribute('data-guide', 'spiral');
 
-  await page.reload();
-  await page.waitForFunction(() => '__photoE2E' in window);
+  // Home, not the work's own address: there the photo is asked for again.
+  await start(page);
   await openImage(page, png());
   await take(page);
   await expect(guide).toHaveAttribute('data-guide', 'spiral');

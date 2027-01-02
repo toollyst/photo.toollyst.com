@@ -58,6 +58,8 @@ const between = (page: Page, a: Exported, b: Exported) =>
 test('nine shots of three places are told for an HDR panorama, and shown joined', async ({
   page,
 }) => {
+  // Nine photos are merged twice, on a machine with no GPU.
+  test.setTimeout(120_000);
   await page.goto('/');
   await importShots(page, NINE);
   const merge = await askedToMerge(page);
