@@ -10,14 +10,13 @@ import { paintSmooth } from '../core/paint/smooth-gradient';
 import { gradientPlane, planeAt } from '../core/paint/vector-gradient';
 import { MITER_LIMIT } from '../core/path/stroke-style';
 import { type PathData, tracePath } from '../core/path/vector-path';
-import { createCanvas } from '../render/canvas';
+import { createCanvas, drawnFinely, isFine } from '../render/canvas';
 import { builtInTile, patternPaint } from '../render/pattern';
 import { paintBrush } from '../render/strokes/brush-paint';
 import type { EntryPaint } from './appearance';
 import {
   isPlainMix,
   markRuns,
-  type VectorGradient,
   type VectorMark,
   type VectorMix,
   type VectorStroke,
@@ -296,17 +295,17 @@ const TEXT_STATE = [
 
 /**
  * What `draw` draws (in `ctx`'s place), laid on as one: on a canvas of its
- * own, moved by the mix, painted over with `gradient` where it drew (its
+ * own, moved by the mix, painted over with `paint` where it drew (its
  * colors then don't count, only how much shows), and laid on at the mix's
  * opacity and blend. Straight on `ctx` when neither changes anything.
  */
 export function drawMixed(
   ctx: Ctx,
   mix: VectorMix | null | undefined,
-  gradient: VectorGradient | null,
+  paint: Fill | null,
   draw: (to: Ctx) => void,
 ) {
-  if (isPlainMix(mix ?? undefined) && !gradient) {
+  if (isPlainMix(mix ?? undefined) && !paint) {
     ctx.save();
     draw(ctx);
     ctx.restore();
@@ -324,14 +323,14 @@ export function drawMixed(
   own.save();
   draw(own);
   own.restore();
-  if (gradient) {
+  if (paint) {
     own.globalCompositeOperation = 'source-in';
     own.save();
     own.setTransform(1, 0, 0, 1, 0, 0);
     own.beginPath();
     own.rect(0, 0, width, height);
     own.restore();
-    fillWith(own, gradient);
+    fillWith(own, paint);
   }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -340,6 +339,21 @@ export function drawMixed(
     ctx.globalCompositeOperation = mix.blend;
   }
   ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+}
+
+/** What `draw` draws of an outline, in `ctx`'s place, on a small picture drawn finely (`drawnFinely`). */
+function finely(ctx: Ctx, draw: (to: Ctx) => void) {
+  const { width, height } = ctx.canvas;
+  if (!isFine(width, height)) {
+    draw(ctx);
+    return;
+  }
+  const { a, b, c, d, e, f } = ctx.getTransform();
+  const drawn = drawnFinely(width, height, [a, b, c, d, e, f], draw);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(drawn, 0, 0);
   ctx.restore();
 }
 
@@ -365,21 +379,37 @@ export function paintMark(ctx: Ctx, mark: VectorMark) {
     paintInside(ctx, mark, stroke, rule);
     return;
   }
-  ctx.beginPath();
-  mark.trace(ctx);
-  fillWith(ctx, mark.fill, rule);
+  const isSmall = isFine(ctx.canvas.width, ctx.canvas.height);
+  const filled = (fill: Fill) =>
+    finely(ctx, (to) => {
+      to.beginPath();
+      mark.trace(to);
+      fillWith(to, fill, rule);
+    });
+  const outlined = (to: Ctx, how: VectorStroke) =>
+    finely(to, (on) => {
+      on.beginPath();
+      mark.trace(on);
+      strokeWith(on, how, mark.trace, rule);
+    });
+  if (isSmall && mark.fill.type !== 'color' && mark.fill.type !== 'none') {
+    // Its edge finely, its paint each pixel's own.
+    drawMixed(ctx, null, mark.fill, (to) =>
+      finely(to, (on) => {
+        on.beginPath();
+        mark.trace(on);
+        on.fill(rule);
+      }),
+    );
+  } else if (mark.fill.type !== 'none') filled(mark.fill);
   if (!stroke) return;
   if (!stroke.gradient) {
-    strokeWith(ctx, stroke, mark.trace, rule);
+    outlined(ctx, stroke);
     return;
   }
   // A gradient outline: drawn solid, then painted over.
   const solid = { ...stroke, color: '#000000', gradient: undefined };
-  drawMixed(ctx, null, stroke.gradient, (to) => {
-    to.beginPath();
-    mark.trace(to);
-    strokeWith(to, solid, mark.trace, rule);
-  });
+  drawMixed(ctx, null, stroke.gradient, (to) => outlined(to, solid));
 }
 
 /**
@@ -400,9 +430,11 @@ function paintInside(
   const { align: _inside, ...band } = stroke;
   paintMark(own, { ...mark, stroke: { ...band, width: stroke.width * 2 } });
   own.globalCompositeOperation = 'destination-in';
-  own.beginPath();
-  mark.trace(own);
-  own.fill(rule);
+  finely(own, (to) => {
+    to.beginPath();
+    mark.trace(to);
+    to.fill(rule);
+  });
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(layer, 0, 0);

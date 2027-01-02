@@ -261,7 +261,7 @@ function drawMark(
       fillMark(sink, cover, mark, transform, clip);
       strokeMark(sink, cover, mark, stroke, transform, clip, true);
       const box = strokeBox(mark, stroke, transform);
-      const outside = cover.draw(box, transform, (ctx) => {
+      const beyond = (ctx: Ctx) => {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = '#000000';
@@ -271,7 +271,8 @@ function drawMark(
         ctx.beginPath();
         mark.trace(ctx);
         ctx.fill(mark.fillRule ?? 'nonzero');
-      });
+      };
+      const outside = cover.draw(box, transform, beyond, { outline: true });
       if (outside) sink.erase(outside);
     });
     return;
@@ -303,16 +304,21 @@ function fillMark(
   if (fill.type !== 'none') {
     const paint = fillPaint(fill, transform);
     const drawn = paint
-      ? cover.draw(boxAround(points, transform, 2), transform, (ctx) => {
-          clipTo(ctx, clip);
-          ctx.beginPath();
-          mark.trace(ctx);
-          ctx.fillStyle = coverStyle(
-            paint,
-            fill.type === 'color' ? fill.color : undefined,
-          );
-          ctx.fill(rule);
-        })
+      ? cover.draw(
+          boxAround(points, transform, 2),
+          transform,
+          (ctx) => {
+            clipTo(ctx, clip);
+            ctx.beginPath();
+            mark.trace(ctx);
+            ctx.fillStyle = coverStyle(
+              paint,
+              fill.type === 'color' ? fill.color : undefined,
+            );
+            ctx.fill(rule);
+          },
+          { outline: true },
+        )
       : null;
     if (paint && drawn) sink.paint(drawn, paint);
   }
@@ -338,6 +344,7 @@ function strokeMark(
     strokeBox(mark, stroke, transform),
     transform,
     (ctx) => strokeCover(ctx, stroke, mark.trace, rule, style, clip, unclipped),
+    { outline: true },
   );
   if (drawn) sink.paint(drawn, paint);
 }

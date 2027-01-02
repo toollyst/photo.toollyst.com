@@ -192,7 +192,7 @@ function drawLetters(
         letters.prepare(ctx);
         letters.own(ctx);
       },
-      blurReach(blur),
+      { reach: blurReach(blur) },
     );
     if (drawn) sink.paint(drawn, { type: 'color', rgba: SHADOW.rgba }, blur);
   }

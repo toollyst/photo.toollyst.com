@@ -1,3 +1,4 @@
+import type { Affine } from '../core/place/affine';
 import type { Raster } from '../layers/define';
 
 /** The largest canvas a browser makes. The client lowers it on devices that allow less. */
@@ -60,6 +61,39 @@ export function createCanvas(
   if (!context) throw new Error('Canvas is not available.');
   context.imageSmoothingQuality = 'high';
   return [canvas, context];
+}
+
+/** The largest picture whose outlines are drawn finely, in pixels: an icon's. */
+const FINE_PIXELS = 256 * 256;
+
+/**
+ * Whether outlines on a `width` × `height` picture are drawn finely
+ * (`drawnFinely`). A canvas counts how much of an edge pixel a small
+ * shape full of corners covers by a few samples; on a picture this small
+ * every pixel is seen.
+ */
+export const isFine = (width: number, height: number) =>
+  width * height <= FINE_PIXELS;
+
+/** What `draw` draws through `transform` on a `width` × `height` canvas, drawn eight times as large and each pixel the mean of its 64. */
+export function drawnFinely(
+  width: number,
+  height: number,
+  [a, b, c, d, e, f]: Affine,
+  draw: (context: OffscreenCanvasRenderingContext2D) => void,
+): OffscreenCanvas {
+  const [large, context] = createCanvas(width * 8, height * 8);
+  context.setTransform(8 * a, 8 * b, 8 * c, 8 * d, 8 * e, 8 * f);
+  draw(context);
+  let drawn = large;
+  for (const k of [4, 2, 1]) {
+    const [half, to] = createCanvas(width * k, height * k);
+    // Halved between four pixels: their mean.
+    to.imageSmoothingQuality = 'low';
+    to.drawImage(drawn, 0, 0, half.width, half.height);
+    drawn = half;
+  }
+  return drawn;
 }
 
 /** A copy scaled to width × height. Drawn in one pass with high-quality smoothing. */

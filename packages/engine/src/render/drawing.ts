@@ -6,7 +6,7 @@ import type { GradientPlane } from '../core/paint/vector-gradient';
 import { boxSizesFor } from '../core/pixels/box-blur';
 import type { Affine } from '../core/place/affine';
 import type { BrushBlend, Stroke } from '../core/types';
-import { createCanvas } from './canvas';
+import { createCanvas, drawnFinely, isFine } from './canvas';
 
 /*
  * Worker only. A drawing layer (a shape, a path, text, brush strokes) as
@@ -141,26 +141,36 @@ export class CoverCanvas {
    * picture's pixels, as a canvas transform), in the part `box` of the
    * picture (all of it when null), on a clear canvas; null when that
    * part is off the picture. With `reach`, as far as that past the
-   * picture's edges too: what a blur draws in from beyond them. Read it
-   * before the next one.
+   * picture's edges too: what a blur draws in from beyond them. An
+   * `outline` of a small picture is drawn finely. Read it before the next
+   * one.
    */
   draw(
     box: Box | null,
     transform: Affine,
     draw: (context: OffscreenCanvasRenderingContext2D) => void,
-    reach = 0,
+    { reach = 0, outline = false } = {},
   ): Coverage | null {
     const part = clipped(box, this.width, this.height, reach);
     if (!part) return null;
     const context = this.contextFor(part.width, part.height);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, part.width, part.height);
-    context.save();
-    context.beginPath();
     const [a, b, c, d, e, f] = transform;
-    context.setTransform(a, b, c, d, e - part.x, f - part.y);
-    draw(context);
-    context.restore();
+    const placed: Affine = [a, b, c, d, e - part.x, f - part.y];
+    if (outline && isFine(this.width, this.height)) {
+      context.drawImage(
+        drawnFinely(part.width, part.height, placed, draw),
+        0,
+        0,
+      );
+    } else {
+      context.save();
+      context.beginPath();
+      context.setTransform(...placed);
+      draw(context);
+      context.restore();
+    }
     return { canvas: context.canvas as OffscreenCanvas, ...part };
   }
 
