@@ -134,7 +134,7 @@ export const FLOAT_BLENDS: ReadonlySet<string> = new Set([
 
 /**
  * Where a mode picks by comparing (Hard Mix's sum to 1, Darker and
- * Lighter Color's totals), values this close count as equal: levels that
+ * Lighter Color's luminosities), values this close count as equal: levels that
  * tie (100 + 155 = 255) come apart by a float's rounding, and an edge must
  * not fall either way by it, nor differently on the GPU.
  */
@@ -176,11 +176,17 @@ const FORMULAS = {
     return b + (2 * s - 1) * (d - b);
   },
   'hard-light': hardLight,
-  'vivid-light': (b, s) => (s <= 0.5 ? burn(b, 2 * s) : dodge(b, 2 * s - 1)),
+  // Its own black and white win over what is below, as Photoshop mixes them.
+  'vivid-light': (b, s) => {
+    if (s <= 0) return 0;
+    if (s >= 1) return 1;
+    return s <= 0.5 ? burn(b, 2 * s) : dodge(b, 2 * s - 1);
+  },
   'linear-light': (b, s) => Math.min(1, Math.max(0, b + 2 * s - 1)),
   'pin-light': (b, s) =>
     s <= 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1),
-  'hard-mix': (b, s) => (b + s >= 1 - BLEND_TIE ? 1 : 0),
+  // Black below stays black under white too, as Photoshop mixes them.
+  'hard-mix': (b, s) => (b > 0 && b + s >= 1 - BLEND_TIE ? 1 : 0),
   difference: (b, s) => Math.abs(b - s),
   exclusion: (b, s) => b + s - 2 * b * s,
   subtract: (b, s) => b - s,
@@ -196,10 +202,12 @@ export const channelBlend = (mode: keyof typeof FORMULAS): Channel =>
 
 export type Rgb = readonly [number, number, number];
 
+/**
+ * A color's luminosity. Darker and Lighter Color compare it too: Adobe's
+ * help says the total of the channels, but Photoshop's own pictures have
+ * green over blue darker as blue and lighter as green.
+ */
 const lum = ([r, g, b]: Rgb) => 0.3 * r + 0.59 * g + 0.11 * b;
-
-/** Darker and Lighter Color compare "the total of all channel values" (Adobe). */
-const total = ([r, g, b]: Rgb) => r + g + b;
 
 /**
  * The spec's color clip: toward 0 (a luminosity at or below 0 leaves its
@@ -260,9 +268,9 @@ export function blendColors(
     case 'luminosity':
       return setLum(b, lum(s), clipped);
     case 'darker-color':
-      return total(s) < total(b) - BLEND_TIE ? s : b;
+      return lum(s) < lum(b) - BLEND_TIE ? s : b;
     case 'lighter-color':
-      return total(s) > total(b) + BLEND_TIE ? s : b;
+      return lum(s) > lum(b) + BLEND_TIE ? s : b;
   }
   const f = SEPARABLE_BLENDS[mode as BlendMode];
   if (!f) return s;

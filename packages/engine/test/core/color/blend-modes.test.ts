@@ -44,8 +44,6 @@ function setSat(c: readonly number[], s: number) {
 const hardLight = (b: number, s: number) =>
   s <= 0.5 ? b * 2 * s : b + (2 * s - 1) - b * (2 * s - 1);
 
-const total = (c: readonly number[]) => c[0] + c[1] + c[2];
-
 const FLOAT: Record<string, (b: Rgb, s: Rgb) => number[]> = {
   'source-over': (_b, s) => [...s],
   multiply: (b, s) => b.map((v, c) => v * s[c]),
@@ -56,9 +54,9 @@ const FLOAT: Record<string, (b: Rgb, s: Rgb) => number[]> = {
   subtract: (b, s) => b.map((v, c) => v - s[c]),
   // Black (or below) divides as the darkest 8-bit level above it.
   divide: (b, s) => b.map((v, c) => v / (s[c] > 1 / 255 ? s[c] : 1 / 255)),
-  // Adobe: "compares the total of all channel values"; a tie keeps the base.
-  'darker-color': (b, s) => (total(s) < total(b) ? [...s] : [...b]),
-  'lighter-color': (b, s) => (total(s) > total(b) ? [...s] : [...b]),
+  // By luminosity, as Photoshop's pictures are (not the total its help tells of); a tie keeps the base.
+  'darker-color': (b, s) => (lum(s) < lum(b) ? [...s] : [...b]),
+  'lighter-color': (b, s) => (lum(s) > lum(b) ? [...s] : [...b]),
   hue: (b, s) => setLum(setSat(s, sat(b)), lum(b)),
   saturation: (b, s) => setLum(setSat(b, sat(s)), lum(b)),
   color: (b, s) => setLum(s, lum(b)),
@@ -83,17 +81,18 @@ const IN_RANGE: Record<string, (b: number, s: number) => number> = {
   dissolve: (_b, s) => s,
   'linear-burn': (b, s) => Math.max(0, b + s - 1),
   'vivid-light': (b, s) => {
+    if (s === 0 || s === 1) return s;
     if (s <= 0.5) {
       if (b >= 1) return 1;
-      return s === 0 ? 0 : Math.max(0, 1 - (1 - b) / (2 * s));
+      return Math.max(0, 1 - (1 - b) / (2 * s));
     }
     if (b === 0) return 0;
-    return s === 1 ? 1 : Math.min(1, b / (2 * (1 - s)));
+    return Math.min(1, b / (2 * (1 - s)));
   },
   'linear-light': (b, s) => clamp(b + 2 * s - 1),
   'pin-light': (b, s) =>
     s < 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1),
-  'hard-mix': (b, s) => (b + s >= 1 ? 1 : 0),
+  'hard-mix': (b, s) => (b > 0 && b + s >= 1 ? 1 : 0),
 };
 
 /** What the rule gives. */
@@ -222,7 +221,8 @@ describe('Photoshop’s other eleven modes (RT-135)', () => {
       ['vivid-light', 1.5, 0.6, 1],
       ['linear-light', 1.4, 0.3, 0.6],
       ['pin-light', 2, 0.9, 1],
-      ['hard-mix', -0.3, 1.2, 1],
+      ['hard-mix', -0.3, 1.2, 0],
+      ['hard-mix', 1.3, -0.2, 1],
       ['hard-mix', 0.5, -0.4, 0],
       ['dissolve', 0.2, 1.7, 1],
       ['dissolve', 0.2, -0.2, 0],
@@ -252,30 +252,51 @@ describe('Photoshop’s other eleven modes (RT-135)', () => {
     }
   });
 
-  it('takes the darker or lighter whole color by its channels’ total, past 0–1 as it is', () => {
+  it('takes the darker or lighter whole color by its luminosity, past 0–1 as it is', () => {
     const b: Rgb = [0.2, 0.5, 0.9];
     const s: Rgb = [0.6, 0.6, 0.3];
-    expect(blendColors('darker-color', b, s)).toEqual(s);
-    expect(blendColors('lighter-color', b, s)).toEqual(b);
+    // Its channels add up to less, and it is brighter.
+    expect(blendColors('darker-color', b, s)).toEqual(b);
+    expect(blendColors('lighter-color', b, s)).toEqual(s);
     const bright: Rgb = [2, 0, 0];
     const pale: Rgb = [0.9, 0.9, 0.9];
     expect(blendColors('darker-color', bright, pale)).toEqual(bright);
     expect(
       blendColors('lighter-color', [-0.4, 0.1, 0.1], [-0.5, 0, 0]),
     ).toEqual([-0.4, 0.1, 0.1]);
-    // Equal totals keep the base, also where floats round them apart.
+    // Equal ones keep the base, also where floats round them apart.
     const even: Rgb = [0.3, 0.3, 0.4];
     const level = (v: number) => Math.fround(v / 255);
-    expect(blendColors('darker-color', even, [0.5, 0.25, 0.25])).toEqual(even);
-    expect(blendColors('lighter-color', even, [0.5, 0.25, 0.25])).toEqual(even);
+    expect(blendColors('darker-color', even, [0.41, 0.3, 0.1])).toEqual(even);
+    expect(blendColors('lighter-color', even, [0.41, 0.3, 0.1])).toEqual(even);
     const under: Rgb = [level(90), level(60), level(1)];
-    const over: Rgb = [level(50), level(100), level(1)];
+    const over: Rgb = [level(31), level(90), level(1)];
     expect(blendColors('darker-color', under, over)).toEqual(under);
     expect(blendColors('lighter-color', under, over)).toEqual(under);
   });
 
+  it('mixes pure colors as Photoshop’s own pictures have them', () => {
+    // Read off files Photoshop wrote: one color at half opacity over another.
+    const blue: Rgb = [0, 0, 1];
+    const green: Rgb = [0, 1, 0];
+    const red: Rgb = [1, 0, 0];
+    for (const [mode, b, s, want] of [
+      ['vivid-light', blue, green, green],
+      ['vivid-light', green, red, red],
+      ['hard-mix', blue, green, blue],
+      ['hard-mix', green, red, green],
+      ['darker-color', blue, green, blue],
+      ['darker-color', green, red, red],
+      ['lighter-color', blue, green, green],
+      ['lighter-color', blue, red, red],
+      ['lighter-color', green, red, green],
+    ] as const) {
+      expect(blendColors(mode, b, s), `${mode} ${b} ${s}`).toEqual(want);
+    }
+  });
+
   it('counts levels that add up to 255 as Hard Mix’s 1, as floats hold them', () => {
-    for (let b = 0; b <= 255; b++) {
+    for (let b = 1; b <= 255; b++) {
       const s = 255 - b;
       expect(gray('hard-mix', Math.fround(b / 255), Math.fround(s / 255))).toBe(
         1,

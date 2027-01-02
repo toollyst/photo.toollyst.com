@@ -105,6 +105,8 @@ fn blend_channel(mode: u32, b: f32, s: f32) -> f32 {
     case 17u: { return max(0.0, b + s - 1.0); }
     case 19u: { return b + s; }
     case 21u: {
+      if (s <= 0.0) { return 0.0; }
+      if (s >= 1.0) { return 1.0; }
       if (s <= 0.5) { return burn(b, 2.0 * s); }
       return dodge(b, 2.0 * s - 1.0);
     }
@@ -113,7 +115,7 @@ fn blend_channel(mode: u32, b: f32, s: f32) -> f32 {
       if (s <= 0.5) { return min(b, 2.0 * s); }
       return max(b, 2.0 * s - 1.0);
     }
-    case 24u: { return select(0.0, 1.0, b + s >= 1.0 - TIE); }
+    case 24u: { return select(0.0, 1.0, b > 0.0 && b + s >= 1.0 - TIE); }
     case 25u: { return b - s; }
     case 26u: { return b / max(s, DIVIDE_FLOOR); }
     // Normal, and Dissolve where it shows.
@@ -166,8 +168,6 @@ fn set_sat(c: vec3f, s: f32) -> vec3f {
   if (x <= n) { return vec3f(0.0); }
   return (c - n) * s / (x - n);
 }
-// Darker and Lighter Color compare the total of the channels.
-fn total(c: vec3f) -> f32 { return c.r + c.g + c.b; }
 fn runs_on_floats(mode: u32) -> bool { return ${RUNS_ON_FLOATS}; }
 fn separable(mode: u32, b_in: f32, s_in: f32) -> f32 {
   var b = b_in;
@@ -184,8 +184,8 @@ fn mixed(mode: u32, b: vec3f, s: vec3f) -> vec3f {
     case 13u: { return set_lum(set_sat(b, sat(s)), lum(b)); }
     case 14u: { return set_lum(s, lum(b)); }
     case 15u: { return set_lum(b, lum(s)); }
-    case 18u: { return select(b, s, total(s) < total(b) - TIE); }
-    case 20u: { return select(b, s, total(s) > total(b) + TIE); }
+    case 18u: { return select(b, s, lum(s) < lum(b) - TIE); }
+    case 20u: { return select(b, s, lum(s) > lum(b) + TIE); }
     default: {
       return vec3f(
         separable(mode, b.r, s.r),

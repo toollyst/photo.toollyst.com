@@ -62,17 +62,15 @@ export function blendPixels(
     return;
   }
   if (mode === 'darker-color' || mode === 'lighter-color') {
-    // The color whole whose channels add up to less, or to more.
+    // The color whole that is less bright, or more.
     const wanted = mode === 'darker-color' ? -1 : 1;
     for (let i = 0; i < below.length; i += 4) {
       if (!over[i + 3]) continue;
+      // In whole hundredths, so that a tie is one.
       const more =
-        over[i] +
-        over[i + 1] +
-        over[i + 2] -
-        below[i] -
-        below[i + 1] -
-        below[i + 2];
+        30 * (over[i] - below[i]) +
+        59 * (over[i + 1] - below[i + 1]) +
+        11 * (over[i + 2] - below[i + 2]);
       const from = more * wanted > 0 ? over : below;
       const as = (over[i + 3] / 255) * opacity;
       put(below, i, as, over, from[i], from[i + 1], from[i + 2]);
