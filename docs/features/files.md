@@ -14,6 +14,14 @@ AGENTS.md에서 옮긴 기능의 자세한 설명입니다(프로젝트 파일(.
 
 **큰 파일(PSB, RT-188)**: 한 변이 30,000 px를 넘거나 길이·파일이 2 GB를 넘으면 PSB(8바이트 길이)로 씁니다. 채널을 먼저 묶고 그 크기로 정하며, 모든 수는 그 칸에 맞는지 보고 넘치면 던집니다(조용히 돌지 않음, `codecs/psd-writer.ts`; `deepenPsd`도 같은 writer). 파일은 한 버퍼가 아니라 조각의 Blob입니다(Electron 창의 ArrayBuffer는 2 GiB − 2 MiB까지). desktop은 그것을 8 MB씩(건너는 동안 창이 멈추는 시간이 30 ms 안팎, S-13에서 잼) main에 보내고 다 쓴 뒤에만 사람의 파일과 바꿉니다(`electron/part-writes.ts`, `platform-desktop/main`의 `startReplacing`; Export·에이전트의 `save_file`·프로젝트 저장).
 
+**포토샵이 쓴 파일**(R-01; `scripts/dev/psd/open.sh`가 파일 161개를 열어 지닌 그림과 견줌):
+
+- **색**: 비트맵·회색·색인·RGB·CMYK·이중톤·멀티채널·Lab, 8·16·32비트를 파일의 프로필로 읽습니다. 프로필 없는 CMYK는 우리 인쇄 셈으로 보입니다(포토샵의 SWOP 표는 싣지 않음).
+- **모양**: 한 레이어의 여러 모양은 더하기·빼기·교차·제외를 셈한 윤곽 하나이고 획은 그 둘레입니다. 그라디언트는 모양 다섯, 각도·크기·옮김·섞는 법·비치는 색까지, 획의 그라디언트도.
+- **마스크**: 밀도와 페더, 벡터 마스크와 픽셀 마스크가 함께 있는 것. 아트보드는 페이지가 됩니다.
+- **조정 레이어**(`psd-adjust.ts`): 조정 하나가 레이어 하나입니다. 밝기·대비(예전 것도), 레벨(채널마다), 커브(`free`), 색조·채도(범위마다, 색상화), 노출, 포스터화, 한계값, 반전 …. 연필로 그린 커브는 점 19개로 어림합니다. 낼 때 포토샵의 슬라이더를 넘는 값은 조정 대신 픽셀로 갑니다.
+- **조정에 클리핑된 레이어**: 조정에는 픽셀이 없으므로 그 조정이 일하는 곳(그 마스크)에만 보입니다.
+
 ## 깊은 HEIC·AVIF(10·12비트)
 
 **깊은 HEIC·AVIF**: 10·12비트 HEIC·AVIF(아이폰의 HDR 사진, HDR AVIF)는 그 깊이로 엽니다. 파일의 상자(`codecs/heif-file.ts`의 `heifInfoOf`)가 비트 수, 색(nclx의 CICP나 ICC), 회전·뒤집기를 말하고, 렌더 워커가 CDN의 디코더(HEVC는 libheif-js, AV1은 @jsquash/avif; `render/heif-decode.ts`, 버전 고정, desktop CSP의 `SCRIPT_PACKAGES`)로 16비트 샘플을 받아 float 그림으로 만듭니다(`heifPicture`). PQ·HLG는 기준 흰색 203 cd/m²에 대한 선형 빛이라 1을 넘는 하이라이트가 남고, BT.2020·P3 원색은 그 색 공간으로 작업 공간에 옮깁니다(`color/cicp.ts`). 사진은 원본의 비트 수(`Photo.sourceBits`)를 지닙니다. 8비트 파일과 디코더를 못 쓸 때는 전처럼 8비트(창의 `features/open-photo/lib/heic.ts`의 `heifToPicture`). 자세한 것은 [docs/high-bit-pipeline.md](../high-bit-pipeline.md) §5 P2.
