@@ -6,6 +6,8 @@ import {
   paintStops,
 } from '../core/paint/paint-geometry';
 import { type PatternTiling, tilingRepeat } from '../core/paint/pattern-tiling';
+import { paintSmooth } from '../core/paint/smooth-gradient';
+import { gradientPlane, planeAt } from '../core/paint/vector-gradient';
 import { MITER_LIMIT } from '../core/path/stroke-style';
 import { type PathData, tracePath } from '../core/path/vector-path';
 import { createCanvas } from '../render/canvas';
@@ -94,6 +96,9 @@ export function fillWith(
       ctx.createLinearGradient(fill.x1, fill.y1, fill.x2, fill.y2),
       fill.stops,
     );
+  } else if (fill.type !== 'radial') {
+    const paint = placedPaint(ctx, fill);
+    if (paint) ctx.fillStyle = paint;
   } else {
     // A circle of radius 1 stretched to the ellipse: the path, traced
     // already, stays where it is while the fill is scaled.
@@ -106,6 +111,33 @@ export function fillWith(
   }
   ctx.fill(rule);
   ctx.restore();
+}
+
+/**
+ * A gradient the canvas has no paint for, as a pattern of its pixels where
+ * they land: worked out for each as the GPU engine does (`planeAt`).
+ */
+function placedPaint(
+  ctx: Ctx,
+  fill: Extract<Fill, { type: 'angle' | 'diamond' }>,
+): CanvasPattern | null {
+  const now = ctx.getTransform();
+  const plane = gradientPlane(fill, [now.a, now.b, now.c, now.d, now.e, now.f]);
+  if (!plane) return null;
+  const { width, height } = ctx.canvas;
+  const [canvas, context] = createCanvas(width, height);
+  const pixels = context.createImageData(width, height);
+  paintSmooth(
+    pixels.data,
+    width,
+    height,
+    (x, y) => planeAt(plane, x, y) ?? 0,
+    fill.stops,
+  );
+  context.putImageData(pixels, 0, 0);
+  const paint = ctx.createPattern(canvas, 'no-repeat');
+  paint?.setTransform(now.inverse());
+  return paint;
 }
 
 /** Fills the current path with a freeform gradient: its colors worked out small, stretched over the box. */

@@ -1,5 +1,12 @@
-import { linearOfOklab, oklabOf } from '../color/color-space';
 import type { FreeformPoint } from './freeform-gradient';
+import {
+  alphaOf,
+  type Between,
+  channels,
+  type GradientStop,
+  hexOf,
+  mixedStops,
+} from './gradient-mix';
 import { noiseGradientOf, noiseStops } from './noise-gradient';
 import { PATTERNS, type PatternName } from './pattern';
 import {
@@ -7,6 +14,8 @@ import {
   patternArtOf,
   patternTilingOf,
 } from './pattern-tiling';
+
+export type { Between, GradientStop } from './gradient-mix';
 
 /*
  * How filled and outlined artwork (shapes, paths) paints, worked out once
@@ -17,22 +26,13 @@ import {
 
 /**
  * A color part of the way along a gradient, between its start color and
- * its end color, as a layer keeps it: `at` 0–100 (%), the color `#rrggbb`
- * or `transparent`; `swatch`: the global swatch it follows.
+ * its end color, as a layer keeps it: `at` 0–100 (%), the color `#rrggbb`,
+ * `#rrggbbaa` or `transparent`; `swatch`: the global swatch it follows.
  */
 export type ColorStop = { at: number; color: string; swatch?: string };
 
-/** A gradient's color `at` 0–1 of the way along it, ends included; `rgb`: the same unrounded, 0–255, where it was worked out (`evenStops`). */
-export type GradientStop = {
-  at: number;
-  color: string;
-  rgb?: readonly [number, number, number];
-};
-
-/** How a gradient goes from one color to the next: `plain` by their numbers, `even` by how far apart the eye sees them (Oklab). */
-export type Between = 'plain' | 'even';
-
-const HEX = /^#[0-9a-f]{6}$/i;
+/** `#rrggbb`, or `#rrggbbaa` for one that shows through. */
+const HEX = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** The global swatch a color in a list follows, as it is kept there: only when there is one. */
 export const followsSwatch = (swatch: unknown): { swatch?: string } =>
@@ -79,78 +79,8 @@ export function gradientStops(
     // A stable sort: stops at one place keep their order.
     .sort((a, b) => a.at - b.at);
   const stops = [{ at: 0, color: from }, ...middle, { at: 1, color: to }];
-  return how === 'even' ? evenStops(stops) : stops;
+  return mixedStops(stops, how);
 }
-
-const lightOf = (v: number) => {
-  const c = v / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-const levelOf = (light: number) => {
-  const c = Math.min(1, Math.max(0, light));
-  return 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-};
-const eyeOf = (color: string) => {
-  const [r, g, b] = channels(color).map(lightOf);
-  const lab = [0, 0, 0];
-  oklabOf(r, g, b, lab);
-  return lab;
-};
-
-/** So many steps from one color to the next: straight between them it is off by less than a tenth of a level. */
-const EVEN_STEPS = 32;
-
-/**
- * Stops with those between two colors that a mix even to the eye goes
- * through, so whatever mixes them by their numbers (a canvas, SVG, PDF, the
- * GPU) shows that mix. Next to a clear one nothing is added: it takes its
- * neighbour's color.
- */
-function evenStops(stops: readonly GradientStop[]): GradientStop[] {
-  return stops.flatMap((stop, index) => {
-    const next = stops[index + 1];
-    if (
-      !next ||
-      next.at <= stop.at ||
-      next.color === stop.color ||
-      stop.color === 'transparent' ||
-      next.color === 'transparent'
-    ) {
-      return [stop];
-    }
-    const a = eyeOf(stop.color);
-    const b = eyeOf(next.color);
-    const made: GradientStop[] = [stop];
-    for (let i = 1; i < EVEN_STEPS; i++) {
-      const t = i / EVEN_STEPS;
-      const light = [0, 0, 0];
-      linearOfOklab(
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-        light,
-      );
-      const rgb = light.map(levelOf) as [number, number, number];
-      made.push({
-        at: stop.at + (next.at - stop.at) * t,
-        color: hexOf(rgb),
-        rgb,
-      });
-    }
-    return made;
-  });
-}
-
-const hexOf = (channels: readonly number[]) =>
-  `#${channels
-    .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
-    .join('')}`;
-
-const channels = (hex: string) => {
-  // Its color without how much shows (a noise gradient's `#rrggbbaa`).
-  const value = Number.parseInt(hex.slice(1, 7), 16);
-  return [value >> 16, (value >> 8) & 255, value & 255];
-};
 
 /** One of the stops' own colors at `at`, or the two either side mixed (0–255 channels, unrounded). */
 function mixAt(stops: readonly GradientStop[], at: number): string | number[] {
@@ -178,7 +108,17 @@ function mixAt(stops: readonly GradientStop[], at: number): string | number[] {
 export function colorAt(stops: readonly GradientStop[], at: number): string {
   const mixed = mixAt(stops, at);
   if (typeof mixed === 'string') return mixed;
-  return hexOf(mixed);
+  const alpha = alphaAt(stops, at);
+  return hexOf(mixed, alpha);
+}
+
+/** How much of the gradient shows at `at`, between two stops that both have a color. */
+function alphaAt(stops: readonly GradientStop[], at: number): number {
+  const after = stops.findIndex((stop) => stop.at > at);
+  const a = stops[after - 1];
+  const b = stops[after];
+  const t = (at - a.at) / (b.at - a.at);
+  return alphaOf(a.color) + (alphaOf(b.color) - alphaOf(a.color)) * t;
 }
 
 /** `colorAt` as 0–255 channels, unrounded (its color without alpha); null where nothing shows. */
@@ -228,17 +168,17 @@ export function paintStops(
 ): (GradientStop & { alpha: number })[] {
   const nearest = (index: number, step: number) => {
     for (let i = index; i >= 0 && i < stops.length; i += step) {
-      if (stops[i].color !== 'transparent') return stops[i].color;
+      if (stops[i].color !== 'transparent') return stops[i].color.slice(0, 7);
     }
     return null;
   };
   return stops.flatMap((stop, index) => {
-    if (stop.color.length === 9) {
+    if (stop.color !== 'transparent') {
       // `#rrggbbaa`: its color, and how much of it shows.
-      const alpha = Number.parseInt(stop.color.slice(7), 16) / 255;
-      return [{ at: stop.at, color: stop.color.slice(0, 7), alpha }];
+      return [
+        { ...stop, color: stop.color.slice(0, 7), alpha: alphaOf(stop.color) },
+      ];
     }
-    if (stop.color !== 'transparent') return [{ ...stop, alpha: 1 }];
     const before = nearest(index, -1);
     const after = nearest(index, 1);
     const colors =
@@ -329,6 +269,16 @@ export type Fill =
       fy?: number;
     }
   | {
+      /** Round its middle from `angle` on, or in squares turned to it, out to `reach` pixels. */
+      type: 'angle' | 'diamond';
+      stops: GradientStop[];
+      cx: number;
+      cy: number;
+      /** Degrees, clockwise: where its first color meets its last, or a corner of the squares. */
+      angle: number;
+      reach: number;
+    }
+  | {
       type: 'freeform';
       /** Colors at places in the box (0–1), blended by nearness (`core/freeform-gradient`). */
       points: FreeformPoint[];
@@ -391,6 +341,8 @@ export type FillProps = {
   fillRadius?: number;
   fillFocusX?: number;
   fillFocusY?: number;
+  /** Whether a radial fill is a circle, its size a share of the box's longer side, not the ellipse in the box. */
+  fillRound?: boolean;
   /** A freeform gradient's colors at places in the box. */
   fillPoints?: readonly FreeformPoint[];
   /** A pattern fill's: its pattern, background, size (% of `short`) and angle. */
@@ -431,6 +383,20 @@ export function gradientLine(
     y2: end * reach * sin,
   };
 }
+
+/** From the middle of a `width` × `height` box to its edge, `radians` from the right: how far Photoshop's gradients run. */
+export const lineToEdge = (width: number, height: number, radians: number) =>
+  0.5 /
+  Math.max(
+    Math.abs(Math.cos(radians)) / Math.max(width, 1),
+    Math.abs(Math.sin(radians)) / Math.max(height, 1),
+  );
+
+/** Stops as a gradient runs from its middle both ways: the first there, the last at 0 and 1. */
+const mirrored = (stops: readonly GradientStop[]): GradientStop[] => [
+  ...stops.map((stop) => ({ ...stop, at: 0.5 - stop.at / 2 })).reverse(),
+  ...stops.map((stop) => ({ ...stop, at: 0.5 + stop.at / 2 })),
+];
 
 /**
  * The fill of a w×h box by its props; a pattern's size is a share of
@@ -486,6 +452,34 @@ export function fillOf(
       ),
     };
   }
+  const reach = (props.fillRadius ?? 100) / 100;
+  const cx = ((props.fillCenterX ?? 50) / 100 - 0.5) * w;
+  const cy = ((props.fillCenterY ?? 50) / 100 - 0.5) * h;
+  // A circle's radius, and how far the kinds that have no ellipse run.
+  const round = Math.max(1e-3, (Math.max(w, h) / 2) * reach);
+  if (props.fillStyle === 'reflected') {
+    // Its first color in the middle, its last at both ends.
+    const rad = (props.fillAngle * Math.PI) / 180;
+    const [dx, dy] = [Math.cos(rad) * round, Math.sin(rad) * round];
+    return {
+      type: 'linear',
+      stops: mirrored(stops()),
+      x1: cx - dx,
+      y1: cy - dy,
+      x2: cx + dx,
+      y2: cy + dy,
+    };
+  }
+  if (props.fillStyle === 'angle' || props.fillStyle === 'diamond') {
+    return {
+      type: props.fillStyle,
+      stops: stops(),
+      cx,
+      cy,
+      angle: props.fillAngle,
+      reach: round,
+    };
+  }
   if (props.fillStyle === 'freeform') {
     const points = props.fillPoints?.length
       ? [...props.fillPoints]
@@ -497,9 +491,6 @@ export function fillOf(
     return { type: 'freeform', points, width: w, height: h };
   }
   if (props.fillStyle === 'radial') {
-    const reach = (props.fillRadius ?? 100) / 100;
-    const cx = ((props.fillCenterX ?? 50) / 100 - 0.5) * w;
-    const cy = ((props.fillCenterY ?? 50) / 100 - 0.5) * h;
     // Inside the edge, or the gradient turns inside out.
     let fx = (props.fillFocusX ?? 0) / 100;
     let fy = (props.fillFocusY ?? 0) / 100;
@@ -511,8 +502,8 @@ export function fillOf(
     return {
       type: 'radial',
       stops: stops(),
-      rx: (w / 2) * reach,
-      ry: (h / 2) * reach,
+      rx: props.fillRound ? round : (w / 2) * reach,
+      ry: props.fillRound ? round : (h / 2) * reach,
       ...(cx || cy ? { cx, cy } : {}),
       ...(fx || fy ? { fx, fy } : {}),
     };

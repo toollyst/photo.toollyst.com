@@ -2,6 +2,7 @@ import {
   type Affine,
   invertAffine,
   multiplyAffine,
+  rotateAffine,
   scaleAffine,
   translateAffine,
 } from '../place/affine';
@@ -10,21 +11,26 @@ import type { Fill } from './paint-geometry';
 /*
  * Where each pixel falls along a fill's gradient (a shape's, a path's,
  * text's), as the canvas paints `layers/paint.ts`'s `fillWith` through
- * the drawing's transform: a linear gradient between two points, or a
+ * the drawing's transform: a linear gradient between two points, a
  * radial one from a focal point (radius 0) out to the circle of radius 1,
- * stretched to an ellipse. The GPU engine paints the same place in floats
+ * stretched to an ellipse, one that turns round a middle, or one in
+ * squares from it. The GPU engine paints the same place in floats
  * (`render/gpu/paint/drawing.ts`); `planeAt` is the same on the CPU. Plain math.
  */
 
-type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
+type Gradient = Extract<
+  Fill,
+  { type: 'linear' | 'radial' | 'angle' | 'diamond' }
+>;
 
 /** A gradient's own plane and how a pixel gets there. */
 export type GradientPlane = {
-  kind: 'linear' | 'radial';
+  kind: 'linear' | 'radial' | 'angle' | 'diamond';
   /**
    * From pixels to the gradient's plane: for a linear one, along it from
    * its first point (u 0) to its second (u 1); for a radial one, the
-   * plane its circle is the unit circle of.
+   * plane its circle is the unit circle of; for the others, the plane
+   * turned so that it runs along u from the middle, its reach 1.
    */
   toPlane: Affine;
   /** A radial gradient's focal point in that plane; 0, 0 for a linear one. */
@@ -65,6 +71,20 @@ export function gradientPlane(
       fy: 0,
     };
   }
+  if (fill.type !== 'radial') {
+    const turned = multiplyAffine(
+      transform,
+      multiplyAffine(
+        multiplyAffine(
+          translateAffine(fill.cx, fill.cy),
+          rotateAffine(fill.angle),
+        ),
+        scaleAffine(fill.reach, fill.reach),
+      ),
+    );
+    const back = invertAffine(turned);
+    return back && { kind: fill.type, toPlane: back, fx: 0, fy: 0 };
+  }
   // As `fillWith` draws it: moved to its middle, a circle of radius 1
   // stretched to the ellipse.
   const circle = multiplyAffine(
@@ -96,6 +116,11 @@ export function planeAt(
   const u = a * x + c * y + e;
   if (plane.kind === 'linear') return u;
   const w = b * x + d * y + f;
+  if (plane.kind === 'angle') {
+    const turn = Math.atan2(w, u) / (Math.PI * 2);
+    return turn < 0 ? turn + 1 : turn;
+  }
+  if (plane.kind === 'diamond') return Math.abs(u) + Math.abs(w);
   // Circles centered at focus (1 − t), radius t: the point on one where
   // (1 − |focus|²) t² − 2 (v · focus) t − |v|² = 0, v the point less the focus.
   const { fx, fy } = plane;

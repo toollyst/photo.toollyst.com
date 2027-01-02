@@ -1,5 +1,5 @@
+import type { Between } from '../core/paint/gradient-mix';
 import { noiseKey } from '../core/paint/noise-gradient';
-import type { Between } from '../core/paint/paint-geometry';
 import { prop } from '../schema';
 
 /*
@@ -38,11 +38,16 @@ export const gradientTypeProp = gradientTypeOf();
 export const betweenOf = (visible: Visible = solidGradient) =>
   prop.select({
     label: 'Between colors',
-    hint: 'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray.',
+    hint: 'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray. Eased leaves and reaches each color softly, as Photoshop’s Classic (even to the eye: its Perceptual, by light: its Linear); Smooth is one line through them all.',
     default: 'plain' as Between,
     options: [
       { value: 'plain', label: 'Plain mix' },
       { value: 'even', label: 'Even to the eye' },
+      { value: 'eased', label: 'Eased' },
+      { value: 'even-eased', label: 'Eased, even to the eye' },
+      { value: 'light', label: 'By light' },
+      { value: 'light-eased', label: 'Eased, by light' },
+      { value: 'smooth', label: 'Smooth' },
     ],
     visible,
   });

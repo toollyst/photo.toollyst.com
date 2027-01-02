@@ -1,6 +1,7 @@
 'use client';
 
 import { ColorButton, usePhotoStore, useT } from '@photo/editor';
+import { gradedFill } from '@photo/engine';
 import { Trash2Icon } from 'lucide-react';
 import { useId } from 'react';
 import { usePickedPoints } from '../../../shared/model/tools/picked-points';
@@ -18,8 +19,7 @@ import { changePoints, removePoints } from '../model/points';
 type Props = { photoId: string; graded: Graded };
 
 const line = (graded: Graded) =>
-  graded.kind === 'layer' ||
-  ['gradient', 'radial'].includes(String(graded.values.fillStyle));
+  graded.kind === 'layer' || gradedFill(graded.values);
 
 /** The color of a freeform gradient's points picked; nothing while none is. */
 function PointColor({ photoId, graded }: Props) {

@@ -108,6 +108,12 @@ function paintOf(fill: Fill, ids: SvgIds, attr = 'fill'): Paint {
       })}>${stops}</radialGradient>`,
     };
   }
+  // One round a middle or in squares goes in as a picture too.
+  if (fill.type !== 'linear')
+    return {
+      attrs: attrs({ [attr]: fill.stops[0]?.color ?? 'none' }),
+      defs: '',
+    };
   return {
     attrs: attrs({ [attr]: `url(#${id})` }),
     defs: `<linearGradient${attrs({

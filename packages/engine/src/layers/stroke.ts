@@ -33,6 +33,7 @@ import { type PathData, tracePath } from '../core/path/vector-path';
 import { MAX_OUTLINE_WIDTH } from '../core/place/geometry';
 import { prop } from '../schema';
 import { type BrushArtLookup, brushMarks, brushProps } from './brushes';
+import { betweenOf } from './noise-gradient';
 import type { VectorMark, VectorStroke, VectorTracer } from './vector';
 
 /*
@@ -253,6 +254,7 @@ export function outlineProps({
       ends: ['stroke', 'strokeGradientEnd'],
       visible: graded,
     }),
+    strokeGradientBetween: betweenOf(graded),
     strokeGradientAngle: prop.number({
       label: 'Outline gradient angle',
       default: 0,
@@ -570,6 +572,7 @@ export function strokeGradientOf(values: Values): {
       String(values.stroke),
       values.strokeGradientStops as ColorStop[] | undefined,
       String(values.strokeGradientEnd ?? '#3366ff'),
+      String(values.strokeGradientBetween ?? 'plain'),
     ),
     angle: Number(values.strokeGradientAngle) || 0,
   };

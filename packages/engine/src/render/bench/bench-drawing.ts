@@ -592,6 +592,56 @@ export const DRAWING_CASES: Record<string, [string, Props]> = {
       fill: 'transparent',
     },
   ],
+  'shape reflected, eased': [
+    'shape',
+    {
+      fillStyle: 'reflected',
+      fill: '#2040ff',
+      fillEnd: '#ffe02080',
+      fillBetween: 'eased',
+      fillAngle: 30,
+      fillRadius: 70,
+      placement: MOVED,
+    },
+  ],
+  'shape angle, smooth': [
+    'shape',
+    {
+      shape: 'ellipse',
+      fillStyle: 'angle',
+      fill: '#2040ff',
+      fillStops: [{ at: 40, color: '#ff2040' }],
+      fillEnd: '#ffe020',
+      fillBetween: 'smooth',
+      fillAngle: 200,
+      fillCenterX: 30,
+      placement: MOVED,
+    },
+  ],
+  'shape diamond, by light': [
+    'shape',
+    {
+      shape: 'star',
+      fillStyle: 'diamond',
+      fill: '#ffffff',
+      fillEnd: '#00206000',
+      fillBetween: 'light',
+      fillAngle: 15,
+      fillCenterY: 60,
+      placement: { ...MOVED, skewX: 15, flipY: true },
+    },
+  ],
+  'shape round radial, even and eased': [
+    'shape',
+    {
+      fillStyle: 'radial',
+      fillRound: true,
+      fill: '#ffe020',
+      fillEnd: '#2040ff',
+      fillBetween: 'even-eased',
+      placement: MOVED,
+    },
+  ],
   'shape freeform, few points, turned': [
     'shape',
     {

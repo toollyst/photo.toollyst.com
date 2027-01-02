@@ -5,7 +5,7 @@ import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { betweenOf, noiseFillProps, solidFill } from '../noise-gradient';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
-import { radialFillProps } from '../radial-fill';
+import { gradedFill, radialFillProps, turnedFill } from '../radial-fill';
 import { outlineProps } from '../stroke';
 import { threeDProps } from '../three-d';
 import { shapeCorners } from './geometry';
@@ -17,11 +17,10 @@ const outlined = (values: Record<string, unknown>) =>
 const filled = (values: Record<string, unknown>) => values.shape !== 'line';
 
 const gradient = (values: Record<string, unknown>) =>
-  filled(values) && values.fillStyle === 'gradient';
+  filled(values) && turnedFill(values);
 
 const graded = (values: Record<string, unknown>) =>
-  filled(values) &&
-  (values.fillStyle === 'gradient' || values.fillStyle === 'radial');
+  filled(values) && gradedFill(values);
 
 const pointed = (values: Record<string, unknown>) =>
   values.shape === 'polygon' || values.shape === 'star';
@@ -114,13 +113,13 @@ export const shape = defineLayer({
     fill: prop.color({
       label: 'Fill',
       default: '#ffffff',
-      alpha: true,
+      alpha: 'part',
       visible: filled,
     }),
     fillEnd: prop.color({
       label: 'Gradient end',
       default: '#3366ff',
-      alpha: true,
+      alpha: 'part',
       visible: (values) => graded(values) && solidFill(values),
     }),
     fillStops: prop.stops({

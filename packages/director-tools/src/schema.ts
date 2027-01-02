@@ -157,11 +157,13 @@ const bare = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const repeats = (value: unknown, label: string) =>
   bare(label) !== '' && bare(String(value)).endsWith(bare(label));
 
+/** A hint that only says how the hand does it on the photo. */
+const BY_HAND = /\bpull the point\b/;
+
 /** What a prop is, for the model: its label, its hint, and what the type cannot say. */
 function describe(spec: PropSpec, extra = ''): string {
-  return [sentence(spec.label), spec.hint ? sentence(spec.hint) : '', extra]
-    .filter(Boolean)
-    .join(' ');
+  const hint = spec.hint && !BY_HAND.test(spec.hint) ? sentence(spec.hint) : '';
+  return [sentence(spec.label), hint, extra].filter(Boolean).join(' ');
 }
 
 /** The text of a `.cube` file an agent may send: a 65-point table, written out long. */
@@ -175,6 +177,9 @@ const withoutNulls = <T extends Record<string, unknown>>(value: T) =>
 
 const percent = (what: string) =>
   z.number().min(0).max(100).optional().describe(what);
+
+/** A color, or one seen through in part, or none. */
+const PART = /^(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|transparent)$/;
 
 const PaintColor = z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/);
 
@@ -1021,14 +1026,20 @@ export function propInput(spec: PropSpec): z.ZodType | null {
       return z
         .string()
         .regex(
-          spec.alpha ? /^(#[0-9a-fA-F]{6}|transparent)$/ : /^#[0-9a-fA-F]{6}$/,
+          spec.alpha === 'part'
+            ? PART
+            : spec.alpha
+              ? /^(#[0-9a-fA-F]{6}|transparent)$/
+              : /^#[0-9a-fA-F]{6}$/,
         )
         .describe(
           describe(
             spec,
-            spec.alpha
-              ? 'A color as #rrggbb, or "transparent".'
-              : 'A color as #rrggbb.',
+            spec.alpha === 'part'
+              ? 'A color as #rrggbb(aa), or "transparent".'
+              : spec.alpha
+                ? 'A color as #rrggbb, or "transparent".'
+                : 'A color as #rrggbb.',
           ),
         );
     case 'text': {
@@ -1285,8 +1296,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             at: z.number().min(0).max(100).describe('Place along it, in %.'),
             color: z
               .string()
-              .regex(/^(#[0-9a-fA-F]{6}|transparent)$/)
-              .describe('#rrggbb or "transparent".'),
+              .regex(PART)
+              .describe('#rrggbb(aa) or "transparent".'),
           }),
         )
         .describe(

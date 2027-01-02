@@ -5,7 +5,7 @@ import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
 import { brushIsVector } from '../brushes';
 import { liveBend, liveOutline } from '../live-effects';
-import { withArtwork } from '../pattern-fill';
+import { fillIsVector, withArtwork } from '../pattern-fill';
 import { strokedMarks } from '../stroke';
 import { facesSayIt, isThreeD, threeDMarks } from '../three-d';
 import {
@@ -62,10 +62,8 @@ function drawnOutline(
 
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
-  // A pattern or freeform fill is pixels: the file gets a picture of it.
   can: (props, isVector) =>
-    props.fillStyle !== 'pattern' &&
-    props.fillStyle !== 'freeform' &&
+    fillIsVector(props) &&
     facesSayIt(props) &&
     brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {

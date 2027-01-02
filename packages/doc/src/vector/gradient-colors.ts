@@ -81,14 +81,19 @@ export function gradientColors(
   return colors.every((each) => each !== null) ? colors : null;
 }
 
-/** How a gradient's colors are mixed (the engine's `Between`): a fill's says so, an outline's and an appearance's are plain. */
+/** How a gradient's colors are mixed (the engine's `Between`): a fill's and an outline's say so, an appearance's is plain. */
 export function gradientBetween(
   photo: PhotoDocument,
   { stepId, of }: GradientIn,
 ): string {
   const step = byId(photo, stepId);
-  if (!step || of !== 'fill') return 'plain';
-  const key = keysOf(step, of) === LAYER ? 'between' : 'fillBetween';
+  if (!step || typeof of === 'number') return 'plain';
+  const key =
+    of === 'stroke'
+      ? 'strokeGradientBetween'
+      : keysOf(step, of) === LAYER
+        ? 'between'
+        : 'fillBetween';
   return String(propsOf(step)?.[key] ?? 'plain');
 }
 

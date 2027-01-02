@@ -25,7 +25,6 @@ import { PathRecorder } from './shape/to-path';
 import {
   markRuns,
   strokeReach,
-  type VectorGradient,
   type VectorMark,
   type VectorStroke,
   type VectorTracer,
@@ -82,7 +81,7 @@ function tracedPoints(trace: (to: VectorTracer) => void) {
 
 /** A gradient's paint, drawn through `transform`; null where the canvas paints nothing. */
 export function gradientPaint(
-  gradient: VectorGradient,
+  gradient: Parameters<typeof gradientPlane>[0],
   transform: Affine,
 ): DrawPaint | null {
   const plane = gradientPlane(gradient, transform);
@@ -144,6 +143,8 @@ function fillPaint(fill: Fill, transform: Affine): DrawPaint | null {
       return { type: 'color', rgba: rgbaOfColor(fill.color) };
     case 'linear':
     case 'radial':
+    case 'angle':
+    case 'diamond':
       return gradientPaint(fill, transform);
     case 'pattern':
       return patternPaint(fill, transform);

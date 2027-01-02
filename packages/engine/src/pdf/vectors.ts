@@ -1,5 +1,6 @@
 import type { SpotInks } from '../color/spots';
 import { pdfBlend } from '../core/color/blend-modes';
+import { alphaOf } from '../core/paint/gradient-mix';
 import { type Fill, paintStops } from '../core/paint/paint-geometry';
 import { MITER_LIMIT } from '../core/path/stroke-style';
 import { tracePath } from '../core/path/vector-path';
@@ -292,7 +293,16 @@ export class PdfVectors {
     if (color) {
       // Filled, then outlined over it, in one go.
       const paint = stroke ? (evenOdd ? 'B*' : 'B') : evenOdd ? 'f*' : 'f';
-      out.push(`q ${color}${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`);
+      const a = fill.type === 'color' ? alphaOf(fill.color) : 1;
+      const state = a < 1 ? `${this.alpha(a)} gs ` : '';
+      // Seen through, its outline is drawn by itself, whole.
+      if (state && stroke) {
+        out.push(`q ${state}${color}\n${path}\n${evenOdd ? 'f*' : 'f'} Q`);
+        out.push(`q ${stroke}\n${path}\nS Q`);
+      } else
+        out.push(
+          `q ${state}${color}${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`,
+        );
     } else {
       if (fill.type === 'linear' || fill.type === 'radial') {
         out.push(this.gradient(fill, path, bounds, evenOdd));

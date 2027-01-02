@@ -29,6 +29,7 @@ import type {
 import { CONTOURS } from '../style/contour';
 import { CANVAS_BLEND_MODES } from './define';
 import {
+  betweenOf,
   gradientTypeOf,
   noiseGradientOf,
   noiseGradientValues,
@@ -307,6 +308,25 @@ const strokeFill =
   (values: Record<string, unknown>): boolean =>
     stroke(values) && values.styleStrokeFill === fill;
 
+const strokeSolid = (values: Record<string, unknown>) =>
+  strokeFill('gradient')(values) && values.styleStrokeGradientType !== 'noise';
+
+/** How far a gradient's middle is moved, a share of what it is drawn over. */
+const gradientMove = (
+  way: 'across' | 'down',
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.number({
+    label: way === 'across' ? 'Gradient moved across' : 'Gradient moved down',
+    hint: 'How far from the middle of what is drawn the gradient’s middle is.',
+    default: 0,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
+
 /** How a gradient in a style runs. */
 const GRADIENT_STYLES = [
   { value: 'linear', label: 'Linear' },
@@ -507,23 +527,34 @@ const EFFECT_PROPS = {
     ],
     visible: stroke,
   }),
+  styleStrokeGradientType: gradientTypeOf(strokeFill('gradient')),
   styleStrokeGradientFrom: prop.color({
     label: 'Stroke gradient start',
     default: '#000000',
-    visible: strokeFill('gradient'),
+    alpha: true,
+    visible: strokeSolid,
   }),
   styleStrokeGradientTo: prop.color({
     label: 'Stroke gradient end',
     default: '#ffffff',
-    visible: strokeFill('gradient'),
+    alpha: true,
+    visible: strokeSolid,
   }),
   styleStrokeGradientStops: prop.stops({
     label: 'Stroke gradient colors',
     hint: 'Colors between the start and end colors, each at its place along the gradient.',
     default: [],
     ends: ['styleStrokeGradientFrom', 'styleStrokeGradientTo'],
-    visible: strokeFill('gradient'),
+    between: 'styleStrokeGradientBetween',
+    visible: strokeSolid,
   }),
+  styleStrokeGradientBetween: betweenOf(strokeSolid),
+  ...prefixedNoiseProps(
+    'styleStrokeGradient',
+    (values) =>
+      strokeFill('gradient')(values) &&
+      values.styleStrokeGradientType === 'noise',
+  ),
   styleStrokeGradientStyle: prop.select({
     label: 'Stroke gradient style',
     default: 'linear',
@@ -540,6 +571,22 @@ const EFFECT_PROPS = {
     slider: true,
     visible: strokeFill('gradient'),
   }),
+  styleStrokeGradientScale: prop.number({
+    label: 'Stroke gradient scale',
+    default: 100,
+    min: 10,
+    max: 150,
+    unit: '%',
+    slider: true,
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokeGradientReverse: prop.boolean({
+    label: 'Reverse stroke gradient',
+    default: false,
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokeGradientX: gradientMove('across', strokeFill('gradient')),
+  styleStrokeGradientY: gradientMove('down', strokeFill('gradient')),
   styleStrokePattern: prop.select({
     label: 'Stroke pattern',
     hint: 'In the stroke color.',
@@ -607,8 +654,10 @@ const EFFECT_PROPS = {
     hint: 'Colors between the start and end colors, each at its place along the gradient.',
     default: [],
     ends: ['styleGradientFrom', 'styleGradientTo'],
+    between: 'styleGradientBetween',
     visible: gradientSolid,
   }),
+  styleGradientBetween: betweenOf(gradientSolid),
   ...prefixedNoiseProps('styleGradient', gradientNoise),
   styleGradientStyle: prop.select({
     label: 'Gradient style',
@@ -640,6 +689,8 @@ const EFFECT_PROPS = {
     default: false,
     visible: gradient,
   }),
+  styleGradientX: gradientMove('across', gradient),
+  styleGradientY: gradientMove('down', gradient),
   styleGradientOpacity: opacity('Gradient opacity', 100, gradient),
   styleGradientBlend: prop.select({
     label: 'Gradient blend',
@@ -1068,6 +1119,15 @@ export type GlowStyle = Pick<
 
 export type StrokePosition = 'outside' | 'inside' | 'center';
 
+/** How a gradient is laid over what is drawn, from its middle out. */
+type GradientLay = {
+  /** How its colors are mixed (`Between`); `plain` when not said. */
+  between?: string;
+  /** Its middle moved by a share of what it is drawn over, % across and down. */
+  x?: number;
+  y?: number;
+};
+
 export type StrokeStyle = {
   color: string;
   opacity: number;
@@ -1075,14 +1135,16 @@ export type StrokeStyle = {
   position: StrokePosition;
   blend: string;
   /** A gradient across what is drawn, instead of the color. */
-  gradient?: Pick<GradientStyle, 'from' | 'to' | 'stops' | 'style' | 'angle'>;
+  gradient?: Pick<GradientStyle, 'from' | 'to' | 'stops' | 'style' | 'angle'> &
+    Partial<Pick<GradientStyle, 'noise' | 'scale' | 'reverse'>> &
+    GradientLay;
   /** A pattern in the color over `background`, `size` % of the shorter side a repeat. */
   pattern?: { pattern: PatternName; background: string; size: number };
 };
 
 export type OverlayStyle = { color: string; opacity: number; blend: string };
 
-export type GradientStyle = {
+export type GradientStyle = GradientLay & {
   from: string;
   to: string;
   /** All its colors along it (`gradientStops`), when more than the two ends. */
@@ -1172,6 +1234,29 @@ const innerShadowIn = (v: StyleProps): ShadowStyle | null =>
       }
     : null;
 
+/** How a gradient is laid, from the keys under `key`: only what is not the default. */
+const layIn = (
+  v: StyleProps,
+  key: 'styleGradient' | 'styleStrokeGradient',
+): GradientLay => ({
+  ...(v[`${key}Between`] !== 'plain' && { between: v[`${key}Between`] }),
+  ...(v[`${key}X`] !== 0 && { x: v[`${key}X`] }),
+  ...(v[`${key}Y`] !== 0 && { y: v[`${key}Y`] }),
+});
+
+/** A gradient's noise, or its colors when there are more than its two ends. */
+function colorsIn(
+  v: StyleProps,
+  key: 'styleGradient' | 'styleStrokeGradient',
+): Pick<GradientStyle, 'noise' | 'stops'> {
+  const noise = noiseGradientOf(v, key);
+  if (noise) return { noise };
+  const between = v[`${key}Stops`];
+  return between.length
+    ? { stops: gradientStops(v[`${key}From`], between, v[`${key}To`]) }
+    : {};
+}
+
 const strokeIn = (v: StyleProps): StrokeStyle | null =>
   v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0
     ? {
@@ -1183,17 +1268,16 @@ const strokeIn = (v: StyleProps): StrokeStyle | null =>
         ...(v.styleStrokeFill === 'gradient'
           ? {
               gradient: {
+                ...layIn(v, 'styleStrokeGradient'),
                 from: v.styleStrokeGradientFrom,
                 to: v.styleStrokeGradientTo,
-                ...(v.styleStrokeGradientStops.length > 0 && {
-                  stops: gradientStops(
-                    v.styleStrokeGradientFrom,
-                    v.styleStrokeGradientStops,
-                    v.styleStrokeGradientTo,
-                  ),
-                }),
+                ...colorsIn(v, 'styleStrokeGradient'),
                 style: v.styleStrokeGradientStyle as GradientStyle['style'],
                 angle: v.styleStrokeGradientAngle,
+                ...(v.styleStrokeGradientScale !== 100 && {
+                  scale: v.styleStrokeGradientScale,
+                }),
+                ...(v.styleStrokeGradientReverse && { reverse: true }),
               },
             }
           : {}),
@@ -1220,19 +1304,11 @@ const overlayIn = (v: StyleProps): OverlayStyle | null =>
 
 function gradientIn(v: StyleProps): GradientStyle | null {
   if (v.styleGradientOpacity <= 0) return null;
-  const noise = noiseGradientOf(v, 'styleGradient');
-  const between = noise
-    ? []
-    : gradientStops(
-        v.styleGradientFrom,
-        v.styleGradientStops,
-        v.styleGradientTo,
-      );
   return {
+    ...layIn(v, 'styleGradient'),
     from: v.styleGradientFrom,
     to: v.styleGradientTo,
-    ...(between.length > 2 ? { stops: between } : {}),
-    ...(noise ? { noise } : {}),
+    ...colorsIn(v, 'styleGradient'),
     style: v.styleGradientStyle as GradientStyle['style'],
     angle: v.styleGradientAngle,
     scale: v.styleGradientScale,
@@ -1469,6 +1545,13 @@ const innerShadowValues = (innerShadow: ShadowStyle) => ({
   styleInnerShadowGlobal: innerShadow.global === true,
 });
 
+/** How a gradient is laid as values (the keys' prefix `key`). */
+const layValues = ({ between, x, y }: GradientLay, key: string) => ({
+  [`${key}Between`]: between ?? 'plain',
+  [`${key}X`]: x ?? 0,
+  [`${key}Y`]: y ?? 0,
+});
+
 const strokeValues = (stroke: StrokeStyle) => ({
   styleStrokeColor: stroke.color,
   styleStrokeOpacity: stroke.opacity,
@@ -1488,8 +1571,14 @@ const strokeValues = (stroke: StrokeStyle) => ({
       styleStrokeGradientTo: stopsAsEnds(stroke.gradient.stops).to,
       styleStrokeGradientStops: stopsAsEnds(stroke.gradient.stops).stops,
     }),
+    styleStrokeGradientType: 'solid',
+    ...(stroke.gradient.noise &&
+      noiseGradientValues(stroke.gradient.noise, 'styleStrokeGradient')),
     styleStrokeGradientStyle: stroke.gradient.style,
     styleStrokeGradientAngle: stroke.gradient.angle,
+    styleStrokeGradientScale: stroke.gradient.scale ?? 100,
+    styleStrokeGradientReverse: stroke.gradient.reverse === true,
+    ...layValues(stroke.gradient, 'styleStrokeGradient'),
   }),
   ...(stroke.pattern && {
     styleStrokePattern: stroke.pattern.pattern,
@@ -1514,6 +1603,7 @@ const gradientValues = (gradientOverlay: GradientStyle) => ({
   }),
   ...(gradientOverlay.noise &&
     noiseGradientValues(gradientOverlay.noise, 'styleGradient')),
+  ...layValues(gradientOverlay, 'styleGradient'),
   styleGradientStyle: gradientOverlay.style,
   styleGradientAngle: gradientOverlay.angle,
   styleGradientScale: gradientOverlay.scale,

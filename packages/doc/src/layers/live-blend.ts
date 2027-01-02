@@ -54,7 +54,7 @@ export type LiveBlend = {
   frame: Size;
 };
 
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
 /** The most any one channel of the ends' colors differs, 0–255. */
 function colorGap(a: Record<string, unknown>, b: Record<string, unknown>) {
@@ -63,7 +63,7 @@ function colorGap(a: Record<string, unknown>, b: Record<string, unknown>) {
     const [p, q] = [a[key], b[key]];
     if (typeof p !== 'string' || typeof q !== 'string') continue;
     if (!HEX.test(p) || !HEX.test(q)) continue;
-    const [x, y] = [p, q].map((hex) => Number.parseInt(hex.slice(1), 16));
+    const [x, y] = [p, q].map((hex) => Number.parseInt(hex.slice(1, 7), 16));
     for (const shift of [16, 8, 0]) {
       most = Math.max(
         most,

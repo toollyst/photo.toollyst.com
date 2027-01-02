@@ -25,10 +25,10 @@ export type ColorButtonProps = {
   id?: string;
   /** What the color is of, translated. */
   label: string;
-  /** `#rrggbb`, or `transparent`. */
+  /** `#rrggbb`, `#rrggbbaa`, or `transparent`. */
   value: string;
-  /** It may be none. */
-  alpha?: boolean;
+  /** It may be none; `part`: and seen through in part. */
+  alpha?: boolean | 'part';
   /** Which color of which layer it is, when that isn't what it stands in: a swatch put there is followed. */
   place?: ColorPlaceOf;
   disabled?: boolean;
@@ -65,7 +65,7 @@ export function ColorButton({
     if (next) {
       readRecent();
       setBelow(phone && !button.current?.closest(OVER));
-    } else if (open) rememberColor(value);
+    } else if (open) rememberColor(value.slice(0, 7));
     setOpen(next);
   };
   const picker = (
@@ -92,7 +92,7 @@ export function ColorButton({
             disabled={disabled}
             className={cn(
               'relative size-8 shrink-0 cursor-pointer rounded-xl border outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:size-11',
-              none && 'bg-checkerboard',
+              (none || value.length === 9) && 'bg-checkerboard',
               className,
             )}
           >

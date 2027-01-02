@@ -2,6 +2,7 @@ import { gradientLine } from '../core/paint/paint-geometry';
 import type { PathXY } from '../core/path/vector-path';
 import type { Size } from '../core/types';
 import { gradientLayerField } from './gradient/field';
+import { gradedFill, turnedFill } from './radial-fill';
 
 /*
  * A gradient by its line, as a hand has hold of it over the picture: where
@@ -20,6 +21,8 @@ export type GradientHandles = {
    * reflected); or its direction alone (`angle`).
    */
   kind: 'linear' | 'around' | 'turned' | 'angle';
+  /** A radial fill that stays a circle in any box. */
+  circle?: boolean;
   /** Where the first color is, or the middle it grows from. */
   from: PathXY;
   /** Where the last color is. */
@@ -61,15 +64,34 @@ export function fillHandles(
       to: { x: line.x2, y: line.y2 },
     };
   }
-  if (values.fillStyle !== 'radial') return null;
+  if (!gradedFill(values)) return null;
   const reach = num(values, 'fillRadius', 100) / 100;
   const from = {
     x: (num(values, 'fillCenterX', 50) / 100 - 0.5) * width,
     y: (num(values, 'fillCenterY', 50) / 100 - 0.5) * height,
   };
-  const [rx, ry] = [(width / 2) * reach, (height / 2) * reach];
+  const round = (Math.max(width, height) / 2) * reach;
+  if (turnedFill(values)) {
+    const kind = values.fillStyle === 'angle' ? 'angle' : 'turned';
+    const angle = (num(values, 'fillAngle', 90) * Math.PI) / 180;
+    const long =
+      kind === 'angle' ? Math.hypot(width, height) * ANGLE_AT : round;
+    return {
+      kind,
+      from,
+      to: {
+        x: from.x + Math.cos(angle) * long,
+        y: from.y + Math.sin(angle) * long,
+      },
+    };
+  }
+  const circle = values.fillRound === true;
+  const [rx, ry] = circle
+    ? [round, round]
+    : [(width / 2) * reach, (height / 2) * reach];
   return {
     kind: 'around',
+    ...(circle && { circle }),
     from,
     to: { x: from.x + rx, y: from.y },
     focus: {
@@ -81,7 +103,7 @@ export function fillHandles(
 
 /** What a shape or path keeps for its gradient to run along `line`. */
 export function fillHandleValues(
-  { kind, from, to, focus }: GradientHandles,
+  { kind, circle, from, to, focus }: GradientHandles,
   { width, height }: Size,
 ): Values {
   if (kind === 'linear') {
@@ -97,7 +119,23 @@ export function fillHandleValues(
       fillTo: along(to),
     };
   }
-  const [w, h] = [width / 2 || 1, height / 2 || 1];
+  const middle = {
+    fillCenterX: fine((from.x / width + 0.5) * 100),
+    fillCenterY: fine((from.y / height + 0.5) * 100),
+  };
+  if (kind === 'angle' || kind === 'turned') {
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const long = Math.hypot(dx, dy) / (Math.max(width, height) / 2 || 1);
+    return {
+      ...middle,
+      fillAngle: degrees(Math.atan2(dy, dx)),
+      ...(kind === 'turned' && {
+        fillRadius: fine(Math.min(400, Math.max(0.1, long * 100))),
+      }),
+    };
+  }
+  const half = Math.max(width, height) / 2 || 1;
+  const [w, h] = circle ? [half, half] : [width / 2 || 1, height / 2 || 1];
   const reach = Math.hypot((to.x - from.x) / w, (to.y - from.y) / h);
   const radius = Math.min(400, Math.max(1, reach * 100));
   let fx = focus ? ((focus.x - from.x) / w / radius) * 10_000 : 0;
@@ -108,8 +146,7 @@ export function fillHandleValues(
     fy *= MOST_FOCUS / out;
   }
   return {
-    fillCenterX: fine((from.x / width + 0.5) * 100),
-    fillCenterY: fine((from.y / height + 0.5) * 100),
+    ...middle,
     fillRadius: fine(radius),
     fillFocusX: fine(fx),
     fillFocusY: fine(fy),

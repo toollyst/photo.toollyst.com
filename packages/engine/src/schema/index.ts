@@ -172,8 +172,8 @@ export type SelectProp<V extends string | number = string | number> =
 
 export type ColorProp = Base<string> & {
   type: 'color';
-  /** Also allows `transparent`. */
-  alpha?: boolean;
+  /** Also allows `transparent`; `part`: and one seen through in part, `#rrggbbaa`. */
+  alpha?: boolean | 'part';
 };
 
 export type RectProp = Base<Rect> & {
@@ -747,6 +747,7 @@ export const prop = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const HEX_PART = /^#[0-9a-f]{8}$/i;
 /** An asset's id: letters, digits and dashes, as ids are made. */
 const ASSET_ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -854,7 +855,9 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'color':
       return typeof value === 'string' &&
-        (HEX.test(value) || (spec.alpha && value === 'transparent'))
+        (HEX.test(value) ||
+          (spec.alpha && value === 'transparent') ||
+          (spec.alpha === 'part' && HEX_PART.test(value)))
         ? value
         : spec.default;
     case 'rect':

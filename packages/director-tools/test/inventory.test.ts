@@ -1807,6 +1807,7 @@ describe('every engine layer', () => {
       'strokeGradientEnd',
       'strokeGradientStops',
       'strokeGradientAngle',
+      'strokeGradientBetween',
       'widthProfile',
       'widthPoints',
     ]);

@@ -200,7 +200,8 @@ export function patternPicture(
  * center (moved by the part's corner `ox`, `oy`) taken to the gradient's
  * plane (`a`…`f`); along it for a linear one (`kind` 0), or the largest
  * circle from the focal point (`fx`, `fy`) to the unit circle through it
- * for a radial one (`kind` 1), clear where none passes. Its colors from
+ * for a radial one (`kind` 1), clear where none passes; round the middle
+ * (`kind` 2) or in squares from it (`kind` 3) for the others. Its colors from
  * `count` stops in `table`, mixed straight.
  */
 const PLANE: GatherPass = {
@@ -223,6 +224,7 @@ const PLANE: GatherPass = {
   table: true,
   code: /* wgsl */ `
 ${WGSL_PAINT_AT}
+${WGSL_TRIG}
 fn pixel(p: vec2i) -> vec4f {
   let x = f32(p.x) + values.ox + 0.5;
   let y = f32(p.y) + values.oy + 0.5;
@@ -230,6 +232,11 @@ fn pixel(p: vec2i) -> vec4f {
   let count = u32(values.count);
   if (values.kind < 0.5) { return paint_at(u, 0u, count); }
   let w = values.b * x + values.d * y + values.f;
+  if (values.kind > 2.5) { return paint_at(abs(u) + abs(w), 0u, count); }
+  if (values.kind > 1.5) {
+    let turn = precise_atan2(w, u) / 6.283185307179586;
+    return paint_at(select(turn, turn + 1.0, turn < 0.0), 0u, count);
+  }
   // (1 - |focus|²) t² - 2 (v · focus) t - |v|² = 0, v the point less the
   // focus: the largest root not below 0, each root found without
   // cancelling (the other from their product, -|v|² / qa).
@@ -256,6 +263,14 @@ fn pixel(p: vec2i) -> vec4f {
 `,
 };
 
+/** The planes' kinds, as the pass numbers them. */
+const PLANES: readonly GradientPlane['kind'][] = [
+  'linear',
+  'radial',
+  'angle',
+  'diamond',
+];
+
 /**
  * A `width` × `height` part of a drawn gradient, its corner at (`ox`,
  * `oy`) of the picture: `stops` (`paintStopValues`) along `plane`
@@ -280,7 +295,7 @@ export function planePicture(
     {
       ox,
       oy,
-      kind: plane.kind === 'linear' ? 0 : 1,
+      kind: PLANES.indexOf(plane.kind),
       a,
       b,
       c,

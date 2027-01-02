@@ -23,19 +23,21 @@ import type { Paced } from './blend-pace';
 /** Illustrator's most Specified Steps. */
 export const MAX_BLEND_STEPS = 1000;
 
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
 /** Part way from a to b, to five places as paths keep them. */
 const mix = (a: number, b: number, t: number) =>
   Math.round((a + (b - a) * t) * 100000) / 100000;
 
 function mixColor(a: string, b: string, t: number): string {
-  const [x, y] = [a, b].map((hex) => Number.parseInt(hex.slice(1), 16));
+  const [x, y] = [a, b].map((hex) => Number.parseInt(hex.slice(1, 7), 16));
+  const [p, q] = [a, b].map((hex) => Number.parseInt(hex.slice(7) || 'ff', 16));
   const channel = (shift: number) =>
     Math.round(mix((x >> shift) & 255, (y >> shift) & 255, t))
       .toString(16)
       .padStart(2, '0');
-  return `#${channel(16)}${channel(8)}${channel(0)}`;
+  const seen = Math.round(mix(p, q, t));
+  return `#${channel(16)}${channel(8)}${channel(0)}${seen < 255 ? seen.toString(16).padStart(2, '0') : ''}`;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

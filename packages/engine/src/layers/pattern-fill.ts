@@ -24,9 +24,21 @@ export const FILL_STYLE_OPTIONS = [
   { value: 'solid', label: 'Color' },
   { value: 'gradient', label: 'Gradient' },
   { value: 'radial', label: 'Radial' },
+  { value: 'reflected', label: 'Reflected' },
+  { value: 'angle', label: 'Angle' },
+  { value: 'diamond', label: 'Diamond' },
   { value: 'freeform', label: 'Freeform' },
   { value: 'pattern', label: 'Pattern' },
 ];
+
+/**
+ * Whether a vector file can say the fill: a pattern, a freeform gradient
+ * and one round a middle or in squares are pixels there (a picture).
+ */
+export const fillIsVector = (values: Values) =>
+  !['pattern', 'freeform', 'angle', 'diamond'].includes(
+    String(values.fillStyle),
+  );
 
 /** The settings a pattern fill adds, shown when `shows` and the fill is a pattern. */
 export function patternFillProps(

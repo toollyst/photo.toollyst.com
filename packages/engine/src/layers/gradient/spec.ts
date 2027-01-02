@@ -51,13 +51,13 @@ export const gradient = defineLayer({
     from: prop.color({
       label: 'Start color',
       default: '#ff6a3d',
-      alpha: true,
+      alpha: 'part',
       visible: solidGradient,
     }),
     to: prop.color({
       label: 'End color',
       default: 'transparent',
-      alpha: true,
+      alpha: 'part',
       visible: solidGradient,
     }),
     stops: prop.stops({

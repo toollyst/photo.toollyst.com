@@ -1,6 +1,6 @@
 import { blendColors } from '../core/color/blend-modes';
 import { fieldAt, type GradientField } from '../core/paint/gradient-field';
-import { type NoiseGradient, noiseRamp } from '../core/paint/noise-gradient';
+import { noiseRamp } from '../core/paint/noise-gradient';
 import {
   type GradientStop,
   paintAt,
@@ -29,7 +29,7 @@ import {
   upwards,
   within,
 } from '../style/effects';
-import { patternPlace, styleGradientField } from '../style/paint';
+import { patternPlace, styleGradientField, styleStops } from '../style/paint';
 import { drawnBox } from './screen/drawn';
 
 /*
@@ -205,12 +205,7 @@ function gradientPaint(
   width: number,
   height: number,
   box: { x: number; y: number; width: number; height: number },
-  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'reverse'> & {
-    from: string;
-    to: string;
-    stops?: GradientStop[];
-    noise?: NoiseGradient;
-  },
+  gradient: Omit<GradientStyle, 'opacity' | 'blend'>,
 ): Surface {
   return exactGradient(
     width,
@@ -219,10 +214,7 @@ function gradientPaint(
     gradient.noise
       ? { ramp: noiseRamp(gradient.noise) }
       : {
-          stops: gradient.stops ?? [
-            { at: 0, color: gradient.from },
-            { at: 1, color: gradient.to },
-          ],
+          stops: styleStops(gradient),
         },
     gradient.reverse,
   );
@@ -430,9 +422,9 @@ export function exactStyled(
   const paintOfStroke = (stroke: StrokeStyle): Paint => {
     if (stroke.gradient) {
       return gradientPaint(area.width, area.height, inArea, {
-        ...stroke.gradient,
         scale: 100,
         reverse: false,
+        ...stroke.gradient,
       });
     }
     return stroke.pattern

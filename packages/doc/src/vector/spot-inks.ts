@@ -243,7 +243,7 @@ export type InkMarks = {
 /** A step whose gradients go from one amount of ink to the next evenly: how far apart the eye sees colors says nothing of an ink. */
 function byAmount(step: Step): Step {
   const even = Object.keys(step.values).filter(
-    (key) => key.endsWith('Between') && step.values[key] === 'even',
+    (key) => key.endsWith('Between') && step.values[key] !== 'plain',
   );
   return even.length
     ? {

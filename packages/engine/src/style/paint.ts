@@ -1,4 +1,6 @@
 import type { GradientField } from '../core/paint/gradient-field';
+import { mixedStops } from '../core/paint/gradient-mix';
+import { lineToEdge } from '../core/paint/paint-geometry';
 import type { GradientStyle } from '../layers/style';
 
 /*
@@ -13,32 +15,37 @@ type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * A style gradient's field over `box` (what is drawn, in pixels of what
- * it is painted on): from the box's middle along the angle, long enough
- * to cross the box (linear, reflected) or to its corners (radial, angle,
- * diamond), times the scale.
+ * it is painted on), as Photoshop lays it: from the box's middle (moved)
+ * along the angle to where the box ends, times the scale.
  */
 export function styleGradientField(
   box: Box,
-  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale'>,
+  gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'x' | 'y'>,
 ): GradientField {
   const scale = gradient.scale / 100;
   const radians = (gradient.angle * Math.PI) / 180;
   const dx = Math.cos(radians);
   const dy = -Math.sin(radians);
-  const diagonal = Math.hypot(box.width, box.height) / 2;
-  const half =
-    ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2) * scale;
   return {
     shape: gradient.style,
-    cx: box.x + box.width / 2,
-    cy: box.y + box.height / 2,
+    cx: box.x + box.width * (0.5 + (gradient.x ?? 0) / 100),
+    cy: box.y + box.height * (0.5 + (gradient.y ?? 0) / 100),
     direction: Math.atan2(dy, dx),
-    length:
-      gradient.style === 'linear' || gradient.style === 'reflected'
-        ? half
-        : diagonal * scale,
+    length: lineToEdge(box.width, box.height, radians) * scale,
   };
 }
+
+/** A style gradient's colors along it, those its way of mixing goes through with them. */
+export const styleStops = (
+  gradient: Pick<GradientStyle, 'from' | 'to' | 'stops' | 'between'>,
+) =>
+  mixedStops(
+    gradient.stops ?? [
+      { at: 0, color: gradient.from },
+      { at: 1, color: gradient.to },
+    ],
+    gradient.between ?? 'plain',
+  );
 
 /**
  * Where a pixel's place (x, y) falls on a repeating tile `tileWidth`

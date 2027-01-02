@@ -5,16 +5,10 @@ import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { betweenOf, noiseFillProps, solidFill } from '../noise-gradient';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
-import { radialFillProps } from '../radial-fill';
+import { gradedFill, radialFillProps, turnedFill } from '../radial-fill';
 import { outlineProps } from '../stroke';
 import { threeDProps } from '../three-d';
 import { pathOutline, pathVector } from './vector';
-
-const gradient = (values: Record<string, unknown>) =>
-  values.fillStyle === 'gradient';
-
-const graded = (values: Record<string, unknown>) =>
-  values.fillStyle === 'gradient' || values.fillStyle === 'radial';
 
 const outlined = (values: Record<string, unknown>) =>
   Number(values.strokeWidth) > 0;
@@ -58,12 +52,12 @@ export const path = defineLayer({
       default: 'solid',
       options: FILL_STYLE_OPTIONS,
     }),
-    fill: prop.color({ label: 'Fill', default: '#ffffff', alpha: true }),
+    fill: prop.color({ label: 'Fill', default: '#ffffff', alpha: 'part' }),
     fillEnd: prop.color({
       label: 'Gradient end',
       default: '#3366ff',
-      alpha: true,
-      visible: (values) => graded(values) && solidFill(values),
+      alpha: 'part',
+      visible: (values) => gradedFill(values) && solidFill(values),
     }),
     fillStops: prop.stops({
       label: 'Gradient colors',
@@ -71,9 +65,9 @@ export const path = defineLayer({
       default: [],
       ends: ['fill', 'fillEnd'],
       between: 'fillBetween',
-      visible: (values) => graded(values) && solidFill(values),
+      visible: (values) => gradedFill(values) && solidFill(values),
     }),
-    fillBetween: betweenOf((values) => graded(values) && solidFill(values)),
+    fillBetween: betweenOf((values) => gradedFill(values) && solidFill(values)),
     fillAngle: prop.number({
       label: 'Gradient angle',
       default: 90,
@@ -81,9 +75,9 @@ export const path = defineLayer({
       max: 360,
       unit: '°',
       slider: true,
-      visible: gradient,
+      visible: turnedFill,
     }),
-    ...noiseFillProps(graded),
+    ...noiseFillProps(gradedFill),
     ...radialFillProps(),
     ...patternFillProps(),
     fillRule: prop.select({

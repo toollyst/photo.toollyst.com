@@ -76,7 +76,17 @@ describe('style paints', () => {
       angle: 0,
       scale: 100,
     });
-    expect(radial.length).toBeCloseTo(Math.hypot(100, 40) / 2);
+    // To where the box ends along its angle, as Photoshop's own pictures have it.
+    expect(radial.length).toBeCloseTo(50);
+    const turned = styleGradientField(box, {
+      style: 'diamond',
+      angle: 45,
+      scale: 100,
+      x: 10,
+      y: -50,
+    });
+    expect(turned.length).toBeCloseTo(20 * Math.SQRT2);
+    expect(turned).toMatchObject({ cx: 70, cy: 20 });
   });
 
   it('places a pattern’s tile from its origin, scaled and turned', () => {

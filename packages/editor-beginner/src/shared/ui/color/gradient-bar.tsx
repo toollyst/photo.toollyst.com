@@ -7,7 +7,7 @@ import {
   turnedGradient,
 } from '@photo/doc';
 import { ColorButton, cn, follow, type Photo, useT } from '@photo/editor';
-import { sameData } from '@photo/engine';
+import { gradientStops, sameData } from '@photo/engine';
 import { NumberInput } from '@photo/ui-fields';
 import { ArrowLeftRightIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
@@ -35,13 +35,21 @@ const paintOf = (color: string) =>
 export const gradientCss = (
   colors: readonly { at: number; color: string }[],
   between = 'plain',
-) =>
-  `linear-gradient(to right${between === 'even' ? ' in oklab' : ''}, ${[
-    ...colors,
-  ]
-    .sort((a, b) => a.at - b.at)
+) => {
+  const sorted = [...colors].sort((a, b) => a.at - b.at);
+  const mixed =
+    between === 'plain' || between === 'even' || sorted.length < 2
+      ? sorted
+      : gradientStops(
+          sorted[0].color,
+          sorted.slice(1, -1),
+          sorted[sorted.length - 1].color,
+          between,
+        ).map((stop) => ({ at: stop.at * 100, color: stop.color }));
+  return `linear-gradient(to right${between === 'even' ? ' in oklab' : ''}, ${mixed
     .map(({ at, color }) => `${paintOf(color)} ${at}%`)
     .join(', ')})`;
+};
 
 type Colors = NonNullable<ReturnType<typeof gradientColors>>;
 
@@ -76,7 +84,7 @@ function ColorOf({
     <ColorButton
       label={t('Color {number}', { number: picked + 1 })}
       value={now.color}
-      alpha
+      alpha={where.of === 'fill' ? 'part' : true}
       place={{ stepId: where.stepId, at: now.place }}
       onChange={(color) => changeColor(photoId, where, picked, { color })}
     />

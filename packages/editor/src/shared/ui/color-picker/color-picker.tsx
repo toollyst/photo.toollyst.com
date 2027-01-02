@@ -68,15 +68,15 @@ function Row({
  * kept by name, one picked lately, or one off the photo.
  */
 export function ColorPicker({
-  value,
+  value: given,
   alpha,
   place,
-  onChange,
+  onChange: change,
   onDrop,
 }: {
   value: string;
-  /** It may be none. */
-  alpha: boolean;
+  /** It may be none; `part`: and seen through in part. */
+  alpha: boolean | 'part';
   place?: ColorPlaceOf;
   onChange: (value: string) => void;
   /** The photo is to be pressed, or something else opened: the picker is in the way. */
@@ -85,7 +85,12 @@ export function ColorPicker({
   const t = useT();
   const sources = useContext(ColorSourcesContext);
   const recent = useRecentColors();
-  const none = value === 'transparent';
+  const none = given === 'transparent';
+  // The color, and how much of it shows, each kept as the other changes.
+  const value = none ? given : given.slice(0, 7);
+  const seen = given.length === 9 ? given.slice(7) : '';
+  const onChange = (next: string) =>
+    change(next.length === 7 && alpha === 'part' ? next + seen : next);
   const [mode, setMode] = useState<Mode>('hex');
   const [draft, setDraft] = useState<string | null>(null);
   // A gray has no hue, black no saturation: those of the hand are kept.
@@ -205,6 +210,30 @@ export function ColorPicker({
           />
         ) : null}
       </div>
+      {alpha === 'part' && !none ? (
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span aria-hidden="true">{t('Opacity')}</span>
+          <NumberInput
+            label={t('Opacity')}
+            value={seen ? Math.round(Number.parseInt(seen, 16) / 2.55) : 100}
+            min={0}
+            max={100}
+            step={1}
+            unit="%"
+            onChange={(shown) =>
+              change(
+                shown >= 100
+                  ? value
+                  : value +
+                      Math.round(shown * 2.55)
+                        .toString(16)
+                        .padStart(2, '0'),
+              )
+            }
+            className="w-20"
+          />
+        </div>
+      ) : null}
       <Row name={t('The photo’s colors')}>
         {(sources?.photo ?? []).map((color) => (
           <ColorSwatchButton

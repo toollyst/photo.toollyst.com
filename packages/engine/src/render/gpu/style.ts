@@ -1,8 +1,5 @@
-import { type NoiseGradient, noiseRamp } from '../../core/paint/noise-gradient';
-import {
-  type GradientStop,
-  paintStopValues,
-} from '../../core/paint/paint-geometry';
+import { noiseRamp } from '../../core/paint/noise-gradient';
+import { paintStopValues } from '../../core/paint/paint-geometry';
 import { type PatternName, patternTile } from '../../core/paint/pattern';
 import { mapped } from '../../core/pixels/mapped';
 import type {
@@ -12,7 +9,11 @@ import type {
   StrokeStyle,
 } from '../../layers/style';
 import { blendsUnder, styleReach, upwards } from '../../style/effects';
-import { patternPlace, styleGradientField } from '../../style/paint';
+import {
+  patternPlace,
+  styleGradientField,
+  styleStops,
+} from '../../style/paint';
 import { blendPictures } from './blend';
 import { drawnBoxOf } from './bounds';
 import { compositePictures } from './composite';
@@ -194,12 +195,7 @@ export async function styledPicture(
 
   /** A gradient over the window, across what is drawn. */
   const gradientPaint = (
-    gradient: Pick<GradientStyle, 'style' | 'angle' | 'scale' | 'reverse'> & {
-      from: string;
-      to: string;
-      stops?: GradientStop[];
-      noise?: NoiseGradient;
-    },
+    gradient: Omit<GradientStyle, 'opacity' | 'blend'>,
   ) => {
     const field = styleGradientField(inArea, gradient);
     return keep(
@@ -211,10 +207,7 @@ export async function styledPicture(
         gradient.noise
           ? { ramp: noiseRamp(gradient.noise) }
           : {
-              stops: gradient.stops ?? [
-                { at: 0, color: gradient.from },
-                { at: 1, color: gradient.to },
-              ],
+              stops: styleStops(gradient),
             },
         gradient.reverse,
       ),
@@ -337,9 +330,9 @@ export async function styledPicture(
     const paintOfStroke = (stroke: StrokeStyle): Paint => {
       if (stroke.gradient) {
         return gradientPaint({
-          ...stroke.gradient,
           scale: 100,
           reverse: false,
+          ...stroke.gradient,
         });
       }
       return stroke.pattern

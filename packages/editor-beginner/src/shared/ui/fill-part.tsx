@@ -8,6 +8,7 @@ import {
   setGroupsOpen,
   useT,
 } from '@photo/editor';
+import { gradedFill, turnedFill } from '@photo/engine';
 import { type CSSProperties, useId } from 'react';
 
 import { FILLS, fillIn, paintOf } from '../lib/fills';
@@ -73,6 +74,27 @@ const KINDS: readonly Kind[] = [
     look: { background: 'radial-gradient(currentColor, transparent 75%)' },
   },
   {
+    kind: 'reflected',
+    name: msg('Reflected gradient'),
+    look: {
+      background:
+        'linear-gradient(to right, transparent, currentColor, transparent)',
+    },
+  },
+  {
+    kind: 'angle',
+    name: msg('Angle gradient'),
+    look: { background: 'conic-gradient(currentColor, transparent)' },
+  },
+  {
+    kind: 'diamond',
+    name: msg('Diamond gradient'),
+    look: {
+      background:
+        'conic-gradient(from 45deg, currentColor 25%, transparent 25% 50%, currentColor 50% 75%, transparent 75%)',
+    },
+  },
+  {
     kind: 'freeform',
     name: msg('Freeform gradient'),
     look: {
@@ -108,7 +130,7 @@ export function FillKinds({ kinds, value, onPick }: FillKindsProps) {
 function KindsRow({ kinds, value, onPick }: FillKindsProps) {
   const t = useT();
   return (
-    <div role="toolbar" aria-label={t('Fill type')} className="flex">
+    <div role="toolbar" aria-label={t('Fill type')} className="flex flex-wrap">
       {kinds.map((each) => (
         <BarTile
           key={each.kind}
@@ -129,8 +151,6 @@ function KindsRow({ kinds, value, onPick }: FillKindsProps) {
     </div>
   );
 }
-
-const GRADED = ['gradient', 'radial'];
 
 /**
  * The fill of a shape or a path: which kind, its color or the colors it
@@ -181,7 +201,7 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
           <ColorButton
             label={t('Fill color')}
             value={color}
-            alpha
+            alpha="part"
             place={{ stepId: step.id, at: 'fill' }}
             onChange={(fill) => set({ fill })}
             className="ml-2"
@@ -191,10 +211,10 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
       {kind === 'pattern' ? (
         <PatternPicker photo={photo} step={step} layer={layer} />
       ) : null}
-      {GRADED.includes(kind) && values.fillGradientType !== 'noise' ? (
+      {gradedFill(values) && values.fillGradientType !== 'noise' ? (
         <GradientBar photo={photo} where={{ stepId: step.id, of: 'fill' }} />
       ) : null}
-      {kind === 'gradient' ? (
+      {turnedFill(values) ? (
         <ValueLine
           id={`${id}-angle`}
           name={t('Angle')}
@@ -209,7 +229,7 @@ export function FillPart({ photo, step }: { photo: Photo; step: Step }) {
           keys={['fillAngle']}
         />
       ) : null}
-      {GRADED.includes(kind) || kind === 'freeform' ? (
+      {gradedFill(values) || kind === 'freeform' ? (
         <GradientButton photoId={photo.id} />
       ) : null}
     </section>

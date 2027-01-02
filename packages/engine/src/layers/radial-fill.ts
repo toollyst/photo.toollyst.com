@@ -6,10 +6,24 @@ import { prop } from '../schema';
  * drags them. A linear one's ends along its line; the freeform's points;
  * the radial's middle in the box, how far it reaches (a share of the
  * ellipse touching the box's sides) and its focal point (where the first
- * color is, toward the edge).
+ * color is, toward the edge). Photoshop's others run from a middle too: a
+ * radial one that stays a circle, a reflected one (the same both ways), one
+ * that turns round it and one in squares.
  */
 
 type Values = Record<string, unknown>;
+
+/** The fills that run from a middle out, however they are shaped. */
+const FROM_MIDDLE = ['radial', 'reflected', 'angle', 'diamond'];
+
+/** Whether the fill is a gradient through its colors: not a freeform one. */
+export const gradedFill = (values: Values) =>
+  values.fillStyle === 'gradient' ||
+  FROM_MIDDLE.includes(String(values.fillStyle));
+
+/** Whether it is one that is turned to an angle. */
+export const turnedFill = (values: Values) =>
+  gradedFill(values) && values.fillStyle !== 'radial';
 
 /** The values a linear, radial or freeform fill adds, in order; how its colors are mixed first. */
 export const RADIAL_FILL_KEYS = [
@@ -20,6 +34,7 @@ export const RADIAL_FILL_KEYS = [
   'fillCenterX',
   'fillCenterY',
   'fillRadius',
+  'fillRound',
   'fillFocusX',
   'fillFocusY',
 ] as const;
@@ -48,6 +63,8 @@ export function radialFillProps(
 ) {
   const visible = (values: Values) =>
     shows(values) && values.fillStyle === 'radial';
+  const middle = (values: Values) =>
+    shows(values) && FROM_MIDDLE.includes(String(values.fillStyle));
   const place = (label: string) =>
     prop.number({
       label,
@@ -57,7 +74,7 @@ export function radialFillProps(
       max: 200,
       unit: '%',
       slider: true,
-      visible,
+      visible: middle,
     });
   const focus = (label: string) =>
     prop.number({
@@ -104,12 +121,18 @@ export function radialFillProps(
     fillCenterY: place('Gradient middle down'),
     fillRadius: prop.number({
       label: 'Gradient size',
-      hint: 'How far it reaches, as a share of the ellipse touching the box’s sides.',
+      hint: 'How far it reaches: a radial one as a share of the ellipse touching the box’s sides, the others and a circle of half the box’s longer side.',
       default: 100,
-      min: 1,
+      min: 0.1,
       max: 400,
       unit: '%',
       slider: true,
+      visible: (values) => middle(values) && values.fillStyle !== 'angle',
+    }),
+    fillRound: prop.boolean({
+      label: 'Gradient is a circle',
+      hint: 'A circle in any box; off, it is stretched to the box as an ellipse.',
+      default: false,
       visible,
     }),
     fillFocusX: focus('Focal point across'),

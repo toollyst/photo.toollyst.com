@@ -100,6 +100,7 @@ const FOLDS: Fold[] = [
       'strokeGradientEnd',
       'strokeGradientStops',
       'strokeGradientAngle',
+      'strokeGradientBetween',
       'widthProfile',
       'widthPoints',
     ],
@@ -163,10 +164,11 @@ const FOLDS: Fold[] = [
   {
     topic: 'radial',
     keys: [...RADIAL_FILL_KEYS],
-    names: 'fillBetween, fillPoints, fillCenter…, fillRadius, fillFocus…',
+    names:
+      'fillBetween, fillPoints, fillCenter…, fillRadius, fillRound, fillFocus…',
     what: 'gradient fills',
     intro:
-      'A shape’s or closed path’s freeform gradient (fillStyle "freeform": fillPoints, colors anywhere in the box blending by nearness) or radial one (fillStyle "radial", from fill out to fillEnd), as Illustrator’s gradient tools set them; fillBetween on any gradient:',
+      'A shape’s or closed path’s freeform gradient (fillStyle "freeform": fillPoints, colors anywhere in the box blending by nearness) or one from a middle: fillStyle "radial" (from fill out to fillEnd; fillRound keeps it a circle), "reflected" (the same both ways along fillAngle), "angle" (round the middle from fillAngle) or "diamond" (squares turned to fillAngle); fillBetween on any gradient:',
   },
   {
     topic: '3d',
@@ -199,7 +201,7 @@ const FOLDS: Fold[] = [
     names: 'fillGradient…',
     what: 'a noise gradient fill',
     intro:
-      'A shape’s or closed path’s gradient (fillStyle "gradient" or "radial") as Photoshop’s noise gradient: fillGradientType "noise" ("solid" runs through its colors; fill, fillEnd and fillStops are left alone), and:',
+      'A shape’s or closed path’s gradient (fillStyle "gradient", "radial", "reflected", "angle" or "diamond") as Photoshop’s noise gradient: fillGradientType "noise" ("solid" runs through its colors; fill, fillEnd and fillStops are left alone), and:',
   },
   {
     topic: 'paragraph',
@@ -563,6 +565,8 @@ async function topicHelp(
     case 'radial':
     case 'radial-fill':
     case 'freeform':
+    case 'reflected':
+    case 'diamond':
     case 'gradients':
       return foldHelp(FOLDS[8]);
     case '3d':

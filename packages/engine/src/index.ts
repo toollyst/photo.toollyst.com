@@ -421,10 +421,13 @@ export {
 export type { NoiseGradient } from './core/paint/noise-gradient';
 export { noiseGradientValues } from './core/paint/noise-gradient';
 export {
+  type Between,
   type ColorStop,
   colorAt,
   type GradientStop,
+  gradientLine,
   gradientStops,
+  lineToEdge,
 } from './core/paint/paint-geometry';
 export { PATTERNS, type PatternName, patternTile } from './core/paint/pattern';
 export {
@@ -1054,7 +1057,7 @@ export {
   wholeValues,
 } from './layers/patch/whole';
 export { PATTERN_FILL_KEYS } from './layers/pattern-fill';
-export { RADIAL_FILL_KEYS } from './layers/radial-fill';
+export { gradedFill, RADIAL_FILL_KEYS, turnedFill } from './layers/radial-fill';
 export {
   assetRefs,
   fillsByModel,

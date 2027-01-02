@@ -101,6 +101,7 @@ export function outlineStrokeEdit(
       fillEnd: props.strokeGradientEnd,
       fillStops: props.strokeGradientStops ?? [],
       fillAngle: props.strokeGradientAngle ?? 0,
+      fillBetween: props.strokeGradientBetween ?? 'plain',
     }),
     strokeGradient: 'none',
     fillRule: 'nonzero',

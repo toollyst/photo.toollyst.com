@@ -65,19 +65,16 @@ function carried(
 ) {
   const free = unlocked(photo);
   const gone = moves.length ? moveAll(free, moves, frame) : null;
-  return (
-    gone &&
-    gone.steps.map((step, i) => {
-      const was = photo.steps[i];
-      if (step === free.steps[i]) return was;
-      const { locked: _, holds: __, ...rest } = step;
-      return {
-        ...rest,
-        ...(was.locked ? { locked: was.locked } : {}),
-        ...(was.holds ? { holds: was.holds } : {}),
-      };
-    })
-  );
+  return gone?.steps.map((step, i) => {
+    const was = photo.steps[i];
+    if (step === free.steps[i]) return was;
+    const { locked: _, holds: __, ...rest } = step;
+    return {
+      ...rest,
+      ...(was.locked ? { locked: was.locked } : {}),
+      ...(was.holds ? { holds: was.holds } : {}),
+    };
+  });
 }
 
 /** What is on each page: the layers and loose steps mostly on it, the outermost of each, bottom first. */

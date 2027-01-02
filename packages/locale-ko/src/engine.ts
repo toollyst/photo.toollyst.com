@@ -1255,8 +1255,8 @@ export const engine: Messages = {
   'Moved down': '세로로 옮김',
   'How far the gradient’s middle is from the photo’s, as a share of its shorter side.':
     '그라데이션의 가운데가 사진의 가운데에서 떨어진 정도입니다. 짧은 변에 대한 비율입니다.',
-  'How far it reaches, as a share of the ellipse touching the box’s sides.':
-    '얼마나 멀리 닿는지입니다. 상자의 변에 닿는 타원에 대한 비율입니다.',
+  'How far it reaches: a radial one as a share of the ellipse touching the box’s sides, the others and a circle of half the box’s longer side.':
+    '얼마나 멀리 가는지입니다. 방사형은 상자에 닿는 타원, 나머지와 원은 상자 긴 변의 절반에 대한 비율입니다.',
   'Focal point across': '초점 가로',
   'Focal point down': '초점 세로',
   'Where the first color is, as a share of the way from the middle to the edge; 0 is the middle.':
@@ -2513,6 +2513,12 @@ export const engine: Messages = {
   'Stroke gradient end': '획 그라데이션 끝',
   'Stroke gradient style': '획 그라데이션 스타일',
   'Stroke gradient angle': '획 그라데이션 각도',
+  'Stroke gradient scale': '획 그라데이션 비율',
+  'Reverse stroke gradient': '획 그라데이션 반전',
+  'Gradient moved across': '그라데이션 가로 이동',
+  'Gradient moved down': '그라데이션 세로 이동',
+  'How far from the middle of what is drawn the gradient’s middle is.':
+    '그라데이션의 가운데가 그려진 것의 가운데에서 얼마나 떨어졌는지입니다.',
   'Stroke pattern': '획 패턴',
   'In the stroke color.': '획 색으로 그립니다.',
   'Stroke pattern background': '획 패턴 배경',
@@ -3265,9 +3271,16 @@ export const engine: Messages = {
   'How much of a shade is mixed: less leaves flatter colors.':
     '사이의 색을 얼마나 섞는지입니다. 줄이면 색이 평평해집니다.',
   'Between colors': '사이 섞기',
-  'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray.':
-    '눈에 고르게는 먼 두 색의 가운데가 탁해지지 않습니다. 파랑에서 노랑으로 갈 때 회색이 아니라 초록을 지납니다.',
+  'Even to the eye keeps the middle of far colors clear, not muddy: blue to yellow goes through green, not gray. Eased leaves and reaches each color softly, as Photoshop’s Classic (even to the eye: its Perceptual, by light: its Linear); Smooth is one line through them all.':
+    '눈에 고르게는 먼 두 색의 가운데가 탁해지지 않습니다. 파랑에서 노랑으로 갈 때 회색이 아니라 초록을 지납니다. 천천히는 색마다 천천히 떠나고 천천히 닿습니다(포토샵의 클래식, 눈에 고르게는 지각적, 빛으로는 선형). 부드럽게는 모든 색을 한 줄로 잇습니다.',
   'Even to the eye': '눈에 고르게',
+  Eased: '천천히',
+  'Eased, even to the eye': '천천히, 눈에 고르게',
+  'By light': '빛으로',
+  'Eased, by light': '천천히, 빛으로',
+  'Gradient is a circle': '그라데이션을 원으로',
+  'A circle in any box; off, it is stretched to the box as an ellipse.':
+    '상자가 어떤 모양이든 원으로 둡니다. 끄면 상자에 맞춰 타원이 됩니다.',
   'Plain mix': '그대로',
   'Drawn in': '그리는 색',
   'What photos show': '사진에 담긴 것',

@@ -78,9 +78,9 @@ const pdfName = (text: string) =>
 export const pdfNumber = (value: number, digits = 2) =>
   String(Number(value.toFixed(digits)));
 
-/** A `#rrggbb` color as PDF's 0–1 `r g b`; null for `transparent`. */
+/** A `#rrggbb` color (`#rrggbbaa` without how much shows) as PDF's 0–1 `r g b`; null for `transparent`. */
 export function pdfRgb(color: string): string | null {
-  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  const match = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(color);
   if (!match) return null;
   const value = Number.parseInt(match[1], 16);
   return [value >> 16, (value >> 8) & 255, value & 255]

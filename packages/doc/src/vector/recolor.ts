@@ -27,11 +27,13 @@ export type Recolor = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+/** And one seen through in part. */
+const PAINTED = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 
 type Rgb = [number, number, number];
 
 const rgbOf = (hex: string): Rgb => {
-  const value = Number.parseInt(hex.slice(1), 16);
+  const value = Number.parseInt(hex.slice(1, 7), 16);
   return [value >> 16, (value >> 8) & 255, value & 255];
 };
 
@@ -80,28 +82,31 @@ function rgbOfHsl([h, s, l]: Rgb): Rgb {
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
 
-/** One color as `change` makes it; itself when nothing applies. */
+/** One color as `change` makes it, seen through as much as it was; itself when nothing applies. */
 export function recolor(color: string, change: Recolor): string {
-  if (!HEX.test(color)) return color;
+  if (!PAINTED.test(color)) return color;
+  const seen = color.slice(7).toLowerCase();
   const rgb = rgbOf(color);
   const tolerance = change.tolerance ?? 0;
   for (const { from, to } of change.map ?? []) {
     if (!HEX.test(from) || !HEX.test(to)) continue;
     const other = rgbOf(from);
     const distance = Math.hypot(...rgb.map((c, i) => c - other[i]));
-    if (distance <= tolerance) return to.toLowerCase();
+    if (distance <= tolerance) return to.toLowerCase() + seen;
   }
   const { hue = 0, saturation = 0, lightness = 0 } = change;
   if (!hue && !saturation && !lightness) return color;
   const [h, s, l] = hslOf(rgb);
   const shift = (value: number, by: number) =>
     by >= 0 ? value + (1 - value) * (by / 100) : value * (1 + by / 100);
-  return hexOf(
-    rgbOfHsl([
-      (h + hue + 360) % 360,
-      shift(s, saturation),
-      shift(l, lightness),
-    ]),
+  return (
+    hexOf(
+      rgbOfHsl([
+        (h + hue + 360) % 360,
+        shift(s, saturation),
+        shift(l, lightness),
+      ]),
+    ) + seen
   );
 }
 

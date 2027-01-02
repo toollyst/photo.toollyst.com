@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@photo/editor';
+import { gradedFill } from '@photo/engine';
 
 import { gradientCss } from './color/gradient-bar';
 
@@ -43,7 +44,7 @@ export function ownPaints(values: Readonly<Record<string, unknown>>) {
     fill:
       values.shape === 'line' || fill === undefined
         ? null
-        : values.fillStyle === 'gradient' || values.fillStyle === 'radial'
+        : gradedFill(values)
           ? gradientCss([
               { at: 0, color: String(fill) },
               { at: 100, color: String(values.fillEnd ?? fill) },

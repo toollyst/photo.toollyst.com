@@ -23,7 +23,7 @@ import {
   upwards,
   within,
 } from '../style/effects';
-import { styleGradientField } from '../style/paint';
+import { styleGradientField, styleStops } from '../style/paint';
 import { letGoOf } from './cache';
 import { createCanvas } from './canvas';
 import { fieldCanvas, rampCanvas, rampOf } from './gradient-field';
@@ -100,23 +100,14 @@ function gradientPaint(
   box: Window,
   gradient: GradientStyle,
 ): CanvasGradient | CanvasPattern {
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-  const scale = gradient.scale / 100;
-  const along = gradient.stops ?? [
-    { at: 0, color: gradient.from },
-    { at: 1, color: gradient.to },
-  ];
+  const along = styleStops(gradient);
   const colors = gradient.reverse
-    ? along.map((stop) => ({ at: 1 - stop.at, color: stop.color })).reverse()
+    ? along.map((stop) => ({ ...stop, at: 1 - stop.at })).reverse()
     : along;
-  const radians = (gradient.angle * Math.PI) / 180;
-  const dx = Math.cos(radians);
-  const dy = -Math.sin(radians);
-  const diagonal = Math.hypot(box.width, box.height) / 2;
-  // Long enough to cross the box along the angle.
-  const half =
-    ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2) * scale;
+  const field = styleGradientField(box, gradient);
+  const { cx, cy, length } = field;
+  const dx = Math.cos(field.direction) * length;
+  const dy = Math.sin(field.direction) * length;
   if (
     gradient.noise ||
     gradient.style === 'angle' ||
@@ -124,7 +115,6 @@ function gradientPaint(
   ) {
     // Drawn once over the canvas, from the box's middle: a noise
     // gradient's ramp in every style, angle and diamond in its colors.
-    const field = styleGradientField(box, gradient);
     const { width, height } = context.canvas;
     let canvas: OffscreenCanvas;
     if (gradient.noise) {
@@ -140,17 +130,16 @@ function gradientPaint(
     if (pattern) return pattern;
   }
   if (gradient.style === 'radial') {
-    const radius = diagonal * scale;
     return withStops(
-      context.createRadialGradient(cx, cy, 0, cx, cy, radius),
+      context.createRadialGradient(cx, cy, 0, cx, cy, length),
       colors,
     );
   }
   const paint = context.createLinearGradient(
-    cx - dx * half,
-    cy - dy * half,
-    cx + dx * half,
-    cy + dy * half,
+    cx - dx,
+    cy - dy,
+    cx + dx,
+    cy + dy,
   );
   if (gradient.style === 'reflected') {
     // Its start in the middle, its end at both ends.
@@ -377,9 +366,9 @@ export function styled(
         outContext,
         { ...box, x: box.x - area.x, y: box.y - area.y },
         {
-          ...stroke.gradient,
           scale: 100,
           reverse: false,
+          ...stroke.gradient,
           opacity: 100,
           blend: 'source-over',
         },
