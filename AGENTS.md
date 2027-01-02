@@ -31,7 +31,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 
 ## 일하는 법
 
-- **지금 하는 일은 [docs/build/README.md](docs/build/README.md)의 진행표입니다**(사용자, 2026-12-23, 반드시 지킴): 항목마다 메인 세션이 혼자, 서브에이전트 없이(사용자, 2026-12-26) 기획서 쓰기 → 코드와 웹 조사 → 확정(모자라면 다시 조사) → 개발 → 기획서대로 됐는지 검증(모자라면 다시)으로 끝까지 만들고, 단위마다 올리고, 멈추지 않고 다음 항목으로 갑니다. 건너뛴 단계는 `pnpm check:loop`와 GitHub Actions가 실패로 만듭니다. 생성 AI는 가장 마지막입니다.
+- **지금 하는 일은 [docs/build/README.md](docs/build/README.md)의 진행표입니다**(사용자, 2026-12-23, 반드시 지킴): 항목마다 메인 세션이 혼자, 서브에이전트 없이(사용자, 2026-12-26) 기획서 쓰기 → 코드와 웹 조사 → 확정(모자라면 다시 조사) → 개발 → 기획서대로 됐는지 검증(모자라면 다시)으로 끝까지 만들고, 단위마다 올리고, 멈추지 않고 다음 항목으로 갑니다. 건너뛴 단계는 `pnpm check:loop`와 GitHub Actions가 실패로 만듭니다. 생성 AI는 가장 마지막입니다. **새 세션은 [docs/build/HANDOFF.md](docs/build/HANDOFF.md)부터 읽습니다**: 지금의 자리, 바로 다음 할 일, 도구와 함정이 있습니다.
 - 계획과 결정이 있는 곳: 저장소·AI(MCP)·플랫폼 [docs/ai-and-platform.md](docs/ai-and-platform.md), 에이전트가 사람만큼 [docs/agent-parity.md](docs/agent-parity.md), desktop 전략 [docs/desktop-strategy.md](docs/desktop-strategy.md), 기기의 모델 [docs/local-models.md](docs/local-models.md), 1·2차의 범위 [docs/release-plan.md](docs/release-plan.md), 무엇을 언제 넣었는지 [docs/releases.md](docs/releases.md). 차수는 사용자가 정합니다.
 - **화면의 기준은 디자인 캔버스 하나입니다**([Toollyst Photo · 프로덕션](https://claude.ai/artifact/YGX9VctCHKqzJ9mxWQpT95)): 고치는 법은 [ui.md](.claude/rules/ui.md)에 있습니다.
 
