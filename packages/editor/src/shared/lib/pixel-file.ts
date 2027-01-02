@@ -11,16 +11,20 @@ import { isFloatTiff, renderEngine } from '@photo/engine';
 /**
  * A pixel file's straight RGBA bytes: a float TIFF's floats rounded to
  * bytes (a mask's one sample as its alpha, over black), any other picture
- * as the browser decodes it.
+ * as the browser decodes it, its numbers as they are or (`managed`) from
+ * its profile to sRGB.
  */
-export async function pixelFileData(blob: Blob): Promise<ImageData> {
+export async function pixelFileData(
+  blob: Blob,
+  managed = false,
+): Promise<ImageData> {
   if (await isFloatTiff(blob)) {
     const pixels = await renderEngine.readPixelFile(blob);
     return new ImageData(pixels.data, pixels.width, pixels.height);
   }
   const bitmap = await createImageBitmap(blob, {
     premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
+    colorSpaceConversion: managed ? 'default' : 'none',
   });
   try {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);

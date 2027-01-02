@@ -1,7 +1,38 @@
+import {
+  initializeCanvas,
+  type Psd,
+  readPsd,
+  writePsdUint8Array,
+} from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
-import { type PsdFile, type PsdLayer, psdLayers, psdPixels } from '../../src';
+import {
+  BOARD_TOOL,
+  type PhotoDocument,
+  type PsdFile,
+  type PsdLayer,
+  patternPictures,
+  patternsToWrite,
+  psdExportPlan,
+  psdLayers,
+  psdPixels,
+  shapeToPsd,
+  styleToPsd,
+} from '../../src';
 import { layOfPattern } from '../../src/files/psd-pattern';
+import { add, EMPTY } from '../fixtures';
+
+initializeCanvas(
+  () => {
+    throw new Error('No canvas here');
+  },
+  (width, height) =>
+    ({
+      width,
+      height,
+      data: new Uint8ClampedArray(width * height * 4),
+    }) as ImageData,
+);
 
 /*
  * The patterns a Photoshop file holds (R-01): kept as pictures, repeated
@@ -181,5 +212,129 @@ describe('a file with patterns', () => {
       'pattern strokes (as a color)',
       'pattern overlays',
     ]);
+  });
+});
+
+describe('patterns written to a file', () => {
+  const SIZE = { width: 200, height: 100 };
+  const tile = {
+    ...{ width: 8, height: 4 },
+    data: new Uint8ClampedArray(8 * 4 * 4).map((_, i) => (i * 7) % 256),
+  };
+  /** The photo written and read again by the library, its assets named by key. */
+  function again(photo: PhotoDocument) {
+    const plan = psdExportPlan(photo);
+    const { patterns, use } = patternsToWrite(new Map([['water', tile]]));
+    const children = plan.layers.slice(1).map((layer) => ({
+      name: layer.name,
+      ...{ left: 0, top: 0, right: 1, bottom: 1 },
+      imageData: { width: 1, height: 1, data: new Uint8ClampedArray(4) },
+      ...(layer.style ? { effects: styleToPsd(layer.style, SIZE, use) } : {}),
+      ...(layer.shape ? (shapeToPsd(layer.shape, SIZE, use) ?? {}) : {}),
+    }));
+    const file = { ...SIZE, children, patterns } as unknown as Psd;
+    const read = readPsd(writePsdUint8Array(file), {
+      useImageData: true,
+    }) as PsdFile;
+    const pictures = psdPixels(read);
+    const made = psdLayers(read, {
+      name: 'back',
+      assets: Object.fromEntries(
+        pictures.map(({ key }) => [key, key.replace(':', '-')]),
+      ),
+    });
+    return { plan, read, ...made };
+  }
+
+  it('a picture’s in a stroke and an overlay come back as they lay', () => {
+    const style = {
+      styleStroke: true,
+      styleStrokeWidth: 5,
+      styleStrokeFill: 'pattern',
+      styleStrokePattern: 'image',
+      styleStrokePatternImage: 'water',
+      styleStrokePatternSize: 16,
+      styleStrokePatternX: 25,
+      stylePattern: true,
+      stylePatternName: 'image',
+      stylePatternImage: 'water',
+      stylePatternSize: 4,
+      stylePatternAngle: 30,
+      stylePatternOpacity: 60,
+      stylePatternBlend: 'multiply',
+    };
+    const square = add(EMPTY, 'layer:shape', { values: { shape: 'rect' } });
+    const { plan, read, steps, skipped } = again({
+      ...square,
+      steps: square.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? { ...step, values: { ...step.values, ...style } }
+          : step,
+      ),
+    });
+    expect(patternPictures(plan.layers)).toEqual(['water']);
+    // One picture, kept once, every level of it.
+    expect(read.patterns).toHaveLength(1);
+    expect([...(read.patterns?.[0].data ?? [])]).toEqual([...tile.data]);
+    expect(skipped).toEqual([]);
+    const own = steps.find((step) => step.toolId === BOARD_TOOL);
+    expect(own?.values).toMatchObject({
+      ...style,
+      styleStrokePatternImage: 'pattern-water',
+      stylePatternImage: 'pattern-water',
+    });
+  });
+
+  it('a built-in one is drawn in its colors, as large as it shows', () => {
+    const photo = add(EMPTY, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        placement: { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 90 },
+        fill: '#ff0000',
+        fillStyle: 'pattern',
+        fillPattern: 'checker',
+        fillPatternBackground: '#00ff00',
+        fillPatternSize: 10.4,
+        fillPatternAngle: 15,
+        fillPatternY: 50,
+      },
+    });
+    const { read, steps } = again(photo);
+    const [{ bounds, data }] = read.patterns ?? [];
+    expect(bounds).toMatchObject({ w: 10, h: 10 });
+    expect([...data.slice(0, 4)]).toEqual([0, 255, 0, 255]);
+    expect([...data.slice(36, 40)]).toEqual([255, 0, 0, 255]);
+    const path = steps.find((step) => step.toolId === 'layer:path');
+    expect(path?.values).toMatchObject({
+      fillStyle: 'pattern',
+      fillPattern: 'image',
+      fillPatternSize: 10.4,
+      // Turned with its box.
+      fillPatternAngle: 105,
+    });
+  });
+});
+
+describe('a fill a file can’t lay as it is', () => {
+  it.each([
+    ['a gradient across a turned box', { fillStyle: 'gradient' }],
+    [
+      'artwork as a pattern',
+      { fillStyle: 'pattern', fillPattern: 'art', fillPatternArt: 'a' },
+    ],
+    [
+      'bricks of a picture',
+      {
+        fillStyle: 'pattern',
+        ...{ fillPattern: 'image', fillPatternImage: 'water' },
+        fillPatternTile: 'brick-row',
+      },
+    ],
+  ])('%s goes in as its pixels', (_, values) => {
+    const box = { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 30 };
+    const photo = add(EMPTY, 'layer:shape', {
+      values: { shape: 'rect', placement: box, ...values },
+    });
+    expect(psdExportPlan(photo).layers.at(-1)?.shape).toBeUndefined();
   });
 });

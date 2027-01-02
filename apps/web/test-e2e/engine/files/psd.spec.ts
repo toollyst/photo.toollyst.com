@@ -1,3 +1,4 @@
+import { makePng } from '@photo/test-assets';
 import type { Page } from '@playwright/test';
 import {
   initializeCanvas,
@@ -638,6 +639,71 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
   expect(listed.match(/layer:bitmap/g)).toHaveLength(1);
   expect(listed).toContain('layer:path');
   expect(listed).toContain('multiply');
+});
+
+test('patterns save as the file’s own, and open the same', async ({ page }) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  const made = async (name: string, input: object) =>
+    (await callTool(page, name, { photoId: null, ...input }, 'auto')).data;
+  await made('new_canvas', {
+    ...{ width: 400, height: 300, background: '#ffffff', name: 'poster' },
+    ...{ pages: null, gap: null },
+  });
+  const shape = (x: number, rotation: number, values: object) =>
+    made('add_layer', {
+      toolId: 'layer:shape',
+      values: {
+        ...{ shape: 'rect', fill: '#ff0000' },
+        placement: { x, y: 0.2, width: 0.3, height: 0.5, rotation },
+        ...values,
+      },
+      layerId: null,
+    });
+  const { layerId } = await shape(0.1, 0, {});
+  await made('set_values', {
+    stepId: layerId,
+    values: {
+      ...{ styleStroke: true, styleStrokeWidth: 5, styleStrokeFill: 'pattern' },
+      ...{ styleStrokePattern: 'checker', styleStrokePatternSize: 20 },
+      ...{ styleStrokeColor: '#0000ff', styleStrokePatternAngle: 30 },
+    },
+  });
+  // A green picture of 24 × 16, a white stripe across it, over the shape.
+  const href = `data:image/png;base64,${makePng(24, 16, { color: [0, 160, 0] }).toString('base64')}`;
+  await made('swatches', {
+    ...{ kind: 'pattern', action: 'apply', id: null, name: null, swatch: null },
+    ...{ style: null, to: { layers: [layerId] } },
+    pattern: { picture: href, on: 'overlay', size: 16, x: 30 },
+  });
+  await shape(0.55, 30, {
+    ...{ fillStyle: 'pattern', fillPattern: 'stripes' },
+    ...{ fillPatternBackground: '#ffff00', fillPatternSize: 24 },
+  });
+  const points = Array.from({ length: 200 }, (_, i): [number, number] => [
+    ((i % 20) + 0.5) / 20,
+    (Math.floor(i / 20) + 0.5) / 10,
+  ]);
+  const before = await outputAt(page, points);
+  const { psd, bytes } = await exportedPsd(page);
+  // The picture, the checker and the stripes, each once.
+  expect(psd.patterns).toHaveLength(3);
+  const [, left, right] = psd.children ?? [];
+  expect(left.effects?.patternOverlay?.pattern?.id).toBeTruthy();
+  expect(left.effects?.stroke?.[0].fillType).toBe('pattern');
+  expect(right.vectorFill?.type).toBe('pattern');
+  // Out of the pixels: Photoshop draws it over them.
+  expect(pixelAt(left, 90, 120)).toEqual([255, 0, 0, 255]);
+  await openImage(page, {
+    name: 'again.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: bytes,
+  });
+  const after = await outputAt(page, points);
+  const apart = after.filter((color, i) => !near(color, before[i]));
+  // Edges of a stripe or a square may be a little softer: a picture is drawn there.
+  expect(apart.length).toBeLessThan(points.length / 20);
+  expect(new Set(before.map(String)).size).toBeGreaterThan(4);
 });
 
 test('a moved layer saves as a smart object holding it unmoved, and opens the same', async ({

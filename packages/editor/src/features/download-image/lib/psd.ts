@@ -7,6 +7,8 @@ import {
   type PsdLayer,
   type PsdLinkedFile,
   type PsdPlaced,
+  patternPictures,
+  patternsToWrite,
   psdExportPlan,
   shapeToPsd,
   smartCorners,
@@ -34,6 +36,7 @@ import {
 } from '@photo/engine';
 import {
   areaPixels,
+  assetBlob,
   layerFrame,
   type Photo,
   pixelsOf,
@@ -42,6 +45,7 @@ import {
 } from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
+import { pixelFileData } from '../../../shared/lib/pixel-file';
 import { type Smaller, sixteenBitCut } from '../../../shared/lib/smaller';
 import { outputSettingsOf } from './save-for';
 
@@ -55,6 +59,7 @@ import { outputSettingsOf } from './save-for';
  * file it holds is what is on it drawn unmoved, a PNG cut to what its box
  * shows, at the corners its transform takes it to; with the filter layers
  * over it as its smart filters when it is the one layer in a layer of them.
+ * Patterns go in by name, one repeat of each kept in the file.
  * Spot colors go in as spot channels, out of the layers.
  * The saved selections go in as its alpha channels, which ag-psd leaves
  * out: drawn as masks by the worker and added to the bytes it wrote.
@@ -142,6 +147,17 @@ async function cutOut(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/** The pictures the photo's layers repeat as patterns, whole, by asset. */
+async function patternsOf(ids: readonly string[]) {
+  const pictures = new Map<string, ImageData>();
+  for (const id of ids) {
+    const blob = assetBlob(id);
+    if (!blob) continue;
+    pictures.set(id, await pixelFileData(blob, true));
+  }
+  return pictures;
+}
+
 /** The bits a channel the photo's Photoshop file is at: `asked`, else its output layer's bit depth. */
 function bitsFor(photo: Photo, asked?: PsdBits): PsdBits {
   if (asked) return asked;
@@ -176,6 +192,9 @@ export async function psdFile(
   const library = await loadAgPsd();
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
+  const { patterns, use } = patternsToWrite(
+    await patternsOf(patternPictures(plan.layers)),
+  );
   let frame: Size | null = null;
   const linkedFiles: PsdLinkedFile[] = [];
   /** At 16 or 32 bits: each pixel layer's floats, by the layer id it is written with. */
@@ -282,7 +301,7 @@ export async function psdFile(
         blendMode: blendToPsd(layer.blend),
         hidden: layer.hidden,
         ...(layer.style
-          ? { effects: styleToPsd(layer.style, report.frame) }
+          ? { effects: styleToPsd(layer.style, report.frame, use) }
           : {}),
         ...(layer.style?.fill !== undefined
           ? { fillOpacity: layer.style.fill / 100 }
@@ -293,7 +312,9 @@ export async function psdFile(
         ...(layer.knockout ? { knockout: true } : {}),
         ...(layer.clipping ? { clipping: true } : {}),
         // A shape layer: Photoshop draws it from these, its pixels too.
-        ...(layer.shape ? (shapeToPsd(layer.shape, report.frame) ?? {}) : {}),
+        ...(layer.shape
+          ? (shapeToPsd(layer.shape, report.frame, use) ?? {})
+          : {}),
         ...(placedLayer ? { placedLayer } : {}),
         imageData: await pixelsOf(report.blob, report),
       });
@@ -361,6 +382,7 @@ export async function psdFile(
         },
         children,
         ...(linkedFiles.length ? { linkedFiles } : {}),
+        ...(patterns.length ? { patterns } : {}),
         imageData: composite
           ? await pixelsOf(composite.blob, size, {
               x: composite.x,

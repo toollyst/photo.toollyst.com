@@ -6,7 +6,13 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { addLayer, type Edit, type PhotoDocument, settle } from '../src';
+import {
+  addLayer,
+  type Edit,
+  type PhotoDocument,
+  patternsToWrite,
+  settle,
+} from '../src';
 
 /** A photo with nothing done to it. */
 export const EMPTY: PhotoDocument = {
@@ -132,3 +138,6 @@ export function levelsAt(at: Record<number, number>): LevelCounts {
     highlights: at[255] ?? 0,
   };
 }
+
+/** How a Photoshop file says built-in patterns: none of these tests has a picture's. */
+export const drawnPatterns = patternsToWrite(new Map()).use;

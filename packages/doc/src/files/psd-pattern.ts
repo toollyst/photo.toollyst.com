@@ -1,6 +1,13 @@
-import type { Size } from '@photo/engine';
+import {
+  PATTERNS,
+  type PatternLook,
+  type PatternName,
+  type Pixels,
+  patternTile,
+  type Size,
+} from '@photo/engine';
 
-import type { PsdEffect, PsdFile, PsdLayer } from './psd';
+import type { PsdEffect, PsdFile, PsdLayer, PsdPattern } from './psd';
 
 /*
  * The patterns a Photoshop file holds (pure): which of them its layers
@@ -8,7 +15,8 @@ import type { PsdEffect, PsdFile, PsdLayer } from './psd';
  * times its scale, from the layer's reference point when it is linked with
  * the layer and the picture's corner when not, moved by its phase. Here a
  * repeat is a share of the picture's shorter side and moved by shares of
- * itself.
+ * itself. Written, each is the picture repeated, or the built-in pattern
+ * drawn as large as it shows, its colors in it (a file's are pictures).
  */
 
 /** What fills, strokes or overlays with a pattern of the file, by its id. */
@@ -100,5 +108,66 @@ export function layOfPattern(
     angle: -(use.angle ?? 0) || 0,
     x: fine((100 * (along * cos - down * sin)) / width),
     y: fine((100 * (along * sin + down * cos)) / height),
+  };
+}
+
+/** How a pattern is laid on a picture of the size `file`, as the file says it, its repeat among the file's patterns; null where there is nothing to repeat. */
+export type PatternToPsd = (
+  look: PatternLook,
+  color: string,
+  file: Size,
+) => Required<Omit<PsdPatternUse, 'linked' | 'align'>> | null;
+
+/**
+ * The patterns of a file being written: `pictures` by the asset each is,
+ * and the built-in ones drawn as they are asked for (`use`), each once.
+ */
+export function patternsToWrite(pictures: ReadonlyMap<string, Pixels>): {
+  patterns: PsdPattern[];
+  use: PatternToPsd;
+} {
+  const patterns: PsdPattern[] = [];
+  const held = (id: string, name: string, made: () => Pixels): PsdPattern => {
+    const there = patterns.find((each) => each.id === id);
+    if (there) return there;
+    const { width, height, data } = made();
+    const bounds = { x: 0, y: 0, w: width, h: height };
+    const pattern = {
+      ...{ id, name, x: 0, y: 0, bounds },
+      data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    };
+    patterns.push(pattern);
+    return pattern;
+  };
+  const repeat = (look: PatternLook, color: string, width: number) => {
+    const { pattern, image = '', background } = look;
+    if (pattern === 'image') {
+      const picture = pictures.get(image);
+      return picture ? held(image, 'Picture', () => picture) : null;
+    }
+    if (!(PATTERNS as readonly string[]).includes(pattern)) return null;
+    const name = pattern as PatternName;
+    const side = Math.max(2, Math.round(width));
+    const id = `${name}-${side}-${color}-${background}`.replaceAll('#', '');
+    return held(id, name, () => patternTile(name, side, color, background));
+  };
+  return {
+    patterns,
+    use: (look, color, file) => {
+      const width = (look.size * Math.min(file.width, file.height)) / 100;
+      const tile = repeat(look, color, width);
+      if (!tile) return null;
+      const scale = width / tile.bounds.w;
+      return {
+        id: tile.id,
+        name: tile.name,
+        scale,
+        angle: -(look.angle ?? 0) || 0,
+        phase: {
+          x: ((look.x ?? 0) / 100) * width,
+          y: ((look.y ?? 0) / 100) * tile.bounds.h * scale,
+        },
+      };
+    },
   };
 }

@@ -7,7 +7,6 @@ import {
   knockoutOf,
   type LayerStyle,
   layerKindOf,
-  layerStyle,
   listedStyle,
   movesPicture,
   type Placement,
@@ -36,6 +35,7 @@ import {
 import { type BakePlan, drawsOnTop } from '../retouch/bake';
 import { adjustmentToPsd, type PsdAdjustment } from './psd-adjust';
 import { smartFiltersToPsd } from './psd-filters';
+import type { PatternToPsd } from './psd-pattern';
 import { shapeToPsd } from './psd-shape';
 
 /*
@@ -141,16 +141,9 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
             ...each.values,
             opacity: 100,
             blend: 'source-over',
-            // A pattern overlay stays in the pixels: the file has no
-            // pattern to name, and it changes no shape the rest follow.
+            // Its Fill is the file's too.
             ...(isStyled(each.values)
-              ? {
-                  // Pattern strokes too.
-                  ...styleValues({ stroke: patternStrokes(each.values) }),
-                  stylePattern: each.values.stylePattern,
-                  // Its Fill is the file's too.
-                  styleFill: 100,
-                }
+              ? { ...styleValues({}), styleFill: 100 }
               : {}),
             styleBlendIf: false,
             styleKnockout: 'none',
@@ -161,20 +154,13 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
   ),
 });
 
-/** A layer's strokes in a pattern: the file has none to name. */
-const patternStrokes = (values: Record<string, unknown>) =>
-  layerStyle(values)?.stroke?.filter(({ pattern }) => pattern);
-
-/** A layer's style as the file's effects, the hidden ones too: all but the pattern overlay and pattern strokes, drawn in. */
+/** A layer's style as the file's effects, the hidden ones too. */
 function fileStyle(values: Record<string, unknown>): LayerStyle | null {
-  const { patternOverlay: _drawn, stroke, ...rest } = listedStyle(values);
-  const lines = stroke?.filter(({ pattern }) => !pattern);
-  const kept = {
-    ...Object.fromEntries(
-      Object.entries(rest).filter(([, effect]) => effect !== undefined),
+  const kept = Object.fromEntries(
+    Object.entries(listedStyle(values)).filter(
+      ([, effect]) => effect !== undefined,
     ),
-    ...(lines?.length ? { stroke: lines } : {}),
-  };
+  );
   const { hidden: _, ...effects } = kept as LayerStyle;
   return Object.keys(effects).length ? kept : null;
 }
@@ -229,6 +215,28 @@ export function smartCorners(
     ...at(right, bottom),
     ...at(crop.x, bottom),
   ];
+}
+
+/** Every pattern as one the file will hold, for whether a shape can be one of the file's. */
+const anyPattern: PatternToPsd = () => ({
+  id: '',
+  name: '',
+  scale: 1,
+  angle: 0,
+  phase: { x: 0, y: 0 },
+});
+
+/** The pictures the layers of a file repeat as patterns, by asset: what `patternsToWrite` takes. */
+export function patternPictures(layers: readonly PsdExportLayer[]): string[] {
+  const found = layers.flatMap(({ style, shape, children = [] }) => [
+    style?.patternOverlay?.image ?? '',
+    ...(style?.stroke ?? []).map(({ pattern }) => pattern?.image ?? ''),
+    shape?.values.fillPattern === 'image'
+      ? String(shape.values.fillPatternImage ?? '')
+      : '',
+    ...patternPictures(children),
+  ]);
+  return [...new Set(found)].filter((id) => id);
 }
 
 /** What the render worker draws for each layer of a Photoshop file of the photo. */
@@ -355,15 +363,14 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
         placement &&
         movesPicture(placement, own.values.source as Rect | undefined)
       ) &&
-      shapeToPsd(step, { width: 1, height: 1 })
+      shapeToPsd(step, { width: 1, height: 1 }, anyPattern)
       ? step
       : undefined;
   };
   /**
    * A layer moved as a whole as the file's smart object: unbent by a warp
-   * (the file's warps are Photoshop's own meshes), with no mask, and no
-   * part of its style drawn in its pixels, so Photoshop drawing the smart
-   * object again draws it the same.
+   * (the file's warps are Photoshop's own meshes), with no mask, so
+   * Photoshop drawing the smart object again draws it the same.
    */
   const smartOn = (
     group: StepGroup,
@@ -377,16 +384,13 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       width: 1,
       height: 1,
     };
-    const style = layerStyle(own.values);
     if (
       !placement ||
       !movesPicture(placement, source) ||
       placement.warp ||
       // Painted on once it was moved: the file's object is what is under that.
       groupSteps(photo, group.id).some((step) => step.onShown) ||
-      (own.values.mask ?? 'none') !== 'none' ||
-      style?.patternOverlay ||
-      patternStrokes(own.values)?.length
+      (own.values.mask ?? 'none') !== 'none'
     ) {
       return undefined;
     }
@@ -431,15 +435,12 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       row.kind === 'step' ? [row.step] : [],
     );
     const placement = own.values.placement as Placement | undefined;
-    const style = layerStyle(own.values);
     if (
       first?.kind !== 'group' ||
       !filters.length ||
       filters.length !== rest.length ||
       fromBelow(group) ||
       (own.values.mask ?? 'none') !== 'none' ||
-      style?.patternOverlay ||
-      patternStrokes(own.values)?.length ||
       (placement &&
         movesPicture(placement, own.values.source as Rect | undefined)) ||
       // Read as if the picture were square: the shares read back the same at any size.

@@ -16,7 +16,7 @@ import {
   styleFromPsd,
   styleToPsd,
 } from '../../src';
-import { add, EMPTY } from '../fixtures';
+import { add, drawnPatterns, EMPTY } from '../fixtures';
 
 /*
  * Layer styles and Photoshop's layer effects, both ways, with ag-psd's own
@@ -160,9 +160,10 @@ describe('styleFromPsd', () => {
       expect(style?.gradientOverlay).toMatchObject([
         { style: type, angle: 30 },
       ]);
-      expect(style && styleToPsd(style, FILE)?.gradientOverlay?.[0]?.type).toBe(
-        type,
-      );
+      expect(
+        style &&
+          styleToPsd(style, FILE, drawnPatterns)?.gradientOverlay?.[0]?.type,
+      ).toBe(type);
     }
   });
 
@@ -304,7 +305,7 @@ describe('a Photoshop file’s layer effects', () => {
       styleOverlayOpacity: 70,
     });
     if (!style) throw new Error('no style');
-    const effects = styleToPsd(style, FILE);
+    const effects = styleToPsd(style, FILE, drawnPatterns);
     // Lengths in pixels of the file.
     expect(effects.dropShadow?.[0]).toMatchObject({
       distance: { units: 'Pixels', value: 4 },
@@ -363,7 +364,7 @@ describe('a Photoshop file’s layer effects', () => {
     );
     const style = layerStyle(values ?? {});
     if (!style) throw new Error('no style');
-    const effects = styleToPsd(style, file);
+    const effects = styleToPsd(style, file, drawnPatterns);
     expect(effects.dropShadow?.[0]).toMatchObject({
       distance: unit(30_000),
       size: unit(250),
@@ -410,7 +411,11 @@ describe('a Photoshop file’s global light', () => {
       styleInnerShadowAngle: 75,
       styleInnerShadowGlobal: false,
     });
-    const effects = styleToPsd(layerStyle(made.steps[0].values) ?? {}, FILE);
+    const effects = styleToPsd(
+      layerStyle(made.steps[0].values) ?? {},
+      FILE,
+      drawnPatterns,
+    );
     expect(effects.dropShadow?.[0].useGlobalLight).toBe(true);
     expect(effects.bevel?.useGlobalLight).toBe(true);
     expect(effects.innerShadow?.[0].useGlobalLight).toBe(false);
@@ -446,7 +451,7 @@ describe('psdExportPlan', () => {
     };
   }
 
-  it('draws a pattern overlay into the pixels, the rest as effects', () => {
+  it('gives a pattern overlay as an effect, as the rest', () => {
     const photo = styled();
     const withPattern = {
       ...photo,
@@ -457,11 +462,11 @@ describe('psdExportPlan', () => {
       ),
     };
     const [, title] = psdExportPlan(withPattern).layers;
-    expect(title.style?.patternOverlay).toBeUndefined();
+    expect(title.style?.patternOverlay).toMatchObject({ pattern: 'dots' });
     expect(title.style?.dropShadow).toBeDefined();
     expect(title.plan.draw[0].layers[0].props).toMatchObject({
       styleShadow: false,
-      stylePattern: true,
+      stylePattern: false,
     });
   });
 
@@ -576,7 +581,12 @@ describe('Noise, glow technique and range and the satin contour in Photoshop fil
     if (!style) throw new Error('no style');
     const bytes = writePsdUint8Array({
       ...FILE,
-      children: [{ ...square(), effects: styleToPsd(style, FILE) } as never],
+      children: [
+        {
+          ...square(),
+          effects: styleToPsd(style, FILE, drawnPatterns),
+        } as never,
+      ],
     });
     const read = readPsd(bytes, {
       useImageData: true,
@@ -597,6 +607,7 @@ describe('A gradient overlay of many colors, or noise, in Photoshop files', () =
     const effects = styleToPsd(
       listedStyle({ styleGradient: true, ...values }),
       FILE,
+      drawnPatterns,
     );
     const bytes = writePsdUint8Array({
       ...FILE,

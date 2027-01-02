@@ -45,6 +45,7 @@ import { gradientFromPsd, gradientToPsd } from './psd-gradient';
 import {
   overlaidPattern,
   type PatternLies,
+  type PatternToPsd,
   type PsdPatternUse,
 } from './psd-pattern';
 
@@ -480,8 +481,12 @@ const shown = (opacity: number, color: string) => ({
   opacity: opacity / 100,
 });
 
-/** A layer's style as Photoshop's layer effects, its lengths in pixels of `file`. */
-export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
+/** A layer's style as Photoshop's layer effects, its lengths in pixels of `file` and its patterns among the file's. */
+export function styleToPsd(
+  style: LayerStyle,
+  file: Size,
+  patternToPsd: PatternToPsd,
+): PsdEffects {
   const px = (percent: number): PsdUnits => ({
     units: 'Pixels',
     value: Math.round(percent * unitOf(file) * 100) / 100,
@@ -509,7 +514,9 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     jitter: (each.jitter ?? 0) / 100,
   });
   const { dropShadow, innerShadow, outerGlow, innerGlow, stroke } = style;
-  const { colorOverlay, gradientOverlay, satin, bevel } = style;
+  const { colorOverlay, gradientOverlay, patternOverlay, satin, bevel } = style;
+  const overlaid =
+    patternOverlay && patternToPsd(patternOverlay, patternOverlay.color, file);
   const gradientOf = (each: GradientStyle): PsdGradientOverlay => ({
     present: true,
     showInDialog: true,
@@ -549,6 +556,16 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     shadowColor: colorToPsd(each.shadowColor),
     shadowOpacity: each.shadowOpacity / 100,
   });
+  const strokePattern = (each: NonNullable<typeof stroke>[number]) => {
+    const pattern =
+      each.pattern && patternToPsd(each.pattern, each.color, file);
+    return pattern
+      ? {
+          fillType: 'pattern' as const,
+          pattern: { ...pattern, linked: false },
+        }
+      : { fillType: 'color' as const };
+  };
   return {
     ...(style.hidden && { disabled: true }),
     ...(gradientOverlay && {
@@ -557,6 +574,22 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
         ...eye(each),
       })),
     }),
+    ...(patternOverlay &&
+      overlaid && {
+        patternOverlay: {
+          present: true,
+          showInDialog: true,
+          enabled: !patternOverlay.hidden,
+          blendMode: blendToPsd(patternOverlay.blend),
+          opacity: patternOverlay.opacity / 100,
+          scale: overlaid.scale,
+          angle: overlaid.angle,
+          phase: overlaid.phase,
+          // From the picture's corner, wherever the layer goes.
+          align: false,
+          pattern: { id: overlaid.id, name: overlaid.name },
+        },
+      }),
     ...(satin && {
       satin: {
         ...shown(satin.opacity, satin.color),
@@ -610,7 +643,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
                 align: true,
               },
             }
-          : { fillType: 'color' as const }),
+          : strokePattern(each)),
       })),
     }),
     ...(colorOverlay && {

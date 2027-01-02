@@ -9,6 +9,7 @@ import {
   layToPsd,
 } from '../../src/files/psd-gradient';
 import { shapeToPsd, shapeValues } from '../../src/files/psd-shape';
+import { drawnPatterns } from '../fixtures';
 
 const black = { r: 0, g: 0, b: 0 };
 const white = { r: 255, g: 255, b: 255 };
@@ -313,6 +314,7 @@ describe('a shape layer’s outline', () => {
         },
       } as unknown as Step,
       file,
+      drawnPatterns,
     )?.vectorStroke;
 
   it('is none where the shape begins as the whole picture, as Photoshop draws it', () => {

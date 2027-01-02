@@ -37,7 +37,7 @@ import {
   smartFiltersToPsd,
   smartPlacement,
 } from '../../src';
-import { add, EMPTY, tools } from '../fixtures';
+import { add, drawnPatterns, EMPTY, tools } from '../fixtures';
 
 /*
  * Photoshop files (F4a), as ag-psd reads them: built in code here, and
@@ -1018,10 +1018,12 @@ describe('psdLayers', () => {
       strokeWidth: 0,
     });
     expect(
-      gradient && shapeToPsd(gradient, { width: 100, height: 50 }),
+      gradient &&
+        shapeToPsd(gradient, { width: 100, height: 50 }, drawnPatterns),
     ).toMatchObject({ vectorFill: { interpolationMethod: 'perceptual' } });
     // A Fill goes back out as the file's color fill layer.
-    const back = fill && shapeToPsd(fill, { width: 100, height: 50 });
+    const back =
+      fill && shapeToPsd(fill, { width: 100, height: 50 }, drawnPatterns);
     expect(back).toEqual({
       vectorFill: { type: 'color', color: { r: 0, g: 128, b: 255 } },
     });
@@ -1516,7 +1518,7 @@ describe('psdExportPlan', () => {
     expect(warped.shape).toBeUndefined();
     const step = badge.shape;
     if (!step) throw new Error('no shape');
-    const shape = shapeToPsd(step, { width: 100, height: 100 });
+    const shape = shapeToPsd(step, { width: 100, height: 100 }, drawnPatterns);
     expect(
       shape?.vectorMask?.paths[0].knots.map((k) => k.points.slice(2, 4)),
     ).toEqual([

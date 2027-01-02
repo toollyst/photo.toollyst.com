@@ -627,6 +627,7 @@ export { psdInOwnColors } from './files/psd-colors';
 export {
   type PsdExportLayer,
   type PsdExportSmart,
+  patternPictures,
   psdExportPlan,
   smartCorners,
   smartCrop,
@@ -647,6 +648,7 @@ export {
   psdPixels,
 } from './files/psd-import';
 export { hasBuiltPaths, withPlainPaths } from './files/psd-paths';
+export { patternsToWrite } from './files/psd-pattern';
 export { shapeToPsd } from './files/psd-shape';
 export {
   type PsdSmart,

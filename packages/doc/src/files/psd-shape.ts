@@ -10,6 +10,9 @@ import {
   mapPath,
   noiseGradientValues,
   normalizeAppearance,
+  PATTERNS,
+  type PatternLook,
+  type Placement,
   resolveEntry,
   type Size,
 } from '@photo/engine';
@@ -33,6 +36,7 @@ import {
 import { fillRuleOfPsd } from './psd-paths';
 import type {
   PatternLies,
+  PatternToPsd,
   PsdPatternsHeld,
   PsdPatternUse,
 } from './psd-pattern';
@@ -450,6 +454,8 @@ function within(stops: readonly ColorStop[]): ColorStop[] {
 
 /** A shape layer's vector data, as ag-psd writes it. */
 export type PsdShape = {
+  /** Where its pattern starts, as it moves with the layer. */
+  referencePoint?: { x: number; y: number };
   vectorMask?: {
     paths: {
       open: boolean;
@@ -494,10 +500,15 @@ const clear = (color: unknown) =>
  * A shape or path layer as Photoshop's shape layer (`frame`, the size it
  * is drawn at): its outline as the vector mask, its fill and its outline.
  * Null for one Photoshop's shape layer can't say (an effect, a warp, a
- * brush, a mask of its own, a see-through color, a fill other than a color
- * or a linear or plain radial gradient …): it goes in as its pixels only.
+ * brush, a mask of its own, a see-through color, a fill other than a
+ * color, a gradient the file has or a plainly repeated pattern …): it goes
+ * in as its pixels only.
  */
-export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
+export function shapeToPsd(
+  step: Step,
+  frame: Size,
+  patternToPsd: PatternToPsd,
+): PsdShape | null {
   // A Fill layer of one whole color: the file's color fill layer.
   if (step.toolId === 'layer:fill') {
     const color = step.values.color;
@@ -522,7 +533,13 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
   if (v.fillStyle === 'solid' || !filled) {
     if (filled && !opaque(v.fill)) return null;
     fill = { type: 'color', color: rgbOf(String(v.fill ?? '#000000')) };
+  } else if (v.fillStyle === 'pattern') {
+    const pattern = patternFillToPsd(v, outline.box, frame, patternToPsd);
+    if (!pattern) return null;
+    fill = { type: 'pattern', linked: true, ...pattern };
   } else {
+    // The file's runs across the picture's own sides, whatever the box's turn.
+    if (outline.box.rotation || isBent(outline.box)) return null;
     const lay = layToPsd(
       v,
       outline.box.width * frame.width,
@@ -544,7 +561,10 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
     return { x: at.x * frame.width, y: at.y * frame.height };
   };
   const path = mapPath(outline.path, toFrame);
+  // A pattern that moves with the layer starts from its corner.
+  const corner = fill.type === 'pattern' ? toFrame({ x: 0, y: 0 }) : null;
   return {
+    ...(corner ? { referencePoint: corner } : {}),
     vectorMask: {
       paths: path
         .filter((subpath) => subpath.points.length > 1)
@@ -565,6 +585,42 @@ export function shapeToPsd(step: Step, frame: Size): PsdShape | null {
     vectorFill: fill,
     vectorStroke: { ...outlined, fillEnabled: filled },
   };
+}
+
+/** Whether a box is flipped, slanted or pulled by its corners. */
+const isBent = ({ flipX, flipY, skewX, skewY, corners, warp }: Placement) =>
+  !!(flipX || flipY || skewX || skewY || corners || warp);
+
+/** A pattern fill of a box turned with it, from its corner; null for one a file can't say: artwork, tiled another way than a grid without gaps, or flipped. */
+function patternFillToPsd(
+  v: Record<string, unknown>,
+  box: Placement,
+  frame: Size,
+  patternToPsd: PatternToPsd,
+) {
+  const num = (key: string, fallback = 0) => Number(v[key] ?? fallback);
+  const drawn = (PATTERNS as readonly unknown[]).includes(v.fillPattern);
+  const plain =
+    drawn ||
+    (v.fillPattern === 'image' &&
+      (v.fillPatternTile ?? 'grid') === 'grid' &&
+      !num('fillPatternGapX') &&
+      !num('fillPatternGapY') &&
+      (v.fillPatternBackground ?? 'transparent') === 'transparent');
+  if (!plain || isBent(box)) return null;
+  return patternToPsd(
+    {
+      pattern: v.fillPattern as PatternLook['pattern'],
+      image: String(v.fillPatternImage ?? ''),
+      background: String(v.fillPatternBackground ?? 'transparent'),
+      size: num('fillPatternSize', 5),
+      angle: num('fillPatternAngle') + box.rotation,
+      x: num('fillPatternX'),
+      y: num('fillPatternY'),
+    },
+    String(v.fill),
+    frame,
+  );
 }
 
 /**
