@@ -4,12 +4,10 @@ import {
   BLEND_MODES,
   blendColors,
   CANVAS_BLEND_MODES,
-  canvasBlend,
   dissolveSeed,
   dissolveShare,
   FLOAT_BLENDS,
   isCanvasBlend,
-  notOnCanvas,
   type Rgb,
 } from '../../../src/core/color/blend-modes';
 
@@ -162,12 +160,9 @@ const gray = (mode: string, b: number, s: number) =>
   blendColors(mode, [b, b, b], [s, s, s])[0];
 
 describe('Photoshop’s other eleven modes (RT-135)', () => {
-  it('has all 27, the canvas’s 16 among them, the rest refused by the canvas', () => {
+  it('has all 27, the canvas’s 16 among them', () => {
     expect(BLEND_MODES).toHaveLength(27);
     expect(CANVAS_BLEND_MODES).toHaveLength(16);
-    for (const { value } of CANVAS_BLEND_MODES) {
-      expect(canvasBlend(value)).toBe(value);
-    }
     const others = BLEND_MODES.filter(({ value }) => !isCanvasBlend(value));
     expect(others.map(({ value }) => value)).toEqual([
       'dissolve',
@@ -182,14 +177,6 @@ describe('Photoshop’s other eleven modes (RT-135)', () => {
       'subtract',
       'divide',
     ]);
-    for (const { value, label } of others) {
-      expect(() => canvasBlend(value)).toThrow(
-        `${label} blends only in the 32-bit engine`,
-      );
-      expect(notOnCanvas(value)).toMatch(/^.+ blends only in the 32-bit/);
-    }
-    expect(notOnCanvas('multiply')).toBeNull();
-    expect(notOnCanvas('sparkle')).toBe('“sparkle” is not a blend mode.');
   });
 
   it('works each out in 0–1', () => {

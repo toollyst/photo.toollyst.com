@@ -1,5 +1,6 @@
 import { type BlendIf, blendIfMask } from '../core/color/blend-if';
-import { canvasBlend } from '../core/color/blend-modes';
+import { isCanvasBlend } from '../core/color/blend-modes';
+import { blendPixels, type DissolveAt } from '../core/color/blend-pixels';
 import { decontaminate } from '../selection/decontaminate';
 import { letGoOf } from './cache';
 import { createCanvas, toBitmap, withPixels } from './canvas';
@@ -9,11 +10,48 @@ import { keepInside } from './mask/mask';
  * Worker only. How a layer's pixels go over what is below them.
  */
 
+/** The rows blended at a time: a large picture's bytes are never all held. */
+const ROWS = 512;
+
+/**
+ * `layer` (what of it shows, its alpha) over `below` by a mode the canvas
+ * doesn't have, on their bytes (`blendPixels`), as new pixels.
+ */
+function blendBytes(
+  below: ImageBitmap,
+  layer: ImageBitmap,
+  opacity: number,
+  mode: string,
+  pattern: Omit<DissolveAt, 'y'>,
+): ImageBitmap {
+  const { width, height } = below;
+  const [canvas, context] = createCanvas(width, height);
+  const band = Math.min(height, ROWS);
+  const [, under] = createCanvas(width, band);
+  const [, over] = createCanvas(width, band);
+  for (const rows of [under, over]) rows.globalCompositeOperation = 'copy';
+  for (let y = 0; y < height; y += band) {
+    const tall = Math.min(band, height - y);
+    under.drawImage(below, 0, -y);
+    over.drawImage(layer, 0, -y, width, height);
+    const image = under.getImageData(0, 0, width, tall);
+    const own = over.getImageData(0, 0, width, tall);
+    blendPixels(image.data, own.data, width, mode, opacity / 100, {
+      y,
+      ...pattern,
+    });
+    context.putImageData(image, 0, y);
+  }
+  return canvas.transferToImageBitmap();
+}
+
+/** Where a layer that isn't told its own pattern shows through by Dissolve. */
+const ANY_PATTERN = { perPixel: 1, seed: 0 };
+
 /**
  * Mixes a pixel layer's result over its input with the layer's opacity, blend
- * mode and mask (alpha: where the layer shows). A mode the canvas doesn't
- * have throws (`canvasBlend`): the layer shows its error, not itself drawn
- * as Normal; those modes blend on the GPU engine (RT-135).
+ * mode and mask (alpha: where the layer shows). `pattern`: a Dissolve
+ * layer's own (its seed, and the full-size pixels to one of the picture's).
  */
 export function blendOver(
   below: ImageBitmap,
@@ -22,11 +60,18 @@ export function blendOver(
   mode: string,
   overlay = false,
   mask: OffscreenCanvas | null = null,
+  pattern: Omit<DissolveAt, 'y'> = ANY_PATTERN,
 ): ImageBitmap {
-  const blend = canvasBlend(mode);
+  if (!isCanvasBlend(mode)) {
+    const shown = mask ? keepInside(layer, mask) : layer;
+    const mixed = blendBytes(below, shown, opacity, mode, pattern);
+    if (shown !== layer) shown.close();
+    letGoOf(layer);
+    return mixed;
+  }
   // A full-strength normal layer replaces what's below, unless it only holds
   // an overlay, which always goes over its input.
-  if (!overlay && !mask && opacity >= 100 && blend === 'source-over') {
+  if (!overlay && !mask && opacity >= 100 && mode === 'source-over') {
     return layer;
   }
   const { width, height } = below;
@@ -34,7 +79,7 @@ export function blendOver(
   context.drawImage(below, 0, 0);
   if (!mask) {
     context.globalAlpha = opacity / 100;
-    context.globalCompositeOperation = blend;
+    context.globalCompositeOperation = mode;
     context.drawImage(layer, 0, 0, width, height);
     letGoOf(layer);
     return canvas.transferToImageBitmap();
@@ -44,9 +89,9 @@ export function blendOver(
   shownContext.globalAlpha = opacity / 100;
   shownContext.globalCompositeOperation = 'destination-in';
   shownContext.drawImage(mask, 0, 0);
-  if (overlay || blend !== 'source-over') {
+  if (overlay || mode !== 'source-over') {
     // What is blended goes as far as its alpha: the mask in it is the mask.
-    context.globalCompositeOperation = blend;
+    context.globalCompositeOperation = mode;
   } else {
     // All of the picture anew, mixed with what's below by mask × opacity:
     // below × (1 − m) + layer × m, added up in premultiplied color.
@@ -116,6 +161,7 @@ export function blendInside(
   opacity: number,
   mode: string,
   mask: OffscreenCanvas | null,
+  pattern?: Omit<DissolveAt, 'y'>,
 ): ImageBitmap {
   const { width, height } = below;
   const isNormal = mode === 'source-over';
@@ -124,7 +170,9 @@ export function blendInside(
     painted = keepInside(layer, mask);
     letGoOf(layer);
   }
-  if (!isNormal) painted = blendOver(below, painted, opacity, mode, true);
+  if (!isNormal) {
+    painted = blendOver(below, painted, opacity, mode, true, null, pattern);
+  }
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(isNormal ? below : painted, 0, 0);
   if (isNormal) context.globalAlpha = opacity / 100;

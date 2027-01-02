@@ -1773,29 +1773,6 @@ export const engine: Messages = {
   'Saving the pixels stopped.': '픽셀 저장이 멈췄습니다.',
   'These photos show each other in a circle.':
     '사진들이 서로를 돌아가며 보여 주고 있습니다.',
-  // core/color/blend-modes.ts: a blend the canvas engine doesn't have
-  'Dissolve blends only in the 32-bit engine, which isn’t on yet.':
-    '디졸브 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Linear burn blends only in the 32-bit engine, which isn’t on yet.':
-    '선형 번 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Darker color blends only in the 32-bit engine, which isn’t on yet.':
-    '어두운 색상 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Linear dodge (add) blends only in the 32-bit engine, which isn’t on yet.':
-    '선형 닷지(추가) 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Lighter color blends only in the 32-bit engine, which isn’t on yet.':
-    '밝은 색상 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Vivid light blends only in the 32-bit engine, which isn’t on yet.':
-    '선명한 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Linear light blends only in the 32-bit engine, which isn’t on yet.':
-    '선형 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Pin light blends only in the 32-bit engine, which isn’t on yet.':
-    '핀 라이트 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Hard mix blends only in the 32-bit engine, which isn’t on yet.':
-    '하드 혼합 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Subtract blends only in the 32-bit engine, which isn’t on yet.':
-    '빼기 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
-  'Divide blends only in the 32-bit engine, which isn’t on yet.':
-    '나누기 블렌드는 32비트 엔진에서만 되며, 아직 켜지 않았습니다.',
 
   // color/icc-file.ts, color/press.ts: why a printer's profile can't be used
   'This is not an ICC profile.': 'ICC 프로필이 아닙니다.',

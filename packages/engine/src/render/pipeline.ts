@@ -1,5 +1,5 @@
 import { isOwnMask } from '../core/area/area';
-import { notOnCanvas } from '../core/color/blend-modes';
+import { dissolveSeed } from '../core/color/blend-modes';
 import { hashString, stableStringify } from '../core/hash';
 import { movesPicture } from '../core/place/placement';
 import type { Placement, Rect, Size } from '../core/types';
@@ -218,6 +218,7 @@ export async function computeStep(
           String(props.blend),
           spec.overlay,
           mask,
+          dissolving(step.id, scale),
         );
       }
       if (out !== current && current !== input) letGoOf(current);
@@ -476,6 +477,12 @@ function isPlain(job: StepJob, depth: number): boolean {
     })
   );
 }
+
+/** A layer's Dissolve pattern in a picture at `scale` of full size. */
+const dissolving = (id: string, scale: number) => ({
+  seed: dissolveSeed(id),
+  perPixel: 1 / scale,
+});
 
 /**
  * Plain steps (`isPlain`) drawn over `input` on one canvas, a blend's or a
@@ -979,18 +986,6 @@ export async function computeBoard(
   } finally {
     if (seen && seen !== base.bitmap && seen !== around) seen.close();
   }
-  const refused = notOnCanvas(String(props.blend));
-  if (refused) {
-    // A mode only the GPU engine has: the board shows its error, not
-    // itself drawn as Normal (RT-135).
-    letGoOf(buffer.bitmap);
-    work.failed?.(first.id, refused);
-    return {
-      bitmap: base.bitmap,
-      settings: base.settings,
-      passthrough: true,
-    };
-  }
   let mask: OffscreenCanvas | null;
   try {
     mask = await reading([buffer.bitmap], () =>
@@ -1077,7 +1072,15 @@ export async function computeBoard(
   if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);
   if (backdrop !== base.bitmap) {
     // Drawn on what is left, then faded into the picture as one.
-    const full = blendOver(backdrop, drawn, 100, String(props.blend), true);
+    const full = blendOver(
+      backdrop,
+      drawn,
+      100,
+      String(props.blend),
+      true,
+      null,
+      dissolving(first.id, scale),
+    );
     backdrop.close();
     const bitmap = mixedInto(base.bitmap, full, Number(props.opacity), mixMask);
     return { bitmap, settings: buffer.settings, passthrough: false };
@@ -1089,6 +1092,7 @@ export async function computeBoard(
       Number(props.opacity),
       String(props.blend),
       mixMask,
+      dissolving(first.id, scale),
     );
     return { bitmap, settings: buffer.settings, passthrough: false };
   }
@@ -1099,6 +1103,7 @@ export async function computeBoard(
     String(props.blend),
     true,
     mixMask,
+    dissolving(first.id, scale),
   );
   return { bitmap, settings: buffer.settings, passthrough: false };
 }

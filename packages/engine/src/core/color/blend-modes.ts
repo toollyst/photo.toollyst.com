@@ -47,9 +47,9 @@ export const isBlendMode = (value: unknown): value is BlendMode =>
  * `mix-blend-mode` and PDF's `/BM` name too (`svgBlend`, `pdfBlend`).
  * What the old engine draws with the canvas alone (layer styles, a
  * gradient's mix, a vector's appearance, a selection's fill) offers these.
- * A layer's own blend offers all 27; the old engine refuses the others
- * (`canvasBlend`: the layer shows its error) rather than draw them as
- * Normal. They blend on the GPU engine (docs/high-bit-pipeline.md).
+ * A layer's own blend offers all 27; the old engine mixes the others on
+ * bytes (`blend-pixels.ts`), and the GPU engine has them all
+ * (docs/high-bit-pipeline.md).
  */
 const ON_CANVAS = [
   'source-over',
@@ -82,24 +82,6 @@ export const CANVAS_BLEND_MODES = BLEND_MODES.filter(
   ): mode is Extract<(typeof BLEND_MODES)[number], { value: CanvasBlend }> =>
     isCanvasBlend(mode.value),
 );
-
-/** Why the canvas can't blend by `mode`; null when it can. */
-export function notOnCanvas(mode: string): string | null {
-  if (isCanvasBlend(mode)) return null;
-  const label = BLEND_MODES.find((each) => each.value === mode)?.label;
-  return label
-    ? `${label} blends only in the 32-bit engine, which isn’t on yet.`
-    : `“${mode}” is not a blend mode.`;
-}
-
-/**
- * A blend as the canvas's composite operation; for a mode only the GPU
- * engine has, an error that says so (`notOnCanvas`).
- */
-export function canvasBlend(mode: string): CanvasBlend {
-  if (isCanvasBlend(mode)) return mode;
-  throw new Error(notOnCanvas(mode) ?? mode);
-}
 
 /** A blend mode as SVG's `mix-blend-mode` says it. */
 export const svgBlend = (mode: CanvasBlend) =>
@@ -331,6 +313,10 @@ export function dissolveShare(
   seed: number,
   coverage: number,
 ): number {
+  // A pixel of the full size: its own, as most often.
+  if (perPixel === 1) {
+    return (hashBits(x, y, seed) >>> 8) / 16777216 < coverage ? 1 : 0;
+  }
   const [x0, x1] = under(x, perPixel);
   const [y0, y1] = under(y, perPixel);
   const spanX = x1 - x0;

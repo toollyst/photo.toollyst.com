@@ -91,7 +91,9 @@ export {
 export { readIcc, writeIcc } from './color/icc-file';
 export {
   type BlackGeneration,
+  CMYK_DEFAULT,
   type CmykSetup,
+  cmykToLab,
   PAPERS,
   type PrintPaper,
 } from './color/ink';
@@ -221,7 +223,6 @@ export {
 export {
   type BlendMode,
   isCanvasBlend,
-  notOnCanvas,
 } from './core/color/blend-modes';
 export {
   HARMONY_RULES,

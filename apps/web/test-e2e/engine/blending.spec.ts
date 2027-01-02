@@ -152,30 +152,52 @@ test('an opacity mask shows a layer as much as another is light', async ({
   expect(near(left, [255, 0, 0])).toBe(true);
 });
 
-test('the 8-bit engine says it lacks a mode only the GPU engine has, not drawing it as Normal (RT-135)', async ({
+test('blends by the modes the canvas doesn’t have, at once and at part strength (R-01)', async ({
   page,
 }) => {
   await start(page);
-  await newCanvas(page, 100, 100, '#ffffff');
+  await newCanvas(page, 100, 100, '#808080');
   const red = await addLayer(page, 'layer:shape', {
     shape: 'rect',
-    fill: '#ff0000',
+    fill: '#ff4000',
     placement: box(0, 0, 1, 1),
   });
-  await setValues(page, red.stepId as string, { blend: 'linear-burn' });
-  // Not drawn at all: as Normal it would be red.
-  expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
-  // Told once the photo's own run has come to it.
-  await expect
-    .poll(async () => {
-      const read = { photoId: null, detail: null };
-      return (await call(page, 'get_photo', read)).failed;
-    })
-    .toEqual([
-      {
-        layerId: red.layerId,
-        error:
-          'Linear burn blends only in the 32-bit engine, which isn’t on yet.',
-      },
-    ]);
+  const set = (values: Record<string, unknown>) =>
+    setValues(page, red.stepId as string, values);
+  const seen = async () => (await colorsAt(page, [[0.5, 0.5]]))[0];
+  for (const [blend, color] of [
+    ['linear-burn', [128, 0, 0]],
+    ['darker-color', [255, 64, 0]],
+    ['linear-dodge', [255, 192, 128]],
+    ['lighter-color', [128, 128, 128]],
+    ['vivid-light', [255, 1, 0]],
+    ['linear-light', [255, 1, 0]],
+    ['pin-light', [255, 128, 0]],
+    ['hard-mix', [255, 0, 0]],
+    ['subtract', [0, 64, 128]],
+    ['divide', [128, 255, 255]],
+  ] as const) {
+    await set({ blend });
+    expect(near(await seen(), [...color], 2), blend).toBe(true);
+  }
+  await set({ blend: 'linear-burn', opacity: 50 });
+  expect(near(await seen(), [128, 64, 64], 2)).toBe(true);
+  // Half of a dissolved layer's pixels show it whole, the others not at all.
+  await set({ blend: 'dissolve', opacity: 50 });
+  const spots = await colorsAt(
+    page,
+    Array.from({ length: 100 }, (_, k) => [
+      (5 * (k % 10) + 20.5) / 100,
+      (5 * Math.floor(k / 10) + 20.5) / 100,
+    ]),
+  );
+  const shown = spots.filter((spot) => near(spot, [255, 64, 0], 2)).length;
+  const hidden = spots.filter((spot) => near(spot, [128, 128, 128], 2)).length;
+  expect(shown + hidden).toBe(100);
+  expect(shown).toBeGreaterThan(30);
+  expect(shown).toBeLessThan(70);
+  expect(
+    (await call(page, 'get_photo', { photoId: null, detail: null })).failed ??
+      [],
+  ).toEqual([]);
 });

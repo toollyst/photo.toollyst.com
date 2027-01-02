@@ -16,7 +16,6 @@ import {
   MASK_PROPS,
   MIXER_BANDS,
   MODEL_ITEMS,
-  notOnCanvas,
   type Option,
   type PropSchema,
   plainText,
@@ -205,11 +204,6 @@ describe('the Korean of the engine', () => {
   it('says why a layer couldn’t be drawn', () => {
     expect(whys.length).toBeGreaterThan(40);
     expect(missing(whys)).toEqual([]);
-    const refused = BLEND_MODES.flatMap(({ value }) => {
-      const text = notOnCanvas(value);
-      return text ? [{ where: value, text }] : [];
-    });
-    expect(missing(refused)).toEqual([]);
   });
 
   it('names every model on the device and what it does', () => {
