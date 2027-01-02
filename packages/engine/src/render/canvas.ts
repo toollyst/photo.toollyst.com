@@ -63,30 +63,24 @@ export function createCanvas(
   return [canvas, context];
 }
 
-/** The largest picture whose outlines are drawn finely, in pixels: an icon's. */
-const FINE_PIXELS = 256 * 256;
-
 /**
- * Whether outlines on a `width` × `height` picture are drawn finely
- * (`drawnFinely`). A canvas counts how much of an edge pixel a small
- * shape full of corners covers by a few samples; on a picture this small
- * every pixel is seen.
+ * What `draw` draws through `transform` on a `width` × `height` canvas,
+ * drawn larger, each pixel the mean of those drawn for it: 64, or 16 when
+ * that would take a large canvas.
  */
-export const isFine = (width: number, height: number) =>
-  width * height <= FINE_PIXELS;
-
-/** What `draw` draws through `transform` on a `width` × `height` canvas, drawn eight times as large and each pixel the mean of its 64. */
 export function drawnFinely(
   width: number,
   height: number,
   [a, b, c, d, e, f]: Affine,
   draw: (context: OffscreenCanvasRenderingContext2D) => void,
 ): OffscreenCanvas {
-  const [large, context] = createCanvas(width * 8, height * 8);
-  context.setTransform(8 * a, 8 * b, 8 * c, 8 * d, 8 * e, 8 * f);
+  let k = Math.max(width, height) <= 128 ? 8 : 4;
+  const [large, context] = createCanvas(width * k, height * k);
+  context.setTransform(k * a, k * b, k * c, k * d, k * e, k * f);
   draw(context);
   let drawn = large;
-  for (const k of [4, 2, 1]) {
+  while (k > 1) {
+    k /= 2;
     const [half, to] = createCanvas(width * k, height * k);
     // Halved between four pixels: their mean.
     to.imageSmoothingQuality = 'low';

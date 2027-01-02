@@ -38,7 +38,16 @@ beforeEach(() => {
         readonly width: number,
         readonly height: number,
       ) {}
-      getContext = () => new Proxy({}, { get: () => () => {} });
+      getContext = () =>
+        new Proxy(
+          {},
+          {
+            get: (_, key) => () =>
+              key === 'getTransform'
+                ? { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+                : undefined,
+          },
+        );
       convertToBlob = async () => new Blob();
       transferToImageBitmap = () => new StandInBitmap(this.width, this.height);
     },

@@ -10,10 +10,13 @@ import { paintSmooth } from '../core/paint/smooth-gradient';
 import { gradientPlane, planeAt } from '../core/paint/vector-gradient';
 import { MITER_LIMIT } from '../core/path/stroke-style';
 import { type PathData, tracePath } from '../core/path/vector-path';
-import { createCanvas, drawnFinely, isFine } from '../render/canvas';
+import type { Affine } from '../core/place/affine';
+import { createCanvas, drawnFinely } from '../render/canvas';
+import type { Box } from '../render/drawing';
 import { builtInTile, patternPaint } from '../render/pattern';
 import { paintBrush } from '../render/strokes/brush-paint';
 import type { EntryPaint } from './appearance';
+import { fillBox, isSmall, MANY_MARKS, strokeBox } from './mark-box';
 import {
   isPlainMix,
   markRuns,
@@ -342,30 +345,48 @@ export function drawMixed(
   ctx.restore();
 }
 
-/** What `draw` draws of an outline, in `ctx`'s place, on a small picture drawn finely (`drawnFinely`). */
-function finely(ctx: Ctx, draw: (to: Ctx) => void) {
-  const { width, height } = ctx.canvas;
-  if (!isFine(width, height)) {
+/** Where `ctx` draws now: from its own space to its pixels. */
+const placeOf = (ctx: Ctx): Affine => {
+  const { a, b, c, d, e, f } = ctx.getTransform();
+  return [a, b, c, d, e, f];
+};
+
+/** What `draw` draws in `box` of the canvas (pixels), in `ctx`'s place: finely when it is small (`isSmall`) and `fine`. */
+function within(
+  ctx: Ctx,
+  boxIn: (transform: Affine) => Box | null,
+  fine: boolean,
+  draw: (to: Ctx) => void,
+) {
+  const [a, b, c, d, e, f] = placeOf(ctx);
+  const box = fine ? boxIn([a, b, c, d, e, f]) : null;
+  if (!isSmall(box)) {
     draw(ctx);
     return;
   }
-  const { a, b, c, d, e, f } = ctx.getTransform();
-  const drawn = drawnFinely(width, height, [a, b, c, d, e, f], draw);
+  const x = Math.floor(box.x);
+  const y = Math.floor(box.y);
+  const drawn = drawnFinely(
+    Math.ceil(box.x + box.width) - x,
+    Math.ceil(box.y + box.height) - y,
+    [a, b, c, d, e - x, f - y],
+    draw,
+  );
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(drawn, 0, 0);
+  ctx.drawImage(drawn, x, y);
   ctx.restore();
 }
 
 /** One mark of a layer's vectors (`VectorMark`) on the canvas: filled, then outlined. */
-export function paintMark(ctx: Ctx, mark: VectorMark) {
+export function paintMark(ctx: Ctx, mark: VectorMark, fine = true) {
   if (mark.clip) {
     const { clip, ...rest } = mark;
     ctx.save();
     ctx.beginPath();
     clip(ctx);
     ctx.clip('evenodd');
-    paintMark(ctx, rest);
+    paintMark(ctx, rest, fine);
     ctx.restore();
     return;
   }
@@ -376,32 +397,38 @@ export function paintMark(ctx: Ctx, mark: VectorMark) {
   const rule = mark.fillRule ?? 'nonzero';
   const { stroke } = mark;
   if (stroke?.align === 'inside' && mark.fill.type !== 'none') {
-    paintInside(ctx, mark, stroke, rule);
+    paintInside(ctx, mark, stroke, rule, fine);
     return;
   }
-  const isSmall = isFine(ctx.canvas.width, ctx.canvas.height);
-  const filled = (fill: Fill) =>
-    finely(ctx, (to) => {
-      to.beginPath();
-      mark.trace(to);
-      fillWith(to, fill, rule);
-    });
-  const outlined = (to: Ctx, how: VectorStroke) =>
-    finely(to, (on) => {
-      on.beginPath();
-      mark.trace(on);
-      strokeWith(on, how, mark.trace, rule);
-    });
-  if (isSmall && mark.fill.type !== 'color' && mark.fill.type !== 'none') {
-    // Its edge finely, its paint each pixel's own.
-    drawMixed(ctx, null, mark.fill, (to) =>
-      finely(to, (on) => {
+  const filled = (to: Ctx, fill: (on: Ctx) => void) =>
+    within(
+      to,
+      (at) => fillBox(mark, at),
+      fine,
+      (on) => {
         on.beginPath();
         mark.trace(on);
-        on.fill(rule);
-      }),
+        fill(on);
+      },
     );
-  } else if (mark.fill.type !== 'none') filled(mark.fill);
+  const outlined = (to: Ctx, how: VectorStroke) =>
+    within(
+      to,
+      (at) => strokeBox(mark, how, at),
+      fine,
+      (on) => {
+        on.beginPath();
+        mark.trace(on);
+        strokeWith(on, how, mark.trace, rule);
+      },
+    );
+  const isPlain = mark.fill.type === 'color' || mark.fill.type === 'none';
+  if (fine && !isPlain && isSmall(fillBox(mark, placeOf(ctx)))) {
+    // Its edge finely, its paint each pixel's own.
+    drawMixed(ctx, null, mark.fill, (to) => filled(to, (on) => on.fill(rule)));
+  } else if (mark.fill.type !== 'none') {
+    filled(ctx, (on) => fillWith(on, mark.fill, rule));
+  }
   if (!stroke) return;
   if (!stroke.gradient) {
     outlined(ctx, stroke);
@@ -424,17 +451,24 @@ function paintInside(
   mark: VectorMark,
   stroke: VectorStroke,
   rule: CanvasFillRule,
+  fine: boolean,
 ) {
   const [layer, own] = createCanvas(ctx.canvas.width, ctx.canvas.height);
   own.setTransform(ctx.getTransform());
   const { align: _inside, ...band } = stroke;
-  paintMark(own, { ...mark, stroke: { ...band, width: stroke.width * 2 } });
+  const whole = { ...mark, stroke: { ...band, width: stroke.width * 2 } };
+  paintMark(own, whole, fine);
   own.globalCompositeOperation = 'destination-in';
-  finely(own, (to) => {
-    to.beginPath();
-    mark.trace(to);
-    to.fill(rule);
-  });
+  within(
+    own,
+    (at) => fillBox(mark, at),
+    fine,
+    (to) => {
+      to.beginPath();
+      mark.trace(to);
+      to.fill(rule);
+    },
+  );
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(layer, 0, 0);
@@ -443,16 +477,23 @@ function paintInside(
 
 /**
  * A layer's marks on the canvas, bottom first: a run of one appearance
- * entry's marks laid on as one, at its opacity and blend.
+ * entry's marks laid on as one, at its opacity and blend. Small ones are
+ * drawn finely, unless there are many, or this layer is one of `many`
+ * drawn on the same canvas.
  */
-export function paintMarks(ctx: Ctx, marks: readonly VectorMark[]) {
+export function paintMarks(
+  ctx: Ctx,
+  marks: readonly VectorMark[],
+  many = false,
+) {
+  const fine = !many && marks.length <= MANY_MARKS;
   for (const run of markRuns(marks)) {
     if (!run.mix) {
-      for (const mark of run.marks) paintMark(ctx, mark);
+      for (const mark of run.marks) paintMark(ctx, mark, fine);
       continue;
     }
     drawMixed(ctx, run.mix, null, (to) => {
-      for (const mark of run.marks) paintMark(to, mark);
+      for (const mark of run.marks) paintMark(to, mark, fine);
     });
   }
 }

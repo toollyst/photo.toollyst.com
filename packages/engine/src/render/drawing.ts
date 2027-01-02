@@ -6,7 +6,7 @@ import type { GradientPlane } from '../core/paint/vector-gradient';
 import { boxSizesFor } from '../core/pixels/box-blur';
 import type { Affine } from '../core/place/affine';
 import type { BrushBlend, Stroke } from '../core/types';
-import { createCanvas, drawnFinely, isFine } from './canvas';
+import { createCanvas, drawnFinely } from './canvas';
 
 /*
  * Worker only. A drawing layer (a shape, a path, text, brush strokes) as
@@ -131,6 +131,9 @@ export class CoverCanvas {
   private canvas: OffscreenCanvas | null = null;
   private context: OffscreenCanvasRenderingContext2D | null = null;
 
+  /** Whether anything is drawn finely now: not where there is much to draw. */
+  finely = true;
+
   constructor(
     readonly width: number,
     readonly height: number,
@@ -141,15 +144,14 @@ export class CoverCanvas {
    * picture's pixels, as a canvas transform), in the part `box` of the
    * picture (all of it when null), on a clear canvas; null when that
    * part is off the picture. With `reach`, as far as that past the
-   * picture's edges too: what a blur draws in from beyond them. An
-   * `outline` of a small picture is drawn finely. Read it before the next
-   * one.
+   * picture's edges too: what a blur draws in from beyond them. With
+   * `fine`, drawn finely (`drawnFinely`). Read it before the next one.
    */
   draw(
     box: Box | null,
     transform: Affine,
     draw: (context: OffscreenCanvasRenderingContext2D) => void,
-    { reach = 0, outline = false } = {},
+    { reach = 0, fine = false } = {},
   ): Coverage | null {
     const part = clipped(box, this.width, this.height, reach);
     if (!part) return null;
@@ -158,7 +160,7 @@ export class CoverCanvas {
     context.clearRect(0, 0, part.width, part.height);
     const [a, b, c, d, e, f] = transform;
     const placed: Affine = [a, b, c, d, e - part.x, f - part.y];
-    if (outline && isFine(this.width, this.height)) {
+    if (fine && this.finely) {
       context.drawImage(
         drawnFinely(part.width, part.height, placed, draw),
         0,

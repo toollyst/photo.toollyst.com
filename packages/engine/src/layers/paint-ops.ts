@@ -10,7 +10,6 @@ import {
 import { placementLinear } from '../core/place/placement';
 import type { Placement, Size } from '../core/types';
 import {
-  boxAround,
   type CoverCanvas,
   type DrawPaint,
   type DrawSink,
@@ -20,11 +19,10 @@ import {
 import { builtInTile } from '../render/pattern';
 import { paintBrush } from '../render/strokes/brush-paint';
 import { patternPlace } from '../style/paint';
+import { fillBox, isSmall, MANY_MARKS, strokeBox } from './mark-box';
 import { artTile, strokeStyle } from './paint';
-import { PathRecorder } from './shape/to-path';
 import {
   markRuns,
-  strokeReach,
   type VectorMark,
   type VectorStroke,
   type VectorTracer,
@@ -53,30 +51,6 @@ export function placeTransform(placement: Placement, image: Size): Affine {
     (placement.x + placement.width / 2) * image.width,
     (placement.y + placement.height / 2) * image.height,
   ];
-}
-
-/** How far a transform stretches a length at most (its largest singular value). */
-export function stretchOf([a, b, c, d]: Affine): number {
-  const sum = a * a + b * b + c * c + d * d;
-  const det = a * d - b * c;
-  return Math.sqrt(
-    (sum + Math.sqrt(Math.max(0, sum * sum - 4 * det * det))) / 2,
-  );
-}
-
-/** The points a trace runs through, its curves' handles too: what bounds it. */
-function tracedPoints(trace: (to: VectorTracer) => void) {
-  const recorder = new PathRecorder();
-  trace(recorder);
-  const points: { x: number; y: number }[] = [];
-  for (const subpath of recorder.subpaths) {
-    for (const point of subpath.points) {
-      points.push(point);
-      if (point.in) points.push(point.in);
-      if (point.out) points.push(point.out);
-    }
-  }
-  return points;
 }
 
 /** A gradient's paint, drawn through `transform`; null where the canvas paints nothing. */
@@ -272,22 +246,15 @@ function drawMark(
         mark.trace(ctx);
         ctx.fill(mark.fillRule ?? 'nonzero');
       };
-      const outside = cover.draw(box, transform, beyond, { outline: true });
+      const outside = cover.draw(box, transform, beyond, {
+        fine: isSmall(box),
+      });
       if (outside) sink.erase(outside);
     });
     return;
   }
   fillMark(sink, cover, mark, transform, clip);
   if (stroke) strokeMark(sink, cover, mark, stroke, transform, clip);
-}
-
-/** The part of the picture a mark's outline may reach, in pixels. */
-function strokeBox(mark: VectorMark, stroke: VectorStroke, transform: Affine) {
-  return boxAround(
-    tracedPoints(mark.trace),
-    transform,
-    strokeReach(stroke) * stretchOf(transform) + 2,
-  );
 }
 
 /** A mark's fill: its coverage and paint. */
@@ -299,13 +266,13 @@ function fillMark(
   clip: ((to: VectorTracer) => void) | undefined,
 ) {
   const rule = mark.fillRule ?? 'nonzero';
-  const points = tracedPoints(mark.trace);
+  const box = fillBox(mark, transform);
   const { fill } = mark;
   if (fill.type !== 'none') {
     const paint = fillPaint(fill, transform);
     const drawn = paint
       ? cover.draw(
-          boxAround(points, transform, 2),
+          box,
           transform,
           (ctx) => {
             clipTo(ctx, clip);
@@ -317,7 +284,7 @@ function fillMark(
             );
             ctx.fill(rule);
           },
-          { outline: true },
+          { fine: isSmall(box) },
         )
       : null;
     if (paint && drawn) sink.paint(drawn, paint);
@@ -340,11 +307,12 @@ function strokeMark(
   if (!paint) return;
   const style = stroke.gradient ? '#000000' : opaqueStyle(stroke.color);
   const rule = mark.fillRule ?? 'nonzero';
+  const box = strokeBox(mark, stroke, transform);
   const drawn = cover.draw(
-    strokeBox(mark, stroke, transform),
+    box,
     transform,
     (ctx) => strokeCover(ctx, stroke, mark.trace, rule, style, clip, unclipped),
-    { outline: true },
+    { fine: isSmall(box) },
   );
   if (drawn) sink.paint(drawn, paint);
 }
@@ -360,6 +328,7 @@ export function drawMarks(
   marks: readonly VectorMark[],
   transform: Affine,
 ) {
+  cover.finely = marks.length <= MANY_MARKS;
   for (const run of markRuns(marks)) {
     const { mix } = run;
     if (!mix) {

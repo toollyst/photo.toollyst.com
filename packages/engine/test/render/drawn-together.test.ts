@@ -38,7 +38,9 @@ beforeEach(() => {
         readonly height: number,
       ) {}
       getContext() {
-        const set: Record<string, unknown> = {};
+        const set: Record<string, unknown> = {
+          getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+        };
         return new Proxy(set, {
           get: (_, key) =>
             key === 'canvas'
