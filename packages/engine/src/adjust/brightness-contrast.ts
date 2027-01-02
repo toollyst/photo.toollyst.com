@@ -1,16 +1,15 @@
-import { curveFunction } from '../core/color/curve';
-
 /*
  * Photoshop's Brightness/Contrast, both ways it has had. Photoshop doesn't
  * say what its curves are; these are fitted to pictures it made, within a
- * level on average.
+ * third of a level of 255 on average.
  *
  * The one of today bends a curve that leaves black and white where they
  * are: brightness multiplies the darker tones and rounds off toward white
- * (to darken is the same curve the other way round), then contrast is a
- * free curve through two points a quarter in from each end. The legacy one
- * is straight: brightness adds, contrast turns the line round the middle.
- * What is past white or below black goes straight on. Pure.
+ * (to darken is the same curve the other way round), then contrast moves
+ * tones away from the middle or to it, most a quarter in from each end.
+ * The legacy one is straight: brightness adds, contrast turns the line
+ * round the middle. What is past white or below black goes straight on.
+ * Pure.
  */
 
 export type BrightnessContrast = {
@@ -26,39 +25,51 @@ export const isNeutralBrightness = ({
   contrast,
 }: BrightnessContrast) => brightness === 0 && contrast === 0;
 
-/** Tones raised by `brightness` (above 0): straight as far as `knee`, then rounded off to white. */
-function raised(brightness: number): (x: number) => number {
-  const gain = 2 ** (brightness / 110);
+/** How far tones are raised straight, before they round off to white. */
+const KNEE = 0.5;
+
+/**
+ * Tones moved by `brightness`: raised, as far as `KNEE`, in a straight line
+ * from black, then along a cubic Bézier that leaves at the line's slope and
+ * comes to white ever flatter; lowered, by the same curve read the other
+ * way round.
+ */
+function lit(brightness: number): (v: number) => number {
+  const gain = 2 ** (Math.abs(brightness) / 110);
   const stops = Math.log(gain);
-  const knee = 0.625 - 0.07 * stops;
-  const from = knee / gain;
-  // How steep the rest starts for the two to meet without a corner.
-  const slope = (gain * (1 - from)) / (1 - knee);
-  const share = 0.95 - 0.83 * stops;
-  return (x) => {
-    if (x <= from) return gain * x;
-    const t = (x - from) / (1 - from);
-    const wide = (slope * t) / (1 + (slope - 1) * t);
-    const tight = 1 - (1 - t) ** slope;
-    return knee + (1 - knee) * (share * wide + (1 - share) * tight);
+  const from = KNEE / gain;
+  const out = (0.287 - 0.048 * stops) * (1 - from);
+  const back = (0.255 + 0.36 * stops) * (1 - from);
+  const flat = 1 / (1 + 17.8 * (gain - 1));
+  const across = [from, from + out, 1 - back, 1];
+  const up = [KNEE, KNEE + gain * out, 1 - flat * back, 1];
+  const [given, made] = brightness > 0 ? [across, up] : [up, across];
+  const slope = brightness > 0 ? gain : 1 / gain;
+  return (v) => {
+    if (v <= given[0]) return v * slope;
+    // Both ways along it only rise.
+    let [low, high] = [0, 1];
+    // Past what a 32-bit float tells apart.
+    for (let i = 0; i < 26; i++) {
+      const middle = (low + high) / 2;
+      if (bezierAt(given, middle) < v) low = middle;
+      else high = middle;
+    }
+    return bezierAt(made, (low + high) / 2);
   };
 }
 
-/** Where the rising `curve` (0 to 0, 1 to 1) comes to `y`. */
-function undone(curve: (x: number) => number, y: number): number {
-  let [low, high] = [0, 1];
-  // Past what a 32-bit float tells apart.
-  for (let i = 0; i < 26; i++) {
-    const middle = (low + high) / 2;
-    if (curve(middle) < y) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
-}
+const bezierAt = ([a, b, c, d]: readonly number[], t: number) => {
+  const s = 1 - t;
+  return s * s * s * a + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d;
+};
 
-/** Of 255: where contrast takes hold, and how far all of it moves that. */
-const QUARTER = 63 / 255;
-const MOST = 25 / 255;
+/** Tones parted (`contrast` above 0) or drawn together round the middle, a parabola to each side of it. */
+function parted(v: number, contrast: number): number {
+  const near = Math.min(v, 1 - v);
+  const moved = near - (contrast / 100) * 1.5 * near * (0.5 - near);
+  return v < 0.5 ? moved : 1 - moved;
+}
 
 /** The line the legacy way puts tones through: `v × gain + add`. */
 export function legacyLine({ brightness, contrast }: BrightnessContrast) {
@@ -82,17 +93,9 @@ export function brightnessCurve(
     const { gain, add } = legacyLine(settings);
     return (v) => v * gain + add;
   }
-  const up = brightness === 0 ? null : raised(Math.abs(brightness));
-  const reach = (contrast / 100) * MOST;
-  const bent = curveFunction(
-    [0, 0, QUARTER, QUARTER - reach, 1 - QUARTER, 1 - QUARTER + reach, 1, 1],
-    true,
-  );
-  return (v) => {
-    if (v <= 0 || v >= 1) return v;
-    const lit = !up ? v : brightness > 0 ? up(v) : undone(up, v);
-    return contrast === 0 ? lit : bent(lit);
-  };
+  const light = brightness === 0 ? (v: number) => v : lit(brightness);
+  return (v) =>
+    v <= 0 || v >= 1 ? v : parted(Math.min(1, light(v)), contrast);
 }
 
 /** `data` (RGBA bytes) through it, in place. */

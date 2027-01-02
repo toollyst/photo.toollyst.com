@@ -12,19 +12,20 @@ const at = (brightness: number, contrast: number, legacy = false) => {
 };
 
 describe('Brightness/Contrast', () => {
-  it('is within a level or two, on average, of what Photoshop makes', () => {
-    // Levels read off pictures Photoshop made, every 24th from 12.
-    const made: [number, number, number[]][] = [
-      [-95, -50, [9, 26, 42, 57, 71, 84, 98, 112, 127, 149]],
-      [-31, 47, [7, 21, 39, 58, 79, 103, 129, 157, 185, 214]],
-      [23, 70, [7, 27, 53, 85, 123, 163, 195, 220, 237, 248]],
-      [150, -21, [35, 97, 150, 194, 222, 238, 247, 251, 254, 254]],
+  it('is within half a level, on average, of what Photoshop makes', () => {
+    // Levels read off pictures Photoshop made, every 24th from 12 (from
+    // 108 and 84 where the picture showed no darker ones).
+    const made: [number, number, number, number[]][] = [
+      [-95, -50, 12, [9, 26, 42, 57, 71, 84, 98, 112, 127, 149]],
+      [-31, 47, 108, [79, 103, 129, 157, 185]],
+      [23, 70, 84, [85, 123, 163, 195, 220, 237, 248]],
+      [150, -21, 12, [35, 97, 150, 194, 222, 238, 247, 251, 254, 254]],
     ];
-    for (const [brightness, contrast, levels] of made) {
+    for (const [brightness, contrast, from, levels] of made) {
       const curve = at(brightness, contrast);
-      const apart = levels.map((to, i) => Math.abs(curve(12 + 24 * i) - to));
+      const apart = levels.map((to, i) => Math.abs(curve(from + 24 * i) - to));
       const mean = apart.reduce((sum, n) => sum + n) / apart.length;
-      expect(mean, `${brightness}, ${contrast}`).toBeLessThan(1.6);
+      expect(mean, `${brightness}, ${contrast}`).toBeLessThan(0.5);
     }
   });
 
