@@ -112,15 +112,44 @@ fn pixel(color: vec4f) -> vec4f { return vec4f(0.0, 0.0, 0.0, 1.0 - color.a); }
 `,
 };
 
-/** Input 1's red: the distance to the shape (`distancePicture`). */
+/** The least of a shape a pixel has any of it with (`style/alpha.ts`). */
+const LEAST = 0.5 / 255;
+
+/**
+ * Input 1: where the nearest pixel with any of the shape is
+ * (`distancePicture`). On from it to one that reaches further, as `grow`
+ * of `style/alpha.ts`.
+ */
 const GROW: GatherPass = {
   name: 'style grow',
   inputs: 2,
   values: ['radius'],
   code: /* wgsl */ `
+fn reach_of(q: vec2i, p: vec2i) -> f32 {
+  return values.radius + load0(q).a - length(vec2f(q - p));
+}
 fn pixel(p: vec2i) -> vec4f {
-  let reach = clamp(values.radius + 1.0 - load1(p).r, 0.0, 1.0);
-  return vec4f(0.0, 0.0, 0.0, max(load0(p).a, reach));
+  let own = load0(p).a;
+  let near = load1(p);
+  if (own >= 1.0 || values.radius + 1.0 - near.r <= 0.0) { return vec4f(0.0, 0.0, 0.0, own); }
+  var at = vec2i(near.gb);
+  var reach = reach_of(at, p);
+  for (var more = true; more && reach < 1.0;) {
+    more = false;
+    let middle = at;
+    for (var y = -2; y <= 2; y++) {
+      for (var x = -2; x <= 2; x++) {
+        let q = middle + vec2i(x, y);
+        if (!has0(q) || load0(q).a < ${LEAST}) { continue; }
+        let other = reach_of(q, p);
+        if (other <= reach + 1e-5) { continue; }
+        reach = other;
+        at = q;
+        more = true;
+      }
+    }
+  }
+  return vec4f(0.0, 0.0, 0.0, max(own, min(1.0, reach)));
 }
 `,
 };
@@ -350,7 +379,11 @@ export function styleMasks(device: GPUDevice, keep: Keep) {
   const alphaOf = (picture: Picture) => pixel(ALPHA, picture);
   const invert = (mask: Picture) => pixel(INVERT, mask);
   const grow = (mask: Picture, radius: number) =>
-    radius <= 0 ? mask : gather(GROW, [mask, distance(mask)], { radius });
+    radius <= 0
+      ? mask
+      : gather(GROW, [mask, keep(distancePicture(device, mask, LEAST))], {
+          radius,
+        });
   const shrink = (mask: Picture, radius: number) =>
     radius <= 0 ? mask : invert(grow(invert(mask), radius));
   const blur = (mask: Picture, sigma: number) =>
@@ -409,6 +442,23 @@ export function styleMasks(device: GPUDevice, keep: Keep) {
     });
   };
 
+  const stroke = (
+    alpha: Picture,
+    width: number,
+    position: 'outside' | 'inside' | 'center',
+    unit: number,
+  ) => {
+    const px = width * unit;
+    const out =
+      position === 'outside' ? px : position === 'center' ? px / 2 : 0;
+    const into =
+      position === 'inside' ? px : position === 'center' ? px / 2 : 0;
+    return {
+      outside: out > 0 ? grow(alpha, out) : null,
+      inside: into > 0 ? invert(shrink(alpha, into)) : null,
+    };
+  };
+
   return {
     alphaOf,
     invert,
@@ -458,20 +508,14 @@ export function styleMasks(device: GPUDevice, keep: Keep) {
         stops,
       ),
     /** A stroke's part outside the shape (under it) and inside it (on it). */
-    stroke: (
-      alpha: Picture,
-      width: number,
-      position: 'outside' | 'inside' | 'center',
-      unit: number,
-    ) => {
-      const px = width * unit;
-      const out =
-        position === 'outside' ? px : position === 'center' ? px / 2 : 0;
-      const into =
-        position === 'inside' ? px : position === 'center' ? px / 2 : 0;
+    stroke,
+    /** A stroke round shapes of their own, kept beside and inside them (`outlinedMasks`). */
+    outlined: (...of: Parameters<typeof stroke>) => {
+      const [outline] = of;
+      const { outside, inside } = stroke(...of);
       return {
-        outside: out > 0 ? grow(alpha, out) : null,
-        inside: into > 0 ? invert(shrink(alpha, into)) : null,
+        outside: outside && within(outside, invert(outline)),
+        inside: inside && within(inside, outline),
       };
     },
     satin: (alpha: Picture, satin: SatinStyle, unit: number) => {

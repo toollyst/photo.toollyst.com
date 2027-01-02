@@ -1240,6 +1240,21 @@ function shapeOf(width: number, height: number): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
+/** `shapeOf`'s, its colors fading out across it to nothing: soft edges. */
+function fadingOf(width: number, height: number): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  const shape = shapeOf(width, height);
+  context.drawImage(shape, 0, 0);
+  shape.close();
+  const out = context.createLinearGradient(width * 0.25, 0, width * 0.7, 0);
+  out.addColorStop(0, '#000000');
+  out.addColorStop(1, 'transparent');
+  context.globalCompositeOperation = 'destination-in';
+  context.fillStyle = out;
+  context.fillRect(0, 0, width, height);
+  return canvas.transferToImageBitmap();
+}
+
 /**
  * Layer styles for `parityStyle`, as a layer's values: each effect alone,
  * with its options, and a few together. Sizes are % of the shorter side;
@@ -1322,6 +1337,18 @@ const STYLE_CASES: Record<string, Record<string, unknown>> = {
     styleStrokeWidth: 2.5,
     styleStrokeFill: 'pattern',
     styleStrokePatternSize: 3,
+  },
+  // Drawn on `fadingOf`'s soft edges, and round `shapeOf`'s own outline.
+  'stroke outside, soft': { styleStroke: true },
+  'stroke center, soft': {
+    styleStroke: true,
+    styleStrokePosition: 'center',
+    styleStrokeWidth: 2,
+  },
+  'stroke center, round its outline': {
+    styleStroke: true,
+    styleStrokePosition: 'center',
+    styleStrokeWidth: 2,
   },
   'color overlay': { styleOverlay: true },
   'color overlay 60': { styleOverlay: true, styleOverlayOpacity: 60 },
@@ -1455,27 +1482,30 @@ async function parityStyle(
 ): Promise<Record<string, number>> {
   const device = await gpuDevice();
   const photo = pictureOf(width, height);
-  const shape = shapeOf(width, height);
-  const photoPicture = pictureOfBitmap(device, photo);
-  const shapePicture = pictureOfBitmap(device, shape);
-  // The inputs exactly as the GPU holds them.
-  const photoSurface = {
-    data: await floatsOf(device, photoPicture),
-    width,
-    height,
+  /** A layer's picture, and it exactly as the GPU holds it. */
+  const inputOf = async (bitmap: ImageBitmap) => {
+    const picture = pictureOfBitmap(device, bitmap);
+    const data = await floatsOf(device, picture);
+    return { bitmap, picture, surface: { data, width, height } };
   };
-  const shapeSurface = {
-    data: await floatsOf(device, shapePicture),
-    width,
-    height,
-  };
+  const { picture: photoPicture, surface: photoSurface } = await inputOf(photo);
+  const whole = await inputOf(shapeOf(width, height));
+  const fading = await inputOf(fadingOf(width, height));
   const [, context] = createCanvas(width, height);
   const out: Record<string, number> = {};
   try {
     for (const [name, values] of Object.entries(STYLE_CASES)) {
       const style = layerStyle(values);
       if (!style) throw new Error(`"${name}" draws no style.`);
-      const old = styled(await createImageBitmap(shape), style, photo);
+      const outline = name.endsWith('outline') ? whole : null;
+      const drawn = outline || name.endsWith('soft') ? fading : whole;
+      const old = styled(
+        await createImageBitmap(drawn.bitmap),
+        style,
+        photo,
+        undefined,
+        outline?.bitmap,
+      );
       const blended = blendOver(photo, old, 100, 'source-over', true);
       context.clearRect(0, 0, width, height);
       context.drawImage(blended, 0, 0);
@@ -1483,9 +1513,10 @@ async function parityStyle(
       blended.close();
       const result = await styledPicture(
         device,
-        shapePicture,
+        drawn.picture,
         style,
         photoPicture,
+        outline?.picture,
       );
       const onPhoto = blendPictures(
         device,
@@ -1496,11 +1527,11 @@ async function parityStyle(
         true,
       );
       const floats = await floatsOf(device, onPhoto);
-      if (result !== shapePicture) closePicture(device, result);
+      if (result !== drawn.picture) closePicture(device, result);
       closePicture(device, onPhoto);
       const exact = over(
         photoSurface,
-        exactStyled(shapeSurface, style, photoSurface),
+        exactStyled(drawn.surface, style, photoSurface, outline?.surface),
         100,
         'source-over',
       ).data;
@@ -1512,8 +1543,10 @@ async function parityStyle(
     }
   } finally {
     closePicture(device, photoPicture);
-    closePicture(device, shapePicture);
-    shape.close();
+    for (const { bitmap, picture } of [whole, fading]) {
+      closePicture(device, picture);
+      bitmap.close();
+    }
   }
   return out;
 }

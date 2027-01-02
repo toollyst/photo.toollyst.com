@@ -17,6 +17,7 @@ import {
   innerGlowMask,
   innerShadowMask,
   outerGlowMask,
+  outlinedMasks,
   speckled,
   strokeMasks,
   styleReach,
@@ -230,18 +231,25 @@ export type DrawnEffect = {
  * an effect's blend mixes with it as in Photoshop: the effects are drawn
  * over it, and what they make kept where they are. `tell` hears each
  * effect as it is laid, from the lowest: its picture is the hearer's.
+ * `outline`, for shapes whose fill is seen through: the same shapes solid,
+ * which a stroke goes round as in Photoshop (left to the caller).
  */
 export function styled(
   buffer: ImageBitmap,
   style: LayerStyle,
   backdrop: ImageBitmap | null = null,
   tell?: (drawn: DrawnEffect) => void,
+  outline: ImageBitmap | null = null,
 ): ImageBitmap {
   const { width, height } = buffer;
-  const [, wholeContext] = createCanvas(width, height);
-  wholeContext.drawImage(buffer, 0, 0);
-  const { data } = wholeContext.getImageData(0, 0, width, height);
-  const box = drawnBox(data, width, height);
+  const pixelsOf = (bitmap: ImageBitmap) => {
+    const [, context] = createCanvas(width, height);
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, width, height).data;
+  };
+  const data = pixelsOf(buffer);
+  const solid = outline && pixelsOf(outline);
+  const box = drawnBox(solid ?? data, width, height);
   if (!box) return buffer;
   const unit = Math.min(width, height) / 100;
   const reach = styleReach(style, unit);
@@ -256,17 +264,18 @@ export function styled(
 
   const [content, contentContext] = createCanvas(area.width, area.height);
   contentContext.drawImage(buffer, -area.x, -area.y);
-  const alpha: Alpha = {
-    data: new Uint8ClampedArray(area.width * area.height),
-    width: area.width,
-    height: area.height,
-  };
-  for (let row = 0; row < area.height; row++) {
-    for (let column = 0; column < area.width; column++) {
-      alpha.data[row * area.width + column] =
-        data[((area.y + row) * width + area.x + column) * 4 + 3];
+  const alphaIn = (pixels: Uint8ClampedArray): Alpha => {
+    const alpha = new Uint8ClampedArray(area.width * area.height);
+    for (let row = 0; row < area.height; row++) {
+      for (let column = 0; column < area.width; column++) {
+        alpha[row * area.width + column] =
+          pixels[((area.y + row) * width + area.x + column) * 4 + 3];
+      }
     }
-  }
+    return { data: alpha, width: area.width, height: area.height };
+  };
+  const alpha = alphaIn(data);
+  const round = solid && alphaIn(solid);
 
   const [out, outContext] = createCanvas(area.width, area.height);
   // Over what is under the layer, when an effect mixes with it; `cover`
@@ -323,15 +332,20 @@ export function styled(
   const fill = style.fill ?? 100;
   // What the layer draws, unfaded: where effects inside it may show when
   // its Fill fades the content, and what knocks out its drop shadow.
-  const shape = fill < 100 ? colored(alpha, '#000000') : null;
+  const shape = fill < 100 || round ? colored(alpha, '#000000') : null;
   // From the lowest up, as they are drawn; the first listed is the upper.
   const strokes = upwards(style.stroke).map((stroke) => ({
     stroke,
-    ...strokeMasks(alpha, stroke.width, stroke.position, unit),
+    ...(round
+      ? outlinedMasks(round, stroke.width, stroke.position, unit)
+      : strokeMasks(alpha, stroke.width, stroke.position, unit)),
   }));
   // Under the content. As in Photoshop, an outside stroke is part of the
   // shape that casts the shadow and the glow (a sticker's border does).
-  const caster = covered(alpha, strokes);
+  const caster = covered(
+    alpha,
+    round ? [{ outside: alpha }, ...strokes] : strokes,
+  );
   /** `source` with none of it where the layer draws (it would show through a faded content). */
   const outside = (source: OffscreenCanvas) => {
     const context = shape && source.getContext('2d');
@@ -392,7 +406,9 @@ export function styled(
   for (const { stroke, outside: ring } of strokes) {
     if (ring) {
       put(
-        outside(painted(ring, paintOfStroke(stroke))),
+        round
+          ? painted(ring, paintOfStroke(stroke))
+          : outside(painted(ring, paintOfStroke(stroke))),
         stroke.opacity,
         stroke.blend,
         { effect: 'styleStroke', place: 'under' },
@@ -509,6 +525,14 @@ export function styled(
   }
   for (const { stroke, inside: rim } of strokes) {
     if (!rim) continue;
+    if (round) {
+      put(painted(rim, paintOfStroke(stroke)), stroke.opacity, stroke.blend, {
+        effect: 'styleStroke',
+        part: 'inside',
+        place: 'on',
+      });
+      continue;
+    }
     inside(
       { effect: 'styleStroke', part: 'inside' },
       rim,

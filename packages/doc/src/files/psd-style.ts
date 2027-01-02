@@ -266,7 +266,7 @@ export function styleFromPsd(
         gradient: {
           ...gradientOf(gradient, gradient),
           style: gradientKind(gradient.style),
-          angle: gradient.angle ?? 90,
+          angle: gradient.angle ?? 0,
           scale: percentOf(gradient.scale),
           reverse: gradient.reverse === true,
         },
@@ -296,7 +296,7 @@ export function styleFromPsd(
       return {
         ...gradientOf(file, gradient),
         style: gradientKind(gradient.type),
-        angle: gradient.angle ?? 90,
+        angle: gradient.angle ?? 0,
         scale: percentOf(gradient.scale),
         reverse: gradient.reverse === true,
         opacity: Math.round((gradient.opacity ?? 1) * 100),

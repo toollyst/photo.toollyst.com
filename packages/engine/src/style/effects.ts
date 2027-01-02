@@ -274,6 +274,24 @@ export function strokeMasks<D extends Levels>(
   };
 }
 
+/**
+ * `strokeMasks` round `outline` (a shape's own, where its fill is seen
+ * through) instead of what shows of it: each side kept beside or inside the
+ * outline, so neither shows through the fill.
+ */
+export function outlinedMasks<D extends Levels>(
+  outline: Alpha<D>,
+  width: number,
+  position: StrokePosition,
+  unit: number,
+): { outside: Alpha<D> | null; inside: Alpha<D> | null } {
+  const { outside, inside } = strokeMasks(outline, width, position, unit);
+  return {
+    outside: outside && within(outside, invert(outline)),
+    inside: inside && within(inside, outline),
+  };
+}
+
 /** Effects of a kind from the lowest up, as they are drawn: they are listed with the upper first. */
 export const upwards = <Effect>(effects: readonly Effect[] = []): Effect[] =>
   [...effects].reverse();

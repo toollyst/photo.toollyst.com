@@ -118,16 +118,19 @@ type Paint = string | Picture;
  * `drawn` (a layer's content on a clear picture) with `style` drawn from
  * it, as a new picture; `drawn` itself when nothing is drawn. Given what
  * is under the layer (`backdrop`, for a layer mixed normally), an effect's
- * blend mixes with it as in Photoshop. Both are left to the caller.
+ * blend mixes with it as in Photoshop; given the same shapes solid
+ * (`outline`, where their fill is seen through), a stroke goes round those.
+ * All are left to the caller.
  */
 export async function styledPicture(
   device: GPUDevice,
   drawn: Picture,
   style: LayerStyle,
   backdrop: Picture | null = null,
+  outline: Picture | null = null,
 ): Promise<Picture> {
   const { width, height } = drawn;
-  const box = await drawnBoxOf(device, drawn);
+  const box = await drawnBoxOf(device, outline ?? drawn);
   if (!box) return drawn;
   const unit = Math.min(width, height) / 100;
   const reach = styleReach(style, unit);
@@ -246,6 +249,13 @@ export async function styledPicture(
       windowOf(device, drawn, area.x, area.y, area.width, area.height),
     );
     const alpha = masks.alphaOf(content);
+    const round =
+      outline &&
+      masks.alphaOf(
+        keep(
+          windowOf(device, outline, area.x, area.y, area.width, area.height),
+        ),
+      );
     // Over what is under the layer, when an effect mixes with it; `cover`
     // keeps where anything is drawn.
     const under = backdrop && blendsUnder(style) ? backdrop : null;
@@ -277,16 +287,18 @@ export async function styledPicture(
     const fill = style.fill ?? 100;
     // What the layer draws, unfaded: where effects inside it may show when
     // its Fill fades the content, and what knocks out its drop shadow.
-    const shape = fill < 100 ? alpha : null;
+    const shape = fill < 100 || round ? alpha : null;
     // From the lowest up, as they are drawn; the first listed is the upper.
     const strokes = upwards(style.stroke).map((stroke) => ({
       stroke,
-      ...masks.stroke(alpha, stroke.width, stroke.position, unit),
+      ...(round
+        ? masks.outlined(round, stroke.width, stroke.position, unit)
+        : masks.stroke(alpha, stroke.width, stroke.position, unit)),
     }));
     // Under the content. As in Photoshop, an outside stroke is part of the
     // shape that casts the shadow and the glow.
     const caster =
-      strokes
+      [...(round ? [{ outside: alpha }] : []), ...strokes]
         .flatMap((each) => each.outside ?? [])
         .reduce<Picture | null>(
           (under, each) =>
@@ -348,7 +360,9 @@ export async function styledPicture(
     for (const { stroke, outside: ring } of strokes) {
       if (!ring) continue;
       put(
-        outside(painted(ring, paintOfStroke(stroke))),
+        round
+          ? painted(ring, paintOfStroke(stroke))
+          : outside(painted(ring, paintOfStroke(stroke))),
         stroke.opacity,
         stroke.blend,
       );
@@ -451,7 +465,10 @@ export async function styledPicture(
       );
     }
     for (const { stroke, inside: rim } of strokes) {
-      if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
+      if (!rim) continue;
+      const paint = paintOfStroke(stroke);
+      if (round) put(painted(rim, paint), stroke.opacity, stroke.blend);
+      else inside(rim, paint, stroke.opacity, stroke.blend);
     }
     if (!shape) put(content, 100, 'source-over');
     // The bevel's light and shade over everything, inside or out as its kind says.

@@ -158,6 +158,32 @@ describe('the exact styled result', () => {
     expect(pixel(out, 8, 8)[3]).toBe(0);
   });
 
+  it('strokes round an outline of its own where the fill is seen through', () => {
+    for (const [position, x] of [
+      ['outside', 3],
+      ['inside', 4],
+    ] as const) {
+      const style = layerStyle({
+        styleStroke: true,
+        styleStrokeColor: '#ffffff',
+        styleStrokeWidth: 12.5,
+        styleStrokePosition: position,
+      });
+      if (!style) throw new Error('no style');
+      // Its right half is clear, the shape it fills is not.
+      const fill = square(16, [1, 0, 0, 1]);
+      for (let y = 4; y < 12; y++) {
+        fill.data.fill(0, (y * 16 + 8) * 4, (y * 16 + 12) * 4);
+      }
+      const out = exactStyled(fill, style, null, square(16, [0, 0, 0, 1]));
+      expect(pixel(out, x, 8)).toEqual([1, 1, 1, 1]);
+      expect(pixel(out, 15 - x, 8)).toEqual([1, 1, 1, 1]);
+      expect(pixel(out, 7, 8)).toEqual([1, 0, 0, 1]);
+      // What is seen through shows no stroke behind it.
+      expect(pixel(out, 9, 8)[3]).toBe(0);
+    }
+  });
+
   it('mixes a blend with what is under the layer, kept where the effects are', () => {
     const style = layerStyle({
       styleStroke: true,

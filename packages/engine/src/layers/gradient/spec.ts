@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { CANVAS_BLEND_MODES, defineLayer } from '../define';
+import { solidGradientLayer } from '../filled-solid';
 import {
   betweenOf,
   gradientTypeProp,
@@ -35,6 +36,7 @@ export const gradient = defineLayer({
     'Paints a gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.',
   role: 'pixel',
   content: true,
+  filledSolid: solidGradientLayer,
   props: {
     shape: prop.select({
       label: 'Shape',

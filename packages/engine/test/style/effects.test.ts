@@ -68,6 +68,28 @@ describe('alpha', () => {
     expect(at(square(), 7, 15)).toBe(0);
   });
 
+  it('grows from where a soft edge ends, all of it solid, and by what an edge pixel has', () => {
+    // Fading from solid at 10 to nothing at 20, down the whole picture.
+    const soft: Alpha = {
+      data: new Uint8ClampedArray(W * W),
+      width: W,
+      height: W,
+    };
+    for (let i = 0; i < W * W; i++) {
+      soft.data[i] = Math.max(0, Math.min(1, (20 - (i % W)) / 10)) * 255;
+    }
+    const grown = grow(soft, 3);
+    expect(at(grown, 15, 20)).toBe(255);
+    expect(at(grown, 19, 20)).toBe(255);
+    // Its last pixel, a tenth of it covered, reaches 3 and a tenth.
+    expect(at(grown, 21, 20)).toBe(255);
+    expect(at(grown, 22, 20)).toBeCloseTo(255 * 0.1, -1);
+    expect(at(grown, 23, 20)).toBe(0);
+    // Nothing of it, nothing grown.
+    const none = { ...soft, data: new Uint8ClampedArray(W * W) };
+    expect(Math.max(...grow(none, 3).data)).toBe(0);
+  });
+
   it('shrinks a shape by a radius', () => {
     const shrunk = shrink(square(), 3);
     expect(at(shrunk, 13, 15)).toBe(255);

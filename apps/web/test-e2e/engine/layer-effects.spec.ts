@@ -100,6 +100,56 @@ test('strokes and shadows, more than one of each, the upper over the lower; hidd
   expect(JSON.stringify(refused)).toContain('not a value of styleStroke');
 });
 
+test('a stroke goes round a shape, not round what shows of its fill, in its mask too', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    // Red to nothing, from its left to its right.
+    fillStyle: 'gradient',
+    fill: '#ff0000',
+    fillEnd: 'transparent',
+    fillAngle: 0,
+    placement: { x: 0.3, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
+  });
+  await setValues(page, layerId as string, {
+    styleStroke: true,
+    styleStrokeWidth: 5,
+    styleStrokeColor: '#0000ff',
+  });
+  const seen = (...xs: number[]) =>
+    colorsAt(
+      page,
+      xs.map((x): [number, number] => [x / 200, 0.5]),
+    );
+  const near = (color: readonly number[]) =>
+    color.map((each) => Math.round(each / 40));
+  // Blue on both sides, and white shows through where the red has gone.
+  await expect
+    .poll(async () => (await seen(55, 145, 138, 155)).map(near))
+    .toEqual(
+      [
+        [0, 0, 255],
+        [0, 0, 255],
+        [255, 249, 249],
+        [255, 255, 255],
+      ].map(near),
+    );
+  // Inside it: over what is clear there as over what is not.
+  await setValues(page, layerId as string, { styleStrokePosition: 'inside' });
+  await expect
+    .poll(async () => (await seen(55, 65, 135, 145)).map(near))
+    .toEqual(
+      [
+        [255, 255, 255],
+        [0, 0, 255],
+        [0, 0, 255],
+        [255, 255, 255],
+      ].map(near),
+    );
+});
+
 test('a Photoshop file keeps them all, the hidden and the shared light too, and the same picture', async ({
   page,
 }) => {

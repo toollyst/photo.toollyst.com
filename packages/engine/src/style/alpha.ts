@@ -35,6 +35,9 @@ const copyOf = <D extends Levels>(data: D): D => data.slice() as D;
 
 const FAR = 1e20;
 
+/** The least of a shape (0–255) a pixel has any of it with: less is none in bytes. */
+const LEAST = 0.5;
+
 /**
  * Squared distances to the nearest zero of `f` along one line (in place),
  * by the lower envelope of parabolas (Felzenszwalb and Huttenlocher).
@@ -98,8 +101,49 @@ export function distanceToShape({
 }
 
 /**
+ * Where the nearest pixel with any of the shape in it is, for every pixel of
+ * row `y`: into `found` its index in the picture, −1 when there is none.
+ * `rowOf` holds the row of the nearest one in each pixel's own column.
+ */
+function nearestInRow(
+  rowOf: Int32Array,
+  width: number,
+  y: number,
+  hull: Int32Array,
+  bounds: Float64Array,
+  found: Int32Array,
+) {
+  const row = y * width;
+  let k = -1;
+  for (let q = 0; q < width; q++) {
+    const up = rowOf[row + q] - y;
+    if (rowOf[row + q] < 0) continue;
+    const fq = up * up + q * q;
+    let s = -FAR;
+    while (k >= 0) {
+      const p = hull[k];
+      const down = rowOf[row + p] - y;
+      s = (fq - (down * down + p * p)) / (2 * (q - p));
+      if (s > bounds[k]) break;
+      k--;
+    }
+    k++;
+    hull[k] = q;
+    bounds[k] = k ? s : -FAR;
+  }
+  const last = k;
+  k = 0;
+  for (let q = 0; q < width; q++) {
+    while (k < last && bounds[k + 1] < q) k++;
+    found[q] = last < 0 ? -1 : rowOf[row + hull[k]] * width + hull[k];
+  }
+}
+
+/**
  * The shape grown by `radius` pixels all round (round corners), its edge
- * smooth: a pixel is covered by how much of it the grown shape reaches.
+ * smooth, as Photoshop grows one: a pixel's own coverage says where in it
+ * the edge runs, so the edge comes out where it is between the pixels, and
+ * a soft edge is grown from where it ends, all of it solid.
  */
 export function grow<D extends Levels>(
   alpha: Alpha<D>,
@@ -107,10 +151,53 @@ export function grow<D extends Levels>(
 ): Alpha<D> {
   const data = copyOf(alpha.data);
   if (radius <= 0) return { ...alpha, data };
-  const distance = distanceToShape(alpha);
-  for (let i = 0; i < data.length; i++) {
-    const reach = Math.min(1, Math.max(0, radius + 1 - distance[i])) * 255;
-    if (reach > data[i]) data[i] = reach;
+  const { data: from, width, height } = alpha;
+  // The nearest row with any of it in each column: from above, then below.
+  const rowOf = new Int32Array(width * height).fill(-1);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0, i = y * width; x < width; x++, i++) {
+      if (from[i] >= LEAST) rowOf[i] = y;
+      else if (y) rowOf[i] = rowOf[i - width];
+    }
+  }
+  for (let y = height - 2; y >= 0; y--) {
+    for (let x = 0, i = y * width; x < width; x++, i++) {
+      const below = rowOf[i + width];
+      if (below >= 0 && (rowOf[i] < 0 || below - y < y - rowOf[i])) {
+        rowOf[i] = below;
+      }
+    }
+  }
+  const hull = new Int32Array(width);
+  const bounds = new Float64Array(width);
+  const found = new Int32Array(width);
+  for (let y = 0; y < height; y++) {
+    nearestInRow(rowOf, width, y, hull, bounds, found);
+    for (let x = 0, i = y * width; x < width; x++, i++) {
+      if (data[i] >= 255 || found[x] < 0) continue;
+      let atX = found[x] % width;
+      let atY = (found[x] - atX) / width;
+      const reachOf = (qx: number, qy: number) =>
+        radius + from[qy * width + qx] / 255 - Math.hypot(qx - x, qy - y);
+      let reach = reachOf(atX, atY);
+      // None of it can reach further than one that is solid there.
+      if (reach - from[found[x]] / 255 + 1 <= 0) continue;
+      // The nearest has little of it, often: on to one that reaches further.
+      for (let more = true; more && reach < 1; ) {
+        more = false;
+        const [cx, cy] = [atX, atY];
+        for (let qy = Math.max(0, cy - 2); qy <= cy + 2 && qy < height; qy++) {
+          for (let qx = Math.max(0, cx - 2); qx <= cx + 2 && qx < width; qx++) {
+            if (from[qy * width + qx] < LEAST) continue;
+            const other = reachOf(qx, qy);
+            if (other <= reach + 1e-5) continue;
+            [reach, atX, atY, more] = [other, qx, qy, true];
+          }
+        }
+      }
+      const level = Math.min(1, reach) * 255;
+      if (level > data[i]) data[i] = level;
+    }
   }
   return { ...alpha, data };
 }

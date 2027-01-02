@@ -195,6 +195,8 @@ describe('where a Photoshop file lays a gradient', () => {
       fillFrom: 0,
       fillTo: 100,
     });
+    // None said: along the box.
+    expect(layFromPsd({}, box)).toMatchObject({ fillAngle: 0 });
     expect(layFromPsd({ style: 'radial', angle: 90 }, box)).toMatchObject({
       fillStyle: 'radial',
       fillRound: true,

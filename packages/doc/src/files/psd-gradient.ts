@@ -293,7 +293,7 @@ export function layFromPsd(
   on: Box = box,
 ): FormValues {
   const style = STYLES[lay.style ?? 'linear'] ?? 'gradient';
-  const asked = (-(lay.angle ?? 90) * Math.PI) / 180;
+  const asked = (-(lay.angle ?? 0) * Math.PI) / 180;
   const scale = lay.scale ?? 1;
   const long = lineToEdge(box.width, box.height, asked);
   const [dx, dy] = [Math.cos(asked) * long, Math.sin(asked) * long];

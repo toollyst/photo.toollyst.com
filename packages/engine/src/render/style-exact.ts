@@ -23,6 +23,7 @@ import {
   innerGlowMask,
   innerShadowMask,
   outerGlowMask,
+  outlinedMasks,
   speckled,
   strokeMasks,
   styleReach,
@@ -333,9 +334,10 @@ export function exactStyled(
   drawn: Surface,
   style: LayerStyle,
   backdrop: Surface | null = null,
+  outline: Surface | null = null,
 ): Surface {
   const { width, height } = drawn;
-  const box = drawnBox(drawn.data, width, height);
+  const box = drawnBox((outline ?? drawn).data, width, height);
   if (!box) return drawn;
   const unit = Math.min(width, height) / 100;
   const reach = styleReach(style, unit);
@@ -349,14 +351,17 @@ export function exactStyled(
   };
   const inArea = { ...box, x: box.x - area.x, y: box.y - area.y };
   let content = windowOf(drawn, area.x, area.y, area.width, area.height);
-  const alpha: Mask = {
-    data: new Float32Array(area.width * area.height),
-    width: area.width,
-    height: area.height,
+  const alphaOf = (surface: Surface): Mask => {
+    const data = new Float32Array(area.width * area.height);
+    for (let p = 0; p < data.length; p++) {
+      data[p] = surface.data[p * 4 + 3] * 255;
+    }
+    return { data, width: area.width, height: area.height };
   };
-  for (let p = 0; p < alpha.data.length; p++) {
-    alpha.data[p] = content.data[p * 4 + 3] * 255;
-  }
+  const alpha = alphaOf(content);
+  const round =
+    outline &&
+    alphaOf(windowOf(outline, area.x, area.y, area.width, area.height));
   const under = backdrop && blendsUnder(style) ? backdrop : null;
   let out = under
     ? windowOf(under, area.x, area.y, area.width, area.height)
@@ -392,13 +397,18 @@ export function exactStyled(
     };
   };
   const fill = style.fill ?? 100;
-  const shape = fill < 100 ? colored(alpha, '#000000') : null;
+  const shape = fill < 100 || round ? colored(alpha, '#000000') : null;
   // From the lowest up, as they are drawn; the first listed is the upper.
   const strokes = upwards(style.stroke).map((stroke) => ({
     stroke,
-    ...strokeMasks(alpha, stroke.width, stroke.position, unit),
+    ...(round
+      ? outlinedMasks(round, stroke.width, stroke.position, unit)
+      : strokeMasks(alpha, stroke.width, stroke.position, unit)),
   }));
-  const caster = covered(alpha, strokes);
+  const caster = covered(
+    alpha,
+    round ? [{ outside: alpha }, ...strokes] : strokes,
+  );
   const outside = (source: Surface) =>
     shape ? composite(source, shape, 'destination-out') : source;
   for (const dropShadow of upwards(style.dropShadow)) {
@@ -443,7 +453,9 @@ export function exactStyled(
   for (const { stroke, outside: ring } of strokes) {
     if (ring) {
       put(
-        outside(painted(ring, paintOfStroke(stroke))),
+        round
+          ? painted(ring, paintOfStroke(stroke))
+          : outside(painted(ring, paintOfStroke(stroke))),
         stroke.opacity,
         stroke.blend,
       );
@@ -531,7 +543,10 @@ export function exactStyled(
     );
   }
   for (const { stroke, inside: rim } of strokes) {
-    if (rim) inside(rim, paintOfStroke(stroke), stroke.opacity, stroke.blend);
+    if (!rim) continue;
+    const paint = paintOfStroke(stroke);
+    if (round) put(painted(rim, paint), stroke.opacity, stroke.blend);
+    else inside(rim, paint, stroke.opacity, stroke.blend);
   }
   if (!shape) put(content, 100, 'source-over');
   if (style.bevel) {

@@ -263,6 +263,13 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    */
   seesThrough?: true | ((props: Record<string, unknown>) => boolean);
   /**
+   * Its values filled solid, when its fill is seen through in part: what a
+   * layer's stroke goes round. Null when it is solid as it is.
+   */
+  filledSolid?: (
+    props: Record<string, unknown>,
+  ) => Record<string, unknown> | null;
+  /**
    * What it draws, with some of its values, is only laid over what is
    * there, stroke by stroke: many of a layer's are drawn on one canvas
    * (`RenderContext.onto`), not each on its own and that over the last.

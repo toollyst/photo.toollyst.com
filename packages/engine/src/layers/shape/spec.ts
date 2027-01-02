@@ -2,6 +2,7 @@ import { MAX_OUTLINE_WIDTH } from '../../core/place/geometry';
 import { prop } from '../../schema';
 import { appearanceProp, hasNoAppearance } from '../appearance';
 import { defineLayer } from '../define';
+import { solidFilled } from '../filled-solid';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { betweenOf, noiseFillProps, solidFill } from '../noise-gradient';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
@@ -60,6 +61,7 @@ export const shape = defineLayer({
       end: 'pieEnd',
     },
   ],
+  filledSolid: solidFilled,
   props: {
     shape: prop.select({
       label: 'Shape',

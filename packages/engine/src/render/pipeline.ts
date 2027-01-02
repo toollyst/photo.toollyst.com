@@ -14,7 +14,7 @@ import type {
 import { isMaskable, layerSchema, type Shots } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
-import { blendIfOf, knockoutOf, layerStyle } from '../layers/style';
+import { blendIfOf, knockoutOf, layerStyle, STYLE_OFF } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
@@ -852,6 +852,39 @@ export function boardAt(
   return job.nested?.[depth - 1];
 }
 
+/** A layer drawn as what is on it alone: no mask, style or blending of its own. */
+const BARE = {
+  ...STYLE_OFF,
+  styleFill: 100,
+  styleBlendIf: false,
+  styleKnockout: 'none',
+  styleInside: false,
+  mask: 'none',
+  opacity: 100,
+  blend: 'source-over',
+};
+
+/**
+ * A layer's steps with what they fill filled solid, and the layer as its
+ * picture alone; null when nothing on it is filled with what shows through.
+ */
+function filledSolid(jobs: readonly StepJob[]): StepJob[] | null {
+  let through = false;
+  const solid = jobs.map((job, at) => ({
+    ...job,
+    layers: job.layers.map((layer, on) => {
+      if (at === 0 && on === 0) {
+        return { ...layer, props: { ...layer.props, ...BARE } };
+      }
+      const props = getLayerSpec(layer.kind)?.filledSolid?.(layer.props);
+      if (!props) return layer;
+      through = true;
+      return { ...layer, props };
+    }),
+  }));
+  return through ? solid : null;
+}
+
 /**
  * A board's steps `jobs`, from its first, drawn onto a see-through buffer
  * the size of `base`, styled (its shadows, glows, stroke and overlay drawn
@@ -1041,6 +1074,32 @@ export async function computeBoard(
     drawn = clean;
   }
   const style = layerStyle(props);
+  // Filled with what shows through: the stroke goes round the shape.
+  const solid = style?.stroke && filledSolid(jobs);
+  let outline: ImageBitmap | null = null;
+  if (solid) {
+    const [empty] = createCanvas(drawn.width, drawn.height);
+    const clear: Node = { ...base, bitmap: empty.transferToImageBitmap() };
+    try {
+      const whole = await reading([clear.bitmap], () =>
+        computeBoard(
+          clear,
+          solid,
+          { ...work, effects: undefined, scene: undefined },
+          scale,
+          depth,
+          around ?? base.bitmap,
+        ),
+      );
+      outline = mask ? keepInside(whole.bitmap, mask) : whole.bitmap;
+      if (outline !== whole.bitmap) letGoOf(whole.bitmap);
+    } catch (failed) {
+      letGoOf(drawn);
+      throw failed;
+    } finally {
+      if (outline !== clear.bitmap) letGoOf(clear.bitmap);
+    }
+  }
   // As in Photoshop, the mask shapes what is on the layer and the style
   // follows that shape.
   if (style && mask) {
@@ -1066,7 +1125,9 @@ export async function computeBoard(
       style,
       String(props.blend) === 'source-over' ? backdrop : null,
       work.effects?.of === first.id ? work.effects.tell : undefined,
+      outline,
     );
+    if (outline) letGoOf(outline);
   }
   const blendIf = blendIfOf(props);
   if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);
