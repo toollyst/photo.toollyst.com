@@ -517,9 +517,11 @@ describe('psdLayers', () => {
           clipping: true,
           adjustment: {
             type: 'curves',
-            rgb: [
-              { input: 0, output: 20 },
-              { input: 255, output: 255 },
+            channels: [
+              [
+                { input: 0, output: 20 },
+                { input: 255, output: 255 },
+              ],
             ],
           },
         },
@@ -529,13 +531,15 @@ describe('psdLayers', () => {
           blendMode: 'luminosity',
           adjustment: {
             type: 'levels',
-            rgb: {
-              shadowInput: 10,
-              highlightInput: 245,
-              shadowOutput: 0,
-              highlightOutput: 255,
-              midtoneInput: 1.5,
-            },
+            channels: [
+              {
+                shadowInput: 10,
+                highlightInput: 245,
+                shadowOutput: 0,
+                highlightOutput: 255,
+                midtoneInput: 1.5,
+              },
+            ],
           },
         },
       ],
@@ -1175,13 +1179,15 @@ describe('psdExportPlan', () => {
           blendMode: 'luminosity',
           adjustment: {
             type: 'levels',
-            rgb: {
-              shadowInput: 10,
-              highlightInput: 245,
-              shadowOutput: 0,
-              highlightOutput: 255,
-              midtoneInput: 1.5,
-            },
+            channels: [
+              {
+                shadowInput: 10,
+                highlightInput: 245,
+                shadowOutput: 0,
+                highlightOutput: 255,
+                midtoneInput: 1.5,
+              },
+            ],
           },
         },
         { name: 'Clipped', clipping: true, adjustment: { type: 'invert' } },
@@ -1215,7 +1221,12 @@ describe('psdExportPlan', () => {
       blend: 'luminosity',
       adjustment: {
         type: 'levels',
-        rgb: { shadowInput: 10, highlightInput: 245, midtoneInput: 1.5 },
+        channels: [
+          { shadowInput: 10, highlightInput: 245, midtoneInput: 1.5 },
+          {},
+          {},
+          {},
+        ],
       },
     });
     // The picture up to it instead.

@@ -215,13 +215,15 @@ test('a Photoshop file’s adjustment layers open as adjustment layers', async (
           name: 'Levels 1',
           adjustment: {
             type: 'levels',
-            rgb: {
-              shadowInput: 0,
-              highlightInput: 255,
-              shadowOutput: 50,
-              highlightOutput: 255,
-              midtoneInput: 1,
-            },
+            channels: [
+              {
+                shadowInput: 0,
+                highlightInput: 255,
+                shadowOutput: 50,
+                highlightOutput: 255,
+                midtoneInput: 1,
+              },
+            ],
           },
         },
       ],

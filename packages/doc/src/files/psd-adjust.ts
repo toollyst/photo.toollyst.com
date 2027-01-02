@@ -1,9 +1,10 @@
 import {
+  curveFunction,
   type FormValues,
   hsbOf,
+  MAX_CURVE_POINTS,
   noiseGradientValues,
   PHOTO_FILTERS,
-  rgbOfLab,
 } from '@photo/engine';
 
 import { colorFromPsd, type PsdColor } from './psd';
@@ -31,15 +32,8 @@ type Levels = {
   midtoneInput: number;
 };
 type CurvePoints = { input: number; output: number }[];
-type HueRange = {
-  a: number;
-  b: number;
-  c: number;
-  d: number;
-  hue: number;
-  saturation: number;
-  lightness: number;
-};
+type Hsl = { hue: number; saturation: number; lightness: number };
+type HueRange = Hsl & { a: number; b: number; c: number; d: number };
 type Balance = { cyanRed: number; magentaGreen: number; yellowBlue: number };
 type Mix = { red: number; green: number; blue: number; constant: number };
 type Cmyk = { c: number; m: number; y: number; k: number };
@@ -50,11 +44,14 @@ export type PsdAdjustment = { type: string } & Partial<{
   brightness: number;
   contrast: number;
   useLegacy: boolean;
-  // levels, curves, channel mixer
-  rgb: Levels | CurvePoints;
-  red: Levels | CurvePoints | Mix;
-  green: Levels | CurvePoints | Mix;
-  blue: Levels | CurvePoints | Mix;
+  // levels, curves: the composite first, then each of the file's channels
+  channels: (Levels | CurvePoints)[];
+  /** Curves drawn with the pencil: 256 levels a channel, in place of `channels`. */
+  values: number[][];
+  // channel mixer
+  red: Mix;
+  green: Mix;
+  blue: Mix;
   gray: Mix;
   monochrome: boolean;
   // exposure
@@ -65,7 +62,9 @@ export type PsdAdjustment = { type: string } & Partial<{
   vibrance: number;
   saturation: number;
   // hue/saturation (also selective color's and black & white's colors)
-  master: HueRange;
+  colorize: boolean;
+  colorization: Hsl;
+  master: Hsl;
   reds: HueRange | Cmyk | number;
   yellows: HueRange | Cmyk | number;
   greens: HueRange | Cmyk | number;
@@ -106,15 +105,6 @@ const clamp = (n: number, low: number, high: number) =>
   Math.min(high, Math.max(low, n));
 const round = (n: number, places = 0) =>
   Math.round(n * 10 ** places) / 10 ** places;
-
-/** A Photoshop color as `#rrggbb`: RGB, or Lab (as Photoshop keeps a photo filter's). */
-function colorOf(color: PsdColor | undefined, fallback: string): string {
-  if (color && 'l' in color && 'a' in color && 'b' in color) {
-    const [r, g, b] = rgbOfLab(color.l, color.a, color.b);
-    return colorFromPsd({ r, g, b }) ?? fallback;
-  }
-  return (color && colorFromPsd(color)) ?? fallback;
-}
 
 const NO_LEVELS: Levels = {
   shadowInput: 0,
@@ -167,10 +157,45 @@ const curvePoints = (points: unknown): number[] =>
         ])
     : [0, 0, 1, 1];
 
+/**
+ * A curve drawn with the pencil (256 levels) as points: its ends, then the
+ * place the curve through the points is furthest off, until it is within a
+ * level everywhere or a curve has all it keeps.
+ */
+function drawnPoints(table: number[]): number[] {
+  const at = [0, 255];
+  for (;;) {
+    const points = at.flatMap((v) => [
+      round(v / 255, 4),
+      round(clamp(table[v], 0, 255) / 255, 4),
+    ]);
+    if (at.length >= MAX_CURVE_POINTS) return points;
+    const through = curveFunction(points);
+    let [worst, off] = [-1, 1];
+    for (let v = 1; v < 255; v++) {
+      const away = Math.abs(through(v / 255) * 255 - table[v]);
+      // Closer to another point than a curve keeps two apart.
+      if (away > off && at.every((kept) => Math.abs(kept - v) > 5)) {
+        [worst, off] = [v, away];
+      }
+    }
+    if (worst < 0) return points;
+    at.push(worst);
+    at.sort((a, b) => a - b);
+  }
+}
+
+/** The curve of the file's channel `k` (0 the composite) as points. */
+const curveOf = (adjustment: PsdAdjustment, k: number): number[] => {
+  const drawn = adjustment.values?.[k];
+  return drawn?.length === 256
+    ? drawnPoints(drawn)
+    : curvePoints(adjustment.channels?.[k]);
+};
+
 function levelsFrom(adjustment: PsdAdjustment): AdjustmentLayer[] {
-  const master = isLevels(adjustment.rgb) ? adjustment.rgb : NO_LEVELS;
-  const channels = (['red', 'green', 'blue'] as const).map((key) => {
-    const own = adjustment[key];
+  const [master, ...channels] = [0, 1, 2, 3].map((k) => {
+    const own = adjustment.channels?.[k];
     return isLevels(own) ? own : NO_LEVELS;
   });
   const made: AdjustmentLayer[] = [];
@@ -215,7 +240,7 @@ function hueColor(hue: number): string {
             : h < 5
               ? [x, 0, 1]
               : [1, 0, x];
-  return colorFromPsd({ r: r * 255, g: g * 255, b: b * 255 }) ?? '#ff0000';
+  return colorFromPsd({ r: r * 255, g: g * 255, b: b * 255 });
 }
 
 const HUE_RANGES = [
@@ -250,16 +275,19 @@ function hueFrom(adjustment: PsdAdjustment): AdjustmentLayer[] {
     });
   }
   const master = adjustment.master;
-  // The colorize switch and its hue, saturation and lightness come before
-  // the master's in the file, read as the master's first four numbers.
-  if (master?.a) {
+  if (adjustment.colorize) {
+    const { hue, saturation, lightness } = adjustment.colorization ?? {
+      hue: 0,
+      saturation: 25,
+      lightness: 0,
+    };
     made.push({
       toolId: 'layer:hue',
       values: {
         mode: 'colorize',
-        color: clamp(master.b, 0, 360),
-        strength: clamp(master.c, 0, 100),
-        lightness: clamp(master.d, -100, 100),
+        color: clamp(hue, 0, 360),
+        strength: clamp(saturation, 0, 100),
+        lightness: clamp(lightness, -100, 100),
       },
     });
   } else if (
@@ -307,10 +335,10 @@ export function adjustmentFromPsd(
     case 'curves':
       return one('curve', {
         curve: {
-          rgb: curvePoints(a.rgb),
-          red: curvePoints(a.red),
-          green: curvePoints(a.green),
-          blue: curvePoints(a.blue),
+          rgb: curveOf(a, 0),
+          red: curveOf(a, 1),
+          green: curveOf(a, 2),
+          blue: curveOf(a, 3),
         },
       });
     case 'exposure':
@@ -348,7 +376,7 @@ export function adjustmentFromPsd(
         }
       }
       if (a.useTint) {
-        const tint = colorOf(a.tintColor, '#e1d3b3');
+        const tint = colorFromPsd(a.tintColor ?? { r: 0xe1, g: 0xd3, b: 0xb3 });
         const n = Number.parseInt(tint.slice(1), 16);
         const [hue, saturation] = hsbOf(
           (n >> 16) & 255,
@@ -364,7 +392,7 @@ export function adjustmentFromPsd(
     case 'photo filter':
       return one('photo-filter', {
         filter: 'custom',
-        color: colorOf(a.color, '#ec8a00'),
+        color: colorFromPsd(a.color ?? { r: 0xec, g: 0x8a, b: 0 }),
         density: clamp(a.density ?? 25, 0, 100),
         preserveLuminosity: a.preserveLuminosity !== false,
       });
@@ -419,7 +447,7 @@ export function adjustmentFromPsd(
         .sort((x, y) => x.location - y.location)
         .map((stop) => ({
           at: round(clamp(stop.location, 0, 1) * 100, 2),
-          color: colorOf(stop.color, '#000000'),
+          color: colorFromPsd(stop.color),
         }));
       return one('gradient-map', {
         from: stops[0]?.color ?? '#000000',
@@ -514,16 +542,18 @@ export function adjustmentToPsd(
       const plain = levelsOf(0, 255, 1, 0, 255);
       return {
         type: 'levels',
-        rgb: levelsOf(
-          num(v, 'black'),
-          num(v, 'white', 255),
-          num(v, 'gamma', 1),
-          num(v, 'outputBlack'),
-          num(v, 'outputWhite', 255),
-        ),
-        red: plain,
-        green: plain,
-        blue: plain,
+        channels: [
+          levelsOf(
+            num(v, 'black'),
+            num(v, 'white', 255),
+            num(v, 'gamma', 1),
+            num(v, 'outputBlack'),
+            num(v, 'outputWhite', 255),
+          ),
+          plain,
+          plain,
+          plain,
+        ],
       };
     }
     case 'layer:curve': {
@@ -537,10 +567,9 @@ export function adjustmentToPsd(
       if (parametric || refined || !curve) return null;
       return {
         type: 'curves',
-        rgb: filePoints(curve.rgb),
-        red: filePoints(curve.red),
-        green: filePoints(curve.green),
-        blue: filePoints(curve.blue),
+        channels: [curve.rgb, curve.red, curve.green, curve.blue].map(
+          filePoints,
+        ),
       };
     }
     case 'layer:exposure':
@@ -579,31 +608,25 @@ export function adjustmentToPsd(
       return null;
     }
     case 'layer:hue': {
-      const none = {
-        a: 0,
-        b: 0,
-        c: 0,
-        d: 0,
-        hue: 0,
-        saturation: 0,
-        lightness: 0,
-      };
-      const master =
-        v.mode === 'colorize'
-          ? {
-              ...none,
-              a: 256,
-              b: Math.round(num(v, 'color', 30)),
-              c: Math.round(num(v, 'strength', 45)),
-              d: Math.round(num(v, 'lightness')),
-            }
-          : {
-              ...none,
+      const lightness = Math.round(num(v, 'lightness'));
+      return v.mode === 'colorize'
+        ? {
+            type: 'hue/saturation',
+            colorize: true,
+            colorization: {
+              hue: Math.round(num(v, 'color', 30)),
+              saturation: Math.round(num(v, 'strength', 45)),
+              lightness,
+            },
+          }
+        : {
+            type: 'hue/saturation',
+            master: {
               hue: Math.round(num(v, 'shift')),
               saturation: Math.round(num(v, 'saturation')),
-              lightness: Math.round(num(v, 'lightness')),
-            };
-      return { type: 'hue/saturation', master };
+              lightness,
+            },
+          };
     }
     case 'layer:color-balance': {
       const range = (name: string): Balance => ({

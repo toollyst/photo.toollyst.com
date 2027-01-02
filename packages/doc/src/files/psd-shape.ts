@@ -71,7 +71,7 @@ export function fillLayerFromPsd(
   if (fill.type === 'color') {
     return {
       toolId: 'layer:fill',
-      values: { color: colorFromPsd(fill.color) ?? '#000000' },
+      values: { color: colorFromPsd(fill.color) },
     };
   }
   return {
@@ -98,7 +98,7 @@ function fillOf(
   if (content.type === 'color') {
     return {
       fillStyle: 'solid',
-      fill: colorFromPsd(content.color) ?? '#000000',
+      fill: colorFromPsd(content.color),
     };
   }
   if (content.type === 'pattern') return {};
@@ -121,7 +121,7 @@ function fillOf(
     .sort((a, b) => a.location - b.location)
     .map((stop) => ({
       at: round(clamp(stop.location, 0, 1) * 100),
-      color: colorFromPsd(stop.color) ?? '#000000',
+      color: colorFromPsd(stop.color),
     }));
   const ordered = content.reverse
     ? stops.map((stop) => ({ ...stop, at: round(100 - stop.at) })).reverse()
@@ -176,11 +176,11 @@ export function shapeValues(
   const content = stroke.content;
   let color = '#000000';
   if (content?.type === 'color') {
-    color = colorFromPsd(content.color) ?? color;
+    color = colorFromPsd(content.color);
   } else if (content) {
     skip('shape outlines in a gradient or pattern (as a color)');
     if (content.type === 'solid') {
-      color = colorFromPsd(content.colorStops?.[0]?.color) ?? color;
+      color = colorFromPsd(content.colorStops?.[0]?.color);
     }
   }
   if ((stroke.opacity ?? 1) < 1) skip('see-through shape outlines (as solid)');

@@ -22,7 +22,7 @@ export const cdnConfig = {
    * layers, saving a photo as one. The jsDelivr ES module build, about 80 KB
    * gzipped with pako, the first time a PSD is opened or saved.
    */
-  agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/+esm',
+  agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@34.4.6/+esm',
   /**
    * pdf.js (Apache-2.0), which reads PDF files: its last version with the
    * SVG backend, so a page comes in as a drawing (its vectors, text and

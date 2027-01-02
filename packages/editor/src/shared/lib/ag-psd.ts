@@ -18,6 +18,8 @@ export type AgPsd = {
       skipLayerImageData?: boolean;
       /** Without that picture (it reads it at 8 bits only). */
       skipCompositeImageData?: boolean;
+      /** Bytes it may read into: past it the file is refused, not the window. */
+      totalMemoryLimit?: number;
     },
   ): PsdFile;
   writePsdUint8Array(

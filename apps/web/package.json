@@ -27,7 +27,7 @@
     "@types/node": "^24.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "ag-psd": "31.0.2",
+    "ag-psd": "34.4.6",
     "babel-plugin-react-compiler": "1.0.0",
     "harfbuzzjs": "1.6.4",
     "mediabunny": "1.66.8",

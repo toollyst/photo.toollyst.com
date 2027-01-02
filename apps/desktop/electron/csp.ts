@@ -18,7 +18,7 @@ export const SCRIPT_PACKAGES = [
   '@cornerstonejs/codec-charls@1.2.8',
   'libraw-wasm@1.6.0',
   'paper@0.16.0',
-  'ag-psd@31.0.2',
+  'ag-psd@34.4.6',
   'pako@2.1.0',
   'base64-js@1.5.1',
   'pdfjs-dist@3.11.174',

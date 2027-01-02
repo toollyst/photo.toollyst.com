@@ -167,8 +167,10 @@ export function styleFromPsd(
   if (!effects) return null;
   const length = (units: PsdUnits | undefined) =>
     ((units?.value ?? 0) * (effects.scale ?? 1)) / unitOf(file);
-  const color = (value: Parameters<typeof colorFromPsd>[0], fallback: string) =>
-    colorFromPsd(value) ?? fallback;
+  const color = (
+    value: Parameters<typeof colorFromPsd>[0],
+    fallback: string,
+  ) => (value ? colorFromPsd(value) : fallback);
   /** An effect's blend mode, `own` (Photoshop's for it) when the file says none. */
   const blendOf = (mode: string | undefined, own = 'normal') => {
     const blend = canvasBlendFromPsd(mode ?? own);

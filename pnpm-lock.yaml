@@ -155,8 +155,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.0)
       ag-psd:
-        specifier: 31.0.2
-        version: 31.0.2
+        specifier: 34.4.6
+        version: 34.4.6
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
@@ -343,8 +343,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0
       ag-psd:
-        specifier: 31.0.2
-        version: 31.0.2
+        specifier: 34.4.6
+        version: 34.4.6
       paper:
         specifier: 0.16.0
         version: 0.16.0
@@ -2317,8 +2317,8 @@ packages:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
     engines: {node: '>= 0.6'}
 
-  ag-psd@31.0.2:
-    resolution: {integrity: sha512-5s5PvqbomPIIJ9YjL6robz55rT4RYPiQkww4brisyZEb5jzlHB1EKh47IJg7gIFj0RUrD0cMgdntM907qaZjXA==}
+  ag-psd@34.4.6:
+    resolution: {integrity: sha512-Xl8PtNNf5VSTupwLYf1FgLdlzuCEitdpMoSump0UIku8XEYPMHybhWNBUzovQOIgxYftaN3rE5oi15VeDioMiw==}
 
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
@@ -6156,7 +6156,7 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.1.0
 
-  ag-psd@31.0.2:
+  ag-psd@34.4.6:
     dependencies:
       base64-js: 1.5.1
       pako: 2.1.0

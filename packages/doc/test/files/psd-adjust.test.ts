@@ -2,6 +2,7 @@ import { curveFunction, readLutFile } from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
+import { colorFromPsd } from '../../src/files/psd';
 import {
   type AdjustmentLayer,
   adjustmentFromPsd,
@@ -29,21 +30,47 @@ const LEVELS = {
   midtoneInput: 1,
 };
 
+describe('colorFromPsd', () => {
+  it('reads a color whatever it was picked in', () => {
+    expect(colorFromPsd(undefined)).toBe('#000000');
+    expect(colorFromPsd({ r: 51, g: 102, b: 153 })).toBe('#336699');
+    expect(colorFromPsd({ fr: 0.2, fg: 0.4, fb: 0.6 })).toBe('#336699');
+    expect(colorFromPsd({ h: 1 / 3, s: 1, b: 1 })).toBe('#00ff00');
+    expect(colorFromPsd({ l: 1, a: 0, b: 0 })).toBe('#ffffff');
+    expect(colorFromPsd({ l: 0.5324, a: 80.09 / 127, b: 67.2 / 127 })).toMatch(
+      /^#f[a-f]0[0-4]0[0-9]$/,
+    );
+    // Gray counts ink: none is paper.
+    expect(colorFromPsd({ k: 0 })).toBe('#ffffff');
+    expect(colorFromPsd({ k: 255 })).toBe('#000000');
+    // No ink is paper, cyan is a greenish blue.
+    expect(colorFromPsd({ c: 0, m: 0, y: 0, k: 0 })).toBe('#ffffff');
+    const cyan = Number.parseInt(
+      colorFromPsd({ c: 255, m: 0, y: 0, k: 0 }).slice(1),
+      16,
+    );
+    expect(cyan >> 16).toBeLessThan(40);
+    expect(cyan & 255).toBeGreaterThan(200);
+  });
+});
+
 describe('Levels', () => {
   it('is Levels with its output levels when only the composite is set', () => {
     expect(
       from({
         type: 'levels',
-        rgb: {
-          shadowInput: 20,
-          highlightInput: 230,
-          shadowOutput: 10,
-          highlightOutput: 245,
-          midtoneInput: 1.4,
-        },
-        red: LEVELS,
-        green: LEVELS,
-        blue: LEVELS,
+        channels: [
+          {
+            shadowInput: 20,
+            highlightInput: 230,
+            shadowOutput: 10,
+            highlightOutput: 245,
+            midtoneInput: 1.4,
+          },
+          LEVELS,
+          LEVELS,
+          LEVELS,
+        ],
       }),
     ).toEqual([
       {
@@ -63,10 +90,12 @@ describe('Levels', () => {
   it('sets the channels as a curve first, then the composite', () => {
     const layers = from({
       type: 'levels',
-      rgb: { ...LEVELS, midtoneInput: 1.2 },
-      red: { ...LEVELS, shadowInput: 40 },
-      green: LEVELS,
-      blue: LEVELS,
+      channels: [
+        { ...LEVELS, midtoneInput: 1.2 },
+        { ...LEVELS, shadowInput: 40 },
+        LEVELS,
+        LEVELS,
+      ],
     });
     expect(layers?.map((layer) => layer.toolId)).toEqual([
       'layer:curve',
@@ -104,15 +133,19 @@ describe('the other adjustments', () => {
     expect(
       from({
         type: 'curves',
-        rgb: [
-          { input: 0, output: 0 },
-          { input: 64, output: 40 },
-          { input: 192, output: 215 },
-          { input: 255, output: 255 },
-        ],
-        blue: [
-          { input: 0, output: 30 },
-          { input: 255, output: 255 },
+        channels: [
+          [
+            { input: 0, output: 0 },
+            { input: 64, output: 40 },
+            { input: 192, output: 215 },
+            { input: 255, output: 255 },
+          ],
+          [],
+          [],
+          [
+            { input: 0, output: 30 },
+            { input: 255, output: 255 },
+          ],
         ],
       }),
     ).toEqual([
@@ -130,19 +163,29 @@ describe('the other adjustments', () => {
     ]);
   });
 
+  it('takes a curve drawn with the pencil as points within two levels of it', () => {
+    const drawn = Array.from({ length: 256 }, (_, v) =>
+      Math.round(128 + 100 * Math.sin((v / 255) * 5)),
+    );
+    const [layer] =
+      from({
+        type: 'curves',
+        channels: [],
+        values: [drawn],
+      }) ?? [];
+    const { rgb, red } = layer.values.curve as Record<string, number[]>;
+    expect(red).toEqual([0, 0, 1, 1]);
+    expect(rgb.length).toBeLessThanOrEqual(32);
+    const at = curveFunction(rgb);
+    for (let v = 0; v < 256; v++) {
+      expect(Math.abs(at(v / 255) * 255 - drawn[v])).toBeLessThan(2);
+    }
+  });
+
   it('turns Hue/Saturation’s single colors into Point Color, then the master', () => {
-    const none = {
-      a: 0,
-      b: 0,
-      c: 0,
-      d: 0,
-      hue: 0,
-      saturation: 0,
-      lightness: 0,
-    };
     const layers = from({
       type: 'hue/saturation',
-      master: { ...none, hue: 20, saturation: -30 },
+      master: { hue: 20, saturation: -30, lightness: 0 },
       reds: {
         a: 315,
         b: 345,
@@ -188,19 +231,12 @@ describe('the other adjustments', () => {
         values: { mode: 'shift', shift: 20, saturation: -30, lightness: 0 },
       },
     ]);
-    // Colorize: its switch and values read as the master's first four.
     expect(
       from({
         type: 'hue/saturation',
-        master: {
-          a: 256,
-          b: 200,
-          c: 60,
-          d: -10,
-          hue: 0,
-          saturation: 0,
-          lightness: 0,
-        },
+        colorize: true,
+        colorization: { hue: 200, saturation: 60, lightness: -10 },
+        master: { hue: 0, saturation: 0, lightness: 0 },
       }),
     ).toEqual([
       {
@@ -258,7 +294,7 @@ describe('the other adjustments', () => {
     const [filter] =
       from({
         type: 'photo filter',
-        color: { l: 53.24, a: 80.09, b: 67.2 },
+        color: { l: 0.5324, a: 80.09 / 127, b: 67.2 / 127 },
         density: 40,
       }) ?? [];
     expect(filter.values).toMatchObject({ filter: 'custom', density: 40 });

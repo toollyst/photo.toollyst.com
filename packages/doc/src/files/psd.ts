@@ -1,4 +1,12 @@
-import { type BlendMode, isCanvasBlend } from '@photo/engine';
+import {
+  type BlendMode,
+  CMYK_DEFAULT,
+  cmykToLab,
+  hexOfRgb,
+  isCanvasBlend,
+  rgbOfHsb,
+  rgbOfLab,
+} from '@photo/engine';
 
 import type { LayerMark } from '../document';
 
@@ -43,27 +51,42 @@ type PsdVectorMask = {
   paths: PsdPath[];
 };
 
-/** A color as Photoshop keeps one: 0–255 RGB, 0–1 RGB, or others. */
+/** A color as ag-psd gives one: RGB 0–255 or 0–1, HSB 0–1, Lab (l 0–1, a and b −1–1), CMYK or gray 0–255. */
 export type PsdColor =
   | { r: number; g: number; b: number }
   | { fr: number; fg: number; fb: number }
   | Record<string, number>;
 
-const hex = (n: number) =>
-  Math.round(Math.min(255, Math.max(0, n)))
-    .toString(16)
-    .padStart(2, '0');
+/**
+ * A Photoshop color as sRGB `#rrggbb` (black when there is none), whatever
+ * it was picked in: RGB, HSB, Lab, gray, or CMYK (as our own coated paper
+ * shows it). Colors in the file's own profile are made sRGB before this, by
+ * the window (`psdColors`).
+ */
+export function colorFromPsd(color: PsdColor | undefined): string {
+  const [r, g, b] = color ? rgbFromPsd(color) : [0, 0, 0];
+  return hexOfRgb([r, g, b]);
+}
 
-/** A Photoshop color as `#rrggbb` (black when there is none); null for kinds other than RGB. */
-export function colorFromPsd(color: PsdColor | undefined): string | null {
-  if (!color) return '#000000';
-  if ('r' in color && 'g' in color && 'b' in color) {
-    return `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
+/** As `colorFromPsd`, in numbers 0–255. */
+function rgbFromPsd(color: PsdColor): number[] {
+  const c = color as Record<string, number>;
+  if ('r' in c) return [c.r, c.g, c.b];
+  if ('fr' in c) return [c.fr * 255, c.fg * 255, c.fb * 255];
+  if ('h' in c) return rgbOfHsb(c.h * 360, c.s * 100, c.b * 100);
+  if ('l' in c) {
+    // ag-psd's −1–1: a hundred and twenty-seven above, 128 below.
+    const back = (n: number) => n * (n < 0 ? 128 : 127);
+    return rgbOfLab(c.l * 100, back(c.a), back(c.b));
   }
-  if ('fr' in color && 'fg' in color && 'fb' in color) {
-    return `#${hex(color.fr * 255)}${hex(color.fg * 255)}${hex(color.fb * 255)}`;
+  if ('c' in c) {
+    const inks = [c.c, c.m, c.y, c.k].map((ink) => ink / 255);
+    const [l, a, b] = cmykToLab(CMYK_DEFAULT, inks);
+    return rgbOfLab(l, a, b);
   }
-  return null;
+  // Gray counts ink in the file's color blocks: 0 is paper.
+  if ('k' in c) return Array(3).fill(255 - c.k);
+  return [0, 0, 0];
 }
 
 /** `#rrggbb` as a Photoshop color. */
